@@ -3492,6 +3492,10 @@ public sealed class OnionHopClient : IDisposable
         var entryCode = TorNodeDatabaseService.NormalizeSelectionToCountryCode(options.SelectedEntryLocation, countries);
 
         RaiseLog($"Exit selection: SelectedLocation='{options.SelectedLocation}', resolved countryCode='{countryCode}', countries fetched={countries.Count}");
+        if (!string.IsNullOrWhiteSpace(options.ExitNodeFingerprint))
+        {
+            RaiseLog(DescribePinnedExitRelay(options.ExitNodeFingerprint, options.StrictManualExitNodeFingerprint));
+        }
         if (!string.IsNullOrWhiteSpace(entryCode))
         {
             RaiseLog($"Entry selection: SelectedEntryLocation='{options.SelectedEntryLocation}', resolved entryCode='{entryCode}'");
@@ -4252,6 +4256,21 @@ public sealed class OnionHopClient : IDisposable
         }
 
         return Socks5HttpClient.Create("127.0.0.1", socksPort, timeout);
+    }
+
+    /// <summary>
+    /// Checks that the connected Tor really carries traffic (#98): Tor can report itself ready on a
+    /// network that lets almost none of its circuits through. Null while not connected.
+    /// </summary>
+    internal async Task<TorTrafficCheck.Result?> CheckTorCarriesTrafficAsync(CancellationToken token)
+    {
+        var socksPort = _activeSocksPort;
+        if (!_isConnected || _isDisconnecting || socksPort <= 0)
+        {
+            return null;
+        }
+
+        return await TorTrafficCheck.RunThroughSocksAsync(socksPort, token).ConfigureAwait(false);
     }
 
     private void StartCircumventionSettingsBackgroundRefresh()
@@ -5113,6 +5132,7 @@ public sealed class OnionHopClient : IDisposable
     {
         if (bridgeLines.Count < BridgeReachabilityMinCandidates)
         {
+            await ReportSmallBridgeListAsync(bridgeLines, token).ConfigureAwait(false);
             return bridgeLines;
         }
 
@@ -5179,6 +5199,85 @@ public sealed class OnionHopClient : IDisposable
             RaiseLog($"Bridge reachability scan failed ({ex.Message}); using bridges without pre-filtering.");
             return bridgeLines;
         }
+    }
+
+    /// <summary>
+    /// A relay pinned under Settings (often by the button on the Relays page) quietly overrides the exit
+    /// location on Home: a reporter had "Automatic" there while every circuit had to end at one relay,
+    /// and the log only showed it inside the long Tor arguments line.
+    /// </summary>
+    internal static string DescribePinnedExitRelay(string fingerprint, bool strict)
+    {
+        var shown = fingerprint.Trim();
+        var message = $"Exit selection: all traffic leaves through the pinned exit relay {shown} " +
+                      "(Settings, Advanced, Manual Exit Node Fingerprint), so the exit location on Home does not apply.";
+        return strict
+            ? message + " \"Strict manual exit fingerprint\" is on: if that relay is offline or blocked, nothing connects. Clear the field to let Tor choose."
+            : message + " If that relay is unavailable, Tor uses another one.";
+    }
+
+    /// <summary>
+    /// A list this short goes to Tor as it is: leaving out one of three bridges on a flaky probe costs
+    /// more than it saves. But when none of them answers, Tor only retries them until the attempt times
+    /// out, and nothing in the log said why (a reporter's three webtunnel bridges, all blocked from
+    /// their network). So probe them anyway, without filtering, and say what came out.
+    /// </summary>
+    private async Task ReportSmallBridgeListAsync(IReadOnlyList<string> bridgeLines, CancellationToken token)
+    {
+        if (bridgeLines.Count == 0 || bridgeLines.All(BridgeScanService.IsBrokerTransportLine))
+        {
+            // Nothing of their own to probe: Snowflake and the like only have a broker or front.
+            return;
+        }
+
+        var collected = new ConcurrentBag<BridgeScanResult>();
+        try
+        {
+            using var scanCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+            scanCts.CancelAfter(BridgeReachabilityScanBudget);
+
+            IReadOnlyList<BridgeScanResult> results;
+            try
+            {
+                results = await BridgeScanService.ScanAsync(
+                    bridgeLines,
+                    BridgeReachabilityWorkers,
+                    BridgeReachabilityProbeTimeout,
+                    new CollectingProgress(collected),
+                    scanCts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested)
+            {
+                results = collected.ToArray();
+            }
+
+            RaiseLog(DescribeSmallBridgeListCheck(bridgeLines.Count, SelectReachableBridges(results).Count));
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            RaiseLog($"Bridge check skipped: {ex.Message}");
+        }
+    }
+
+    internal static string DescribeSmallBridgeListCheck(int total, int responded)
+    {
+        var bridges = total == 1 ? "bridge" : "bridges";
+        if (responded > 0)
+        {
+            return $"Bridge check: {responded} of {total} {bridges} responded.";
+        }
+
+        return total == 1
+            ? "Bridge check: your bridge did not respond from this network; trying it anyway. " +
+              "It may be blocked here or offline. If Tor does not connect, try Smart Connect or fresh bridges, " +
+              "for example from the Telegram bot @GetBridgesBot."
+            : $"Bridge check: none of your {total} {bridges} responded from this network; trying them anyway. " +
+              "They may be blocked here or offline. If Tor does not connect, try Smart Connect or fresh bridges, " +
+              "for example from the Telegram bot @GetBridgesBot.";
     }
 
     // The TCP reachability scan cannot tell that an obfs4 bridge is dead or blocked at the obfs4 layer

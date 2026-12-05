@@ -105,6 +105,33 @@ public sealed class SmartConnectMemoryTests : IDisposable
 
         Assert.Equal(["direct"], memory.GetRecentlyFailedTransports(iran));
     }
+
+    [Fact]
+    public void A_failure_of_the_remembered_winner_stops_leading_with_it()
+    {
+        // #98: "direct" had worked on this network before, then stopped carrying traffic, and every
+        // connect kept trying it first because the failure did not touch the remembered winner.
+        var key = SmartConnectMemory.BuildNetworkKey("IR", "151.238.1.1");
+        var memory = new SmartConnectMemory(_tempFile);
+        memory.RecordSuccess(key, "direct", useBridges: false);
+
+        memory.RecordFailure(key, "direct");
+
+        Assert.Null(memory.TryGet(key));
+        Assert.Null(new SmartConnectMemory(_tempFile).TryGet(key));
+    }
+
+    [Fact]
+    public void A_failure_of_another_transport_keeps_the_remembered_winner()
+    {
+        var key = SmartConnectMemory.BuildNetworkKey("IR", "151.238.1.1");
+        var memory = new SmartConnectMemory(_tempFile);
+        memory.RecordSuccess(key, "webtunnel", useBridges: true);
+
+        memory.RecordFailure(key, "obfs4");
+
+        Assert.Equal("webtunnel", memory.TryGet(key)!.Transport);
+    }
 }
 
 public sealed class DemoteRecentlyFailedTests

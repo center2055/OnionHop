@@ -136,7 +136,7 @@ public sealed class SmartConnectAdvisor
 
         if (!string.IsNullOrWhiteSpace(publicIp))
         {
-            log?.Invoke($"Smart Connect: detected direct IP {publicIp}.");
+            log?.Invoke($"Smart Connect: detected direct IP {OnionHopClient.MaskIpForLog(publicIp)}.");
         }
         else
         {

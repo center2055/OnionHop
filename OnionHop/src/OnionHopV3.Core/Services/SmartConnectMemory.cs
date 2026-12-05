@@ -151,6 +151,16 @@ public sealed class SmartConnectMemory
 
         lock (_gate)
         {
+            // What worked here before does not any more: stop leading with it. Otherwise the next
+            // connect would try it first again, demoted or not (#98).
+            EnsureLoaded();
+            if (_entries!.TryGetValue(networkKey, out var remembered) &&
+                string.Equals(remembered.Transport, transport.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                _entries.Remove(networkKey);
+                Persist();
+            }
+
             EnsureFailuresLoaded();
             _failures![FailureKey(networkKey, transport)] = DateTimeOffset.UtcNow;
             if (_failures.Count > MaxFailureEntries)

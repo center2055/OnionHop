@@ -590,9 +590,49 @@ internal sealed class CliHost : IAsyncDisposable
             catch (Exception ex) { failure = ex.Message; }
 
             spinner.Stop();
+            snapshot = GetStatusSnapshot();
+
+            // Connected is not the same as usable: on a network that throttles Tor, Tor can finish
+            // bootstrapping while almost nothing gets through (#98). Check before remembering this
+            // strategy as the one to lead with on this network.
+            var carriesTraffic = true;
+            var isLastStrategy = i >= strategies.Count - 1;
+            if (request.SmartConnect && snapshot.IsConnected)
+            {
+                var checkSpinner = new Spinner(this, "Checking that traffic gets through Tor");
+                try
+                {
+                    carriesTraffic = await _smartConnect.VerifyTrafficAsync(
+                        isLastStrategy,
+                        message => { if (!message.EndsWith("...", StringComparison.Ordinal)) { checkSpinner.Stop(); WriteInfo(message); } },
+                        message => { checkSpinner.Stop(); WriteWarning(message); },
+                        token);
+                }
+                catch (OperationCanceledException)
+                {
+                    checkSpinner.Stop();
+                    await _client.DisconnectAsync();
+                    throw;
+                }
+
+                checkSpinner.Stop();
+            }
+
             if (request.SmartConnect && !token.IsCancellationRequested)
             {
-                _smartConnect.RecordAttempt(strategy, attemptClock.Elapsed);
+                _smartConnect.RecordAttempt(strategy, attemptClock.Elapsed, carriesTraffic);
+            }
+
+            if (!carriesTraffic && !isLastStrategy)
+            {
+                await _client.DisconnectAsync();
+                continue;
+            }
+
+            if (!carriesTraffic)
+            {
+                // Kept only because nothing else is left; what was remembered for this network failed.
+                _smartConnect.RecordAllFailed();
             }
 
             snapshot = GetStatusSnapshot();

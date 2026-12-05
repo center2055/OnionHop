@@ -535,6 +535,17 @@ public static class BridgeScanService
     }
 
     /// <summary>Extract just the transport label from a bridge line (no endpoint required).</summary>
+    /// <summary>
+    /// Snowflake, meek, conjure and dnstt lines: there is no bridge of their own to probe, only a
+    /// broker or front that answers for all of them.
+    /// </summary>
+    internal static bool IsBrokerTransportLine(string line)
+    {
+        var transport = ParseTransport(line);
+        return FrontedTransports.Contains(transport) &&
+               !string.Equals(transport, "webtunnel", StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string ParseTransport(string line)
     {
         if (string.IsNullOrWhiteSpace(line))

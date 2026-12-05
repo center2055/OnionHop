@@ -140,11 +140,15 @@ public sealed class SmartConnectSession
     /// and writes the outcome with its duration to the startup log. Returns whether it connected. Not
     /// for attempts the user canceled: those say nothing about the network.
     /// </summary>
-    public bool RecordAttempt(SmartConnectAdvisor.Strategy strategy, TimeSpan elapsed)
+    /// <param name="carriesTraffic">
+    /// False when the attempt connected but <see cref="VerifyTrafficAsync"/> found that almost nothing
+    /// gets through it. Such an attempt is remembered as failed, not as the strategy to lead with (#98).
+    /// </param>
+    public bool RecordAttempt(SmartConnectAdvisor.Strategy strategy, TimeSpan elapsed, bool carriesTraffic = true)
     {
         var status = _client.CurrentStatus;
         var transport = SmartConnectAdvisor.GetStrategyTransport(strategy);
-        if (status.IsConnected)
+        if (status.IsConnected && carriesTraffic)
         {
             _memory.RecordSuccess(_networkKey, transport, strategy.Options.UseTorBridges);
             StartupLogger.Write($"Smart Connect: {strategy.Name} connected after {elapsed.TotalSeconds:0} s.");
@@ -152,7 +156,47 @@ public sealed class SmartConnectSession
         }
 
         _memory.RecordFailure(_networkKey, transport);
-        StartupLogger.Write($"Smart Connect: {strategy.Name} failed after {elapsed.TotalSeconds:0} s: {status.StatusMessage}");
+        StartupLogger.Write(status.IsConnected
+            ? $"Smart Connect: {strategy.Name} connected after {elapsed.TotalSeconds:0} s, but traffic did not get through."
+            : $"Smart Connect: {strategy.Name} failed after {elapsed.TotalSeconds:0} s: {status.StatusMessage}");
+        return false;
+    }
+
+    /// <summary>
+    /// Once an attempt has connected: does traffic really get through it? Tor can report itself ready
+    /// on a network that throttles or cuts nearly all of its circuits, and in #98 Smart Connect kept
+    /// such a connection, remembered it as working and led with it again on the next connect. This
+    /// sends a few small requests through Tor and reports whether enough of them were answered.
+    /// Returns true when the check cannot run (not connected any more). Only cancellation throws.
+    /// </summary>
+    /// <param name="isLastStrategy">Whether nothing else is left to try, which changes what the log says.</param>
+    /// <param name="info">Progress and a passed check.</param>
+    /// <param name="warn">A failed check, worth showing to the user.</param>
+    public async Task<bool> VerifyTrafficAsync(
+        bool isLastStrategy,
+        Action<string> info,
+        Action<string> warn,
+        CancellationToken token)
+    {
+        info("Smart Connect: checking that traffic gets through Tor...");
+        var result = await _client.CheckTorCarriesTrafficAsync(token).ConfigureAwait(false);
+        if (result == null)
+        {
+            return true;
+        }
+
+        var seconds = Math.Max(1, (int)Math.Round(result.Elapsed.TotalSeconds));
+        if (result.CarriesTraffic)
+        {
+            info($"Smart Connect: traffic gets through Tor ({result.Succeeded} of {result.Attempted} test requests answered in {seconds} s).");
+            return true;
+        }
+
+        var what = $"Tor reports that it is connected, but only {result.Succeeded} of {result.Attempted} test requests got through in {seconds} s. " +
+                   "This network probably slows down or cuts Tor connections.";
+        warn(isLastStrategy
+            ? $"Smart Connect: {what} Keeping this connection because no other strategy is left; it may be very slow or not work at all."
+            : $"Smart Connect: {what} Trying the next strategy...");
         return false;
     }
 
