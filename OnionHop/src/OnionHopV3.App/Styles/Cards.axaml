@@ -11,12 +11,12 @@
   </Style>
 
   <Style Selector="TextBlock.Caption">
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{DynamicResource OhFontSize12}" />
     <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
   </Style>
 
   <Style Selector="TextBlock.GroupHeader">
-    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontSize" Value="{DynamicResource OhFontSize14}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Margin" Value="2,18,0,8" />
   </Style>
@@ -83,7 +83,7 @@
   </Style>
 
   <Style Selector="Border.Badge TextBlock">
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="{DynamicResource OhFontSize11}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 

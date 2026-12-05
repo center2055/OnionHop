@@ -421,6 +421,10 @@
   <x:String x:Key="Settings.AccentColor">Couleur d'accentuation</x:String>
   <x:String x:Key="Settings.AccentColorHint">Changez l'accentuation de l'interface sans modifier le comportement de routage.</x:String>
   <x:String x:Key="Settings.LanguageHint">Localisation de l'interface uniquement. Le comportement de connexion reste inchangé.</x:String>
+  <x:String x:Key="Settings.TextSize">Taille du texte</x:String>
+  <x:String x:Key="Settings.TextSizeHint">Agrandit le texte dans OnionHop, y compris les descriptions comme celle-ci.</x:String>
+  <x:String x:Key="Settings.TextSizeDefault">{0} % (par défaut)</x:String>
+  <x:String x:Key="Settings.TextSizePercent">{0} %</x:String>
   <x:String x:Key="Settings.NativeChromeHint">Utilisez les contrôles natifs de la barre de titre là où l'intégration de la plateforme est plus jolie.</x:String>
   <x:String x:Key="Settings.PrivacySecurity">Confidentialité &amp; sécurité</x:String>
   <x:String x:Key="Settings.ClearSessionDataOnDisconnect">Effacer les données de session à la déconnexion</x:String>

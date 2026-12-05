@@ -91,6 +91,8 @@ public sealed class UserSettings
     public string? BlockSiteCategories { get; set; }
     public string? LanguageCode { get; set; }
     public string? AccentColor { get; set; }
+    /// <summary>The "Text size" setting in percent (100, 115, 130, 150); null means 100.</summary>
+    public int? TextScalePercent { get; set; }
     public string? TorEngineMode { get; set; }
     public string? RelayRefreshInterval { get; set; }
     public string? UpdateChannel { get; set; }

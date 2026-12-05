@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
+using OnionHopV3.App.Services;
 
 namespace OnionHopV3.App.Controls;
 
@@ -197,7 +198,7 @@ public sealed class MarkdownTextBlock : StackPanel
             var textBlock = new TextBlock
             {
                 TextWrapping = TextWrapping.Wrap,
-                FontSize = 13,
+                FontSize = TextScale.Scaled(13),
                 FontWeight = isHeader ? FontWeight.SemiBold : FontWeight.Normal,
                 Foreground = GetBrush(isHeader ? "TextPrimaryBrush" : "TextSecondaryBrush"),
                 Inlines = new InlineCollection()
@@ -223,7 +224,7 @@ public sealed class MarkdownTextBlock : StackPanel
         var textBlock = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            FontSize = fontSize,
+            FontSize = TextScale.Scaled(fontSize),
             FontWeight = weight,
             Foreground = GetBrush(foregroundKey)
         };

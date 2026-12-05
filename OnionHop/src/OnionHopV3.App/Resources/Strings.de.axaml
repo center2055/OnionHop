@@ -421,6 +421,10 @@
   <x:String x:Key="Settings.AccentColor">Akzentfarbe</x:String>
   <x:String x:Key="Settings.AccentColorHint">Wechselt den UI-Akzent ohne Routing-Verhalten zu ändern.</x:String>
   <x:String x:Key="Settings.LanguageHint">Nur UI-Lokalisierung. Das Verbindungsverhalten bleibt unverändert.</x:String>
+  <x:String x:Key="Settings.TextSize">Textgröße</x:String>
+  <x:String x:Key="Settings.TextSizeHint">Vergrößert die Schrift in OnionHop, auch Beschreibungen wie diese.</x:String>
+  <x:String x:Key="Settings.TextSizeDefault">{0} % (Standard)</x:String>
+  <x:String x:Key="Settings.TextSizePercent">{0} %</x:String>
   <x:String x:Key="Settings.NativeChromeHint">Native Titelleiste verwenden, wenn die Plattformintegration besser wirkt.</x:String>
   <x:String x:Key="Settings.PrivacySecurity">Privatsphäre &amp; Sicherheit</x:String>
   <x:String x:Key="Settings.ClearSessionDataOnDisconnect">Sitzungsdaten beim Trennen löschen</x:String>

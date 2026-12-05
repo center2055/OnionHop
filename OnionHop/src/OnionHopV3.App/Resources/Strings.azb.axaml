@@ -421,6 +421,10 @@
   <x:String x:Key="Settings.AccentColor">ووروغو رنگ</x:String>
   <x:String x:Key="Settings.AccentColorHint">روتینق داورانیشینی دییشدیرمه‌دن UI ووروغو رنگینی دییشدیر.</x:String>
   <x:String x:Key="Settings.LanguageHint">یالنیز UI لوکالیزاسیونو. باغلانتی داورانیشی دییشمیر.</x:String>
+  <x:String x:Key="Settings.TextSize">یازی اؤلچوسو</x:String>
+  <x:String x:Key="Settings.TextSizeHint">OnionHop-داکی یازیلاری، بو کیمی آچیقلامالار دا داخیل، بؤیودور.</x:String>
+  <x:String x:Key="Settings.TextSizeDefault">{0}% (ده‌فالت)</x:String>
+  <x:String x:Key="Settings.TextSizePercent">{0}%</x:String>
   <x:String x:Key="Settings.NativeChromeHint">پلاتفورم اینتئقراسیونو داها ایی گؤرونده دوغال باشلیق چوبوغو کونترول‌لارینی ایشلت.</x:String>
   <x:String x:Key="Settings.PrivacySecurity">گیزلیلیک &amp; گوونلیک</x:String>
   <x:String x:Key="Settings.ClearSessionDataOnDisconnect">آیریلاندا سئسیون داتاسینی تمیزله</x:String>

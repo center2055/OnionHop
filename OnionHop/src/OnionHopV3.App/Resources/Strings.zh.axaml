@@ -421,6 +421,10 @@
   <x:String x:Key="Settings.AccentColor">强调色</x:String>
   <x:String x:Key="Settings.AccentColorHint">切换 UI 强调色，不改变路由行为。</x:String>
   <x:String x:Key="Settings.LanguageHint">仅 UI 本地化。连接行为不变。</x:String>
+  <x:String x:Key="Settings.TextSize">文字大小</x:String>
+  <x:String x:Key="Settings.TextSizeHint">放大 OnionHop 中的文字，包括这样的说明文字。</x:String>
+  <x:String x:Key="Settings.TextSizeDefault">{0}%（默认）</x:String>
+  <x:String x:Key="Settings.TextSizePercent">{0}%</x:String>
   <x:String x:Key="Settings.NativeChromeHint">在平台集成效果更好的地方使用原生标题栏控件。</x:String>
   <x:String x:Key="Settings.PrivacySecurity">隐私与安全</x:String>
   <x:String x:Key="Settings.ClearSessionDataOnDisconnect">断开时清除会话数据</x:String>

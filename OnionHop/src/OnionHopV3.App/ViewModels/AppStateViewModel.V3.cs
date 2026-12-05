@@ -38,12 +38,15 @@ public sealed partial class AppStateViewModel
     private readonly UpdateService _updateService = new();
 
     public ObservableCollection<LocalizedOption> AccentColorOptions { get; } = [];
+    public ObservableCollection<LocalizedOption> TextScaleOptions { get; } = [];
     public ObservableCollection<LocalizedOption> TorEngineOptions { get; } = [];
     public ObservableCollection<LocalizedOption> RelayRefreshIntervalOptions { get; } = [];
     public ObservableCollection<LocalizedOption> UpdateChannelOptions { get; } = [];
 
     [ObservableProperty] private string _selectedAccentColor = AccentViolet;
     [ObservableProperty] private LocalizedOption? _selectedAccentColorOption;
+    [ObservableProperty] private string _selectedTextScale = TextScaleDefaultValue;
+    [ObservableProperty] private LocalizedOption? _selectedTextScaleOption;
     [ObservableProperty] private string _selectedTorEngineMode = TorEngineAutomatic;
     [ObservableProperty] private LocalizedOption? _selectedTorEngineOption;
     [ObservableProperty] private string _selectedRelayRefreshInterval = RelayRefreshTwelveHours;
@@ -175,6 +178,53 @@ public sealed partial class AppStateViewModel
         {
             SelectedAccentColor = value.Value;
         }
+    }
+
+    private static readonly string TextScaleDefaultValue = TextScale.DefaultPercent.ToString(CultureInfo.InvariantCulture);
+
+    private static string NormalizeTextScale(int? percent) =>
+        TextScale.Normalize(percent).ToString(CultureInfo.InvariantCulture);
+
+    private static int ParseTextScale(string? value) =>
+        TextScale.Normalize(int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var percent) ? percent : null);
+
+    partial void OnSelectedTextScaleChanged(string value)
+    {
+        var normalized = NormalizeTextScale(ParseTextScale(value));
+        if (!string.Equals(value, normalized, StringComparison.Ordinal))
+        {
+            SelectedTextScale = normalized;
+            return;
+        }
+
+        SelectedTextScaleOption = TextScaleOptions
+            .FirstOrDefault(option => string.Equals(option.Value, normalized, StringComparison.Ordinal));
+    }
+
+    partial void OnSelectedTextScaleOptionChanged(LocalizedOption? value)
+    {
+        if (value != null && !string.Equals(SelectedTextScale, value.Value, StringComparison.Ordinal))
+        {
+            SelectedTextScale = value.Value;
+        }
+    }
+
+    private void ApplyTextScale() => TextScale.Apply(ParseTextScale(SelectedTextScale));
+
+    private void RefreshTextScaleOptions()
+    {
+        TextScaleOptions.Clear();
+        foreach (var percent in TextScale.Steps)
+        {
+            var format = LocalizationService.Get(percent == TextScale.DefaultPercent ? "Settings.TextSizeDefault" : "Settings.TextSizePercent");
+            TextScaleOptions.Add(new LocalizedOption(
+                percent.ToString(CultureInfo.InvariantCulture),
+                string.Format(CultureInfo.InvariantCulture, format, percent)));
+        }
+
+        SelectedTextScaleOption = TextScaleOptions
+            .FirstOrDefault(option => string.Equals(option.Value, SelectedTextScale, StringComparison.Ordinal))
+            ?? TextScaleOptions.FirstOrDefault();
     }
 
     partial void OnSelectedTorEngineModeChanged(string value)
@@ -425,6 +475,7 @@ public sealed partial class AppStateViewModel
     private void ResetV3Settings()
     {
         SelectedAccentColor = AccentViolet;
+        SelectedTextScale = TextScaleDefaultValue;
         SelectedTorEngineMode = TorEngineAutomatic;
         SelectedRelayRefreshInterval = RelayRefreshTwelveHours;
         SelectedUpdateChannel = UpdateChannelStable;
@@ -444,6 +495,9 @@ public sealed partial class AppStateViewModel
         {
             case nameof(SelectedAccentColor):
                 ApplyTheme();
+                break;
+            case nameof(SelectedTextScale):
+                ApplyTextScale();
                 break;
             case nameof(IsConnected):
             case nameof(IsConnecting):
@@ -473,6 +527,7 @@ public sealed partial class AppStateViewModel
     private void LoadV3Settings(UserSettings settings)
     {
         SelectedAccentColor = NormalizeAccentColor(settings.AccentColor);
+        SelectedTextScale = NormalizeTextScale(settings.TextScalePercent);
         SelectedTorEngineMode = NormalizeTorEngineMode(settings.TorEngineMode);
         SelectedRelayRefreshInterval = NormalizeRelayRefreshInterval(settings.RelayRefreshInterval);
         SelectedUpdateChannel = NormalizeUpdateChannel(settings.UpdateChannel);
@@ -490,6 +545,7 @@ public sealed partial class AppStateViewModel
     private void SaveV3Settings(UserSettings settings)
     {
         settings.AccentColor = SelectedAccentColor;
+        settings.TextScalePercent = ParseTextScale(SelectedTextScale);
         settings.TorEngineMode = SelectedTorEngineMode;
         settings.RelayRefreshInterval = SelectedRelayRefreshInterval;
         settings.UpdateChannel = SelectedUpdateChannel;
@@ -504,6 +560,7 @@ public sealed partial class AppStateViewModel
     private void RefreshV3LocalizedOptions()
     {
         RefreshAccentOptions();
+        RefreshTextScaleOptions();
         RefreshTorEngineOptions();
         RefreshRelayRefreshOptions();
         RefreshUpdateChannelOptions();

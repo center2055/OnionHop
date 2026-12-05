@@ -421,6 +421,10 @@
   <x:String x:Key="Settings.AccentColor">ڕەنگی دیارکار</x:String>
   <x:String x:Key="Settings.AccentColorHint">دیارکارەکەی UI-ی بگۆڕە بەبێ گۆڕینی ڕەفتاری ڕووتینگ.</x:String>
   <x:String x:Key="Settings.LanguageHint">تەنها شوێنیکردنی UI. ڕەفتاری پەیوەندی ناگۆڕێت.</x:String>
+  <x:String x:Key="Settings.TextSize">قەبارەی دەق</x:String>
+  <x:String x:Key="Settings.TextSizeHint">دەقەکانی OnionHop گەورەتر دەکات، لەوانەش ڕوونکردنەوەی وەک ئەمە.</x:String>
+  <x:String x:Key="Settings.TextSizeDefault">{0}% (پێشوەخت)</x:String>
+  <x:String x:Key="Settings.TextSizePercent">{0}%</x:String>
   <x:String x:Key="Settings.NativeChromeHint">کۆنترۆلی ناوبەری نەیتیڤ بەکاربهێنە کە یەکگرتنی پلاتفۆرم باشتر دیار دەبێت.</x:String>
   <x:String x:Key="Settings.PrivacySecurity">تایبەتمەندی &amp; ئەمنیەت</x:String>
   <x:String x:Key="Settings.ClearSessionDataOnDisconnect">سڕینەوەی داتای دانیشتن لە کاتی قەتاندنەوە</x:String>

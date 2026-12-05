@@ -421,6 +421,10 @@
   <x:String x:Key="Settings.AccentColor">Акцентный цвет</x:String>
   <x:String x:Key="Settings.AccentColorHint">Меняет акцент интерфейса без изменения поведения маршрутизации.</x:String>
   <x:String x:Key="Settings.LanguageHint">Только локализация интерфейса. Поведение подключения не меняется.</x:String>
+  <x:String x:Key="Settings.TextSize">Размер текста</x:String>
+  <x:String x:Key="Settings.TextSizeHint">Увеличивает текст в OnionHop, в том числе описания вроде этого.</x:String>
+  <x:String x:Key="Settings.TextSizeDefault">{0} % (по умолчанию)</x:String>
+  <x:String x:Key="Settings.TextSizePercent">{0} %</x:String>
   <x:String x:Key="Settings.NativeChromeHint">Использовать системные элементы заголовка там, где интеграция платформы выглядит лучше.</x:String>
   <x:String x:Key="Settings.PrivacySecurity">Конфиденциальность &amp; безопасность</x:String>
   <x:String x:Key="Settings.ClearSessionDataOnDisconnect">Очищать данные сессии при отключении</x:String>

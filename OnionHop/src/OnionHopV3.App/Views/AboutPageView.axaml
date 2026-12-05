@@ -33,7 +33,7 @@
                           Spacing="6"
                           VerticalAlignment="Center">
                 <TextBlock Text="{DynamicResource About.ProductName}"
-                           FontSize="26"
+                           FontSize="{DynamicResource OhFontSize26}"
                            FontWeight="SemiBold" />
                 <TextBlock Text="{Binding VersionText}"
                            Foreground="{DynamicResource TextSecondaryBrush}" />

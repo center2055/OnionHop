@@ -334,7 +334,7 @@
                 <TextBlock Text="{DynamicResource Logs.TotalEntries}"
                            Classes="SectionCaption" />
                 <TextBlock Text="{Binding TotalEntries}"
-                           FontSize="24"
+                           FontSize="{DynamicResource OhFontSize24}"
                            FontWeight="SemiBold" />
               </StackPanel>
             </Border>
@@ -353,7 +353,7 @@
                 <TextBlock Text="{DynamicResource Logs.LevelError}"
                            Classes="SectionCaption" />
                 <TextBlock Text="{Binding ErrorEntries}"
-                           FontSize="22"
+                           FontSize="{DynamicResource OhFontSize22}"
                            FontWeight="SemiBold"
                            Foreground="{DynamicResource DangerBrush}" />
               </StackPanel>
@@ -365,7 +365,7 @@
                 <TextBlock Text="{DynamicResource Logs.LevelWarning}"
                            Classes="SectionCaption" />
                 <TextBlock Text="{Binding WarningEntries}"
-                           FontSize="22"
+                           FontSize="{DynamicResource OhFontSize22}"
                            FontWeight="SemiBold"
                            Foreground="{DynamicResource WarningBrush}" />
               </StackPanel>
@@ -376,7 +376,7 @@
                 <TextBlock Text="{DynamicResource Logs.LevelInfo}"
                            Classes="SectionCaption" />
                 <TextBlock Text="{Binding InfoEntries}"
-                           FontSize="22"
+                           FontSize="{DynamicResource OhFontSize22}"
                            FontWeight="SemiBold"
                            Foreground="{DynamicResource InfoBrush}" />
               </StackPanel>

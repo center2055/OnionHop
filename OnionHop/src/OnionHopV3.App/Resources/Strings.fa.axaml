@@ -421,6 +421,10 @@
   <x:String x:Key="Settings.AccentColor">رنگ تاکیدی</x:String>
   <x:String x:Key="Settings.AccentColorHint">رنگ تاکیدی رابط کاربری را بدون تغییر رفتار مسیریابی تعویض می‌کند.</x:String>
   <x:String x:Key="Settings.LanguageHint">فقط بومی‌سازی رابط کاربری. رفتار اتصال تغییر نمی‌کند.</x:String>
+  <x:String x:Key="Settings.TextSize">اندازه متن</x:String>
+  <x:String x:Key="Settings.TextSizeHint">متن‌های OnionHop را بزرگ‌تر می‌کند، از جمله توضیحاتی مانند همین.</x:String>
+  <x:String x:Key="Settings.TextSizeDefault">{0}% (پیش‌فرض)</x:String>
+  <x:String x:Key="Settings.TextSizePercent">{0}%</x:String>
   <x:String x:Key="Settings.NativeChromeHint">از نوار عنوان بومی استفاده کنید جایی که یکپارچگی پلتفرم بهتر به نظر می‌رسد.</x:String>
   <x:String x:Key="Settings.PrivacySecurity">حریم خصوصی &amp; امنیت</x:String>
   <x:String x:Key="Settings.ClearSessionDataOnDisconnect">پاک کردن داده‌های جلسه هنگام قطع اتصال</x:String>

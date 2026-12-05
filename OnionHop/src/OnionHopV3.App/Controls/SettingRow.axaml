@@ -9,13 +9,13 @@
                 MinWidth="0">
       <TextBlock Text="{Binding Title, ElementName=Root}"
                  FontWeight="SemiBold"
-                 FontSize="14"
+                 FontSize="{DynamicResource OhFontSize14}"
                  Foreground="{DynamicResource TextPrimaryBrush}"
                  TextWrapping="Wrap" />
 
       <TextBlock Text="{Binding Description, ElementName=Root}"
-                 Foreground="{DynamicResource TextMutedBrush}"
-                 FontSize="12"
+                 Foreground="{DynamicResource TextSecondaryBrush}"
+                 FontSize="{DynamicResource OhFontSize13}"
                  TextWrapping="Wrap" />
     </StackPanel>
 

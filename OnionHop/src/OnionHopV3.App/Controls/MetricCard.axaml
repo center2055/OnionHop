@@ -12,12 +12,12 @@
       <TextBlock Text="{Binding Title, ElementName=Root}"
                  Classes="SectionCaption" />
       <TextBlock Text="{Binding Value, ElementName=Root}"
-                 FontSize="18"
+                 FontSize="{DynamicResource OhFontSize18}"
                  FontWeight="SemiBold"
                  TextWrapping="Wrap" />
       <TextBlock Text="{Binding Caption, ElementName=Root}"
                  Foreground="{DynamicResource TextMutedBrush}"
-                 FontSize="11"
+                 FontSize="{DynamicResource OhFontSize11}"
                  LineHeight="14"
                  MaxLines="2"
                  TextTrimming="CharacterEllipsis"

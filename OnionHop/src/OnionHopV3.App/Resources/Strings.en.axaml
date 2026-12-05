@@ -450,6 +450,10 @@
   <x:String x:Key="Settings.AccentColor">Accent color</x:String>
   <x:String x:Key="Settings.AccentColorHint">Switch the UI accent without changing routing behavior.</x:String>
   <x:String x:Key="Settings.LanguageHint">UI localization only. Connection behavior is unchanged.</x:String>
+  <x:String x:Key="Settings.TextSize">Text size</x:String>
+  <x:String x:Key="Settings.TextSizeHint">Makes the text in OnionHop larger, including descriptions like this one.</x:String>
+  <x:String x:Key="Settings.TextSizeDefault">{0}% (default)</x:String>
+  <x:String x:Key="Settings.TextSizePercent">{0}%</x:String>
   <x:String x:Key="Settings.NativeChromeHint">Use native titlebar controls where the platform integration looks better.</x:String>
   <x:String x:Key="Settings.PrivacySecurity">Privacy &amp; security</x:String>
   <x:String x:Key="Settings.ClearSessionDataOnDisconnect">Clear session data on disconnect</x:String>

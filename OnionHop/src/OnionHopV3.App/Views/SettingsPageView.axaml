@@ -65,6 +65,10 @@
                                     Description="{DynamicResource Settings.LanguageHint}"
                                     ItemsSource="{Binding State.LanguageOptions}"
                                     SelectedItem="{Binding State.SelectedLanguageOption}" />
+              <controls:DropdownRow Title="{DynamicResource Settings.TextSize}"
+                                    Description="{DynamicResource Settings.TextSizeHint}"
+                                    ItemsSource="{Binding State.TextScaleOptions}"
+                                    SelectedItem="{Binding State.SelectedTextScaleOption}" />
               <controls:ToggleRow Title="{DynamicResource Settings.ShowAdvancedHomeConnectionDetails}"
                                   Description="{DynamicResource Settings.ShowAdvancedHomeConnectionDetailsHint}"
                                   IsChecked="{Binding State.ShowAdvancedHomeConnectionDetails}" />
@@ -574,7 +578,7 @@
                 <TextBlock Text="{Binding State.HybridAppsSummary}"
                            TextWrapping="Wrap"
                            Opacity="0.7"
-                           FontSize="12" />
+                           FontSize="{DynamicResource OhFontSize12}" />
               </StackPanel>
               <controls:ToggleRow Title="{DynamicResource Settings.BlockQuic}"
                                   Description="{DynamicResource Settings.BlockQuicHint}"

@@ -168,7 +168,7 @@
                                 VerticalAlignment="Center">
                           <TextBlock Text="{Binding CountryDisplay}"
                                      FontWeight="SemiBold"
-                                     FontSize="12"
+                                     FontSize="{DynamicResource OhFontSize12}"
                                      HorizontalAlignment="Center"
                                      VerticalAlignment="Center"
                                      TextAlignment="Center" />
@@ -258,7 +258,7 @@
                   <controls:StatusBadge Text="{Binding SelectedRelay.RoleLabel}"
                                         Tone="{Binding SelectedRelay.RoleTone}" />
                   <TextBlock Text="{Binding SelectedRelay.Nickname}"
-                             FontSize="24"
+                             FontSize="{DynamicResource OhFontSize24}"
                              FontWeight="SemiBold" />
                   <Grid ColumnDefinitions="Auto,*"
                         ColumnSpacing="10"
@@ -324,7 +324,7 @@
                                 Padding="10,4"
                                 Margin="0,0,6,6">
                           <TextBlock Text="{Binding}"
-                                     FontSize="12"
+                                     FontSize="{DynamicResource OhFontSize12}"
                                      Foreground="{DynamicResource TextPrimaryBrush}" />
                         </Border>
                       </DataTemplate>

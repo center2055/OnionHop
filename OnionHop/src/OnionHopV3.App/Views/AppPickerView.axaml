@@ -29,7 +29,7 @@
                              TextTrimming="CharacterEllipsis" />
                   <TextBlock Text="{Binding ExecutableName}"
                              Opacity="0.6"
-                             FontSize="12" />
+                             FontSize="{DynamicResource OhFontSize12}" />
                 </StackPanel>
                 <ComboBox Grid.Column="1"
                           Width="160"

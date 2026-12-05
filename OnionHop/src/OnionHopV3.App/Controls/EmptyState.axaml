@@ -15,7 +15,7 @@
       <TextBlock Text="{Binding Title, ElementName=Root}"
                  HorizontalAlignment="Center"
                  FontWeight="SemiBold"
-                 FontSize="16" />
+                 FontSize="{DynamicResource OhFontSize16}" />
       <TextBlock Text="{Binding Description, ElementName=Root}"
                  HorizontalAlignment="Center"
                  Foreground="{DynamicResource TextMutedBrush}"

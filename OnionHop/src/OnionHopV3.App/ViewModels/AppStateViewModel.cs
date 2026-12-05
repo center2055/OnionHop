@@ -176,6 +176,7 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         nameof(BlockSiteCategories),
         nameof(SelectedLanguage),
         nameof(SelectedAccentColor),
+        nameof(SelectedTextScale),
         nameof(SelectedTorEngineMode),
         nameof(SelectedRelayRefreshInterval),
         nameof(SelectedUpdateChannel),
@@ -3129,6 +3130,7 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         };
 
         ApplyV3ThemeResources();
+        ApplyTextScale();
     }
 
     private void RefreshLanguageOptions()
@@ -3253,6 +3255,7 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         SelectedHardwareAccelerationModeOption = PickOption(TorOptionModeOptions, HardwareAccelerationMode);
         SelectedConnectionPaddingModeOption = PickOption(ConnectionPaddingModeOptions, ConnectionPaddingMode);
         SelectedAccentColorOption = PickOption(AccentColorOptions, SelectedAccentColor);
+        SelectedTextScaleOption = PickOption(TextScaleOptions, SelectedTextScale);
         SelectedTorEngineOption = PickOption(TorEngineOptions, SelectedTorEngineMode);
         SelectedRelayRefreshIntervalOption = PickOption(RelayRefreshIntervalOptions, SelectedRelayRefreshInterval);
         SelectedUpdateChannelOption = PickOption(UpdateChannelOptions, SelectedUpdateChannel);
