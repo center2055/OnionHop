@@ -1,5 +1,19 @@
 # Changelog
 
+## v3.12.1 (2026-12-05)
+
+Fixes
+- **Smart Connect checks that traffic gets through (#98).** On a network that slows down or cuts Tor connections, Tor can finish connecting while almost nothing gets through it. Smart Connect counted such a connection as working, stayed on it, and tried the same way first on the next connect. After connecting, Smart Connect now sends a few small requests through Tor. If almost none of them is answered, it says so in the log and moves on to the next strategy, such as bridges, and that way is no longer tried first on this network. If no other strategy is left, it keeps the connection and warns that it may be very slow.
+- **The log no longer shows your full IP address.** The line "Smart Connect: detected direct IP" printed the whole address. It is now shortened like the other lines, for example 151.238.x.x.
+- **Short bridge lists are checked too.** With fewer than four bridges, OnionHop handed them to Tor untested, and when none of them could be reached, Tor only retried until the attempt timed out. OnionHop now tests them first and still uses all of them, and when none answers, the log says so and what to try instead.
+- **A pinned exit relay is named in the log.** A relay saved under Settings, Advanced, "Manual Exit Node Fingerprint", for example with the button on the Relays page, overrides the exit location on Home. The connect log now says so, and that nothing connects while that relay is offline when "Strict manual exit fingerprint" is on.
+
+Additions
+- **Text size.** Settings, Appearance has a new "Text size" setting: 100%, 115%, 130% or 150%. It makes all text in OnionHop larger, not the window. The descriptions under each setting are also a little larger and darker, so they are easier to read.
+
+Updates
+- **Tor 0.4.9.17** from Tor Browser 16.0.3 (before: 0.4.9.16), in every package. lyrebird stays at 0.10.0.
+
 ## v3.12 (2026-11-19)
 
 Fixes
