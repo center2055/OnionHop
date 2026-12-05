@@ -77,7 +77,9 @@ ARTI_HOP_REPO_URL="https://github.com/center2055/ArtiHop.git"
 # gets the ArtiHop it was tested with and not whatever its main branch holds that day.
 ARTI_HOP_COMMIT="4a9f72780764960fb39b0f75615a314c3a9a253f"
 SNOWFLAKE_PROXY_PACKAGE="gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/proxy@latest"
-PT_GITLAB="https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports"
+# Source archives come through GitLab's API: its web archive route sends anonymous requests for a
+# commit (conjure is pinned to one) to the sign-in page, which arrived as an 18 KB HTML "archive".
+PT_GITLAB_API="https://gitlab.torproject.org/api/v4/projects/tpo%2Fanti-censorship%2Fpluggable-transports%2F"
 
 # Built from source for ARM. Tor and its libraries are pinned to these hashes. Tor, lyrebird and
 # conjure match what expert bundle $TOR_VERSION ships for x64.
@@ -131,7 +133,7 @@ go_build() {
 gitlab_source() {
     local dir="$TEMP_DIR/$1-src"
     mkdir -p "$dir" \
-        && download "$PT_GITLAB/$1/-/archive/$2/$1-$2.tar.gz" "$TEMP_DIR/$1-src.tar.gz" \
+        && download "${PT_GITLAB_API}$1/repository/archive.tar.gz?sha=$2" "$TEMP_DIR/$1-src.tar.gz" \
         && tar -xzf "$TEMP_DIR/$1-src.tar.gz" -C "$dir" --strip-components=1 \
         && echo "$dir"
 }
