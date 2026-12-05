@@ -123,6 +123,15 @@ jobs:
                   && bash /scripts/linux-cli-smoke.sh /opt/onionhop connect eth0'
           fi
 
+      # Smart Connect checks that traffic gets through Tor before it keeps a connection (#98). x64 only:
+      # the check is the same code on every architecture. Needs the Tor network, so a failure does not
+      # block the release upload.
+      - name: Smoke test - Smart Connect checks traffic
+        if: ${{ matrix.platform == '' }}
+        continue-on-error: true
+        timeout-minutes: 15
+        run: bash .github/scripts/linux-cli-smoke.sh "$PWD/publish-cli" smart
+
       # TUN mode as a normal user (#90): pkexec starts only the tunnel core as root. A container gets
       # a network of its own for the tunnel to take over, and a polkit rule stands in for the password
       # nobody can type here. Needs the Tor network, so a failure does not block the release upload.

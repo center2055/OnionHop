@@ -2,7 +2,8 @@
 # Smoke test for a published Linux CLI folder: every bundled binary must start on this machine's
 # architecture, and with "connect" the CLI must reach Tor and stop cleanly on SIGTERM (#89).
 #
-# Usage: linux-cli-smoke.sh <cli dir> [binaries|runtime|connect|tun|tun-mixed-blocked] [lan interface]
+# Usage: linux-cli-smoke.sh <cli dir> [binaries|runtime|connect|smart|tun|tun-mixed-blocked] [lan interface]
+# smart connects with Smart Connect, which must check that traffic gets through Tor (#98).
 # runtime checks only the bundled programs, without the CLI (the AppImage's usr/bin, #95).
 # With an interface, connect shares the proxy on that one (--lan-interface), else on all (--lan on).
 # tun runs as a normal user and expects pkexec to start the tunnel as root (#90); see
@@ -159,6 +160,38 @@ tun_connect_and_terminate() {
     echo "ok  TUN mode as a normal user: pkexec started the tunnel, traffic went through Tor, SIGTERM took it down"
 }
 
+# Smart Connect does not trust "connected" alone any more: after an attempt connects it sends a few
+# requests through Tor and only keeps the connection if they are answered (#98). On a runner with a
+# working network the check has to pass on the first strategy.
+smart_connect_checks_traffic() {
+    local log cli i
+    log="$(mktemp)"
+    "$DIR/OnionHopV3.Cli" connect --smart on --proxy-scope local >"$log" 2>&1 &
+    cli=$!
+
+    for i in $(seq 1 120); do
+        grep -q "disconnect and exit" "$log" && break
+        kill -0 "$cli" 2>/dev/null || break
+        sleep 3
+    done
+    cat "$log"
+
+    kill -TERM "$cli" 2>/dev/null
+    for i in $(seq 1 60); do
+        kill -0 "$cli" 2>/dev/null || break
+        sleep 1
+    done
+    kill -9 "$cli" 2>/dev/null
+    wait "$cli" 2>/dev/null
+
+    grep -q "Connected via" "$log" || fail "the CLI did not connect with Smart Connect"
+    grep -q "traffic gets through Tor (" "$log" || fail "Smart Connect did not report its traffic check"
+    if grep -q "test requests got through" "$log"; then
+        fail "the traffic check failed on a working network"
+    fi
+    echo "ok  Smart Connect connected and its traffic check passed"
+}
+
 # With the Mixed stack the tunnel core hands TCP to the kernel through the tunnel interface, and a
 # firewall that drops incoming traffic drops it there: names resolve, nothing connects (#97). The
 # test container has such a firewall. If the Mixed stack did get through it, the firewall would not
@@ -202,6 +235,7 @@ case "$MODE" in
     binaries) check_binaries ;;
     runtime) check_runtime ;;
     connect) connect_and_terminate ;;
+    smart) smart_connect_checks_traffic ;;
     tun) tun_connect_and_terminate ;;
     tun-mixed-blocked) tun_mixed_is_blocked ;;
     *) fail "unknown mode $MODE" ;;
