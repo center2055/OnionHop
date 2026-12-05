@@ -53,10 +53,10 @@ PT_DIR="$TOR_DIR/pluggable_transports"
 TEMP_DIR="$REPO_ROOT/temp_deps_linux"
 
 # Versions
-# Tor Browser's expert bundle, the same release on every platform: 16.0.1 ships tor 0.4.9.16 and
+# Tor Browser's expert bundle, the same release on every platform: 16.0.3 ships tor 0.4.9.17 and
 # lyrebird 0.10.0. A Tor Browser version says nothing about the tor inside it (15.0.14 still had 0.4.9.8),
 # so check the bundle's tor --version when moving this.
-TOR_VERSION="16.0.1"
+TOR_VERSION="16.0.3"
 WEBTUNNEL_VERSION="v0.0.7"
 # sing-box and Xray stay on the versions OnionHop's configs are tested against
 # (DependencyManager.SingBoxVersion / XrayVersion), checked against the same SHA-256s.
@@ -81,8 +81,8 @@ PT_GITLAB="https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transport
 
 # Built from source for ARM. Tor and its libraries are pinned to these hashes. Tor, lyrebird and
 # conjure match what expert bundle $TOR_VERSION ships for x64.
-TOR_SRC_VERSION="0.4.9.16"
-TOR_SRC_SHA256="6180e193152f4525bdca5475168419b2a2035b963c3c60162a187f86e6160e48"
+TOR_SRC_VERSION="0.4.9.17"
+TOR_SRC_SHA256="ff372c41ee7013557fe5b7acd96c909950b27a7959c59fcb87c02591682fabe2"
 OPENSSL_VERSION="3.5.9"
 OPENSSL_SHA256="603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a"
 LIBEVENT_VERSION="2.1.13-stable"

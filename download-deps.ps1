@@ -9,10 +9,10 @@ $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
 
 # Configuration
-# The same Tor Browser expert bundle as download-deps.sh (tor 0.4.9.16). "latest" put whatever Tor
+# The same Tor Browser expert bundle as download-deps.sh (tor 0.4.9.17). "latest" put whatever Tor
 # Browser had just released into the portable build, untested; pass -TorVersion latest to get it anyway.
 if ([string]::IsNullOrWhiteSpace($TorVersion)) {
-    $TorVersion = "16.0.1"
+    $TorVersion = "16.0.3"
 }
 $TorFallbackVersion = "15.0.26"
 $TorBaseUrl = "https://dist.torproject.org/torbrowser"
