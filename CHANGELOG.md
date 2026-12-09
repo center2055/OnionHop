@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+Fixes
+- **Linux: one set of window buttons (#99).** On Linux the desktop always draws its own title bar with minimize, maximize and close, and OnionHop added its own three buttons below it. OnionHop now uses only the system title bar on Linux, like on macOS, and the setting "Use native window chrome" is shown only on Windows, where it still switches between the two.
+
 ## v3.12.1 (2026-12-05)
 
 Fixes

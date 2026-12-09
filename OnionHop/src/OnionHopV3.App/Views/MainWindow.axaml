@@ -105,7 +105,8 @@
     </ui:NavigationView>
 
     <!-- Custom caption buttons, top-right, floating over the content. Shown only in the integrated
-         (chromeless) mode; hidden when the user opts into the native OS title bar. -->
+         (chromeless) mode on Windows; hidden when the user opts into the native OS title bar and
+         always on macOS and Linux, which keep the system title bar. -->
     <StackPanel Orientation="Horizontal"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Top"

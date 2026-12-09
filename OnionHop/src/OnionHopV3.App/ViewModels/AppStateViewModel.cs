@@ -659,12 +659,14 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
     public string ManualEntryFingerprintSummary => BuildFingerprintSummary(EntryNodeFingerprint);
     public string ManualMiddleFingerprintSummary => BuildFingerprintSummary(MiddleNodeFingerprint);
     public string ManualExitFingerprintSummary => BuildFingerprintSummary(ExitNodeFingerprint);
-    // macOS always uses native window chrome: the chromeless custom caption buttons are a Windows/
-    // Linux design (top-right, Segoe icons) and look broken next to macOS traffic lights. So custom
-    // chrome is never used on macOS regardless of the UseNativeTheme toggle.
-    public bool UseCustomChrome => !IsMacOS && !UseNativeTheme;
+    // The chromeless window with OnionHop's own caption buttons is a Windows design. macOS keeps its
+    // traffic lights. On Linux Avalonia runs through X11, where the window manager always draws its
+    // own title bar (the extend-client-area hints do nothing there), so OnionHop's buttons were a
+    // second set under the system's (#99). Both use the system title bar, and the toggle that
+    // switches between the two exists only on Windows.
+    public bool UseCustomChrome => IsWindows && !UseNativeTheme;
     public bool UseNativeMacChrome => IsMacOS;
-    public bool SupportsNativeWindowChrome => true;
+    public bool SupportsNativeWindowChrome => IsWindows;
     public bool CanConfigureSplitTunneling => IsTunMode && UseHybridRouting;
     public string BridgeDataLastUpdateText
     {

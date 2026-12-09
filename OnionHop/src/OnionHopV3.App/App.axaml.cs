@@ -76,8 +76,8 @@ public partial class App : Application
                 return Task.CompletedTask;
             };
 
-            // Use native OS chrome when the user opted in OR we're on macOS (where the custom chrome
-            // is never used). UseCustomChrome is the macOS-aware source of truth.
+            // Use native OS chrome when the user opted in, and always on macOS and Linux (where the
+            // custom chrome is never used). UseCustomChrome is the platform-aware source of truth.
             ApplyWindowChrome(desktop.MainWindow, !shell.State.UseCustomChrome);
             shell.State.PropertyChanged += (_, e) =>
             {
