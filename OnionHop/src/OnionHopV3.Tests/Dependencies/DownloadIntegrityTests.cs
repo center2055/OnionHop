@@ -79,17 +79,17 @@ public sealed class DownloadIntegrityTests
     {
         // The pinned value must not be replaceable by the same API that serves the download link.
         Assert.Equal(
-            "99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df",
-            DependencyManager.ExpectedCoreSha256("sing-box-1.14.4-windows-amd64.zip", "sha256:" + Hex));
+            "51fe912f6b357aca1863a747e9e521603c922fdc1557eecbef5f1271186c76f1",
+            DependencyManager.ExpectedCoreSha256("sing-box-1.14.9-windows-amd64.zip", "sha256:" + Hex));
     }
 
     [Theory]
-    [InlineData("sing-box-1.14.4-windows-amd64.zip")]
-    [InlineData("sing-box-1.14.4-darwin-amd64.tar.gz")]
-    [InlineData("sing-box-1.14.4-darwin-arm64.tar.gz")]
-    [InlineData("sing-box-1.14.4-linux-amd64.tar.gz")]
-    [InlineData("sing-box-1.14.4-linux-arm64.tar.gz")]
-    [InlineData("sing-box-1.14.4-linux-armv7.tar.gz")]
+    [InlineData("sing-box-1.14.9-windows-amd64.zip")]
+    [InlineData("sing-box-1.14.9-darwin-amd64.tar.gz")]
+    [InlineData("sing-box-1.14.9-darwin-arm64.tar.gz")]
+    [InlineData("sing-box-1.14.9-linux-amd64.tar.gz")]
+    [InlineData("sing-box-1.14.9-linux-arm64.tar.gz")]
+    [InlineData("sing-box-1.14.9-linux-armv7.tar.gz")]
     [InlineData("Xray-windows-64.zip")]
     [InlineData("Xray-macos-64.zip")]
     [InlineData("Xray-macos-arm64-v8a.zip")]
@@ -116,7 +116,7 @@ public sealed class DownloadIntegrityTests
         // Ties the asset names to the table: a platform that picks a name with no pinned hash would
         // fail every download whose release digest is missing.
         Assert.NotNull(DependencyManager.ExpectedCoreSha256(
-            "sing-box-1.14.4-" + PlatformHelper.SingBoxAssetFilterFor(windows, mac, architecture), null));
+            "sing-box-1.14.9-" + PlatformHelper.SingBoxAssetFilterFor(windows, mac, architecture), null));
         Assert.NotNull(DependencyManager.ExpectedCoreSha256(
             PlatformHelper.XrayAssetNameFor(windows, mac, architecture), null));
     }

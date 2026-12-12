@@ -9,10 +9,10 @@ $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
 
 # Configuration
-# The same Tor Browser expert bundle as download-deps.sh (tor 0.4.9.17). "latest" put whatever Tor
+# The same Tor Browser expert bundle as download-deps.sh (tor 0.4.9.18). "latest" put whatever Tor
 # Browser had just released into the portable build, untested; pass -TorVersion latest to get it anyway.
 if ([string]::IsNullOrWhiteSpace($TorVersion)) {
-    $TorVersion = "16.0.3"
+    $TorVersion = "16.0.4"
 }
 $TorFallbackVersion = "15.0.26"
 $TorBaseUrl = "https://dist.torproject.org/torbrowser"
@@ -20,10 +20,10 @@ $TorArchiveBaseUrl = "https://archive.torproject.org/tor-package-archive/torbrow
 # sing-box and Xray stay on the versions OnionHop's configs are tested against
 # (DependencyManager.SingBoxVersion / XrayVersion), checked against the same SHA-256s. Taking
 # "latest" put a sing-box the configs were never tested with into the portable build.
-$SingBoxVersion = "1.14.4"
+$SingBoxVersion = "1.14.9"
 $XrayVersion = "v26.11.9"
 $CoreSha256 = @{
-    "sing-box-1.14.4-windows-amd64.zip" = "99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df"
+    "sing-box-1.14.9-windows-amd64.zip" = "51fe912f6b357aca1863a747e9e521603c922fdc1557eecbef5f1271186c76f1"
     "Xray-windows-64.zip" = "1262522266337b824f07beb8e1375786b437683b3890105469088f8e17e0a69d"
 }
 $WintunUrl = "https://www.wintun.net/builds/wintun-0.14.1.zip"
@@ -40,8 +40,8 @@ $SnowflakeDir = Join-Path $RepoRoot "OnionHop\snowflake"
 $PtDir = Join-Path $TorDir "pluggable_transports"
 $TempDir = Join-Path $RepoRoot "temp_deps"
 $ArtiHopRepoUrl = "https://github.com/center2055/ArtiHop.git"
-# ArtiHop 0.3.0, the same commit as download-deps.sh: pinned, not whatever main holds that day.
-$ArtiHopCommit = "4a9f72780764960fb39b0f75615a314c3a9a253f"
+# ArtiHop 0.4.0, the same commit as download-deps.sh: pinned, not whatever main holds that day.
+$ArtiHopCommit = "7ad21b6935300cfc0216e5acff33e4b3a24de305"
 $SnowflakeProxyPackage = "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/proxy@latest"
 $SnowflakeClientPackage = "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/client@latest"
 

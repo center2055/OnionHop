@@ -1,9 +1,15 @@
 # Changelog
 
-## Unreleased
+## v3.12.2 (2026-12-12)
 
 Fixes
 - **Linux: one set of window buttons (#99).** On Linux the desktop always draws its own title bar with minimize, maximize and close, and OnionHop added its own three buttons below it. OnionHop now uses only the system title bar on Linux, like on macOS, and the setting "Use native window chrome" is shown only on Windows, where it still switches between the two.
+
+Updates
+- **Tor 0.4.9.18** from Tor Browser 16.0.4 (before: 0.4.9.17), in every package. It replaces the directory authority "bastet" with the new "sekhmet" and updates the fallback directories. tor now uses OpenSSL 3.5.10. lyrebird stays at 0.10.0.
+- **Arti 2.9.0** (before: 2.8.0) for the Arti engine on Windows. It contains three security fixes: a fix to Arti's process hardening on Windows, an updated curve25519-dalek for a problem on processors with AVX-512, and a fix for a crash in directory handling. It also removes "bastet" as a directory authority because of a possible compromise, and adds "sekhmet".
+- **ArtiHop 0.4.0**, now built on Arti 2.9 (before: ArtiHop 0.3.0 on Arti 2.8), with the same directory authority change and the curve25519-dalek and directory fixes.
+- **sing-box 1.14.9** (before: 1.14.4), bug fixes only.
 
 ## v3.12.1 (2026-12-05)
 

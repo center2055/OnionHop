@@ -53,29 +53,29 @@ PT_DIR="$TOR_DIR/pluggable_transports"
 TEMP_DIR="$REPO_ROOT/temp_deps_linux"
 
 # Versions
-# Tor Browser's expert bundle, the same release on every platform: 16.0.3 ships tor 0.4.9.17 and
+# Tor Browser's expert bundle, the same release on every platform: 16.0.4 ships tor 0.4.9.18 and
 # lyrebird 0.10.0. A Tor Browser version says nothing about the tor inside it (15.0.14 still had 0.4.9.8),
 # so check the bundle's tor --version when moving this.
-TOR_VERSION="16.0.3"
+TOR_VERSION="16.0.4"
 WEBTUNNEL_VERSION="v0.0.7"
 # sing-box and Xray stay on the versions OnionHop's configs are tested against
 # (DependencyManager.SingBoxVersion / XrayVersion), checked against the same SHA-256s.
-SING_BOX_VERSION="1.14.4"
+SING_BOX_VERSION="1.14.9"
 XRAY_VERSION="v26.11.9"
 SING_BOX_URL="https://github.com/SagerNet/sing-box/releases/download/v$SING_BOX_VERSION/sing-box-$SING_BOX_VERSION-linux-$SING_BOX_ARCH.tar.gz"
 XRAY_URL="https://github.com/XTLS/Xray-core/releases/download/$XRAY_VERSION/Xray-linux-$XRAY_ARCH.zip"
 CORE_SHA256="
-sing-box-1.14.4-linux-amd64.tar.gz 699a1b510aa4396b2176d32d1181920399ebf1e267835da6f3b598d0f7c24968
-sing-box-1.14.4-linux-arm64.tar.gz 436441f76ee2f7fe21b5b2d426d3cb261a480455a704865789ad533e4273ec26
-sing-box-1.14.4-linux-armv7.tar.gz fd164ed45ebc784f657a3e1d0e0ad0f68afdcff864ee57122c2cfed3ddb80a00
+sing-box-1.14.9-linux-amd64.tar.gz 24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33
+sing-box-1.14.9-linux-arm64.tar.gz 4b5430e10694163a03abe0781213a4e1d9120394c21b65edcd6337d1b3a0d505
+sing-box-1.14.9-linux-armv7.tar.gz 10c9e594182f92185281fd7c860d50541ccbff7c2b95bfb141e7c006ab8a3cba
 Xray-linux-64.zip b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82
 Xray-linux-arm64-v8a.zip 64ed6858982a7f5eb85d88b811089063bd4f17561f4c8f44e0f1dc8e6f6430be
 Xray-linux-arm32-v7a.zip 19c51e08a6562705fb1cb032a84fd87df21d7e27b194f035be7e754dbe3a97b3
 "
 ARTI_HOP_REPO_URL="https://github.com/center2055/ArtiHop.git"
-# ArtiHop 0.3.0 (Arti 2.8, exit country). Pinned to a commit like everything else here, so a build
+# ArtiHop 0.4.0 (Arti 2.9). Pinned to a commit like everything else here, so a build
 # gets the ArtiHop it was tested with and not whatever its main branch holds that day.
-ARTI_HOP_COMMIT="4a9f72780764960fb39b0f75615a314c3a9a253f"
+ARTI_HOP_COMMIT="7ad21b6935300cfc0216e5acff33e4b3a24de305"
 SNOWFLAKE_PROXY_PACKAGE="gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/proxy@latest"
 # Source archives come through GitLab's API: its web archive route sends anonymous requests for a
 # commit (conjure is pinned to one) to the sign-in page, which arrived as an 18 KB HTML "archive".
@@ -83,10 +83,10 @@ PT_GITLAB_API="https://gitlab.torproject.org/api/v4/projects/tpo%2Fanti-censorsh
 
 # Built from source for ARM. Tor and its libraries are pinned to these hashes. Tor, lyrebird and
 # conjure match what expert bundle $TOR_VERSION ships for x64.
-TOR_SRC_VERSION="0.4.9.17"
-TOR_SRC_SHA256="ff372c41ee7013557fe5b7acd96c909950b27a7959c59fcb87c02591682fabe2"
-OPENSSL_VERSION="3.5.9"
-OPENSSL_SHA256="603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a"
+TOR_SRC_VERSION="0.4.9.18"
+TOR_SRC_SHA256="d40321e3b9fadd8783e2c9d1606586592f2c65184b1c6e81d1fbe3fd586cdc59"
+OPENSSL_VERSION="3.5.10"
+OPENSSL_SHA256="809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
 LIBEVENT_VERSION="2.1.13-stable"
 LIBEVENT_SHA256="f7e9383b8c0baa81b687e5b5eecc01beefaf1b19b64151d95ed61647fe7a315c"
 ZLIB_VERSION="1.4"

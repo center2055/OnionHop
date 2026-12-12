@@ -30,7 +30,7 @@ internal sealed class DependencyManager
     // fresh install could get a core the generated configs had never been tested against, and
     // sing-box has broken existing configs between minor releases before. When bumping the bundled
     // cores, update the versions and the hashes below together.
-    internal const string SingBoxVersion = "1.14.4";
+    internal const string SingBoxVersion = "1.14.9";
     internal const string XrayVersion = "26.11.9";
     private const string SingBoxApiUrl = "https://api.github.com/repos/SagerNet/sing-box/releases/tags/v" + SingBoxVersion;
     private const string XrayApiUrl = "https://api.github.com/repos/XTLS/Xray-core/releases/tags/v" + XrayVersion;
@@ -39,12 +39,12 @@ internal sealed class DependencyManager
     // Pinned here so the check does not depend on the same API that hands out the download link.
     private static readonly IReadOnlyDictionary<string, string> PinnedCoreSha256 = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["sing-box-1.14.4-windows-amd64.zip"] = "99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df",
-        ["sing-box-1.14.4-darwin-amd64.tar.gz"] = "eae86b9b033bba50b7c44ab719e4bfac0aca05efd28483390ed3aa510f32db25",
-        ["sing-box-1.14.4-darwin-arm64.tar.gz"] = "0d8c7f5ed5d587b0f1a5e9772a708ec3bfa4ac4c9329604b01d8d9c2ba406838",
-        ["sing-box-1.14.4-linux-amd64.tar.gz"] = "699a1b510aa4396b2176d32d1181920399ebf1e267835da6f3b598d0f7c24968",
-        ["sing-box-1.14.4-linux-arm64.tar.gz"] = "436441f76ee2f7fe21b5b2d426d3cb261a480455a704865789ad533e4273ec26",
-        ["sing-box-1.14.4-linux-armv7.tar.gz"] = "fd164ed45ebc784f657a3e1d0e0ad0f68afdcff864ee57122c2cfed3ddb80a00",
+        ["sing-box-1.14.9-windows-amd64.zip"] = "51fe912f6b357aca1863a747e9e521603c922fdc1557eecbef5f1271186c76f1",
+        ["sing-box-1.14.9-darwin-amd64.tar.gz"] = "fd04b6a862e146e63d0669d2f94d390e128023a6a0290f25a16f243457d1a4c6",
+        ["sing-box-1.14.9-darwin-arm64.tar.gz"] = "eabde74438348b7e4566515eb76a7b575578fd38578189ecbd98586e50c462b5",
+        ["sing-box-1.14.9-linux-amd64.tar.gz"] = "24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33",
+        ["sing-box-1.14.9-linux-arm64.tar.gz"] = "4b5430e10694163a03abe0781213a4e1d9120394c21b65edcd6337d1b3a0d505",
+        ["sing-box-1.14.9-linux-armv7.tar.gz"] = "10c9e594182f92185281fd7c860d50541ccbff7c2b95bfb141e7c006ab8a3cba",
         ["Xray-windows-64.zip"] = "1262522266337b824f07beb8e1375786b437683b3890105469088f8e17e0a69d",
         ["Xray-macos-64.zip"] = "488963e676e06f5e48547f9dd38116aaca8de4234959b4272ae8f284e658dfd0",
         ["Xray-macos-arm64-v8a.zip"] = "233f0c66681cd0726f81a6b2b6ed6a5710869e312047b522e46ed53035bebd26",

@@ -14,21 +14,21 @@ PT_DIR="$TOR_DIR/pluggable_transports"
 TEMP_DIR="$REPO_ROOT/temp_deps_macos"
 
 # Versions (keep in sync with download-deps.sh)
-TOR_VERSION="16.0.3"
+TOR_VERSION="16.0.4"
 WEBTUNNEL_VERSION="v0.0.7"
 # sing-box and Xray stay on the versions OnionHop's configs are tested against
 # (DependencyManager.SingBoxVersion / XrayVersion), checked against the same SHA-256s.
-SING_BOX_VERSION="1.14.4"
+SING_BOX_VERSION="1.14.9"
 XRAY_VERSION="v26.11.9"
 CORE_SHA256="
-sing-box-1.14.4-darwin-amd64.tar.gz eae86b9b033bba50b7c44ab719e4bfac0aca05efd28483390ed3aa510f32db25
-sing-box-1.14.4-darwin-arm64.tar.gz 0d8c7f5ed5d587b0f1a5e9772a708ec3bfa4ac4c9329604b01d8d9c2ba406838
+sing-box-1.14.9-darwin-amd64.tar.gz fd04b6a862e146e63d0669d2f94d390e128023a6a0290f25a16f243457d1a4c6
+sing-box-1.14.9-darwin-arm64.tar.gz eabde74438348b7e4566515eb76a7b575578fd38578189ecbd98586e50c462b5
 Xray-macos-64.zip 488963e676e06f5e48547f9dd38116aaca8de4234959b4272ae8f284e658dfd0
 Xray-macos-arm64-v8a.zip 233f0c66681cd0726f81a6b2b6ed6a5710869e312047b522e46ed53035bebd26
 "
 ARTI_HOP_REPO_URL="https://github.com/center2055/ArtiHop.git"
-# ArtiHop 0.3.0, the same commit as download-deps.sh.
-ARTI_HOP_COMMIT="4a9f72780764960fb39b0f75615a314c3a9a253f"
+# ArtiHop 0.4.0, the same commit as download-deps.sh.
+ARTI_HOP_COMMIT="7ad21b6935300cfc0216e5acff33e4b3a24de305"
 SNOWFLAKE_REPO_URL="https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake.git"
 
 mkdir -p "$TOR_DIR" "$VPN_DIR" "$ARTI_HOP_DIR" "$SNOWFLAKE_DIR" "$PT_DIR" "$TEMP_DIR"
