@@ -1,11 +1,11 @@
 {
- "UpdatedUtc": "2026-12-05T21:55:00Z",
+ "UpdatedUtc": "2026-12-12T13:02:00Z",
  "Countries": [
   {
    "CountryCode": "al",
    "CountryName": "Albania",
-   "TotalNodes": 10,
-   "EntryNodes": 4,
+   "TotalNodes": 9,
+   "EntryNodes": 3,
    "ExitNodes": 0
   },
   {
@@ -25,71 +25,71 @@
   {
    "CountryCode": "au",
    "CountryName": "Australia",
-   "TotalNodes": 52,
-   "EntryNodes": 6,
+   "TotalNodes": 56,
+   "EntryNodes": 1,
    "ExitNodes": 3
   },
   {
    "CountryCode": "at",
    "CountryName": "Austria",
-   "TotalNodes": 243,
-   "EntryNodes": 22,
+   "TotalNodes": 249,
+   "EntryNodes": 21,
    "ExitNodes": 123
   },
   {
    "CountryCode": "az",
    "CountryName": "Azerbaijan",
    "TotalNodes": 2,
-   "EntryNodes": 1,
+   "EntryNodes": 0,
    "ExitNodes": 1
   },
   {
    "CountryCode": "bd",
    "CountryName": "Bangladesh",
-   "TotalNodes": 1,
+   "TotalNodes": 3,
    "EntryNodes": 0,
    "ExitNodes": 0
   },
   {
    "CountryCode": "be",
    "CountryName": "Belgium",
-   "TotalNodes": 18,
+   "TotalNodes": 19,
    "EntryNodes": 10,
    "ExitNodes": 1
   },
   {
    "CountryCode": "ba",
    "CountryName": "Bosnia and Herzegovina",
-   "TotalNodes": 4,
-   "EntryNodes": 3,
-   "ExitNodes": 3
+   "TotalNodes": 12,
+   "EntryNodes": 4,
+   "ExitNodes": 11
   },
   {
    "CountryCode": "br",
    "CountryName": "Brazil",
-   "TotalNodes": 34,
-   "EntryNodes": 12,
+   "TotalNodes": 33,
+   "EntryNodes": 5,
    "ExitNodes": 0
   },
   {
    "CountryCode": "bg",
    "CountryName": "Bulgaria",
-   "TotalNodes": 56,
-   "EntryNodes": 36,
-   "ExitNodes": 13
+   "TotalNodes": 51,
+   "EntryNodes": 35,
+   "ExitNodes": 12
   },
   {
    "CountryCode": "ca",
    "CountryName": "Canada",
-   "TotalNodes": 194,
-   "EntryNodes": 91,
-   "ExitNodes": 4
+   "TotalNodes": 200,
+   "EntryNodes": 95,
+   "ExitNodes": 5
   },
   {
    "CountryCode": "cl",
    "CountryName": "Chile",
-   "TotalNodes": 20,
-   "EntryNodes": 7,
+   "TotalNodes": 29,
+   "EntryNodes": 4,
    "ExitNodes": 3
   },
   {
@@ -102,8 +102,8 @@
   {
    "CountryCode": "co",
    "CountryName": "Colombia",
-   "TotalNodes": 8,
-   "EntryNodes": 4,
+   "TotalNodes": 9,
+   "EntryNodes": 3,
    "ExitNodes": 0
   },
   {
@@ -116,7 +116,7 @@
   {
    "CountryCode": "hr",
    "CountryName": "Croatia",
-   "TotalNodes": 13,
+   "TotalNodes": 12,
    "EntryNodes": 7,
    "ExitNodes": 3
   },
@@ -130,57 +130,57 @@
   {
    "CountryCode": "cz",
    "CountryName": "Czechia",
-   "TotalNodes": 105,
-   "EntryNodes": 55,
+   "TotalNodes": 107,
+   "EntryNodes": 61,
    "ExitNodes": 13
   },
   {
    "CountryCode": "dk",
    "CountryName": "Denmark",
-   "TotalNodes": 40,
-   "EntryNodes": 30,
+   "TotalNodes": 41,
+   "EntryNodes": 29,
    "ExitNodes": 17
   },
   {
    "CountryCode": "ee",
    "CountryName": "Estonia",
-   "TotalNodes": 28,
+   "TotalNodes": 29,
    "EntryNodes": 18,
-   "ExitNodes": 0
+   "ExitNodes": 1
   },
   {
    "CountryCode": "eu",
    "CountryName": "European Union",
-   "TotalNodes": 10,
-   "EntryNodes": 8,
+   "TotalNodes": 12,
+   "EntryNodes": 7,
    "ExitNodes": 2
   },
   {
    "CountryCode": "fi",
    "CountryName": "Finland",
-   "TotalNodes": 178,
-   "EntryNodes": 97,
-   "ExitNodes": 15
+   "TotalNodes": 182,
+   "EntryNodes": 108,
+   "ExitNodes": 14
   },
   {
    "CountryCode": "fr",
    "CountryName": "France",
-   "TotalNodes": 411,
-   "EntryNodes": 330,
+   "TotalNodes": 417,
+   "EntryNodes": 341,
    "ExitNodes": 64
   },
   {
    "CountryCode": "de",
    "CountryName": "Germany",
-   "TotalNodes": 1762,
-   "EntryNodes": 947,
+   "TotalNodes": 1770,
+   "EntryNodes": 992,
    "ExitNodes": 387
   },
   {
    "CountryCode": "gr",
    "CountryName": "Greece",
-   "TotalNodes": 15,
-   "EntryNodes": 9,
+   "TotalNodes": 13,
+   "EntryNodes": 6,
    "ExitNodes": 0
   },
   {
@@ -193,36 +193,36 @@
   {
    "CountryCode": "hk",
    "CountryName": "Hong Kong",
-   "TotalNodes": 24,
-   "EntryNodes": 8,
-   "ExitNodes": 7
+   "TotalNodes": 26,
+   "EntryNodes": 9,
+   "ExitNodes": 8
   },
   {
    "CountryCode": "hu",
    "CountryName": "Hungary",
-   "TotalNodes": 68,
+   "TotalNodes": 78,
    "EntryNodes": 49,
-   "ExitNodes": 10
+   "ExitNodes": 13
   },
   {
    "CountryCode": "is",
    "CountryName": "Iceland",
-   "TotalNodes": 25,
+   "TotalNodes": 28,
    "EntryNodes": 8,
-   "ExitNodes": 11
+   "ExitNodes": 14
   },
   {
    "CountryCode": "in",
    "CountryName": "India",
-   "TotalNodes": 33,
-   "EntryNodes": 6,
+   "TotalNodes": 36,
+   "EntryNodes": 4,
    "ExitNodes": 1
   },
   {
    "CountryCode": "id",
    "CountryName": "Indonesia",
-   "TotalNodes": 18,
-   "EntryNodes": 5,
+   "TotalNodes": 19,
+   "EntryNodes": 4,
    "ExitNodes": 7
   },
   {
@@ -243,15 +243,15 @@
    "CountryCode": "it",
    "CountryName": "Italy",
    "TotalNodes": 101,
-   "EntryNodes": 67,
+   "EntryNodes": 73,
    "ExitNodes": 13
   },
   {
    "CountryCode": "jp",
    "CountryName": "Japan",
-   "TotalNodes": 74,
-   "EntryNodes": 19,
-   "ExitNodes": 2
+   "TotalNodes": 76,
+   "EntryNodes": 3,
+   "ExitNodes": 1
   },
   {
    "CountryCode": "kz",
@@ -263,65 +263,65 @@
   {
    "CountryCode": "kr",
    "CountryName": "Korea, Republic of",
-   "TotalNodes": 19,
-   "EntryNodes": 2,
-   "ExitNodes": 1
+   "TotalNodes": 22,
+   "EntryNodes": 1,
+   "ExitNodes": 2
   },
   {
    "CountryCode": "kg",
    "CountryName": "Kyrgyzstan",
    "TotalNodes": 1,
-   "EntryNodes": 1,
+   "EntryNodes": 0,
    "ExitNodes": 0
   },
   {
    "CountryCode": "lv",
    "CountryName": "Latvia",
    "TotalNodes": 23,
-   "EntryNodes": 12,
+   "EntryNodes": 9,
    "ExitNodes": 0
   },
   {
    "CountryCode": "lt",
    "CountryName": "Lithuania",
-   "TotalNodes": 26,
-   "EntryNodes": 16,
-   "ExitNodes": 3
+   "TotalNodes": 27,
+   "EntryNodes": 17,
+   "ExitNodes": 5
   },
   {
    "CountryCode": "lu",
    "CountryName": "Luxembourg",
-   "TotalNodes": 34,
-   "EntryNodes": 24,
-   "ExitNodes": 18
+   "TotalNodes": 35,
+   "EntryNodes": 28,
+   "ExitNodes": 17
   },
   {
    "CountryCode": "mk",
    "CountryName": "Macedonia, the former Yugoslav Republic of",
    "TotalNodes": 1,
-   "EntryNodes": 0,
+   "EntryNodes": 1,
    "ExitNodes": 0
   },
   {
    "CountryCode": "my",
    "CountryName": "Malaysia",
    "TotalNodes": 15,
-   "EntryNodes": 6,
+   "EntryNodes": 1,
    "ExitNodes": 5
   },
   {
    "CountryCode": "mx",
    "CountryName": "Mexico",
    "TotalNodes": 14,
-   "EntryNodes": 6,
+   "EntryNodes": 5,
    "ExitNodes": 2
   },
   {
    "CountryCode": "md",
    "CountryName": "Moldova, Republic of",
-   "TotalNodes": 48,
-   "EntryNodes": 21,
-   "ExitNodes": 6
+   "TotalNodes": 46,
+   "EntryNodes": 24,
+   "ExitNodes": 5
   },
   {
    "CountryCode": "ma",
@@ -333,15 +333,15 @@
   {
    "CountryCode": "nl",
    "CountryName": "Netherlands",
-   "TotalNodes": 1263,
-   "EntryNodes": 522,
-   "ExitNodes": 659
+   "TotalNodes": 1243,
+   "EntryNodes": 559,
+   "ExitNodes": 657
   },
   {
    "CountryCode": "nz",
    "CountryName": "New Zealand",
-   "TotalNodes": 16,
-   "EntryNodes": 6,
+   "TotalNodes": 15,
+   "EntryNodes": 3,
    "ExitNodes": 2
   },
   {
@@ -354,15 +354,15 @@
   {
    "CountryCode": "no",
    "CountryName": "Norway",
-   "TotalNodes": 85,
-   "EntryNodes": 76,
+   "TotalNodes": 83,
+   "EntryNodes": 77,
    "ExitNodes": 40
   },
   {
    "CountryCode": "pe",
    "CountryName": "Peru",
    "TotalNodes": 3,
-   "EntryNodes": 1,
+   "EntryNodes": 2,
    "ExitNodes": 2
   },
   {
@@ -375,9 +375,9 @@
   {
    "CountryCode": "pl",
    "CountryName": "Poland",
-   "TotalNodes": 127,
-   "EntryNodes": 77,
-   "ExitNodes": 9
+   "TotalNodes": 126,
+   "EntryNodes": 83,
+   "ExitNodes": 10
   },
   {
    "CountryCode": "pt",
@@ -389,9 +389,9 @@
   {
    "CountryCode": "ro",
    "CountryName": "Romania",
-   "TotalNodes": 175,
-   "EntryNodes": 42,
-   "ExitNodes": 61
+   "TotalNodes": 111,
+   "EntryNodes": 47,
+   "ExitNodes": 18
   },
   {
    "CountryCode": "ru",
@@ -412,7 +412,7 @@
    "CountryName": "Serbia",
    "TotalNodes": 13,
    "EntryNodes": 8,
-   "ExitNodes": 5
+   "ExitNodes": 4
   },
   {
    "CountryCode": "sc",
@@ -424,8 +424,8 @@
   {
    "CountryCode": "sg",
    "CountryName": "Singapore",
-   "TotalNodes": 62,
-   "EntryNodes": 18,
+   "TotalNodes": 64,
+   "EntryNodes": 10,
    "ExitNodes": 9
   },
   {
@@ -445,58 +445,58 @@
   {
    "CountryCode": "za",
    "CountryName": "South Africa",
-   "TotalNodes": 30,
+   "TotalNodes": 28,
    "EntryNodes": 14,
-   "ExitNodes": 10
+   "ExitNodes": 9
   },
   {
    "CountryCode": "es",
    "CountryName": "Spain",
    "TotalNodes": 96,
-   "EntryNodes": 60,
+   "EntryNodes": 56,
    "ExitNodes": 3
   },
   {
    "CountryCode": "se",
    "CountryName": "Sweden",
-   "TotalNodes": 302,
-   "EntryNodes": 140,
-   "ExitNodes": 168
+   "TotalNodes": 294,
+   "EntryNodes": 146,
+   "ExitNodes": 164
   },
   {
    "CountryCode": "ch",
    "CountryName": "Switzerland",
-   "TotalNodes": 220,
-   "EntryNodes": 171,
-   "ExitNodes": 24
+   "TotalNodes": 215,
+   "EntryNodes": 169,
+   "ExitNodes": 23
   },
   {
    "CountryCode": "tw",
    "CountryName": "Taiwan",
-   "TotalNodes": 12,
-   "EntryNodes": 5,
-   "ExitNodes": 3
+   "TotalNodes": 11,
+   "EntryNodes": 3,
+   "ExitNodes": 2
   },
   {
    "CountryCode": "th",
    "CountryName": "Thailand",
    "TotalNodes": 4,
-   "EntryNodes": 1,
+   "EntryNodes": 0,
    "ExitNodes": 0
   },
   {
    "CountryCode": "tr",
    "CountryName": "Turkey",
-   "TotalNodes": 10,
-   "EntryNodes": 3,
+   "TotalNodes": 11,
+   "EntryNodes": 2,
    "ExitNodes": 2
   },
   {
    "CountryCode": "ua",
    "CountryName": "Ukraine",
-   "TotalNodes": 52,
-   "EntryNodes": 33,
-   "ExitNodes": 13
+   "TotalNodes": 51,
+   "EntryNodes": 30,
+   "ExitNodes": 12
   },
   {
    "CountryCode": "ae",
@@ -508,21 +508,21 @@
   {
    "CountryCode": "gb",
    "CountryName": "United Kingdom of Great Britain and Northern Ireland",
-   "TotalNodes": 242,
-   "EntryNodes": 132,
-   "ExitNodes": 10
+   "TotalNodes": 247,
+   "EntryNodes": 142,
+   "ExitNodes": 9
   },
   {
    "CountryCode": "us",
    "CountryName": "United States of America",
-   "TotalNodes": 3390,
-   "EntryNodes": 2153,
-   "ExitNodes": 1073
+   "TotalNodes": 3430,
+   "EntryNodes": 2213,
+   "ExitNodes": 1097
   },
   {
    "CountryCode": "vn",
    "CountryName": "Viet Nam",
-   "TotalNodes": 12,
+   "TotalNodes": 11,
    "EntryNodes": 2,
    "ExitNodes": 3
   },
@@ -530,7 +530,7 @@
    "CountryCode": "vg",
    "CountryName": "Virgin Islands, British",
    "TotalNodes": 2,
-   "EntryNodes": 0,
+   "EntryNodes": 1,
    "ExitNodes": 2
   }
  ]
