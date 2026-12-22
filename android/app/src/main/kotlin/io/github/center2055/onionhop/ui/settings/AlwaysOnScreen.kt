@@ -18,12 +18,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.center2055.onionhop.R
+import io.github.center2055.onionhop.textLocale
 import io.github.center2055.onionhop.ui.components.Intro
 import io.github.center2055.onionhop.ui.components.MainButton
 import io.github.center2055.onionhop.ui.components.ScreenFrame
@@ -78,7 +78,7 @@ private fun ColumnScope.Step(number: Int, @StringRes text: Int) = Row(
     Modifier.align(Alignment.Start).padding(horizontal = Spacing.l, vertical = Spacing.s).semantics(mergeDescendants = true) {},
     horizontalArrangement = Arrangement.spacedBy(Spacing.l),
 ) {
-    val digits = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0])
+    val digits = NumberFormat.getIntegerInstance(textLocale())
     Text(digits.format(number), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
     Text(stringResource(text), style = MaterialTheme.typography.bodyLarge)
 }

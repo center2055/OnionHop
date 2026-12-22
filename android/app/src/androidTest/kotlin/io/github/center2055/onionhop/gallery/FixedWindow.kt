@@ -1,6 +1,7 @@
 package io.github.center2055.onionhop.gallery
 
 import android.content.res.Configuration
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -19,6 +20,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.unit.Density
@@ -67,13 +69,13 @@ internal fun FixedWindow(frame: Frame, layer: GraphicsLayer, content: @Composabl
     val context = LocalContext.current
     val current = LocalConfiguration.current
     val configuration = remember(frame) { Configuration(current).adapted(frame) }
-    // Made by Android, because it does not enlarge big text as much as small text.
-    val density = remember(configuration) { Density(context.createConfigurationContext(configuration)) }
-    val isRightToLeft = configuration.layoutDirection == Configuration.SCREENLAYOUT_LAYOUTDIR_RTL shr
-        Configuration.SCREENLAYOUT_LAYOUTDIR_SHIFT
+    val adapted = remember(configuration) { context.createConfigurationContext(configuration) }
+    val isRightToLeft = configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
     CompositionLocalProvider(
         LocalConfiguration provides configuration,
-        LocalDensity provides density,
+        LocalResources provides adapted.resources,
+        // Made by Android, because it does not enlarge big text as much as small text.
+        LocalDensity provides remember(adapted) { Density(adapted) },
         LocalLayoutDirection provides if (isRightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr,
         LocalWindowInfo provides remember(frame) { FixedWindowInfo(frame) },
     ) {

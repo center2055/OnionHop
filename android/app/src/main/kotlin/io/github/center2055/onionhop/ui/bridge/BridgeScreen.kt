@@ -15,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -26,6 +25,7 @@ import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.connectChoices
 import io.github.center2055.onionhop.settings.ownBridgeLines
+import io.github.center2055.onionhop.textLocale
 import io.github.center2055.onionhop.ui.ConnectionActions
 import io.github.center2055.onionhop.ui.Destination
 import io.github.center2055.onionhop.ui.components.ChoiceRow
@@ -96,7 +96,7 @@ private fun BridgeChoices(
             hint = stringResource(R.string.bridge_ask_hint),
         )
         LinkRow(
-            title = settings.country?.let { countryName(it, LocalConfiguration.current.locales[0]) }
+            title = settings.country?.let { countryName(it, textLocale()) }
                 ?: stringResource(R.string.country_automatic),
             onClick = { onOpen(Destination.COUNTRY) },
             position = RowPosition(2, 3),

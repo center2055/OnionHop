@@ -11,6 +11,7 @@ import androidx.core.text.BidiFormatter
 import androidx.core.text.TextDirectionHeuristicsCompat
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.countryName
+import io.github.center2055.onionhop.textLocale
 import io.github.center2055.onionhop.ui.components.LinkRow
 import io.github.center2055.onionhop.ui.components.RowGap
 import io.github.center2055.onionhop.ui.components.RowPosition
@@ -60,7 +61,7 @@ private fun routeText(route: List<RouteStep>): String {
 
 @Composable
 internal fun countryText(code: String?): String =
-    code?.let { countryName(it, currentLocale()) } ?: stringResource(R.string.home_country_unknown)
+    code?.let { countryName(it, textLocale()) } ?: stringResource(R.string.home_country_unknown)
 
 /** An address stays readable inside a text that runs from right to left. */
 internal fun leftToRight(address: String): String =

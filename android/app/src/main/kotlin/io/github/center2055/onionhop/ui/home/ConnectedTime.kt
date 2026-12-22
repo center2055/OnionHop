@@ -12,6 +12,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.center2055.onionhop.R
+import io.github.center2055.onionhop.textLocale
 import java.util.Locale
 import kotlinx.coroutines.delay
 
@@ -30,7 +31,7 @@ internal fun connectedFor(since: Long): String {
         }
     }
     if (minutes == 0L) return stringResource(R.string.home_connected_now)
-    return stringResource(R.string.home_connected_for, durationText(minutes, currentLocale()))
+    return stringResource(R.string.home_connected_for, durationText(minutes, textLocale()))
 }
 
 private fun minutesSince(since: Long): Long = (SystemClock.elapsedRealtime() - since) / MINUTE_MILLIS

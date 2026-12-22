@@ -37,6 +37,8 @@ class ProbeProvider : ContentProvider() {
         val connection = URL("https://check.torproject.org/api/ip").openConnection().apply {
             connectTimeout = TIMEOUT_MILLIS
             readTimeout = TIMEOUT_MILLIS
+            // Otherwise the next question may reuse a connection from before the VPN, which Android has cut.
+            setRequestProperty("Connection", "close")
         }
         val answer = connection.getInputStream().use { it.readBytes().decodeToString() }
         return if ("\"IsTor\":true" in answer) "yes" else "no"

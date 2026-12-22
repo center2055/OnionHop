@@ -13,9 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import io.github.center2055.onionhop.settings.ThemeSetting
+import io.github.center2055.onionhop.textLocale
 
 private val LocalOnionHopColors = staticCompositionLocalOf { LightColors }
 
@@ -53,7 +53,7 @@ fun OnionHopTheme(
         MaterialTheme(
             colorScheme = scheme,
             motionScheme = MotionScheme.standard(),
-            typography = typographyFor(LocalConfiguration.current.locales[0]),
+            typography = typographyFor(textLocale()),
             content = content,
         )
     }

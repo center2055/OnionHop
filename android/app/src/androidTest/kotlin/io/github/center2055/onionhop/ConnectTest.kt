@@ -55,6 +55,7 @@ class ConnectTest {
             answer = output.substringAfter("$method=", output).substringBefore("}]").trim()
             Log.i("ConnectTest", "$method: $answer")
             if (!answer.startsWith("failed")) return answer
+            Thread.sleep(PROBE_PAUSE_MILLIS)
         }
         return answer
     }
@@ -73,5 +74,8 @@ class ConnectTest {
     private companion object {
         const val CONNECT_LIMIT_MILLIS = 360_000L
         const val PROBE_TRIES = 3
+
+        /** Android remembers a failed name lookup for two seconds. */
+        const val PROBE_PAUSE_MILLIS = 3_000L
     }
 }

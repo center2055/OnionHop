@@ -24,5 +24,5 @@ fun countryName(code: String, locale: Locale): String = try {
     code
 }
 
-/** The same in the language of this context. */
-fun Context.countryName(code: String): String = countryName(code, resources.configuration.locales[0])
+/** The same in the language of the texts. */
+fun Context.countryName(code: String): String = countryName(code, textLocale())

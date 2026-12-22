@@ -5,12 +5,11 @@ import android.os.Build
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.label
-import java.util.Locale
+import io.github.center2055.onionhop.textLocale
 
 /** A text of [HomeUi], still without a language. */
 internal sealed interface HomeText {
@@ -50,7 +49,4 @@ private fun HomeText.Part.read(): Any = when (this) {
 
 @Composable
 internal fun percentText(percent: Int): String =
-    NumberFormat.getPercentInstance(currentLocale()).format(percent / 100.0)
-
-@Composable
-internal fun currentLocale(): Locale = LocalConfiguration.current.locales[0]
+    NumberFormat.getPercentInstance(textLocale()).format(percent / 100.0)

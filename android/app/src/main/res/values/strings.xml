@@ -1,6 +1,8 @@
 <resources>
     <!-- Used by more than one screen, or outside the screens. The texts of the screens are in the other strings files. -->
     <string name="app_name" translatable="false">OnionHop</string>
+    <!-- The language tag of this file, for example "de". Numbers and country names are written in this language. -->
+    <string name="text_language">en</string>
 
     <string name="nav_home">Home</string>
     <string name="nav_apps">Apps</string>

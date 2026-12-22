@@ -17,11 +17,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.countryName
+import io.github.center2055.onionhop.textLocale
 import io.github.center2055.onionhop.ui.components.ChoiceRow
 import io.github.center2055.onionhop.ui.components.EmptyState
 import io.github.center2055.onionhop.ui.components.Intro
@@ -40,7 +40,7 @@ internal data class NoCountry(val title: String, val hint: String)
 /** Names and sorts the countries in the background. Null until that is done, or while there are no [codes] yet. */
 @Composable
 internal fun rememberCountries(codes: Set<String>?): List<Country>? {
-    val language = LocalConfiguration.current.locales[0]
+    val language = textLocale()
     return produceState<List<Country>?>(null, codes, language) {
         if (codes != null) value = withContext(Dispatchers.Default) { countries(codes, language) }
     }.value
@@ -112,7 +112,7 @@ private fun CountryListPreview() = OnionHopTheme {
         CountryList(
             intro = "The country that websites see.",
             noCountry = NoCountry("Any country", "Tor chooses. Recommended."),
-            countries = listOf("at", "de", "nl", "se").map { Country(it, countryName(it, LocalConfiguration.current.locales[0]), "") },
+            countries = listOf("at", "de", "nl", "se").map { Country(it, countryName(it, textLocale()), "") },
             selected = "de",
             onSelect = {},
             padding = padding,

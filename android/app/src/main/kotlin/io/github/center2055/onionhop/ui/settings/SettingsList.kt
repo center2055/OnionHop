@@ -10,7 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.center2055.onionhop.R
@@ -18,6 +17,7 @@ import io.github.center2055.onionhop.countryName
 import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.ThemeSetting
+import io.github.center2055.onionhop.textLocale
 import io.github.center2055.onionhop.ui.Destination
 import io.github.center2055.onionhop.ui.bridge.bridgeChoice
 import io.github.center2055.onionhop.ui.components.LinkRow
@@ -78,7 +78,7 @@ private fun ConnectionRows(
         label = stringResource(R.string.settings_bridge),
     )
     LinkRow(
-        title = settings.exitCountry?.let { countryName(it, LocalConfiguration.current.locales[0]) }
+        title = settings.exitCountry?.let { countryName(it, textLocale()) }
             ?: stringResource(R.string.exit_any),
         onClick = { onOpen(Destination.EXIT) },
         position = RowPosition(1, count),
