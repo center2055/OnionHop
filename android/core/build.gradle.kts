@@ -17,3 +17,10 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
 }
+
+// BridgeAssetsTest reads the bridge lines that the app ships.
+val bridgeAssets = rootProject.layout.projectDirectory.dir("app/src/main/assets/bridges")
+tasks.test {
+    inputs.dir(bridgeAssets).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("bridgeAssets", bridgeAssets.asFile.path)
+}
