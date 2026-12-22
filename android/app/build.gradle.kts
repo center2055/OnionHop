@@ -84,6 +84,8 @@ android {
         jniLibs {
             // Tor and lyrebird are programs: Android only lets an app execute files it extracted at install time.
             useLegacyPackaging = true
+            // The Tor Project has no 32-bit x86 build: better no install there than an app without Tor.
+            excludes += "lib/x86/**"
             keepDebugSymbols += listOf("**/libTor.so", "**/libLyrebird.so")
         }
     }
