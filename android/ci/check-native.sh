@@ -5,7 +5,7 @@ set -euo pipefail
 readelf="$(ls "$ANDROID_HOME"/ndk/30.0.16248370/toolchains/llvm/prebuilt/*/bin/llvm-readelf | head -n 1)"
 fetch="$(cd "$(dirname "$0")/.." && pwd)/scripts/fetch-tor.sh"
 for apk in "$1"/*.apk; do
-  x="$(mktemp -d)"; unzip -q "$apk" -d "$x"
+  x="$(mktemp -d)"; unzip -q "$apk" 'lib/*/*' -d "$x"
   for so in "$x"/lib/*/*.so; do
     case "$so" in
       */libTor.so|*/libLyrebird.so)

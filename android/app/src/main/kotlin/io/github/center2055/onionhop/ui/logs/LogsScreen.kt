@@ -59,6 +59,7 @@ fun LogsScreen(logBook: LogBook, onBack: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val copied = stringResource(R.string.logs_copied)
+    val linesAtFirst = remember(logBook) { logBook.lines.value }
     val updates = remember(logBook) {
         // Tor can write many lines at once, and drawing each of them would make old phones slow.
         logBook.lines.transform {
@@ -66,7 +67,7 @@ fun LogsScreen(logBook: LogBook, onBack: () -> Unit) {
             delay(UPDATE_INTERVAL_MILLIS)
         }
     }
-    val lines by updates.collectAsStateWithLifecycle(logBook.lines.value)
+    val lines by updates.collectAsStateWithLifecycle(linesAtFirst)
 
     fun text() = logText(logBook.lines.value, ZoneId.systemDefault(), logHeader())
 

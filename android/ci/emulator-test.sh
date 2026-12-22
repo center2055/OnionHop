@@ -21,10 +21,22 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
   sleep 5
 done
 adb logcat -c || true # Android 8 sometimes refuses
-adb shell am instrument -w "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/instrument.txt" || true
+gallery=io.github.center2055.onionhop.gallery.GalleryTest
+instrument() { adb shell am instrument -w "$@" "$pkg.test/androidx.test.runner.AndroidJUnitRunner"; }
+instrument -e notClass "$gallery" | tee "$out/instrument.txt" || true
 adb exec-out screencap -p > "$out/screen.png" || true
+# Pictures of all screens. They look the same everywhere, so one version of Android is enough.
+api="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+if [ "$api" = 35 ]; then
+  instrument -e class "$gallery" | tee "$out/gallery.txt" || true
+  adb pull "/sdcard/Android/data/$pkg/files/gallery" "$out/" || true
+fi
 # Only this app's lines and crashes, and no addresses: the file is public.
 adb logcat -d -s OnionHop:* ConnectTest:* TestRunner:* AndroidRuntime:* DEBUG:* ActivityManager:E \
   | sed -E 's/([0-9]{1,3}\.){3}[0-9]{1,3}/[ip]/g' > "$out/logcat.txt" || true
 # am instrument exits 0 even when tests fail.
 grep -q '^OK (' "$out/instrument.txt"
+if [ "$api" = 35 ]; then
+  grep -q '^OK (' "$out/gallery.txt"
+  ls "$out"/gallery/*.png >/dev/null
+fi
