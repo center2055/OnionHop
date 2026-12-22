@@ -82,6 +82,7 @@
     <string name="home_failed_taken_over">حلّ تطبيق VPN آخر محل OnionHop.</string>
     <string name="home_failed_app_file">ملف OnionHop هذا تالف أو مخصص لجهاز آخر. ثبّت الإصدار %1$s.</string>
     <string name="home_failed_no_bridges">لا يوجد جسر لتجربته.</string>
+    <string name="home_failed_no_exit">ليس لدى Tor حاليًا نقطة خروج في البلد الذي اخترته.</string>
     <string name="home_failed_internal">حدث خطأ في OnionHop.</string>
     <string name="home_cause_no_answer">لم يصل أي رد على هذه الشبكة.</string>
     <string name="home_cause_not_started">لم يبدأ الاتصال بشبكة Tor.</string>
@@ -100,6 +101,8 @@
     <string name="home_next_ask_tor_hint">يعمل أيضًا عندما يكون Tor محظورًا، ويستغرق نصف دقيقة على الأكثر</string>
     <string name="home_next_add_bridges">إضافة جسور</string>
     <string name="home_next_add_bridges_hint">استخدام جسور حصلت عليها بنفسك</string>
+    <string name="home_next_exit">اختيار نقطة خروج أخرى</string>
+    <string name="home_next_exit_hint">«أي بلد» هو الخيار الأفضل</string>
     <string name="home_next_clock">ضبط الساعة</string>
     <string name="home_next_clock_hint">يفتح إعدادات التاريخ والوقت</string>
     <string name="home_next_vpn">فتح إعدادات VPN</string>

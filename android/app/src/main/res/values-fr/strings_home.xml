@@ -74,6 +74,7 @@
     <string name="home_failed_taken_over">Une autre appli VPN a remplacé OnionHop.</string>
     <string name="home_failed_app_file">Ce fichier d\'OnionHop est endommagé ou prévu pour un autre appareil. Installez la version %1$s.</string>
     <string name="home_failed_no_bridges">Il n\'y a aucun pont à essayer.</string>
+    <string name="home_failed_no_exit">Tor n\'a pas de relais de sortie dans le pays choisi en ce moment.</string>
     <string name="home_failed_internal">Un problème est survenu dans OnionHop.</string>
     <string name="home_cause_no_answer">Rien n\'a répondu sur ce réseau.</string>
     <string name="home_cause_not_started">La connexion à Tor n\'a pas démarré.</string>
@@ -92,6 +93,8 @@
     <string name="home_next_ask_tor_hint">Fonctionne aussi quand Tor est bloqué. Peut prendre jusqu\'à une demi-minute</string>
     <string name="home_next_add_bridges">Ajouter des ponts</string>
     <string name="home_next_add_bridges_hint">Utiliser des ponts que vous avez obtenus vous-même</string>
+    <string name="home_next_exit">Choisir une autre sortie</string>
+    <string name="home_next_exit_hint">« N\'importe quel pays » marche le mieux</string>
     <string name="home_next_clock">Régler l\'heure</string>
     <string name="home_next_clock_hint">Ouvre les paramètres de date et d\'heure</string>
     <string name="home_next_vpn">Ouvrir les paramètres VPN</string>

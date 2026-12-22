@@ -70,6 +70,7 @@
     <string name="home_failed_taken_over">OnionHop\'un yerini başka bir VPN uygulaması aldı.</string>
     <string name="home_failed_app_file">Bu OnionHop dosyası bozuk veya başka bir cihaz için hazırlanmış. %1$s sürümünü yükleyin.</string>
     <string name="home_failed_no_bridges">Denenecek köprü yok.</string>
+    <string name="home_failed_no_exit">Tor\'un şu anda seçtiğiniz ülkede çıkış noktası yok.</string>
     <string name="home_failed_internal">OnionHop\'ta bir sorun oluştu.</string>
     <string name="home_cause_no_answer">Bu ağda hiçbir yerden yanıt gelmedi.</string>
     <string name="home_cause_not_started">Tor bağlantısı başlamadı.</string>
@@ -88,6 +89,8 @@
     <string name="home_next_ask_tor_hint">Tor engelliyken de çalışır, en fazla yarım dakika sürer</string>
     <string name="home_next_add_bridges">Köprü ekle</string>
     <string name="home_next_add_bridges_hint">Kendi edindiğiniz köprüleri kullanın</string>
+    <string name="home_next_exit">Başka bir çıkış noktası seç</string>
+    <string name="home_next_exit_hint">En iyisi \"Herhangi bir ülke\"</string>
     <string name="home_next_clock">Saati ayarla</string>
     <string name="home_next_clock_hint">Tarih ve saat ayarlarını açar</string>
     <string name="home_next_vpn">VPN ayarlarını aç</string>

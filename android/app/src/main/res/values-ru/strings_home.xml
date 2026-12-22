@@ -76,6 +76,7 @@
     <string name="home_failed_taken_over">Вместо OnionHop подключилось другое VPN-приложение.</string>
     <string name="home_failed_app_file">Этот файл OnionHop повреждён или предназначен для другого устройства. Установите версию %1$s.</string>
     <string name="home_failed_no_bridges">Нет мостов, которые можно попробовать.</string>
+    <string name="home_failed_no_exit">Сейчас у Tor нет точек выхода в выбранной стране.</string>
     <string name="home_failed_internal">В OnionHop произошла ошибка.</string>
     <string name="home_cause_no_answer">В этой сети не удалось получить ни одного ответа.</string>
     <string name="home_cause_not_started">Подключение к Tor не началось.</string>
@@ -94,6 +95,8 @@
     <string name="home_next_ask_tor_hint">Работает, даже если Tor заблокирован, занимает до полминуты</string>
     <string name="home_next_add_bridges">Добавить мосты</string>
     <string name="home_next_add_bridges_hint">Использовать мосты, которые вы получили сами</string>
+    <string name="home_next_exit">Выбрать другую точку выхода</string>
+    <string name="home_next_exit_hint">Лучше всего работает «Любая страна»</string>
     <string name="home_next_clock">Установить время</string>
     <string name="home_next_clock_hint">Откроются настройки даты и времени</string>
     <string name="home_next_vpn">Открыть настройки VPN</string>

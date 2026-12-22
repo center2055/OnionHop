@@ -67,6 +67,7 @@
     <string name="home_failed_taken_over">另一个 VPN 应用接管了连接。</string>
     <string name="home_failed_app_file">这个 OnionHop 文件已损坏，或只适用于其他设备。请安装 %1$s 版本。</string>
     <string name="home_failed_no_bridges">没有可以尝试的网桥。</string>
+    <string name="home_failed_no_exit">Tor 目前在你选择的国家/地区没有出口。</string>
     <string name="home_failed_internal">OnionHop 内部出错了。</string>
     <string name="home_cause_no_answer">在这个网络上没有收到任何回应。</string>
     <string name="home_cause_not_started">与 Tor 的连接没有启动。</string>
@@ -85,6 +86,8 @@
     <string name="home_next_ask_tor_hint">Tor 被封锁时也能用，最多需要半分钟</string>
     <string name="home_next_add_bridges">添加网桥</string>
     <string name="home_next_add_bridges_hint">使用你自己获取的网桥</string>
+    <string name="home_next_exit">选择其他出口</string>
+    <string name="home_next_exit_hint">选“任意国家/地区”效果最好</string>
     <string name="home_next_clock">设置时间</string>
     <string name="home_next_clock_hint">打开日期和时间设置</string>
     <string name="home_next_vpn">打开 VPN 设置</string>

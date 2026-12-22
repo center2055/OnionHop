@@ -70,6 +70,7 @@
     <string name="home_failed_taken_over">یک برنامه VPN دیگر جای OnionHop را گرفت.</string>
     <string name="home_failed_app_file">این فایل OnionHop خراب است یا برای دستگاه دیگری ساخته شده است. نسخه %1$s را نصب کنید.</string>
     <string name="home_failed_no_bridges">هیچ پلی برای امتحان کردن وجود ندارد.</string>
+    <string name="home_failed_no_exit">&#x200F;Tor در حال حاضر در کشوری که انتخاب کرده‌اید خروجی ندارد.</string>
     <string name="home_failed_internal">مشکلی در OnionHop پیش آمد.</string>
     <string name="home_cause_no_answer">در این شبکه هیچ پاسخی دریافت نشد.</string>
     <string name="home_cause_not_started">اتصال به Tor شروع نشد.</string>
@@ -88,6 +89,8 @@
     <string name="home_next_ask_tor_hint">وقتی Tor مسدود است هم کار می‌کند، تا نیم دقیقه طول می‌کشد</string>
     <string name="home_next_add_bridges">افزودن پل</string>
     <string name="home_next_add_bridges_hint">استفاده از پل‌هایی که خودتان گرفته‌اید</string>
+    <string name="home_next_exit">انتخاب خروجی دیگر</string>
+    <string name="home_next_exit_hint">«هر کشوری» بهترین نتیجه را می‌دهد</string>
     <string name="home_next_clock">تنظیم ساعت</string>
     <string name="home_next_clock_hint">تنظیمات تاریخ و زمان را باز می‌کند</string>
     <string name="home_next_vpn">باز کردن تنظیمات VPN</string>
