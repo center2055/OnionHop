@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "OnionHopAndroid"
-include(":core", ":hev", ":app")
+include(":core", ":hev", ":app", ":probe")
