@@ -6,8 +6,16 @@ cd "$(dirname "$0")/.."
 out="$PWD/ci-out"; mkdir -p "$out"
 pkg=io.github.center2055.onionhop.test
 
-# Taps the middle of the element with exactly this text. Fails if it is not on the screen.
+# Taps the middle of the element with exactly this text, and scrolls down to it if needed.
 tap() {
+  for _ in 1 2 3; do
+    tap_visible "$1" && return
+    adb shell input swipe 160 500 160 200 300
+    sleep 2
+  done
+  echo "FAILED: \"$1\" is not on the screen"; return 1
+}
+tap_visible() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   adb exec-out cat /sdcard/ui.xml > "$out/ui.xml"
   read -r x y < <(python3 - "$out/ui.xml" "$1" <<'PY'
@@ -18,7 +26,7 @@ for node in tree.parse(sys.argv[1]).iter("node"):
         print((a + c) // 2, (b + d) // 2)
         break
 PY
-) || { echo "FAILED: \"$1\" is not on the screen"; return 1; }
+) || return 1
   adb shell input tap "$x" "$y"
 }
 probe() { adb shell content call --uri content://io.github.center2055.onionhop.probe --method tor | grep -o 'tor=[a-z]*' || true; }
