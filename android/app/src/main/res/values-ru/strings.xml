@@ -30,6 +30,7 @@
     <string name="notification_disconnecting">Отключение</string>
     <string name="notification_action_cancel">Отмена</string>
     <string name="notification_action_disconnect">Отключиться</string>
+    <string name="notification_action_try_again">Повторить</string>
     <string name="notification_action_new_identity">Новая личность</string>
 
     <string name="transport_direct">Напрямую</string>

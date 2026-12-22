@@ -81,4 +81,19 @@ class NotificationTextTest {
             failed(FailReason.OTHER_VPN_TOOK_OVER, false),
         )
     }
+
+    @Test
+    fun `a failure offers to try again unless that needs the app or cannot help`() {
+        fun offered(reason: FailReason, holds: Boolean) =
+            notificationText(ConnectionState.Failed(reason, 0, null, 0, holds))?.offersTryAgain
+
+        val never = setOf(
+            FailReason.PERMISSION_DECLINED, FailReason.OTHER_VPN_ALWAYS_ON, FailReason.OTHER_VPN_TOOK_OVER,
+            FailReason.WRONG_APP_FILE,
+        )
+        for (reason in FailReason.entries) {
+            assertEquals("$reason", reason !in never, offered(reason, holds = false))
+            assertEquals("$reason", reason !in never, offered(reason, holds = true))
+        }
+    }
 }

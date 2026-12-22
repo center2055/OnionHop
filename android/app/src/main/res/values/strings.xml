@@ -35,6 +35,7 @@
     <string name="notification_disconnecting">Disconnecting</string>
     <string name="notification_action_cancel">Cancel</string>
     <string name="notification_action_disconnect">Disconnect</string>
+    <string name="notification_action_try_again">Try again</string>
     <string name="notification_action_new_identity">New identity</string>
 
     <string name="transport_direct">Direct</string>

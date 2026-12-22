@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.center2055.onionhop.OnionHopApp
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.boot.BootReceiver
@@ -38,10 +39,17 @@ fun SettingsScreen(settings: Settings, onChange: ChangeSettings, onOpen: (Destin
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
     var connectsAfterRestart by remember { mutableStateOf(BootReceiver.isEnabled(context)) }
+    val canAskForBackground = remember { context.canAskToRunInBackground() }
+    var runsInBackground by remember { mutableStateOf(context.mayRunInBackground()) }
     var sheet by rememberSaveable { mutableStateOf<SettingsSheet?>(null) }
 
     fun say(@StringRes text: Int) {
         scope.launch { snackbar.showSnackbar(resources.getString(text)) }
+    }
+
+    LifecycleResumeEffect(context) {
+        runsInBackground = context.mayRunInBackground()
+        onPauseOrDispose {}
     }
 
     ScreenFrame(stringResource(R.string.settings_title), snackbar = snackbar) { padding ->
@@ -53,6 +61,8 @@ fun SettingsScreen(settings: Settings, onChange: ChangeSettings, onOpen: (Destin
                 BootReceiver.setEnabled(context, it)
                 connectsAfterRestart = it
             },
+            runsInBackground = if (canAskForBackground) runsInBackground else null,
+            onRunInBackground = context::askToRunInBackground,
             language = chosenLanguage,
             onOpen = onOpen,
             onSheet = { sheet = it },

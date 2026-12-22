@@ -5,6 +5,9 @@
     <string name="settings_exit">Точка выхода</string>
     <string name="settings_boot">Подключаться после перезагрузки</string>
     <string name="settings_boot_hint">OnionHop подключится, как только вы разблокируете телефон.</string>
+    <string name="settings_background">Работать в фоновом режиме</string>
+    <string name="settings_background_hint">Помогает, если телефон закрывает OnionHop, чтобы сэкономить заряд.</string>
+    <string name="settings_background_allowed">Разрешено. На некоторых телефонах есть ещё и своя настройка батареи для приложений.</string>
     <string name="settings_tile">Добавить кнопку в быстрые настройки</string>
     <string name="settings_tile_hint">Подключайтесь и отключайтесь, не открывая OnionHop.</string>
     <string name="settings_reset">Сбросить Smart Connect</string>
