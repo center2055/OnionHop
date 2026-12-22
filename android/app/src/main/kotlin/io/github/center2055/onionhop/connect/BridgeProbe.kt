@@ -7,8 +7,11 @@ import io.github.center2055.onionhop.core.bridge.BridgeSources
 import io.github.center2055.onionhop.core.bridge.FrontCheck
 import io.github.center2055.onionhop.core.bridge.contactHosts
 import io.github.center2055.onionhop.core.bridge.frontChecks
+import io.github.center2055.onionhop.core.bridge.without
+import io.github.center2055.onionhop.core.bridge.withoutFronts
 import io.github.center2055.onionhop.core.smart.ReachabilityProbe
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -20,17 +23,36 @@ import kotlinx.coroutines.coroutineScope
 internal class BridgeProbe(
     private val sources: BridgeSources,
     private val selector: BridgeSelector,
-    private val servers: ServerCheck = ServerCheck(),
+    private val servers: ServerCheck,
 ) : ReachabilityProbe {
     private val answered = ConcurrentHashMap<BridgeLine, Long>()
     private val silent: MutableSet<BridgeLine> = ConcurrentHashMap.newKeySet()
     private val deadFronts: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val used: MutableSet<BridgeLine> = ConcurrentHashMap.newKeySet()
+
+    /** Whether no front has a certificate that is valid today. Then it is the clock of this phone that is wrong. */
+    @Volatile
+    var clockLooksWrong = false
+        private set
 
     fun linesFor(transport: Transport): List<BridgeLine> {
         val probed = answered.entries.sortedBy { it.value }.map { it.key }.filter { it.transport == transport }
         // If nothing answered, the check itself may be blocked, and that says nothing about the bridges.
-        val country = if (probed.isEmpty()) sources.country else sources.country - silent
-        return selector.forAttempt(transport, sources.copy(country = country, probed = probed), deadFronts)
+        val useless = if (probed.isEmpty()) emptySet() else silent
+        val known = sources.copy(
+            country = sources.country - useless,
+            probed = probed,
+            snapshot = sources.snapshot - useless,
+        )
+        return selector.forAttempt(transport, known, deadFronts).also { used += it }
+    }
+
+    /** Those of [lines] that differ from everything [linesFor] has returned. */
+    fun unused(lines: List<BridgeLine>): List<BridgeLine> = lines.map { it.withoutFronts(deadFronts) }.without(used)
+
+    /** Snowflake and meek lose a part of their tries to each dead front, so look for them before going that way. */
+    suspend fun checkFronts(transport: Transport) {
+        if (transport == Transport.SNOWFLAKE || transport == Transport.MEEK) countReachable(transport)
     }
 
     override suspend fun countReachable(transport: Transport): Int? = when (transport) {
@@ -54,11 +76,15 @@ internal class BridgeProbe(
         val fronts = lines.flatMap(BridgeLine::frontChecks).distinctBy(FrontCheck::front).take(MAX_HOSTS)
         val hosts = lines.filter { it.frontChecks().isEmpty() }.flatMap(BridgeLine::contactHosts).distinct()
             .take(MAX_HOSTS - fronts.size)
+        val wrongDates = AtomicInteger()
         val aliveFronts = fronts.map { check ->
-            async { servers.forwards(check).also { if (!it) deadFronts += check.front } }
+            async { servers.forwards(check, wrongDates::incrementAndGet).also { if (!it) deadFronts += check.front } }
         }
         val aliveHosts = hosts.map { host -> async { servers.hasTls(host) } }
-        (aliveFronts + aliveHosts).awaitAll().count { it }
+        (aliveFronts + aliveHosts).awaitAll().count { it }.also {
+            // A single front may really have let its certificate expire.
+            if (fronts.size > 1 && wrongDates.get() == fronts.size) clockLooksWrong = true
+        }
     }
 
     private companion object {

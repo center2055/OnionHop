@@ -19,6 +19,12 @@ object Moat {
     /** GET, see [CircumventionMap.parse]. */
     const val MAP_URL = "$CIRCUMVENTION/map"
 
+    /**
+     * How the meek transport reaches the service: "url|front+front". The server behind the url only passes bytes on,
+     * so TLS and its certificate check are between the app and the service itself.
+     */
+    const val MEEK_TARGETS = "https://1723079976.rsc.cdn77.org|www.cdn77.com+www.phpmyadmin.net+app.datapacket.com"
+
     const val CONTENT_TYPE = "application/vnd.api+json"
 
     private val REQUESTED = listOf("webtunnel", "snowflake", "obfs4")

@@ -43,7 +43,7 @@ class LyrebirdTransport(
                 is PtMessage.Failed -> ready.completeExceptionally(IOException(LogRedactor.redact(message.text)))
                 PtMessage.Ready ->
                     port?.let(ready::complete) ?: ready.completeExceptionally(IOException("No $transport"))
-                null -> onLog(LogRedactor.redact(line))
+                null -> if (!line.startsWith(EVERY_REQUEST)) onLog(LogRedactor.redact(line))
             }
         }
         try {
@@ -72,6 +72,9 @@ class LyrebirdTransport(
     private companion object {
         const val LYREBIRD = "libLyrebird.so"
         const val START_TIMEOUT_MILLIS = 10_000L
+
+        /** meek reports each of its many small requests at this level. */
+        const val EVERY_REQUEST = "LOG SEVERITY=info"
     }
 }
 

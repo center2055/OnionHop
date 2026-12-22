@@ -22,6 +22,12 @@ fun readBridgeList(text: String): List<BridgeLine> = checkPastedText(text)
     .mapNotNull { (it.check as? BridgeCheck.Valid)?.line }
     .distinctBy(::bridgeIdentity)
 
+/** The lines whose bridge is not in [known]. */
+fun List<BridgeLine>.without(known: Collection<BridgeLine>): List<BridgeLine> {
+    val identities = known.mapTo(HashSet(), ::bridgeIdentity)
+    return filter { bridgeIdentity(it) !in identities }
+}
+
 /** Lists repeat a webtunnel bridge with other made-up addresses and other `ver=` values. */
 internal fun bridgeIdentity(line: BridgeLine): String =
     if (line.transport == Transport.WEBTUNNEL) "${line.fingerprint?.uppercase()} ${line.args["url"]}" else line.raw

@@ -39,4 +39,18 @@ class BridgeTextTest {
         ).joinToString("\n")
         assertEquals(listOf("2001:db8::1", "2001:db8::3", "1.2.3.4"), readBridgeList(text).map { it.host })
     }
+
+    @Test
+    fun `finds the bridges that are new`() {
+        val known = listOf(valid(webtunnel("[2001:db8::1]:443", "https://a.example/x")), valid(obfs4("1.2.3.4:443")))
+        val lines = readBridgeList(
+            listOf(
+                webtunnel("[2001:db8::2]:443", "https://a.example/x"),
+                webtunnel("[2001:db8::1]:443", "https://b.example/x"),
+                obfs4("1.2.3.4:443"),
+                obfs4("1.2.3.5:443"),
+            ).joinToString("\n"),
+        )
+        assertEquals(listOf(lines[1], lines[3]), lines.without(known))
+    }
 }

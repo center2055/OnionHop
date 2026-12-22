@@ -7,11 +7,6 @@ import java.net.Proxy
 import java.net.UnknownHostException
 import java.time.Duration
 import java.util.concurrent.TimeUnit
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
-import kotlinx.coroutines.suspendCancellableCoroutine
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.ConnectionPool
 import okhttp3.Dns
 import okhttp3.OkHttpClient
@@ -22,7 +17,7 @@ import okhttp3.Response
  * The only way this app makes web requests. This app is outside its own VPN, so a plain client would show the user's
  * real address; that is why there is no way to get one without Tor's SOCKS port.
  */
-class TorHttp(socksPort: Int) {
+class TorHttp(socksPort: Int) : WebRoute {
     private val client = OkHttpClient.Builder()
         .proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress(LOOPBACK, socksPort)))
         .dns(NoLocalLookup)
@@ -37,21 +32,9 @@ class TorHttp(socksPort: Int) {
      * for the whole request: the caller knows how much it asks for and sets one.
      */
     @Throws(IOException::class)
-    suspend fun <T> get(url: String, read: (Response) -> T): T = suspendCancellableCoroutine { waiting ->
-        val call = client.newCall(Request.Builder().url(url).build())
-        waiting.invokeOnCancellation { call.cancel() }
-        call.enqueue(
-            object : Callback {
-                override fun onFailure(call: Call, e: IOException) = waiting.resumeWithException(e)
+    suspend fun <T> get(url: String, read: (Response) -> T): T = client.send(Request.Builder().url(url).build(), read)
 
-                override fun onResponse(call: Call, response: Response) {
-                    runCatching { response.use(read) }
-                        .onSuccess { waiting.resume(it) }
-                        .onFailure { waiting.resumeWithException(it) }
-                }
-            },
-        )
-    }
+    override suspend fun fetch(request: Request, maxBytes: Long): WebText = client.fetchText(request, maxBytes)
 
     /** Tor resolves host names. If anything here ever asked the phone to do it, fail instead of telling the provider. */
     private object NoLocalLookup : Dns {

@@ -2,13 +2,20 @@ package io.github.center2055.onionhop
 
 import android.app.Application
 import android.util.Log
-import io.github.center2055.onionhop.connect.BundledBridges
+import io.github.center2055.onionhop.connect.AndroidPhone
+import io.github.center2055.onionhop.connect.BridgeAnswer
+import io.github.center2055.onionhop.connect.BridgeRefresher
+import io.github.center2055.onionhop.connect.BridgeStore
+import io.github.center2055.onionhop.connect.CountryFinder
 import io.github.center2055.onionhop.connect.FileNetworkMemory
-import io.github.center2055.onionhop.connect.Phone
+import io.github.center2055.onionhop.connect.MoatClient
 import io.github.center2055.onionhop.connect.SmartConnector
+import io.github.center2055.onionhop.core.map.Moat
 import io.github.center2055.onionhop.engine.ExecTorEngine
+import io.github.center2055.onionhop.engine.LyrebirdTransport
 import io.github.center2055.onionhop.log.LogBook
 import io.github.center2055.onionhop.net.AndroidNetworkMonitor
+import io.github.center2055.onionhop.net.MeekHttp
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.SettingsStore
 import io.github.center2055.onionhop.settings.connectChoices
@@ -39,14 +46,32 @@ class OnionHopApp : Application(), ConnectionOwner {
         SettingsStore(settingsStorage(File(noBackupFilesDir, "settings.preferences_pb")), scope)
     }
 
+    private val phone by lazy { AndroidPhone(this) }
+    private val networkMemory by lazy { FileNetworkMemory(File(noBackupFilesDir, "smartconnect.json")) }
+    private val countries by lazy { CountryFinder(phone, networkMemory) { settings.loaded.first().country } }
+    private val bridges by lazy {
+        BridgeStore(
+            directory = File(noBackupFilesDir, "bridges"),
+            installedAtMillis = packageManager.getPackageInfo(packageName, 0).lastUpdateTime,
+            bundled = { name -> assets.open("bridges/$name").use { it.readBytes().decodeToString() } },
+        )
+    }
+    private val moat by lazy {
+        val lyrebird = LyrebirdTransport(this, onLog = ::log)
+        MoatClient(bridges, ::log) { request -> lyrebird.withMeek { request(MeekHttp(it, Moat.MEEK_TARGETS)) } }
+    }
+
     override val connection: ConnectionController by lazy {
         val networks = AndroidNetworkMonitor(this)
         val connector = SmartConnector(
             engine = ExecTorEngine(this, onLog = ::log),
-            phone = Phone(this),
+            phone = phone,
             networks = networks,
-            memory = FileNetworkMemory(File(noBackupFilesDir, "smartconnect.json")),
-            bundled = { BundledBridges.load(assets) },
+            memory = networkMemory,
+            countries = countries,
+            bridges = bridges,
+            moat = moat,
+            refresher = BridgeRefresher(bridges, { countries.find()?.code }, ::log),
             choices = { settings.loaded.first().connectChoices() },
             log = ::log,
         )
@@ -54,6 +79,12 @@ class OnionHopApp : Application(), ConnectionOwner {
     }
 
     val vpn: VpnLauncher by lazy { VpnLauncher(this, connection) }
+
+    /**
+     * Asks Tor's bridge service for bridges for the user's country, which works without a connection. Takes up to
+     * half a minute, and cancelling it is fine. The next connect uses the bridges without any further step.
+     */
+    suspend fun askForBridges(): BridgeAnswer = moat.askForBridges(countries.find()?.code)
 
     /** For the screens. A connection that starts right after this call already uses the change. */
     fun changeSettings(change: (Settings) -> Settings) {

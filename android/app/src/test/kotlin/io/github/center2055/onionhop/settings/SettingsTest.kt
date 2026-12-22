@@ -23,7 +23,7 @@ class SettingsTest {
     @Test
     fun `only valid own bridges are used, and only when they are chosen`() {
         val settings = Settings(country = "ir", transport = Transport.MEEK, ownBridges = bridges)
-        assertEquals(ConnectChoices("ir", Transport.MEEK), settings.connectChoices())
+        assertEquals(ConnectChoices(Transport.MEEK), settings.connectChoices())
 
         val own = settings.copy(useOwnBridges = true).connectChoices().ownBridges
         assertEquals(listOf("192.0.2.10"), own.map { it.host })

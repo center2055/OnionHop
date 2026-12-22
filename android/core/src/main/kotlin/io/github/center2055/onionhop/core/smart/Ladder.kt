@@ -41,6 +41,9 @@ data class Ladder(val risk: Risk, val steps: List<Step>) {
         return copy(steps = first + rest)
     }
 
+    /** Leaves out all other transports. */
+    fun only(transports: Collection<Transport>): Ladder = copy(steps = steps.filter { it.transport in transports })
+
     private fun moveBack(transports: Set<Transport>): Ladder {
         val (back, front) = steps.partition { it.transport in transports }
         val moved = front + back
