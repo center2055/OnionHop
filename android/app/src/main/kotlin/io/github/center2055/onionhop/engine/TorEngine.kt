@@ -48,6 +48,9 @@ interface TorSession {
     /** The route that new connections take, from the entry to the exit. Empty while there is none. */
     suspend fun route(): List<RouteHop>
 
+    /** Tor's own answer for an address: two lower-case letters, or null if it does not know. */
+    suspend fun countryOf(ip: String): String?
+
     /** Off and on again makes Tor drop connections that died with the previous network. */
     suspend fun setNetworkEnabled(enabled: Boolean)
 

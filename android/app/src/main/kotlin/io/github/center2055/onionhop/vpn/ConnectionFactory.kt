@@ -2,11 +2,11 @@ package io.github.center2055.onionhop.vpn
 
 import android.content.Context
 import android.os.SystemClock
+import io.github.center2055.onionhop.connect.freeLoopbackPort
 import io.github.center2055.onionhop.net.AndroidNetworkMonitor
 import io.github.center2055.onionhop.net.TorProjectExitLookup
 import java.io.File
-import java.net.InetAddress
-import java.net.ServerSocket
+
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,5 +35,3 @@ fun createConnection(
     )
     return ConnectionController(parts, CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1)))
 }
-
-private fun freeLoopbackPort(): Int = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { it.localPort }

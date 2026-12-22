@@ -32,6 +32,18 @@ fun BridgeLine.contactHosts(): List<String> = when (transport) {
 fun BridgeLine.removableFronts(): List<String> =
     if ("sqsqueue" in args || "ampcache" in args) emptyList() else allFronts()
 
+/** A front and the `Host` that a request through it must name. */
+data class FrontCheck(val front: String, val host: String)
+
+/** One entry for each of the [removableFronts]. */
+fun BridgeLine.frontChecks(): List<FrontCheck> {
+    if (removableFronts().isEmpty()) return emptyList()
+    val targets = args["targets"]?.let(::parseMeekTargets) ?: listOf(MeekTarget(args["url"].orEmpty(), allFronts()))
+    return targets.flatMap { target ->
+        webHost(target.url)?.let { host -> target.fronts.map { FrontCheck(it, host) } }.orEmpty()
+    }
+}
+
 /** Drops the [dead] fronts. The line stays as it is if no front would be left, since the test itself may be blocked. */
 fun BridgeLine.withoutFronts(dead: Set<String>): BridgeLine {
     val alive = removableFronts().filterNot { front -> dead.any { it.equals(front, ignoreCase = true) } }

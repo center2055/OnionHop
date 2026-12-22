@@ -80,4 +80,13 @@ class FrontRulesTest {
         val line = valid(snowflake("$broker ice=${"stun:a.example:3478,".repeat(22)}stun:b.example:3478"))
         assertSame(line, line.viaAmpCache())
     }
+
+    @Test
+    fun `asks each front for the host behind it`() {
+        val line = valid(snowflake("url=https://broker.example/ fronts=a.example,b.example"))
+        assertEquals(
+            listOf(FrontCheck("a.example", "broker.example"), FrontCheck("b.example", "broker.example")),
+            line.frontChecks(),
+        )
+    }
 }

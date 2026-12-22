@@ -13,6 +13,7 @@
         tools:ignore="QueryAllPackagesPermission" />
 
     <application
+        android:name=".OnionHopApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/full_backup_content"
@@ -21,13 +22,17 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.OnionHop">
         <activity
-            android:name=".selftest.SelfTestActivity"
-            android:exported="true">
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".selftest.SelfTestActivity"
+            android:exported="false" />
         <!-- The priority makes Android pick this service, not the self-test, as the always-on VPN.
              Lint asks for an alarm permission, but the VPN permission allows this service type as well. -->
         <service

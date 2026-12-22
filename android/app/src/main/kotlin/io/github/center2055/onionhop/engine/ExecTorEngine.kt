@@ -156,6 +156,7 @@ private class ExecTorSession(
     override suspend fun setExitCountry(country: String?) = controller.setExitCountry(country)
     override suspend fun newIdentity() = controller.newIdentity()
     override suspend fun route() = controller.route()
+    override suspend fun countryOf(ip: String) = controller.countryOf(ip)
     override suspend fun setNetworkEnabled(enabled: Boolean) = controller.setNetworkEnabled(enabled)
 
     override suspend fun stop() {

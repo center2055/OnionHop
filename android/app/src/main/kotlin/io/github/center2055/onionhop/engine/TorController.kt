@@ -74,6 +74,9 @@ class TorController(
         return circuit.path.map { RouteHop(it.nickname, country(it)) }
     }
 
+    suspend fun countryOf(ip: String): String? =
+        client.getInfo("ip-to-country/$ip").lowercase().takeIf { it != UNKNOWN_COUNTRY }
+
     suspend fun shutdown() {
         client.send("SIGNAL SHUTDOWN")
     }
@@ -86,8 +89,7 @@ class TorController(
         } catch (_: ControlCommandException) {
             return null // a bridge is in no public list
         }
-        val address = relayAddress(status) ?: return null
-        return client.getInfo("ip-to-country/$address").takeIf { it != UNKNOWN_COUNTRY }
+        return relayAddress(status)?.let { countryOf(it) }
     }
 
     private fun publish(event: TorEvent) {
