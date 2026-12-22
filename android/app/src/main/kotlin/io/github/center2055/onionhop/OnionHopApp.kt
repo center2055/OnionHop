@@ -71,7 +71,7 @@ class OnionHopApp : Application(), ConnectionOwner {
             countries = countries,
             bridges = bridges,
             moat = moat,
-            refresher = BridgeRefresher(bridges, { countries.find()?.code }, ::log),
+            refresher = BridgeRefresher(bridges, ::likelyCountry, ::log),
             choices = { settings.loaded.first().connectChoices() },
             log = ::log,
         )
@@ -84,7 +84,10 @@ class OnionHopApp : Application(), ConnectionOwner {
      * Asks Tor's bridge service for bridges for the user's country, which works without a connection. Takes up to
      * half a minute, and cancelling it is fine. The next connect uses the bridges without any further step.
      */
-    suspend fun askForBridges(): BridgeAnswer = moat.askForBridges(countries.find()?.code)
+    suspend fun askForBridges(): BridgeAnswer = moat.askForBridges(likelyCountry())
+
+    /** The country in the settings, or else where the phone seems to be. Two capital letters, null if unknown. */
+    suspend fun likelyCountry(): String? = countries.find()?.code
 
     /** For the screens. A connection that starts right after this call already uses the change. */
     fun changeSettings(change: (Settings) -> Settings) {

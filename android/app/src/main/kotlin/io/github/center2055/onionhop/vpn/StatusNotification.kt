@@ -3,15 +3,14 @@ package io.github.center2055.onionhop.vpn
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
-import androidx.annotation.StringRes
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import io.github.center2055.onionhop.ConnectionState
 import io.github.center2055.onionhop.R
-import io.github.center2055.onionhop.core.Transport
-import java.util.Locale
+import io.github.center2055.onionhop.countryName
+import io.github.center2055.onionhop.label
 
 /** The one notification of the VPN service. Without the notification permission Android just does not show it. */
 internal class StatusNotification(private val context: Context) {
@@ -63,12 +62,11 @@ internal class StatusNotification(private val context: Context) {
     private fun describe(detail: NotificationText.Detail): String = when (detail) {
         is NotificationText.Detail.Text -> words.getString(detail.id)
         is NotificationText.Detail.Attempt -> words.getString(
-            R.string.notification_attempt, words.getString(nameOf(detail.transport)), detail.number, detail.count,
+            R.string.notification_attempt, words.getString(detail.transport.label), detail.number, detail.count,
         )
         is NotificationText.Detail.Exit -> {
             val language = words.resources.configuration.locales[0]
-            val country = Locale.Builder().setRegion(detail.countryCode).build().getDisplayCountry(language)
-            words.getString(R.string.notification_exit, country)
+            words.getString(R.string.notification_exit, countryName(detail.countryCode, language))
         }
     }
 
@@ -77,14 +75,5 @@ internal class StatusNotification(private val context: Context) {
     companion object {
         const val ID = 1
         private const val CHANNEL = "connection"
-
-        @StringRes
-        private fun nameOf(transport: Transport): Int = when (transport) {
-            Transport.DIRECT -> R.string.transport_direct
-            Transport.OBFS4 -> R.string.transport_obfs4
-            Transport.WEBTUNNEL -> R.string.transport_webtunnel
-            Transport.SNOWFLAKE -> R.string.transport_snowflake
-            Transport.MEEK -> R.string.transport_meek
-        }
     }
 }

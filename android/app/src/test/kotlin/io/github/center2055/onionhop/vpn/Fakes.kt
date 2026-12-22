@@ -2,6 +2,7 @@ package io.github.center2055.onionhop.vpn
 
 import io.github.center2055.onionhop.core.Bootstrap
 import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.engine.RouteHop
 import io.github.center2055.onionhop.net.NetworkMonitor
 import io.github.center2055.onionhop.net.NetworkStatus
 import kotlinx.coroutines.CompletableDeferred
@@ -67,6 +68,7 @@ class FakeSession(
     var identities = 0
         private set
     val exitCountries = mutableListOf<String?>()
+    val route = listOf(RouteHop("guard", "de"), RouteHop("middle", "fr"), RouteHop("exit", "se"))
 
     fun portOr(requested: Int) {
         socksPort = otherPort ?: requested
@@ -78,6 +80,7 @@ class FakeSession(
 
     override suspend fun awaitEnd() = ended.await()
     override suspend fun countryOf(ip: String) = "se"
+    override suspend fun route() = route
     override suspend fun newIdentity() {
         identities++
     }

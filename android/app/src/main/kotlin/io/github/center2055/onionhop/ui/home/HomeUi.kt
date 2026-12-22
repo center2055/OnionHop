@@ -1,0 +1,194 @@
+package io.github.center2055.onionhop.ui.home
+
+import androidx.annotation.StringRes
+import io.github.center2055.onionhop.AppScope
+import io.github.center2055.onionhop.ConnectionState
+import io.github.center2055.onionhop.ExitInfo
+import io.github.center2055.onionhop.R
+import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.core.tor.BootstrapStage
+import io.github.center2055.onionhop.label
+import io.github.center2055.onionhop.settings.Settings
+import io.github.center2055.onionhop.settings.connectChoices
+import io.github.center2055.onionhop.settings.vpnOptions
+import io.github.center2055.onionhop.ui.home.HomeText.Part
+import io.github.center2055.onionhop.ui.home.HomeText.Words
+import io.github.center2055.onionhop.vpn.toScope
+
+/** What Home shows, still without a language, so that one test covers every state. */
+internal data class HomeUi(
+    val bulb: BulbLook,
+    @StringRes val title: Int,
+    val button: HomeButton,
+    val rows: List<HomeRow>,
+    val sentence: HomeText? = null,
+    /** Shown after [sentence], but not read aloud with it, because it changes all the time. */
+    val percent: Int? = null,
+    /** Below the button. The last one says what happens to the traffic of the apps. */
+    val notes: List<HomeText> = emptyList(),
+    /** Beside a [button] that does something else: the only way out while the internet is blocked. */
+    val offersDisconnect: Boolean = false,
+    /** Changes with every new attempt; null if there is none. */
+    val attempt: Int? = null,
+    val connectedSince: Long? = null,
+)
+
+internal enum class HomeButton(@StringRes val label: Int, @StringRes val clickLabel: Int, val strong: Boolean) {
+    CONNECT(R.string.home_connect, R.string.home_connect_action, true),
+    CONTINUE(R.string.home_continue, R.string.home_continue_action, true),
+    TRY_AGAIN(R.string.home_try_again, R.string.home_connect_action, true),
+    CANCEL(R.string.home_cancel, R.string.home_cancel_action, false),
+    DISCONNECT(R.string.home_disconnect, R.string.home_disconnect_action, false),
+    DISCONNECTING(R.string.home_disconnect, R.string.home_disconnect_action, false),
+}
+
+internal sealed interface HomeRow {
+    data object Route : HomeRow
+
+    /** What the user has chosen; null is any country. [lookingUp]: connected, but the address is not known yet. */
+    data class ExitChoice(val country: String?, val lookingUp: Boolean = false) : HomeRow
+
+    /** What websites see. */
+    data class Exit(val exit: ExitInfo) : HomeRow
+    data class Bridge(val value: HomeText) : HomeRow
+
+    /** [allApps]: the browser surely goes through Tor. */
+    data class BrowserCheck(val allApps: Boolean) : HomeRow
+    data class Step(val step: NextStep) : HomeRow
+}
+
+internal fun homeUi(state: ConnectionState, settings: Settings): HomeUi {
+    val scope = settings.vpnOptions().apps.toScope()
+    val bulb = bulbLook(state)
+    val choices = listOf(HomeRow.Bridge(bridgeChoice(settings)), HomeRow.ExitChoice(settings.exitCountry))
+    return when (state) {
+        ConnectionState.Off -> HomeUi(
+            bulb, R.string.home_off, HomeButton.CONNECT, choices, Words(R.string.home_off_sentence),
+        )
+        ConnectionState.NeedsPermission -> HomeUi(
+            bulb, R.string.home_permission, HomeButton.CONTINUE, choices, Words(R.string.home_permission_sentence),
+        )
+        is ConnectionState.Preparing -> HomeUi(
+            bulb, R.string.home_connecting, HomeButton.CANCEL, choices, Words(R.string.home_preparing),
+            notes = listOf(meanwhile(state.holdsTraffic, scope)),
+        )
+        is ConnectionState.Connecting -> HomeUi(
+            bulb, R.string.home_connecting, HomeButton.CANCEL,
+            rows = listOf(HomeRow.Bridge(attempt(state)), HomeRow.ExitChoice(settings.exitCountry)),
+            sentence = step(state.bootstrap.percent, state.transport),
+            percent = state.bootstrap.percent,
+            notes = listOfNotNull(lastFailure(state), meanwhile(state.holdsTraffic, scope)),
+            attempt = state.attempt,
+        )
+        is ConnectionState.Checking -> HomeUi(
+            bulb, R.string.home_checking, HomeButton.CANCEL,
+            rows = listOf(HomeRow.Bridge(name(state.transport)), HomeRow.ExitChoice(settings.exitCountry)),
+            sentence = Words(R.string.home_checking_sentence),
+            notes = listOf(meanwhile(state.holdsTraffic, scope)),
+        )
+        is ConnectionState.Connected -> HomeUi(
+            bulb, R.string.home_connected, HomeButton.DISCONNECT,
+            rows = listOf(
+                HomeRow.Route,
+                state.exit?.let(HomeRow::Exit) ?: HomeRow.ExitChoice(settings.exitCountry, lookingUp = true),
+                HomeRow.Bridge(name(state.transport)),
+                HomeRow.BrowserCheck(allApps = state.scope.isEverything),
+            ),
+            sentence = protectedApps(state.scope),
+            connectedSince = state.sinceElapsedRealtime,
+        )
+        is ConnectionState.Reconnecting -> HomeUi(
+            bulb, R.string.home_reconnecting, HomeButton.DISCONNECT,
+            rows = listOf(HomeRow.Bridge(reconnecting(state)), HomeRow.ExitChoice(settings.exitCountry)),
+            sentence = Words(
+                if (scope.isEverything) R.string.home_reconnecting_all else R.string.home_reconnecting_some,
+            ),
+            notes = listOf(Words(R.string.home_disconnect_releases)),
+        )
+        is ConnectionState.NoInternet -> HomeUi(
+            bulb, R.string.home_no_internet,
+            button = if (state.holdsTraffic) HomeButton.DISCONNECT else HomeButton.CANCEL,
+            rows = listOf(HomeRow.Step(NextStep.CHECK_INTERNET)) + choices,
+            sentence = Words(R.string.home_no_internet_sentence),
+            notes = listOfNotNull(
+                Words(R.string.home_no_internet_sign_in),
+                blocked(scope).takeIf { state.holdsTraffic },
+            ),
+        )
+        is ConnectionState.Failed -> HomeUi(
+            bulb, failureTitle(state.reason), failureButton(state.reason),
+            rows = nextSteps(state, settings).map(HomeRow::Step).ifEmpty { choices },
+            sentence = failureSentence(state),
+            notes = listOfNotNull(
+                failureCause(state),
+                if (state.holdsTraffic) blocked(scope) else Words(R.string.home_off_sentence),
+            ),
+            offersDisconnect = state.holdsTraffic,
+        )
+        ConnectionState.Disconnecting -> HomeUi(bulb, R.string.home_disconnecting, HomeButton.DISCONNECTING, choices)
+    }
+}
+
+/** True if Smart Connect decides about the way into Tor. */
+internal val Settings.isAutomatic: Boolean get() = transport == null && connectChoices().ownBridges.isEmpty()
+
+private fun bridgeChoice(settings: Settings): HomeText = when {
+    settings.connectChoices().ownBridges.isNotEmpty() -> Words(R.string.home_bridge_own)
+    settings.transport != null -> name(settings.transport)
+    else -> Words(R.string.home_bridge_automatic)
+}
+
+private fun name(transport: Transport): HomeText = Words(transport.label)
+
+private fun step(percent: Int, transport: Transport): HomeText = when (BootstrapStage.of(percent)) {
+    BootstrapStage.STARTING, BootstrapStage.STARTING_BRIDGE_PROGRAM ->
+        if (transport == Transport.DIRECT) Words(R.string.home_step_starting_tor)
+        else Words(R.string.home_step_starting, Part.Way(transport))
+    BootstrapStage.CONNECTING_TO_PROXY, BootstrapStage.CONNECTING -> Words(R.string.home_step_looking)
+    BootstrapStage.REACHED, BootstrapStage.HANDSHAKE -> Words(R.string.home_step_found)
+    BootstrapStage.SECURE_CONNECTION, BootstrapStage.LOADING_NETWORK_LIST -> Words(R.string.home_step_network)
+    BootstrapStage.LOADING_RELAYS -> Words(R.string.home_step_relays)
+    BootstrapStage.BUILDING_CIRCUITS, BootstrapStage.DONE -> Words(R.string.home_step_route)
+}
+
+private fun attempt(state: ConnectionState.Connecting): HomeText =
+    if (state.attempts <= 1) {
+        name(state.transport)
+    } else {
+        Words(
+            R.string.home_attempt,
+            Part.Way(state.transport), Part.Number(state.attempt), Part.Number(state.attempts),
+        )
+    }
+
+private fun reconnecting(state: ConnectionState.Reconnecting): HomeText {
+    val percent = state.bootstrap?.percent ?: return name(state.transport)
+    return Words(R.string.home_progress, Part.Way(state.transport), Part.Percent(percent))
+}
+
+private fun lastFailure(state: ConnectionState.Connecting): HomeText? = state.lastFailure?.let {
+    Words(
+        R.string.home_attempt_stopped,
+        Part.Way(it.transport), Part.Percent(it.percent), Part.Way(state.transport),
+    )
+}
+
+private val AppScope.isEverything: Boolean get() = this == AppScope.All || this == AppScope.Except(0)
+
+private fun protectedApps(scope: AppScope): HomeText = when {
+    scope is AppScope.Only -> HomeText.Count(R.plurals.home_connected_only, scope.count)
+    scope is AppScope.Except && scope.count > 0 -> HomeText.Count(R.plurals.home_connected_except, scope.count)
+    else -> Words(R.string.home_connected_all)
+}
+
+/** What the apps can do until Tor is ready. */
+private fun meanwhile(holdsTraffic: Boolean, scope: AppScope): HomeText = Words(
+    when {
+        !holdsTraffic -> R.string.home_meanwhile_normal
+        scope.isEverything -> R.string.home_meanwhile_blocked_all
+        else -> R.string.home_meanwhile_blocked_some
+    },
+)
+
+private fun blocked(scope: AppScope): HomeText =
+    Words(if (scope.isEverything) R.string.home_blocked_all else R.string.home_blocked_some)

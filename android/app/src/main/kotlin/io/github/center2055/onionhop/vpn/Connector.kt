@@ -4,6 +4,7 @@ import io.github.center2055.onionhop.AttemptFailure
 import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.core.Bootstrap
 import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.engine.RouteHop
 
 /** Finds a way into Tor: plans the attempts, runs them and checks that websites load. */
 interface Connector {
@@ -61,6 +62,9 @@ interface TorSession {
 
     /** Tor's own answer for an exit address: two lowercase letters, or null if it does not know. */
     suspend fun countryOf(ip: String): String?
+
+    /** The route that new connections take, from the entry to the exit. Empty while there is none. */
+    suspend fun route(): List<RouteHop>
 
     /** New connections use a new route from now on. */
     suspend fun newIdentity()

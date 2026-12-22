@@ -12,6 +12,7 @@ import io.github.center2055.onionhop.ConnectionState.Reconnecting
 import io.github.center2055.onionhop.ExitInfo
 import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.engine.RouteHop
 import io.github.center2055.onionhop.net.NetworkStatus.Offline
 import io.github.center2055.onionhop.net.NetworkStatus.Online
 import io.github.center2055.onionhop.vpn.FakeConnector.Companion.attempting
@@ -345,6 +346,16 @@ class ConnectionControllerTest {
         wait(10_000)
         assertEquals("192.0.2.9", controller.stateAs<Connected>().exit?.ip)
         assertEquals(1, connector.requests.size)
+    }
+
+    @Test
+    fun `the route is known only while connected`() = test { controller ->
+        assertEquals(emptyList<RouteHop>(), controller.route())
+        val session = connected(controller)
+        assertEquals(session.route, controller.route())
+        session.die()
+        runCurrent()
+        assertEquals(emptyList<RouteHop>(), controller.route())
     }
 
     // Networks

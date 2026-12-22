@@ -33,6 +33,7 @@ fun MainButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     strong: Boolean = true,
+    enabled: Boolean = true,
     clickLabel: String? = null,
 ) = Button(
     onClick = onClick,
@@ -42,6 +43,7 @@ fun MainButton(
         .fillMaxWidth()
         .heightIn(min = MainButtonHeight)
         .semantics { onClick(clickLabel, action = null) },
+    enabled = enabled,
     colors = if (strong) {
         ButtonDefaults.buttonColors(OnionHopTheme.colors.brand, OnionHopTheme.colors.onBrand)
     } else {

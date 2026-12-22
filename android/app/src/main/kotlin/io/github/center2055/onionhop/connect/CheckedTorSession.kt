@@ -1,6 +1,7 @@
 package io.github.center2055.onionhop.connect
 
 import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.engine.RouteHop
 import io.github.center2055.onionhop.core.tor.TorEvent
 import io.github.center2055.onionhop.engine.TorSession as RunningTor
 import io.github.center2055.onionhop.vpn.TorSession
@@ -57,6 +58,8 @@ internal class CheckedTorSession(
     }
 
     override suspend fun countryOf(ip: String): String? = ifRunning { tor.countryOf(ip) }
+
+    override suspend fun route(): List<RouteHop> = ifRunning { tor.route() }.orEmpty()
 
     override suspend fun newIdentity() {
         ifRunning { tor.newIdentity() }
