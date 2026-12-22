@@ -1,4 +1,35 @@
 <resources>
     <!-- Apps: which apps go through Tor. Names start with apps_. -->
     <string name="apps_title">Apps</string>
+
+    <!-- Three buttons side by side. Keep them short if possible. -->
+    <string name="apps_mode_all">All apps</string>
+    <string name="apps_mode_only">Only chosen</string>
+    <string name="apps_mode_except">All except</string>
+
+    <string name="apps_all_text">All apps go through Tor while OnionHop is connected.</string>
+    <string name="apps_only_text">Only the apps you choose go through Tor. All other apps use your normal connection and show your real IP address.</string>
+    <string name="apps_only_none">Choose at least one app. Until then, all apps go through Tor.</string>
+    <string name="apps_except_text">The apps you choose use your normal connection and show your real IP address. All other apps go through Tor.</string>
+    <!-- "Block connections without VPN" is a switch in Android's own settings. Use Android's words for it. -->
+    <string name="apps_only_text_blocked">Only the apps you choose go through Tor. All other apps have no internet, because “Block connections without VPN” is on in Android\'s settings.</string>
+    <string name="apps_except_text_blocked">The apps you choose have no internet, because “Block connections without VPN” is on in Android\'s settings. All other apps go through Tor.</string>
+    <!-- "All except" is the button apps_mode_except. -->
+    <string name="apps_calls">Voice and video calls usually do not work through Tor. You can choose a calling app under “All except”. It then shows your real IP address.</string>
+
+    <string name="apps_search">Search apps</string>
+    <!-- 1: what the user typed -->
+    <string name="apps_no_match">No app matches “%1$s”.</string>
+    <string name="apps_loading">Loading your apps</string>
+    <string name="apps_none_chosen">No apps chosen</string>
+    <plurals name="apps_chosen">
+        <item quantity="one">%1$d app chosen</item>
+        <item quantity="other">%1$d apps chosen</item>
+    </plurals>
+
+    <string name="apps_show_system">Show system apps</string>
+    <string name="apps_show_system_hint">Parts of Android that you cannot open yourself</string>
+    <string name="apps_system">System apps</string>
+    <string name="apps_own_tor">Handled by the app itself</string>
+    <string name="apps_own_tor_hint">Brings its own Tor</string>
 </resources>

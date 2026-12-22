@@ -45,6 +45,16 @@ class NotificationTextTest {
             expected.copy(detail = Detail.Text(R.string.notification_some_apps)),
             connected(ExitInfo("192.0.2.1", null), AppScope.Only(2)),
         )
+        assertEquals(
+            expected.copy(detail = Detail.Text(R.string.notification_most_apps)),
+            connected(null, AppScope.Except(2)),
+        )
+    }
+
+    @Test
+    fun `waiting for internet can be cancelled, or disconnected if it blocks the internet`() {
+        assertEquals(StopAction.CANCEL, notificationText(ConnectionState.NoInternet(false))?.stopAction)
+        assertEquals(StopAction.DISCONNECT, notificationText(ConnectionState.NoInternet(true))?.stopAction)
     }
 
     @Test

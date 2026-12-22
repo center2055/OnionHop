@@ -37,6 +37,8 @@ class SettingsStoreTest {
         ownBridges = "obfs4 192.0.2.10:443\nnot a bridge",
         exitCountry = "se",
         apps = AppRule.Except(setOf("com.example.bank", "com.example.maps")),
+        lastOnlyApps = setOf("com.example.chat"),
+        lastExceptApps = setOf("com.example.game"),
         allowLan = true,
         blockWhileConnecting = true,
         theme = ThemeSetting.DARK,

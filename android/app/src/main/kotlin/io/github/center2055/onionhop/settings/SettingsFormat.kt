@@ -15,6 +15,8 @@ private val OWN_BRIDGES = stringPreferencesKey("own_bridges")
 private val EXIT_COUNTRY = stringPreferencesKey("exit_country")
 private val APP_RULE = stringPreferencesKey("app_rule")
 private val APP_PACKAGES = stringSetPreferencesKey("app_packages")
+private val LAST_ONLY_APPS = stringSetPreferencesKey("last_only_apps")
+private val LAST_EXCEPT_APPS = stringSetPreferencesKey("last_except_apps")
 private val ALLOW_LAN = booleanPreferencesKey("allow_lan")
 private val BLOCK_WHILE_CONNECTING = booleanPreferencesKey("block_while_connecting")
 private val THEME = stringPreferencesKey("theme")
@@ -35,6 +37,8 @@ internal fun Preferences.toSettings(): Settings {
         ownBridges = value(OWN_BRIDGES) ?: default.ownBridges,
         exitCountry = countryCode(EXIT_COUNTRY),
         apps = appRule(),
+        lastOnlyApps = packages(LAST_ONLY_APPS),
+        lastExceptApps = packages(LAST_EXCEPT_APPS),
         allowLan = value(ALLOW_LAN) ?: default.allowLan,
         blockWhileConnecting = value(BLOCK_WHILE_CONNECTING) ?: default.blockWhileConnecting,
         theme = ThemeSetting.entries.find { it.name == value(THEME) } ?: default.theme,
@@ -51,6 +55,8 @@ internal fun MutablePreferences.write(settings: Settings) {
     this[OWN_BRIDGES] = settings.ownBridges
     settings.exitCountry?.let { this[EXIT_COUNTRY] = it }
     write(settings.apps)
+    this[LAST_ONLY_APPS] = settings.lastOnlyApps
+    this[LAST_EXCEPT_APPS] = settings.lastExceptApps
     this[ALLOW_LAN] = settings.allowLan
     this[BLOCK_WHILE_CONNECTING] = settings.blockWhileConnecting
     this[THEME] = settings.theme.name
@@ -58,14 +64,14 @@ internal fun MutablePreferences.write(settings: Settings) {
     this[FIRST_RUN_DONE] = settings.firstRunDone
 }
 
-private fun Preferences.appRule(): AppRule {
-    val packages = asMap()[APP_PACKAGES].let { it as? Set<*> }.orEmpty().filterIsInstance<String>().toSet()
-    return when (value(APP_RULE)) {
-        RULE_ONLY -> AppRule.Only(packages)
-        RULE_EXCEPT -> AppRule.Except(packages)
-        else -> AppRule.All
-    }
+private fun Preferences.appRule(): AppRule = when (value(APP_RULE)) {
+    RULE_ONLY -> AppRule.Only(packages(APP_PACKAGES))
+    RULE_EXCEPT -> AppRule.Except(packages(APP_PACKAGES))
+    else -> AppRule.All
 }
+
+private fun Preferences.packages(key: Preferences.Key<Set<String>>): Set<String> =
+    asMap()[key].let { it as? Set<*> }.orEmpty().filterIsInstance<String>().toSet()
 
 private fun MutablePreferences.write(rule: AppRule) = when (rule) {
     AppRule.All -> this[APP_RULE] = RULE_ALL

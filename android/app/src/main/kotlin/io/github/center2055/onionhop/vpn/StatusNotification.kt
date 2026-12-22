@@ -49,6 +49,8 @@ internal class StatusNotification(private val context: Context) {
             .setShowWhen(false)
             .setOngoing(ongoing)
             .setAutoCancel(!ongoing)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion(text))
         text.percent?.let { builder.setProgress(100, it, false) }
         text.stopAction?.let {
             builder.addAction(0, words.getString(it.label), OnionVpnService.disconnectIntent(context))
@@ -60,16 +62,19 @@ internal class StatusNotification(private val context: Context) {
         return builder.build()
     }
 
+    /** For the lock screen of people who hide private content there: no country, no way into Tor. */
+    private fun publicVersion(text: NotificationText): Notification = NotificationCompat.Builder(context, CHANNEL)
+        .setSmallIcon(R.drawable.ic_stat_onion)
+        .setContentTitle(words.getString(text.title))
+        .build()
+
     private fun describe(detail: NotificationText.Detail): String = when (detail) {
         is NotificationText.Detail.Text -> words.getString(detail.id)
         is NotificationText.Detail.Attempt -> words.getString(
             R.string.notification_attempt, words.getString(nameOf(detail.transport)), detail.number, detail.count,
         )
-        is NotificationText.Detail.Exit -> {
-            val language = words.resources.configuration.locales[0]
-            val country = Locale.Builder().setRegion(detail.countryCode).build().getDisplayCountry(language)
-            words.getString(R.string.notification_exit, country)
-        }
+        is NotificationText.Detail.Exit ->
+            words.getString(R.string.notification_exit, words.countryName(detail.countryCode))
     }
 
     private fun isOngoing(state: ConnectionState) = state !is ConnectionState.Failed || state.holdsTraffic
@@ -88,3 +93,7 @@ internal class StatusNotification(private val context: Context) {
         }
     }
 }
+
+/** In the language of this context. */
+internal fun Context.countryName(code: String): String =
+    Locale.Builder().setRegion(code).build().getDisplayCountry(resources.configuration.locales[0])

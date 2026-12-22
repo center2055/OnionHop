@@ -1,6 +1,7 @@
 package io.github.center2055.onionhop
 
 import android.app.Application
+import android.content.pm.PackageManager
 import android.util.Log
 import io.github.center2055.onionhop.connect.BundledBridges
 import io.github.center2055.onionhop.connect.FileNetworkMemory
@@ -50,7 +51,9 @@ class OnionHopApp : Application(), ConnectionOwner {
             choices = { settings.loaded.first().connectChoices() },
             log = ::log,
         )
-        createConnection(this, connector, networks, settings.loaded.map { it.vpnOptions() }.distinctUntilChanged(), ::log)
+        // Every connection asks anew what is installed, because apps come and go.
+        val options = settings.loaded.map { it.vpnOptions(::isInstalled) }.distinctUntilChanged()
+        createConnection(this, connector, networks, options, ::log)
     }
 
     val vpn: VpnLauncher by lazy { VpnLauncher(this, connection) }
@@ -64,6 +67,13 @@ class OnionHopApp : Application(), ConnectionOwner {
                 log("The settings could not be saved: ${e.javaClass.simpleName}")
             }
         }
+    }
+
+    private fun isInstalled(packageName: String): Boolean = try {
+        packageManager.getApplicationInfo(packageName, 0)
+        true
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
     }
 
     private fun log(text: String) {
