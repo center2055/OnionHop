@@ -22,14 +22,14 @@
     <string name="home_checking">Checking</string>
     <string name="home_checking_sentence">Making sure websites load through Tor.</string>
     <string name="home_connected">Connected</string>
-    <string name="home_connected_all">All apps go through Tor.</string>
+    <string name="home_connected_all">Your apps go through Tor.</string>
     <plurals name="home_connected_only">
         <item quantity="one">%d app goes through Tor.</item>
         <item quantity="other">%d apps go through Tor.</item>
     </plurals>
     <plurals name="home_connected_except">
-        <item quantity="one">All apps except %d go through Tor.</item>
-        <item quantity="other">All apps except %d go through Tor.</item>
+        <item quantity="one">Your apps go through Tor, except %d.</item>
+        <item quantity="other">Your apps go through Tor, except %d.</item>
     </plurals>
     <string name="home_reconnecting">Reconnecting</string>
     <string name="home_reconnecting_all">Internet is blocked until Tor is back.</string>

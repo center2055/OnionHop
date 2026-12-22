@@ -3,6 +3,7 @@ package io.github.center2055.onionhop.vpn
 import java.net.InetAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -24,6 +25,16 @@ class TunnelSpecTest {
         assertEquals(AppFilter.Exclude(setOf("own")), apps(AppRule.All, lockdown = true))
         assertEquals(AppFilter.Exclude(setOf("own", "a")), apps(AppRule.Except(setOf("a")), lockdown = true))
         assertEquals(AppFilter.Allow(setOf(torBrowser)), apps(AppRule.Only(setOf(torBrowser)), lockdown = true))
+    }
+
+    @Test
+    fun `a chosen app that is installed again makes a different tunnel`() {
+        val options = VpnOptions(apps = AppRule.Only(setOf("a", "missing")))
+        fun spec(uid: Int) = tunnelSpec(options.withUids { name -> uid.takeIf { name == "a" } }, "own", lockdown = false)
+
+        assertEquals(setOf(10_100), spec(10_100).uids)
+        assertEquals(spec(10_100), spec(10_100))
+        assertNotEquals(spec(10_100), spec(10_200))
     }
 
     @Test

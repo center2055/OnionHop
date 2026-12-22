@@ -52,7 +52,12 @@ internal class StatusNotification(private val context: Context) {
             .setPublicVersion(publicVersion(text))
         text.percent?.let { builder.setProgress(100, it, false) }
         text.stopAction?.let {
-            builder.addAction(0, words.getString(it.label), OnionVpnService.disconnectIntent(context))
+            val stop = NotificationCompat.Action.Builder(
+                0, words.getString(it.label), OnionVpnService.disconnectIntent(context),
+            )
+            // Nobody else who holds the locked phone should be able to turn Tor off. Android 12 and newer obey this,
+            // and before that the service checks it.
+            builder.addAction(stop.setAuthenticationRequired(true).build())
         }
         if (text.offersNewIdentity) {
             val label = words.getString(R.string.notification_action_new_identity)

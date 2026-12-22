@@ -2,6 +2,8 @@ package io.github.center2055.onionhop.vpn
 
 import io.github.center2055.onionhop.ExitInfo
 import io.github.center2055.onionhop.net.ExitLookup
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
@@ -21,24 +23,27 @@ internal class ExitFollower(
     private val exits: ExitLookup,
     private val show: (ExitInfo?) -> Unit,
 ) {
-    private val changes = Channel<Unit>(Channel.CONFLATED)
+    /** Each with the time that Tor still needs for it. */
+    private val changes = Channel<Duration>(Channel.CONFLATED)
 
     suspend fun follow(options: Flow<VpnOptions>, identityRequests: ReceiveChannel<Unit>): Unit = coroutineScope {
         launch {
             for (request in identityRequests) {
-                session.newIdentity()
-                changes.trySend(Unit)
+                val wait = session.newIdentity()
+                changes.trySend(if (wait.isPositive()) wait + SAFETY_MARGIN else wait)
             }
         }
         launch {
             options.map { it.exitCountry }.filter { it != country }.collect { chosen ->
                 session.setExitCountry(chosen)
                 country = chosen
-                changes.trySend(Unit)
+                changes.trySend(Duration.ZERO)
             }
         }
-        changes.receiveAsFlow().onStart { emit(Unit) }.collectLatest {
+        changes.receiveAsFlow().onStart { emit(Duration.ZERO) }.collectLatest { wait ->
             show(null)
+            // Until then a lookup would find the old exit.
+            delay(wait)
             keepLookingUp()
         }
     }
@@ -59,6 +64,9 @@ internal class ExitFollower(
     }
 
     private companion object {
+        /** Tor counts in whole seconds. */
+        val SAFETY_MARGIN = 1.seconds
+
         /** Tor moves to a new route about this often. */
         const val REFRESH_MILLIS = 600_000L
         val RETRY_MILLIS = longArrayOf(10_000, 30_000, 60_000, REFRESH_MILLIS)

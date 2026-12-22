@@ -30,7 +30,7 @@ class FakeTorEngine(private val works: (Attempt) -> Boolean = { true }) : TorEng
     val ports = mutableListOf<Int>()
     val sessions = mutableListOf<FakeTorSession>()
     val transports: List<Transport> get() = attempts.map { it.transport }
-    val takenPorts = mutableSetOf<Int>()
+    var onStart: (socksPort: Int) -> Unit = {}
     var startMillis = 0L
     var runsHere = true
 
@@ -45,7 +45,7 @@ class FakeTorEngine(private val works: (Attempt) -> Boolean = { true }) : TorEng
     ): TorSession {
         check(sessions.all { it.stopped }) { "two at once" }
         ports += socksPort
-        if (socksPort in takenPorts) throw TorStartException.PortInUse(socksPort, emptyList())
+        onStart(socksPort)
         attempts += attempt
         delay(startMillis)
         return FakeTorSession(if (works(attempt)) 100 else 5).also { sessions += it }

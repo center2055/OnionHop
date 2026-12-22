@@ -1,7 +1,10 @@
 package io.github.center2055.onionhop.vpn
 
-/** What the VPN interface is built from. Two equal specs need no new interface. */
-data class TunnelSpec(val apps: AppFilter, val lanBypass: Boolean)
+/**
+ * What the VPN interface is built from. Two equal specs need no new interface. Android reads the names in [apps] only
+ * once and then goes by the [uids] behind them.
+ */
+data class TunnelSpec(val apps: AppFilter, val lanBypass: Boolean, val uids: Set<Int>)
 
 /** Android accepts either allowed or excluded apps for one interface, never both. */
 sealed interface AppFilter {
@@ -32,7 +35,7 @@ fun tunnelSpec(options: VpnOptions, ownPackage: String, lockdown: Boolean): Tunn
         is AppRule.Except -> AppFilter.Exclude(rule.packages + outside)
         is AppRule.Only -> AppFilter.Allow(rule.packages - outside)
     }
-    return TunnelSpec(apps, options.allowLan)
+    return TunnelSpec(apps, options.allowLan, options.uids)
 }
 
 object TunnelAddresses {

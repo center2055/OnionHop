@@ -2,11 +2,11 @@ package io.github.center2055.onionhop.vpn
 
 import android.content.Context
 import android.os.SystemClock
-import io.github.center2055.onionhop.connect.freeLoopbackPort
+import android.provider.Settings
 import io.github.center2055.onionhop.net.AndroidNetworkMonitor
+import io.github.center2055.onionhop.net.SocksPort
 import io.github.center2055.onionhop.net.TorProjectExitLookup
 import java.io.File
-
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,7 +29,9 @@ fun createConnection(
         exits = TorProjectExitLookup(),
         options = options,
         memory = memory,
-        freePort = ::freeLoopbackPort,
+        socksPort = SocksPort(),
+        standby = AndroidStandby(context),
+        bootCount = { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0) },
         elapsedRealtime = SystemClock::elapsedRealtime,
         log = log,
     )

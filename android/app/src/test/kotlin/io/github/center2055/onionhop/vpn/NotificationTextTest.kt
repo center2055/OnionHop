@@ -54,7 +54,19 @@ class NotificationTextTest {
     @Test
     fun `waiting for internet can be cancelled, or disconnected if it blocks the internet`() {
         assertEquals(StopAction.CANCEL, notificationText(ConnectionState.NoInternet(false))?.stopAction)
-        assertEquals(StopAction.DISCONNECT, notificationText(ConnectionState.NoInternet(true))?.stopAction)
+        val blocked = notificationText(ConnectionState.NoInternet(true))
+        assertEquals(StopAction.DISCONNECT, blocked?.stopAction)
+        assertEquals(Detail.Text(R.string.notification_waits_blocked), blocked?.detail)
+    }
+
+    @Test
+    fun `only a failure outlives the service`() {
+        fun failed(holds: Boolean) = ConnectionState.Failed(FailReason.NOTHING_GOT_THROUGH, 0, null, 0, holds)
+
+        assertEquals(failed(false), stateWithoutService(failed(false)))
+        for (state in listOf(ConnectionState.Disconnecting, ConnectionState.NoInternet(false), failed(true))) {
+            assertEquals(ConnectionState.Off, stateWithoutService(state))
+        }
     }
 
     @Test

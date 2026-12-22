@@ -26,16 +26,20 @@ import io.github.center2055.onionhop.settings.vpnOptions
 import io.github.center2055.onionhop.vpn.ConnectionController
 import io.github.center2055.onionhop.vpn.ConnectionOwner
 import io.github.center2055.onionhop.vpn.VpnLauncher
+import io.github.center2055.onionhop.vpn.appInstalls
 import io.github.center2055.onionhop.vpn.createConnection
+import io.github.center2055.onionhop.vpn.uidOf
+import io.github.center2055.onionhop.vpn.withUids
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 
 /** Holds what exists once per process. */
@@ -78,7 +82,9 @@ class OnionHopApp : Application(), ConnectionOwner {
             log = ::log,
         )
         // Every connection asks anew what is installed, because apps come and go.
-        val options = settings.loaded.map { it.vpnOptions(packageManager::isInstalled) }.distinctUntilChanged()
+        val options = combine(settings.loaded, appInstalls().onStart { emit(Unit) }) { settings, _ ->
+            settings.vpnOptions(packageManager::isInstalled).withUids(packageManager::uidOf)
+        }.distinctUntilChanged()
         createConnection(this, connector, networks, options, ::log)
     }
 
