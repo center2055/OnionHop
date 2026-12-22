@@ -10,8 +10,8 @@ import io.github.center2055.onionhop.engine.TorEngine
 import io.github.center2055.onionhop.engine.TorSession
 import io.github.center2055.onionhop.engine.TorStartException
 import io.github.center2055.onionhop.net.TorHttp
+import io.github.center2055.onionhop.net.LOOPBACK
 import java.io.IOException
-import java.net.InetAddress
 import java.net.ServerSocket
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancelChildren
@@ -85,4 +85,4 @@ internal suspend fun measureTraffic(socksPort: Int): TrafficResult {
 }
 
 @Throws(IOException::class)
-fun freeLoopbackPort(): Int = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { it.localPort }
+fun freeLoopbackPort(): Int = ServerSocket(0, 1, LOOPBACK).use { it.localPort }

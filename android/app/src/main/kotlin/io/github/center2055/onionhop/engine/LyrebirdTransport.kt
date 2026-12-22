@@ -6,6 +6,7 @@ import io.github.center2055.onionhop.core.text.LogRedactor
 import io.github.center2055.onionhop.core.tor.PtCredentials
 import io.github.center2055.onionhop.core.tor.PtMessage
 import io.github.center2055.onionhop.core.tor.PtSocks
+import io.github.center2055.onionhop.net.LOOPBACK
 import java.io.File
 import java.io.IOException
 import java.net.InetAddress
@@ -85,7 +86,7 @@ class MeekTunnel(private val port: Int) {
 }
 
 private class MeekSocketFactory(meekPort: Int, private val credentials: PtCredentials) : SocketFactory() {
-    private val meek = InetSocketAddress(InetAddress.getLoopbackAddress(), meekPort)
+    private val meek = InetSocketAddress(LOOPBACK, meekPort)
 
     override fun createSocket(): Socket = object : Socket() {
         override fun connect(endpoint: SocketAddress?, timeout: Int) {

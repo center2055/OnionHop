@@ -24,7 +24,7 @@ import okhttp3.Response
  */
 class TorHttp(socksPort: Int) {
     private val client = OkHttpClient.Builder()
-        .proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress(InetAddress.getLoopbackAddress(), socksPort)))
+        .proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress(LOOPBACK, socksPort)))
         .dns(NoLocalLookup)
         // A kept connection would stay on its old route after "New identity".
         .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))

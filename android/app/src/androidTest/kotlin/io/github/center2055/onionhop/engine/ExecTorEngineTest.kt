@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.center2055.onionhop.core.Attempt
 import io.github.center2055.onionhop.core.BridgeLine
 import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.net.LOOPBACK
 import java.io.File
 import java.io.IOException
 import java.net.InetAddress
@@ -38,7 +39,7 @@ class ExecTorEngineTest {
         budgetMillis = 10_000,
     )
 
-    private fun freePort() = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { it.localPort }
+    private fun freePort() = ServerSocket(0, 1, LOOPBACK).use { it.localPort }
 
     /** The ids of the app's children. Android shows an app no other processes than its own. */
     private fun children(): List<Int> = File("/proc").listFiles().orEmpty().mapNotNull { entry ->
