@@ -207,6 +207,7 @@ class HomeUiTest {
         assertEquals(NextStep.CHECK_INTERNET, first(FailReason.NOTHING_GOT_THROUGH))
         assertEquals(NextStep.ASK_TOR, first(FailReason.NOTHING_GOT_THROUGH, percent = 5))
         assertEquals(NextStep.ADD_BRIDGES, first(FailReason.NO_BRIDGES))
+        assertEquals(NextStep.OTHER_EXIT, first(FailReason.NO_EXIT))
         assertEquals(NextStep.SET_CLOCK, first(FailReason.WRONG_CLOCK))
         assertEquals(NextStep.VPN_SETTINGS, first(FailReason.OTHER_VPN_ALWAYS_ON))
         assertEquals(NextStep.GET_APP_FILE, first(FailReason.WRONG_APP_FILE))

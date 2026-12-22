@@ -375,6 +375,28 @@ class ConnectionControllerTest {
     }
 
     @Test
+    fun `a network without internet is shown as no internet, and an open tunnel stays`() = test { controller ->
+        val session = connected(controller)
+        connector.attempts += hangs(ConnectProgress.NoInternet)
+        session.die()
+        runCurrent()
+        assertEquals(NoInternet(holdsTraffic = true), controller.state.value)
+        assertTrue(tunnelIsOpen)
+    }
+
+    @Test
+    fun `an exit country without exits is named while reconnecting, too`() = test { controller ->
+        val session = connected(controller)
+        connector.attempts += fails(ConnectOutcome.Failed(FailReason.NO_EXIT, 50, Transport.OBFS4, attempts = 1))
+        session.die()
+        wait(1_000)
+        assertEquals(FailReason.NO_EXIT, controller.stateAs<Failed>().reason)
+        assertTrue(controller.stateAs<Failed>().holdsTraffic)
+        connect(controller)
+        assertEquals("trying again does not wait", 3, connector.requests.size)
+    }
+
+    @Test
     fun `a change of network during an attempt starts over`() = test { controller ->
         connect(controller)
         networks.status.value = Online(2)

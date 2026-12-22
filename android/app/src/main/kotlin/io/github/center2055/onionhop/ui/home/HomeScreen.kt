@@ -90,6 +90,7 @@ fun HomeScreen(
                     NextStep.OTHER_BRIDGE -> onOpen(Destination.BRIDGE)
                     NextStep.ASK_TOR -> sheet = HomeSheet.ASK_TOR
                     NextStep.ADD_BRIDGES -> onOpen(Destination.OWN_BRIDGES)
+                    NextStep.OTHER_EXIT -> onOpen(Destination.EXIT)
                     NextStep.SET_CLOCK -> context.openClockSettings()
                     NextStep.VPN_SETTINGS -> context.openVpnSettings()
                     NextStep.GET_APP_FILE -> context.openDownloads()

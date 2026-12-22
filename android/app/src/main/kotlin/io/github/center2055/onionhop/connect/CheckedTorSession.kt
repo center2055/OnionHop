@@ -2,14 +2,13 @@ package io.github.center2055.onionhop.connect
 
 import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.engine.RouteHop
-import io.github.center2055.onionhop.core.tor.TorEvent
 import io.github.center2055.onionhop.engine.TorSession as RunningTor
 import io.github.center2055.onionhop.vpn.TorSession
 import java.io.IOException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
@@ -37,23 +36,18 @@ internal class CheckedTorSession(
 
     /** Tor often loses its circuits for a moment and recovers, so only the traffic check decides. */
     private suspend fun awaitNoTraffic(): Unit = coroutineScope {
-        // Listens all the time, because Tor says only once that it has lost its circuits.
-        val hasTrouble = MutableStateFlow(false)
-        launch(start = CoroutineStart.UNDISPATCHED) {
-            tor.events.collect { event ->
-                when (event) {
-                    is TorEvent.CircuitNotEstablished, TorEvent.NetworkLiveness(up = false) -> hasTrouble.value = true
-                    TorEvent.CircuitEstablished -> hasTrouble.value = false
-                    else -> Unit
-                }
-            }
-        }
-        do {
-            hasTrouble.first { it }
-            val recovered = withTimeoutOrNull(RECOVERY_MILLIS) { hasTrouble.first { !it } } != null
+        val trouble = TorTrouble()
+        // Listens all the time, because Tor says some things only once.
+        launch(start = CoroutineStart.UNDISPATCHED) { tor.events.collect(trouble::onEvent) }
+        while (true) {
+            trouble.exists.first { it }
+            val recovered = withTimeoutOrNull(RECOVERY_MILLIS) { trouble.exists.first { !it } } != null
+            if (recovered) continue
             // Before the check, so that new trouble during the check counts.
-            if (!recovered) hasTrouble.value = false
-        } while (recovered || traffic.measure(socksPort).carriesTraffic)
+            trouble.forget()
+            if (!traffic.measure(socksPort).carriesTraffic) break
+            delay(CHECK_PAUSE_MILLIS)
+        }
         coroutineContext.cancelChildren()
     }
 
@@ -80,5 +74,8 @@ internal class CheckedTorSession(
 
     private companion object {
         const val RECOVERY_MILLIS = 20_000L
+
+        /** A bad network can look like trouble all day, and each check costs battery and data. */
+        const val CHECK_PAUSE_MILLIS = 120_000L
     }
 }

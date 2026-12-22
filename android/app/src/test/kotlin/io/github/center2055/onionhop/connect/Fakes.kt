@@ -25,7 +25,7 @@ import okhttp3.Request
 import okio.Buffer
 
 /** Tor gets through with the bridges and transports in [works] and is stuck at 5 % with all others. */
-class FakeTorEngine(private val works: (Attempt) -> Boolean = { true }) : TorEngine {
+class FakeTorEngine(var works: (Attempt) -> Boolean = { true }) : TorEngine {
     val attempts = mutableListOf<Attempt>()
     val ports = mutableListOf<Int>()
     val sessions = mutableListOf<FakeTorSession>()
@@ -33,6 +33,9 @@ class FakeTorEngine(private val works: (Attempt) -> Boolean = { true }) : TorEng
     val takenPorts = mutableSetOf<Int>()
     var startMillis = 0L
     var runsHere = true
+    var exitsAtOnce = false
+    var hasRoute = true
+    var exitCountries = setOf("se")
 
     override suspend fun checkBinary(): String =
         if (runsHere) "Tor version 0.4" else throw TorStartException.WrongBinary("exit code 126")
@@ -48,8 +51,19 @@ class FakeTorEngine(private val works: (Attempt) -> Boolean = { true }) : TorEng
         if (socksPort in takenPorts) throw TorStartException.PortInUse(socksPort, emptyList())
         attempts += attempt
         delay(startMillis)
-        return FakeTorSession(if (works(attempt)) 100 else 5).also { sessions += it }
+        val percent = when {
+            exitCountry != null && exitCountry !in exitCountries -> 50
+            works(attempt) -> 100
+            else -> 5
+        }
+        return FakeTorSession(percent).also {
+            if (!hasRoute) it.bootstrap.value = Bootstrap(0, tag = "starting", reason = "NOROUTE")
+            sessions += it
+            if (exitsAtOnce) it.die()
+        }
     }
+
+    override suspend fun hasExitIn(country: String): Boolean = country in exitCountries
 }
 
 class FakeTorSession(percent: Int = 100) : TorSession {

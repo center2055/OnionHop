@@ -10,6 +10,7 @@ import io.github.center2055.onionhop.core.smart.SmartConnectEvent.CheckingTraffi
 import io.github.center2055.onionhop.core.smart.SmartConnectEvent.Connecting
 import io.github.center2055.onionhop.core.smart.SmartConnectEvent.Planned
 import io.github.center2055.onionhop.core.smart.SmartConnectEvent.ReachabilityChecked
+import io.github.center2055.onionhop.core.tor.BootstrapStage
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -34,6 +35,9 @@ interface AttemptRunner {
     /** Whether websites load through the running Tor; see [checkTraffic]. */
     suspend fun measureTraffic(): TrafficResult
 
+    /** Whether the user has chosen an exit country and Tor knows of no exit there. */
+    suspend fun lacksExit(): Boolean
+
     /** Stops the running Tor, if any, and returns when it is gone. Limits its own time: nobody can cancel it. */
     suspend fun stop()
 }
@@ -49,6 +53,8 @@ interface NetworkMemoryStore {
  *
  * [selectBridges] returns the lines for one attempt, at most as many as Tor should contact at once. It is asked after
  * the reachability check, so it can use what [probe] found out.
+ *
+ * One runner is for one connect, also with several ladders: a way that failed on the first is not early on the next.
  */
 class SmartConnectRunner(
     private val attempts: AttemptRunner,
@@ -59,6 +65,9 @@ class SmartConnectRunner(
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
+    private val failedWays = mutableSetOf<Transport>()
+    private var internetWorks = false
+
     /**
      * Cancelling stops Tor and remembers nothing about the attempt in progress. Cancel and call again with a new
      * [networkKey] when the phone changes its network. After [SmartConnectResult.Connected] Tor keeps running.
@@ -76,18 +85,35 @@ class SmartConnectRunner(
         plan.forEachIndexed { index, attempt ->
             if (index > 0) delay(PAUSE_BETWEEN_ATTEMPTS)
             val failure = tryOnce(attempt, networkKey, onEvent) { bootstrap ->
+                if (bootstrap.percent >= WORKING_PERCENT && !internetWorks) {
+                    internetWorks = true
+                    rememberFailures(networkKey)
+                }
                 onEvent(Connecting(attempt.transport, index + 1, plan.size, bootstrap))
             } ?: return SmartConnectResult.Connected(attempt.transport)
 
             currentCoroutineContext().ensureActive()
-            if (!isOnline()) return SmartConnectResult.NoInternet
+            if (!isOnline() || failure.cause == AttemptFailureCause.NO_ROUTE && !internetWorks) {
+                failedWays.clear()
+                return SmartConnectResult.NoInternet
+            }
             failures += failure
             onEvent(failure)
-            // Every other transport would fail on the same clock, and none of them is to blame.
-            if (failure.cause == AttemptFailureCause.WRONG_CLOCK) return failed(failures)
-            memory.update { it.withFailure(networkKey, attempt.transport, nowMillis()) }
+            val result = failed(failures)
+            if (result.reason.concernsAllWays) return result
+            failedWays += attempt.transport
+            rememberFailures(networkKey)
         }
         return failed(failures)
+    }
+
+    /**
+     * Waits until Tor got through at least once: without internet behind the Wi-Fi all ways fail, and the one that
+     * always worked here must not be forgotten for that.
+     */
+    private suspend fun rememberFailures(networkKey: String?) {
+        if (!internetWorks || failedWays.isEmpty()) return
+        memory.update { failedWays.fold(it) { known, way -> known.withFailure(networkKey, way, nowMillis()) } }
     }
 
     private suspend fun plan(
@@ -97,8 +123,8 @@ class SmartConnectRunner(
     ): List<Attempt> {
         val remembered = memory.read()
         val ordered = sinkUnreachable(ladder, onEvent)
-            .sinkFailed(remembered.failed(networkKey, nowMillis()))
-            .promote(remembered.winner(networkKey, nowMillis()))
+            .sinkFailed(remembered.failed(networkKey, nowMillis()) + failedWays)
+            .promote(remembered.winner(networkKey, nowMillis()).takeUnless { it in failedWays })
         val plan = ordered.steps.mapNotNull { step ->
             val bridges = if (step.transport == Transport.DIRECT) emptyList() else selectBridges(step.transport)
             Attempt(step.transport, bridges, step.budget.inWholeMilliseconds)
@@ -121,7 +147,7 @@ class SmartConnectRunner(
         attempt: Attempt,
         networkKey: String?,
         onEvent: (SmartConnectEvent) -> Unit,
-        onBootstrap: (Bootstrap) -> Unit,
+        onBootstrap: suspend (Bootstrap) -> Unit,
     ): AttemptFailed? {
         val started = timeSource.markNow()
         var connected = false
@@ -129,8 +155,11 @@ class SmartConnectRunner(
             onBootstrap(NOT_STARTED)
             val budget = attempt.budgetMillis.milliseconds
             val end = awaitBootstrap(attempts.start(attempt), budget, timeSource, onBootstrap)
-            val cause = end.failure ?: trafficFailure(attempt.transport, onEvent)
-            if (cause != null) return AttemptFailed(attempt.transport, cause, end.last, started.elapsedNow())
+            val problem = end.failure ?: trafficFailure(attempt.transport, onEvent)
+            if (problem != null) {
+                val cause = if (lacksExit(end.last)) AttemptFailureCause.NO_EXIT else problem
+                return AttemptFailed(attempt.transport, cause, end.last, started.elapsedNow())
+            }
             memory.update { it.withSuccess(networkKey, attempt.transport, nowMillis()) }
             connected = true
             return null
@@ -138,6 +167,10 @@ class SmartConnectRunner(
             if (!connected) withContext(NonCancellable) { attempts.stop() }
         }
     }
+
+    /** Before it loads the relays, Tor does not need an exit, so then something else was in the way. */
+    private suspend fun lacksExit(last: Bootstrap): Boolean =
+        last.percent >= BootstrapStage.LOADING_RELAYS.from && nullOnFailure { attempts.lacksExit() } == true
 
     private suspend fun trafficFailure(
         transport: Transport,
@@ -150,11 +183,14 @@ class SmartConnectRunner(
 
     private fun failed(failures: List<AttemptFailed>): SmartConnectResult.Failed {
         val furthest = failures.maxBy { it.last.percent }
+        val last = failures.last().cause
         val reason = when {
-            failures.last().cause == AttemptFailureCause.WRONG_CLOCK -> SmartConnectResult.Reason.WRONG_CLOCK
+            last == AttemptFailureCause.WRONG_CLOCK -> SmartConnectResult.Reason.WRONG_CLOCK
+            last == AttemptFailureCause.NO_EXIT -> SmartConnectResult.Reason.NO_EXIT
             failures.all { it.cause == AttemptFailureCause.TOR_STOPPED } -> SmartConnectResult.Reason.TOR_STOPPED
             else -> SmartConnectResult.Reason.NOTHING_GOT_THROUGH
         }
-        return SmartConnectResult.Failed(reason, furthest.transport, furthest.last.percent, failures.size)
+        val ways = failures.distinctBy { it.transport }.size
+        return SmartConnectResult.Failed(reason, furthest.transport, furthest.last.percent, ways)
     }
 }

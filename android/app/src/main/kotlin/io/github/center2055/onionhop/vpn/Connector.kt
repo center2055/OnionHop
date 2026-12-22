@@ -40,6 +40,9 @@ sealed interface ConnectProgress {
 
     /** Tor is ready; whether websites load through it is being tried. */
     data class Checking(val transport: Transport) : ConnectProgress
+
+    /** The phone has a network, but no way to the internet. The connector goes on trying by itself. */
+    data object NoInternet : ConnectProgress
 }
 
 sealed interface ConnectOutcome {

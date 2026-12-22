@@ -73,8 +73,11 @@ class SmartConnectorTest {
         )
     }
 
-    private suspend fun SmartConnector.connect(tryFirst: Transport? = null, port: Int = PORT) =
-        connect(ConnectRequest(port, tryFirst, exitCountry = null), progress::add)
+    private suspend fun SmartConnector.connect(
+        tryFirst: Transport? = null,
+        port: Int = PORT,
+        exitCountry: String? = null,
+    ) = connect(ConnectRequest(port, tryFirst, exitCountry), progress::add)
 
     private fun onlyWorks(vararg transports: Transport) = FakeTorEngine { it.transport in transports }
 
@@ -125,6 +128,15 @@ class SmartConnectorTest {
         assertFailed(FailReason.NOTHING_GOT_THROUGH, connector().connect(tryFirst = DIRECT))
         assertTrue(DIRECT !in engine.transports)
         assertTrue(engine.transports.containsAll(listOf(WEBTUNNEL, SNOWFLAKE, OBFS4)))
+    }
+
+    @Test
+    fun `after a move to a country that filters Tor, direct comes last`() = runTest {
+        phone.country = "RU"
+        engine = onlyWorks()
+        assertFailed(FailReason.NOTHING_GOT_THROUGH, connector().connect(tryFirst = DIRECT))
+        assertEquals(1, engine.transports.count { it == DIRECT })
+        assertEquals(DIRECT, engine.transports.last())
     }
 
     @Test
@@ -196,6 +208,36 @@ class SmartConnectorTest {
     }
 
     @Test
+    fun `without a way to the internet it says so and tries again with pauses`() = runTest {
+        engine.hasRoute = false
+        val connector = connector()
+        val outcome = async { connector.connect() }
+        // 10 s for each try, and pauses of 15 s, 30 s and then always 60 s between them.
+        for ((afterMillis, tries) in listOf(11_000L to 1, 25_000L to 2, 40_000L to 3, 70_000L to 4, 70_000L to 5)) {
+            advanceTimeBy(afterMillis)
+            assertEquals(tries, engine.attempts.size)
+            assertTrue(allStopped)
+        }
+        val shown = progress.dropWhile { it != ConnectProgress.NoInternet }
+        assertEquals("the screen does not flicker", setOf<Any>(ConnectProgress.NoInternet), shown.toSet())
+        assertEquals(setOf(DIRECT), engine.transports.toSet())
+        assertEquals(emptySet<Transport>(), memory.memory.failed("DE/wifi", now()))
+
+        engine.hasRoute = true
+        assertTrue(outcome.await() is ConnectOutcome.Ready)
+    }
+
+    @Test
+    fun `an exit country without exits is named and no way is blamed for it`() = runTest {
+        val outcome = connector().connect(tryFirst = OBFS4, exitCountry = "jp")
+        assertFailed(FailReason.NO_EXIT, outcome)
+        assertEquals(listOf(OBFS4), engine.transports)
+        assertEquals(0, questions)
+        assertEquals(emptySet<Transport>(), memory.memory.failed("DE/wifi", now()))
+        assertTrue(connector().connect(exitCountry = "se") is ConnectOutcome.Ready)
+    }
+
+    @Test
     fun `a wrong clock ends it at once, also for the way tried first`() = runTest {
         engine = onlyWorks()
         val connector = connector()
@@ -250,6 +292,7 @@ class SmartConnectorTest {
     @Test
     fun `does not ask again and again on the same network`() = runTest {
         engine = onlyWorks()
+        moat = answer(obfs4(1))
         val connector = connector()
         repeat(3) { connector.connect() }
         assertEquals(1, questions)
@@ -259,6 +302,54 @@ class SmartConnectorTest {
         delay(61.minutes)
         connector.connect()
         assertEquals(3, questions)
+    }
+
+    @Test
+    fun `a question without an answer is asked again by the next try, but not by a quick one`() = runTest {
+        engine = onlyWorks()
+        val connector = connector()
+        repeat(2) { connector.connect() }
+        assertEquals(2, questions)
+        // Tor that stops at once makes the ladder short.
+        engine.exitsAtOnce = true
+        connector.connect()
+        assertEquals(2, questions)
+    }
+
+    @Test
+    fun `a cancelled question does not count`() = runTest {
+        phone.country = "IR"
+        engine = onlyWorks()
+        moat = { awaitCancellation() }
+        val connector = connector()
+        val connecting = launch { connector.connect() }
+        while (questions == 0) delay(1_000)
+        connecting.cancelAndJoin()
+        moat = answer(obfs4(50))
+        engine.works = { obfs4(50) in it.bridges }
+        assertTrue(connector.connect() is ConnectOutcome.Ready)
+        assertEquals(2, questions)
+    }
+
+    @Test
+    fun `tries all own bridges, a few at a time`() = runTest {
+        val own = (1..20).map(::obfs4)
+        choices = ConnectChoices(ownBridges = own + webtunnel(1))
+        engine = onlyWorks()
+        val failed = connector().connect() as ConnectOutcome.Failed
+        assertEquals(listOf(OBFS4, WEBTUNNEL, OBFS4, OBFS4, OBFS4), engine.transports)
+        assertEquals((own + webtunnel(1)).toSet(), engine.attempts.flatMap { it.bridges }.toSet())
+        assertTrue(engine.attempts.all { it.bridges.size <= 6 })
+        assertEquals("two kinds of bridges", 2, failed.attempts)
+    }
+
+    @Test
+    fun `leaves out silent bridges of a chosen type`() = runTest {
+        bundled["obfs4.txt"] = (1..8).map(::obfs4).asText()
+        servers = FakeServers(alive = setOf(obfs4(3), obfs4(8)))
+        choices = ConnectChoices(OBFS4)
+        connector().connect()
+        assertEquals(setOf(obfs4(3), obfs4(8)), engine.attempts.single().bridges.toSet())
     }
 
     @Test

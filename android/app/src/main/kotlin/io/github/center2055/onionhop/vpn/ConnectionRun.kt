@@ -92,7 +92,9 @@ internal class ConnectionRun(
             val network = usableNetwork.await { state.value = NoInternet(tunnel.isOpen) }
             val failure = connectOn(network) ?: continue
             if (!keepsTrying || failure.reason == FailReason.PERMISSION_DECLINED) return failure
-            state.value = lastTransport?.let { Reconnecting(it, null) } ?: failure
+            // Only the user can choose another exit country, so this one has to be shown.
+            val needsUser = failure.reason == FailReason.NO_EXIT
+            state.value = lastTransport?.takeUnless { needsUser }?.let { Reconnecting(it, null) } ?: failure
             pauseOn(network)
         }
     }
@@ -162,6 +164,7 @@ internal class ConnectionRun(
                 } else {
                     ConnectionState.Checking(progress.transport, tunnel.isOpen)
                 }
+            ConnectProgress.NoInternet -> NoInternet(tunnel.isOpen)
         }
     }
 

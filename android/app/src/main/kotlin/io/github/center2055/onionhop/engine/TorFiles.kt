@@ -13,6 +13,9 @@ internal class TorFiles(private val context: Context) {
 
     val data = File(home, "data")
     val geoIp = File(home, "geoip")
+
+    /** Written by Tor. */
+    val relayList = File(data, "cached-microdesc-consensus")
     val torrc = File(home, "torrc")
     val controlSocket = File(ipc, "control")
     val cookie = File(ipc, "cookie")

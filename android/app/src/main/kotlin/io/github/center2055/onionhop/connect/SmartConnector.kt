@@ -25,8 +25,11 @@ import io.github.center2055.onionhop.vpn.ConnectRequest
 import io.github.center2055.onionhop.vpn.Connector
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -59,8 +62,8 @@ internal class SmartConnector(
     private var torRuns = false
     private var lastQuestion: Question? = null
 
-    /** When Smart Connect asked Tor's bridge service on its own, and on which network. */
-    private class Question(val networkKey: String, val asked: TimeMark)
+    /** When Smart Connect may ask Tor's bridge service again on its own on the same network. */
+    private class Question(val networkKey: String, val allowedFrom: TimeMark)
 
     override suspend fun connect(request: ConnectRequest, onProgress: (ConnectProgress) -> Unit): ConnectOutcome =
         connecting.withLock {
@@ -72,17 +75,19 @@ internal class SmartConnector(
             val ladder = ladder(choices, country?.code, known.advice)
             val attempts = TorAttemptRunner(engine, request.socksPort, request.exitCountry, traffic, log)
             val report = ProgressReport(onProgress, log)
-            val climber = Climber(attempts, country?.code, report)
-
             val probe = probe(BridgeSources(choices.ownBridges, country = known.country, snapshot = known.others))
-            var result = request.tryFirst?.takeIf { it in ladder.transports }
-                ?.let { climber.climb(Ladder.of(listOf(it)), probe) }
-            if (result == null || result.maySucceedOnAnotherWay) result = climber.climb(ladder, probe)
+            val climber = Climber(attempts, country?.code, report, probe)
+            var result = request.tryFirst?.takeIf(ladder::mayStartWith)
+                ?.let { climber.climb(Ladder.of(listOf(it))) }
+            if (result == null || result.maySucceedOnAnotherWay) {
+                if (!choices.isAutomatic) ladder.transports.distinct().forEach { probe.checkLines(it) }
+                result = climber.climb(ladder)
+            }
             if (result is Failed && result.reason == Reason.NOTHING_GOT_THROUGH) {
                 if (probe.clockLooksWrong) {
                     result = result.copy(reason = Reason.WRONG_CLOCK)
                 } else if (choices.isAutomatic) {
-                    result = climber.climbWithFreshBridges(ladder, probe, result)
+                    result = climber.climbWithFreshBridges(ladder, result)
                 }
             }
             outcome(result, attempts)
@@ -100,42 +105,59 @@ internal class SmartConnector(
     }
 
     private fun ladder(choices: ConnectChoices, country: String?, advice: CountryBridges?): Ladder = when {
-        choices.ownBridges.isNotEmpty() -> Ladder.of(choices.ownBridges.map { it.transport }.distinct())
+        choices.ownBridges.isNotEmpty() -> Ladder.of(ownSteps(choices.ownBridges))
         choices.transport != null -> Ladder.of(listOf(choices.transport))
         else -> Ladder.forCountry(country, advice?.transports.orEmpty())
     }
+
+    /** As many attempts as it takes to try all bridges, with the types taking turns. */
+    private fun ownSteps(lines: List<BridgeLine>): List<Transport> = lines.map { it.transport }.distinct()
+        .flatMap { transport -> List(BridgeSelector.attemptsForAll(transport, lines)) { round -> round to transport } }
+        .sortedBy { (round, _) -> round }
+        .map { (_, transport) -> transport }
 
     private fun probe(sources: BridgeSources) = BridgeProbe(sources, BridgeSelector(Random.Default), servers)
 
     private fun isOnline() = networks.status.value is NetworkStatus.Online
 
-    /** The parts that all ladders of one connect share. */
+    /** The parts that all ladders of one connect with the bridges in [probe] share. */
     private inner class Climber(
         private val attempts: TorAttemptRunner,
         private val country: String?,
         private val report: ProgressReport,
+        private val probe: BridgeProbe,
     ) {
-        /** The caller cancels this when the phone really is offline; a gap of a moment is waited out. */
-        suspend fun climb(ladder: Ladder, probe: BridgeProbe): SmartConnectResult {
-            val runner = SmartConnectRunner(
-                attempts, probe, probe::linesFor, memory, ::isOnline, timeSource = timeSource,
-            )
+        private val runner = SmartConnectRunner(
+            attempts, probe, probe::linesFor, memory, ::isOnline, timeSource = timeSource,
+        )
+
+        /**
+         * The caller cancels this when the phone really is offline or changes its network; a gap of a moment is waited
+         * out. If the phone has a network but no way to the internet, this tries again and again until there is one.
+         */
+        suspend fun climb(ladder: Ladder): SmartConnectResult {
+            var pauses = 0
             while (true) {
                 networks.status.first { it is NetworkStatus.Online }
                 if (!ladder.needsReachabilityCheck) probe.checkFronts(ladder.transports.first())
                 val result = runner.connect(ladder, phone.networkKey(country), report::onEvent)
                 if (result != SmartConnectResult.NoInternet) return result
+                if (isOnline()) {
+                    report.onNoInternet()
+                    delay(NO_INTERNET_PAUSES[pauses++.coerceAtMost(NO_INTERNET_PAUSES.lastIndex)])
+                }
             }
         }
 
         /** The last resort after [failed]: ask Tor for bridges and try those that are new. */
-        suspend fun climbWithFreshBridges(ladder: Ladder, probe: BridgeProbe, failed: Failed): SmartConnectResult {
+        suspend fun climbWithFreshBridges(ladder: Ladder, failed: Failed): SmartConnectResult {
             val answer = askForBridges() as? BridgeAnswer.Received ?: return failed
             val lines = probe.unused(answer.lines)
             val freshLadder = ladder.only(lines.map { it.transport })
             var result = failed
             if (freshLadder.steps.isNotEmpty()) {
-                when (val second = climb(freshLadder, probe(BridgeSources(country = lines)))) {
+                val climber = Climber(attempts, country, report, probe(BridgeSources(country = lines)))
+                when (val second = climber.climb(freshLadder)) {
                     is SmartConnectResult.Connected -> return second
                     is Failed -> result = failed + second
                     else -> Unit
@@ -148,9 +170,12 @@ internal class SmartConnector(
         private suspend fun askForBridges(): BridgeAnswer? {
             val networkKey = phone.networkKey(country)
             val last = lastQuestion
-            if (last?.networkKey == networkKey && last.asked.elapsedNow() < ASK_AGAIN_AFTER) return null
-            lastQuestion = Question(networkKey, timeSource.markNow())
-            return moat.askForBridges(country)
+            if (last?.networkKey == networkKey && last.allowedFrom.hasNotPassedNow()) return null
+            // Set only now, so that a question that was cancelled does not count.
+            return moat.askForBridges(country).also { answer ->
+                val pause = if (answer is BridgeAnswer.Received) PAUSE_AFTER_ANSWER else PAUSE_AFTER_SILENCE
+                lastQuestion = Question(networkKey, timeSource.markNow() + pause)
+            }
         }
     }
 
@@ -168,39 +193,54 @@ internal class SmartConnector(
                 Reason.NOTHING_GOT_THROUGH -> FailReason.NOTHING_GOT_THROUGH
                 Reason.TOR_STOPPED -> FailReason.TOR_STOPPED
                 Reason.WRONG_CLOCK -> FailReason.WRONG_CLOCK
+                Reason.NO_EXIT -> FailReason.NO_EXIT
             },
             furthestPercent = result.furthestPercent,
             transport = result.transport,
-            attempts = result.attempts,
+            attempts = result.ways,
         )
         SmartConnectResult.NoBridges -> ConnectOutcome.Failed(FailReason.NO_BRIDGES)
         SmartConnectResult.NoInternet -> error("climb waits for a network")
     }
 
     private companion object {
-        val ASK_AGAIN_AFTER = 1.hours
+        val PAUSE_AFTER_ANSWER = 1.hours
+
+        /** Shorter than a whole ladder in a country that filters Tor, so that the next try there asks again. */
+        val PAUSE_AFTER_SILENCE = 3.minutes
+        val NO_INTERNET_PAUSES = listOf(15.seconds, 30.seconds, 60.seconds)
     }
 }
 
-/** With a wrong clock every other way would fail as well. */
 private val SmartConnectResult.maySucceedOnAnotherWay: Boolean
-    get() = this !is SmartConnectResult.Connected && (this as? Failed)?.reason != Reason.WRONG_CLOCK
+    get() = this !is SmartConnectResult.Connected && (this as? Failed)?.reason?.concernsAllWays != true
 
 /** Both ladders of one connect as one failure. */
 private operator fun Failed.plus(second: Failed): Failed = maxOf(this, second, compareBy { it.furthestPercent }).copy(
-    reason = if (second.reason == Reason.WRONG_CLOCK) Reason.WRONG_CLOCK else reason,
-    attempts = attempts + second.attempts,
+    reason = if (second.reason.concernsAllWays) second.reason else reason,
+    ways = ways + second.ways,
 )
 
 /** Turns Smart Connect's events into what the screen shows. */
 private class ProgressReport(private val onProgress: (ConnectProgress) -> Unit, private val log: (String) -> Unit) {
     private var lastFailure: AttemptFailure? = null
+    private var hasNoInternet = false
+
+    fun onNoInternet() {
+        hasNoInternet = true
+        log("This network has no way to the internet")
+        onProgress(ConnectProgress.NoInternet)
+    }
 
     fun onEvent(event: SmartConnectEvent) {
         when (event) {
-            is SmartConnectEvent.Connecting -> onProgress(
-                ConnectProgress.Attempting(event.transport, event.number, event.total, event.bootstrap, lastFailure),
-            )
+            is SmartConnectEvent.Connecting -> {
+                // Or the screen would change to "Connecting" and back with every new try.
+                if (event.bootstrap.percent > 0) hasNoInternet = false
+                if (!hasNoInternet) onProgress(
+                    ConnectProgress.Attempting(event.transport, event.number, event.total, event.bootstrap, lastFailure),
+                )
+            }
             is SmartConnectEvent.CheckingTraffic -> onProgress(ConnectProgress.Checking(event.transport))
             is SmartConnectEvent.AttemptFailed -> {
                 lastFailure = AttemptFailure(event.transport, event.last.percent)

@@ -11,13 +11,18 @@ data class Circuit(
     val purpose: String?,
     val reason: String?,
 ) {
+    /** Built to its end. Tor also uses circuits of a single relay, but only to load its lists. */
+    val isComplete get() = status == BUILT && path.size >= FULL_LENGTH
+    val hasFailed get() = status == FAILED
+
     /** Whether Tor would send ordinary connections to websites through this circuit. */
     val carriesTraffic
-        get() = status == BUILT && purpose in TRAFFIC_PURPOSES && path.size >= FULL_LENGTH &&
+        get() = isComplete && purpose in TRAFFIC_PURPOSES &&
             "IS_INTERNAL" !in flags && "ONEHOP_TUNNEL" !in flags
 
     companion object {
         private const val BUILT = "BUILT"
+        private const val FAILED = "FAILED"
         private const val FULL_LENGTH = 3
         private val TRAFFIC_PURPOSES = setOf("GENERAL", "CONFLUX_LINKED")
         private val RELAY = Regex("""\$([0-9A-Fa-f]{40})(?:[~=]([A-Za-z0-9]{1,19}))?""")

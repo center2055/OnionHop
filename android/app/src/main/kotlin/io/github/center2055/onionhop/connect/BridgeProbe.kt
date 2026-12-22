@@ -40,11 +40,19 @@ internal class BridgeProbe(
         // If nothing answered, the check itself may be blocked, and that says nothing about the bridges.
         val useless = if (probed.isEmpty()) emptySet() else silent
         val known = sources.copy(
+            own = ownFor(transport),
             country = sources.country - useless,
             probed = probed,
             snapshot = sources.snapshot - useless,
         )
         return selector.forAttempt(transport, known, deadFronts).also { used += it }
+    }
+
+    /** The user's own bridges that were not in an attempt yet. Once all were, it starts over. */
+    private fun ownFor(transport: Transport): List<BridgeLine> {
+        val tried = used.map { it.host to it.port }.toSet()
+        return sources.own.without(used).filter { it.transport == transport && (it.host to it.port) !in tried }
+            .ifEmpty { sources.own }
     }
 
     /** Those of [lines] that differ from everything [linesFor] has returned. */
@@ -53,6 +61,12 @@ internal class BridgeProbe(
     /** Snowflake and meek lose a part of their tries to each dead front, so look for them before going that way. */
     suspend fun checkFronts(transport: Transport) {
         if (transport == Transport.SNOWFLAKE || transport == Transport.MEEK) countReachable(transport)
+    }
+
+    /** With more bridges than one attempt can use, asks a few of them first, so that dead ones do not waste it. */
+    suspend fun checkLines(transport: Transport) {
+        val lines = sources.own.ifEmpty { sources.country + sources.snapshot }
+        if (BridgeSelector.attemptsForAll(transport, lines) > 1) countReachable(transport)
     }
 
     override suspend fun countReachable(transport: Transport): Int? = when (transport) {

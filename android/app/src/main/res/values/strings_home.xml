@@ -83,6 +83,7 @@
     <!-- 1: kind of processor, such as arm64-v8a -->
     <string name="home_failed_app_file">This OnionHop file is damaged or made for another device. Install the %1$s version.</string>
     <string name="home_failed_no_bridges">There is no bridge to try.</string>
+    <string name="home_failed_no_exit">Tor has no exit in the country you chose right now.</string>
     <string name="home_failed_internal">Something went wrong in OnionHop.</string>
     <string name="home_cause_no_answer">Nothing answered on this network.</string>
     <string name="home_cause_not_started">The connection to Tor did not start.</string>
@@ -103,6 +104,8 @@
     <string name="home_next_ask_tor_hint">Also works while Tor is blocked, takes up to half a minute</string>
     <string name="home_next_add_bridges">Add bridges</string>
     <string name="home_next_add_bridges_hint">Use bridges that you got yourself</string>
+    <string name="home_next_exit">Choose another exit</string>
+    <string name="home_next_exit_hint">\"Any country\" works best</string>
     <string name="home_next_clock">Set the clock</string>
     <string name="home_next_clock_hint">Opens the date and time settings</string>
     <string name="home_next_vpn">Open VPN settings</string>

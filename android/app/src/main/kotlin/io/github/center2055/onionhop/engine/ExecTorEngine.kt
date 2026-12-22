@@ -12,6 +12,7 @@ import io.github.center2055.onionhop.core.tor.NewIdentityLimit
 import io.github.center2055.onionhop.core.tor.TorExitCause
 import io.github.center2055.onionhop.core.tor.TorrcConfig
 import io.github.center2055.onionhop.core.tor.TorrcWriter
+import io.github.center2055.onionhop.core.tor.hasExitIn
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +79,14 @@ class ExecTorEngine(
             throw wrongBinary(e.message, emptyList(), e)
         }
         openSession(process, socksPort, output).also { current = it }
+    }
+
+    override suspend fun hasExitIn(country: String): Boolean = withContext(io) {
+        try {
+            files.relayList.useLines { relays -> files.geoIp.useLines { hasExitIn(country, relays, it) } }
+        } catch (_: IOException) {
+            true
+        }
     }
 
     private suspend fun openSession(process: RunningProcess, socksPort: Int, output: RecentLines): TorSession {
