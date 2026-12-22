@@ -54,6 +54,7 @@ class TorEventsTest {
             listOf(TorEvent.CircuitNotEstablished("CLOCK_JUMPED")),
             events("STATUS_CLIENT NOTICE CIRCUIT_NOT_ESTABLISHED REASON=CLOCK_JUMPED"),
         )
+        assertEquals(listOf(TorEvent.NotEnoughDirInfo), events("STATUS_CLIENT NOTICE NOT_ENOUGH_DIR_INFO"))
         assertEquals(listOf(TorEvent.NetworkLiveness(true)), events("NETWORK_LIVENESS UP"))
         assertEquals(listOf(TorEvent.NetworkLiveness(false)), events("NETWORK_LIVENESS DOWN"))
         assertEquals(listOf(TorEvent.Bandwidth(498, 543)), events("BW 498 543"))

@@ -12,6 +12,9 @@ sealed interface TorEvent {
     data class CircuitNotEstablished(val reason: String?) : TorEvent
     data class NetworkLiveness(val up: Boolean) : TorEvent
 
+    /** Tor was ready and cannot build circuits any more, for example because the exit country has no exit. */
+    data object NotEnoughDirInfo : TorEvent
+
     /** Bytes within the last second. */
     data class Bandwidth(val read: Long, val written: Long) : TorEvent
     data class CircuitChanged(val circuit: Circuit) : TorEvent
@@ -44,6 +47,7 @@ object TorEvents {
             "BOOTSTRAP" -> bootstrap(words.named)
             "CIRCUIT_ESTABLISHED" -> listOf(TorEvent.CircuitEstablished)
             "CIRCUIT_NOT_ESTABLISHED" -> listOf(TorEvent.CircuitNotEstablished(words.named["REASON"]))
+            "NOT_ENOUGH_DIR_INFO" -> listOf(TorEvent.NotEnoughDirInfo)
             else -> emptyList()
         }
     }

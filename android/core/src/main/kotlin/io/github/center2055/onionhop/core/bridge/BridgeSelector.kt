@@ -33,16 +33,22 @@ class BridgeSelector(private val random: Random) {
         return ranked.take(transport, MAX_LINES_PER_PROBE)
     }
 
-    /** Of two bridges with the same address and port Tor silently keeps only the last, so the better one is chosen here. */
     private fun List<BridgeLine>.take(transport: Transport, limit: Int): List<BridgeLine> =
-        filter { it.transport == transport }
-            .distinctBy(::bridgeIdentity)
-            .distinctBy { it.host to it.port }
-            .take(limit)
+        usable(transport).take(limit)
 
     companion object {
         /** Tor contacts all configured bridges at once, and each contact shows the phone and the bridge to the provider. */
         const val MAX_LINES_PER_ATTEMPT = 6
         const val MAX_LINES_PER_PROBE = 8
+
+        /** How many attempts it takes until each of the [lines] for [transport] was tried. */
+        fun attemptsForAll(transport: Transport, lines: List<BridgeLine>): Int =
+            lines.usable(transport).chunked(MAX_LINES_PER_ATTEMPT).size
+
+        /** Of two bridges with the same address and port Tor silently keeps only the last, so the better one is chosen here. */
+        private fun List<BridgeLine>.usable(transport: Transport): List<BridgeLine> =
+            filter { it.transport == transport }
+                .distinctBy(::bridgeIdentity)
+                .distinctBy { it.host to it.port }
     }
 }

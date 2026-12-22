@@ -26,6 +26,9 @@ interface TorEngine {
         exitCountry: String? = null,
         networkEnabled: Boolean = true,
     ): TorSession
+
+    /** Whether the list of relays that Tor loaded last has an exit in [country], two letters. True if that is unknown. */
+    suspend fun hasExitIn(country: String): Boolean
 }
 
 /** One running Tor. Once it has ended, every call that talks to it fails with [IOException]. */

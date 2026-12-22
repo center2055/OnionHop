@@ -45,6 +45,14 @@ class BridgeSelectorTest {
     }
 
     @Test
+    fun `counts the attempts that it takes to try all lines`() {
+        fun attempts(count: Int) = BridgeSelector.attemptsForAll(Transport.OBFS4, snapshot.take(count))
+        assertEquals(listOf(0, 1, 1, 2, 7), listOf(0, 1, 6, 7, 40).map(::attempts))
+        assertEquals("the same line twice", 1, BridgeSelector.attemptsForAll(Transport.OBFS4, snapshot.take(6) + snapshot[0]))
+        assertEquals(0, BridgeSelector.attemptsForAll(Transport.WEBTUNNEL, snapshot))
+    }
+
+    @Test
     fun `probes country lines first`() {
         val lines = selector().forProbe(Transport.OBFS4, BridgeSources(country = country, snapshot = snapshot))
         assertEquals(country, lines.take(2))

@@ -6,9 +6,12 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** Tor's "handshake_done". Cached directory data cannot reach it: it needs a working connection to a relay. */
-private const val WORKING_PERCENT = 15
+internal const val WORKING_PERCENT = 15
 private val STALL_LIMIT = 60.seconds
 private val LONGEST_ATTEMPT = 4.minutes
+
+/** A network that has just come up may have no route for a moment. */
+internal val NO_ROUTE_LIMIT = 10.seconds
 
 /**
  * When an attempt ends, counted from its start, if nothing more happens. Tor that got through gets more time than

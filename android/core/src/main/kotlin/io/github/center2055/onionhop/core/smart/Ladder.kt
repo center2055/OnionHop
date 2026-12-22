@@ -24,7 +24,14 @@ data class Ladder(val risk: Risk, val steps: List<Step>) {
 
     /** Measuring first pays off only where a wrong first step is likely and there is a choice. */
     val needsReachabilityCheck: Boolean
-        get() = risk >= Risk.RESTRICTED && steps.count { it.transport != DIRECT } > 1
+        get() = directIsLast && steps.count { it.transport != DIRECT } > 1
+
+    /** Direct Tor is visible to the provider, so there it stays behind even the dead bridges. */
+    private val directIsLast: Boolean get() = risk >= Risk.RESTRICTED
+
+    /** Whether [transport] may be tried before all others because it worked a moment ago, perhaps in another country. */
+    fun mayStartWith(transport: Transport): Boolean =
+        transport in transports && !(transport == DIRECT && directIsLast)
 
     /**
      * Moves transports without a single reachable server to the end. A missing transport was not measured and stays.
@@ -47,8 +54,7 @@ data class Ladder(val risk: Risk, val steps: List<Step>) {
     private fun moveBack(transports: Set<Transport>): Ladder {
         val (back, front) = steps.partition { it.transport in transports }
         val moved = front + back
-        if (risk < Risk.RESTRICTED) return copy(steps = moved)
-        // Direct Tor is visible to the provider, so there it stays behind even the dead bridges.
+        if (!directIsLast) return copy(steps = moved)
         val (direct, bridges) = moved.partition { it.transport == DIRECT }
         return copy(steps = bridges + direct)
     }
@@ -74,9 +80,12 @@ data class Ladder(val risk: Risk, val steps: List<Step>) {
             )
         }
 
-        /** The ladder for ways the user picked: one bridge type, direct Tor, or the types of their own bridges. */
+        /**
+         * The ladder for ways the user picked: one bridge type, direct Tor, or the types of their own bridges. A type
+         * is there once for each attempt it gets, because one attempt can use only a few bridges.
+         */
         fun of(transports: List<Transport>): Ladder =
-            Ladder(Risk.UNKNOWN, transports.distinct().map { Step(it, budget(it, Risk.UNKNOWN)) })
+            Ladder(Risk.UNKNOWN, transports.map { Step(it, budget(it, Risk.UNKNOWN)) })
 
         private fun fallbacks(risk: Risk): List<Transport> = when (risk) {
             Risk.UNKNOWN, Risk.MODERATE -> listOf(OBFS4, SNOWFLAKE, WEBTUNNEL)

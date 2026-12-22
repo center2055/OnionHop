@@ -73,7 +73,21 @@ class LadderTest {
     fun `a transport chosen by the user stands alone`() {
         assertEquals(listOf(Step(OBFS4, 45.seconds)), Ladder.of(listOf(OBFS4)).steps)
         assertEquals(listOf(Step(DIRECT, 90.seconds)), Ladder.of(listOf(DIRECT)).steps)
-        assertEquals(listOf(WEBTUNNEL, OBFS4), Ladder.of(listOf(WEBTUNNEL, OBFS4, WEBTUNNEL)).transports)
+    }
+
+    @Test
+    fun `many own bridges of one type get several attempts`() =
+        assertEquals(listOf(OBFS4, WEBTUNNEL, OBFS4), Ladder.of(listOf(OBFS4, WEBTUNNEL, OBFS4)).transports)
+
+    @Test
+    fun `direct may lead after a move only where the provider may see it`() {
+        assertTrue(Ladder.forCountry(null).mayStartWith(DIRECT))
+        assertTrue(Ladder.forCountry("TR").mayStartWith(DIRECT))
+        assertTrue(Ladder.of(listOf(DIRECT)).mayStartWith(DIRECT))
+        assertFalse(Ladder.forCountry("RU").mayStartWith(DIRECT))
+        assertFalse(Ladder.forCountry("IR").mayStartWith(DIRECT))
+        assertTrue(Ladder.forCountry("RU").mayStartWith(OBFS4))
+        assertFalse(Ladder.of(listOf(WEBTUNNEL)).mayStartWith(OBFS4))
     }
 
     @Test

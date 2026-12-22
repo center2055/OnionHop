@@ -11,7 +11,8 @@ import kotlin.time.Duration
 /** Finds a way into Tor: plans the attempts, runs them and checks that websites load. */
 interface Connector {
     /**
-     * Returns when Tor carries traffic or every way has failed. [onProgress] may be called from any thread.
+     * Returns when Tor carries traffic, every way has failed or there is no internet. [onProgress] may be called
+     * from any thread.
      *
      * Cancelling the call ends every process it started and is never recorded as a failed attempt. A call waits
      * until the Tor of an earlier call is gone, because they share one data directory.
@@ -49,6 +50,9 @@ sealed interface ConnectOutcome {
         val transport: Transport? = null,
         val attempts: Int = 0,
     ) : ConnectOutcome
+
+    /** The phone has a network, but no way to the internet, so nothing is known about the ways into Tor. */
+    data object NoInternet : ConnectOutcome
 }
 
 /** A running Tor that has passed the traffic check. When Tor breaks, [awaitEnd] says so; the other calls do not throw. */
