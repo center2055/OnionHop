@@ -12,7 +12,8 @@ adb install -r -g "$(apk app/build/outputs/apk/androidTest/debug androidTest)"
 adb shell appops set "$pkg" ACTIVATE_VPN allow
 adb push ci/other-app.sh /data/local/tmp/other-app.sh >/dev/null
 # An emulator sometimes boots without a working network. That says nothing about the app.
-online() { adb shell 'echo | toybox nc -w 5 1.1.1.1 80 >/dev/null 2>&1 && echo yes' | grep -q yes; }
+# Old images have no nc, and then nothing is checked.
+online() { adb shell 'toybox | grep -qw nc || { echo yes; exit; }; echo | toybox nc -w 5 1.1.1.1 80 >/dev/null 2>&1 && echo yes' | grep -q yes; }
 for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
   online && break
   [ "$try" = 12 ] && { echo "The emulator has no network"; exit 1; }
