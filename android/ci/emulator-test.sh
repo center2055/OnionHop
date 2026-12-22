@@ -10,6 +10,15 @@ adb wait-for-device
 adb install -r -g "$(apk app/build/outputs/apk/debug x86_64)"
 adb install -r -g "$(apk app/build/outputs/apk/androidTest/debug androidTest)"
 adb shell appops set "$pkg" ACTIVATE_VPN allow
+adb push ci/other-app.sh /data/local/tmp/other-app.sh >/dev/null
+# An emulator sometimes boots without a working network. That says nothing about the app.
+online() { adb shell 'echo | toybox nc -w 5 1.1.1.1 80 >/dev/null 2>&1 && echo yes' | grep -q yes; }
+for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  online && break
+  [ "$try" = 12 ] && { echo "The emulator has no network"; exit 1; }
+  [ "$try" = 4 ] && adb shell 'svc wifi disable; svc data disable; sleep 2; svc data enable; svc wifi enable'
+  sleep 5
+done
 adb logcat -c || true # Android 8 sometimes refuses
 adb shell am instrument -w "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/instrument.txt" || true
 adb exec-out screencap -p > "$out/screen.png" || true

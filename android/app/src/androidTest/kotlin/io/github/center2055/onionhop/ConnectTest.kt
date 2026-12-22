@@ -42,8 +42,8 @@ class ConnectTest {
 
         // The shell is another user than this app, so it goes through the VPN. Older images have no curl.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val answer = shell("curl -sS -m 60 --retry 2 --retry-all-errors https://check.torproject.org/api/ip")
-            assertTrue("not through Tor: ${answer.length} characters", "\"IsTor\":true" in answer.replace(" ", ""))
+            val answer = shell("sh /data/local/tmp/other-app.sh")
+            assertTrue("not through Tor: $answer", "IsTor: true" in answer)
         }
     }
 
