@@ -1,0 +1,103 @@
+package io.github.center2055.onionhop.core.tor
+
+import io.github.center2055.onionhop.core.BridgeLine
+import io.github.center2055.onionhop.core.Transport
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TorrcWriterTest {
+    private val config = TorrcConfig(
+        dataDirectory = "/data/user/0/app/no_backup/tor/data",
+        geoIpFile = "/data/user/0/app/no_backup/tor/geoip",
+        controlSocket = "/data/user/0/app/files/tor-ipc/control",
+        cookieFile = "/data/user/0/app/files/tor-ipc/cookie",
+        lyrebird = "/data/app/~~a_B-1==/app-x==/lib/arm64/libLyrebird.so",
+        ownerPid = 4711,
+        socksPort = 40123,
+    )
+    private val obfs4 = bridge("obfs4 192.0.2.1:443 0123456789ABCDEF0123456789ABCDEF01234567 cert=abc iat-mode=0")
+
+    private fun bridge(raw: String, transport: Transport = Transport.OBFS4) =
+        BridgeLine(raw, transport, "192.0.2.1", 443, null, emptyMap())
+
+    private fun refused(config: TorrcConfig) {
+        assertThrows(IllegalArgumentException::class.java) { TorrcWriter.write(config) }
+    }
+
+    @Test fun `direct Tor`() = assertEquals(
+        """
+        DataDirectory /data/user/0/app/no_backup/tor/data
+        GeoIPFile /data/user/0/app/no_backup/tor/geoip
+        Log notice stdout
+        SocksPort 127.0.0.1:40123 PreferSOCKSNoAuth
+        ControlPort unix:/data/user/0/app/files/tor-ipc/control
+        CookieAuthentication 1
+        CookieAuthFile /data/user/0/app/files/tor-ipc/cookie
+        __OwningControllerProcess 4711
+        ClientOnly 1
+        AvoidDiskWrites 1
+        DormantCanceledByStartup 1
+        ConnectionPadding auto
+
+        """.trimIndent(),
+        TorrcWriter.write(config),
+    )
+
+    @Test fun `bridges and exit country`() {
+        val added = TorrcWriter.write(config.copy(bridges = listOf(obfs4), exitCountry = "SE")).lines().drop(12)
+        assertEquals(
+            listOf(
+                "UseBridges 1",
+                "ClientTransportPlugin obfs4,webtunnel,snowflake,meek_lite exec /data/app/~~a_B-1==/app-x==/lib/arm64/libLyrebird.so",
+                "Bridge ${obfs4.raw}",
+                "ExitNodes {se}",
+                "",
+            ),
+            added,
+        )
+    }
+
+    @Test fun `starts without network on request`() {
+        assertTrue("DisableNetwork 1\n" in TorrcWriter.write(config.copy(networkEnabled = false)))
+        assertFalse("DisableNetwork" in TorrcWriter.write(config))
+    }
+
+    @Test fun `a bridge line cannot add an option`() {
+        listOf("\n", "\r", "\r\n", "\u0000", "\u0085", "\u2028").forEach {
+            refused(config.copy(bridges = listOf(bridge("obfs4 192.0.2.1:443${it}SocksPort 0.0.0.0:9050"))))
+        }
+    }
+
+    @Test fun `a bridge line cannot be cut short by a comment or change its kind`() {
+        refused(config.copy(bridges = listOf(bridge("obfs4 192.0.2.1:443 url=https://a.example/#x"))))
+        refused(config.copy(bridges = listOf(bridge("192.0.2.1:443"))))
+        refused(config.copy(bridges = listOf(bridge("192.0.2.1:443", Transport.DIRECT))))
+        refused(config.copy(bridges = listOf(bridge("", Transport.OBFS4))))
+    }
+
+    @Test fun `at most six bridges`() {
+        TorrcWriter.write(config.copy(bridges = List(6) { obfs4 }))
+        refused(config.copy(bridges = List(7) { obfs4 }))
+    }
+
+    @Test fun `bad values are refused`() {
+        listOf("", "s", "swe", "s}", "{s", "s\n", "é1").forEach { refused(config.copy(exitCountry = it)) }
+        listOf(0, -1, 65536).forEach { refused(config.copy(socksPort = it)) }
+        refused(config.copy(ownerPid = 0))
+        listOf("", "relative/path", "/with space", "/line\nbreak", "/a#b", "/a\"b").forEach {
+            refused(config.copy(dataDirectory = it))
+            refused(config.copy(geoIpFile = it))
+            refused(config.copy(controlSocket = it))
+            refused(config.copy(cookieFile = it))
+            refused(config.copy(lyrebird = it, bridges = listOf(obfs4)))
+        }
+    }
+
+    @Test fun `the control socket path must fit into a socket address`() {
+        TorrcWriter.write(config.copy(controlSocket = "/" + "a".repeat(105)))
+        refused(config.copy(controlSocket = "/" + "a".repeat(106)))
+    }
+}
