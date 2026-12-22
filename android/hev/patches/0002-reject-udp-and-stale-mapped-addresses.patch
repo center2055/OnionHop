@@ -1,0 +1,82 @@
+diff --git a/src/hev-config.c b/src/hev-config.c
+index 692dbdb..0faecab 100644
+--- a/src/hev-config.c
++++ b/src/hev-config.c
+@@ -305,6 +305,9 @@ hev_config_parse_socks5 (yaml_document_t *doc, yaml_node_t *base)
+     if (udpm && (strcasecmp (udpm, "udp") == 0))
+         srv.udp_in_udp = 1;
+ 
++    if (udpm && (strcasecmp (udpm, "reject") == 0))
++        srv.udp_reject = 1;
++
+     if (udpa)
+         strncpy (srv.udp_addr, udpa, 256 - 1);
+ 
+diff --git a/src/hev-config.h b/src/hev-config.h
+index 68a0f62..a5a0c53 100644
+--- a/src/hev-config.h
++++ b/src/hev-config.h
+@@ -21,6 +21,7 @@ struct _HevConfigServer
+     unsigned short port;
+     unsigned char pipeline;
+     unsigned char fastopen;
++    unsigned char udp_reject;
+     char udp_addr[256];
+     char addr[256];
+ };
+diff --git a/src/hev-socks5-tunnel.c b/src/hev-socks5-tunnel.c
+index 380bbef..0f917a7 100644
+--- a/src/hev-socks5-tunnel.c
++++ b/src/hev-socks5-tunnel.c
+@@ -236,6 +236,28 @@ tcp_pcb_set_gso (struct tcp_pcb *pcb)
+     pcb->mss = n * pcb->gso_mss;
+ }
+ 
++/* The mapped DNS address itself (DoT probes, DNS over TCP) and fake addresses
++ * without a name (kept by an app from an earlier run) must never reach the
++ * proxy: it would be asked for a literal address nobody meant. */
++static int
++tcp_is_stale (const ip_addr_t *ip)
++{
++    HevMappedDNS *dns = hev_mapped_dns_get ();
++    u32_t a;
++
++    if (!dns || ip->type != IPADDR_TYPE_V4)
++        return 0;
++
++    if ((int)ip_2_ip4 (ip)->addr == hev_config_get_mapdns_address ())
++        return 1;
++
++    a = ntohl (ip_2_ip4 (ip)->addr);
++    if ((a >> 28) != 0xf)
++        return 0;
++
++    return hev_mapped_dns_lookup (dns, a) == NULL;
++}
++
+ static err_t
+ tcp_accept_handler (void *arg, struct tcp_pcb *pcb, err_t err)
+ {
+@@ -250,6 +272,9 @@ tcp_accept_handler (void *arg, struct tcp_pcb *pcb, err_t err)
+     if (!READ_ONCE (run))
+         return ERR_RST;
+ 
++    if (tcp_is_stale (&pcb->local_ip))
++        return ERR_RST;
++
+     /*
+      * The task goes first: the session can't be destroyed here, its destructor
+      * takes the mutex that is held while lwIP calls us.
+@@ -346,6 +371,12 @@ udp_recv_handler (void *arg, struct udp_pcb *pcb, struct pbuf *p,
+         }
+     }
+ 
++    /* Tor carries no UDP: don't open a proxy session for every datagram. */
++    if (hev_config_get_socks5_server ()->udp_reject) {
++        udp_recv (pcb, udp_drop_handler, NULL);
++        return;
++    }
++
+     /* As for TCP, the session can't be destroyed here. */
+     stack_size = hev_config_get_misc_task_stack_size ();
+     task = hev_task_new (stack_size);

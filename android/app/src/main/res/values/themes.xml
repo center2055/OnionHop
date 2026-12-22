@@ -1,0 +1,4 @@
+<resources>
+    <color name="brand">#5031A8</color>
+    <style name="Theme.OnionHop" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

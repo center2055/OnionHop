@@ -1,0 +1,1 @@
+-keep class io.github.center2055.onionhop.hev.TProxyService { *; }

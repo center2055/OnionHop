@@ -1,0 +1,15 @@
+.gradle/
+build/
+.cxx/
+.kotlin/
+local.properties
+*.jks
+*.keystore
+*.p12
+!ci/test-key.keystore
+# Fetched and checked by scripts/fetch-tor.sh
+.tor-bundles/
+app/src/main/jniLibs/
+app/src/main/assets/tor/
+app/src/main/assets/licenses/tor/
+ci-out/
