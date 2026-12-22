@@ -31,9 +31,11 @@ if [ "$api" = 35 ]; then
   instrument -e class "$gallery" | tee "$out/gallery.txt" || true
   adb pull "/sdcard/Android/data/$pkg/files/gallery" "$out/" || true
 fi
+shrunk=0; ./ci/preview-test.sh 2>&1 | tee "$out/preview.txt" || shrunk=1
 # Only this app's lines and crashes, and no addresses: the file is public.
 adb logcat -d -s OnionHop:* ConnectTest:* TestRunner:* AndroidRuntime:* DEBUG:* ActivityManager:E \
   | sed -E 's/([0-9]{1,3}\.){3}[0-9]{1,3}/[ip]/g' > "$out/logcat.txt" || true
+[ "$shrunk" = 0 ]
 # am instrument exits 0 even when tests fail.
 grep -q '^OK (' "$out/instrument.txt"
 if [ "$api" = 35 ]; then
