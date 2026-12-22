@@ -10,7 +10,7 @@ adb wait-for-device
 adb install -r -g "$(apk app/build/outputs/apk/debug x86_64)"
 adb install -r -g "$(apk app/build/outputs/apk/androidTest/debug androidTest)"
 adb shell appops set "$pkg" ACTIVATE_VPN allow
-adb push ci/other-app.sh /data/local/tmp/other-app.sh >/dev/null
+adb install -r "$(apk probe/build/outputs/apk/debug probe)"
 # An emulator sometimes boots without a working network. That says nothing about the app.
 # Old images have no nc, and then nothing is checked.
 online() { adb shell 'toybox | grep -qw nc || { echo yes; exit; }; echo | toybox nc -w 5 1.1.1.1 80 >/dev/null 2>&1 && echo yes' | grep -q yes; }

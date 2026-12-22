@@ -1,6 +1,5 @@
 package io.github.center2055.onionhop
 
-import android.os.Build
 import android.os.ParcelFileDescriptor.AutoCloseInputStream
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -9,6 +8,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -36,15 +36,27 @@ class ConnectTest {
 
     @Test
     fun otherAppsUseTorWhileConnected() = runBlocking {
+        assertEquals("the probe must notice when Tor is not used", "no", probe("tor"))
+        probe("udp") // only for the log: shows what this emulator does without the VPN
         instrumentation.runOnMainSync { assertNull("VPN consent is missing", app.vpn.connect()) }
         val end = awaitState { it is ConnectionState.Connected || it is ConnectionState.Failed }
         assertTrue("ended with $end", end is ConnectionState.Connected)
 
-        // The shell is another user than this app, so it goes through the VPN. Older images have no curl.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val answer = shell("sh /data/local/tmp/other-app.sh")
-            assertTrue("not through Tor: $answer", "IsTor: true" in answer)
+        assertEquals("yes", probe("tor"))
+        assertTrue("UDP leaves the phone", probe("udp").startsWith("failed"))
+        assertTrue("IPv6 leaves the phone", probe("ipv6").startsWith("failed"))
+    }
+
+    /** Asks the probe, which is another app and so goes through the VPN. A single route through Tor may be broken. */
+    private fun probe(method: String): String {
+        var answer = ""
+        repeat(PROBE_TRIES) {
+            val output = shell("content call --uri content://io.github.center2055.onionhop.probe --method $method")
+            answer = output.substringAfter("$method=", output).substringBefore("}]").trim()
+            Log.i("ConnectTest", "$method: $answer")
+            if (!answer.startsWith("failed")) return answer
         }
+        return answer
     }
 
     private suspend fun awaitState(wanted: (ConnectionState) -> Boolean): ConnectionState =
@@ -60,5 +72,6 @@ class ConnectTest {
 
     private companion object {
         const val CONNECT_LIMIT_MILLIS = 360_000L
+        const val PROBE_TRIES = 3
     }
 }
