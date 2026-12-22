@@ -35,7 +35,6 @@ typealias ChangeSettings = ((Settings) -> Settings) -> Unit
 fun Settings.ownBridgeLines(): List<BridgeLine> = readBridgeList(ownBridges)
 
 fun Settings.connectChoices() = ConnectChoices(
-    country = country,
     transport = transport,
     ownBridges = if (useOwnBridges) ownBridgeLines() else emptyList(),
 )

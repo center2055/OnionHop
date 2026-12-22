@@ -9,11 +9,21 @@ import java.net.Inet4Address
 import java.util.TimeZone
 
 /** What the phone itself knows about where it is. Needs no permission and asks nobody. */
-internal class Phone(context: Context) {
+internal interface Phone {
+    fun countrySignals(setting: String?, remembered: String?): CountrySignals
+
+    /**
+     * Tells networks apart, so that Smart Connect remembers what works on each. Two Wi-Fi networks can share a key;
+     * that only changes the order of the attempts.
+     */
+    fun networkKey(country: String?): String
+}
+
+internal class AndroidPhone(context: Context) : Phone {
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private val telephony = context.getSystemService(TelephonyManager::class.java)
 
-    fun countrySignals(setting: String?, remembered: String?) = CountrySignals(
+    override fun countrySignals(setting: String?, remembered: String?) = CountrySignals(
         setting = setting,
         network = telephony?.networkCountryIso,
         sim = telephony?.simCountryIso,
@@ -22,11 +32,7 @@ internal class Phone(context: Context) {
         timeZoneId = TimeZone.getDefault().id,
     )
 
-    /**
-     * Tells networks apart, so that Smart Connect remembers what works on each. Two Wi-Fi networks can share a key;
-     * that only changes the order of the attempts.
-     */
-    fun networkKey(country: String?): String {
+    override fun networkKey(country: String?): String {
         val network = if (isOnMobileData()) "m:${telephony?.networkOperator}" else gateway()?.let { "gw:$it" }
         return "${country ?: "??"}/${network ?: "?"}"
     }

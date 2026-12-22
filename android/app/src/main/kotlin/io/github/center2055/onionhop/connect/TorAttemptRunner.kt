@@ -15,6 +15,8 @@ import java.io.IOException
 import java.net.ServerSocket
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
@@ -27,6 +29,7 @@ internal class TorAttemptRunner(
     private val engine: TorEngine,
     firstPort: Int,
     private val exitCountry: String?,
+    private val traffic: TrafficMeter,
     private val log: (String) -> Unit,
 ) : AttemptRunner {
     var socksPort: Int = firstPort
@@ -37,8 +40,9 @@ internal class TorAttemptRunner(
     override fun start(attempt: Attempt): Flow<Bootstrap> = channelFlow {
         val tor = try {
             startOnFreePort(attempt)
-        } catch (e: TorStartException) {
-            log("Tor did not start: ${e.message}")
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            log("Tor did not start: ${(e as? TorStartException)?.message ?: e.javaClass.simpleName}")
             throw e
         }
         session = tor
@@ -66,7 +70,7 @@ internal class TorAttemptRunner(
         return engine.start(attempt, socksPort, exitCountry)
     }
 
-    override suspend fun measureTraffic(): TrafficResult = measureTraffic(socksPort)
+    override suspend fun measureTraffic(): TrafficResult = traffic.measure(socksPort)
 
     override suspend fun stop() {
         session?.stop()
@@ -77,6 +81,11 @@ internal class TorAttemptRunner(
         const val CLOCK_SKEW = "CLOCK_SKEW"
         const val MAX_PORT_CHANGES = 2
     }
+}
+
+/** Tries whether websites load through the Tor on a port. */
+internal fun interface TrafficMeter {
+    suspend fun measure(socksPort: Int): TrafficResult
 }
 
 internal suspend fun measureTraffic(socksPort: Int): TrafficResult {
