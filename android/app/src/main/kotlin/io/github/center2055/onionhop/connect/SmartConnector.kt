@@ -12,7 +12,6 @@ import io.github.center2055.onionhop.core.smart.NetworkMemoryStore
 import io.github.center2055.onionhop.core.smart.SmartConnectEvent
 import io.github.center2055.onionhop.core.smart.SmartConnectResult
 import io.github.center2055.onionhop.core.smart.SmartConnectRunner
-import io.github.center2055.onionhop.core.smart.chooseCountry
 import io.github.center2055.onionhop.engine.TorEngine
 import io.github.center2055.onionhop.engine.TorStartException
 import io.github.center2055.onionhop.net.NetworkMonitor
@@ -37,6 +36,7 @@ data class ConnectChoices(
 internal class SmartConnector(
     private val engine: TorEngine,
     private val phone: Phone,
+    private val countries: CountryFinder,
     private val networks: NetworkMonitor,
     private val memory: NetworkMemoryStore,
     private val bundled: suspend () -> BundledBridges,
@@ -80,10 +80,7 @@ internal class SmartConnector(
     }
 
     private suspend fun findCountry(choices: ConnectChoices): String? {
-        val now = System.currentTimeMillis()
-        val signals = phone.countrySignals(choices.country, memory.read().country(now))
-        memory.update { it.withCountry(signals.reliable, now) }
-        val choice = chooseCountry(signals)
+        val choice = countries.find(choices.country)
         log("Smart Connect plans for ${choice?.let { "${it.code} (${it.source})" } ?: "an unknown country"}")
         return choice?.code
     }

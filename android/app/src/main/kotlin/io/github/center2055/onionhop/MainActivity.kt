@@ -44,6 +44,8 @@ class MainActivity : AppCompatActivity() {
         override fun disconnect() = app.connection.disconnect()
         override fun reconnect() = app.connection.reconnect()
         override fun newIdentity() = app.connection.newIdentity()
+        override suspend fun route() = app.connection.route()
+        override suspend fun likelyCountry() = app.likelyCountry()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

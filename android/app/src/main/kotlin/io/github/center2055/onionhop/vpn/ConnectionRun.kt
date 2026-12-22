@@ -11,6 +11,7 @@ import io.github.center2055.onionhop.ExitInfo
 import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.core.Bootstrap
 import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.engine.RouteHop
 import io.github.center2055.onionhop.net.NetworkStatus
 import io.github.center2055.onionhop.net.UsableNetwork
 import io.github.center2055.onionhop.net.whileOn
@@ -65,6 +66,8 @@ internal class ConnectionRun(
     fun newIdentity() {
         if (state.value is Connected) identityRequests.trySend(Unit)
     }
+
+    suspend fun route(): List<RouteHop> = if (state.value is Connected) session?.route().orEmpty() else emptyList()
 
     /** Returns only when it gives up. */
     suspend fun run(): Failed = coroutineScope {

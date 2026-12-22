@@ -2,10 +2,12 @@ package io.github.center2055.onionhop.vpn
 
 import io.github.center2055.onionhop.ConnectionState
 import io.github.center2055.onionhop.FailReason
+import io.github.center2055.onionhop.engine.RouteHop
 import io.github.center2055.onionhop.net.ExitLookup
 import io.github.center2055.onionhop.net.NetworkMonitor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,6 +89,10 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
     fun reconnect() = send(Command.Reconnect)
     fun disconnect() = send(Command.End(ConnectionState.Off))
     fun newIdentity() = send(Command.NewIdentity)
+
+    /** The route that new connections take, from the entry to the exit. Empty without a connection. */
+    suspend fun route(): List<RouteHop> = scope.async { run?.route().orEmpty() }.await()
+
     fun permissionNeeded() = send(Command.AskPermission)
     fun permissionRefused(reason: FailReason) = send(Command.End(failed(reason)))
 

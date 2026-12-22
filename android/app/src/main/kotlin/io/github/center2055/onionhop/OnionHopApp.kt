@@ -3,6 +3,7 @@ package io.github.center2055.onionhop
 import android.app.Application
 import android.util.Log
 import io.github.center2055.onionhop.connect.BundledBridges
+import io.github.center2055.onionhop.connect.CountryFinder
 import io.github.center2055.onionhop.connect.FileNetworkMemory
 import io.github.center2055.onionhop.connect.Phone
 import io.github.center2055.onionhop.connect.SmartConnector
@@ -39,13 +40,18 @@ class OnionHopApp : Application(), ConnectionOwner {
         SettingsStore(settingsStorage(File(noBackupFilesDir, "settings.preferences_pb")), scope)
     }
 
+    private val phone by lazy { Phone(this) }
+    private val networkMemory by lazy { FileNetworkMemory(File(noBackupFilesDir, "smartconnect.json")) }
+    private val countries by lazy { CountryFinder(phone, networkMemory) }
+
     override val connection: ConnectionController by lazy {
         val networks = AndroidNetworkMonitor(this)
         val connector = SmartConnector(
             engine = ExecTorEngine(this, onLog = ::log),
-            phone = Phone(this),
+            phone = phone,
+            countries = countries,
             networks = networks,
-            memory = FileNetworkMemory(File(noBackupFilesDir, "smartconnect.json")),
+            memory = networkMemory,
             bundled = { BundledBridges.load(assets) },
             choices = { settings.loaded.first().connectChoices() },
             log = ::log,
@@ -54,6 +60,9 @@ class OnionHopApp : Application(), ConnectionOwner {
     }
 
     val vpn: VpnLauncher by lazy { VpnLauncher(this, connection) }
+
+    /** Where the phone seems to be, as two capital letters. Null if it cannot tell. */
+    suspend fun likelyCountry(): String? = countries.find(setting = null)?.code
 
     /** For the screens. A connection that starts right after this call already uses the change. */
     fun changeSettings(change: (Settings) -> Settings) {
