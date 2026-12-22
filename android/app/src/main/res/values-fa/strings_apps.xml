@@ -1,0 +1,31 @@
+<resources>
+    <string name="apps_title">برنامه‌ها</string>
+
+    <string name="apps_mode_all">همه برنامه‌ها</string>
+    <string name="apps_mode_only">فقط انتخابی‌ها</string>
+    <string name="apps_mode_except">همه به‌جز</string>
+
+    <string name="apps_all_text">تا وقتی OnionHop متصل است، برنامه‌های شما از Tor عبور می‌کنند.</string>
+    <string name="apps_only_text">فقط برنامه‌هایی که انتخاب می‌کنید از Tor عبور می‌کنند. همه برنامه‌های دیگر از اتصال معمولی شما استفاده می‌کنند و آدرس IP واقعی شما را نشان می‌دهند.</string>
+    <string name="apps_only_none">دست‌کم یک برنامه انتخاب کنید. تا آن زمان، همه برنامه‌های شما از Tor عبور می‌کنند.</string>
+    <string name="apps_except_text">برنامه‌هایی که انتخاب می‌کنید از اتصال معمولی شما استفاده می‌کنند و آدرس IP واقعی شما را نشان می‌دهند. برنامه‌های دیگر شما از Tor عبور می‌کنند.</string>
+    <string name="apps_only_text_blocked">فقط برنامه‌هایی که انتخاب می‌کنید از Tor عبور می‌کنند. همه برنامه‌های دیگر اینترنت ندارند، چون «اتصالات مسدودشده بدون VPN» در تنظیمات Android روشن است.</string>
+    <string name="apps_except_text_blocked">برنامه‌هایی که انتخاب می‌کنید اینترنت ندارند، چون «اتصالات مسدودشده بدون VPN» در تنظیمات Android روشن است. برنامه‌های دیگر شما از Tor عبور می‌کنند.</string>
+    <string name="apps_other_profiles">&#x200F;OnionHop نمی‌تواند از برنامه‌های همسانه‌شده (کلون) یا برنامه‌های داخل نمایه کاری، پوشه امن (Secure Folder) یا فضای خصوصی محافظت کند. این برنامه‌ها آدرس IP واقعی شما را نشان می‌دهند، مگر اینکه OnionHop آنجا هم متصل باشد.</string>
+    <string name="apps_calls">تماس‌های صوتی و تصویری معمولاً از طریق Tor کار نمی‌کنند. می‌توانید برنامه تماس را در بخش «همه به‌جز» انتخاب کنید. در این صورت، آن برنامه آدرس IP واقعی شما را نشان می‌دهد.</string>
+
+    <string name="apps_search">جستجوی برنامه‌ها</string>
+    <string name="apps_no_match">هیچ برنامه‌ای با «%1$s» پیدا نشد.</string>
+    <string name="apps_loading">در حال بارگیری برنامه‌های شما</string>
+    <string name="apps_none_chosen">برنامه‌ای انتخاب نشده است</string>
+    <plurals name="apps_chosen">
+        <item quantity="one">%1$d برنامه انتخاب شده است</item>
+        <item quantity="other">%1$d برنامه انتخاب شده است</item>
+    </plurals>
+
+    <string name="apps_show_system">نمایش برنامه‌های سیستم</string>
+    <string name="apps_show_system_hint">بخش‌هایی از Android که خودتان نمی‌توانید بازشان کنید</string>
+    <string name="apps_system">برنامه‌های سیستم</string>
+    <string name="apps_own_tor">مدیریت با خود برنامه</string>
+    <string name="apps_own_tor_hint">این برنامه Tor خودش را دارد</string>
+</resources>

@@ -39,6 +39,7 @@ import io.github.center2055.onionhop.ui.components.RowPosition
 import io.github.center2055.onionhop.ui.components.ScreenFrame
 import io.github.center2055.onionhop.ui.components.SectionHeader
 import io.github.center2055.onionhop.ui.components.SwitchRow
+import io.github.center2055.onionhop.ui.leftToRight
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 import io.github.center2055.onionhop.ui.theme.Spacing
 import kotlinx.coroutines.launch
@@ -165,9 +166,6 @@ private fun OwnBridgeList(
         )
     }
 }
-
-/** Keeps an address in one piece inside a language that reads from right to left. */
-private fun leftToRight(text: String) = "\u2066$text\u2069"
 
 @Preview
 @Preview(fontScale = 2f, locale = "fa")

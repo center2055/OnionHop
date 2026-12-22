@@ -1,0 +1,73 @@
+<resources>
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_connection">Conexión</string>
+    <string name="settings_bridge">Puente</string>
+    <string name="settings_exit">Salida</string>
+    <string name="settings_boot">Conectar tras reiniciar</string>
+    <string name="settings_boot_hint">OnionHop se conecta en cuanto desbloqueas el teléfono.</string>
+    <string name="settings_tile">Añadir un botón a Ajustes rápidos</string>
+    <string name="settings_tile_hint">Conéctate y desconéctate sin abrir OnionHop.</string>
+    <string name="settings_reset">Restablecer Smart Connect</string>
+    <string name="settings_reset_hint">Olvidar lo que funcionó en tus redes.</string>
+    <string name="settings_reset_text">Smart Connect recuerda lo que funcionó en cada red para conectarse más rápido. Después de restablecerlo, vuelve a probarlo todo.</string>
+    <string name="settings_reset_action">Restablecer</string>
+    <string name="settings_reset_done">Smart Connect empezará de cero la próxima vez que te conectes.</string>
+
+    <string name="settings_privacy">Privacidad</string>
+    <string name="settings_always_on">VPN siempre activada</string>
+    <string name="settings_always_on_hint">Deja que Android bloquee las apps siempre que OnionHop no esté conectado.</string>
+    <string name="settings_block">Bloquear Internet mientras se conecta</string>
+    <string name="settings_block_hint">Las apps que usan Tor no tienen Internet hasta que Tor esté listo.</string>
+    <string name="settings_lan">Acceder a dispositivos cercanos</string>
+    <string name="settings_lan_hint">Las impresoras y otros dispositivos de tu red siguen accesibles. Este tráfico no usa Tor.</string>
+
+    <string name="settings_look">Apariencia</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_theme_system">Igual que el teléfono</string>
+    <string name="settings_theme_light">Claro</string>
+    <string name="settings_theme_dark">Oscuro</string>
+    <string name="settings_colours">Usar los colores del sistema</string>
+    <string name="settings_colours_hint">Los colores se adaptan a tu fondo de pantalla.</string>
+    <string name="settings_language">Idioma</string>
+    <string name="settings_language_system">Igual que el teléfono</string>
+
+    <string name="settings_help">Ayuda</string>
+    <string name="settings_log_hint">Lee o comparte lo que hizo OnionHop.</string>
+
+    <string name="always_on_title">VPN siempre activada</string>
+    <string name="always_on_intro">Android puede dejar las apps sin Internet siempre que OnionHop no esté conectado, incluso después de reiniciar.</string>
+    <string name="always_on_step_connect">Conéctate una vez con OnionHop. Solo entonces aparece en la lista de Android.</string>
+    <string name="always_on_step_open">Abre los ajustes de VPN y toca el engranaje junto a OnionHop.</string>
+    <string name="always_on_step_switches">Activa “VPN siempre activada” y “Bloquear conexiones sin VPN”.</string>
+    <string name="always_on_open">Abrir ajustes de VPN</string>
+    <string name="always_on_missing">Este teléfono no tiene esa página. Busca VPN en sus ajustes.</string>
+    <string name="always_on_notes">Conviene saber</string>
+    <string name="always_on_note_offline">Si OnionHop no puede conectarse, tus apps no tienen Internet hasta que desactives el bloqueo.</string>
+    <string name="always_on_note_apps">Las apps a las que permites conectarse sin Tor se quedan entonces sin Internet por completo.</string>
+    <string name="always_on_note_android">El propio Android sigue haciendo algunas conexiones fuera de la VPN, por ejemplo, para comprobar la red.</string>
+
+    <string name="logs_title">Registro</string>
+    <string name="logs_hidden">OnionHop oculta aquí las direcciones IP, los puentes y los nombres de sitios web. Aun así, revisa el registro antes de compartirlo.</string>
+    <string name="logs_copy">Copiar registro</string>
+    <string name="logs_copied">Registro copiado</string>
+    <string name="logs_share">Compartir registro</string>
+    <string name="logs_clear">Borrar registro</string>
+    <string name="logs_empty">Aún no hay nada aquí. El registro se llena cuando te conectas y desaparece cuando la app deja de ejecutarse.</string>
+
+    <string name="about_title">Acerca de</string>
+    <string name="about_text">OnionHop hace que tus apps pasen por la red Tor. Es gratis y de código abierto.</string>
+    <string name="about_version">Versión %1$s</string>
+    <string name="about_website">Sitio web</string>
+    <string name="about_source">Código fuente</string>
+    <string name="about_issues">Informar de un problema</string>
+    <string name="about_issues_hint">En GitHub, donde todo el mundo puede leerlo.</string>
+    <string name="about_links_note">Los enlaces se abren en tu navegador. Para que pasen por Tor, OnionHop tiene que estar conectado.</string>
+    <string name="about_no_browser">Ninguna app de este teléfono puede abrir este enlace.</string>
+    <string name="about_tor">OnionHop no está hecho por el Tor Project. Tor es una marca registrada de The Tor Project, Inc.</string>
+
+    <string name="licences_title">Licencias</string>
+    <string name="licences_intro">OnionHop está hecho con estos proyectos.</string>
+    <string name="licences_libraries">Bibliotecas de Android y Kotlin</string>
+    <string name="licences_geoip">Base de datos de países</string>
+    <string name="licences_font">Tipo de letra</string>
+</resources>

@@ -1,0 +1,33 @@
+<resources>
+    <string name="apps_title">Приложения</string>
+
+    <string name="apps_mode_all">Все</string>
+    <string name="apps_mode_only">Выбранные</string>
+    <string name="apps_mode_except">Все, кроме</string>
+
+    <string name="apps_all_text">Пока OnionHop подключён, ваши приложения работают через Tor.</string>
+    <string name="apps_only_text">Через Tor работают только выбранные приложения. Все остальные используют ваше обычное соединение и показывают ваш настоящий IP-адрес.</string>
+    <string name="apps_only_none">Выберите хотя бы одно приложение. Пока ничего не выбрано, через Tor работают все ваши приложения.</string>
+    <string name="apps_except_text">Выбранные приложения используют ваше обычное соединение и показывают ваш настоящий IP-адрес. Остальные ваши приложения работают через Tor.</string>
+    <string name="apps_only_text_blocked">Через Tor работают только выбранные приложения. У всех остальных нет интернета, потому что в настройках Android включён параметр «Блокировать соединения без VPN».</string>
+    <string name="apps_except_text_blocked">У выбранных приложений нет интернета, потому что в настройках Android включён параметр «Блокировать соединения без VPN». Остальные ваши приложения работают через Tor.</string>
+    <string name="apps_other_profiles">OnionHop не может защитить клонированные приложения, а также приложения в рабочем профиле, Защищённой папке или частном пространстве. Они показывают ваш настоящий IP-адрес, если только OnionHop не подключён и там.</string>
+    <string name="apps_calls">Голосовые и видеозвонки обычно не работают через Tor. Приложение для звонков можно выбрать в режиме «Все, кроме». Тогда оно будет показывать ваш настоящий IP-адрес.</string>
+
+    <string name="apps_search">Поиск приложений</string>
+    <string name="apps_no_match">Нет приложений по запросу «%1$s».</string>
+    <string name="apps_loading">Загружаем ваши приложения</string>
+    <string name="apps_none_chosen">Приложения не выбраны</string>
+    <plurals name="apps_chosen">
+        <item quantity="one">Выбрано %1$d приложение</item>
+        <item quantity="few">Выбрано %1$d приложения</item>
+        <item quantity="many">Выбрано %1$d приложений</item>
+        <item quantity="other">Выбрано %1$d приложения</item>
+    </plurals>
+
+    <string name="apps_show_system">Показывать системные приложения</string>
+    <string name="apps_show_system_hint">Компоненты Android, которые вы не можете открыть сами</string>
+    <string name="apps_system">Системные приложения</string>
+    <string name="apps_own_tor">Подключаются к Tor сами</string>
+    <string name="apps_own_tor_hint">Использует собственный Tor</string>
+</resources>

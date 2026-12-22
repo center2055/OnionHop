@@ -1,0 +1,100 @@
+<resources>
+    <string name="bridge_title">Мост</string>
+    <string name="bridge_intro">Как OnionHop подключается к Tor. Измените это, если подключиться не получается.</string>
+    <string name="bridge_automatic">Автоматически</string>
+    <string name="bridge_automatic_hint">Smart Connect пробует то, что работает в вашей стране. Рекомендуется.</string>
+    <string name="bridge_direct_hint">Быстро. Ваш провайдер может видеть, что вы пользуетесь Tor.</string>
+    <string name="bridge_snowflake_hint">Выглядит как видеозвонок.</string>
+    <string name="bridge_webtunnel_hint">Выглядит как обычный просмотр сайтов.</string>
+    <string name="bridge_obfs4_hint">Выглядит как случайные данные.</string>
+    <string name="bridge_meek_hint">Медленно. Попробуйте, если больше ничего не работает.</string>
+    <string name="bridge_own">Ваши мосты</string>
+    <string name="bridge_own_none">Пока нет. Нажмите, чтобы добавить.</string>
+    <plurals name="bridge_own_count">
+        <item quantity="one">Добавлен %d мост</item>
+        <item quantity="few">Добавлено %d моста</item>
+        <item quantity="many">Добавлено %d мостов</item>
+        <item quantity="other">Добавлено %d моста</item>
+    </plurals>
+    <string name="bridge_more">Ещё</string>
+    <string name="bridge_edit_own">Добавить или изменить свои мосты</string>
+    <string name="bridge_reconnect">Переподключитесь, чтобы применить</string>
+    <string name="bridge_reconnect_action">Переподключиться</string>
+
+    <string name="bridge_ask">Запросить у Tor новые мосты</string>
+    <string name="bridge_ask_hint">Если в режиме «Автоматически» подключиться не получается</string>
+    <string name="bridge_ask_title">Новые мосты от Tor</string>
+    <string name="bridge_ask_waiting">OnionHop спрашивает у Tor Project, какие мосты использовать в вашей стране. Это может занять полминуты.</string>
+    <plurals name="bridge_ask_received">
+        <item quantity="one">Tor прислал %d мост. Режим «Автоматически» попробует его при следующем подключении.</item>
+        <item quantity="few">Tor прислал %d моста. Режим «Автоматически» попробует их при следующем подключении.</item>
+        <item quantity="many">Tor прислал %d мостов. Режим «Автоматически» попробует их при следующем подключении.</item>
+        <item quantity="other">Tor прислал %d моста. Режим «Автоматически» попробует их при следующем подключении.</item>
+    </plurals>
+    <string name="bridge_ask_none">Сейчас у Tor нет для вас других мостов.</string>
+    <string name="bridge_ask_unreachable">Не удалось связаться со службой мостов Tor. Попробуйте позже или в другой сети.</string>
+    <string name="bridge_ask_clock">На этом телефоне неверное время, поэтому многие мосты не будут работать. Сначала установите правильное время.</string>
+    <string name="bridge_ask_connect">Подключиться</string>
+    <string name="bridge_ask_done">Готово</string>
+    <string name="bridge_ask_again">Повторить</string>
+    <string name="bridge_ask_set_clock">Установить время</string>
+
+    <string name="country_title">Ваша страна</string>
+    <string name="country_intro">При следующем подключении Smart Connect подберёт мосты для этой страны. Ваш выбор остаётся на этом телефоне.</string>
+    <string name="country_automatic">Определять автоматически</string>
+    <string name="country_automatic_hint">По мобильной сети и часовому поясу, никуда не отправляя запросы.</string>
+    <string name="country_search">Поиск стран</string>
+    <string name="country_no_match">Нет стран по запросу «%1$s».</string>
+
+    <string name="own_bridges_title">Ваши мосты</string>
+    <string name="own_bridges_intro">Вставьте строки мостов, полученные от того, кому вы доверяете, каждую с новой строки. Мосты также можно получить на сайте bridges.torproject.org или у бота GetBridgesBot в Telegram.</string>
+    <string name="own_bridges_field">Строки мостов</string>
+    <string name="own_bridges_paste">Вставить</string>
+    <string name="own_bridges_add">Добавить</string>
+    <string name="own_bridges_nothing_to_paste">Нет текста для вставки.</string>
+    <string name="own_bridges_known">Эти мосты у вас уже есть.</string>
+    <plurals name="own_bridges_added">
+        <item quantity="one">Добавлен %d мост.</item>
+        <item quantity="few">Добавлено %d моста.</item>
+        <item quantity="many">Добавлено %d мостов.</item>
+        <item quantity="other">Добавлено %d моста.</item>
+    </plurals>
+    <plurals name="own_bridges_rejected">
+        <item quantity="one">%d строку нельзя использовать. Исправьте её выше или скопируйте всю строку ещё раз.</item>
+        <item quantity="few">%d строки нельзя использовать. Исправьте их выше или скопируйте строки целиком ещё раз.</item>
+        <item quantity="many">%d строк нельзя использовать. Исправьте их выше или скопируйте строки целиком ещё раз.</item>
+        <item quantity="other">%d строки нельзя использовать. Исправьте их выше или скопируйте строки целиком ещё раз.</item>
+    </plurals>
+    <string name="own_bridges_use">Использовать свои мосты</string>
+    <string name="own_bridges_use_hint">Тогда OnionHop будет подключаться только через эти мосты.</string>
+    <plurals name="own_bridges_count">
+        <item quantity="one">%d мост</item>
+        <item quantity="few">%d моста</item>
+        <item quantity="many">%d мостов</item>
+        <item quantity="other">%d моста</item>
+    </plurals>
+    <string name="own_bridges_none">Мостов пока нет.</string>
+    <string name="own_bridges_edit">Изменить мост</string>
+    <string name="own_bridges_save">Сохранить</string>
+    <string name="own_bridges_delete">Удалить</string>
+    <string name="own_bridges_deleted">Мост удалён</string>
+    <string name="own_bridges_undo">Вернуть</string>
+
+    <string name="own_bridges_problem_not_a_bridge">Это не строка моста.</string>
+    <string name="own_bridges_problem_unknown">OnionHop не знает такой тип моста.</string>
+    <string name="own_bridges_problem_plain">Этот мост не скрывает, что вы пользуетесь Tor.</string>
+    <string name="own_bridges_problem_address">Адрес отсутствует или неверен.</string>
+    <string name="own_bridges_problem_fingerprint">Идентификатор из 40 букв и цифр отсутствует или неполный.</string>
+    <string name="own_bridges_problem_character">Есть символ, которого не должно быть в строке моста.</string>
+    <string name="own_bridges_problem_argument">Часть строки повреждена или повторяется.</string>
+    <string name="own_bridges_problem_cert">После «cert» нет правильного ключа или после «iat-mode» нет правильного числа.</string>
+    <string name="own_bridges_problem_url">Веб-адрес отсутствует или неверен.</string>
+    <string name="own_bridges_problem_rendezvous">Часть, где указано, как связаться со Snowflake, отсутствует или неверна.</string>
+    <string name="own_bridges_problem_too_long">Строка слишком длинная для Tor.</string>
+
+    <string name="exit_title">Точка выхода</string>
+    <string name="exit_intro">Страна, которую видят сайты. Если Tor заблокирован, это не поможет. В таком случае смените мост.</string>
+    <string name="exit_any">Любая страна</string>
+    <string name="exit_any_hint">Tor выбирает сам, и страна может меняться. Рекомендуется.</string>
+    <string name="exit_few">Мало точек выхода. Может работать медленно или не работать.</string>
+</resources>

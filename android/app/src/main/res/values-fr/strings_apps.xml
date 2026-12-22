@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_title">Applis</string>
+
+    <string name="apps_mode_all">Toutes</string>
+    <string name="apps_mode_only">Seulement</string>
+    <string name="apps_mode_except">Toutes sauf</string>
+
+    <string name="apps_all_text">Vos applis passent par Tor tant qu\'OnionHop est connecté.</string>
+    <string name="apps_only_text">Seules les applis que vous choisissez passent par Tor. Toutes les autres utilisent votre connexion normale et montrent votre véritable adresse IP.</string>
+    <string name="apps_only_none">Choisissez au moins une appli. D\'ici là, toutes vos applis passent par Tor.</string>
+    <string name="apps_except_text">Les applis que vous choisissez utilisent votre connexion normale et montrent votre véritable adresse IP. Vos autres applis passent par Tor.</string>
+    <string name="apps_only_text_blocked">Seules les applis que vous choisissez passent par Tor. Toutes les autres n\'ont pas accès à Internet, car «&#160;Bloquer les connexions sans VPN&#160;» est activé dans les paramètres d\'Android.</string>
+    <string name="apps_except_text_blocked">Les applis que vous choisissez n\'ont pas accès à Internet, car «&#160;Bloquer les connexions sans VPN&#160;» est activé dans les paramètres d\'Android. Vos autres applis passent par Tor.</string>
+    <string name="apps_other_profiles">OnionHop ne peut pas protéger les applis clonées, ni celles d\'un profil professionnel, du Dossier sécurisé ou de l\'espace privé. Elles montrent votre véritable adresse IP, sauf si OnionHop y est aussi connecté.</string>
+    <string name="apps_calls">En général, les appels audio et vidéo ne fonctionnent pas via Tor. Vous pouvez choisir une appli d\'appel dans «&#160;Toutes sauf&#160;». Elle montre alors votre véritable adresse IP.</string>
+
+    <string name="apps_search">Rechercher une appli</string>
+    <string name="apps_no_match">Aucune appli ne correspond à «&#160;%1$s&#160;».</string>
+    <string name="apps_loading">Chargement de vos applis</string>
+    <string name="apps_none_chosen">Aucune appli choisie</string>
+    <plurals name="apps_chosen">
+        <item quantity="one">%1$d appli choisie</item>
+        <item quantity="many">%1$d d\'applis choisies</item>
+        <item quantity="other">%1$d applis choisies</item>
+    </plurals>
+
+    <string name="apps_show_system">Afficher les applis système</string>
+    <string name="apps_show_system_hint">Des éléments d\'Android que vous ne pouvez pas ouvrir vous-même</string>
+    <string name="apps_system">Applis système</string>
+    <string name="apps_own_tor">Géré par l\'appli elle-même</string>
+    <string name="apps_own_tor_hint">Contient son propre Tor</string>
+</resources>

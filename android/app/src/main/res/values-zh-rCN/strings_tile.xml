@@ -1,0 +1,13 @@
+<resources>
+    <string name="tile_off">已关闭</string>
+    <string name="tile_on">已开启</string>
+    <string name="tile_connecting">正在连接</string>
+    <string name="tile_disconnecting">正在断开连接</string>
+    <string name="tile_blocked">网络已阻断</string>
+    <string name="tile_no_internet">无网络</string>
+    <string name="tile_needs_permission">点按进行设置</string>
+    <string name="tile_failed">无法连接</string>
+    <string name="tile_description">OnionHop，%1$s</string>
+    <string name="tile_already_added">这个按钮已在快捷设置中。</string>
+    <string name="tile_not_possible">你的手机不允许这样添加。你可以在编辑快捷设置时添加这个按钮。</string>
+</resources>

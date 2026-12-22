@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bridge_title">Brücke</string>
+    <string name="bridge_intro">So erreicht OnionHop Tor. Ändere das, wenn du keine Verbindung bekommst.</string>
+    <string name="bridge_automatic">Automatisch</string>
+    <string name="bridge_automatic_hint">Smart Connect probiert aus, was in deinem Land funktioniert. Empfohlen.</string>
+    <string name="bridge_direct_hint">Schnell. Dein Internetanbieter kann sehen, dass du Tor nutzt.</string>
+    <string name="bridge_snowflake_hint">Sieht aus wie ein Videoanruf.</string>
+    <string name="bridge_webtunnel_hint">Sieht aus wie normales Surfen.</string>
+    <string name="bridge_obfs4_hint">Sieht aus wie zufällige Daten.</string>
+    <string name="bridge_meek_hint">Langsam. Probiere es, wenn sonst nichts funktioniert.</string>
+    <string name="bridge_own">Deine Brücken</string>
+    <string name="bridge_own_none">Noch keine. Tippe, um welche hinzuzufügen.</string>
+    <plurals name="bridge_own_count">
+        <item quantity="one">%d Brücke hinzugefügt</item>
+        <item quantity="other">%d Brücken hinzugefügt</item>
+    </plurals>
+    <string name="bridge_more">Mehr</string>
+    <string name="bridge_edit_own">Brücken hinzufügen oder ändern</string>
+    <string name="bridge_reconnect">Gilt erst, wenn du dich neu verbindest</string>
+    <string name="bridge_reconnect_action">Neu verbinden</string>
+
+    <string name="bridge_ask">Tor nach neuen Brücken fragen</string>
+    <string name="bridge_ask_hint">Falls „Automatisch“ nicht durchkommt</string>
+    <string name="bridge_ask_title">Neue Brücken von Tor</string>
+    <string name="bridge_ask_waiting">OnionHop fragt das Tor Project, welche Brücken du in deinem Land nutzen kannst. Das kann eine halbe Minute dauern.</string>
+    <plurals name="bridge_ask_received">
+        <item quantity="one">Tor hat %d Brücke geschickt. „Automatisch“ probiert sie beim nächsten Verbinden aus.</item>
+        <item quantity="other">Tor hat %d Brücken geschickt. „Automatisch“ probiert sie beim nächsten Verbinden aus.</item>
+    </plurals>
+    <string name="bridge_ask_none">Tor hat gerade keine anderen Brücken für dich.</string>
+    <string name="bridge_ask_unreachable">Der Brückendienst von Tor war nicht erreichbar. Versuche es später oder in einem anderen Netzwerk noch einmal.</string>
+    <string name="bridge_ask_clock">Die Uhr auf diesem Handy geht falsch, und viele Brücken funktionieren dann nicht. Stelle zuerst die richtige Zeit ein.</string>
+    <string name="bridge_ask_connect">Verbinden</string>
+    <string name="bridge_ask_done">Fertig</string>
+    <string name="bridge_ask_again">Erneut versuchen</string>
+    <string name="bridge_ask_set_clock">Uhr stellen</string>
+
+    <string name="country_title">Dein Land</string>
+    <string name="country_intro">Smart Connect wählt beim nächsten Verbinden die Brücken für dieses Land. Deine Auswahl bleibt auf diesem Handy.</string>
+    <string name="country_automatic">Automatisch erkennen</string>
+    <string name="country_automatic_hint">Anhand von Mobilfunknetz und Zeitzone, ohne jemanden zu fragen.</string>
+    <string name="country_search">Länder suchen</string>
+    <string name="country_no_match">Kein Land passt zu „%1$s“.</string>
+
+    <string name="own_bridges_title">Deine Brücken</string>
+    <string name="own_bridges_intro">Füge Brückenzeilen von jemandem ein, dem du vertraust, eine pro Zeile. Du bekommst auch welche auf bridges.torproject.org oder vom Telegram-Bot GetBridgesBot.</string>
+    <string name="own_bridges_field">Brückenzeilen</string>
+    <string name="own_bridges_paste">Einfügen</string>
+    <string name="own_bridges_add">Hinzufügen</string>
+    <string name="own_bridges_nothing_to_paste">Es gibt keinen Text zum Einfügen.</string>
+    <string name="own_bridges_known">Du hast diese Brücken schon.</string>
+    <plurals name="own_bridges_added">
+        <item quantity="one">%d Brücke hinzugefügt.</item>
+        <item quantity="other">%d Brücken hinzugefügt.</item>
+    </plurals>
+    <plurals name="own_bridges_rejected">
+        <item quantity="one">%d Zeile ist nicht verwendbar. Korrigiere sie oben oder kopiere die vollständige Zeile noch einmal.</item>
+        <item quantity="other">%d Zeilen sind nicht verwendbar. Korrigiere sie oben oder kopiere die vollständigen Zeilen noch einmal.</item>
+    </plurals>
+    <string name="own_bridges_use">Deine Brücken nutzen</string>
+    <string name="own_bridges_use_hint">OnionHop verbindet sich dann nur über diese Brücken.</string>
+    <plurals name="own_bridges_count">
+        <item quantity="one">%d Brücke</item>
+        <item quantity="other">%d Brücken</item>
+    </plurals>
+    <string name="own_bridges_none">Noch keine Brücken.</string>
+    <string name="own_bridges_edit">Brücke ändern</string>
+    <string name="own_bridges_save">Speichern</string>
+    <string name="own_bridges_delete">Löschen</string>
+    <string name="own_bridges_deleted">Brücke gelöscht</string>
+    <string name="own_bridges_undo">Rückgängig</string>
+
+    <string name="own_bridges_problem_not_a_bridge">Das ist keine Brückenzeile.</string>
+    <string name="own_bridges_problem_unknown">OnionHop kennt diese Art von Brücke nicht.</string>
+    <string name="own_bridges_problem_plain">Diese Brücke verbirgt nicht, dass du Tor nutzt.</string>
+    <string name="own_bridges_problem_address">Die Adresse fehlt oder ist falsch.</string>
+    <string name="own_bridges_problem_fingerprint">Die Kennung aus 40 Buchstaben und Ziffern fehlt oder ist nicht vollständig.</string>
+    <string name="own_bridges_problem_character">Die Zeile enthält ein Zeichen, das nicht in eine Brückenzeile gehört.</string>
+    <string name="own_bridges_problem_argument">Ein Teil der Zeile ist beschädigt oder doppelt vorhanden.</string>
+    <string name="own_bridges_problem_cert">Der Schlüssel nach „cert“ oder die Zahl nach „iat-mode“ fehlt oder ist beschädigt.</string>
+    <string name="own_bridges_problem_url">Die Webadresse fehlt oder ist falsch.</string>
+    <string name="own_bridges_problem_rendezvous">Der Teil, der angibt, wie Snowflake erreicht wird, fehlt oder ist falsch.</string>
+    <string name="own_bridges_problem_too_long">Die Zeile ist zu lang für Tor.</string>
+
+    <string name="exit_title">Austrittsland</string>
+    <string name="exit_intro">Das Land, das Websites sehen. Diese Auswahl hilft nicht, wenn Tor blockiert ist. Wähle dann eine andere Brücke.</string>
+    <string name="exit_any">Beliebiges Land</string>
+    <string name="exit_any_hint">Tor wählt aus, und das Land kann wechseln. Empfohlen.</string>
+    <string name="exit_few">Wenige Austrittsrelays. Die Verbindung kann langsam sein oder nicht funktionieren.</string>
+</resources>

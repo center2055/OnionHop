@@ -1,8 +1,8 @@
 package io.github.center2055.onionhop.ui.country
 
 import io.github.center2055.onionhop.countryName
+import io.github.center2055.onionhop.ui.forSearch
 import java.text.Collator
-import java.text.Normalizer
 import java.util.Locale
 
 /** [code] is two lowercase letters, as in the settings. [name] is in the language of the app. */
@@ -18,11 +18,7 @@ internal fun countries(codes: Collection<String>, language: Locale): List<Countr
 
 /** Finds a country by a part of its name, also in English and without accents, or by its code. */
 internal fun List<Country>.search(query: String): List<Country> {
-    val wanted = query.trim().simplified()
+    val wanted = query.forSearch()
     if (wanted.isEmpty()) return this
-    return filter { wanted in it.name.simplified() || wanted in it.englishName.simplified() || wanted == it.code }
+    return filter { wanted in it.name.forSearch() || wanted in it.englishName.forSearch() || wanted == it.code }
 }
-
-private val ACCENTS = Regex("\\p{M}+")
-
-private fun String.simplified() = Normalizer.normalize(this, Normalizer.Form.NFD).replace(ACCENTS, "").lowercase(Locale.ROOT)

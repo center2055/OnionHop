@@ -66,7 +66,7 @@ internal class Shot(
     val prepare: (ComposeTestRule) -> Unit = {},
     val content: @Composable () -> Unit,
 ) {
-    val isHome get() = destination == Destination.HOME
+    val isMain get() = destination in Destination.Top || destination == Destination.BRIDGE
 }
 
 @Composable

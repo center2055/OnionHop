@@ -1,0 +1,36 @@
+<resources>
+    <string name="text_language">zh-CN</string>
+
+    <string name="nav_home">主页</string>
+    <string name="nav_apps">应用</string>
+    <string name="nav_settings">设置</string>
+    <string name="back">返回</string>
+    <string name="clear_search">清除搜索内容</string>
+
+    <string name="notification_channel">连接状态</string>
+    <string name="notification_connecting">正在连接</string>
+    <string name="notification_preparing">正在查看你的网络</string>
+    <string name="notification_attempt">%1$s，第 %2$d 次尝试，共 %3$d 次</string>
+    <string name="notification_checking">正在确认能否通过 Tor 打开网站</string>
+    <string name="notification_connected">已连接</string>
+    <string name="notification_exit">出口：%1$s</string>
+    <string name="notification_all_apps">你的应用通过 Tor 联网</string>
+    <string name="notification_some_apps">你选择的应用通过 Tor 联网</string>
+    <string name="notification_most_apps">除你选择的应用外，其他应用都通过 Tor 联网</string>
+    <string name="notification_reconnecting">正在重新连接</string>
+    <string name="notification_blocked">Tor 恢复之前，网络保持阻断</string>
+    <string name="notification_no_internet">正在等待网络</string>
+    <string name="notification_waits_for_internet">网络恢复后，OnionHop 会自动连接</string>
+    <string name="notification_waits_blocked">OnionHop 连接成功之前，应用无法联网</string>
+    <string name="notification_failed">无法连接</string>
+    <string name="notification_failed_open">点按查看接下来可以怎么做</string>
+    <string name="notification_failed_blocked">网络已阻断。点按查看接下来可以怎么做</string>
+    <string name="notification_disconnected">已断开连接</string>
+    <string name="notification_other_vpn">另一个 VPN 应用接管了连接</string>
+    <string name="notification_disconnecting">正在断开连接</string>
+    <string name="notification_action_cancel">取消</string>
+    <string name="notification_action_disconnect">断开连接</string>
+    <string name="notification_action_new_identity">新身份</string>
+
+    <string name="transport_direct">直连</string>
+</resources>

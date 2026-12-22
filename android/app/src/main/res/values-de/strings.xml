@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="text_language">de</string>
+
+    <string name="nav_home">Start</string>
+    <string name="nav_apps">Apps</string>
+    <string name="nav_settings">Einstellungen</string>
+    <string name="back">Zurück</string>
+    <string name="clear_search">Suche löschen</string>
+
+    <string name="notification_channel">Verbindungsstatus</string>
+    <string name="notification_connecting">Wird verbunden</string>
+    <string name="notification_preparing">Dein Netzwerk wird geprüft</string>
+    <string name="notification_attempt">%1$s, Versuch %2$d von %3$d</string>
+    <string name="notification_checking">Es wird geprüft, ob Websites über Tor laden</string>
+    <string name="notification_connected">Verbunden</string>
+    <string name="notification_exit">Austrittsland: %1$s</string>
+    <string name="notification_all_apps">Deine Apps laufen über Tor</string>
+    <string name="notification_some_apps">Die ausgewählten Apps laufen über Tor</string>
+    <string name="notification_most_apps">Deine Apps laufen über Tor, außer den ausgewählten</string>
+    <string name="notification_reconnecting">Wird neu verbunden</string>
+    <string name="notification_blocked">Das Internet ist blockiert, bis Tor wieder da ist</string>
+    <string name="notification_no_internet">Warten auf Internet</string>
+    <string name="notification_waits_for_internet">OnionHop verbindet sich, sobald es wieder da ist</string>
+    <string name="notification_waits_blocked">Apps bleiben offline, bis OnionHop verbunden ist</string>
+    <string name="notification_failed">Verbindung fehlgeschlagen</string>
+    <string name="notification_failed_open">Tippe für die nächsten Schritte</string>
+    <string name="notification_failed_blocked">Das Internet ist blockiert. Tippe für die nächsten Schritte</string>
+    <string name="notification_disconnected">Getrennt</string>
+    <string name="notification_other_vpn">Eine andere VPN-App hat übernommen</string>
+    <string name="notification_disconnecting">Wird getrennt</string>
+    <string name="notification_action_cancel">Abbrechen</string>
+    <string name="notification_action_disconnect">Trennen</string>
+    <string name="notification_action_new_identity">Neue Identität</string>
+
+    <string name="transport_direct">Direkt</string>
+</resources>

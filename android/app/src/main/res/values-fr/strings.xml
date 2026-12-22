@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="text_language">fr</string>
+
+    <string name="nav_home">Accueil</string>
+    <string name="nav_apps">Applis</string>
+    <string name="nav_settings">Paramètres</string>
+    <string name="back">Retour</string>
+    <string name="clear_search">Effacer la recherche</string>
+
+    <string name="notification_channel">État de la connexion</string>
+    <string name="notification_connecting">Connexion…</string>
+    <string name="notification_preparing">Analyse de votre réseau</string>
+    <string name="notification_attempt">%1$s, essai %2$d sur %3$d</string>
+    <string name="notification_checking">Vérification du chargement des sites web via Tor</string>
+    <string name="notification_connected">Connecté</string>
+    <string name="notification_exit">Sortie&#160;: %1$s</string>
+    <string name="notification_all_apps">Vos applis passent par Tor</string>
+    <string name="notification_some_apps">Les applis choisies passent par Tor</string>
+    <string name="notification_most_apps">Vos applis passent par Tor, sauf celles que vous avez choisies</string>
+    <string name="notification_reconnecting">Reconnexion…</string>
+    <string name="notification_blocked">Internet est bloqué jusqu\'au retour de Tor</string>
+    <string name="notification_no_internet">En attente d\'Internet</string>
+    <string name="notification_waits_for_internet">OnionHop se connectera dès son retour</string>
+    <string name="notification_waits_blocked">Les applis restent hors ligne tant qu\'OnionHop n\'est pas connecté</string>
+    <string name="notification_failed">Échec de la connexion</string>
+    <string name="notification_failed_open">Appuyez pour voir ce que vous pouvez essayer</string>
+    <string name="notification_failed_blocked">Internet est bloqué. Appuyez pour voir ce que vous pouvez essayer</string>
+    <string name="notification_disconnected">Déconnecté</string>
+    <string name="notification_other_vpn">Une autre appli VPN a remplacé OnionHop</string>
+    <string name="notification_disconnecting">Déconnexion…</string>
+    <string name="notification_action_cancel">Annuler</string>
+    <string name="notification_action_disconnect">Se déconnecter</string>
+    <string name="notification_action_new_identity">Nouvelle identité</string>
+
+    <string name="transport_direct">Direct</string>
+</resources>

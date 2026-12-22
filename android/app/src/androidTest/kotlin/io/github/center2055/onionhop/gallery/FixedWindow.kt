@@ -50,10 +50,12 @@ internal data class Frame(
             Frame("wide-dark", 1138, 640, ThemeSetting.DARK),
         )
 
-        /** For Home. Without a translation the texts stay English, but the layout, names and numbers change. */
+        /** For the main screens. The words of German and Russian are long, and these two phones are small. */
         val Special = listOf(
             Frame("large-text", 412, 892, fontScale = 2f),
             Frame("right-to-left", 412, 892, locale = Locale.forLanguageTag("fa")),
+            Frame("small-german", 320, 640, locale = Locale.GERMAN),
+            Frame("small-russian", 360, 720, locale = Locale.forLanguageTag("ru")),
         )
     }
 }

@@ -1,0 +1,32 @@
+<resources>
+    <string name="apps_title">Apps</string>
+
+    <string name="apps_mode_all">Todas</string>
+    <string name="apps_mode_only">Solo elegidas</string>
+    <string name="apps_mode_except">Todas menos</string>
+
+    <string name="apps_all_text">Tus apps pasan por Tor mientras OnionHop está conectado.</string>
+    <string name="apps_only_text">Solo las apps que elijas pasan por Tor. Todas las demás usan tu conexión normal y muestran tu dirección IP real.</string>
+    <string name="apps_only_none">Elige al menos una app. Hasta entonces, todas tus apps pasan por Tor.</string>
+    <string name="apps_except_text">Las apps que elijas usan tu conexión normal y muestran tu dirección IP real. Tus demás apps pasan por Tor.</string>
+    <string name="apps_only_text_blocked">Solo las apps que elijas pasan por Tor. Todas las demás no tienen Internet, porque “Bloquear conexiones sin VPN” está activado en los ajustes de Android.</string>
+    <string name="apps_except_text_blocked">Las apps que elijas no tienen Internet, porque “Bloquear conexiones sin VPN” está activado en los ajustes de Android. Tus demás apps pasan por Tor.</string>
+    <string name="apps_other_profiles">OnionHop no puede proteger las apps clonadas ni las que están en un perfil de trabajo, en la Carpeta segura o en un espacio privado. Muestran tu dirección IP real, salvo que OnionHop también esté conectado allí.</string>
+    <string name="apps_calls">Las llamadas y videollamadas no suelen funcionar por Tor. Puedes elegir una app de llamadas en “Todas menos”. En ese caso, la app muestra tu dirección IP real.</string>
+
+    <string name="apps_search">Buscar apps</string>
+    <string name="apps_no_match">Ninguna app coincide con “%1$s”.</string>
+    <string name="apps_loading">Cargando tus apps</string>
+    <string name="apps_none_chosen">Ninguna app elegida</string>
+    <plurals name="apps_chosen">
+        <item quantity="one">%1$d app elegida</item>
+        <item quantity="many">%1$d de apps elegidas</item>
+        <item quantity="other">%1$d apps elegidas</item>
+    </plurals>
+
+    <string name="apps_show_system">Mostrar apps del sistema</string>
+    <string name="apps_show_system_hint">Partes de Android que no puedes abrir por tu cuenta</string>
+    <string name="apps_system">Apps del sistema</string>
+    <string name="apps_own_tor">Lo gestiona la propia app</string>
+    <string name="apps_own_tor_hint">Trae su propio Tor</string>
+</resources>

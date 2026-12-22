@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_off">Aus</string>
+    <string name="tile_on">An</string>
+    <string name="tile_connecting">Wird verbunden</string>
+    <string name="tile_disconnecting">Wird getrennt</string>
+    <string name="tile_blocked">Internet blockiert</string>
+    <string name="tile_no_internet">Kein Internet</string>
+    <string name="tile_needs_permission">Jetzt einrichten</string>
+    <string name="tile_failed">Fehlgeschlagen</string>
+    <string name="tile_description">OnionHop, %1$s</string>
+    <string name="tile_already_added">Die Kachel ist schon in deinen Schnelleinstellungen.</string>
+    <string name="tile_not_possible">Dein Handy hat das nicht erlaubt. Du kannst die Kachel hinzufügen, indem du deine Schnelleinstellungen bearbeitest.</string>
+</resources>

@@ -1,0 +1,13 @@
+<resources>
+    <string name="tile_off">Kapalı</string>
+    <string name="tile_on">Açık</string>
+    <string name="tile_connecting">Bağlanıyor</string>
+    <string name="tile_disconnecting">Bağlantı kesiliyor</string>
+    <string name="tile_blocked">İnternet engelli</string>
+    <string name="tile_no_internet">İnternet yok</string>
+    <string name="tile_needs_permission">Kurulum gerekli</string>
+    <string name="tile_failed">Bağlanılamadı</string>
+    <string name="tile_description">OnionHop, %1$s</string>
+    <string name="tile_already_added">Düğme zaten Hızlı Ayarlar\'da var.</string>
+    <string name="tile_not_possible">Telefonunuz buna izin vermedi. Düğmeyi Hızlı Ayarlar\'ı düzenleyerek ekleyebilirsiniz.</string>
+</resources>

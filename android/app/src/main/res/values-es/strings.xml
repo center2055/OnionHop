@@ -1,0 +1,36 @@
+<resources>
+    <string name="text_language">es</string>
+
+    <string name="nav_home">Inicio</string>
+    <string name="nav_apps">Apps</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="back">Atrás</string>
+    <string name="clear_search">Borrar búsqueda</string>
+
+    <string name="notification_channel">Estado de la conexión</string>
+    <string name="notification_connecting">Conectando</string>
+    <string name="notification_preparing">Examinando tu red</string>
+    <string name="notification_attempt">%1$s, intento %2$d de %3$d</string>
+    <string name="notification_checking">Comprobando que los sitios web cargan por Tor</string>
+    <string name="notification_connected">Conectado</string>
+    <string name="notification_exit">Salida: %1$s</string>
+    <string name="notification_all_apps">Tus apps pasan por Tor</string>
+    <string name="notification_some_apps">Las apps que elegiste pasan por Tor</string>
+    <string name="notification_most_apps">Tus apps pasan por Tor, excepto las que elegiste</string>
+    <string name="notification_reconnecting">Reconectando</string>
+    <string name="notification_blocked">Internet está bloqueado hasta que vuelva Tor</string>
+    <string name="notification_no_internet">Esperando conexión a Internet</string>
+    <string name="notification_waits_for_internet">OnionHop se conectará cuando vuelva</string>
+    <string name="notification_waits_blocked">Las apps no tendrán Internet hasta que OnionHop se conecte</string>
+    <string name="notification_failed">No se pudo conectar</string>
+    <string name="notification_failed_open">Toca para ver qué puedes probar</string>
+    <string name="notification_failed_blocked">Internet está bloqueado. Toca para ver qué puedes probar</string>
+    <string name="notification_disconnected">Desconectado</string>
+    <string name="notification_other_vpn">Otra app de VPN tomó el control</string>
+    <string name="notification_disconnecting">Desconectando</string>
+    <string name="notification_action_cancel">Cancelar</string>
+    <string name="notification_action_disconnect">Desconectar</string>
+    <string name="notification_action_new_identity">Nueva identidad</string>
+
+    <string name="transport_direct">Conexión directa</string>
+</resources>

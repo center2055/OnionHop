@@ -1,0 +1,73 @@
+<resources>
+    <string name="settings_title">设置</string>
+    <string name="settings_connection">连接</string>
+    <string name="settings_bridge">网桥</string>
+    <string name="settings_exit">出口</string>
+    <string name="settings_boot">重启后自动连接</string>
+    <string name="settings_boot_hint">手机解锁后，OnionHop 就会连接。</string>
+    <string name="settings_tile">添加快捷设置按钮</string>
+    <string name="settings_tile_hint">无需打开 OnionHop 即可连接和断开连接。</string>
+    <string name="settings_reset">重置 Smart Connect</string>
+    <string name="settings_reset_hint">清除各个网络上可用连接方式的记录。</string>
+    <string name="settings_reset_text">Smart Connect 会记住每个网络上可用的方式，以便更快连接。重置后，它会重新尝试所有方式。</string>
+    <string name="settings_reset_action">重置</string>
+    <string name="settings_reset_done">下次连接时，Smart Connect 会从头开始尝试。</string>
+
+    <string name="settings_privacy">隐私</string>
+    <string name="settings_always_on">始终开启的 VPN</string>
+    <string name="settings_always_on_hint">让 Android 在 OnionHop 未连接时阻止应用联网。</string>
+    <string name="settings_block">连接过程中阻断网络</string>
+    <string name="settings_block_hint">在 Tor 准备就绪之前，使用 Tor 的应用无法联网。</string>
+    <string name="settings_lan">访问附近的设备</string>
+    <string name="settings_lan_hint">你仍可访问所在网络中的打印机和其他设备。这部分流量不经过 Tor。</string>
+
+    <string name="settings_look">外观</string>
+    <string name="settings_theme">主题</string>
+    <string name="settings_theme_system">跟随手机</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="settings_colours">使用系统配色</string>
+    <string name="settings_colours_hint">颜色会随壁纸变化。</string>
+    <string name="settings_language">语言</string>
+    <string name="settings_language_system">跟随手机</string>
+
+    <string name="settings_help">帮助</string>
+    <string name="settings_log_hint">查看或分享 OnionHop 的运行记录。</string>
+
+    <string name="always_on_title">始终开启的 VPN</string>
+    <string name="always_on_intro">只要 OnionHop 未连接，Android 就可以阻止应用联网，重启后也是如此。</string>
+    <string name="always_on_step_connect">先用 OnionHop 连接一次。之后 Android 才会列出它。</string>
+    <string name="always_on_step_open">打开 VPN 设置，点按 OnionHop 旁边的齿轮图标。</string>
+    <string name="always_on_step_switches">开启“始终开启的 VPN”和“屏蔽未使用 VPN 的所有连接”。</string>
+    <string name="always_on_open">打开 VPN 设置</string>
+    <string name="always_on_missing">这部手机没有这个页面。请在手机设置中查找 VPN。</string>
+    <string name="always_on_notes">注意事项</string>
+    <string name="always_on_note_offline">如果 OnionHop 无法连接，你的应用将无法联网，直到你关闭这项屏蔽。</string>
+    <string name="always_on_note_apps">这时，你允许不经过 Tor 连接的应用将完全无法联网。</string>
+    <string name="always_on_note_android">Android 系统本身仍会在 VPN 之外建立少量连接，例如用于检查网络。</string>
+
+    <string name="logs_title">日志</string>
+    <string name="logs_hidden">OnionHop 会在这里隐藏 IP 地址、网桥和网站名称。不过，分享之前还是请先看一遍。</string>
+    <string name="logs_copy">复制日志</string>
+    <string name="logs_copied">日志已复制</string>
+    <string name="logs_share">分享日志</string>
+    <string name="logs_clear">清除日志</string>
+    <string name="logs_empty">这里还没有内容。连接时会开始记录日志，应用结束运行后日志就会消失。</string>
+
+    <string name="about_title">关于</string>
+    <string name="about_text">OnionHop 让你的应用通过 Tor 网络联网。它免费且开源。</string>
+    <string name="about_version">版本 %1$s</string>
+    <string name="about_website">网站</string>
+    <string name="about_source">源代码</string>
+    <string name="about_issues">报告问题</string>
+    <string name="about_issues_hint">在 GitHub 上提交，所有人都能看到。</string>
+    <string name="about_links_note">链接会在你的浏览器中打开。只有 OnionHop 已连接时，它们才会经过 Tor。</string>
+    <string name="about_no_browser">这部手机上没有可以打开此链接的应用。</string>
+    <string name="about_tor">OnionHop 并非由 Tor Project 开发。Tor 是 The Tor Project, Inc. 的商标。</string>
+
+    <string name="licences_title">许可证</string>
+    <string name="licences_intro">OnionHop 使用了以下项目。</string>
+    <string name="licences_libraries">Android 和 Kotlin 库</string>
+    <string name="licences_geoip">国家/地区数据库</string>
+    <string name="licences_font">字体</string>
+</resources>

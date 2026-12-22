@@ -7,14 +7,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.core.text.BidiFormatter
-import androidx.core.text.TextDirectionHeuristicsCompat
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.countryName
 import io.github.center2055.onionhop.textLocale
 import io.github.center2055.onionhop.ui.components.LinkRow
 import io.github.center2055.onionhop.ui.components.RowGap
 import io.github.center2055.onionhop.ui.components.RowPosition
+import io.github.center2055.onionhop.ui.leftToRight
 import io.github.center2055.onionhop.ui.theme.Spacing
 
 /** [route] is empty as long as Tor has none. */
@@ -62,7 +61,3 @@ private fun routeText(route: List<RouteStep>): String {
 @Composable
 internal fun countryText(code: String?): String =
     code?.let { countryName(it, textLocale()) } ?: stringResource(R.string.home_country_unknown)
-
-/** An address stays readable inside a text that runs from right to left. */
-internal fun leftToRight(address: String): String =
-    BidiFormatter.getInstance().unicodeWrap(address, TextDirectionHeuristicsCompat.LTR)

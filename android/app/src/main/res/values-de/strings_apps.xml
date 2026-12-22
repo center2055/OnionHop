@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apps_title">Apps</string>
+
+    <string name="apps_mode_all">Alle Apps</string>
+    <string name="apps_mode_only">Nur diese</string>
+    <string name="apps_mode_except">Alle außer</string>
+
+    <string name="apps_all_text">Deine Apps laufen über Tor, solange OnionHop verbunden ist.</string>
+    <string name="apps_only_text">Nur die Apps, die du auswählst, laufen über Tor. Alle anderen Apps nutzen deine normale Verbindung und zeigen deine echte IP-Adresse.</string>
+    <string name="apps_only_none">Wähle mindestens eine App aus. Bis dahin laufen alle deine Apps über Tor.</string>
+    <string name="apps_except_text">Die Apps, die du auswählst, nutzen deine normale Verbindung und zeigen deine echte IP-Adresse. Deine anderen Apps laufen über Tor.</string>
+    <string name="apps_only_text_blocked">Nur die Apps, die du auswählst, laufen über Tor. Alle anderen Apps haben kein Internet, weil in den Android-Einstellungen „Verbindungen ohne VPN blockieren“ eingeschaltet ist.</string>
+    <string name="apps_except_text_blocked">Die Apps, die du auswählst, haben kein Internet, weil in den Android-Einstellungen „Verbindungen ohne VPN blockieren“ eingeschaltet ist. Deine anderen Apps laufen über Tor.</string>
+    <string name="apps_other_profiles">OnionHop kann geklonte Apps und Apps im Arbeitsprofil, im Sicheren Ordner oder im vertraulichen Profil nicht schützen. Sie zeigen deine echte IP-Adresse, außer OnionHop ist auch dort verbunden.</string>
+    <string name="apps_calls">Sprach- und Videoanrufe funktionieren über Tor meistens nicht. Du kannst eine App zum Telefonieren unter „Alle außer“ auswählen. Sie zeigt dann deine echte IP-Adresse.</string>
+
+    <string name="apps_search">Apps suchen</string>
+    <string name="apps_no_match">Keine App passt zu „%1$s“.</string>
+    <string name="apps_loading">Deine Apps werden geladen</string>
+    <string name="apps_none_chosen">Keine Apps ausgewählt</string>
+    <plurals name="apps_chosen">
+        <item quantity="one">%1$d App ausgewählt</item>
+        <item quantity="other">%1$d Apps ausgewählt</item>
+    </plurals>
+
+    <string name="apps_show_system">System-Apps anzeigen</string>
+    <string name="apps_show_system_hint">Teile von Android, die du nicht selbst öffnen kannst</string>
+    <string name="apps_system">System-Apps</string>
+    <string name="apps_own_tor">Von der App selbst geregelt</string>
+    <string name="apps_own_tor_hint">Bringt ein eigenes Tor mit</string>
+</resources>

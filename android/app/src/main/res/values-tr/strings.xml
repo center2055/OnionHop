@@ -1,0 +1,36 @@
+<resources>
+    <string name="text_language">tr</string>
+
+    <string name="nav_home">Ana sayfa</string>
+    <string name="nav_apps">Uygulamalar</string>
+    <string name="nav_settings">Ayarlar</string>
+    <string name="back">Geri</string>
+    <string name="clear_search">Aramayı temizle</string>
+
+    <string name="notification_channel">Bağlantı durumu</string>
+    <string name="notification_connecting">Bağlanıyor</string>
+    <string name="notification_preparing">Ağınız inceleniyor</string>
+    <string name="notification_attempt">%1$s, deneme %2$d/%3$d</string>
+    <string name="notification_checking">Sitelerin Tor üzerinden açılıp açılmadığı kontrol ediliyor</string>
+    <string name="notification_connected">Bağlı</string>
+    <string name="notification_exit">Çıkış noktası: %1$s</string>
+    <string name="notification_all_apps">Uygulamalarınız internete Tor üzerinden bağlanıyor</string>
+    <string name="notification_some_apps">Seçtiğiniz uygulamalar internete Tor üzerinden bağlanıyor</string>
+    <string name="notification_most_apps">Seçtikleriniz dışındaki uygulamalarınız internete Tor üzerinden bağlanıyor</string>
+    <string name="notification_reconnecting">Yeniden bağlanıyor</string>
+    <string name="notification_blocked">Tor yeniden bağlanana kadar internet engelli</string>
+    <string name="notification_no_internet">İnternet bekleniyor</string>
+    <string name="notification_waits_for_internet">İnternet geri geldiğinde OnionHop bağlanır</string>
+    <string name="notification_waits_blocked">OnionHop bağlanana kadar uygulamalar çevrimdışı kalır</string>
+    <string name="notification_failed">Bağlanılamadı</string>
+    <string name="notification_failed_open">Ne yapabileceğinizi görmek için dokunun</string>
+    <string name="notification_failed_blocked">İnternet engelli. Ne yapabileceğinizi görmek için dokunun</string>
+    <string name="notification_disconnected">Bağlantı kesildi</string>
+    <string name="notification_other_vpn">OnionHop\'un yerini başka bir VPN uygulaması aldı</string>
+    <string name="notification_disconnecting">Bağlantı kesiliyor</string>
+    <string name="notification_action_cancel">İptal</string>
+    <string name="notification_action_disconnect">Bağlantıyı kes</string>
+    <string name="notification_action_new_identity">Yeni kimlik</string>
+
+    <string name="transport_direct">Doğrudan</string>
+</resources>

@@ -1,0 +1,110 @@
+<resources>
+    <string name="bridge_title">الجسر</string>
+    <string name="bridge_intro">الطريقة التي يصل بها OnionHop إلى Tor. غيّرها إذا لم تتمكن من الاتصال.</string>
+    <string name="bridge_automatic">تلقائي</string>
+    <string name="bridge_automatic_hint">يجرّب Smart Connect ما ينجح في بلدك. هذا هو الخيار الموصى به.</string>
+    <string name="bridge_direct_hint">سريع. يمكن لمزوّد الإنترنت لديك أن يرى أنك تستخدم Tor.</string>
+    <string name="bridge_snowflake_hint">يبدو كمكالمة فيديو.</string>
+    <string name="bridge_webtunnel_hint">يبدو كتصفح عادي للويب.</string>
+    <string name="bridge_obfs4_hint">يبدو كبيانات عشوائية.</string>
+    <string name="bridge_meek_hint">بطيء. جرّبه عندما لا ينجح أي شيء آخر.</string>
+    <string name="bridge_own">جسورك</string>
+    <string name="bridge_own_none">لا توجد جسور بعد. انقر لإضافتها.</string>
+    <plurals name="bridge_own_count">
+        <item quantity="zero">لم تتم إضافة أي جسر</item>
+        <item quantity="one">تمت إضافة جسر واحد</item>
+        <item quantity="two">تمت إضافة جسرين</item>
+        <item quantity="few">تمت إضافة %d جسور</item>
+        <item quantity="many">تمت إضافة %d جسرًا</item>
+        <item quantity="other">تمت إضافة %d جسر</item>
+    </plurals>
+    <string name="bridge_more">المزيد</string>
+    <string name="bridge_edit_own">إضافة جسورك أو تغييرها</string>
+    <string name="bridge_reconnect">أعد الاتصال لاستخدام هذا الخيار</string>
+    <string name="bridge_reconnect_action">إعادة الاتصال</string>
+
+    <string name="bridge_ask">طلب جسور جديدة من Tor</string>
+    <string name="bridge_ask_hint">عندما لا يصل الخيار التلقائي إلى Tor</string>
+    <string name="bridge_ask_title">جسور جديدة من Tor</string>
+    <string name="bridge_ask_waiting">يسأل OnionHop مشروع Tor عن الجسور المناسبة لبلدك. قد يستغرق هذا نصف دقيقة.</string>
+    <plurals name="bridge_ask_received">
+        <item quantity="zero">لم يرسل Tor أي جسر.</item>
+        <item quantity="one">أرسل Tor جسرًا واحدًا. سيجرّبه الخيار التلقائي عند اتصالك في المرة القادمة.</item>
+        <item quantity="two">أرسل Tor جسرين. سيجرّبهما الخيار التلقائي عند اتصالك في المرة القادمة.</item>
+        <item quantity="few">أرسل Tor %d جسور. سيجرّبها الخيار التلقائي عند اتصالك في المرة القادمة.</item>
+        <item quantity="many">أرسل Tor %d جسرًا. سيجرّبها الخيار التلقائي عند اتصالك في المرة القادمة.</item>
+        <item quantity="other">أرسل Tor %d جسر. سيجرّبها الخيار التلقائي عند اتصالك في المرة القادمة.</item>
+    </plurals>
+    <string name="bridge_ask_none">ليس لدى Tor جسور أخرى لك في الوقت الحالي.</string>
+    <string name="bridge_ask_unreachable">تعذّر الوصول إلى خدمة الجسور التابعة لمشروع Tor. أعد المحاولة لاحقًا أو على شبكة أخرى.</string>
+    <string name="bridge_ask_clock">الساعة على هذا الهاتف غير صحيحة، وكثير من الجسور لا يعمل في هذه الحالة. اضبط الوقت الصحيح أولاً.</string>
+    <string name="bridge_ask_connect">اتصال</string>
+    <string name="bridge_ask_done">تم</string>
+    <string name="bridge_ask_again">إعادة المحاولة</string>
+    <string name="bridge_ask_set_clock">ضبط الساعة</string>
+
+    <string name="country_title">بلدك</string>
+    <string name="country_intro">يختار Smart Connect الجسور المناسبة لهذا البلد عند اتصالك في المرة القادمة. يبقى اختيارك على هذا الهاتف.</string>
+    <string name="country_automatic">تحديد تلقائي</string>
+    <string name="country_automatic_hint">من شبكة الجوّال والمنطقة الزمنية لديك، دون سؤال أي جهة.</string>
+    <string name="country_search">البحث في البلدان</string>
+    <string name="country_no_match">لا يوجد بلد يطابق «%1$s».</string>
+
+    <string name="own_bridges_title">جسورك</string>
+    <string name="own_bridges_intro">ألصق أسطر جسور من شخص تثق به، كل جسر في سطر. يمكنك أيضًا الحصول على جسور من bridges.torproject.org أو من البوت GetBridgesBot على Telegram.</string>
+    <string name="own_bridges_field">أسطر الجسور</string>
+    <string name="own_bridges_paste">لصق</string>
+    <string name="own_bridges_add">إضافة</string>
+    <string name="own_bridges_nothing_to_paste">لا يوجد نص للصقه.</string>
+    <string name="own_bridges_known">هذه الجسور موجودة لديك بالفعل.</string>
+    <plurals name="own_bridges_added">
+        <item quantity="zero">لم تتم إضافة أي جسر.</item>
+        <item quantity="one">تمت إضافة جسر واحد.</item>
+        <item quantity="two">تمت إضافة جسرين.</item>
+        <item quantity="few">تمت إضافة %d جسور.</item>
+        <item quantity="many">تمت إضافة %d جسرًا.</item>
+        <item quantity="other">تمت إضافة %d جسر.</item>
+    </plurals>
+    <plurals name="own_bridges_rejected">
+        <item quantity="zero">كل الأسطر صالحة للاستخدام.</item>
+        <item quantity="one">لا يمكن استخدام سطر واحد. صحّحه أعلاه أو انسخ السطر كاملاً من جديد.</item>
+        <item quantity="two">لا يمكن استخدام سطرين. صحّحهما أعلاه أو انسخ السطرين كاملين من جديد.</item>
+        <item quantity="few">لا يمكن استخدام %d أسطر. صحّحها أعلاه أو انسخ الأسطر كاملة من جديد.</item>
+        <item quantity="many">لا يمكن استخدام %d سطرًا. صحّحها أعلاه أو انسخ الأسطر كاملة من جديد.</item>
+        <item quantity="other">لا يمكن استخدام %d سطر. صحّحها أعلاه أو انسخ الأسطر كاملة من جديد.</item>
+    </plurals>
+    <string name="own_bridges_use">استخدام جسورك</string>
+    <string name="own_bridges_use_hint">عندها يتصل OnionHop عبر هذه الجسور فقط.</string>
+    <plurals name="own_bridges_count">
+        <item quantity="zero">لا جسور</item>
+        <item quantity="one">جسر واحد</item>
+        <item quantity="two">جسران</item>
+        <item quantity="few">%d جسور</item>
+        <item quantity="many">%d جسرًا</item>
+        <item quantity="other">%d جسر</item>
+    </plurals>
+    <string name="own_bridges_none">لا توجد جسور بعد.</string>
+    <string name="own_bridges_edit">تغيير الجسر</string>
+    <string name="own_bridges_save">حفظ</string>
+    <string name="own_bridges_delete">حذف</string>
+    <string name="own_bridges_deleted">تم حذف الجسر</string>
+    <string name="own_bridges_undo">تراجع</string>
+
+    <string name="own_bridges_problem_not_a_bridge">هذا ليس سطر جسر.</string>
+    <string name="own_bridges_problem_unknown">لا يعرف OnionHop هذا النوع من الجسور.</string>
+    <string name="own_bridges_problem_plain">هذا الجسر لا يخفي أنك تستخدم Tor.</string>
+    <string name="own_bridges_problem_address">العنوان غير موجود أو غير صحيح.</string>
+    <string name="own_bridges_problem_fingerprint">المعرّف المكوّن من 40 حرفًا ورقمًا غير موجود أو غير مكتمل.</string>
+    <string name="own_bridges_problem_character">يوجد رمز لا مكان له في سطر الجسر.</string>
+    <string name="own_bridges_problem_argument">جزء من السطر تالف أو مكرر.</string>
+    <string name="own_bridges_problem_cert">المفتاح بعد «cert» أو الرقم بعد «iat-mode» غير موجود أو تالف.</string>
+    <string name="own_bridges_problem_url">عنوان الويب غير موجود أو غير صحيح.</string>
+    <string name="own_bridges_problem_rendezvous">الجزء الذي يحدد كيفية الوصول إلى Snowflake غير موجود أو غير صحيح.</string>
+    <string name="own_bridges_problem_too_long">السطر أطول مما يقبله Tor.</string>
+
+    <string name="exit_title">نقطة الخروج</string>
+    <string name="exit_intro">البلد الذي تراه المواقع. لا يفيد هذا إذا كان Tor محظورًا. في هذه الحالة غيّر الجسر.</string>
+    <string name="exit_any">أي بلد</string>
+    <string name="exit_any_hint">يختار Tor البلد، وقد يتغير. هذا هو الخيار الموصى به.</string>
+    <string name="exit_few">نقاط الخروج قليلة. قد يكون الاتصال بطيئًا أو لا يعمل.</string>
+</resources>

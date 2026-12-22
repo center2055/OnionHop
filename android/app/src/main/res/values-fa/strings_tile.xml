@@ -1,0 +1,13 @@
+<resources>
+    <string name="tile_off">خاموش</string>
+    <string name="tile_on">روشن</string>
+    <string name="tile_connecting">در حال اتصال</string>
+    <string name="tile_disconnecting">در حال قطع اتصال</string>
+    <string name="tile_blocked">اینترنت مسدود است</string>
+    <string name="tile_no_internet">بدون اینترنت</string>
+    <string name="tile_needs_permission">ضربه برای تنظیم</string>
+    <string name="tile_failed">اتصال برقرار نشد</string>
+    <string name="tile_description">&#x200F;OnionHop، %1$s</string>
+    <string name="tile_already_added">این دکمه از قبل در تنظیمات سریع شما هست.</string>
+    <string name="tile_not_possible">گوشی شما اجازه این کار را نداد. می‌توانید با ویرایش تنظیمات سریع، دکمه را اضافه کنید.</string>
+</resources>

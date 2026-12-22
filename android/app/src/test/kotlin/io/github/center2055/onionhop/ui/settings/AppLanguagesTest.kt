@@ -16,6 +16,9 @@ class AppLanguagesTest {
 
     @Test
     fun `names each language in itself`() {
-        assertEquals(listOf("English", "Deutsch", "Français"), listOf("en", "de", "fr").map(::languageName))
+        assertEquals(
+            listOf("Deutsch", "English", "Español", "Français", "Türkçe", "Русский", "العربية", "فارسی", "简体中文"),
+            APP_LANGUAGES.map(::languageName),
+        )
     }
 }

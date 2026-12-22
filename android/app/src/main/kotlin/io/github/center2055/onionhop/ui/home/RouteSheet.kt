@@ -34,6 +34,7 @@ import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.label
 import io.github.center2055.onionhop.ui.components.QuietButton
 import io.github.center2055.onionhop.ui.components.SheetFrame
+import io.github.center2055.onionhop.ui.leftToRight
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 import io.github.center2055.onionhop.ui.theme.Spacing
 import io.github.center2055.onionhop.ui.theme.withEvenDigits

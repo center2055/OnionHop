@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_off">Désactivé</string>
+    <string name="tile_on">Activé</string>
+    <string name="tile_connecting">Connexion…</string>
+    <string name="tile_disconnecting">Déconnexion…</string>
+    <string name="tile_blocked">Internet bloqué</string>
+    <string name="tile_no_internet">Pas d\'Internet</string>
+    <string name="tile_needs_permission">À configurer</string>
+    <string name="tile_failed">Échec de connexion</string>
+    <string name="tile_description">OnionHop, %1$s</string>
+    <string name="tile_already_added">Le bouton est déjà dans vos Réglages rapides.</string>
+    <string name="tile_not_possible">Votre téléphone ne l\'a pas permis. Vous pouvez ajouter le bouton en modifiant vos Réglages rapides.</string>
+</resources>

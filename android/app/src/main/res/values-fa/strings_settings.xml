@@ -1,0 +1,73 @@
+<resources>
+    <string name="settings_title">تنظیمات</string>
+    <string name="settings_connection">اتصال</string>
+    <string name="settings_bridge">پل</string>
+    <string name="settings_exit">خروجی</string>
+    <string name="settings_boot">اتصال پس از راه‌اندازی دوباره</string>
+    <string name="settings_boot_hint">پس از باز کردن قفل گوشی، OnionHop وصل می‌شود.</string>
+    <string name="settings_tile">افزودن دکمه به تنظیمات سریع</string>
+    <string name="settings_tile_hint">وصل و قطع کردن بدون باز کردن OnionHop.</string>
+    <string name="settings_reset">بازنشانی Smart Connect</string>
+    <string name="settings_reset_hint">آنچه در شبکه‌های شما کار کرده است فراموش می‌شود.</string>
+    <string name="settings_reset_text">&#x200F;Smart Connect به خاطر می‌سپارد که در هر شبکه چه راهی کار کرده است تا سریع‌تر وصل شود. پس از بازنشانی، همه راه‌ها را از نو امتحان می‌کند.</string>
+    <string name="settings_reset_action">بازنشانی</string>
+    <string name="settings_reset_done">دفعه بعد که وصل شوید، Smart Connect از نو شروع می‌کند.</string>
+
+    <string name="settings_privacy">حریم خصوصی</string>
+    <string name="settings_always_on">&#x200F;VPN همیشه روشن</string>
+    <string name="settings_always_on_hint">بگذارید Android هر وقت OnionHop متصل نیست، برنامه‌ها را مسدود کند.</string>
+    <string name="settings_block">مسدود کردن اینترنت تا برقراری اتصال</string>
+    <string name="settings_block_hint">برنامه‌هایی که از Tor استفاده می‌کنند تا آماده شدن Tor اینترنت ندارند.</string>
+    <string name="settings_lan">دسترسی به دستگاه‌های نزدیک شما</string>
+    <string name="settings_lan_hint">چاپگرها و دستگاه‌های دیگر شبکه شما در دسترس می‌مانند. این ترافیک از Tor عبور نمی‌کند.</string>
+
+    <string name="settings_look">ظاهر</string>
+    <string name="settings_theme">زمینه</string>
+    <string name="settings_theme_system">مانند گوشی</string>
+    <string name="settings_theme_light">روشن</string>
+    <string name="settings_theme_dark">تاریک</string>
+    <string name="settings_colours">استفاده از رنگ‌های سیستم</string>
+    <string name="settings_colours_hint">رنگ‌ها با کاغذدیواری شما هماهنگ می‌شوند.</string>
+    <string name="settings_language">زبان</string>
+    <string name="settings_language_system">مانند گوشی</string>
+
+    <string name="settings_help">راهنما</string>
+    <string name="settings_log_hint">کارهایی را که OnionHop انجام داده است بخوانید یا به اشتراک بگذارید.</string>
+
+    <string name="always_on_title">&#x200F;VPN همیشه روشن</string>
+    <string name="always_on_intro">سیستم Android می‌تواند هر وقت OnionHop متصل نیست اینترنت برنامه‌ها را قطع نگه دارد، حتی پس از راه‌اندازی دوباره.</string>
+    <string name="always_on_step_connect">یک بار با OnionHop وصل شوید. فقط پس از آن، Android آن را در فهرست نشان می‌دهد.</string>
+    <string name="always_on_step_open">تنظیمات VPN را باز کنید و روی چرخ‌دنده کنار OnionHop ضربه بزنید.</string>
+    <string name="always_on_step_switches">گزینه‌های «VPN همیشه روشن» و «اتصالات مسدودشده بدون VPN» را روشن کنید.</string>
+    <string name="always_on_open">باز کردن تنظیمات VPN</string>
+    <string name="always_on_missing">این گوشی این صفحه را ندارد. در تنظیمات گوشی دنبال VPN بگردید.</string>
+    <string name="always_on_notes">خوب است بدانید</string>
+    <string name="always_on_note_offline">اگر OnionHop نتواند وصل شود، برنامه‌های شما اینترنت ندارند تا وقتی که این مسدودسازی را خاموش کنید.</string>
+    <string name="always_on_note_apps">در این حالت، برنامه‌هایی که اجازه داده‌اید بدون Tor وصل شوند اصلاً اینترنت ندارند.</string>
+    <string name="always_on_note_android">خود Android همچنان چند اتصال بیرون از VPN برقرار می‌کند، مثلاً برای بررسی شبکه.</string>
+
+    <string name="logs_title">گزارش</string>
+    <string name="logs_hidden">&#x200F;OnionHop آدرس‌های IP، پل‌ها و نام وب‌سایت‌ها را اینجا پنهان می‌کند. با این حال، پیش از اشتراک‌گذاری نگاهی به آن بیندازید.</string>
+    <string name="logs_copy">کپی گزارش</string>
+    <string name="logs_copied">گزارش کپی شد</string>
+    <string name="logs_share">اشتراک‌گذاری گزارش</string>
+    <string name="logs_clear">پاک کردن گزارش</string>
+    <string name="logs_empty">هنوز چیزی اینجا نیست. گزارش هنگام اتصال پر می‌شود و وقتی اجرای برنامه تمام شود از بین می‌رود.</string>
+
+    <string name="about_title">درباره</string>
+    <string name="about_text">&#x200F;OnionHop برنامه‌های شما را از شبکه Tor عبور می‌دهد. رایگان و متن‌باز است.</string>
+    <string name="about_version">نسخه %1$s</string>
+    <string name="about_website">وب‌سایت</string>
+    <string name="about_source">کد منبع</string>
+    <string name="about_issues">اعلام مشکل</string>
+    <string name="about_issues_hint">در GitHub، جایی که همه می‌توانند آن را بخوانند.</string>
+    <string name="about_links_note">پیوندها در مرورگر شما باز می‌شوند. برای اینکه از Tor عبور کنند، OnionHop باید متصل باشد.</string>
+    <string name="about_no_browser">هیچ برنامه‌ای در این گوشی نمی‌تواند این پیوند را باز کند.</string>
+    <string name="about_tor">&#x200F;OnionHop ساخته پروژه Tor نیست. Tor نشان تجاری The Tor Project, Inc.&#x200E; است.</string>
+
+    <string name="licences_title">مجوزها</string>
+    <string name="licences_intro">&#x200F;OnionHop با این پروژه‌ها ساخته شده است.</string>
+    <string name="licences_libraries">کتابخانه‌های Android و Kotlin</string>
+    <string name="licences_geoip">پایگاه داده کشورها</string>
+    <string name="licences_font">قلم</string>
+</resources>

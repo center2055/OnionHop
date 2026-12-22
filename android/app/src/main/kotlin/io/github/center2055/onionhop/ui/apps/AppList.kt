@@ -1,8 +1,8 @@
 package io.github.center2055.onionhop.ui.apps
 
+import io.github.center2055.onionhop.ui.forSearch
 import io.github.center2055.onionhop.vpn.APPS_WITH_OWN_TOR
 import java.text.Collator
-import java.text.Normalizer
 import java.util.Locale
 
 /** An app that may use the internet. [isSystem] is true for parts of Android that the user cannot open. */
@@ -39,9 +39,3 @@ internal fun List<InstalledApp>.sortedByName(locale: Locale = Locale.getDefault(
         Comparator<InstalledApp> { a, b -> collator.compare(a.name, b.name) }.thenBy { it.packageName },
     )
 }
-
-private val accents = Regex("\\p{Mn}+")
-
-/** So that "cafe" finds "Café". */
-private fun String.forSearch() =
-    Normalizer.normalize(trim().lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(accents, "")

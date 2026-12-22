@@ -1,0 +1,144 @@
+<resources>
+    <string name="home_connect">Подключиться</string>
+    <string name="home_connect_action">подключиться к Tor</string>
+    <string name="home_continue">Продолжить</string>
+    <string name="home_continue_action">продолжить</string>
+    <string name="home_try_again">Повторить</string>
+    <string name="home_cancel">Отмена</string>
+    <string name="home_cancel_action">прервать подключение</string>
+    <string name="home_disconnect">Отключиться</string>
+    <string name="home_disconnect_action">отключиться от Tor</string>
+
+    <string name="home_off">Не подключено</string>
+    <string name="home_off_sentence">Ваш трафик не идёт через Tor.</string>
+    <string name="home_permission">Нужно разрешение</string>
+    <string name="home_permission_sentence">Android спрашивает, разрешаете ли вы OnionHop создать VPN-подключение. Без него ваши приложения не смогут использовать Tor.</string>
+    <string name="home_connecting">Подключение</string>
+    <string name="home_preparing">Проверяем вашу сеть</string>
+    <string name="home_checking">Проверка</string>
+    <string name="home_checking_sentence">Проверяем, открываются ли сайты через Tor.</string>
+    <string name="home_connected">Подключено</string>
+    <string name="home_connected_all">Ваши приложения работают через Tor.</string>
+    <plurals name="home_connected_only">
+        <item quantity="one">Через Tor работает %d приложение.</item>
+        <item quantity="few">Через Tor работают %d приложения.</item>
+        <item quantity="many">Через Tor работают %d приложений.</item>
+        <item quantity="other">Через Tor работают %d приложения.</item>
+    </plurals>
+    <plurals name="home_connected_except">
+        <item quantity="one">Ваши приложения работают через Tor, кроме %d приложения.</item>
+        <item quantity="few">Ваши приложения работают через Tor, кроме %d приложений.</item>
+        <item quantity="many">Ваши приложения работают через Tor, кроме %d приложений.</item>
+        <item quantity="other">Ваши приложения работают через Tor, кроме %d приложения.</item>
+    </plurals>
+    <string name="home_reconnecting">Переподключение</string>
+    <string name="home_reconnecting_all">Интернет заблокирован, пока Tor не подключится снова.</string>
+    <string name="home_reconnecting_some">Приложения, которые используют Tor, остаются без интернета, пока Tor не подключится снова.</string>
+    <string name="home_no_internet">Нет интернета</string>
+    <string name="home_no_internet_sentence">Проверьте Wi-Fi или мобильный интернет. OnionHop подключится, когда интернет появится.</string>
+    <string name="home_no_internet_sign_in">Если эта сеть Wi-Fi требует входа, сначала войдите в неё.</string>
+    <string name="home_failed">Не удалось подключиться</string>
+    <string name="home_disconnecting">Отключение</string>
+
+    <string name="home_step_starting">Запускаем %1$s</string>
+    <string name="home_step_starting_tor">Запускаем Tor</string>
+    <string name="home_step_looking">Ищем вход в сеть Tor</string>
+    <string name="home_step_found">Узел найден, настраиваем шифрование</string>
+    <string name="home_step_network">Загружаем сведения о сети</string>
+    <string name="home_step_relays">Загружаем список узлов</string>
+    <string name="home_step_route">Строим ваш маршрут</string>
+    <string name="home_progress">%1$s, %2$s</string>
+    <string name="home_attempt">%1$s, попытка %2$d из %3$d</string>
+    <string name="home_attempt_stopped">%1$s: остановка на %2$s. Теперь пробуем: %3$s.</string>
+    <string name="home_slow">В сетях с фильтрацией это может занять несколько минут.</string>
+
+    <string name="home_meanwhile_normal">Пока OnionHop не подключится, ваши приложения используют обычное соединение.</string>
+    <string name="home_meanwhile_blocked_all">Интернет заблокирован, пока OnionHop не подключится.</string>
+    <string name="home_meanwhile_blocked_some">Приложения, которые используют Tor, остаются без интернета, пока OnionHop не подключится.</string>
+    <string name="home_disconnect_releases">Если отключиться, приложения будут использовать ваше обычное соединение.</string>
+    <string name="home_blocked_all">Интернет заблокирован. Если отключиться, приложения будут использовать ваше обычное соединение.</string>
+    <string name="home_blocked_some">Приложения, которые используют Tor, остаются без интернета. Если отключиться, они будут использовать ваше обычное соединение.</string>
+
+    <string name="home_lockdown">Android блокирует интернет, пока OnionHop не подключён. Это можно изменить в настройках VPN.</string>
+
+    <plurals name="home_failed_ways">
+        <item quantity="one">Испробован %d способ, подключиться не удалось.</item>
+        <item quantity="few">Испробовано %d способа, ни один не сработал.</item>
+        <item quantity="many">Испробовано %d способов, ни один не сработал.</item>
+        <item quantity="other">Испробовано %d способа, ни один не сработал.</item>
+    </plurals>
+    <string name="home_failed_way">%1$s: подключиться не удалось.</string>
+    <string name="home_failed_nothing">Ни один способ не сработал.</string>
+    <string name="home_failed_tor_stopped">Tor неожиданно остановился.</string>
+    <string name="home_failed_clock">На этом телефоне неверное время. Для работы Tor нужно правильное.</string>
+    <string name="home_failed_permission">Android не разрешил VPN. Без этого ваши приложения не смогут использовать Tor.</string>
+    <string name="home_failed_other_vpn">Возможно, для другого приложения включена постоянная VPN. Отключите её, чтобы пользоваться OnionHop.</string>
+    <string name="home_failed_taken_over">Вместо OnionHop подключилось другое VPN-приложение.</string>
+    <string name="home_failed_app_file">Этот файл OnionHop повреждён или предназначен для другого устройства. Установите версию %1$s.</string>
+    <string name="home_failed_no_bridges">Нет мостов, которые можно попробовать.</string>
+    <string name="home_failed_internal">В OnionHop произошла ошибка.</string>
+    <string name="home_cause_no_answer">В этой сети не удалось получить ни одного ответа.</string>
+    <string name="home_cause_not_started">Подключение к Tor не началось.</string>
+    <string name="home_cause_not_reached">Не удалось связаться ни с одним узлом или мостом.</string>
+    <string name="home_cause_cut">Узел или мост ответил, но соединение было прервано.</string>
+    <string name="home_cause_slow">Лучшая попытка дошла до %1$s. При повторе часто удаётся продвинуться дальше.</string>
+    <string name="home_cause_no_websites">Tor был готов, но сайты через него не открылись.</string>
+
+    <string name="home_next_internet">Проверить подключение</string>
+    <string name="home_next_internet_hint">Откроются настройки интернета</string>
+    <string name="home_next_automatic">Доверить выбор OnionHop</string>
+    <string name="home_next_automatic_hint">Испробует все способы, которые могут здесь сработать</string>
+    <string name="home_next_bridge">Выбрать другой мост</string>
+    <string name="home_next_bridge_hint">Для сетей, где Tor заблокирован</string>
+    <string name="home_next_ask_tor">Запросить у Tor новые мосты</string>
+    <string name="home_next_ask_tor_hint">Работает, даже если Tor заблокирован, занимает до полминуты</string>
+    <string name="home_next_add_bridges">Добавить мосты</string>
+    <string name="home_next_add_bridges_hint">Использовать мосты, которые вы получили сами</string>
+    <string name="home_next_clock">Установить время</string>
+    <string name="home_next_clock_hint">Откроются настройки даты и времени</string>
+    <string name="home_next_vpn">Открыть настройки VPN</string>
+    <string name="home_next_vpn_hint">Отключите постоянную VPN для другого приложения</string>
+    <string name="home_next_app_file">Скачать нужную версию</string>
+    <string name="home_next_app_file_hint">Откроется GitHub в вашем браузере, без Tor</string>
+    <string name="home_next_log">Нужна помощь?</string>
+    <string name="home_next_log_hint">Откройте журнал и поделитесь им</string>
+
+    <string name="home_bridge">Мост</string>
+    <string name="home_exit">Точка выхода</string>
+    <string name="home_exit_any">Любая страна</string>
+    <string name="home_exit_looking_up">Узнаём, какой адрес видят сайты</string>
+    <string name="home_country_unknown">Неизвестная страна</string>
+    <string name="home_check">Проверить в браузере</string>
+    <string name="home_check_hint">Откроется check.torproject.org</string>
+    <string name="home_check_hint_some">Откроется check.torproject.org. Ваш браузер должен быть среди приложений, которые используют Tor.</string>
+
+    <string name="home_route">Ваш маршрут</string>
+    <string name="home_route_none">Tor выбирает маршрут</string>
+    <string name="home_route_separator">", "</string>
+    <string name="home_route_phone">Этот телефон</string>
+    <string name="home_route_bridge">Мост</string>
+    <string name="home_route_first">Первый узел</string>
+    <string name="home_route_middle">Промежуточный узел</string>
+    <string name="home_route_exit">Выходной узел</string>
+    <string name="home_route_internet">Интернет</string>
+    <string name="home_route_hint">Новые соединения идут по этому маршруту. Время от времени Tor его меняет.</string>
+    <string name="home_address">Адрес, который видят сайты</string>
+    <string name="home_address_copy">Скопировать адрес</string>
+    <string name="home_address_copied">Скопировано</string>
+    <string name="home_connected_for">С момента подключения: %1$s</string>
+    <string name="home_connected_now">Подключено только что</string>
+    <string name="home_new_identity">Новая личность</string>
+    <string name="home_new_identity_hint">Новые соединения пойдут по новому маршруту. Уже открытые соединения не изменятся.</string>
+
+    <string name="home_tile">Подключайтесь быстрее</string>
+    <string name="home_tile_text">Добавьте кнопку OnionHop в быстрые настройки: это панель в верхней части экрана.</string>
+    <string name="home_tile_add">Добавить кнопку</string>
+    <string name="home_tile_dismiss">Нет, спасибо</string>
+
+    <string name="home_first_title">Перед подключением</string>
+    <string name="home_first_does">OnionHop направляет ваши приложения через Tor. При этом сайты видят адрес узла Tor, а не ваш.</string>
+    <string name="home_first_does_not">Tor не скрывает, кто вы, если вы входите в аккаунт или указываете своё имя. Ваш провайдер может видеть, что вы пользуетесь Tor. Некоторые сайты блокируют Tor, а звонки в большинстве приложений не работают.</string>
+    <string name="home_first_permission">Сейчас Android может спросить, разрешаете ли вы OnionHop создать VPN-подключение. У OnionHop нет своих серверов, и он не собирает никаких данных о вас.</string>
+    <string name="home_country">Ваша страна</string>
+    <string name="home_country_hint">Помогает найти способ, который там работает</string>
+</resources>
