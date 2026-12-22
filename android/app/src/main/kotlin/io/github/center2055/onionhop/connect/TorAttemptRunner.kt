@@ -9,10 +9,8 @@ import io.github.center2055.onionhop.core.tor.TorEvent
 import io.github.center2055.onionhop.engine.TorEngine
 import io.github.center2055.onionhop.engine.TorSession
 import io.github.center2055.onionhop.engine.TorStartException
+import io.github.center2055.onionhop.net.SocksPort
 import io.github.center2055.onionhop.net.TorHttp
-import io.github.center2055.onionhop.net.LOOPBACK
-import java.io.IOException
-import java.net.ServerSocket
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.currentCoroutineContext
@@ -27,13 +25,12 @@ import kotlinx.coroutines.launch
 /** Runs the attempts of one connect with the Tor program. */
 internal class TorAttemptRunner(
     private val engine: TorEngine,
-    firstPort: Int,
+    private val port: SocksPort,
     private val exitCountry: String?,
     private val traffic: TrafficMeter,
     private val log: (String) -> Unit,
 ) : AttemptRunner {
-    var socksPort: Int = firstPort
-        private set
+    val socksPort: Int get() = port.number.value
     var session: TorSession? = null
         private set
 
@@ -62,11 +59,13 @@ internal class TorAttemptRunner(
     private suspend fun startOnFreePort(attempt: Attempt): TorSession {
         repeat(MAX_PORT_CHANGES) {
             try {
+                port.release()
                 return engine.start(attempt, socksPort, exitCountry)
             } catch (_: TorStartException.PortInUse) {
-                socksPort = freeLoopbackPort()
+                port.guard()
             }
         }
+        port.release()
         return engine.start(attempt, socksPort, exitCountry)
     }
 
@@ -75,6 +74,7 @@ internal class TorAttemptRunner(
     override suspend fun stop() {
         session?.stop()
         session = null
+        port.guard()
     }
 
     private companion object {
@@ -92,6 +92,3 @@ internal suspend fun measureTraffic(socksPort: Int): TrafficResult {
     val http = TorHttp(socksPort)
     return checkTraffic { url -> http.get(url) { true } }
 }
-
-@Throws(IOException::class)
-fun freeLoopbackPort(): Int = ServerSocket(0, 1, LOOPBACK).use { it.localPort }

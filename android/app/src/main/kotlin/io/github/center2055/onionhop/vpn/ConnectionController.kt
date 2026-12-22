@@ -5,6 +5,7 @@ import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.engine.RouteHop
 import io.github.center2055.onionhop.net.ExitLookup
 import io.github.center2055.onionhop.net.NetworkMonitor
+import io.github.center2055.onionhop.net.SocksPort
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -24,7 +25,10 @@ class ConnectionParts(
     val exits: ExitLookup,
     val options: Flow<VpnOptions>,
     val memory: ConnectionMemory,
-    val freePort: () -> Int,
+    val socksPort: SocksPort,
+    val standby: Standby,
+    /** Which start of the phone this is. */
+    val bootCount: () -> Int,
     val elapsedRealtime: () -> Long,
     val log: (String) -> Unit,
 )
@@ -65,13 +69,19 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
     private var run: ConnectionRun? = null
     private var runJob: Job? = null
 
+    /** Somebody relies on this connection without looking, so a reconnect must not make it give up. */
+    private var startedBySystem = false
+
     val state: StateFlow<ConnectionState> = _state.asStateFlow()
 
     /** As of the last start of the service. */
     val systemVpn: StateFlow<SystemVpn> = _systemVpn.asStateFlow()
 
-    /** Whether there is a connection to restore after the process or the app was replaced. */
-    val wanted: Boolean get() = parts.memory.wanted
+    /**
+     * Whether there is a connection to restore after the process or the app was replaced. Not after a restart of the
+     * phone: by then the user may have chosen another VPN, and restoring would end that.
+     */
+    val wanted: Boolean get() = parts.memory.wantedInBoot == parts.bootCount()
 
     init {
         scope.launch {
@@ -109,12 +119,15 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
 
     private suspend fun handle(command: Command) {
         when (command) {
-            is Command.Connect -> if (isRunning) run?.retryNow() else start(command.trigger)
+            is Command.Connect -> {
+                if (command.trigger == ConnectTrigger.SYSTEM) startedBySystem = true
+                if (isRunning) run?.retryNow() else start()
+            }
             is Command.End -> end(command.state)
             Command.AskPermission -> if (isIdle) _state.value = ConnectionState.NeedsPermission
             Command.Reconnect -> if (isRunning) {
                 runJob?.cancel()
-                start(ConnectTrigger.USER)
+                start()
             }
             Command.NewIdentity -> run?.newIdentity()
             is Command.ServiceStarted -> {
@@ -130,10 +143,11 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
         }
     }
 
-    private fun start(trigger: ConnectTrigger) {
-        parts.memory.wanted = true
+    private fun start() {
+        parts.memory.wantedInBoot = parts.bootCount()
         _state.value = ConnectionState.Preparing(parts.tunnel.isOpen)
         val previous = runJob
+        val trigger = if (startedBySystem) ConnectTrigger.SYSTEM else ConnectTrigger.USER
         val next = ConnectionRun(parts, host, _state, trigger)
         run = next
         runJob = scope.launch {
@@ -145,7 +159,7 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
     private suspend fun giveUp(failure: ConnectionState.Failed) {
         parts.log("Giving up: ${failure.reason}")
         if (!failure.holdsTraffic) {
-            parts.memory.wanted = false
+            forget()
             parts.tunnel.close()
         }
         _state.value = failure
@@ -153,7 +167,7 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
     }
 
     private suspend fun end(state: ConnectionState) {
-        parts.memory.wanted = false
+        forget()
         if (!isIdle) {
             parts.log("Disconnecting")
             _state.value = ConnectionState.Disconnecting
@@ -167,7 +181,13 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
         release()
     }
 
+    private fun forget() {
+        parts.memory.wantedInBoot = null
+        startedBySystem = false
+    }
+
     private fun release() {
+        parts.socksPort.release()
         host.value?.release(startId)
         host.value = null
     }

@@ -13,12 +13,17 @@ import io.github.center2055.onionhop.ExitInfo
 import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.engine.RouteHop
+import io.github.center2055.onionhop.net.LOOPBACK
 import io.github.center2055.onionhop.net.NetworkStatus.Offline
 import io.github.center2055.onionhop.net.NetworkStatus.Online
+import io.github.center2055.onionhop.net.SocksPort
 import io.github.center2055.onionhop.vpn.FakeConnector.Companion.attempting
 import io.github.center2055.onionhop.vpn.FakeConnector.Companion.fails
 import io.github.center2055.onionhop.vpn.FakeConnector.Companion.hangs
 import io.github.center2055.onionhop.vpn.FakeConnector.Companion.succeeds
+import java.io.IOException
+import java.net.ServerSocket
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -27,8 +32,11 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,16 +48,24 @@ class ConnectionControllerTest {
     private val networks = FakeNetworks()
     private val options = MutableStateFlow(VpnOptions())
     private val memory = FakeMemory()
+    private val standby = FakeStandby()
+    private val socksPort = SocksPort().apply { guard() }
+    private val port = socksPort.number.value
+    private var boot = 1
     private var exitIp: String? = "192.0.2.7"
     private val nothingThere = ConnectOutcome.Failed(FailReason.NOTHING_GOT_THROUGH, 10, Transport.OBFS4, attempts = 3)
 
     private val history = mutableListOf<ConnectionState>()
 
+    @After
+    fun freePort() = socksPort.release()
+
     /** [body] talks to a controller whose service answers every connect, as Android does. */
     private fun test(body: suspend TestScope.(ConnectionController) -> Unit) = runTest {
         val tunnel = TunSession(engine) { true }
         val parts = ConnectionParts(
-            connector, tunnel, networks, { exitIp }, options, memory, { PORT }, { currentTime }, log = {},
+            connector, tunnel, networks, { exitIp }, options, memory, socksPort, standby, { boot },
+            { currentTime }, log = {},
         )
         val controller = ConnectionController(parts, backgroundScope)
         backgroundScope.launch { controller.state.collect { history += it } }
@@ -93,7 +109,7 @@ class ConnectionControllerTest {
             report(ConnectProgress.Checking(Transport.OBFS4))
             delay(500)
             assertFalse(tunnelIsOpen)
-            session.portOr(request.socksPort)
+            session.socksPort = request.socksPort.number.value
             ConnectOutcome.Ready(session)
         }
         connect(controller)
@@ -106,8 +122,8 @@ class ConnectionControllerTest {
         assertEquals(30, (history[2] as Connecting).bootstrap.percent)
         assertEquals(ConnectionState.Checking(Transport.OBFS4, holdsTraffic = false), history[3])
         assertEquals(Connected(1_500, Transport.OBFS4, ExitInfo("192.0.2.7", "se"), AppScope.All), history.last())
-        assertEquals(listOf("establish 1", "start 1 on $PORT"), events)
-        assertTrue(memory.wanted)
+        assertEquals(listOf("establish 1", "start 1 on $port"), events)
+        assertTrue(controller.wanted)
     }
 
     @Test
@@ -167,7 +183,7 @@ class ConnectionControllerTest {
         assertEquals(Failed(FailReason.NOTHING_GOT_THROUGH, 10, Transport.OBFS4, 3, false), controller.state.value)
         assertTrue(events.isEmpty())
         assertEquals(listOf(START_ID), host.released)
-        assertFalse(memory.wanted)
+        assertFalse(controller.wanted)
         wait(600_000)
         assertEquals(1, connector.requests.size)
 
@@ -257,7 +273,7 @@ class ConnectionControllerTest {
         assertEquals(40, controller.stateAs<Reconnecting>().bootstrap?.percent)
         assertTrue(first.stopped)
         assertTrue(tunnelIsOpen)
-        assertEquals(ConnectRequest(PORT, Transport.SNOWFLAKE, null), connector.requests.last())
+        assertEquals(ConnectRequest(socksPort, Transport.SNOWFLAKE, null), connector.requests.last())
     }
 
     @Test
@@ -273,7 +289,7 @@ class ConnectionControllerTest {
         wait(1_000)
 
         assertEquals(Transport.WEBTUNNEL, controller.stateAs<Connected>().transport)
-        assertEquals(listOf("establish 1", "start 1 on $PORT"), events)
+        assertEquals(listOf("establish 1", "start 1 on $port"), events)
         assertTrue(history.none { it is Failed })
     }
 
@@ -302,17 +318,66 @@ class ConnectionControllerTest {
         wait(1_000)
         assertTrue(controller.state.value is Connected)
         assertEquals("establish 2", events[2])
-        assertEquals("start 2 on $PORT", events.last())
+        assertEquals("start 2 on $port", events.last())
     }
 
     @Test
     fun `a new SOCKS port moves the open tunnel without a gap`() = test { controller ->
         val first = connected(controller)
-        connector.attempts += succeeds(FakeSession(otherPort = 5_555))
+        connector.attempts += { request, report ->
+            request.socksPort.release()
+            ServerSocket(port, 1, LOOPBACK).use { request.socksPort.guard() }
+            succeeds(FakeSession())(request, report)
+        }
         first.die()
+        runCurrent()
+        val newPort = socksPort.number.value
+        assertNotEquals(port, newPort)
+        assertTrue(controller.state.value is Reconnecting)
+        val moved = listOf("establish 2", "stop", "close 1", "start 2 on $newPort")
+        assertEquals("the tunnel must not wait for Tor", moved, events.drop(2))
         wait(1_000)
         assertTrue(controller.state.value is Connected)
-        assertEquals(listOf("establish 2", "stop", "close 1", "start 2 on 5555"), events.drop(2))
+        assertEquals(moved, events.drop(2))
+    }
+
+    @Test
+    fun `while Tor is down no other app can take its port`() = test { controller ->
+        val first = connected(controller)
+        connector.attempts += fails(nothingThere)
+        first.die()
+        wait(1_000)
+        assertTrue(controller.state.value is Reconnecting)
+        assertThrows(IOException::class.java) { ServerSocket(port, 1, LOOPBACK) }
+
+        controller.disconnect()
+        runCurrent()
+        ServerSocket(port, 1, LOOPBACK).close()
+    }
+
+    @Test
+    fun `a chosen app that is installed again gets into the tunnel`() = test { controller ->
+        options.value = VpnOptions(apps = AppRule.Only(setOf("chat")), uids = setOf(10_100))
+        connected(controller)
+        options.value = options.value.copy(uids = setOf(10_200))
+        wait(1_000)
+        assertEquals(setOf(10_200), host.specs.last().uids)
+        assertEquals(listOf("establish 2", "stop", "close 1", "start 2 on $port"), events.drop(2))
+    }
+
+    @Test
+    fun `an error while changing the tunnel blocks the internet and not the app`() = test { controller ->
+        connected(controller)
+        engine.breaksWith = IOException("no space left")
+        options.value = VpnOptions(allowLan = true)
+        wait(6_000)
+        assertTrue(controller.state.value is Reconnecting)
+        assertTrue(tunnelIsOpen)
+
+        engine.breaksWith = null
+        connector.attempts += succeeds(FakeSession())
+        wait(16_000)
+        assertTrue(controller.state.value is Connected)
     }
 
     @Test
@@ -324,7 +389,7 @@ class ConnectionControllerTest {
         wait(1_000)
         assertEquals(AppScope.Only(2), controller.stateAs<Connected>().scope)
         assertEquals(2, host.specs.size)
-        assertEquals(listOf("establish 2", "stop", "close 1", "start 2 on $PORT"), events.drop(2))
+        assertEquals(listOf("establish 2", "stop", "close 1", "start 2 on $port"), events.drop(2))
         assertFalse(session.stopped)
     }
 
@@ -358,6 +423,18 @@ class ConnectionControllerTest {
         assertEquals(emptyList<RouteHop>(), controller.route())
     }
 
+    @Test
+    fun `the exit is looked up again only when a delayed new identity is there`() = test { controller ->
+        val session = connected(controller)
+        session.identityDelay = 8.seconds
+        controller.newIdentity()
+        wait(8_000)
+        assertEquals(null, controller.stateAs<Connected>().exit)
+        exitIp = "192.0.2.8"
+        wait(1_000)
+        assertEquals("192.0.2.8", controller.stateAs<Connected>().exit?.ip)
+    }
+
     // Networks
 
     @Test
@@ -372,6 +449,45 @@ class ConnectionControllerTest {
         networks.status.value = Online(2)
         runCurrent()
         assertTrue(controller.state.value is Connecting)
+    }
+
+    @Test
+    fun `whoever wants blocking gets it before there is a network`() {
+        val waysToBlock = mapOf<String, suspend TestScope.(ConnectionController) -> Unit>(
+            "setting" to { controller ->
+                options.value = VpnOptions(blockWhileConnecting = true)
+                connect(controller)
+            },
+            "system" to { controller -> connect(controller, ConnectTrigger.SYSTEM) },
+        )
+        for ((way, start) in waysToBlock) for (status in listOf(Offline, Online(1, captivePortal = true))) {
+            events.clear()
+            networks.status.value = status
+            options.value = VpnOptions()
+            test { controller ->
+                start(controller)
+                assertTrue("$way, $status", tunnelIsOpen)
+                wait(1_000)
+                assertEquals("$way, $status", NoInternet(holdsTraffic = true), controller.state.value)
+                assertTrue(connector.requests.isEmpty())
+                controller.disconnect()
+                runCurrent()
+            }
+        }
+    }
+
+    @Test
+    fun `a tunnel that fails while offline is tried again if nobody is watching`() = test { controller ->
+        networks.status.value = Offline
+        engine.works = false
+        connect(controller, ConnectTrigger.SYSTEM)
+        wait(1_000)
+        assertTrue(controller.state.value is NoInternet)
+        engine.works = true
+        networks.status.value = Online(2)
+        runCurrent()
+        assertTrue(controller.state.value is Connecting)
+        assertTrue(engine.isRunning)
     }
 
     @Test
@@ -399,7 +515,7 @@ class ConnectionControllerTest {
         assertTrue(controller.state.value is Reconnecting)
         wait(1_000)
         assertTrue(controller.state.value is Connected)
-        assertEquals(listOf("establish 1", "start 1 on $PORT"), events)
+        assertEquals(listOf("establish 1", "start 1 on $port"), events)
     }
 
     @Test
@@ -421,6 +537,42 @@ class ConnectionControllerTest {
         networks.status.value = Online(2)
         wait(1_000)
         assertEquals(2, connector.requests.size)
+    }
+
+    // While the phone sleeps
+
+    @Test
+    fun `an alarm ends a pause, and the phone stays awake only during an attempt`() = test { controller ->
+        connector.attempts += fails(nothingThere)
+        connect(controller, ConnectTrigger.SYSTEM)
+        assertTrue(standby.isAwake)
+        wait(1_000)
+        assertFalse(standby.isAwake)
+        assertEquals(listOf(15_000L), standby.alarms)
+
+        standby.rings.emit(Unit)
+        runCurrent()
+        assertEquals(2, connector.requests.size)
+        assertTrue(standby.isAwake)
+    }
+
+    @Test
+    fun `turning the screen on ends a pause, but not within fifteen seconds`() = test { controller ->
+        repeat(3) { connector.attempts += fails(nothingThere, afterMillis = 0) }
+        connect(controller, ConnectTrigger.SYSTEM)
+        wait(15_000)
+        assertEquals(2, connector.requests.size)
+
+        standby.screenOn.emit(Unit) // the next try is due in 30 s
+        wait(14_999)
+        assertEquals(2, connector.requests.size)
+        wait(1)
+        assertEquals(3, connector.requests.size)
+
+        wait(20_000) // of 60 s
+        standby.screenOn.emit(Unit)
+        runCurrent()
+        assertEquals(4, connector.requests.size)
     }
 
     // Reconnecting on request
@@ -452,11 +604,30 @@ class ConnectionControllerTest {
     }
 
     @Test
+    fun `what the system started goes on trying after a reconnect`() = test { controller ->
+        connector.attempts += succeeds(FakeSession())
+        connect(controller, ConnectTrigger.SYSTEM)
+        wait(1_000)
+        connector.attempts += fails(nothingThere)
+        controller.reconnect()
+        wait(1_000)
+        assertEquals(2, connector.requests.size)
+        wait(15_000)
+        assertEquals(3, connector.requests.size)
+
+        controller.disconnect()
+        connector.attempts += fails(nothingThere)
+        connect(controller)
+        wait(600_000)
+        assertTrue("a later connect by the user gives up again", controller.state.value is Failed)
+    }
+
+    @Test
     fun `reconnect without a connection does nothing`() = test { controller ->
         controller.reconnect()
         runCurrent()
         assertEquals(Off, controller.state.value)
-        assertFalse(memory.wanted)
+        assertFalse(controller.wanted)
     }
 
     // Ending
@@ -500,7 +671,7 @@ class ConnectionControllerTest {
                 runCurrent()
                 assertEquals(name, Off, controller.state.value)
                 assertFalse(name, tunnelIsOpen)
-                assertFalse(name, memory.wanted)
+                assertFalse(name, controller.wanted)
                 wait(600_000)
                 assertEquals(name, Off, controller.state.value)
             }
@@ -532,7 +703,15 @@ class ConnectionControllerTest {
         connect(controller)
         assertTrue(session.stopped)
         assertTrue(controller.state.value is Connecting)
-        assertTrue(memory.wanted)
+        assertTrue(controller.wanted)
+    }
+
+    @Test
+    fun `after a restart of the phone nothing is left to restore`() = test { controller ->
+        connected(controller)
+        assertTrue(controller.wanted)
+        boot = 2
+        assertFalse(controller.wanted)
     }
 
     @Test
@@ -544,7 +723,7 @@ class ConnectionControllerTest {
         assertFalse(controller.stateAs<Failed>().holdsTraffic)
         assertTrue(session.stopped)
         assertFalse(tunnelIsOpen)
-        assertFalse(memory.wanted)
+        assertFalse(controller.wanted)
         assertEquals(listOf(START_ID), host.released)
     }
 
@@ -568,7 +747,6 @@ class ConnectionControllerTest {
     }
 
     private companion object {
-        const val PORT = 4_321
         const val START_ID = 7
     }
 }

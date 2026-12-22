@@ -53,12 +53,18 @@ internal fun notificationText(state: ConnectionState): NotificationText? = when 
     )
     is ConnectionState.NoInternet -> NotificationText(
         title = R.string.notification_no_internet,
-        detail = text(R.string.notification_waits_for_internet),
+        detail = text(
+            if (state.holdsTraffic) R.string.notification_waits_blocked else R.string.notification_waits_for_internet,
+        ),
         stopAction = if (state.holdsTraffic) StopAction.DISCONNECT else StopAction.CANCEL,
     )
     is ConnectionState.Failed -> failed(state)
     ConnectionState.Disconnecting -> NotificationText(R.string.notification_disconnecting)
 }
+
+/** Once the service has ended, only a failure stays readable. */
+internal fun stateWithoutService(state: ConnectionState): ConnectionState =
+    if (state is ConnectionState.Failed && !state.holdsTraffic) state else ConnectionState.Off
 
 private fun connecting(@StringRes detail: Int) = NotificationText(
     title = R.string.notification_connecting,

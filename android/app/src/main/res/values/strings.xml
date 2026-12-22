@@ -17,13 +17,14 @@
     <string name="notification_connected">Connected</string>
     <!-- 1: country name. The exit is where websites see the user. -->
     <string name="notification_exit">Exit: %1$s</string>
-    <string name="notification_all_apps">All apps go through Tor</string>
+    <string name="notification_all_apps">Your apps go through Tor</string>
     <string name="notification_some_apps">The apps you chose go through Tor</string>
-    <string name="notification_most_apps">All apps go through Tor, except the ones you chose</string>
+    <string name="notification_most_apps">Your apps go through Tor, except the ones you chose</string>
     <string name="notification_reconnecting">Reconnecting</string>
     <string name="notification_blocked">Internet is blocked until Tor is back</string>
     <string name="notification_no_internet">Waiting for internet</string>
     <string name="notification_waits_for_internet">OnionHop connects when it is back</string>
+    <string name="notification_waits_blocked">Apps stay offline until OnionHop is connected</string>
     <string name="notification_failed">Could not connect</string>
     <string name="notification_failed_open">Tap to see what to try next</string>
     <string name="notification_failed_blocked">Internet is blocked. Tap to see what to try next</string>

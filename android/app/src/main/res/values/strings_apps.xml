@@ -7,13 +7,15 @@
     <string name="apps_mode_only">Only chosen</string>
     <string name="apps_mode_except">All except</string>
 
-    <string name="apps_all_text">All apps go through Tor while OnionHop is connected.</string>
+    <string name="apps_all_text">Your apps go through Tor while OnionHop is connected.</string>
     <string name="apps_only_text">Only the apps you choose go through Tor. All other apps use your normal connection and show your real IP address.</string>
-    <string name="apps_only_none">Choose at least one app. Until then, all apps go through Tor.</string>
-    <string name="apps_except_text">The apps you choose use your normal connection and show your real IP address. All other apps go through Tor.</string>
+    <string name="apps_only_none">Choose at least one app. Until then, all your apps go through Tor.</string>
+    <string name="apps_except_text">The apps you choose use your normal connection and show your real IP address. Your other apps go through Tor.</string>
     <!-- "Block connections without VPN" is a switch in Android's own settings. Use Android's words for it. -->
     <string name="apps_only_text_blocked">Only the apps you choose go through Tor. All other apps have no internet, because “Block connections without VPN” is on in Android\'s settings.</string>
-    <string name="apps_except_text_blocked">The apps you choose have no internet, because “Block connections without VPN” is on in Android\'s settings. All other apps go through Tor.</string>
+    <string name="apps_except_text_blocked">The apps you choose have no internet, because “Block connections without VPN” is on in Android\'s settings. Your other apps go through Tor.</string>
+    <!-- Android lets a VPN reach only the apps of the same user profile. Use the phone makers' names. -->
+    <string name="apps_other_profiles">OnionHop cannot protect cloned apps or apps in a work profile, Secure Folder or private space. They show your real IP address, unless OnionHop is also connected there.</string>
     <!-- "All except" is the button apps_mode_except. -->
     <string name="apps_calls">Voice and video calls usually do not work through Tor. You can choose a calling app under “All except”. It then shows your real IP address.</string>
 

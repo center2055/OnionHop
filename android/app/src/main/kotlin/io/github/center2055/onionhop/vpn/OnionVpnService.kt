@@ -1,6 +1,7 @@
 package io.github.center2055.onionhop.vpn
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -9,7 +10,6 @@ import android.net.VpnService
 import android.os.Build
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import io.github.center2055.onionhop.ConnectionState
 import io.github.center2055.onionhop.FailReason
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +41,7 @@ class OnionVpnService : VpnService(), TunnelHost {
         }
         when (intent?.action) {
             ACTION_HOST -> Unit
-            ACTION_DISCONNECT -> connection.disconnect()
+            ACTION_DISCONNECT -> if (!isTappedOnLockedPhone()) connection.disconnect()
             ACTION_NEW_IDENTITY -> connection.newIdentity()
             SERVICE_INTERFACE -> connection.connect(ConnectTrigger.SYSTEM) // always-on VPN
             // Android restarts the service without an action after it ended the process.
@@ -50,6 +50,10 @@ class OnionVpnService : VpnService(), TunnelHost {
         connection.serviceStarted(this, startId)
         return START_STICKY
     }
+
+    /** Since Android 12 the button itself asks to unlock the phone. */
+    private fun isTappedOnLockedPhone(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
+        getSystemService(KeyguardManager::class.java).isDeviceLocked
 
     @SuppressLint("InlinedApi") // ServiceCompat drops the type where Android does not know it
     private fun enterForeground(): Boolean = try {
@@ -81,16 +85,18 @@ class OnionVpnService : VpnService(), TunnelHost {
     override fun release(startId: Int) {
         if (!stopSelfResult(startId)) return
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        // A failure stays readable after the service has ended.
-        val state = connection.state.value
-        if (state is ConnectionState.Failed) notification.update(state)
+        showWhatStays()
     }
+
+    private fun showWhatStays() = notification.update(stateWithoutService(connection.state.value))
 
     override fun onRevoke() = connection.revoked()
 
     override fun onDestroy() {
         connection.serviceGone(this)
         scope.cancel()
+        // The collector may have written an outdated state after release() removed the notification.
+        showWhatStays()
         super.onDestroy()
     }
 

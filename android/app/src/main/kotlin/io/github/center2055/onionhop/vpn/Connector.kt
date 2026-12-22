@@ -5,6 +5,8 @@ import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.core.Bootstrap
 import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.engine.RouteHop
+import io.github.center2055.onionhop.net.SocksPort
+import kotlin.time.Duration
 
 /** Finds a way into Tor: plans the attempts, runs them and checks that websites load. */
 interface Connector {
@@ -18,11 +20,8 @@ interface Connector {
 }
 
 data class ConnectRequest(
-    /**
-     * Tor should listen here: an open tunnel already points at it. If another app has taken the port, use a new one
-     * and say so in [TorSession.socksPort].
-     */
-    val socksPort: Int,
+    /** Tor listens here. Release it right before a Tor starts, and guard it again when that Tor has ended. */
+    val socksPort: SocksPort,
     /** The way that worked until a moment ago: try it once before the full plan. */
     val tryFirst: Transport?,
     /** Two lowercase letters, or null for any country. */
@@ -66,8 +65,8 @@ interface TorSession {
     /** The route that new connections take, from the entry to the exit. Empty while there is none. */
     suspend fun route(): List<RouteHop>
 
-    /** New connections use a new route from now on. */
-    suspend fun newIdentity()
+    /** New connections use a new route once the returned time is over. */
+    suspend fun newIdentity(): Duration
 
     /** Changes the exit country of the running Tor; null means any country. */
     suspend fun setExitCountry(countryCode: String?)
