@@ -18,6 +18,7 @@ internal enum class NextStep(@StringRes val title: Int, @StringRes val hint: Int
     OTHER_BRIDGE(R.string.home_next_bridge, R.string.home_next_bridge_hint),
     ASK_TOR(R.string.home_next_ask_tor, R.string.home_next_ask_tor_hint),
     ADD_BRIDGES(R.string.home_next_add_bridges, R.string.home_next_add_bridges_hint),
+    OTHER_EXIT(R.string.home_next_exit, R.string.home_next_exit_hint),
     SET_CLOCK(R.string.home_next_clock, R.string.home_next_clock_hint),
     VPN_SETTINGS(R.string.home_next_vpn, R.string.home_next_vpn_hint),
     GET_APP_FILE(R.string.home_next_app_file, R.string.home_next_app_file_hint),
@@ -44,6 +45,7 @@ internal fun failureSentence(failure: Failed): HomeText = when (failure.reason) 
     FailReason.OTHER_VPN_TOOK_OVER -> Words(R.string.home_failed_taken_over)
     FailReason.WRONG_APP_FILE -> Words(R.string.home_failed_app_file, Part.Processor)
     FailReason.NO_BRIDGES -> Words(R.string.home_failed_no_bridges)
+    FailReason.NO_EXIT -> Words(R.string.home_failed_no_exit)
     FailReason.INTERNAL -> Words(R.string.home_failed_internal)
 }
 
@@ -71,6 +73,7 @@ internal fun nextSteps(failure: Failed, settings: Settings): List<NextStep> {
             NextStep.OPEN_LOG,
         )
         FailReason.NO_BRIDGES -> listOf(NextStep.ADD_BRIDGES, otherWay, NextStep.OPEN_LOG)
+        FailReason.NO_EXIT -> listOf(NextStep.OTHER_EXIT, NextStep.OPEN_LOG)
         FailReason.TOR_STOPPED -> listOf(otherWay, NextStep.OPEN_LOG)
         FailReason.WRONG_CLOCK -> listOf(NextStep.SET_CLOCK, NextStep.OPEN_LOG)
         FailReason.OTHER_VPN_ALWAYS_ON -> listOf(NextStep.VPN_SETTINGS)

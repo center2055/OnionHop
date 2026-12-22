@@ -45,15 +45,17 @@ class SmartConnectRunnerTest {
     private var withoutBridges = emptySet<Transport>()
 
     private suspend fun TestScope.connect(ladder: Ladder = iran, networkKey: String? = NETWORK): SmartConnectResult =
-        SmartConnectRunner(
-            attempts = tor,
-            probe = { probe.countReachable(it) },
-            selectBridges = { if (it in withoutBridges) emptyList() else listOf(bridge(it)) },
-            memory = store,
-            isOnline = { online },
-            nowMillis = { NOW },
-            timeSource = testTimeSource,
-        ).connect(ladder, networkKey, events::add)
+        runner().connect(ladder, networkKey, events::add)
+
+    private fun TestScope.runner() = SmartConnectRunner(
+        attempts = tor,
+        probe = { probe.countReachable(it) },
+        selectBridges = { if (it in withoutBridges) emptyList() else listOf(bridge(it)) },
+        memory = store,
+        isOnline = { online },
+        nowMillis = { NOW },
+        timeSource = testTimeSource,
+    )
 
     private val failures get() = events.filterIsInstance<SmartConnectEvent.AttemptFailed>()
 
@@ -101,25 +103,98 @@ class SmartConnectRunnerTest {
         assertEquals(listOf(0L, 45_000L + 3_000 + 1_000), tor.startTimes)
     }
 
+    /** Without internet behind the Wi-Fi it looks the same, and the next connect would start with a worse way. */
     @Test
-    fun `nothing gets through in Iran`() = runTest {
+    fun `nothing gets through in Iran, and the way that worked before is not forgotten`() = runTest {
         probe = ReachabilityProbe { awaitCancellation() }
         Transport.entries.forEach { tor.on(it) { awaitCancellation() } }
         tor.on(OBFS4) { emit(Bootstrap(10, "conn_done")); awaitCancellation() }
         store.memory = store.memory.withSuccess(NETWORK, OBFS4, NOW)
-        assertEquals(SmartConnectResult.Failed(Reason.NOTHING_GOT_THROUGH, OBFS4, 10, attempts = 4), connect())
+        assertEquals(SmartConnectResult.Failed(Reason.NOTHING_GOT_THROUGH, OBFS4, 10, ways = 4), connect())
         assertEquals(listOf(OBFS4, WEBTUNNEL, SNOWFLAKE, MEEK), tor.started)
         assertEquals("250 s and three pauses", 253_000, currentTime)
         assertEquals(4, tor.stops)
+        assertEquals(emptySet<Transport>(), store.memory.failed(NETWORK, NOW))
+        assertEquals(OBFS4, store.memory.winner(NETWORK, NOW))
+    }
+
+    @Test
+    fun `a failure counts as soon as another way gets through`() = runTest {
+        store.memory = store.memory.withSuccess(NETWORK, WEBTUNNEL, NOW)
+        tor.on(WEBTUNNEL) { awaitCancellation() }
+        tor.on(SNOWFLAKE) { emit(Bootstrap(15, "handshake_done")); awaitCancellation() }
+        listOf(OBFS4, MEEK).forEach { tor.on(it) { awaitCancellation() } }
+        connect()
         assertEquals(setOf(WEBTUNNEL, SNOWFLAKE, OBFS4, MEEK), store.memory.failed(NETWORK, NOW))
         assertNull(store.memory.winner(NETWORK, NOW))
+    }
+
+    @Test
+    fun `a way that has just failed does not lead the next ladder, even if it worked before`() = runTest {
+        store.memory = store.memory.withSuccess(NETWORK, OBFS4, NOW)
+        tor.on(OBFS4) { awaitCancellation() }
+        val runner = runner()
+        runner.connect(Ladder.of(listOf(OBFS4)), NETWORK, events::add)
+        assertEquals(OBFS4, store.memory.winner(NETWORK, NOW))
+        assertEquals(SmartConnectResult.Connected(DIRECT), runner.connect(Ladder.forCountry(null), NETWORK, events::add))
+        assertEquals(listOf(OBFS4, DIRECT), tor.started)
+        assertEquals(setOf(OBFS4), store.memory.failed(NETWORK, NOW))
+    }
+
+    @Test
+    fun `no route at the start means no internet and blames nothing`() = runTest {
+        store.memory = store.memory.withSuccess(NETWORK, DIRECT, NOW)
+        val before = store.memory
+        tor.on(DIRECT) { repeat(9) { emit(noRoute(0)); delay(5_000) } }
+        assertEquals(SmartConnectResult.NoInternet, connect(Ladder.forCountry(null)))
+        assertEquals(listOf(DIRECT), tor.started)
+        assertEquals(10_000, currentTime)
+        assertEquals(1, tor.stops)
+        assertEquals(before, store.memory)
+    }
+
+    @Test
+    fun `a route that comes a moment later is enough`() = runTest {
+        tor.on(DIRECT) { emit(noRoute(0)); delay(5_000); emit(Bootstrap(5, "conn")); delay(20_000); emit(Bootstrap(100, "done")) }
+        assertEquals(SmartConnectResult.Connected(DIRECT), connect(Ladder.forCountry(null)))
+    }
+
+    @Test
+    fun `no route to a single relay is only a failure`() = runTest {
+        tor.on(DIRECT) { emit(noRoute(5)); awaitCancellation() }
+        assertEquals(SmartConnectResult.Connected(OBFS4), connect(Ladder.forCountry(null)))
+        assertEquals(90.seconds, failures.single().after)
+    }
+
+    @Test
+    fun `an exit country without exits ends the ladder and blames no way`() = runTest {
+        tor.lacksExit = true
+        tor.on(WEBTUNNEL) { emit(Bootstrap(14, "handshake")); awaitCancellation() }
+        tor.on(SNOWFLAKE) { emit(Bootstrap(50, "loading_descriptors")); awaitCancellation() }
+        assertEquals(SmartConnectResult.Failed(Reason.NO_EXIT, SNOWFLAKE, 50, ways = 2), connect())
+        assertEquals("a way that got nowhere still counts", setOf(WEBTUNNEL), store.memory.failed(NETWORK, NOW))
+    }
+
+    @Test
+    fun `an exit country is asked about when websites do not load, too`() = runTest {
+        tor.lacksExit = true
+        tor.traffic = { TrafficResult(0, 6) }
+        assertEquals(SmartConnectResult.Failed(Reason.NO_EXIT, WEBTUNNEL, 100, ways = 1), connect())
+    }
+
+    @Test
+    fun `several attempts of one type count as one way`() = runTest {
+        tor.on(OBFS4) { emit(Bootstrap(5, "conn")); awaitCancellation() }
+        val result = connect(Ladder.of(listOf(OBFS4, OBFS4, OBFS4)))
+        assertEquals(SmartConnectResult.Failed(Reason.NOTHING_GOT_THROUGH, OBFS4, 5, ways = 1), result)
+        assertEquals(3, tor.attempts.size)
     }
 
     @Test
     fun `Tor without traffic is a failure, also on the last step`() = runTest {
         tor.traffic = { TrafficResult(1, 6) }
         val result = connect(Ladder.of(listOf(OBFS4, SNOWFLAKE)))
-        assertEquals(SmartConnectResult.Failed(Reason.NOTHING_GOT_THROUGH, OBFS4, 100, attempts = 2), result)
+        assertEquals(SmartConnectResult.Failed(Reason.NOTHING_GOT_THROUGH, OBFS4, 100, ways = 2), result)
         assertTrue(failures.all { it.cause == AttemptFailureCause.NO_TRAFFIC })
         assertEquals(2, tor.stops)
         assertEquals(setOf(OBFS4, SNOWFLAKE), store.memory.failed(NETWORK, NOW))
@@ -208,7 +283,7 @@ class SmartConnectRunnerTest {
         tor.flows[SNOWFLAKE] = emptyFlow()
         tor.on(OBFS4) { withTimeout(10) { awaitCancellation() } }
         tor.on(MEEK) { emit(Bootstrap(2, "conn_done_pt")) }
-        assertEquals(SmartConnectResult.Failed(Reason.TOR_STOPPED, MEEK, 2, attempts = 4), connect())
+        assertEquals(SmartConnectResult.Failed(Reason.TOR_STOPPED, MEEK, 2, ways = 4), connect())
         assertEquals(3_010, currentTime)
     }
 
@@ -219,7 +294,7 @@ class SmartConnectRunnerTest {
             emit(Bootstrap(14, "handshake"))
             awaitCancellation()
         }
-        assertEquals(SmartConnectResult.Failed(Reason.WRONG_CLOCK, WEBTUNNEL, 14, attempts = 1), connect())
+        assertEquals(SmartConnectResult.Failed(Reason.WRONG_CLOCK, WEBTUNNEL, 14, ways = 1), connect())
         assertEquals(NetworkMemory(), store.memory)
     }
 
@@ -315,6 +390,7 @@ class SmartConnectRunnerTest {
         val started get() = attempts.map { it.transport }
         val startTimes = mutableListOf<Long>()
         var traffic: suspend () -> TrafficResult = { TrafficResult(2, 3) }
+        var lacksExit = false
         var stopMillis = 0L
         var stops = 0
         private var running = false
@@ -332,6 +408,8 @@ class SmartConnectRunnerTest {
         }
 
         override suspend fun measureTraffic(): TrafficResult = traffic()
+
+        override suspend fun lacksExit(): Boolean = lacksExit
 
         override suspend fun stop() {
             delay(stopMillis)
@@ -351,6 +429,8 @@ class SmartConnectRunnerTest {
     private companion object {
         const val NETWORK = "IR/m:43211"
         const val NOW = 1_798_000_000_000
+
+        fun noRoute(percent: Int) = Bootstrap(percent, "conn", warning = "No route to host", reason = "NOROUTE")
 
         fun bridge(transport: Transport) =
             BridgeLine("${transport.id} 192.0.2.3:80", transport, "192.0.2.3", 80, null, emptyMap())

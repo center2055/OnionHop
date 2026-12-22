@@ -96,14 +96,16 @@ internal class ConnectionRun(
             val network = usableNetwork.await { state.value = NoInternet(tunnel.isOpen) }
             val failure = connectOn(network) ?: continue
             if (isFinal(failure.reason)) return failure
-            state.value = lastTransport?.let { Reconnecting(it, null) } ?: failure
+            // Only the user can choose another exit country, so this one has to be shown.
+            val needsUser = failure.reason == FailReason.NO_EXIT
+            state.value = lastTransport?.takeUnless { needsUser }?.let { Reconnecting(it, null) } ?: failure
             pauseOn(network)
         }
     }
 
     private fun isFinal(reason: FailReason) = !keepsTrying || reason == FailReason.PERMISSION_DECLINED
 
-    /** Null if the connection worked for a while or the network changed: then there is no reason to wait. */
+    /** Null if the next try can follow at once: any pause is over by then. */
     private suspend fun connectOn(network: NetworkStatus.Online): Failed? {
         if (holdsTraffic) openTunnel()?.let { return failure(it) }
         state.value = lastTransport?.let { Reconnecting(it, null) } ?: Preparing(tunnel.isOpen)
@@ -116,6 +118,11 @@ internal class ConnectionRun(
                 return null
             }
             is ConnectOutcome.Failed -> return outcome.toState()
+            ConnectOutcome.NoInternet -> {
+                state.value = NoInternet(tunnel.isOpen)
+                pauseOn(network, longest = NO_INTERNET_PAUSE_MILLIS)
+                return null
+            }
             is ConnectOutcome.Ready -> Unit
         }
         openTunnel()?.let { reason ->
@@ -238,8 +245,8 @@ internal class ConnectionRun(
     private suspend fun followSocksPort(): Nothing =
         parts.socksPort.number.collect { if (tunnel.isOpen) openTunnel() }
 
-    private suspend fun pauseOn(network: NetworkStatus.Online) {
-        val pause = RETRY_PAUSES_MILLIS[failures.coerceAtMost(RETRY_PAUSES_MILLIS.lastIndex)]
+    private suspend fun pauseOn(network: NetworkStatus.Online, longest: Long = RETRY_PAUSES_MILLIS.last()) {
+        val pause = RETRY_PAUSES_MILLIS[failures.coerceAtMost(RETRY_PAUSES_MILLIS.lastIndex)].coerceAtMost(longest)
         failures++
         parts.log("Next try in ${pause / 1_000} s")
         retryRequests.tryReceive()
@@ -281,6 +288,9 @@ internal class ConnectionRun(
 
     private companion object {
         val RETRY_PAUSES_MILLIS = longArrayOf(15_000, 30_000, 60_000, 120_000, 300_000)
+
+        /** Without internet a try is short, and Android does not tell when a line behind the Wi-Fi is back. */
+        const val NO_INTERNET_PAUSE_MILLIS = 60_000L
         const val SERVICE_LIMIT_MILLIS = 10_000L
         const val STABLE_AFTER_MILLIS = 60_000L
         const val TUNNEL_CHECK_MILLIS = 5_000L

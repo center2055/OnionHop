@@ -70,6 +70,7 @@ private fun AlwaysOnGuide(onOpenSettings: () -> Unit, onBack: () -> Unit, snackb
             Intro(stringResource(R.string.always_on_note_offline))
             Intro(stringResource(R.string.always_on_note_apps))
             Intro(stringResource(R.string.always_on_note_android))
+            Intro(stringResource(R.string.apps_other_profiles))
         }
     }
 

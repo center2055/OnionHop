@@ -491,6 +491,46 @@ class ConnectionControllerTest {
     }
 
     @Test
+    fun `a network without internet is tried again every minute at the latest`() = test { controller ->
+        val session = connected(controller)
+        repeat(5) { connector.attempts += { _, _ -> ConnectOutcome.NoInternet } }
+        session.die()
+        runCurrent()
+        for ((index, pause) in listOf(15_000L, 30_000L, 60_000L, 60_000L).withIndex()) {
+            assertEquals(NoInternet(holdsTraffic = true), controller.state.value)
+            assertTrue(tunnelIsOpen)
+            assertFalse(standby.isAwake)
+            assertEquals("the phone may sleep meanwhile", pause, standby.alarms.last())
+            wait(pause)
+            assertEquals(index + 3, connector.requests.size)
+        }
+        connect(controller)
+        assertEquals("trying again does not wait", 7, connector.requests.size)
+    }
+
+    @Test
+    fun `without internet a first connect waits, too`() = test { controller ->
+        connector.attempts += { _, _ -> ConnectOutcome.NoInternet }
+        connector.attempts += succeeds(FakeSession())
+        connect(controller)
+        assertEquals(NoInternet(holdsTraffic = false), controller.state.value)
+        wait(16_000)
+        assertTrue(controller.state.value is Connected)
+    }
+
+    @Test
+    fun `an exit country without exits is named while reconnecting, too`() = test { controller ->
+        val session = connected(controller)
+        connector.attempts += fails(ConnectOutcome.Failed(FailReason.NO_EXIT, 50, Transport.OBFS4, attempts = 1))
+        session.die()
+        wait(1_000)
+        assertEquals(FailReason.NO_EXIT, controller.stateAs<Failed>().reason)
+        assertTrue(controller.stateAs<Failed>().holdsTraffic)
+        connect(controller)
+        assertEquals("trying again does not wait", 3, connector.requests.size)
+    }
+
+    @Test
     fun `a change of network during an attempt starts over`() = test { controller ->
         connect(controller)
         networks.status.value = Online(2)

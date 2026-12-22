@@ -44,6 +44,28 @@ class BridgeProbeTest {
     }
 
     @Test
+    fun `goes through all own bridges before it starts over`() {
+        val own = (1..14).map(::obfs4) + webtunnel(1)
+        val probe = probe(BridgeSources(own, snapshot = listOf(obfs4(50))), FakeServers())
+        val attempts = List(3) { probe.linesFor(OBFS4) }
+        assertEquals(listOf(6, 6, 2), attempts.map { it.size })
+        assertEquals((1..14).map(::obfs4).toSet(), attempts.flatten().toSet())
+        assertEquals(6, probe.linesFor(OBFS4).size)
+        assertEquals(listOf(webtunnel(1)), probe.linesFor(WEBTUNNEL))
+    }
+
+    @Test
+    fun `tests lines first only if there are more than one attempt can use`() = runBlocking {
+        val servers = FakeServers(alive = setOf(obfs4(7)))
+        probe(BridgeSources(own = (1..6).map(::obfs4)), servers).checkLines(OBFS4)
+        assertEquals(0, servers.asked.size)
+        val many = probe(BridgeSources(own = (1..7).map(::obfs4)), servers)
+        many.checkLines(OBFS4)
+        assertEquals(7, servers.asked.size)
+        assertEquals(obfs4(7), many.linesFor(OBFS4).first())
+    }
+
+    @Test
     fun `knows which lines are new`() = runBlocking {
         val probe = probe(
             BridgeSources(country = listOf(snowflake("dead.example", "a.example"), obfs4(1))),

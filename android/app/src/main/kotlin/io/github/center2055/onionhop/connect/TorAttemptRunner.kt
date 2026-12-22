@@ -71,6 +71,8 @@ internal class TorAttemptRunner(
 
     override suspend fun measureTraffic(): TrafficResult = traffic.measure(socksPort)
 
+    override suspend fun lacksExit(): Boolean = exitCountry != null && !engine.hasExitIn(exitCountry)
+
     override suspend fun stop() {
         session?.stop()
         session = null
