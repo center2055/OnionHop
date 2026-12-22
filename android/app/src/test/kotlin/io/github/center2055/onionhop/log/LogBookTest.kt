@@ -25,6 +25,13 @@ class LogBookTest {
     }
 
     @Test
+    fun `can be cleared`() {
+        book.add("Line")
+        book.clear()
+        assertEquals(emptyList<LogLine>(), book.lines.value)
+    }
+
+    @Test
     fun `loses no line when several threads write`() {
         val book = LogBook(capacity = 4_000)
         val threads = List(4) { Thread { repeat(1_000) { book.add("Line") } } }

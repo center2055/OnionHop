@@ -11,6 +11,7 @@ import io.github.center2055.onionhop.connect.FileNetworkMemory
 import io.github.center2055.onionhop.connect.MoatClient
 import io.github.center2055.onionhop.connect.SmartConnector
 import io.github.center2055.onionhop.core.map.Moat
+import io.github.center2055.onionhop.core.smart.NetworkMemory
 import io.github.center2055.onionhop.engine.ExecTorEngine
 import io.github.center2055.onionhop.engine.LyrebirdTransport
 import io.github.center2055.onionhop.log.LogBook
@@ -98,6 +99,11 @@ class OnionHopApp : Application(), ConnectionOwner {
                 log("The settings could not be saved: ${e.javaClass.simpleName}")
             }
         }
+    }
+
+    /** Smart Connect starts again as on the first day. */
+    fun forgetNetworks() {
+        scope.launch { networkMemory.update { NetworkMemory() } }
     }
 
     private fun log(text: String) {

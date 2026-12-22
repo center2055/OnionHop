@@ -1,6 +1,78 @@
 <resources>
-    <!-- Bridge, your bridges and exit. Names start with bridge_, own_bridges_ or exit_. -->
+    <!-- Bridge, your bridges, your country and exit. Names start with bridge_, own_bridges_, country_ or exit_. -->
     <string name="bridge_title">Bridge</string>
+    <string name="bridge_intro">How OnionHop reaches Tor. Change this if you cannot connect.</string>
+    <string name="bridge_automatic">Automatic</string>
+    <!-- Smart Connect is the name of a feature. -->
+    <string name="bridge_automatic_hint">Smart Connect tries what works in your country. Recommended.</string>
+    <string name="bridge_direct_hint">Fast. Your provider can see that you use Tor.</string>
+    <string name="bridge_snowflake_hint">Looks like a video call.</string>
+    <string name="bridge_webtunnel_hint">Looks like normal web browsing.</string>
+    <string name="bridge_obfs4_hint">Looks like random data.</string>
+    <string name="bridge_meek_hint">Slow. Try it when nothing else works.</string>
+    <string name="bridge_own">Your bridges</string>
+    <string name="bridge_own_none">None yet. Tap to add some.</string>
+    <plurals name="bridge_own_count">
+        <item quantity="one">%d bridge added</item>
+        <item quantity="other">%d bridges added</item>
+    </plurals>
+    <string name="bridge_more">More</string>
+    <string name="bridge_edit_own">Add or change your bridges</string>
+    <string name="bridge_reconnect">Reconnect to use this</string>
+    <string name="bridge_reconnect_action">Reconnect</string>
+
+    <string name="country_title">Your country</string>
+    <string name="country_intro">Smart Connect picks the bridges for this country the next time you connect. Your choice stays on this phone.</string>
+    <string name="country_automatic">Find it automatically</string>
+    <string name="country_automatic_hint">From your mobile network and time zone, without asking anybody.</string>
+    <string name="country_search">Search countries</string>
+    <!-- 1: what the user typed -->
+    <string name="country_no_match">No country matches "%1$s".</string>
+
     <string name="own_bridges_title">Your bridges</string>
+    <string name="own_bridges_intro">Paste bridge lines from somebody you trust, one per line. You can also get some at bridges.torproject.org or from the Telegram bot GetBridgesBot.</string>
+    <string name="own_bridges_field">Bridge lines</string>
+    <string name="own_bridges_paste">Paste</string>
+    <string name="own_bridges_add">Add</string>
+    <string name="own_bridges_nothing_to_paste">There is no text to paste.</string>
+    <string name="own_bridges_known">You already have these bridges.</string>
+    <plurals name="own_bridges_added">
+        <item quantity="one">%d bridge added.</item>
+        <item quantity="other">%d bridges added.</item>
+    </plurals>
+    <plurals name="own_bridges_rejected">
+        <item quantity="one">%d line cannot be used. Correct it above, or copy the whole line again.</item>
+        <item quantity="other">%d lines cannot be used. Correct them above, or copy the whole lines again.</item>
+    </plurals>
+    <string name="own_bridges_use">Use your bridges</string>
+    <string name="own_bridges_use_hint">OnionHop then connects through these bridges only.</string>
+    <plurals name="own_bridges_count">
+        <item quantity="one">%d bridge</item>
+        <item quantity="other">%d bridges</item>
+    </plurals>
+    <string name="own_bridges_none">No bridges yet.</string>
+    <string name="own_bridges_edit">Change bridge</string>
+    <string name="own_bridges_save">Save</string>
+    <string name="own_bridges_delete">Delete</string>
+    <string name="own_bridges_deleted">Bridge deleted</string>
+    <string name="own_bridges_undo">Undo</string>
+
+    <!-- Why a line cannot be used -->
+    <string name="own_bridges_problem_not_a_bridge">This is not a bridge line.</string>
+    <string name="own_bridges_problem_unknown">OnionHop does not know this kind of bridge.</string>
+    <string name="own_bridges_problem_plain">This bridge does not hide that you use Tor.</string>
+    <string name="own_bridges_problem_address">The address is missing or wrong.</string>
+    <string name="own_bridges_problem_fingerprint">The ID with 40 letters and digits is missing or not complete.</string>
+    <string name="own_bridges_problem_character">There is a character that does not belong in a bridge line.</string>
+    <string name="own_bridges_problem_argument">A part of the line is damaged or there twice.</string>
+    <string name="own_bridges_problem_cert">The key after "cert" or the number after "iat-mode" is missing or damaged.</string>
+    <string name="own_bridges_problem_url">The web address is missing or wrong.</string>
+    <string name="own_bridges_problem_rendezvous">The part that says how to reach Snowflake is missing or wrong.</string>
+    <string name="own_bridges_problem_too_long">The line is too long for Tor.</string>
+
     <string name="exit_title">Exit</string>
+    <string name="exit_intro">The country that websites see. This does not help if Tor is blocked. Change the bridge for that.</string>
+    <string name="exit_any">Any country</string>
+    <string name="exit_any_hint">Tor chooses, and the country can change. Recommended.</string>
+    <string name="exit_few">Few exits. It may be slow or not work.</string>
 </resources>

@@ -1,10 +1,72 @@
 package io.github.center2055.onionhop.ui.about
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import io.github.center2055.onionhop.BuildConfig
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.ui.Destination
+import io.github.center2055.onionhop.ui.components.Intro
+import io.github.center2055.onionhop.ui.components.LinkRow
+import io.github.center2055.onionhop.ui.components.RowGap
+import io.github.center2055.onionhop.ui.components.RowPosition
 import io.github.center2055.onionhop.ui.components.ScreenFrame
+import io.github.center2055.onionhop.ui.theme.OnionHopTheme
+import io.github.center2055.onionhop.ui.tryToBrowse
+import kotlinx.coroutines.launch
+
+private const val WEBSITE = "https://www.onionhop.de"
+private const val SOURCE_CODE = "https://github.com/center2055/OnionHop"
+private const val ISSUES = "$SOURCE_CODE/issues"
 
 @Composable
-fun AboutScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit) = ScreenFrame(stringResource(R.string.about_title), onBack = onBack) {}
+fun AboutScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val noBrowser = stringResource(R.string.about_no_browser)
+    About(
+        onBrowse = { if (!context.tryToBrowse(it)) scope.launch { snackbar.showSnackbar(noBrowser) } },
+        onLicences = { onOpen(Destination.LICENCES) },
+        onBack = onBack,
+        snackbar = snackbar,
+    )
+}
+
+@Composable
+private fun About(onBrowse: (String) -> Unit, onLicences: () -> Unit, onBack: () -> Unit, snackbar: SnackbarHostState) =
+    ScreenFrame(stringResource(R.string.about_title), onBack = onBack, snackbar = snackbar) { padding ->
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(padding),
+            verticalArrangement = Arrangement.spacedBy(RowGap),
+        ) {
+            Intro(stringResource(R.string.about_text))
+            Intro(stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
+            LinkRow(stringResource(R.string.about_website), { onBrowse(WEBSITE) }, RowPosition(0, 4), hint = WEBSITE)
+            LinkRow(stringResource(R.string.about_source), { onBrowse(SOURCE_CODE) }, RowPosition(1, 4), hint = SOURCE_CODE)
+            LinkRow(
+                title = stringResource(R.string.about_issues),
+                onClick = { onBrowse(ISSUES) },
+                position = RowPosition(2, 4),
+                hint = stringResource(R.string.about_issues_hint),
+            )
+            LinkRow(stringResource(R.string.licences_title), onLicences, RowPosition(3, 4))
+            Intro(stringResource(R.string.about_links_note))
+            Intro(stringResource(R.string.about_tor))
+        }
+    }
+
+@Preview
+@Preview(heightDp = 1400, fontScale = 2f, locale = "fa")
+@Composable
+private fun AboutPreview() = OnionHopTheme { About({}, {}, {}, remember { SnackbarHostState() }) }
