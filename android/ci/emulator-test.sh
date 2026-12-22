@@ -10,7 +10,7 @@ adb wait-for-device
 adb install -r -g "$(apk app/build/outputs/apk/debug x86_64)"
 adb install -r -g "$(apk app/build/outputs/apk/androidTest/debug androidTest)"
 adb shell appops set "$pkg" ACTIVATE_VPN allow
-adb logcat -c
+adb logcat -c || true # Android 8 sometimes refuses
 adb shell am instrument -w "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/instrument.txt" || true
 adb shell am start -W -n "$pkg/io.github.center2055.onionhop.selftest.SelfTestActivity" >/dev/null
 sleep 5
