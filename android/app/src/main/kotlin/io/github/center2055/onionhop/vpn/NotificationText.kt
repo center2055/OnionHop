@@ -1,0 +1,85 @@
+package io.github.center2055.onionhop.vpn
+
+import androidx.annotation.StringRes
+import io.github.center2055.onionhop.AppScope
+import io.github.center2055.onionhop.ConnectionState
+import io.github.center2055.onionhop.FailReason
+import io.github.center2055.onionhop.R
+import io.github.center2055.onionhop.core.Transport
+
+/** What the notification says, without Android, so that every state can be tested in one table. */
+internal data class NotificationText(
+    @StringRes val title: Int,
+    val detail: Detail? = null,
+    val percent: Int? = null,
+    val stopAction: StopAction? = null,
+    val offersNewIdentity: Boolean = false,
+) {
+    sealed interface Detail {
+        data class Text(@StringRes val id: Int) : Detail
+        data class Attempt(val transport: Transport, val number: Int, val count: Int) : Detail
+        data class Exit(val countryCode: String) : Detail
+    }
+
+    enum class StopAction(@StringRes val label: Int) {
+        CANCEL(R.string.notification_action_cancel),
+        DISCONNECT(R.string.notification_action_disconnect),
+    }
+}
+
+/** Null if there is nothing to show. */
+internal fun notificationText(state: ConnectionState): NotificationText? = when (state) {
+    ConnectionState.Off, ConnectionState.NeedsPermission -> null
+    is ConnectionState.Preparing -> connecting(R.string.notification_preparing)
+    is ConnectionState.Connecting -> NotificationText(
+        title = R.string.notification_connecting,
+        detail = NotificationText.Detail.Attempt(state.transport, state.attempt, state.attempts),
+        percent = state.bootstrap.percent,
+        stopAction = NotificationText.StopAction.CANCEL,
+    )
+    is ConnectionState.Checking -> connecting(R.string.notification_checking)
+    is ConnectionState.Connected -> NotificationText(
+        title = R.string.notification_connected,
+        detail = state.exit?.countryCode?.let(NotificationText.Detail::Exit) ?: text(scopeText(state.scope)),
+        stopAction = NotificationText.StopAction.DISCONNECT,
+        offersNewIdentity = true,
+    )
+    is ConnectionState.Reconnecting -> NotificationText(
+        title = R.string.notification_reconnecting,
+        detail = text(R.string.notification_blocked),
+        percent = state.bootstrap?.percent,
+        stopAction = NotificationText.StopAction.DISCONNECT,
+    )
+    is ConnectionState.NoInternet -> NotificationText(
+        title = R.string.notification_no_internet,
+        detail = text(R.string.notification_waits_for_internet),
+        stopAction = NotificationText.StopAction.CANCEL,
+    )
+    is ConnectionState.Failed -> failed(state)
+    ConnectionState.Disconnecting -> NotificationText(R.string.notification_disconnecting)
+}
+
+private fun connecting(@StringRes detail: Int) = NotificationText(
+    title = R.string.notification_connecting,
+    detail = text(detail),
+    stopAction = NotificationText.StopAction.CANCEL,
+)
+
+private fun failed(state: ConnectionState.Failed) = when {
+    state.reason == FailReason.OTHER_VPN_TOOK_OVER ->
+        NotificationText(R.string.notification_disconnected, text(R.string.notification_other_vpn))
+    state.holdsTraffic -> NotificationText(
+        title = R.string.notification_failed,
+        detail = text(R.string.notification_failed_blocked),
+        stopAction = NotificationText.StopAction.DISCONNECT,
+    )
+    else -> NotificationText(R.string.notification_failed, text(R.string.notification_failed_open))
+}
+
+@StringRes
+private fun scopeText(scope: AppScope): Int = when (scope) {
+    AppScope.All -> R.string.notification_all_apps
+    is AppScope.Only, is AppScope.Except -> R.string.notification_some_apps
+}
+
+private fun text(@StringRes id: Int) = NotificationText.Detail.Text(id)

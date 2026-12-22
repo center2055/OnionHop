@@ -1,0 +1,62 @@
+package io.github.center2055.onionhop.vpn
+
+import io.github.center2055.onionhop.AppScope
+import io.github.center2055.onionhop.ConnectionState
+import io.github.center2055.onionhop.ExitInfo
+import io.github.center2055.onionhop.FailReason
+import io.github.center2055.onionhop.R
+import io.github.center2055.onionhop.core.Bootstrap
+import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.vpn.NotificationText.Detail
+import io.github.center2055.onionhop.vpn.NotificationText.StopAction
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class NotificationTextTest {
+    @Test
+    fun `nothing is shown while nothing runs`() {
+        assertNull(notificationText(ConnectionState.Off))
+        assertNull(notificationText(ConnectionState.NeedsPermission))
+    }
+
+    @Test
+    fun `connecting shows the way and can be cancelled`() {
+        val state = ConnectionState.Connecting(Transport.SNOWFLAKE, 2, 4, Bootstrap(46, "conn"), null, false)
+        assertEquals(
+            NotificationText(
+                R.string.notification_connecting, Detail.Attempt(Transport.SNOWFLAKE, 2, 4), 46, StopAction.CANCEL,
+            ),
+            notificationText(state),
+        )
+    }
+
+    @Test
+    fun `connected shows the exit country, or what is protected until it is known`() {
+        fun connected(exit: ExitInfo?, scope: AppScope = AppScope.All) =
+            notificationText(ConnectionState.Connected(0, Transport.DIRECT, exit, scope))
+
+        val expected = NotificationText(
+            R.string.notification_connected, Detail.Exit("se"), null, StopAction.DISCONNECT, offersNewIdentity = true,
+        )
+        assertEquals(expected, connected(ExitInfo("192.0.2.1", "se")))
+        assertEquals(expected.copy(detail = Detail.Text(R.string.notification_all_apps)), connected(null))
+        assertEquals(
+            expected.copy(detail = Detail.Text(R.string.notification_some_apps)),
+            connected(ExitInfo("192.0.2.1", null), AppScope.Only(2)),
+        )
+    }
+
+    @Test
+    fun `a failure offers Disconnect only while it blocks the internet`() {
+        fun failed(reason: FailReason, holds: Boolean) =
+            notificationText(ConnectionState.Failed(reason, 0, null, 0, holds))
+
+        assertEquals(null, failed(FailReason.NOTHING_GOT_THROUGH, false)?.stopAction)
+        assertEquals(StopAction.DISCONNECT, failed(FailReason.NOTHING_GOT_THROUGH, true)?.stopAction)
+        assertEquals(
+            NotificationText(R.string.notification_disconnected, Detail.Text(R.string.notification_other_vpn)),
+            failed(FailReason.OTHER_VPN_TOOK_OVER, false),
+        )
+    }
+}
