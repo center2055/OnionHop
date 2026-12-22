@@ -15,7 +15,7 @@ data class Settings(
     val transport: Transport? = null,
     /** Goes before [transport], which stays as it is for later. */
     val useOwnBridges: Boolean = false,
-    /** As the user typed them, one per line. Use [ownBridgeLines] to get the valid ones. */
+    /** One per line. Use [ownBridgeLines] to read them. */
     val ownBridges: String = "",
     /** Two lowercase letters, or null for any country. */
     val exitCountry: String? = null,

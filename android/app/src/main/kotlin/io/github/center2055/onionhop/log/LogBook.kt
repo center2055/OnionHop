@@ -22,4 +22,8 @@ class LogBook(private val capacity: Int = 6_000, private val now: () -> Instant 
         _lines.update { it.takeLast(capacity - 1) + line }
         return line
     }
+
+    fun clear() {
+        _lines.value = emptyList()
+    }
 }

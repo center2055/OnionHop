@@ -10,9 +10,11 @@ import io.github.center2055.onionhop.ui.about.LicencesScreen
 import io.github.center2055.onionhop.ui.apps.AppsScreen
 import io.github.center2055.onionhop.ui.bridge.BridgeScreen
 import io.github.center2055.onionhop.ui.bridge.OwnBridgesScreen
+import io.github.center2055.onionhop.ui.country.CountryScreen
 import io.github.center2055.onionhop.ui.exit.ExitScreen
 import io.github.center2055.onionhop.ui.home.HomeScreen
 import io.github.center2055.onionhop.ui.logs.LogsScreen
+import io.github.center2055.onionhop.ui.settings.AlwaysOnScreen
 import io.github.center2055.onionhop.ui.settings.SettingsScreen
 
 /** The whole app: gives every destination its screen. */
@@ -32,7 +34,9 @@ fun OnionHopScreens(
         Destination.SETTINGS -> SettingsScreen(settings, onChange, onOpen)
         Destination.BRIDGE -> BridgeScreen(connection, actions, settings, onChange, onOpen, onBack)
         Destination.OWN_BRIDGES -> OwnBridgesScreen(connection, actions, settings, onChange, onBack)
+        Destination.COUNTRY -> CountryScreen(settings, onChange, onBack)
         Destination.EXIT -> ExitScreen(settings, onChange, onBack)
+        Destination.ALWAYS_ON -> AlwaysOnScreen(onBack)
         Destination.LOGS -> LogsScreen(logBook, onBack)
         Destination.ABOUT -> AboutScreen(onOpen, onBack)
         Destination.LICENCES -> LicencesScreen(onBack)

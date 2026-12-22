@@ -6,6 +6,7 @@ import io.github.center2055.onionhop.connect.BundledBridges
 import io.github.center2055.onionhop.connect.FileNetworkMemory
 import io.github.center2055.onionhop.connect.Phone
 import io.github.center2055.onionhop.connect.SmartConnector
+import io.github.center2055.onionhop.core.smart.NetworkMemory
 import io.github.center2055.onionhop.engine.ExecTorEngine
 import io.github.center2055.onionhop.log.LogBook
 import io.github.center2055.onionhop.net.AndroidNetworkMonitor
@@ -39,13 +40,15 @@ class OnionHopApp : Application(), ConnectionOwner {
         SettingsStore(settingsStorage(File(noBackupFilesDir, "settings.preferences_pb")), scope)
     }
 
+    private val networkMemory by lazy { FileNetworkMemory(File(noBackupFilesDir, "smartconnect.json")) }
+
     override val connection: ConnectionController by lazy {
         val networks = AndroidNetworkMonitor(this)
         val connector = SmartConnector(
             engine = ExecTorEngine(this, onLog = ::log),
             phone = Phone(this),
             networks = networks,
-            memory = FileNetworkMemory(File(noBackupFilesDir, "smartconnect.json")),
+            memory = networkMemory,
             bundled = { BundledBridges.load(assets) },
             choices = { settings.loaded.first().connectChoices() },
             log = ::log,
@@ -64,6 +67,11 @@ class OnionHopApp : Application(), ConnectionOwner {
                 log("The settings could not be saved: ${e.javaClass.simpleName}")
             }
         }
+    }
+
+    /** Smart Connect starts again as on the first day. */
+    fun forgetNetworks() {
+        scope.launch { networkMemory.update { NetworkMemory() } }
     }
 
     private fun log(text: String) {
