@@ -11,7 +11,12 @@ data class VpnOptions(
     val blockWhileConnecting: Boolean = false,
     /** Two lowercase letters, or null for any country. */
     val exitCountry: String? = null,
+    /** Of the apps in [AppRule.Only]. An app that is installed again gets a new one, and the tunnel must follow. */
+    val uids: Set<Int> = emptySet(),
 )
+
+internal fun VpnOptions.withUids(uidOf: (packageName: String) -> Int?): VpnOptions =
+    if (apps is AppRule.Only) copy(uids = apps.packages.mapNotNull(uidOf).toSet()) else this
 
 /** Which apps go through Tor, by package name. */
 sealed interface AppRule {

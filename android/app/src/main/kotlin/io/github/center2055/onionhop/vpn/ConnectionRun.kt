@@ -48,7 +48,6 @@ internal class ConnectionRun(
     private val retryRequests = Channel<Unit>(Channel.CONFLATED)
     private val identityRequests = Channel<Unit>(Channel.CONFLATED)
 
-    private var socksPort = 0
     private var exitCountry: String? = null
     private var session: TorSession? = null
 
@@ -76,33 +75,40 @@ internal class ConnectionRun(
         keepsTrying = trigger == ConnectTrigger.SYSTEM || host.systemVpn.alwaysOn || host.systemVpn.lockdown
         // An open tunnel is left from before a reconnect. Closing it now would surprise the user.
         holdsTraffic = keepsTrying || tunnel.isOpen || parts.options.first().blockWhileConnecting
-        socksPort = parts.freePort()
+        parts.socksPort.guard()
 
-        val settings = launch { followTunnelSettings() }
+        val following = launch {
+            launch { followTunnelSettings() }
+            launch { followSocksPort() }
+        }
         try {
             keepConnected()
         } finally {
-            settings.cancel()
+            following.cancel()
             stopSession()
         }
     }
 
     private suspend fun keepConnected(): Failed {
         while (true) {
+            // Before waiting for a network, because the apps use a new one at once.
+            if (holdsTraffic) openTunnel()?.let { if (isFinal(it)) return failure(it) }
             val network = usableNetwork.await { state.value = NoInternet(tunnel.isOpen) }
             val failure = connectOn(network) ?: continue
-            if (!keepsTrying || failure.reason == FailReason.PERMISSION_DECLINED) return failure
+            if (isFinal(failure.reason)) return failure
             state.value = lastTransport?.let { Reconnecting(it, null) } ?: failure
             pauseOn(network)
         }
     }
+
+    private fun isFinal(reason: FailReason) = !keepsTrying || reason == FailReason.PERMISSION_DECLINED
 
     /** Null if the connection worked for a while or the network changed: then there is no reason to wait. */
     private suspend fun connectOn(network: NetworkStatus.Online): Failed? {
         if (holdsTraffic) openTunnel()?.let { return failure(it) }
         state.value = lastTransport?.let { Reconnecting(it, null) } ?: Preparing(tunnel.isOpen)
 
-        when (val outcome = parts.networks.whileOn(network) { attempt() }) {
+        when (val outcome = parts.networks.whileOn(network) { parts.standby.stayAwake { attempt() } }) {
             null -> {
                 stopSession()
                 parts.log("The network changed, starting over")
@@ -110,7 +116,7 @@ internal class ConnectionRun(
                 return null
             }
             is ConnectOutcome.Failed -> return outcome.toState()
-            is ConnectOutcome.Ready -> socksPort = outcome.session.socksPort
+            is ConnectOutcome.Ready -> Unit
         }
         openTunnel()?.let { reason ->
             stopSession()
@@ -125,7 +131,7 @@ internal class ConnectionRun(
         val progress = MutableStateFlow<ConnectProgress?>(null)
         val showing = launch { progress.filterNotNull().collect(::show) }
         exitCountry = parts.options.first().exitCountry
-        val request = ConnectRequest(socksPort, lastTransport.takeIf { failures == 0 }, exitCountry)
+        val request = ConnectRequest(parts.socksPort, lastTransport.takeIf { failures == 0 }, exitCountry)
         val outcome = surviving(ConnectOutcome.Failed(FailReason.INTERNAL)) {
             parts.connector.connect(request) { progress.value = it }
         }
@@ -209,7 +215,9 @@ internal class ConnectionRun(
     private suspend fun openTunnel(): FailReason? {
         val host = service.value ?: return FailReason.INTERNAL
         val spec = tunnelSpec(parts.options.first(), host.ownPackage, host.systemVpn.lockdown)
-        val result = tunnel.open(host, spec, socksPort)
+        val result = surviving(TunSession.Result.NOT_WORKING) {
+            tunnel.open(host, spec, parts.socksPort.number.value)
+        }
         if (result != TunSession.Result.OPEN) parts.log("Tunnel: $result")
         return when (result) {
             TunSession.Result.OPEN -> null
@@ -226,20 +234,41 @@ internal class ConnectionRun(
         }
     }
 
+    /** At once: whoever has taken the old port gets what the tunnel sends there. */
+    private suspend fun followSocksPort(): Nothing =
+        parts.socksPort.number.collect { if (tunnel.isOpen) openTunnel() }
+
     private suspend fun pauseOn(network: NetworkStatus.Online) {
         val pause = RETRY_PAUSES_MILLIS[failures.coerceAtMost(RETRY_PAUSES_MILLIS.lastIndex)]
         failures++
         parts.log("Next try in ${pause / 1_000} s")
         retryRequests.tryReceive()
         withTimeoutOrNull(pause) {
-            parts.networks.whileOn(network) { retryRequests.receive() }
+            parts.networks.whileOn(network) { awaitNextTry(pause) }
         }
         if (parts.networks.status.value != network) failures = 0
+    }
+
+    /** Returns early if somebody asks for the next try, or turns the screen on and so may need the internet. */
+    private suspend fun awaitNextTry(pause: Long) = coroutineScope {
+        val asked = launch { retryRequests.receive() }
+        val timeIsUp = launch { parts.standby.awaitAlarm(pause) }
+        val screenIsOn = launch {
+            launch { parts.standby.awaitScreenOn() }
+            delay(RETRY_PAUSES_MILLIS.first())
+        }
+        select {
+            asked.onJoin {}
+            timeIsUp.onJoin {}
+            screenIsOn.onJoin {}
+        }
+        coroutineContext.cancelChildren()
     }
 
     private suspend fun stopSession() {
         withContext(NonCancellable) { session?.stop() }
         session = null
+        parts.socksPort.guard()
         currentCoroutineContext().ensureActive()
     }
 

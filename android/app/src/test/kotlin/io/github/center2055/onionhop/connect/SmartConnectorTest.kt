@@ -10,12 +10,17 @@ import io.github.center2055.onionhop.core.Transport.SNOWFLAKE
 import io.github.center2055.onionhop.core.Transport.WEBTUNNEL
 import io.github.center2055.onionhop.core.smart.TrafficResult
 import io.github.center2055.onionhop.core.tor.TorEvent
+import io.github.center2055.onionhop.engine.TorStartException
+import io.github.center2055.onionhop.net.LOOPBACK
 import io.github.center2055.onionhop.net.NetworkStatus
+import io.github.center2055.onionhop.net.SocksPort
 import io.github.center2055.onionhop.vpn.ConnectOutcome
 import io.github.center2055.onionhop.vpn.ConnectProgress
 import io.github.center2055.onionhop.vpn.ConnectRequest
 import io.github.center2055.onionhop.vpn.FakeNetworks
 import java.io.File
+import java.io.IOException
+import java.net.ServerSocket
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -30,7 +35,9 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -44,6 +51,8 @@ class SmartConnectorTest {
     private val memory = FakeNetworkMemory()
     private val progress = mutableListOf<ConnectProgress>()
     private val log = mutableListOf<String>()
+    private val socksPort = SocksPort().apply { guard() }
+    private val port = socksPort.number.value
     private var engine = FakeTorEngine()
     private var servers = FakeServers()
     private var choices = ConnectChoices()
@@ -56,6 +65,9 @@ class SmartConnectorTest {
         "obfs4.txt" to obfs4(1).raw,
         "webtunnel.txt" to webtunnel(1).raw,
     )
+
+    @After
+    fun freePort() = socksPort.release()
 
     @Before
     fun nothingToRefresh() = File(folder.root, "map.json").writeText("{}")
@@ -73,8 +85,11 @@ class SmartConnectorTest {
         )
     }
 
-    private suspend fun SmartConnector.connect(tryFirst: Transport? = null, port: Int = PORT) =
-        connect(ConnectRequest(port, tryFirst, exitCountry = null), progress::add)
+    private suspend fun SmartConnector.connect(tryFirst: Transport? = null) =
+        connect(ConnectRequest(socksPort, tryFirst, exitCountry = null), progress::add)
+
+    /** As Tor does, or an app that wants to be taken for Tor. */
+    private fun listen() = ServerSocket(port, 1, LOOPBACK)
 
     private fun onlyWorks(vararg transports: Transport) = FakeTorEngine { it.transport in transports }
 
@@ -89,7 +104,7 @@ class SmartConnectorTest {
     fun `the first way wins`() = runTest {
         val session = (connector().connect() as ConnectOutcome.Ready).session
         assertEquals(DIRECT, session.transport)
-        assertEquals(PORT, session.socksPort)
+        assertEquals(port, session.socksPort)
         assertEquals(listOf(DIRECT), engine.transports)
         assertFalse(engine.sessions.single().stopped)
         assertTrue(progress.last() is ConnectProgress.Checking)
@@ -163,11 +178,27 @@ class SmartConnectorTest {
 
     @Test
     fun `takes another port if an app has taken the first one`() = runTest {
-        engine.takenPorts += PORT
+        var taken: ServerSocket? = null
+        engine.onStart = {
+            if (taken == null) {
+                taken = listen()
+                throw TorStartException.PortInUse(port, emptyList())
+            }
+        }
         val session = (connector().connect() as ConnectOutcome.Ready).session
-        assertEquals(PORT, engine.ports.first())
-        assertNotEquals(PORT, session.socksPort)
+        assertEquals(port, engine.ports.first())
+        assertNotEquals(port, session.socksPort)
         assertEquals(engine.ports.last(), session.socksPort)
+        taken?.close()
+    }
+
+    @Test
+    fun `the port is free for Tor and guarded after it`() = runTest {
+        engine = onlyWorks()
+        engine.onStart = { listen().close() }
+        connector().connect()
+        assertTrue(engine.ports.isNotEmpty())
+        assertThrows(IOException::class.java) { listen() }
     }
 
     @Test
@@ -285,8 +316,4 @@ class SmartConnectorTest {
         { BridgeAnswer.Received(lines.toList()) }
 
     private fun now() = System.currentTimeMillis()
-
-    private companion object {
-        const val PORT = 40_000
-    }
 }

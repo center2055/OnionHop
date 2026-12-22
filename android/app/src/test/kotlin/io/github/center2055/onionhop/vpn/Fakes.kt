@@ -5,10 +5,13 @@ import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.engine.RouteHop
 import io.github.center2055.onionhop.net.NetworkMonitor
 import io.github.center2055.onionhop.net.NetworkStatus
+import kotlin.time.Duration
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 
 /** What one call of [FakeConnector.connect] does. */
 typealias Attempt = suspend (ConnectRequest, (ConnectProgress) -> Unit) -> ConnectOutcome
@@ -48,8 +51,9 @@ class FakeConnector : Connector {
 
         fun succeeds(session: FakeSession, afterMillis: Long = 1_000): Attempt = { request, report ->
             report(attempting(50, session.transport))
+            request.socksPort.release()
             delay(afterMillis)
-            session.portOr(request.socksPort)
+            session.socksPort = request.socksPort.number.value
             ConnectOutcome.Ready(session)
         }
     }
@@ -57,22 +61,17 @@ class FakeConnector : Connector {
 
 class FakeSession(
     override val transport: Transport = Transport.OBFS4,
-    private val otherPort: Int? = null,
     private val stopMillis: Long = 0,
 ) : TorSession {
     private val ended = CompletableDeferred<Unit>()
     override var socksPort = 0
-        private set
     var stopped = false
         private set
     var identities = 0
         private set
+    var identityDelay = Duration.ZERO
     val exitCountries = mutableListOf<String?>()
     val route = listOf(RouteHop("guard", "de"), RouteHop("middle", "fr"), RouteHop("exit", "se"))
-
-    fun portOr(requested: Int) {
-        socksPort = otherPort ?: requested
-    }
 
     fun die() {
         ended.complete(Unit)
@@ -81,8 +80,9 @@ class FakeSession(
     override suspend fun awaitEnd() = ended.await()
     override suspend fun countryOf(ip: String) = "se"
     override suspend fun route() = route
-    override suspend fun newIdentity() {
+    override suspend fun newIdentity(): Duration {
         identities++
+        return identityDelay
     }
 
     override suspend fun setExitCountry(countryCode: String?) {
@@ -99,11 +99,13 @@ class FakeSession(
 class FakeEngine(private val events: MutableList<String>) : TunnelEngine {
     override var isRunning = false
     var works = true
+    var breaksWith: Exception? = null
     var startMillis = 0L
 
     override suspend fun start(tunFd: Int, socksPort: Int): Boolean {
         events += "start $tunFd on $socksPort"
         delay(startMillis)
+        breaksWith?.let { throw it }
         isRunning = works
         return works
     }
@@ -146,5 +148,30 @@ class FakeNetworks(initial: NetworkStatus = NetworkStatus.Online(1)) : NetworkMo
 }
 
 class FakeMemory : ConnectionMemory {
-    override var wanted = false
+    override var wantedInBoot: Int? = null
+}
+
+/** A phone whose clock only the test moves. */
+class FakeStandby : Standby {
+    val alarms = mutableListOf<Long>()
+    val rings = MutableSharedFlow<Unit>()
+    val screenOn = MutableSharedFlow<Unit>()
+    var isAwake = false
+        private set
+
+    override suspend fun awaitAlarm(millis: Long) {
+        alarms += millis
+        rings.first()
+    }
+
+    override suspend fun awaitScreenOn() = screenOn.first()
+
+    override suspend fun <T> stayAwake(work: suspend () -> T): T {
+        isAwake = true
+        return try {
+            work()
+        } finally {
+            isAwake = false
+        }
+    }
 }

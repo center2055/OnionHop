@@ -38,6 +38,7 @@ internal fun ModeNotice(mode: AppMode, nothingChosen: Boolean, blocksOthers: Boo
             )
         }
         if (mode != AppMode.ONLY && !blocksOthers) PlainText(stringResource(R.string.apps_calls))
+        PlainText(stringResource(R.string.apps_other_profiles))
     }
 
 @Composable

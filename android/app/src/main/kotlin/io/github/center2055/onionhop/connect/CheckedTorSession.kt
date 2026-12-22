@@ -6,6 +6,7 @@ import io.github.center2055.onionhop.core.tor.TorEvent
 import io.github.center2055.onionhop.engine.TorSession as RunningTor
 import io.github.center2055.onionhop.vpn.TorSession
 import java.io.IOException
+import kotlin.time.Duration
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
@@ -61,9 +62,7 @@ internal class CheckedTorSession(
 
     override suspend fun route(): List<RouteHop> = ifRunning { tor.route() }.orEmpty()
 
-    override suspend fun newIdentity() {
-        ifRunning { tor.newIdentity() }
-    }
+    override suspend fun newIdentity(): Duration = ifRunning { tor.newIdentity() } ?: Duration.ZERO
 
     override suspend fun setExitCountry(countryCode: String?) {
         ifRunning { tor.setExitCountry(countryCode) }
