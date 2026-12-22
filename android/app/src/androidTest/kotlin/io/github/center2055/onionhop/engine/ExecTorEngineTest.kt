@@ -54,7 +54,10 @@ class ExecTorEngineTest {
 
     private suspend fun startOffline() = engine.start(direct, freePort(), networkEnabled = false)
 
-    @After fun nothingIsLeft() = assertEquals(emptyList<Int>(), children())
+    @After fun nothingIsLeft() = runBlocking { awaitNoChildren() }
+
+    /** Not at once: if Tor trips over its own threads while it ends, Android looks at it for a moment. */
+    private suspend fun awaitNoChildren() = withTimeout(5_000) { while (children().isNotEmpty()) delay(50) }
 
     @Test fun torFitsThisDevice() = runBlocking {
         assertTrue(engine.checkBinary().startsWith("Tor version 0.4."))
@@ -89,7 +92,7 @@ class ExecTorEngineTest {
             val session = startOffline()
             assertEquals(1, children().size)
             session.stop()
-            assertEquals(emptyList<Int>(), children())
+            awaitNoChildren()
         }
     }
 
@@ -105,7 +108,7 @@ class ExecTorEngineTest {
         val session = engine.start(bridge("obfs4 192.0.2.1:443 ${"A".repeat(40)} cert=${"A".repeat(70)} iat-mode=0"), freePort())
         withTimeout(10_000) { while (children().size < 2) delay(50) }
         session.stop()
-        withTimeout(5_000) { while (children().isNotEmpty()) delay(50) }
+        awaitNoChildren()
     }
 
     @Test fun aRefusedConfigurationSaysWhyWithoutTheBridge() {
