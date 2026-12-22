@@ -6,6 +6,7 @@ import io.github.center2055.onionhop.ConnectionState
 import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.vpn.NotificationText.StopAction
 
 /** What the notification says, without Android, so that every state can be tested in one table. */
 internal data class NotificationText(
@@ -35,25 +36,25 @@ internal fun notificationText(state: ConnectionState): NotificationText? = when 
         title = R.string.notification_connecting,
         detail = NotificationText.Detail.Attempt(state.transport, state.attempt, state.attempts),
         percent = state.bootstrap.percent,
-        stopAction = NotificationText.StopAction.CANCEL,
+        stopAction = StopAction.CANCEL,
     )
     is ConnectionState.Checking -> connecting(R.string.notification_checking)
     is ConnectionState.Connected -> NotificationText(
         title = R.string.notification_connected,
         detail = state.exit?.countryCode?.let(NotificationText.Detail::Exit) ?: text(scopeText(state.scope)),
-        stopAction = NotificationText.StopAction.DISCONNECT,
+        stopAction = StopAction.DISCONNECT,
         offersNewIdentity = true,
     )
     is ConnectionState.Reconnecting -> NotificationText(
         title = R.string.notification_reconnecting,
         detail = text(R.string.notification_blocked),
         percent = state.bootstrap?.percent,
-        stopAction = NotificationText.StopAction.DISCONNECT,
+        stopAction = StopAction.DISCONNECT,
     )
     is ConnectionState.NoInternet -> NotificationText(
         title = R.string.notification_no_internet,
         detail = text(R.string.notification_waits_for_internet),
-        stopAction = NotificationText.StopAction.CANCEL,
+        stopAction = if (state.holdsTraffic) StopAction.DISCONNECT else StopAction.CANCEL,
     )
     is ConnectionState.Failed -> failed(state)
     ConnectionState.Disconnecting -> NotificationText(R.string.notification_disconnecting)
@@ -62,7 +63,7 @@ internal fun notificationText(state: ConnectionState): NotificationText? = when 
 private fun connecting(@StringRes detail: Int) = NotificationText(
     title = R.string.notification_connecting,
     detail = text(detail),
-    stopAction = NotificationText.StopAction.CANCEL,
+    stopAction = StopAction.CANCEL,
 )
 
 private fun failed(state: ConnectionState.Failed) = when {
@@ -71,7 +72,7 @@ private fun failed(state: ConnectionState.Failed) = when {
     state.holdsTraffic -> NotificationText(
         title = R.string.notification_failed,
         detail = text(R.string.notification_failed_blocked),
-        stopAction = NotificationText.StopAction.DISCONNECT,
+        stopAction = StopAction.DISCONNECT,
     )
     else -> NotificationText(R.string.notification_failed, text(R.string.notification_failed_open))
 }
@@ -79,7 +80,8 @@ private fun failed(state: ConnectionState.Failed) = when {
 @StringRes
 private fun scopeText(scope: AppScope): Int = when (scope) {
     AppScope.All -> R.string.notification_all_apps
-    is AppScope.Only, is AppScope.Except -> R.string.notification_some_apps
+    is AppScope.Only -> R.string.notification_some_apps
+    is AppScope.Except -> R.string.notification_most_apps
 }
 
 private fun text(@StringRes id: Int) = NotificationText.Detail.Text(id)

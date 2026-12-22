@@ -23,15 +23,16 @@ import io.github.center2055.onionhop.ui.theme.Spacing
 fun SheetFrame(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = ModalBottomSheet(
     onDismissRequest = onDismiss,
     containerColor = MaterialTheme.colorScheme.background,
+) { SheetContent(title, content) }
+
+@Composable
+internal fun SheetContent(title: String, content: @Composable ColumnScope.() -> Unit) = Column(
+    Modifier
+        .fillMaxWidth()
+        .verticalScroll(rememberScrollState())
+        .padding(start = Spacing.textMargin, end = Spacing.textMargin, bottom = Spacing.xl),
+    verticalArrangement = Arrangement.spacedBy(Spacing.l),
 ) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(start = Spacing.textMargin, end = Spacing.textMargin, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.l),
-    ) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        content()
-    }
+    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+    content()
 }

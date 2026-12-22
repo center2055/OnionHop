@@ -4,6 +4,7 @@ import android.content.ClipData
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -50,6 +51,16 @@ internal fun RouteSheet(
     onNewIdentity: () -> Unit,
     onDismiss: () -> Unit,
 ) = SheetFrame(stringResource(R.string.home_route), onDismiss) {
+    RouteDetails(connection, route, canRenew, onNewIdentity)
+}
+
+@Composable
+internal fun ColumnScope.RouteDetails(
+    connection: ConnectionState.Connected,
+    route: List<RouteStep>,
+    canRenew: Boolean,
+    onNewIdentity: () -> Unit,
+) {
     RouteLine(route, connection.transport)
     QuietLine(stringResource(R.string.home_route_hint))
     connection.exit?.let { Address(it.ip) }

@@ -9,7 +9,11 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
@@ -17,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.center2055.onionhop.ConnectionState
 import io.github.center2055.onionhop.R
+import io.github.center2055.onionhop.countryName
 import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.connectChoices
@@ -30,7 +35,6 @@ import io.github.center2055.onionhop.ui.components.RowGap
 import io.github.center2055.onionhop.ui.components.RowPosition
 import io.github.center2055.onionhop.ui.components.ScreenFrame
 import io.github.center2055.onionhop.ui.components.SectionHeader
-import io.github.center2055.onionhop.ui.country.countryName
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 
 /** The way into Tor. */
@@ -43,15 +47,25 @@ fun BridgeScreen(
     onOpen: (Destination) -> Unit,
     onBack: () -> Unit,
 ) {
+    var isAskingTor by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     ReconnectOffer(connection, remember(settings) { settings.connectChoices() }, snackbar, actions::reconnect)
     ScreenFrame(stringResource(R.string.bridge_title), onBack = onBack, snackbar = snackbar) { padding ->
-        BridgeChoices(settings, onChange, onOpen, padding)
+        BridgeChoices(settings, onChange, onOpen, onAskTor = { isAskingTor = true }, padding)
+    }
+    if (isAskingTor) {
+        AskTorSheet(actions::askForBridges, onConnect = null, onDismiss = { isAskingTor = false })
     }
 }
 
 @Composable
-private fun BridgeChoices(settings: Settings, onChange: ChangeSettings, onOpen: (Destination) -> Unit, padding: PaddingValues) {
+private fun BridgeChoices(
+    settings: Settings,
+    onChange: ChangeSettings,
+    onOpen: (Destination) -> Unit,
+    onAskTor: () -> Unit,
+    padding: PaddingValues,
+) {
     val current = remember(settings) { settings.bridgeChoice }
     val ownCount = remember(settings.ownBridges) { settings.ownBridgeLines().size }
     Column(
@@ -74,12 +88,18 @@ private fun BridgeChoices(settings: Settings, onChange: ChangeSettings, onOpen: 
             }
         }
         SectionHeader(stringResource(R.string.bridge_more))
-        LinkRow(stringResource(R.string.bridge_edit_own), { onOpen(Destination.OWN_BRIDGES) }, RowPosition(0, 2))
+        LinkRow(stringResource(R.string.bridge_edit_own), { onOpen(Destination.OWN_BRIDGES) }, RowPosition(0, 3))
+        LinkRow(
+            title = stringResource(R.string.bridge_ask),
+            onClick = onAskTor,
+            position = RowPosition(1, 3),
+            hint = stringResource(R.string.bridge_ask_hint),
+        )
         LinkRow(
             title = settings.country?.let { countryName(it, LocalConfiguration.current.locales[0]) }
                 ?: stringResource(R.string.country_automatic),
             onClick = { onOpen(Destination.COUNTRY) },
-            position = RowPosition(1, 2),
+            position = RowPosition(2, 3),
             label = stringResource(R.string.country_title),
         )
     }
@@ -94,5 +114,5 @@ private fun ownBridgesHint(count: Int): String =
 @Preview(heightDp = 1800, fontScale = 2f, locale = "fa")
 @Composable
 private fun BridgeChoicesPreview() = OnionHopTheme {
-    ScreenFrame("Bridge", onBack = {}) { BridgeChoices(Settings(country = "ir"), {}, {}, it) }
+    ScreenFrame("Bridge", onBack = {}) { BridgeChoices(Settings(country = "ir"), {}, {}, {}, it) }
 }

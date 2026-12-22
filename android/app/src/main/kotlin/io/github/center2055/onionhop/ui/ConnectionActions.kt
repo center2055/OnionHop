@@ -1,5 +1,6 @@
 package io.github.center2055.onionhop.ui
 
+import io.github.center2055.onionhop.connect.BridgeAnswer
 import io.github.center2055.onionhop.engine.RouteHop
 
 /** What the user can do about the connection, which answers with a new `ConnectionState`, and what can be asked. */
@@ -20,4 +21,7 @@ interface ConnectionActions {
 
     /** The country in the settings, or else where the phone seems to be. Two capital letters, null if unknown. */
     suspend fun likelyCountry(): String?
+
+    /** Asks Tor for new bridges, which also works without a connection. Takes up to half a minute. */
+    suspend fun askForBridges(): BridgeAnswer
 }

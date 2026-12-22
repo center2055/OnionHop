@@ -1,14 +1,12 @@
 package io.github.center2055.onionhop.ui.country
 
+import io.github.center2055.onionhop.countryName
 import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
 
 /** [code] is two lowercase letters, as in the settings. [name] is in the language of the app. */
 data class Country(val code: String, val name: String, val englishName: String)
-
-fun countryName(code: String, language: Locale): String =
-    Locale.Builder().setRegion(code).build().getDisplayCountry(language)
 
 /** In the order that people who read this [language] expect. */
 internal fun countries(codes: Collection<String>, language: Locale): List<Country> {

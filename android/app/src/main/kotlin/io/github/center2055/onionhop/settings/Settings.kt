@@ -1,5 +1,6 @@
 package io.github.center2055.onionhop.settings
 
+import android.content.pm.PackageManager
 import io.github.center2055.onionhop.connect.ConnectChoices
 import io.github.center2055.onionhop.core.BridgeLine
 import io.github.center2055.onionhop.core.Transport
@@ -20,11 +21,17 @@ data class Settings(
     /** Two lowercase letters, or null for any country. */
     val exitCountry: String? = null,
     val apps: AppRule = AppRule.All,
+    /** What [apps] had when it last was [AppRule.Only], so that trying another rule loses nothing. */
+    val lastOnlyApps: Set<String> = emptySet(),
+    /** The same for [AppRule.Except]. */
+    val lastExceptApps: Set<String> = emptySet(),
     val allowLan: Boolean = false,
     val blockWhileConnecting: Boolean = false,
     val theme: ThemeSetting = ThemeSetting.SYSTEM,
     val dynamicColour: Boolean = false,
     val firstRunDone: Boolean = false,
+    /** The user has answered whether to add the tile to the Quick Settings. */
+    val tileOffered: Boolean = false,
 )
 
 enum class ThemeSetting { SYSTEM, LIGHT, DARK }
@@ -39,10 +46,26 @@ fun Settings.connectChoices() = ConnectChoices(
     ownBridges = if (useOwnBridges) ownBridgeLines() else emptyList(),
 )
 
-fun Settings.vpnOptions() = VpnOptions(
-    // Android cannot open a VPN for no app at all. Until one is chosen, all apps go through Tor.
-    apps = if ((apps as? AppRule.Only)?.packages?.isEmpty() == true) AppRule.All else apps,
+fun Settings.vpnOptions(isInstalled: (packageName: String) -> Boolean) = VpnOptions(
+    apps = apps.withoutMissing(isInstalled),
     allowLan = allowLan,
     blockWhileConnecting = blockWhileConnecting,
     exitCountry = exitCountry,
 )
+
+internal fun PackageManager.isInstalled(packageName: String): Boolean = try {
+    getApplicationInfo(packageName, 0)
+    true
+} catch (_: PackageManager.NameNotFoundException) {
+    false
+}
+
+/** Android cannot open a VPN for no app at all. So with none to choose from, all apps go through Tor. */
+private fun AppRule.withoutMissing(isInstalled: (String) -> Boolean): AppRule {
+    val rest = when (this) {
+        AppRule.All -> AppRule.All
+        is AppRule.Only -> AppRule.Only(packages.filter(isInstalled).toSet())
+        is AppRule.Except -> AppRule.Except(packages.filter(isInstalled).toSet())
+    }
+    return if (rest == AppRule.Only(emptySet()) || rest == AppRule.Except(emptySet())) AppRule.All else rest
+}

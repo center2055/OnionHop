@@ -20,30 +20,48 @@ import io.github.center2055.onionhop.ConnectionState
 import io.github.center2055.onionhop.core.tor.NewIdentityLimit
 import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
+import io.github.center2055.onionhop.settings.isInstalled
+import io.github.center2055.onionhop.settings.vpnOptions
+import io.github.center2055.onionhop.tile.canOfferTile
+import io.github.center2055.onionhop.tile.offerTile
 import io.github.center2055.onionhop.ui.ConnectionActions
 import io.github.center2055.onionhop.ui.Destination
+import io.github.center2055.onionhop.ui.bridge.AskTorSheet
+import io.github.center2055.onionhop.ui.bridge.BridgeChoice
+import io.github.center2055.onionhop.ui.bridge.with
+import io.github.center2055.onionhop.vpn.toScope
 import kotlinx.coroutines.delay
 
-private enum class HomeSheet { FIRST_CONNECT, COUNTRY, ROUTE }
+private enum class HomeSheet { FIRST_CONNECT, ASK_TOR, ROUTE }
 
 private const val ROUTE_REFRESH_MILLIS = 5_000L
 
 /** The button changes its meaning at once, so the second half of a double tap would undo the first. */
 private const val DOUBLE_TAP_MILLIS = 400L
 
+/** With [lockdown] Android blocks the internet of everything outside the VPN. */
 @Composable
 fun HomeScreen(
     connection: ConnectionState,
+    lockdown: Boolean,
     actions: ConnectionActions,
     settings: Settings,
     onChange: ChangeSettings,
     onOpen: (Destination) -> Unit,
 ) {
     var sheet by rememberSaveable { mutableStateOf<HomeSheet?>(null) }
-    val ui = remember(connection, settings) { homeUi(connection, settings) }
-    val route = currentRoute(connection, actions)
+    var isChoosingCountry by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    val scope = remember(settings.apps) { settings.vpnOptions(context.packageManager::isInstalled).apps.toScope() }
+    val ui = remember(connection, settings, scope, lockdown) { homeUi(connection, settings, scope, lockdown) }
+    val route = currentRoute(connection, actions)
     StateHaptics(connection)
+
+    // Runs when the user comes back from the list of countries, because Home is not there meanwhile.
+    LaunchedEffect(Unit) {
+        if (isChoosingCountry) sheet = HomeSheet.FIRST_CONNECT
+        isChoosingCountry = false
+    }
 
     val connect = { if (settings.firstRunDone) actions.connect() else sheet = HomeSheet.FIRST_CONNECT }
     HomeContent(
@@ -66,16 +84,28 @@ fun HomeScreen(
                 is HomeRow.Step -> when (row.step) {
                     NextStep.CHECK_INTERNET -> context.openInternetSettings()
                     NextStep.LET_APP_CHOOSE -> {
-                        onChange { it.copy(transport = null, useOwnBridges = false) }
+                        onChange { it.with(BridgeChoice.AUTOMATIC) }
                         connect()
                     }
                     NextStep.OTHER_BRIDGE -> onOpen(Destination.BRIDGE)
+                    NextStep.ASK_TOR -> sheet = HomeSheet.ASK_TOR
                     NextStep.ADD_BRIDGES -> onOpen(Destination.OWN_BRIDGES)
                     NextStep.SET_CLOCK -> context.openClockSettings()
                     NextStep.VPN_SETTINGS -> context.openVpnSettings()
                     NextStep.GET_APP_FILE -> context.openDownloads()
                     NextStep.OPEN_LOG -> onOpen(Destination.LOGS)
                 }
+            }
+        },
+        notice = {
+            if (canOfferTile() && connection is ConnectionState.Connected && !settings.tileOffered) {
+                TileCard(
+                    onAdd = {
+                        onChange { it.copy(tileOffered = true) }
+                        offerTile(context, onNothingShown = {})
+                    },
+                    onDismiss = { onChange { it.copy(tileOffered = true) } },
+                )
             }
         },
     )
@@ -92,7 +122,11 @@ fun HomeScreen(
             val likelyCountry by produceState<String?>(null) { value = actions.likelyCountry() }
             FirstConnectSheet(
                 country = settings.country ?: likelyCountry,
-                onChooseCountry = { sheet = HomeSheet.COUNTRY },
+                onChooseCountry = {
+                    sheet = null
+                    isChoosingCountry = true
+                    onOpen(Destination.COUNTRY)
+                },
                 onContinue = {
                     sheet = null
                     onChange { it.copy(firstRunDone = true) }
@@ -101,13 +135,14 @@ fun HomeScreen(
                 onDismiss = { sheet = null },
             )
         }
-        HomeSheet.COUNTRY -> CountrySheet(
-            selected = settings.country,
-            onSelect = { country ->
-                onChange { it.copy(country = country) }
-                sheet = HomeSheet.FIRST_CONNECT
+        HomeSheet.ASK_TOR -> AskTorSheet(
+            ask = actions::askForBridges,
+            onConnect = {
+                sheet = null
+                onChange { it.with(BridgeChoice.AUTOMATIC) }
+                actions.connect()
             },
-            onDismiss = { sheet = HomeSheet.FIRST_CONNECT },
+            onDismiss = { sheet = null },
         )
         HomeSheet.ROUTE -> if (connection is ConnectionState.Connected) {
             RouteSheet(
@@ -133,6 +168,7 @@ internal fun HomeContent(
     onButton: (HomeButton) -> Unit,
     onDisconnect: () -> Unit,
     onRow: (HomeRow) -> Unit,
+    notice: @Composable () -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
     var pressedAt by remember { mutableLongStateOf(0) }
@@ -152,7 +188,10 @@ internal fun HomeContent(
                 onDisconnect,
             )
         },
-        rows = { HomeRows(ui.rows, route, onRow) },
+        rows = {
+            notice()
+            HomeRows(ui.rows, route, onRow)
+        },
     )
 }
 

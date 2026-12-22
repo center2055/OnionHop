@@ -46,6 +46,7 @@ class MainActivity : AppCompatActivity() {
         override fun newIdentity() = app.connection.newIdentity()
         override suspend fun route() = app.connection.route()
         override suspend fun likelyCountry() = app.likelyCountry()
+        override suspend fun askForBridges() = app.askForBridges()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,9 +61,10 @@ class MainActivity : AppCompatActivity() {
     @Composable
     private fun Content(settings: Settings) {
         val connection by app.connection.state.collectAsStateWithLifecycle()
+        val systemVpn by app.connection.systemVpn.collectAsStateWithLifecycle()
         SystemBarIcons(settings.theme.isDark())
         OnionHopTheme(settings.theme, settings.dynamicColour) {
-            OnionHopScreens(connection, actions, settings, app::changeSettings, app.logBook)
+            OnionHopScreens(connection, systemVpn.lockdown, actions, settings, app::changeSettings, app.logBook)
         }
     }
 

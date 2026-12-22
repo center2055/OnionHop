@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.center2055.onionhop.R
+import io.github.center2055.onionhop.countryName
 import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.ThemeSetting
@@ -25,10 +26,10 @@ import io.github.center2055.onionhop.ui.components.RowPosition
 import io.github.center2055.onionhop.ui.components.ScreenFrame
 import io.github.center2055.onionhop.ui.components.SectionHeader
 import io.github.center2055.onionhop.ui.components.SwitchRow
-import io.github.center2055.onionhop.ui.country.countryName
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 import io.github.center2055.onionhop.ui.theme.systemColoursAvailable
 
+/** [onAddTile] is null if Android cannot be asked to add the tile. */
 @Composable
 internal fun SettingsList(
     settings: Settings,
@@ -38,13 +39,14 @@ internal fun SettingsList(
     language: String?,
     onOpen: (Destination) -> Unit,
     onSheet: (SettingsSheet) -> Unit,
+    onAddTile: (() -> Unit)?,
     padding: PaddingValues,
 ) = Column(
     Modifier.verticalScroll(rememberScrollState()).padding(padding),
     verticalArrangement = Arrangement.spacedBy(RowGap),
 ) {
     SectionHeader(stringResource(R.string.settings_connection))
-    ConnectionRows(settings, connectsAfterRestart, onConnectAfterRestart, onOpen, onSheet)
+    ConnectionRows(settings, connectsAfterRestart, onConnectAfterRestart, onOpen, onSheet, onAddTile)
     SectionHeader(stringResource(R.string.settings_privacy))
     PrivacyRows(settings, onChange, onOpen)
     SectionHeader(stringResource(R.string.settings_look))
@@ -66,31 +68,41 @@ private fun ConnectionRows(
     onConnectAfterRestart: (Boolean) -> Unit,
     onOpen: (Destination) -> Unit,
     onSheet: (SettingsSheet) -> Unit,
+    onAddTile: (() -> Unit)?,
 ) {
+    val count = if (onAddTile == null) 4 else 5
     LinkRow(
         title = stringResource(remember(settings) { settings.bridgeChoice }.title),
         onClick = { onOpen(Destination.BRIDGE) },
-        position = RowPosition(0, 4),
+        position = RowPosition(0, count),
         label = stringResource(R.string.settings_bridge),
     )
     LinkRow(
         title = settings.exitCountry?.let { countryName(it, LocalConfiguration.current.locales[0]) }
             ?: stringResource(R.string.exit_any),
         onClick = { onOpen(Destination.EXIT) },
-        position = RowPosition(1, 4),
+        position = RowPosition(1, count),
         label = stringResource(R.string.settings_exit),
     )
     SwitchRow(
         title = stringResource(R.string.settings_boot),
         checked = connectsAfterRestart,
         onCheckedChange = onConnectAfterRestart,
-        position = RowPosition(2, 4),
+        position = RowPosition(2, count),
         hint = stringResource(R.string.settings_boot_hint),
     )
+    if (onAddTile != null) {
+        LinkRow(
+            title = stringResource(R.string.settings_tile),
+            onClick = onAddTile,
+            position = RowPosition(3, count),
+            hint = stringResource(R.string.settings_tile_hint),
+        )
+    }
     LinkRow(
         title = stringResource(R.string.settings_reset),
         onClick = { onSheet(SettingsSheet.RESET) },
-        position = RowPosition(3, 4),
+        position = RowPosition(count - 1, count),
         hint = stringResource(R.string.settings_reset_hint),
     )
 }
@@ -157,5 +169,5 @@ internal val ThemeSetting.title: Int
 @Preview(heightDp = 2200, fontScale = 2f, locale = "fa")
 @Composable
 private fun SettingsListPreview() = OnionHopTheme {
-    ScreenFrame("Settings") { SettingsList(Settings(exitCountry = "se"), {}, false, {}, null, {}, {}, it) }
+    ScreenFrame("Settings") { SettingsList(Settings(exitCountry = "se"), {}, false, {}, null, {}, {}, {}, it) }
 }

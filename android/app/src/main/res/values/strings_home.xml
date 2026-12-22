@@ -64,6 +64,9 @@
     <string name="home_blocked_all">Internet is blocked. Disconnecting lets apps use your normal connection.</string>
     <string name="home_blocked_some">Apps that use Tor have no internet. Disconnecting lets them use your normal connection.</string>
 
+    <!-- With Android's "Block connections without VPN" -->
+    <string name="home_lockdown">Android blocks the internet while OnionHop is not connected. You can change that in the VPN settings.</string>
+
     <!-- Why it failed -->
     <plurals name="home_failed_ways">
         <item quantity="one">%d way did not get through.</item>
@@ -96,7 +99,9 @@
     <string name="home_next_automatic_hint">Tries every way that may work here</string>
     <string name="home_next_bridge">Choose another bridge</string>
     <string name="home_next_bridge_hint">For networks that block Tor</string>
-    <string name="home_next_add_bridges">Add new bridges</string>
+    <string name="home_next_ask_tor">Ask Tor for new bridges</string>
+    <string name="home_next_ask_tor_hint">Also works while Tor is blocked, takes up to half a minute</string>
+    <string name="home_next_add_bridges">Add bridges</string>
     <string name="home_next_add_bridges_hint">Use bridges that you got yourself</string>
     <string name="home_next_clock">Set the clock</string>
     <string name="home_next_clock_hint">Opens the date and time settings</string>
@@ -109,8 +114,6 @@
 
     <!-- Rows -->
     <string name="home_bridge">Bridge</string>
-    <string name="home_bridge_automatic">Automatic</string>
-    <string name="home_bridge_own">Your bridges</string>
     <string name="home_exit">Exit</string>
     <string name="home_exit_any">Any country</string>
     <string name="home_exit_looking_up">Finding out which address websites see</string>
@@ -140,6 +143,12 @@
     <string name="home_new_identity">New identity</string>
     <string name="home_new_identity_hint">New connections use a new route. Open connections stay as they are.</string>
 
+    <!-- After the first connection -->
+    <string name="home_tile">Connect faster</string>
+    <string name="home_tile_text">Add an OnionHop button to the Quick Settings, the panel at the top of the screen.</string>
+    <string name="home_tile_add">Add button</string>
+    <string name="home_tile_dismiss">No thanks</string>
+
     <!-- Before the first connect -->
     <string name="home_first_title">Before you connect</string>
     <string name="home_first_does">OnionHop sends your apps through Tor. Websites then see the address of a Tor relay, not yours.</string>
@@ -147,8 +156,4 @@
     <string name="home_first_permission">Android may now ask if OnionHop can set up a VPN. OnionHop has no servers of its own and collects nothing about you.</string>
     <string name="home_country">Your country</string>
     <string name="home_country_hint">Helps to find a way that works there</string>
-    <string name="home_country_automatic">Find out automatically</string>
-    <string name="home_country_search">Search countries</string>
-    <!-- 1: what the user has typed -->
-    <string name="home_country_none">No country matches \"%1$s\".</string>
 </resources>

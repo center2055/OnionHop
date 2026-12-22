@@ -6,6 +6,8 @@
     <string name="settings_exit">Exit</string>
     <string name="settings_boot">Connect after restart</string>
     <string name="settings_boot_hint">OnionHop connects once you have unlocked your phone.</string>
+    <string name="settings_tile">Add a Quick Settings button</string>
+    <string name="settings_tile_hint">Connect and disconnect without opening OnionHop.</string>
     <string name="settings_reset">Reset Smart Connect</string>
     <string name="settings_reset_hint">Forget what worked on your networks.</string>
     <string name="settings_reset_text">Smart Connect remembers what worked on each network, so that it connects faster. After a reset it tries everything again.</string>

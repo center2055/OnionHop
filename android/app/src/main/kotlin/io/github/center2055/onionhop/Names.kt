@@ -1,5 +1,6 @@
 package io.github.center2055.onionhop
 
+import android.content.Context
 import androidx.annotation.StringRes
 import io.github.center2055.onionhop.core.Transport
 import java.util.IllformedLocaleException
@@ -22,3 +23,6 @@ fun countryName(code: String, locale: Locale): String = try {
 } catch (_: IllformedLocaleException) {
     code
 }
+
+/** The same in the language of this context. */
+fun Context.countryName(code: String): String = countryName(code, resources.configuration.locales[0])

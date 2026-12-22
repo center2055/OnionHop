@@ -21,6 +21,23 @@
     <string name="bridge_reconnect">Reconnect to use this</string>
     <string name="bridge_reconnect_action">Reconnect</string>
 
+    <!-- Asking Tor for bridges -->
+    <string name="bridge_ask">Ask Tor for new bridges</string>
+    <string name="bridge_ask_hint">For when Automatic does not get through</string>
+    <string name="bridge_ask_title">New bridges from Tor</string>
+    <string name="bridge_ask_waiting">OnionHop asks the Tor Project which bridges to use in your country. This can take half a minute.</string>
+    <plurals name="bridge_ask_received">
+        <item quantity="one">Tor sent %d bridge. Automatic tries it the next time you connect.</item>
+        <item quantity="other">Tor sent %d bridges. Automatic tries them the next time you connect.</item>
+    </plurals>
+    <string name="bridge_ask_none">Tor has no other bridges for you right now.</string>
+    <string name="bridge_ask_unreachable">Could not reach Tor\'s bridge service. Try again later or on another network.</string>
+    <string name="bridge_ask_clock">The clock on this phone is wrong, and many bridges refuse to work then. Set the right time first.</string>
+    <string name="bridge_ask_connect">Connect</string>
+    <string name="bridge_ask_done">Done</string>
+    <string name="bridge_ask_again">Try again</string>
+    <string name="bridge_ask_set_clock">Set the clock</string>
+
     <string name="country_title">Your country</string>
     <string name="country_intro">Smart Connect picks the bridges for this country the next time you connect. Your choice stays on this phone.</string>
     <string name="country_automatic">Find it automatically</string>

@@ -9,9 +9,11 @@ import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.core.Bootstrap
 import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.settings.Settings
+import io.github.center2055.onionhop.settings.vpnOptions
 import io.github.center2055.onionhop.ui.home.HomeText.Part
 import io.github.center2055.onionhop.ui.home.HomeText.Words
 import io.github.center2055.onionhop.vpn.AppRule
+import io.github.center2055.onionhop.vpn.toScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -21,7 +23,8 @@ import org.junit.Test
 class HomeUiTest {
     private val someApps = Settings(apps = AppRule.Only(setOf("a")))
 
-    private fun ui(state: ConnectionState, settings: Settings = Settings()) = homeUi(state, settings)
+    private fun ui(state: ConnectionState, settings: Settings = Settings(), lockdown: Boolean = false) =
+        homeUi(state, settings, settings.vpnOptions { true }.apps.toScope(), lockdown)
 
     private fun connecting(percent: Int, holdsTraffic: Boolean = false, lastFailure: AttemptFailure? = null) =
         ConnectionState.Connecting(Transport.SNOWFLAKE, 2, 4, Bootstrap(percent, "conn"), lastFailure, holdsTraffic)
@@ -40,7 +43,7 @@ class HomeUiTest {
         assertEquals(R.string.home_off, ui.title)
         assertEquals(Words(R.string.home_off_sentence), ui.sentence)
         assertEquals(HomeButton.CONNECT, ui.button)
-        val rows = listOf(HomeRow.Bridge(Words(R.string.home_bridge_automatic)), HomeRow.ExitChoice("se"))
+        val rows = listOf(HomeRow.Bridge(Words(R.string.bridge_automatic)), HomeRow.ExitChoice("se"))
         assertEquals(rows, ui.rows)
     }
 
@@ -54,12 +57,12 @@ class HomeUiTest {
             HomeRow.Bridge(Words(R.string.transport_meek)), bridge(Settings(transport = Transport.MEEK)),
         )
         assertEquals(
-            HomeRow.Bridge(Words(R.string.home_bridge_own)),
+            HomeRow.Bridge(Words(R.string.bridge_own)),
             bridge(Settings(transport = Transport.MEEK, useOwnBridges = true, ownBridges = line)),
         )
         // Smart Connect takes over if no line of the user is valid.
         assertEquals(
-            HomeRow.Bridge(Words(R.string.home_bridge_automatic)),
+            HomeRow.Bridge(Words(R.string.bridge_automatic)),
             bridge(Settings(useOwnBridges = true, ownBridges = "nonsense")),
         )
     }
@@ -202,7 +205,7 @@ class HomeUiTest {
     fun `each failure offers what helps against it`() {
         fun first(reason: FailReason, percent: Int = 0) = ui(failed(reason, percent)).steps().firstOrNull()
         assertEquals(NextStep.CHECK_INTERNET, first(FailReason.NOTHING_GOT_THROUGH))
-        assertEquals(NextStep.ADD_BRIDGES, first(FailReason.NOTHING_GOT_THROUGH, percent = 5))
+        assertEquals(NextStep.ASK_TOR, first(FailReason.NOTHING_GOT_THROUGH, percent = 5))
         assertEquals(NextStep.ADD_BRIDGES, first(FailReason.NO_BRIDGES))
         assertEquals(NextStep.SET_CLOCK, first(FailReason.WRONG_CLOCK))
         assertEquals(NextStep.VPN_SETTINGS, first(FailReason.OTHER_VPN_ALWAYS_ON))
@@ -216,6 +219,16 @@ class HomeUiTest {
         val state = failed(FailReason.NOTHING_GOT_THROUGH, percent = 5, attempts = 1)
         assertTrue(NextStep.OTHER_BRIDGE in ui(state).steps())
         assertTrue(NextStep.LET_APP_CHOOSE in ui(state, Settings(transport = Transport.MEEK)).steps())
+    }
+
+    @Test
+    fun `no text promises a normal connection while Android blocks everything without the VPN`() {
+        val lockdown = Words(R.string.home_lockdown)
+        assertEquals(listOf(lockdown), ui(ConnectionState.Off, lockdown = true).notes)
+        assertEquals(Words(R.string.home_meanwhile_blocked_all), ui(connecting(10), lockdown = true).notes.last())
+        val reconnecting = ConnectionState.Reconnecting(Transport.SNOWFLAKE, bootstrap = null)
+        assertEquals(listOf(lockdown), ui(reconnecting, lockdown = true).notes)
+        assertEquals(lockdown, ui(failed(FailReason.TOR_STOPPED), lockdown = true).notes.last())
     }
 
     @Test

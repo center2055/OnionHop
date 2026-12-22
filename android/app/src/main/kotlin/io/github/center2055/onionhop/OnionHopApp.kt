@@ -20,6 +20,7 @@ import io.github.center2055.onionhop.net.MeekHttp
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.SettingsStore
 import io.github.center2055.onionhop.settings.connectChoices
+import io.github.center2055.onionhop.settings.isInstalled
 import io.github.center2055.onionhop.settings.settingsStorage
 import io.github.center2055.onionhop.settings.vpnOptions
 import io.github.center2055.onionhop.vpn.ConnectionController
@@ -76,7 +77,9 @@ class OnionHopApp : Application(), ConnectionOwner {
             choices = { settings.loaded.first().connectChoices() },
             log = ::log,
         )
-        createConnection(this, connector, networks, settings.loaded.map { it.vpnOptions() }.distinctUntilChanged(), ::log)
+        // Every connection asks anew what is installed, because apps come and go.
+        val options = settings.loaded.map { it.vpnOptions(packageManager::isInstalled) }.distinctUntilChanged()
+        createConnection(this, connector, networks, options, ::log)
     }
 
     val vpn: VpnLauncher by lazy { VpnLauncher(this, connection) }

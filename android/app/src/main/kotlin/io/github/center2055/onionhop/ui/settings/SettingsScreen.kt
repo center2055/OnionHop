@@ -1,5 +1,6 @@
 package io.github.center2055.onionhop.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -11,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import io.github.center2055.onionhop.OnionHopApp
 import io.github.center2055.onionhop.R
@@ -18,6 +20,8 @@ import io.github.center2055.onionhop.boot.BootReceiver
 import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.ThemeSetting
+import io.github.center2055.onionhop.tile.canOfferTile
+import io.github.center2055.onionhop.tile.offerTile
 import io.github.center2055.onionhop.ui.Destination
 import io.github.center2055.onionhop.ui.components.MainButton
 import io.github.center2055.onionhop.ui.components.ScreenFrame
@@ -32,9 +36,13 @@ fun SettingsScreen(settings: Settings, onChange: ChangeSettings, onOpen: (Destin
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val resetDone = stringResource(R.string.settings_reset_done)
+    val resources = LocalResources.current
     var connectsAfterRestart by remember { mutableStateOf(BootReceiver.isEnabled(context)) }
     var sheet by rememberSaveable { mutableStateOf<SettingsSheet?>(null) }
+
+    fun say(@StringRes text: Int) {
+        scope.launch { snackbar.showSnackbar(resources.getString(text)) }
+    }
 
     ScreenFrame(stringResource(R.string.settings_title), snackbar = snackbar) { padding ->
         SettingsList(
@@ -48,6 +56,7 @@ fun SettingsScreen(settings: Settings, onChange: ChangeSettings, onOpen: (Destin
             language = chosenLanguage,
             onOpen = onOpen,
             onSheet = { sheet = it },
+            onAddTile = if (canOfferTile()) ({ offerTile(context, ::say) }) else null,
             padding = padding,
         )
     }
@@ -75,7 +84,7 @@ fun SettingsScreen(settings: Settings, onChange: ChangeSettings, onOpen: (Destin
             onReset = {
                 close()
                 (context.applicationContext as OnionHopApp).forgetNetworks()
-                scope.launch { snackbar.showSnackbar(resetDone) }
+                say(R.string.settings_reset_done)
             },
             onDismiss = close,
         )

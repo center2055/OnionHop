@@ -9,11 +9,9 @@ import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.core.tor.BootstrapStage
 import io.github.center2055.onionhop.label
 import io.github.center2055.onionhop.settings.Settings
-import io.github.center2055.onionhop.settings.connectChoices
-import io.github.center2055.onionhop.settings.vpnOptions
+import io.github.center2055.onionhop.ui.bridge.bridgeChoice
 import io.github.center2055.onionhop.ui.home.HomeText.Part
 import io.github.center2055.onionhop.ui.home.HomeText.Words
-import io.github.center2055.onionhop.vpn.toScope
 
 /** What Home shows, still without a language, so that one test covers every state. */
 internal data class HomeUi(
@@ -57,34 +55,35 @@ internal sealed interface HomeRow {
     data class Step(val step: NextStep) : HomeRow
 }
 
-internal fun homeUi(state: ConnectionState, settings: Settings): HomeUi {
-    val scope = settings.vpnOptions().apps.toScope()
+/** [scope]: the apps that go through Tor. With [lockdown] Android blocks the internet of everything outside the VPN. */
+internal fun homeUi(state: ConnectionState, settings: Settings, scope: AppScope, lockdown: Boolean): HomeUi {
     val bulb = bulbLook(state)
-    val choices = listOf(HomeRow.Bridge(bridgeChoice(settings)), HomeRow.ExitChoice(settings.exitCountry))
+    val choices = listOf(HomeRow.Bridge(Words(settings.bridgeChoice.title)), HomeRow.ExitChoice(settings.exitCountry))
     return when (state) {
         ConnectionState.Off -> HomeUi(
             bulb, R.string.home_off, HomeButton.CONNECT, choices, Words(R.string.home_off_sentence),
+            notes = listOfNotNull(Words(R.string.home_lockdown).takeIf { lockdown }),
         )
         ConnectionState.NeedsPermission -> HomeUi(
             bulb, R.string.home_permission, HomeButton.CONTINUE, choices, Words(R.string.home_permission_sentence),
         )
         is ConnectionState.Preparing -> HomeUi(
             bulb, R.string.home_connecting, HomeButton.CANCEL, choices, Words(R.string.home_preparing),
-            notes = listOf(meanwhile(state.holdsTraffic, scope)),
+            notes = listOf(meanwhile(state.holdsTraffic, scope, lockdown)),
         )
         is ConnectionState.Connecting -> HomeUi(
             bulb, R.string.home_connecting, HomeButton.CANCEL,
             rows = listOf(HomeRow.Bridge(attempt(state)), HomeRow.ExitChoice(settings.exitCountry)),
             sentence = step(state.bootstrap.percent, state.transport),
             percent = state.bootstrap.percent,
-            notes = listOfNotNull(lastFailure(state), meanwhile(state.holdsTraffic, scope)),
+            notes = listOfNotNull(lastFailure(state), meanwhile(state.holdsTraffic, scope, lockdown)),
             attempt = state.attempt,
         )
         is ConnectionState.Checking -> HomeUi(
             bulb, R.string.home_checking, HomeButton.CANCEL,
             rows = listOf(HomeRow.Bridge(name(state.transport)), HomeRow.ExitChoice(settings.exitCountry)),
             sentence = Words(R.string.home_checking_sentence),
-            notes = listOf(meanwhile(state.holdsTraffic, scope)),
+            notes = listOf(meanwhile(state.holdsTraffic, scope, lockdown)),
         )
         is ConnectionState.Connected -> HomeUi(
             bulb, R.string.home_connected, HomeButton.DISCONNECT,
@@ -103,7 +102,7 @@ internal fun homeUi(state: ConnectionState, settings: Settings): HomeUi {
             sentence = Words(
                 if (scope.isEverything) R.string.home_reconnecting_all else R.string.home_reconnecting_some,
             ),
-            notes = listOf(Words(R.string.home_disconnect_releases)),
+            notes = listOf(Words(if (lockdown) R.string.home_lockdown else R.string.home_disconnect_releases)),
         )
         is ConnectionState.NoInternet -> HomeUi(
             bulb, R.string.home_no_internet,
@@ -112,7 +111,7 @@ internal fun homeUi(state: ConnectionState, settings: Settings): HomeUi {
             sentence = Words(R.string.home_no_internet_sentence),
             notes = listOfNotNull(
                 Words(R.string.home_no_internet_sign_in),
-                blocked(scope).takeIf { state.holdsTraffic },
+                blocked(scope, lockdown).takeIf { state.holdsTraffic },
             ),
         )
         is ConnectionState.Failed -> HomeUi(
@@ -121,21 +120,12 @@ internal fun homeUi(state: ConnectionState, settings: Settings): HomeUi {
             sentence = failureSentence(state),
             notes = listOfNotNull(
                 failureCause(state),
-                if (state.holdsTraffic) blocked(scope) else Words(R.string.home_off_sentence),
+                if (state.holdsTraffic) blocked(scope, lockdown) else Words(if (lockdown) R.string.home_lockdown else R.string.home_off_sentence),
             ),
             offersDisconnect = state.holdsTraffic,
         )
         ConnectionState.Disconnecting -> HomeUi(bulb, R.string.home_disconnecting, HomeButton.DISCONNECTING, choices)
     }
-}
-
-/** True if Smart Connect decides about the way into Tor. */
-internal val Settings.isAutomatic: Boolean get() = transport == null && connectChoices().ownBridges.isEmpty()
-
-private fun bridgeChoice(settings: Settings): HomeText = when {
-    settings.connectChoices().ownBridges.isNotEmpty() -> Words(R.string.home_bridge_own)
-    settings.transport != null -> name(settings.transport)
-    else -> Words(R.string.home_bridge_automatic)
 }
 
 private fun name(transport: Transport): HomeText = Words(transport.label)
@@ -182,13 +172,18 @@ private fun protectedApps(scope: AppScope): HomeText = when {
 }
 
 /** What the apps can do until Tor is ready. */
-private fun meanwhile(holdsTraffic: Boolean, scope: AppScope): HomeText = Words(
+private fun meanwhile(holdsTraffic: Boolean, scope: AppScope, lockdown: Boolean): HomeText = Words(
     when {
-        !holdsTraffic -> R.string.home_meanwhile_normal
-        scope.isEverything -> R.string.home_meanwhile_blocked_all
-        else -> R.string.home_meanwhile_blocked_some
+        lockdown || holdsTraffic && scope.isEverything -> R.string.home_meanwhile_blocked_all
+        holdsTraffic -> R.string.home_meanwhile_blocked_some
+        else -> R.string.home_meanwhile_normal
     },
 )
 
-private fun blocked(scope: AppScope): HomeText =
-    Words(if (scope.isEverything) R.string.home_blocked_all else R.string.home_blocked_some)
+private fun blocked(scope: AppScope, lockdown: Boolean): HomeText = Words(
+    when {
+        lockdown -> R.string.home_lockdown
+        scope.isEverything -> R.string.home_blocked_all
+        else -> R.string.home_blocked_some
+    },
+)

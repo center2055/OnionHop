@@ -49,7 +49,7 @@ private fun ConnectedPreview() = Home(connected)
 @Composable
 private fun Home(state: ConnectionState) = OnionHopTheme {
     HomeContent(
-        ui = homeUi(state, Settings()),
+        ui = homeUi(state, Settings(), AppScope.All, lockdown = false),
         route = listOf("de", "fr", "se").zip(
             listOf(RouteStep.Role.FIRST, RouteStep.Role.MIDDLE, RouteStep.Role.EXIT),
         ) { country, role -> RouteStep(role, country) },

@@ -1,5 +1,6 @@
 package io.github.center2055.onionhop.ui.home
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +22,11 @@ internal fun FirstConnectSheet(
     onContinue: () -> Unit,
     onDismiss: () -> Unit,
 ) = SheetFrame(stringResource(R.string.home_first_title), onDismiss) {
+    FirstConnectDetails(country, onChooseCountry, onContinue)
+}
+
+@Composable
+internal fun ColumnScope.FirstConnectDetails(country: String?, onChooseCountry: () -> Unit, onContinue: () -> Unit) {
     Paragraph(stringResource(R.string.home_first_does))
     Paragraph(stringResource(R.string.home_first_does_not))
     LinkRow(

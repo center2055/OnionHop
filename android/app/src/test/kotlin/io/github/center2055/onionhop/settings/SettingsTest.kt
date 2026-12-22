@@ -17,7 +17,7 @@ class SettingsTest {
     @Test
     fun `a new user gets Smart Connect for all apps`() {
         assertEquals(ConnectChoices(), Settings().connectChoices())
-        assertEquals(VpnOptions(), Settings().vpnOptions())
+        assertEquals(VpnOptions(), Settings().vpnOptions { true })
     }
 
     @Test
@@ -31,8 +31,19 @@ class SettingsTest {
 
     @Test
     fun `all apps go through Tor until the first one is chosen`() {
-        assertEquals(AppRule.All, Settings(apps = AppRule.Only(emptySet())).vpnOptions().apps)
+        assertEquals(AppRule.All, Settings(apps = AppRule.Only(emptySet())).vpnOptions { true }.apps)
         val chosen = AppRule.Only(setOf("com.example.chat"))
-        assertEquals(chosen, Settings(apps = chosen).vpnOptions().apps)
+        assertEquals(chosen, Settings(apps = chosen).vpnOptions { true }.apps)
+    }
+
+    @Test
+    fun `apps that are gone do not count`() {
+        val names = setOf("com.example.chat", "com.example.gone")
+        fun used(rule: AppRule) = Settings(apps = rule).vpnOptions { it != "com.example.gone" }.apps
+
+        assertEquals(AppRule.Only(setOf("com.example.chat")), used(AppRule.Only(names)))
+        assertEquals(AppRule.Except(setOf("com.example.chat")), used(AppRule.Except(names)))
+        assertEquals(AppRule.All, used(AppRule.Only(setOf("com.example.gone"))))
+        assertEquals(AppRule.All, used(AppRule.Except(setOf("com.example.gone"))))
     }
 }
