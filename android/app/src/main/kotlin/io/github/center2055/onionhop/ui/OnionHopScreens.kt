@@ -1,0 +1,40 @@
+package io.github.center2055.onionhop.ui
+
+import androidx.compose.runtime.Composable
+import io.github.center2055.onionhop.ConnectionState
+import io.github.center2055.onionhop.log.LogBook
+import io.github.center2055.onionhop.settings.ChangeSettings
+import io.github.center2055.onionhop.settings.Settings
+import io.github.center2055.onionhop.ui.about.AboutScreen
+import io.github.center2055.onionhop.ui.about.LicencesScreen
+import io.github.center2055.onionhop.ui.apps.AppsScreen
+import io.github.center2055.onionhop.ui.bridge.BridgeScreen
+import io.github.center2055.onionhop.ui.bridge.OwnBridgesScreen
+import io.github.center2055.onionhop.ui.exit.ExitScreen
+import io.github.center2055.onionhop.ui.home.HomeScreen
+import io.github.center2055.onionhop.ui.logs.LogsScreen
+import io.github.center2055.onionhop.ui.settings.SettingsScreen
+
+/** The whole app: gives every destination its screen. */
+@Composable
+fun OnionHopScreens(
+    connection: ConnectionState,
+    actions: ConnectionActions,
+    settings: Settings,
+    onChange: ChangeSettings,
+    logBook: LogBook,
+) = AppShell { destination, navigator ->
+    val onOpen = navigator::open
+    val onBack = navigator::back
+    when (destination) {
+        Destination.HOME -> HomeScreen(connection, actions, settings, onChange, onOpen)
+        Destination.APPS -> AppsScreen(settings, onChange)
+        Destination.SETTINGS -> SettingsScreen(settings, onChange, onOpen)
+        Destination.BRIDGE -> BridgeScreen(connection, actions, settings, onChange, onOpen, onBack)
+        Destination.OWN_BRIDGES -> OwnBridgesScreen(connection, actions, settings, onChange, onBack)
+        Destination.EXIT -> ExitScreen(settings, onChange, onBack)
+        Destination.LOGS -> LogsScreen(logBook, onBack)
+        Destination.ABOUT -> AboutScreen(onOpen, onBack)
+        Destination.LICENCES -> LicencesScreen(onBack)
+    }
+}

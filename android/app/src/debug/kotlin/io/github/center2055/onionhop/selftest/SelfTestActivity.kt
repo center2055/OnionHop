@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-/** First test build only: shows whether this device can run OnionHop's parts. */
+/** Shows whether this device can run OnionHop's parts. Has its own app icon. */
 class SelfTestActivity : ComponentActivity() {
     private val results = mutableStateListOf<SelfTest.Result>()
     private val consent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {

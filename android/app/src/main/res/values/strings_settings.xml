@@ -1,0 +1,7 @@
+<resources>
+    <!-- Settings, logs, about and licences. Names start with settings_, logs_, about_ or licences_. -->
+    <string name="settings_title">Settings</string>
+    <string name="logs_title">Log</string>
+    <string name="about_title">About</string>
+    <string name="licences_title">Licences</string>
+</resources>

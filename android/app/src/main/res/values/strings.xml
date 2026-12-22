@@ -1,5 +1,12 @@
 <resources>
+    <!-- Used by more than one screen, or outside the screens. The texts of the screens are in the other strings files. -->
     <string name="app_name" translatable="false">OnionHop</string>
+
+    <string name="nav_home">Home</string>
+    <string name="nav_apps">Apps</string>
+    <string name="nav_settings">Settings</string>
+    <string name="back">Back</string>
+    <string name="clear_search">Clear search</string>
 
     <string name="notification_channel">Connection status</string>
     <string name="notification_connecting">Connecting</string>

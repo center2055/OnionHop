@@ -16,24 +16,24 @@
         android:name=".OnionHopApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
         android:fullBackupContent="@xml/full_backup_content"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.OnionHop">
+        android:theme="@style/Theme.OnionHop"
+        tools:targetApi="33">
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTask">
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.OnionHop.Starting">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity
-            android:name=".selftest.SelfTestActivity"
-            android:exported="false" />
-        <!-- The priority makes Android pick this service, not the self-test, as the always-on VPN.
+        <!-- The priority makes Android pick this service as the always-on VPN, not the self-test of debug builds.
              Lint asks for an alarm permission, but the VPN permission allows this service type as well. -->
         <service
             android:name=".vpn.OnionVpnService"
@@ -64,13 +64,14 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- Keeps the app's language on Android 12 and older. Newer versions keep it themselves. -->
         <service
-            android:name=".selftest.SelfTestVpnService"
-            android:exported="false"
-            android:permission="android.permission.BIND_VPN_SERVICE">
-            <intent-filter>
-                <action android:name="android.net.VpnService" />
-            </intent-filter>
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="true" />
         </service>
     </application>
 </manifest>

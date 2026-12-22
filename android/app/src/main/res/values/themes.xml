@@ -1,4 +1,12 @@
 <resources>
-    <color name="brand">#5031A8</color>
-    <style name="Theme.OnionHop" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- AppCompat lets people choose the app's language on Android 12 and older. -->
+    <style name="Theme.OnionHop" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/screen</item>
+    </style>
+    <style name="Theme.OnionHop.Starting" parent="Theme.SplashScreen.IconBackground">
+        <item name="windowSplashScreenBackground">@color/screen</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/brand</item>
+        <item name="postSplashScreenTheme">@style/Theme.OnionHop</item>
+    </style>
 </resources>

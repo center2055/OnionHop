@@ -1,0 +1,38 @@
+package io.github.center2055.onionhop.settings
+
+import io.github.center2055.onionhop.connect.ConnectChoices
+import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.vpn.AppRule
+import io.github.center2055.onionhop.vpn.VpnOptions
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class SettingsTest {
+    private val fingerprint = "0123456789ABCDEF0123456789ABCDEF01234567"
+    private val bridges = """
+        obfs4 192.0.2.10:443 $fingerprint cert=${"A".repeat(70)} iat-mode=0
+        obfs4 192.0.2.11:443 without its key
+    """.trimIndent()
+
+    @Test
+    fun `a new user gets Smart Connect for all apps`() {
+        assertEquals(ConnectChoices(), Settings().connectChoices())
+        assertEquals(VpnOptions(), Settings().vpnOptions())
+    }
+
+    @Test
+    fun `only valid own bridges are used, and only when they are chosen`() {
+        val settings = Settings(country = "ir", transport = Transport.MEEK, ownBridges = bridges)
+        assertEquals(ConnectChoices("ir", Transport.MEEK), settings.connectChoices())
+
+        val own = settings.copy(useOwnBridges = true).connectChoices().ownBridges
+        assertEquals(listOf("192.0.2.10"), own.map { it.host })
+    }
+
+    @Test
+    fun `all apps go through Tor until the first one is chosen`() {
+        assertEquals(AppRule.All, Settings(apps = AppRule.Only(emptySet())).vpnOptions().apps)
+        val chosen = AppRule.Only(setOf("com.example.chat"))
+        assertEquals(chosen, Settings(apps = chosen).vpnOptions().apps)
+    }
+}

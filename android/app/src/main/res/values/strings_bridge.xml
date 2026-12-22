@@ -1,0 +1,6 @@
+<resources>
+    <!-- Bridge, your bridges and exit. Names start with bridge_, own_bridges_ or exit_. -->
+    <string name="bridge_title">Bridge</string>
+    <string name="own_bridges_title">Your bridges</string>
+    <string name="exit_title">Exit</string>
+</resources>

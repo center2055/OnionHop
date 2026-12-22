@@ -1,0 +1,5 @@
+<resources>
+    <color name="brand">#5031A8</color>
+    <!-- The background of the app, for the moment before the first screen is drawn. The same as in ui/theme/Colors.kt. -->
+    <color name="screen">#F4F4F7</color>
+</resources>

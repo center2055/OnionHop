@@ -412,6 +412,42 @@ class ConnectionControllerTest {
         assertEquals(2, connector.requests.size)
     }
 
+    // Reconnecting on request
+
+    @Test
+    fun `reconnect starts over and lets nothing out meanwhile`() = test { controller ->
+        val session = connected(controller)
+        connector.attempts += succeeds(FakeSession())
+        controller.reconnect()
+        runCurrent()
+        assertTrue(session.stopped)
+        assertTrue(tunnelIsOpen)
+        assertTrue(controller.stateAs<Connecting>().holdsTraffic)
+        wait(1_000)
+        assertTrue(controller.state.value is Connected)
+    }
+
+    @Test
+    fun `a failed reconnect keeps the internet blocked`() = test { controller ->
+        connected(controller)
+        connector.attempts += fails(nothingThere)
+        controller.reconnect()
+        wait(1_000)
+        assertTrue(controller.stateAs<Failed>().holdsTraffic)
+        assertTrue(tunnelIsOpen)
+        controller.disconnect()
+        runCurrent()
+        assertFalse(tunnelIsOpen)
+    }
+
+    @Test
+    fun `reconnect without a connection does nothing`() = test { controller ->
+        controller.reconnect()
+        runCurrent()
+        assertEquals(Off, controller.state.value)
+        assertFalse(memory.wanted)
+    }
+
     // Ending
 
     @Test

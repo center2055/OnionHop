@@ -1,0 +1,4 @@
+<resources>
+    <!-- Apps: which apps go through Tor. Names start with apps_. -->
+    <string name="apps_title">Apps</string>
+</resources>

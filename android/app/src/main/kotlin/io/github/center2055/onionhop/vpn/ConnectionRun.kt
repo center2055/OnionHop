@@ -71,7 +71,8 @@ internal class ConnectionRun(
         val host = withTimeoutOrNull(SERVICE_LIMIT_MILLIS) { service.filterNotNull().first() }
             ?: return@coroutineScope failure(FailReason.INTERNAL)
         keepsTrying = trigger == ConnectTrigger.SYSTEM || host.systemVpn.alwaysOn || host.systemVpn.lockdown
-        holdsTraffic = keepsTrying || parts.options.first().blockWhileConnecting
+        // An open tunnel is left from before a reconnect. Closing it now would surprise the user.
+        holdsTraffic = keepsTrying || tunnel.isOpen || parts.options.first().blockWhileConnecting
         socksPort = parts.freePort()
 
         val settings = launch { followTunnelSettings() }

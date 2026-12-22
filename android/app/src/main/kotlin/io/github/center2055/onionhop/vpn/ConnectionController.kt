@@ -49,6 +49,7 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
         data class Connect(val trigger: ConnectTrigger) : Command
         data class End(val state: ConnectionState) : Command
         data object AskPermission : Command
+        data object Reconnect : Command
         data object NewIdentity : Command
         data class ServiceStarted(val host: TunnelHost, val startId: Int) : Command
         data class ServiceGone(val host: TunnelHost) : Command
@@ -81,6 +82,9 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
      * being made this only ends a pause between two attempts.
      */
     fun connect(trigger: ConnectTrigger) = send(Command.Connect(trigger))
+
+    /** Starts over with the current settings and keeps an open tunnel. Does nothing without a connection. */
+    fun reconnect() = send(Command.Reconnect)
     fun disconnect() = send(Command.End(ConnectionState.Off))
     fun newIdentity() = send(Command.NewIdentity)
     fun permissionNeeded() = send(Command.AskPermission)
@@ -102,6 +106,10 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
             is Command.Connect -> if (isRunning) run?.retryNow() else start(command.trigger)
             is Command.End -> end(command.state)
             Command.AskPermission -> if (isIdle) _state.value = ConnectionState.NeedsPermission
+            Command.Reconnect -> if (isRunning) {
+                runJob?.cancel()
+                start(ConnectTrigger.USER)
+            }
             Command.NewIdentity -> run?.newIdentity()
             is Command.ServiceStarted -> {
                 host.value = command.host
