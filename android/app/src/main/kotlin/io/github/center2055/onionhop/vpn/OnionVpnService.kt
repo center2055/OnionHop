@@ -1,0 +1,122 @@
+package io.github.center2055.onionhop.vpn
+
+import android.annotation.SuppressLint
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.VpnService
+import android.os.Build
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import io.github.center2055.onionhop.ConnectionState
+import io.github.center2055.onionhop.FailReason
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** The application implements this. The connection belongs to the process, not to one service instance. */
+interface ConnectionOwner {
+    val connection: ConnectionController
+}
+
+/** Keeps the process in the foreground and gives the connection its VPN interface. All decisions are made elsewhere. */
+class OnionVpnService : VpnService(), TunnelHost {
+    private val connection by lazy { (application as ConnectionOwner).connection }
+    private val notification by lazy { StatusNotification(this) }
+    private val scope = CoroutineScope(Dispatchers.Main.immediate)
+
+    override val ownPackage: String get() = packageName
+    override val systemVpn: SystemVpn
+        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) SystemVpn(isAlwaysOn, isLockdownEnabled) else SystemVpn()
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // First of all: Android ends the app if this comes too late.
+        if (!enterForeground()) {
+            connection.permissionRefused(FailReason.PERMISSION_DECLINED)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        when (intent?.action) {
+            ACTION_HOST -> Unit
+            ACTION_DISCONNECT -> connection.disconnect()
+            ACTION_NEW_IDENTITY -> connection.newIdentity()
+            SERVICE_INTERFACE -> connection.connect(ConnectTrigger.SYSTEM) // always-on VPN
+            // Android restarts the service without an action after it ended the process.
+            null -> if (connection.wanted) connection.connect(ConnectTrigger.SYSTEM)
+        }
+        connection.serviceStarted(this, startId)
+        return START_STICKY
+    }
+
+    @SuppressLint("InlinedApi") // ServiceCompat drops the type where Android does not know it
+    private fun enterForeground(): Boolean = try {
+        ServiceCompat.startForeground(
+            this,
+            StatusNotification.ID,
+            notification.build(connection.state.value),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
+        )
+        true
+    } catch (_: SecurityException) { // the VPN permission is gone
+        false
+    } catch (_: IllegalStateException) { // Android refuses a start from the background
+        false
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        scope.launch {
+            connection.state.collect {
+                notification.update(it)
+                delay(NOTIFICATION_INTERVAL_MILLIS)
+            }
+        }
+    }
+
+    override fun establish(spec: TunnelSpec): Established = Builder().establish(spec, openAppIntent())
+
+    override fun release(startId: Int) {
+        if (!stopSelfResult(startId)) return
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        // A failure stays readable after the service has ended.
+        val state = connection.state.value
+        if (state is ConnectionState.Failed) notification.update(state)
+    }
+
+    override fun onRevoke() = connection.revoked()
+
+    override fun onDestroy() {
+        connection.serviceGone(this)
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        /** Only asks for the service itself; what to do has been told to the [ConnectionController]. */
+        private const val ACTION_HOST = "io.github.center2055.onionhop.HOST"
+        private const val ACTION_DISCONNECT = "io.github.center2055.onionhop.DISCONNECT"
+        private const val ACTION_NEW_IDENTITY = "io.github.center2055.onionhop.NEW_IDENTITY"
+        private const val NOTIFICATION_INTERVAL_MILLIS = 1_000L
+
+        /** The caller has checked the VPN permission. */
+        internal fun start(context: Context) =
+            ContextCompat.startForegroundService(context, intent(context, ACTION_HOST))
+
+        internal fun disconnectIntent(context: Context) = pendingIntent(context, ACTION_DISCONNECT)
+        internal fun newIdentityIntent(context: Context) = pendingIntent(context, ACTION_NEW_IDENTITY)
+
+        private fun intent(context: Context, action: String) =
+            Intent(context, OnionVpnService::class.java).setAction(action)
+
+        private fun pendingIntent(context: Context, action: String): PendingIntent =
+            PendingIntent.getForegroundService(context, 0, intent(context, action), PendingIntent.FLAG_IMMUTABLE)
+    }
+}
+
+internal fun Context.openAppIntent(): PendingIntent? =
+    packageManager.getLaunchIntentForPackage(packageName)?.let {
+        PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE)
+    }

@@ -1,0 +1,147 @@
+package io.github.center2055.onionhop.vpn
+
+import io.github.center2055.onionhop.core.Bootstrap
+import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.net.NetworkMonitor
+import io.github.center2055.onionhop.net.NetworkStatus
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/** What one call of [FakeConnector.connect] does. */
+typealias Attempt = suspend (ConnectRequest, (ConnectProgress) -> Unit) -> ConnectOutcome
+
+/** Plays the given attempts one after the other, then waits like a Tor that gets nowhere. */
+class FakeConnector : Connector {
+    val requests = mutableListOf<ConnectRequest>()
+    val attempts = ArrayDeque<Attempt>()
+    var cancelled = 0
+
+    override suspend fun connect(request: ConnectRequest, onProgress: (ConnectProgress) -> Unit): ConnectOutcome {
+        requests += request
+        val attempt = attempts.removeFirstOrNull() ?: hangs()
+        var finished = false
+        try {
+            return attempt(request, onProgress).also { finished = true }
+        } finally {
+            if (!finished) cancelled++
+        }
+    }
+
+    companion object {
+        fun attempting(percent: Int, transport: Transport = Transport.OBFS4) = ConnectProgress.Attempting(
+            transport, attempt = 1, attempts = 3, Bootstrap(percent, "conn"), lastFailure = null,
+        )
+
+        fun hangs(progress: ConnectProgress = attempting(5)): Attempt = { _, report ->
+            report(progress)
+            awaitCancellation()
+        }
+
+        fun fails(outcome: ConnectOutcome.Failed, afterMillis: Long = 1_000): Attempt = { _, report ->
+            report(attempting(outcome.furthestPercent))
+            delay(afterMillis)
+            outcome
+        }
+
+        fun succeeds(session: FakeSession, afterMillis: Long = 1_000): Attempt = { request, report ->
+            report(attempting(50, session.transport))
+            delay(afterMillis)
+            session.portOr(request.socksPort)
+            ConnectOutcome.Ready(session)
+        }
+    }
+}
+
+class FakeSession(
+    override val transport: Transport = Transport.OBFS4,
+    private val otherPort: Int? = null,
+    private val stopMillis: Long = 0,
+) : TorSession {
+    private val ended = CompletableDeferred<Unit>()
+    override var socksPort = 0
+        private set
+    var stopped = false
+        private set
+    var identities = 0
+        private set
+    val exitCountries = mutableListOf<String?>()
+
+    fun portOr(requested: Int) {
+        socksPort = otherPort ?: requested
+    }
+
+    fun die() {
+        ended.complete(Unit)
+    }
+
+    override suspend fun awaitEnd() = ended.await()
+    override suspend fun countryOf(ip: String) = "se"
+    override suspend fun newIdentity() {
+        identities++
+    }
+
+    override suspend fun setExitCountry(countryCode: String?) {
+        exitCountries += countryCode
+    }
+
+    override suspend fun stop() {
+        delay(stopMillis)
+        stopped = true
+    }
+}
+
+/** Records in [events] what happens to the interface and the engine, in order. */
+class FakeEngine(private val events: MutableList<String>) : TunnelEngine {
+    override var isRunning = false
+    var works = true
+    var startMillis = 0L
+
+    override suspend fun start(tunFd: Int, socksPort: Int): Boolean {
+        events += "start $tunFd on $socksPort"
+        delay(startMillis)
+        isRunning = works
+        return works
+    }
+
+    override suspend fun stop() {
+        events += "stop"
+        isRunning = false
+    }
+}
+
+class FakeHost(private val events: MutableList<String>) : TunnelHost {
+    override val ownPackage = "own"
+    override var systemVpn = SystemVpn()
+    var refusal: Established? = null
+    val specs = mutableListOf<TunnelSpec>()
+    val released = mutableListOf<Int>()
+
+    override fun establish(spec: TunnelSpec): Established {
+        refusal?.let { return it }
+        specs += spec
+        val number = specs.size
+        events += "establish $number"
+        return Established.Open(
+            object : Tun {
+                override val fd = number
+                override fun close() {
+                    events += "close $number"
+                }
+            },
+        )
+    }
+
+    override fun release(startId: Int) {
+        released += startId
+    }
+}
+
+class FakeNetworks(initial: NetworkStatus = NetworkStatus.Online(1)) : NetworkMonitor {
+    override val status = MutableStateFlow(initial)
+}
+
+class FakeMemory : ConnectionMemory {
+    override var wanted = false
+}

@@ -1,0 +1,168 @@
+package io.github.center2055.onionhop.vpn
+
+import io.github.center2055.onionhop.ConnectionState
+import io.github.center2055.onionhop.FailReason
+import io.github.center2055.onionhop.net.ExitLookup
+import io.github.center2055.onionhop.net.NetworkMonitor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** Everything a connection is made of. */
+class ConnectionParts(
+    val connector: Connector,
+    val tunnel: TunSession,
+    val networks: NetworkMonitor,
+    val exits: ExitLookup,
+    val options: Flow<VpnOptions>,
+    val memory: ConnectionMemory,
+    val freePort: () -> Int,
+    val elapsedRealtime: () -> Long,
+    val log: (String) -> Unit,
+)
+
+enum class ConnectTrigger {
+    /** Somebody pressed Connect and is looking at the screen. */
+    USER,
+
+    /**
+     * Always-on VPN, a restart of the phone or of this process. Nobody is watching, so it keeps trying, and it
+     * blocks the internet meanwhile.
+     */
+    SYSTEM,
+}
+
+/**
+ * Owns the connection and its [state]. One coroutine takes all commands in order, so pressing buttons quickly or
+ * Android starting the service twice does no harm.
+ *
+ * [scope] must run one coroutine at a time (`limitedParallelism(1)`): the state is written without locks.
+ */
+class ConnectionController(private val parts: ConnectionParts, private val scope: CoroutineScope) {
+    private sealed interface Command {
+        data class Connect(val trigger: ConnectTrigger) : Command
+        data class End(val state: ConnectionState) : Command
+        data object AskPermission : Command
+        data object NewIdentity : Command
+        data class ServiceStarted(val host: TunnelHost, val startId: Int) : Command
+        data class ServiceGone(val host: TunnelHost) : Command
+    }
+
+    private val commands = Channel<Command>(Channel.UNLIMITED)
+    private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Off)
+    private val _systemVpn = MutableStateFlow(SystemVpn())
+    private val host = MutableStateFlow<TunnelHost?>(null)
+    private var startId = 0
+    private var run: ConnectionRun? = null
+    private var runJob: Job? = null
+
+    val state: StateFlow<ConnectionState> = _state.asStateFlow()
+
+    /** As of the last start of the service. */
+    val systemVpn: StateFlow<SystemVpn> = _systemVpn.asStateFlow()
+
+    /** Whether there is a connection to restore after the process or the app was replaced. */
+    val wanted: Boolean get() = parts.memory.wanted
+
+    init {
+        scope.launch {
+            for (command in commands) handle(command)
+        }
+    }
+
+    /**
+     * The VPN permission must be there already, and the service must be started right after. While a connection is
+     * being made this only ends a pause between two attempts.
+     */
+    fun connect(trigger: ConnectTrigger) = send(Command.Connect(trigger))
+    fun disconnect() = send(Command.End(ConnectionState.Off))
+    fun newIdentity() = send(Command.NewIdentity)
+    fun permissionNeeded() = send(Command.AskPermission)
+    fun permissionRefused(reason: FailReason) = send(Command.End(failed(reason)))
+
+    fun revoked() = send(Command.End(failed(FailReason.OTHER_VPN_TOOK_OVER)))
+    fun serviceStarted(host: TunnelHost, startId: Int) = send(Command.ServiceStarted(host, startId))
+    fun serviceGone(host: TunnelHost) = send(Command.ServiceGone(host))
+
+    private fun send(command: Command) {
+        commands.trySend(command)
+    }
+
+    private val isRunning: Boolean get() = runJob?.isActive == true
+    private val isIdle: Boolean get() = !isRunning && !parts.tunnel.isOpen
+
+    private suspend fun handle(command: Command) {
+        when (command) {
+            is Command.Connect -> if (isRunning) run?.retryNow() else start(command.trigger)
+            is Command.End -> end(command.state)
+            Command.AskPermission -> if (isIdle) _state.value = ConnectionState.NeedsPermission
+            Command.NewIdentity -> run?.newIdentity()
+            is Command.ServiceStarted -> {
+                host.value = command.host
+                startId = command.startId
+                _systemVpn.value = command.host.systemVpn
+                if (isIdle) release()
+            }
+            is Command.ServiceGone -> if (host.value === command.host) {
+                host.value = null
+                if (!isIdle) end(ConnectionState.Off)
+            }
+        }
+    }
+
+    private fun start(trigger: ConnectTrigger) {
+        parts.memory.wanted = true
+        _state.value = ConnectionState.Preparing(parts.tunnel.isOpen)
+        val previous = runJob
+        val next = ConnectionRun(parts, host, _state, trigger)
+        run = next
+        runJob = scope.launch {
+            previous?.join()
+            giveUp(next.run())
+        }
+    }
+
+    private suspend fun giveUp(failure: ConnectionState.Failed) {
+        parts.log("Giving up: ${failure.reason}")
+        if (!failure.holdsTraffic) {
+            parts.memory.wanted = false
+            parts.tunnel.close()
+        }
+        _state.value = failure
+        if (!failure.holdsTraffic) release()
+    }
+
+    private suspend fun end(state: ConnectionState) {
+        parts.memory.wanted = false
+        if (!isIdle) {
+            parts.log("Disconnecting")
+            _state.value = ConnectionState.Disconnecting
+            runJob?.cancel()
+            withTimeoutOrNull(DISCONNECT_LIMIT_MILLIS) {
+                parts.tunnel.close()
+                runJob?.join()
+            }
+        }
+        _state.value = state
+        release()
+    }
+
+    private fun release() {
+        host.value?.release(startId)
+        host.value = null
+    }
+
+    private companion object {
+        const val DISCONNECT_LIMIT_MILLIS = 5_000L
+
+        fun failed(reason: FailReason) = ConnectionState.Failed(
+            reason = reason, furthestPercent = 0, transport = null, attempts = 0, holdsTraffic = false,
+        )
+    }
+}

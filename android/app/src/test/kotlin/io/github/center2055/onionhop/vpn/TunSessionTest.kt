@@ -1,0 +1,77 @@
+package io.github.center2055.onionhop.vpn
+
+import io.github.center2055.onionhop.vpn.TunSession.Result
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TunSessionTest {
+    private val events = mutableListOf<String>()
+    private val engine = FakeEngine(events)
+    private val host = FakeHost(events)
+    private val tunnel = TunSession(engine) { true }
+    private val spec = tunnelSpec(VpnOptions(), "own", lockdown = false)
+
+    @Test
+    fun `opening the same tunnel again changes nothing`() = runTest {
+        assertEquals(Result.OPEN, tunnel.open(host, spec, 1))
+        assertEquals(Result.OPEN, tunnel.open(host, spec, 1))
+        assertEquals(listOf("establish 1", "start 1 on 1"), events)
+    }
+
+    @Test
+    fun `the engine has stopped before the interface is closed`() = runTest {
+        tunnel.open(host, spec, 1)
+        events.clear()
+        tunnel.close()
+        tunnel.close()
+        assertEquals(listOf("stop", "close 1"), events)
+        assertFalse(tunnel.isOpen)
+    }
+
+    @Test
+    fun `a refused change leaves the old tunnel working`() = runTest {
+        tunnel.open(host, spec, 1)
+        host.refusal = Established.NoApps
+        assertEquals(Result.NO_APPS, tunnel.open(host, spec.copy(lanBypass = true), 1))
+        host.refusal = Established.NoPermission
+        assertEquals(Result.NO_PERMISSION, tunnel.open(host, spec.copy(lanBypass = true), 1))
+        assertTrue(tunnel.isWorking())
+        assertEquals(Result.OPEN, tunnel.open(host, spec, 1))
+        assertEquals(1, host.specs.size)
+    }
+
+    @Test
+    fun `a change in progress does not look like a dead engine`() = runTest {
+        tunnel.open(host, spec, 1)
+        engine.startMillis = 300
+        launch { tunnel.open(host, spec, 2) }
+        delay(100)
+        assertFalse(engine.isRunning)
+        assertTrue(tunnel.isWorking())
+        assertEquals(300, currentTime)
+    }
+
+    @Test
+    fun `a dead engine keeps the interface, which blocks the apps`() = runTest {
+        engine.works = false
+        assertEquals(Result.NOT_WORKING, tunnel.open(host, spec, 1))
+        assertTrue(tunnel.isOpen)
+        assertFalse(tunnel.isWorking())
+    }
+
+    @Test
+    fun `Android must show the VPN within five seconds`() = runTest {
+        val unseen = TunSession(engine) { currentTime > 60_000 }
+        assertEquals(Result.NOT_WORKING, unseen.open(host, spec, 1))
+        assertEquals(5_000, currentTime)
+
+        val seenLater = TunSession(engine) { currentTime > 6_000 }
+        assertEquals(Result.OPEN, seenLater.open(host, spec, 1))
+    }
+}
