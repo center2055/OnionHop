@@ -43,10 +43,12 @@
     <string name="country_no_match">هیچ کشوری با «%1$s» پیدا نشد.</string>
 
     <string name="own_bridges_title">پل‌های شما</string>
-    <string name="own_bridges_intro">خط‌های پل را از کسی که به او اعتماد دارید بگیرید و اینجا جای‌گذاری کنید، هر پل در یک خط. می‌توانید از نشانی bridges.torproject.org یا از ربات GetBridgesBot در Telegram هم پل بگیرید.</string>
+    <string name="own_bridges_intro">خط‌های پل را از کسی که به او اعتماد دارید بگیرید و اینجا جای‌گذاری کنید، هر پل در یک خط. می‌توانید از نشانی bridges.torproject.org هم پل بگیرید.</string>
     <string name="own_bridges_field">خط‌های پل</string>
     <string name="own_bridges_paste">جای‌گذاری</string>
     <string name="own_bridges_add">افزودن</string>
+    <string name="own_bridges_telegram">دریافت پل از Telegram</string>
+    <string name="own_bridges_telegram_hint">پاسخ را کپی کنید و اینجا جای‌گذاری کنید.</string>
     <string name="own_bridges_nothing_to_paste">متنی برای جای‌گذاری وجود ندارد.</string>
     <string name="own_bridges_known">این پل‌ها را از قبل دارید.</string>
     <plurals name="own_bridges_added">

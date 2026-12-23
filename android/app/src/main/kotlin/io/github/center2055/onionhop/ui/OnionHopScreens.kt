@@ -1,6 +1,7 @@
 package io.github.center2055.onionhop.ui
 
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.center2055.onionhop.ConnectionState
 import io.github.center2055.onionhop.log.LogBook
 import io.github.center2055.onionhop.settings.ChangeSettings
@@ -17,6 +18,7 @@ import io.github.center2055.onionhop.ui.home.Notices
 import io.github.center2055.onionhop.ui.logs.LogsScreen
 import io.github.center2055.onionhop.ui.settings.AlwaysOnScreen
 import io.github.center2055.onionhop.ui.settings.SettingsScreen
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The whole app: gives every destination its screen. With [lockdown] Android blocks everything outside the VPN, and with
@@ -32,6 +34,7 @@ fun OnionHopScreens(
     onChange: ChangeSettings,
     logBook: LogBook,
     notices: Notices,
+    torVersion: StateFlow<String?>,
 ) = AppShell { destination, navigator ->
     val onOpen = navigator::open
     val onBack = navigator::back
@@ -45,7 +48,8 @@ fun OnionHopScreens(
         Destination.EXIT -> ExitScreen(settings, onChange, onBack)
         Destination.ALWAYS_ON -> AlwaysOnScreen(onBack)
         Destination.LOGS -> LogsScreen(logBook, onBack)
-        Destination.ABOUT -> AboutScreen(onOpen, onBack, notices.newVersion)
+        Destination.ABOUT ->
+            AboutScreen(torVersion.collectAsStateWithLifecycle().value, onOpen, onBack, notices.newVersion)
         Destination.LICENCES -> LicencesScreen(onBack)
     }
 }

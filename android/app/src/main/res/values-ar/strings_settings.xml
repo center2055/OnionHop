@@ -60,6 +60,7 @@
     <string name="about_title">حول التطبيق</string>
     <string name="about_text">يمرّر OnionHop تطبيقاتك عبر شبكة Tor. وهو مجاني ومفتوح المصدر.</string>
     <string name="about_version">الإصدار %1$s</string>
+    <string name="about_tor_version">مع Tor %1$s</string>
     <string name="about_website">الموقع الإلكتروني</string>
     <string name="about_source">الشفرة المصدرية</string>
     <string name="about_issues">الإبلاغ عن مشكلة</string>

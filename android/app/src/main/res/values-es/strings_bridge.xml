@@ -45,10 +45,12 @@
     <string name="country_no_match">Ningún país coincide con “%1$s”.</string>
 
     <string name="own_bridges_title">Tus puentes</string>
-    <string name="own_bridges_intro">Pega líneas de puente de alguien de confianza, una por renglón. También puedes conseguirlas en bridges.torproject.org o con el bot de Telegram GetBridgesBot.</string>
+    <string name="own_bridges_intro">Pega líneas de puente de alguien de confianza, una por renglón. También puedes conseguirlas en bridges.torproject.org.</string>
     <string name="own_bridges_field">Líneas de puente</string>
     <string name="own_bridges_paste">Pegar</string>
     <string name="own_bridges_add">Añadir</string>
+    <string name="own_bridges_telegram">Obtener puentes en Telegram</string>
+    <string name="own_bridges_telegram_hint">Copia la respuesta y pégala aquí.</string>
     <string name="own_bridges_nothing_to_paste">No hay texto para pegar.</string>
     <string name="own_bridges_known">Ya tienes estos puentes.</string>
     <plurals name="own_bridges_added">

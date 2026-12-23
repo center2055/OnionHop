@@ -43,10 +43,12 @@
     <string name="country_no_match">“%1$s” ile eşleşen ülke yok.</string>
 
     <string name="own_bridges_title">Köprüleriniz</string>
-    <string name="own_bridges_intro">Güvendiğiniz birinden aldığınız köprü satırlarını, her satırda bir tane olacak şekilde yapıştırın. Köprüleri bridges.torproject.org adresinden veya Telegram\'daki GetBridgesBot adlı bottan da alabilirsiniz.</string>
+    <string name="own_bridges_intro">Güvendiğiniz birinden aldığınız köprü satırlarını, her satırda bir tane olacak şekilde yapıştırın. Köprüleri bridges.torproject.org adresinden de alabilirsiniz.</string>
     <string name="own_bridges_field">Köprü satırları</string>
     <string name="own_bridges_paste">Yapıştır</string>
     <string name="own_bridges_add">Ekle</string>
+    <string name="own_bridges_telegram">Telegram\'dan köprü al</string>
+    <string name="own_bridges_telegram_hint">Gelen yanıtı kopyalayıp buraya yapıştırın.</string>
     <string name="own_bridges_nothing_to_paste">Yapıştırılacak metin yok.</string>
     <string name="own_bridges_known">Bu köprüler sizde zaten var.</string>
     <plurals name="own_bridges_added">

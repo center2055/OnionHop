@@ -27,6 +27,13 @@ class OwnBridgesTest {
     }
 
     @Test
+    fun `takes the good bridges out of a QR code and leaves the damaged line`() {
+        val text = "\n['$OBFS4', 'obfs4 192.0.2.1 $ID', '$WEBTUNNEL']"
+        assertEquals("$OBFS4\n$WEBTUNNEL", Settings().withAddedBridges(text).ownBridges)
+        assertEquals(listOf("obfs4 192.0.2.1 $ID"), rejectedLines(text).map { it.text })
+    }
+
+    @Test
     fun `text without a new bridge changes nothing`() {
         val turnedOff = two.copy(useOwnBridges = false)
         assertEquals(turnedOff, turnedOff.withAddedBridges("hello\n$OBFS4"))

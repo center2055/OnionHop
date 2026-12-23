@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -40,7 +41,11 @@ import io.github.center2055.onionhop.ui.components.SwitchRow
 import io.github.center2055.onionhop.ui.leftToRight
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 import io.github.center2055.onionhop.ui.theme.Spacing
+import io.github.center2055.onionhop.ui.tryToBrowse
 import kotlinx.coroutines.launch
+
+/** The bot of the Tor Project. The browser opens this address if Telegram is missing. */
+private const val TELEGRAM_BOT = "https://t.me/GetBridgesBot"
 
 /** Bridges the user got from somebody. With [needsReconnect] the connection does not use the latest changes yet. */
 @Composable
@@ -53,6 +58,7 @@ fun OwnBridgesScreen(
 ) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val resources = LocalResources.current
     val bridges = remember(settings.ownBridges) { settings.ownBridgeLines() }
@@ -75,6 +81,12 @@ fun OwnBridgesScreen(
             val pasted = clipboard.getClipEntry()?.clipData?.getItemAt(0)?.text
             if (pasted.isNullOrBlank()) snackbar.showSnackbar(resources.getString(R.string.own_bridges_nothing_to_paste))
             else add("$draft\n$pasted")
+        }
+    }
+
+    fun askOnTelegram() {
+        if (!context.tryToBrowse(TELEGRAM_BOT)) {
+            scope.launch { snackbar.showSnackbar(resources.getString(R.string.about_no_browser)) }
         }
     }
 
@@ -113,6 +125,13 @@ fun OwnBridgesScreen(
                 QuietButton(stringResource(R.string.own_bridges_paste), ::paste)
                 QuietButton(stringResource(R.string.own_bridges_add), { add(draft) }, enabled = draft.isNotBlank())
             }
+            LinkRow(
+                title = stringResource(R.string.own_bridges_telegram),
+                onClick = ::askOnTelegram,
+                position = RowPosition.Single,
+                modifier = Modifier.padding(bottom = Spacing.l),
+                hint = stringResource(R.string.own_bridges_telegram_hint),
+            )
         }
     }
 

@@ -60,6 +60,7 @@
     <string name="about_title">Acerca de</string>
     <string name="about_text">OnionHop hace que tus apps pasen por la red Tor. Es gratis y de código abierto.</string>
     <string name="about_version">Versión %1$s</string>
+    <string name="about_tor_version">Con Tor %1$s</string>
     <string name="about_website">Sitio web</string>
     <string name="about_source">Código fuente</string>
     <string name="about_issues">Informar de un problema</string>

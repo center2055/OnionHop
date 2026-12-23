@@ -162,14 +162,19 @@ internal val shots: List<Shot> = listOf(
     Shot("bridge-reconnect", Destination.BRIDGE) {
         BridgeScreen(needsReconnect = true, NoActions, settings, onChange = {}, onOpen = {}, onBack = {})
     },
+    Shot("own-bridges-none", Destination.OWN_BRIDGES) {
+        OwnBridgesScreen(needsReconnect = false, NoActions, settings, onChange = {}, onBack = {})
+    },
     Shot("own-bridges", Destination.OWN_BRIDGES, prepare = ::addDamagedBridge) {
         val used = settings.copy(useOwnBridges = true, ownBridges = GOOD_BRIDGE)
         OwnBridgesScreen(needsReconnect = false, NoActions, used, onChange = {}, onBack = {})
     },
     Shot("exit", Destination.EXIT) { ExitScreen(settings.copy(exitCountry = "se"), onChange = {}, onBack = {}) },
     Shot("logs", Destination.LOGS) { LogsScreen(remember { exampleLog() }, onBack = {}) },
-    Shot("about", Destination.ABOUT) { AboutScreen(onOpen = {}, onBack = {}) },
-    Shot("about-new-version", Destination.ABOUT) { AboutScreen(onOpen = {}, onBack = {}, newVersion) },
+    Shot("about", Destination.ABOUT) { AboutScreen(torVersion = "0.4.9.18", onOpen = {}, onBack = {}) },
+    Shot("about-new-version", Destination.ABOUT) {
+        AboutScreen(torVersion = "0.4.9.18", onOpen = {}, onBack = {}, newVersion)
+    },
 )
 
 private val apps = listOf(

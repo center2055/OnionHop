@@ -60,6 +60,7 @@
     <string name="about_title">О приложении</string>
     <string name="about_text">OnionHop направляет ваши приложения через сеть Tor. Это бесплатное приложение с открытым исходным кодом.</string>
     <string name="about_version">Версия %1$s</string>
+    <string name="about_tor_version">С Tor %1$s</string>
     <string name="about_website">Сайт</string>
     <string name="about_source">Исходный код</string>
     <string name="about_issues">Сообщить о проблеме</string>

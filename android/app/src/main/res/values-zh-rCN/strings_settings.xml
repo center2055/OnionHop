@@ -60,6 +60,7 @@
     <string name="about_title">关于</string>
     <string name="about_text">OnionHop 让你的应用通过 Tor 网络联网。它免费且开源。</string>
     <string name="about_version">版本 %1$s</string>
+    <string name="about_tor_version">内置 Tor %1$s</string>
     <string name="about_website">网站</string>
     <string name="about_source">源代码</string>
     <string name="about_issues">报告问题</string>

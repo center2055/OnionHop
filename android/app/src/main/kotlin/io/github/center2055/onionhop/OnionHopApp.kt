@@ -16,9 +16,11 @@ import io.github.center2055.onionhop.connect.TextFile
 import io.github.center2055.onionhop.connect.UpdateCheck
 import io.github.center2055.onionhop.core.map.Moat
 import io.github.center2055.onionhop.core.smart.NetworkMemory
+import io.github.center2055.onionhop.core.tor.torVersionNumber
 import io.github.center2055.onionhop.core.update.LatestVersion
 import io.github.center2055.onionhop.engine.ExecTorEngine
 import io.github.center2055.onionhop.engine.LyrebirdTransport
+import io.github.center2055.onionhop.engine.TorStartException
 import io.github.center2055.onionhop.log.LogBook
 import io.github.center2055.onionhop.net.AndroidNetworkMonitor
 import io.github.center2055.onionhop.net.MeekHttp
@@ -45,13 +47,16 @@ import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** Holds what exists once per process. */
@@ -71,6 +76,11 @@ class OnionHopApp : Application(), ConnectionOwner {
 
     private val _languageChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = DROP_OLDEST)
     override val languageChanges: SharedFlow<Unit> = _languageChanges.asSharedFlow()
+
+    private val engine by lazy { ExecTorEngine(this, onLog = ::log) }
+
+    /** Such as 0.4.9.18. Tor is asked when somebody first looks. Null until it answers, and if it cannot run here. */
+    val torVersion: StateFlow<String?> = flow { emit(askTorVersion()) }.stateIn(scope, SharingStarted.Lazily, null)
 
     private val phone by lazy { AndroidPhone(this) }
     private val networkMemory by lazy { FileNetworkMemory(File(noBackupFilesDir, "smartconnect.json")) }
@@ -100,7 +110,7 @@ class OnionHopApp : Application(), ConnectionOwner {
 
     override val connection: ConnectionController by lazy {
         val connector = SmartConnector(
-            engine = ExecTorEngine(this, onLog = ::log),
+            engine = engine,
             phone = phone,
             networks = networks,
             memory = networkMemory,
@@ -139,6 +149,12 @@ class OnionHopApp : Application(), ConnectionOwner {
 
     /** The country in the settings, or else where the phone seems to be. Two capital letters, null if unknown. */
     suspend fun likelyCountry(): String? = countries.find()?.code
+
+    private suspend fun askTorVersion(): String? = try {
+        torVersionNumber(engine.checkBinary())
+    } catch (_: TorStartException) {
+        null
+    }
 
     /** For the screens. A connection that starts right after this call already uses the change. */
     fun changeSettings(change: (Settings) -> Settings) {

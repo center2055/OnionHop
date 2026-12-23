@@ -41,10 +41,12 @@
     <string name="country_no_match">没有与“%1$s”匹配的国家/地区。</string>
 
     <string name="own_bridges_title">你的网桥</string>
-    <string name="own_bridges_intro">粘贴你信任的人给你的网桥行，每行一条。你也可以在 bridges.torproject.org 或通过 Telegram 机器人 GetBridgesBot 获取。</string>
+    <string name="own_bridges_intro">粘贴你信任的人给你的网桥行，每行一条。你也可以在 bridges.torproject.org 获取。</string>
     <string name="own_bridges_field">网桥行</string>
     <string name="own_bridges_paste">粘贴</string>
     <string name="own_bridges_add">添加</string>
+    <string name="own_bridges_telegram">在 Telegram 上获取网桥</string>
+    <string name="own_bridges_telegram_hint">复制回复，然后粘贴到这里。</string>
     <string name="own_bridges_nothing_to_paste">没有可粘贴的文字。</string>
     <string name="own_bridges_known">你已经有这些网桥了。</string>
     <plurals name="own_bridges_added">

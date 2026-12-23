@@ -47,10 +47,12 @@
     <string name="country_no_match">No country matches "%1$s".</string>
 
     <string name="own_bridges_title">Your bridges</string>
-    <string name="own_bridges_intro">Paste bridge lines from somebody you trust, one per line. You can also get some at bridges.torproject.org or from the Telegram bot GetBridgesBot.</string>
+    <string name="own_bridges_intro">Paste bridge lines from somebody you trust, one per line. You can also get some at bridges.torproject.org.</string>
     <string name="own_bridges_field">Bridge lines</string>
     <string name="own_bridges_paste">Paste</string>
     <string name="own_bridges_add">Add</string>
+    <string name="own_bridges_telegram">Get bridges on Telegram</string>
+    <string name="own_bridges_telegram_hint">Copy the answer and paste it here.</string>
     <string name="own_bridges_nothing_to_paste">There is no text to paste.</string>
     <string name="own_bridges_known">You already have these bridges.</string>
     <plurals name="own_bridges_added">

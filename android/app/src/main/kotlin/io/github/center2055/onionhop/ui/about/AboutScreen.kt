@@ -32,13 +32,20 @@ private const val WEBSITE = "https://www.onionhop.de"
 private const val SOURCE_CODE = "https://github.com/center2055/OnionHop"
 private const val ISSUES = "$SOURCE_CODE/issues"
 
+/** [torVersion] is null until Tor has said it, or if it cannot. */
 @Composable
-fun AboutScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, newVersion: LatestVersion? = null) {
+fun AboutScreen(
+    torVersion: String?,
+    onOpen: (Destination) -> Unit,
+    onBack: () -> Unit,
+    newVersion: LatestVersion? = null,
+) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val noBrowser = stringResource(R.string.about_no_browser)
     About(
+        torVersion = torVersion,
         onBrowse = { if (!context.tryToBrowse(it)) scope.launch { snackbar.showSnackbar(noBrowser) } },
         onLicences = { onOpen(Destination.LICENCES) },
         onBack = onBack,
@@ -49,6 +56,7 @@ fun AboutScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit, newVersion: L
 
 @Composable
 private fun About(
+    torVersion: String?,
     onBrowse: (String) -> Unit,
     onLicences: () -> Unit,
     onBack: () -> Unit,
@@ -64,7 +72,7 @@ private fun About(
         verticalArrangement = Arrangement.spacedBy(RowGap),
     ) {
         Intro(stringResource(R.string.about_text))
-        Intro(stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
+        Intro(versions(torVersion))
         newVersion?.let {
             LinkRow(
                 newVersionText(it), { onBrowse(DOWNLOADS) }, RowPosition(0, above + 4),
@@ -85,9 +93,17 @@ private fun About(
     }
 }
 
+/** Always two lines, so that nothing moves when Tor's version arrives. */
+@Composable
+private fun versions(torVersion: String?): String {
+    val ours = stringResource(R.string.about_version, BuildConfig.VERSION_NAME)
+    val tor = torVersion?.let { stringResource(R.string.about_tor_version, it) }.orEmpty()
+    return "$ours\n$tor"
+}
+
 @Preview
 @Preview(heightDp = 1400, fontScale = 2f, locale = "fa")
 @Composable
 private fun AboutPreview() = OnionHopTheme {
-    About({}, {}, {}, remember { SnackbarHostState() }, LatestVersion(3_14_00_90, "3.14.0"))
+    About("0.4.9.18", {}, {}, {}, remember { SnackbarHostState() }, LatestVersion(3_14_00_90, "3.14.0"))
 }
