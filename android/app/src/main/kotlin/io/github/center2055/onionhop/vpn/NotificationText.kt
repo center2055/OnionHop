@@ -26,6 +26,9 @@ internal data class NotificationText(
     enum class StopAction(@StringRes val label: Int) {
         CANCEL(R.string.notification_action_cancel),
         DISCONNECT(R.string.notification_action_disconnect),
+
+        /** Either of them, for an app that is hidden. */
+        STOP(R.string.hidden_action_stop),
     }
 }
 
@@ -61,6 +64,30 @@ internal fun notificationText(state: ConnectionState): NotificationText? = when 
     )
     is ConnectionState.Failed -> failed(state)
     ConnectionState.Disconnecting -> NotificationText(R.string.notification_disconnecting)
+}
+
+/**
+ * The same in an app that is hidden and called [name]: not a word about a connection, Tor or a country. Everything that
+ * has to do with the traffic of the apps can still be stopped.
+ */
+internal fun hiddenNotificationText(state: ConnectionState, @StringRes name: Int): NotificationText? =
+    notificationText(state)?.let { open ->
+        NotificationText(
+            title = name,
+            detail = text(hiddenDetail(state)),
+            percent = open.percent,
+            stopAction = open.stopAction?.let { StopAction.STOP },
+            offersTryAgain = open.offersTryAgain,
+        )
+    }
+
+@StringRes
+private fun hiddenDetail(state: ConnectionState): Int = when (state) {
+    is ConnectionState.Connected -> R.string.hidden_running
+    is ConnectionState.NoInternet -> R.string.notification_no_internet
+    is ConnectionState.Failed ->
+        if (state.reason == FailReason.VPN_TURNED_OFF) R.string.hidden_stopped else R.string.hidden_problem
+    else -> R.string.hidden_busy
 }
 
 /** Once the service has ended, only a failure stays readable. */

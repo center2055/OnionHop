@@ -17,6 +17,7 @@ import io.github.center2055.onionhop.ui.home.HomeScreen
 import io.github.center2055.onionhop.ui.home.Notices
 import io.github.center2055.onionhop.ui.logs.LogsScreen
 import io.github.center2055.onionhop.ui.settings.AlwaysOnScreen
+import io.github.center2055.onionhop.ui.settings.HideScreen
 import io.github.center2055.onionhop.ui.settings.SettingsScreen
 import kotlinx.coroutines.flow.StateFlow
 
@@ -47,6 +48,7 @@ fun OnionHopScreens(
         Destination.COUNTRY -> CountryScreen(settings, onChange, onBack)
         Destination.EXIT -> ExitScreen(settings, onChange, onBack)
         Destination.ALWAYS_ON -> AlwaysOnScreen(onBack)
+        Destination.HIDE -> HideScreen(settings, onChange, onBack)
         Destination.LOGS -> LogsScreen(logBook, onBack)
         Destination.ABOUT ->
             AboutScreen(torVersion.collectAsStateWithLifecycle().value, onOpen, onBack, notices.newVersion)

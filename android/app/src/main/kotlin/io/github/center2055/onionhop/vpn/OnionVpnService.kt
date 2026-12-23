@@ -10,7 +10,9 @@ import android.net.VpnService
 import android.os.Build
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import io.github.center2055.onionhop.AppActivity
 import io.github.center2055.onionhop.FailReason
+import io.github.center2055.onionhop.look.appLook
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -104,7 +106,12 @@ class OnionVpnService : VpnService(), TunnelHost {
         }
     }
 
-    override fun establish(spec: TunnelSpec): Established = Builder().establish(spec, openAppIntent())
+    override fun establish(spec: TunnelSpec): Established {
+        val name = ContextCompat.getContextForLanguage(this).getString(appLook().title)
+        // Not by the icon of today: the user may choose another one while this interface is open.
+        val openApp = Intent(this, AppActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return Builder().establish(spec, name, PendingIntent.getActivity(this, 0, openApp, PendingIntent.FLAG_IMMUTABLE))
+    }
 
     override fun release(startId: Int) {
         if (!stopSelfResult(startId)) return
@@ -151,8 +158,3 @@ class OnionVpnService : VpnService(), TunnelHost {
             PendingIntent.getForegroundService(context, 0, intent(context, action), PendingIntent.FLAG_IMMUTABLE)
     }
 }
-
-internal fun Context.openAppIntent(): PendingIntent? =
-    packageManager.getLaunchIntentForPackage(packageName)?.let {
-        PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE)
-    }

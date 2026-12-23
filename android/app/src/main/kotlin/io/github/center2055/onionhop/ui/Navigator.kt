@@ -11,7 +11,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 /** Every place in the app. */
 enum class Destination {
     HOME, APPS, SETTINGS,
-    BRIDGE, OWN_BRIDGES, COUNTRY, EXIT, ALWAYS_ON, LOGS, ABOUT, LICENCES;
+    BRIDGE, OWN_BRIDGES, COUNTRY, EXIT, ALWAYS_ON, HIDE, LOGS, ABOUT, LICENCES;
 
     companion object {
         /** In the navigation bar. Everything else opens on top of one of these. */

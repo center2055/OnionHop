@@ -35,11 +35,13 @@ import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.core.update.LatestVersion
 import io.github.center2055.onionhop.engine.RouteHop
 import io.github.center2055.onionhop.log.LogBook
+import io.github.center2055.onionhop.look.AppLook
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.ThemeSetting
 import io.github.center2055.onionhop.ui.AppShell
 import io.github.center2055.onionhop.ui.ConnectionActions
 import io.github.center2055.onionhop.ui.Destination
+import io.github.center2055.onionhop.ui.LockScreen
 import io.github.center2055.onionhop.ui.Navigator
 import io.github.center2055.onionhop.ui.about.AboutScreen
 import io.github.center2055.onionhop.ui.apps.AppsContent
@@ -56,16 +58,18 @@ import io.github.center2055.onionhop.ui.home.Notices
 import io.github.center2055.onionhop.ui.home.RouteDetails
 import io.github.center2055.onionhop.ui.home.routeSteps
 import io.github.center2055.onionhop.ui.logs.LogsScreen
+import io.github.center2055.onionhop.ui.settings.HideChoices
 import io.github.center2055.onionhop.ui.settings.SettingsScreen
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 import io.github.center2055.onionhop.vpn.AppRule
 import java.time.Instant
 
-/** One picture. [prepare] can use the screen like a user before it is taken. */
+/** One picture. [prepare] can use the screen like a user before it is taken. [hasBar]: with the bar of the app. */
 internal class Shot(
     val name: String,
     val destination: Destination,
     val prepare: (ComposeTestRule) -> Unit = {},
+    val hasBar: Boolean = true,
     val content: @Composable () -> Unit,
 ) {
     val isMain get() = destination in Destination.Top || destination == Destination.BRIDGE
@@ -73,6 +77,10 @@ internal class Shot(
 
 @Composable
 internal fun ShownScreen(shot: Shot, theme: ThemeSetting) = OnionHopTheme(theme, dynamicColour = false) {
+    if (!shot.hasBar) {
+        shot.content()
+        return@OnionHopTheme
+    }
     val navigator = remember {
         Navigator().apply {
             if (shot.destination !in Destination.Top) open(Destination.SETTINGS)
@@ -170,6 +178,19 @@ internal val shots: List<Shot> = listOf(
         OwnBridgesScreen(needsReconnect = false, NoActions, used, onChange = {}, onBack = {})
     },
     Shot("exit", Destination.EXIT) { ExitScreen(settings.copy(exitCountry = "se"), onChange = {}, onBack = {}) },
+    Shot("hide", Destination.HIDE) {
+        HideChoices(
+            AppLook.ONIONHOP, onLook = {}, asksForScreenLock = false, onAskForScreenLock = {}, hasScreenLock = false,
+            onBack = {},
+        )
+    },
+    Shot("hide-hidden", Destination.HIDE) {
+        HideChoices(
+            AppLook.NOTES, onLook = {}, asksForScreenLock = true, onAskForScreenLock = {}, hasScreenLock = true,
+            onBack = {},
+        )
+    },
+    Shot("locked", Destination.HOME, hasBar = false) { LockScreen(AppLook.WEATHER, onUnlock = {}) },
     Shot("logs", Destination.LOGS) { LogsScreen(remember { exampleLog() }, onBack = {}) },
     Shot("about", Destination.ABOUT) { AboutScreen(torVersion = "0.4.9.18", onOpen = {}, onBack = {}) },
     Shot("about-new-version", Destination.ABOUT) {

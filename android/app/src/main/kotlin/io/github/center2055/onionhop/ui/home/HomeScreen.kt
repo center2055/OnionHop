@@ -24,6 +24,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.center2055.onionhop.ConnectionState
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.core.tor.NewIdentityLimit
+import io.github.center2055.onionhop.look.appLook
 import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.isInstalled
@@ -66,7 +67,9 @@ fun HomeScreen(
     val context = LocalContext.current
     val scope = remember(settings.apps) { settings.vpnOptions(context.packageManager::isInstalled).apps.toScope() }
     val ui = remember(connection, settings, scope, lockdown, needsReconnect, notices) {
-        homeUi(connection, settings, scope, lockdown, needsReconnect).with(notices.first(settings, canOfferTile()))
+        // A hidden app has no tile: it would show our name.
+        val canOfferTile = canOfferTile() && !context.appLook().isHidden
+        homeUi(connection, settings, scope, lockdown, needsReconnect).with(notices.first(settings, canOfferTile))
     }
     val route = currentRoute(connection, actions)
     StateHaptics(connection)

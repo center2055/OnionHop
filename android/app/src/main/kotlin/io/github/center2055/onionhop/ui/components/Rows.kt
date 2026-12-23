@@ -128,6 +128,7 @@ fun ChoiceRow(
     modifier: Modifier = Modifier,
     hint: String? = null,
     enabled: Boolean = true,
+    trailing: @Composable (() -> Unit)? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     SegmentedListItem(
@@ -140,6 +141,7 @@ fun ChoiceRow(
         modifier = modifier.rowSize(),
         enabled = enabled,
         leadingContent = { RadioButton(selected, onClick = null, enabled = enabled) },
+        trailingContent = trailing,
         supportingContent = hint?.let { { RowHint(it) } },
         verticalAlignment = Alignment.CenterVertically,
         colors = rowColors(),

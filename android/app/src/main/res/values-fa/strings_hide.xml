@@ -1,0 +1,32 @@
+<resources>
+    <string name="look_notes">یادداشت‌ها</string>
+    <string name="look_calculator">ماشین حساب</string>
+    <string name="look_weather">آب و هوا</string>
+
+    <string name="hide_title">پنهان کردن OnionHop</string>
+    <string name="hide_hint">نماد و نامی دیگر، و قفلی برای برنامه.</string>
+    <string name="hide_intro">&#x200F;OnionHop می‌تواند در صفحه اصلی گوشی شما مانند برنامه‌ای دیگر دیده شود. این در برابر یک نگاه گذرا کمک می‌کند، نه در برابر کسی که گوشی شما را می‌گردد.</string>
+    <string name="hide_look">نماد و نام</string>
+    <string name="hide_find">از این پس دنبال «%1$s» بگردید. شاید چند ثانیه طول بکشد تا نماد جدید ظاهر شود و لازم باشد آن را دوباره در صفحه اصلی بگذارید.</string>
+    <string name="hide_lock">قفل</string>
+    <string name="hide_lock_ask">پرسیدن قفل صفحه</string>
+    <string name="hide_lock_hint">هر بار که برنامه را باز می‌کنید. اتصال همچنان برقرار می‌ماند.</string>
+    <string name="hide_lock_missing">ابتدا برای گوشی خود پین، الگو یا گذرواژه تعیین کنید.</string>
+    <string name="hide_limits">آنچه همچنان دیده می‌شود</string>
+    <string name="hide_limit_android">خود Android همچنان نام OnionHop را نشان می‌دهد: در فهرست برنامه‌ها، در تنظیمات VPN و روی اعلان.</string>
+    <string name="hide_limit_key">تا وقتی متصل هستید، نماد کلید در نوار وضعیت نشان می‌دهد که یک VPN روشن است.</string>
+    <string name="hide_limit_panel">تا وقتی متصل هستید، شاید در تنظیمات سریع هم نوشته شود که گوشی شما از طریق OnionHop به اینترنت متصل است.</string>
+    <string name="hide_limit_open">بدون قفل، هر کسی که برنامه را باز کند می‌فهمد که چیست.</string>
+    <string name="hide_limit_lock">وقتی Android اثر انگشت یا چهره شما را می‌خواهد، ممکن است نام OnionHop را نشان دهد. برای همین تا وقتی برنامه پنهان است، این درخواست فقط پس از زدن «باز کردن قفل» می‌آید.</string>
+    <string name="hide_limit_tile">تا وقتی OnionHop پنهان است، دکمه تنظیمات سریع خاموش است. اگر هنوز آن را می‌بینید، با ویرایش تنظیمات سریع آن را بردارید.</string>
+
+    <string name="lock_text">برای باز کردن برنامه، قفل صفحه خود را تأیید کنید.</string>
+    <string name="lock_open">باز کردن قفل</string>
+
+    <string name="hidden_channel">وضعیت</string>
+    <string name="hidden_running">در حال اجرا</string>
+    <string name="hidden_busy">لطفاً صبر کنید</string>
+    <string name="hidden_problem">مشکلی پیش آمد. برای باز کردن ضربه بزنید</string>
+    <string name="hidden_stopped">متوقف شد</string>
+    <string name="hidden_action_stop">توقف</string>
+</resources>

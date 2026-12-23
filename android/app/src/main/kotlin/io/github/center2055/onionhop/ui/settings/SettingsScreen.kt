@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.center2055.onionhop.OnionHopApp
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.boot.BootReceiver
+import io.github.center2055.onionhop.look.appLook
 import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.ThemeSetting
@@ -66,7 +67,7 @@ fun SettingsScreen(settings: Settings, onChange: ChangeSettings, onOpen: (Destin
             language = chosenLanguage,
             onOpen = onOpen,
             onSheet = { sheet = it },
-            onAddTile = if (canOfferTile()) ({ offerTile(context, ::say) }) else null,
+            onAddTile = if (canOfferTile() && !context.appLook().isHidden) ({ offerTile(context, ::say) }) else null,
             padding = padding,
         )
     }

@@ -1,0 +1,32 @@
+<resources>
+    <string name="look_notes">记事本</string>
+    <string name="look_calculator">计算器</string>
+    <string name="look_weather">天气</string>
+
+    <string name="hide_title">隐藏 OnionHop</string>
+    <string name="hide_hint">更换图标和名称，并为应用加锁。</string>
+    <string name="hide_intro">OnionHop 可以在主屏幕上显示为另一个应用。这能应付别人随意一瞥，但无法应付有人仔细检查你的手机。</string>
+    <string name="hide_look">图标和名称</string>
+    <string name="hide_find">从现在起，请查找“%1$s”。新图标可能需要几秒钟才会出现，你可能还需要重新把它放到主屏幕上。</string>
+    <string name="hide_lock">锁定</string>
+    <string name="hide_lock_ask">要求验证屏幕锁定</string>
+    <string name="hide_lock_hint">每次打开应用时都会要求验证。连接会继续运行。</string>
+    <string name="hide_lock_missing">请先在手机上设置 PIN 码、图案或密码。</string>
+    <string name="hide_limits">仍然可见的内容</string>
+    <string name="hide_limit_android">Android 系统本身仍会显示 OnionHop 这个名称：在应用列表、VPN 设置和通知中。</string>
+    <string name="hide_limit_key">连接期间，状态栏中的钥匙图标会表明 VPN 已开启。</string>
+    <string name="hide_limit_panel">连接期间，快捷设置中也可能会显示你的手机正通过 OnionHop 连接到互联网。</string>
+    <string name="hide_limit_open">如果不加锁，任何人打开应用都能看出它是什么。</string>
+    <string name="hide_limit_lock">Android 要求验证指纹或面孔时，可能会显示 OnionHop 这个名称。因此在应用隐藏期间，只有在你点按“解锁”后才会要求验证。</string>
+    <string name="hide_limit_tile">OnionHop 隐藏期间，快捷设置按钮会停用。如果你仍能看到它，请编辑快捷设置将其移除。</string>
+
+    <string name="lock_text">请验证屏幕锁定以打开应用。</string>
+    <string name="lock_open">解锁</string>
+
+    <string name="hidden_channel">状态</string>
+    <string name="hidden_running">正在运行</string>
+    <string name="hidden_busy">请稍候</string>
+    <string name="hidden_problem">出了点问题。点按即可打开</string>
+    <string name="hidden_stopped">已停止</string>
+    <string name="hidden_action_stop">停止</string>
+</resources>

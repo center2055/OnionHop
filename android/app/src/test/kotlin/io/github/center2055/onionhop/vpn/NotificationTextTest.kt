@@ -60,6 +60,34 @@ class NotificationTextTest {
     }
 
     @Test
+    fun `while hidden no state says what the app does, and stopping still works`() {
+        fun hidden(state: ConnectionState) = hiddenNotificationText(state, R.string.look_notes)
+        fun failed(reason: FailReason, holds: Boolean) = ConnectionState.Failed(reason, 0, null, 0, holds)
+
+        assertNull(hidden(ConnectionState.Off))
+        val running = NotificationText(
+            R.string.look_notes, Detail.Text(R.string.hidden_running), stopAction = StopAction.STOP,
+        )
+        val connected = ConnectionState.Connected(0, Transport.DIRECT, ExitInfo("192.0.2.1", "se"), AppScope.All)
+        assertEquals(running, hidden(connected))
+        val busy = running.copy(detail = Detail.Text(R.string.hidden_busy))
+        assertEquals(busy, hidden(ConnectionState.Preparing(false)))
+        assertEquals(busy, hidden(ConnectionState.Reconnecting(Transport.OBFS4, null)))
+        assertEquals(
+            busy.copy(percent = 46),
+            hidden(ConnectionState.Connecting(Transport.SNOWFLAKE, 2, 4, Bootstrap(46, "conn"), null, false)),
+        )
+        assertEquals(
+            running.copy(detail = Detail.Text(R.string.hidden_problem), offersTryAgain = true),
+            hidden(failed(FailReason.NOTHING_GOT_THROUGH, holds = true)),
+        )
+        assertEquals(
+            NotificationText(R.string.look_notes, Detail.Text(R.string.hidden_stopped)),
+            hidden(failed(FailReason.VPN_TURNED_OFF, holds = false)),
+        )
+    }
+
+    @Test
     fun `only a failure outlives the service`() {
         fun failed(holds: Boolean) = ConnectionState.Failed(FailReason.NOTHING_GOT_THROUGH, 0, null, 0, holds)
 

@@ -1,0 +1,32 @@
+<resources>
+    <string name="look_notes">Notizen</string>
+    <string name="look_calculator">Rechner</string>
+    <string name="look_weather">Wetter</string>
+
+    <string name="hide_title">OnionHop verstecken</string>
+    <string name="hide_hint">Anderes Symbol, anderer Name und eine Sperre für die App.</string>
+    <string name="hide_intro">OnionHop kann auf deinem Startbildschirm wie eine andere App aussehen. Das hilft gegen einen flüchtigen Blick, nicht gegen jemanden, der dein Handy durchsucht.</string>
+    <string name="hide_look">Symbol und Name</string>
+    <string name="hide_find">Suche ab jetzt nach „%1$s“. Das neue Symbol kann ein paar Sekunden brauchen, und vielleicht musst du es wieder auf den Startbildschirm legen.</string>
+    <string name="hide_lock">Sperre</string>
+    <string name="hide_lock_ask">Nach deiner Displaysperre fragen</string>
+    <string name="hide_lock_hint">Jedes Mal, wenn du die App öffnest. Die Verbindung läuft weiter.</string>
+    <string name="hide_lock_missing">Richte zuerst eine PIN, ein Muster oder ein Passwort auf deinem Handy ein.</string>
+    <string name="hide_limits">Was sichtbar bleibt</string>
+    <string name="hide_limit_android">Android selbst zeigt weiter den Namen OnionHop: in der Liste der Apps, in den VPN-Einstellungen und auf der Benachrichtigung.</string>
+    <string name="hide_limit_key">Solange du verbunden bist, zeigt ein Schlüssel in der Statusleiste, dass ein VPN läuft.</string>
+    <string name="hide_limit_panel">Solange du verbunden bist, kann auch in den Schnelleinstellungen stehen, dass dein Handy über OnionHop mit dem Internet verbunden ist.</string>
+    <string name="hide_limit_open">Ohne die Sperre sieht jeder, der die App öffnet, was sie ist.</string>
+    <string name="hide_limit_lock">Wenn Android nach deinem Fingerabdruck oder Gesicht fragt, kann dort der Name OnionHop stehen. Solange die App versteckt ist, kommt die Frage deshalb erst, wenn du auf „Entsperren“ tippst.</string>
+    <string name="hide_limit_tile">Die Kachel in den Schnelleinstellungen ist ausgeschaltet, solange OnionHop versteckt ist. Wenn du sie noch siehst, entferne sie beim Bearbeiten der Schnelleinstellungen.</string>
+
+    <string name="lock_text">Bestätige deine Displaysperre, um die App zu öffnen.</string>
+    <string name="lock_open">Entsperren</string>
+
+    <string name="hidden_channel">Status</string>
+    <string name="hidden_running">Läuft</string>
+    <string name="hidden_busy">Bitte warten</string>
+    <string name="hidden_problem">Etwas ist schiefgegangen. Tippe zum Öffnen</string>
+    <string name="hidden_stopped">Beendet</string>
+    <string name="hidden_action_stop">Beenden</string>
+</resources>
