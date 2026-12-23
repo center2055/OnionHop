@@ -25,6 +25,7 @@ import io.github.center2055.onionhop.log.LogBook
 import io.github.center2055.onionhop.look.AppLook
 import io.github.center2055.onionhop.look.appLook
 import io.github.center2055.onionhop.look.changeAppLook
+import io.github.center2055.onionhop.look.takeOwnIconAway
 import io.github.center2055.onionhop.net.AndroidNetworkMonitor
 import io.github.center2055.onionhop.net.MeekHttp
 import io.github.center2055.onionhop.settings.Settings
@@ -137,6 +138,12 @@ class OnionHopApp : Application(), ConnectionOwner {
     }
 
     val vpn: VpnLauncher by lazy { VpnLauncher(this, connection) }
+
+    /** In case the app ended before the user had left the screen where the icon was changed. */
+    override fun onCreate() {
+        super.onCreate()
+        takeOwnIconAway()
+    }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)

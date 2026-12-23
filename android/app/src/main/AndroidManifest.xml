@@ -27,10 +27,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.OnionHop"
         tools:targetApi="33">
-        <!-- Only opened through the names below. Which of them is on is the user's choice, see look/AppLook.kt. -->
+        <!-- Only opened through the names below. Which of them is on is the user's choice, see look/AppLook.kt.
+             Exported, because Android 8 and 9 open it from the recent apps under this name, on behalf of the launcher. -->
         <activity
             android:name=".AppActivity"
-            android:exported="false"
+            android:exported="true"
             android:launchMode="singleTask"
             android:theme="@style/Theme.OnionHop.Starting" />
         <!-- Never remove or rename one of these: whoever uses it would lose the app from the home screen with the update.

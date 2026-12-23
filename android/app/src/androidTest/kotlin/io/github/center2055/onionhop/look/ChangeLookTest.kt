@@ -37,6 +37,7 @@ class ChangeLookTest {
         for (look in AppLook.entries + AppLook.ONIONHOP) {
             context.changeAppLook(look)
             assertEquals(look, context.appLook())
+            context.takeOwnIconAway()
             assertEquals(listOf(look.alias to context.getString(look.title)), iconsInLauncher())
             assertEquals(look.alias, packages.resolveActivity(context.openAppIntent(), 0)?.activityInfo?.name)
             assertEquals(!look.isHidden, hasTile())
@@ -51,6 +52,7 @@ class ChangeLookTest {
         assertNotEquals(context.getString(R.string.look_notes), persianApp.getString(R.string.look_notes))
         for (look in AppLook.entries) {
             context.changeAppLook(look)
+            context.takeOwnIconAway()
             assertEquals(listOf(look.alias to persianApp.nameInLauncher(look)), iconsInLauncher())
         }
     }

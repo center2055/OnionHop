@@ -51,6 +51,8 @@ People can give the app another icon and name. Every look is an `activity-alias`
 - Never remove or rename an alias. Whoever uses it would lose the app from the home screen with the update.
 - `.MainActivity` is the alias with OnionHop's own icon. It has the name of the activity in the first betas, so their
   icons still work. The activity itself is `.AppActivity` and has no icon.
+- Never turn an alias off while the app is on the screen. From Android 10 on, the system closes an app about a second after
+  the name it was opened with is gone. `ChangeLookOnScreenTest` checks that.
 - Nothing that we show to others may say OnionHop or Tor while the app is hidden: notification, start screen, recent
   apps, our own lock screen.
 - Some places take the name from the manifest whatever we do: the list of apps, the VPN settings, the Quick Settings panel

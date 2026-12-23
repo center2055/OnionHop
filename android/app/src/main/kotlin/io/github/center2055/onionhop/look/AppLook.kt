@@ -19,8 +19,8 @@ import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.tile.ConnectionTile
 
 /**
- * The icon and the name of the app: its own, or one that hides it. Each has an `activity-alias` in the manifest, of which
- * always one is turned on.
+ * The icon and the name of the app: its own, or one that hides it. Each has an `activity-alias` in the manifest. One is
+ * turned on, and right after a change also our own, see [takeOwnIconAway].
  */
 enum class AppLook(
     alias: String,
@@ -62,11 +62,23 @@ private fun Context.phoneLocales(): LocaleList =
         Resources.getSystem().configuration.locales
     }
 
-/** Takes the old icon away only when the new one is there. If the app ends in between, there are two, but never none. */
+/**
+ * Shows the new icon first, so that there is never none. A hidden app still has its own icon as well until
+ * [takeOwnIconAway].
+ */
 internal fun Context.changeAppLook(look: AppLook) {
-    for (each in listOf(look) + (AppLook.entries - look)) setOn(each.alias, each == look, isOnAtFirst = !each.isHidden)
+    setOn(look.alias, true, isOnAtFirst = !look.isHidden)
+    for (other in AppLook.entries - look) if (other.isHidden) setOn(other.alias, false, isOnAtFirst = false)
     // The tile has our name and would give the app away.
     setOn(ConnectionTile::class.java.name, !look.isHidden, isOnAtFirst = true)
+}
+
+/**
+ * Takes our own icon away if the app is hidden. From Android 10 on, the system then closes the app if it was opened with
+ * that icon. So this has to wait until the user has left it.
+ */
+internal fun Context.takeOwnIconAway() {
+    if (appLook().isHidden) setOn(AppLook.ONIONHOP.alias, false, isOnAtFirst = true)
 }
 
 private fun Context.stateOf(className: String): Int =

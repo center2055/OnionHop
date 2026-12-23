@@ -26,10 +26,13 @@ class AppLock(private val now: () -> Long = SystemClock::elapsedRealtime) : View
     private enum class State { CLOSED, ASKING, NOT_CONFIRMED, OPEN }
 
     private var state by mutableStateOf(State.CLOSED)
-    private var hasOpenedOtherApp = false
     private var leftForOtherAppAt: Long? = null
 
     val isOpen: Boolean get() = state == State.OPEN
+
+    /** Then the user will come back, and what they see belongs to the app's own task. */
+    var hasOpenedOtherApp = false
+        private set
 
     /**
      * The app is in front. True if Android should ask for the screen lock now, once each time somebody comes to the app.

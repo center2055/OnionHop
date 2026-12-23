@@ -28,6 +28,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.center2055.onionhop.look.AppLock
 import io.github.center2055.onionhop.look.asksForLockAtOnce
 import io.github.center2055.onionhop.look.showInRecentApps
+import io.github.center2055.onionhop.look.takeOwnIconAway
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.connectChoices
 import io.github.center2055.onionhop.ui.ConnectionActions
@@ -98,7 +99,9 @@ class AppActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) lock.left()
+        if (isChangingConfigurations) return
+        lock.left()
+        if (!lock.hasOpenedOtherApp) takeOwnIconAway()
     }
 
     /** Everything that the app itself opens passes here. */
