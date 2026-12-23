@@ -5,6 +5,9 @@ import android.icu.text.NumberFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
 import android.text.BidiFormatter
+import android.text.TextDirectionHeuristics
+import android.text.TextUtils
+import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import io.github.center2055.onionhop.textLocale
@@ -49,6 +52,11 @@ private fun DataSize.format(locale: Locale): String {
         DataSize.Unit.MEGABYTE -> MeasureUnit.MEGABYTE
         DataSize.Unit.GIGABYTE -> MeasureUnit.GIGABYTE
     }
-    val text = MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.SHORT, number).format(Measure(value, unit))
-    return BidiFormatter.getInstance(locale).unicodeWrap(text)
+    // The short Arabic units are whole words in newer versions of Android. In other languages narrow has no space.
+    val width = if (locale.language == "ar") MeasureFormat.FormatWidth.NARROW else MeasureFormat.FormatWidth.SHORT
+    val text = MeasureFormat.getInstance(locale, width, number).format(Measure(value, unit))
+    // By itself it would go by the unit, which has Latin letters in Persian, and tear it away from "per second".
+    val isRightToLeft = TextUtils.getLayoutDirectionFromLocale(locale) == View.LAYOUT_DIRECTION_RTL
+    val direction = if (isRightToLeft) TextDirectionHeuristics.RTL else TextDirectionHeuristics.LTR
+    return BidiFormatter.getInstance(locale).unicodeWrap(text, direction)
 }

@@ -105,10 +105,10 @@ private fun widestSpeed(style: TextStyle): Dp {
     return with(LocalDensity.current) { pixels.toDp() }
 }
 
-/** What screen readers get: numbers from a moment ago, unless the apps have just started or stopped. */
+/** What screen readers get: numbers from a moment ago, except for the very first ones. */
 @Composable
 private fun spoken(traffic: TrafficNow): TrafficNow =
-    remember(traffic.atMillis / SPOKEN_MILLIS, traffic.perSecond == Traffic.None) { traffic }
+    remember(traffic.atMillis / SPOKEN_MILLIS, traffic.total == Traffic.None) { traffic }
 
 /** Such as "32.8 MB received, 2.1 MB sent". */
 @Composable

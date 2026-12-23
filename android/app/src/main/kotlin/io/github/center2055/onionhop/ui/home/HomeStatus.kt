@@ -40,7 +40,10 @@ import kotlinx.coroutines.delay
 /** An attempt that takes longer than this is explained. */
 private const val SLOW_AFTER_MILLIS = 20_000L
 
-/** The state in words, and what else there is to know. Where it [isRoomy], also how much the apps have moved. */
+/**
+ * The state in words, and what else there is to know. Only where it [isRoomy] is there a place for everything about
+ * the traffic. Otherwise the speeds stand where the time would be, and the rest is in the sheet with the route.
+ */
 @Composable
 internal fun HomeStatus(ui: HomeUi, traffic: () -> TrafficNow, isRoomy: Boolean, onDisconnect: () -> Unit) = Column(
     Modifier
@@ -56,8 +59,9 @@ internal fun HomeStatus(ui: HomeUi, traffic: () -> TrafficNow, isRoomy: Boolean,
             stringResource(ui.title), ui.sentence?.read().orEmpty(), ui.percent?.let { percentText(it) },
             minLines = if (ui.connectedSince == null) 2 else 1,
         )
-        ui.connectedSince?.let { QuietText(connectedFor(it)) }
-        if (ui.connectedSince != null && !isRoomy) CurrentTraffic(traffic, withTotals = false)
+        ui.connectedSince?.let {
+            if (isRoomy) QuietText(connectedFor(it)) else CurrentTraffic(traffic, withTotals = false)
+        }
     }
     if (ui.connectedSince != null && isRoomy) CurrentTraffic(traffic, withTotals = true)
     if (ui.offersDisconnect) {
