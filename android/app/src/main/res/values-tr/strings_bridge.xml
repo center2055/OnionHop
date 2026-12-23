@@ -67,7 +67,7 @@
     </plurals>
     <string name="own_bridges_all">Hepsi</string>
     <string name="own_bridges_all_hint">OnionHop yanıt verenleri kullanır.</string>
-    <string name="own_bridges_failed">Bu köprüyle bağlantı kurulamadı. Başka birini seçin.</string>
+    <string name="own_bridges_failed">Bağlanılamadı. Başka bir köprü seçin.</string>
     <string name="own_bridges_edit_one">Düzenle: %1$s</string>
     <string name="own_bridges_add_more">Daha fazla ekle</string>
     <string name="own_bridges_none">Henüz köprü yok.</string>

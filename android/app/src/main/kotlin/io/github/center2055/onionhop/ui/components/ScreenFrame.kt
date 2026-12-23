@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -26,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
@@ -74,7 +76,12 @@ fun ScreenFrame(
         bottomBar = { if (notice != null) NoticeBar(sideSpace + Spacing.cardMargin, notice) },
         snackbarHost = { SnackbarHost(snackbar) },
         contentWindowInsets = WindowInsets.safeDrawing,
-    ) { bars -> content(bars.plusSides(sideSpace + Spacing.cardMargin)) }
+    ) { bars ->
+        // Lists end above a notice and the keyboard, so that a text field scrolls into view when people tap it.
+        val isCovered = notice != null || WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        val covered = if (isCovered) bars.calculateBottomPadding() else 0.dp
+        Box(Modifier.padding(bottom = covered)) { content(bars.plusSides(sideSpace + Spacing.cardMargin, covered)) }
+    }
 }
 
 @Composable
@@ -88,12 +95,12 @@ private fun NoticeBar(sideSpace: Dp, notice: @Composable () -> Unit) =
     }
 
 @Composable
-private fun PaddingValues.plusSides(space: Dp): PaddingValues {
+private fun PaddingValues.plusSides(space: Dp, covered: Dp): PaddingValues {
     val direction = LocalLayoutDirection.current
     return PaddingValues(
         start = calculateStartPadding(direction) + space,
         top = calculateTopPadding() + Spacing.s,
         end = calculateEndPadding(direction) + space,
-        bottom = calculateBottomPadding() + Spacing.xl,
+        bottom = calculateBottomPadding() - covered + Spacing.xl,
     )
 }

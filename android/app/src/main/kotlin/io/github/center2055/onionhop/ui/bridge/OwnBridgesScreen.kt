@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,6 +48,7 @@ private const val TELEGRAM_BOT = "https://t.me/GetBridgesBot"
 @Composable
 fun OwnBridgesScreen(
     connection: ConnectionState,
+    lockdown: Boolean,
     needsReconnect: Boolean,
     actions: ConnectionActions,
     settings: Settings,
@@ -65,8 +67,8 @@ fun OwnBridgesScreen(
     val scan by model.scan.collectAsStateWithLifecycle()
     val checks by model.checks.collectAsStateWithLifecycle()
     OwnBridgesContent(
-        bridges, scan, checks, model::check, model::stop, connection, needsReconnect, actions, settings, onChange, onOpen,
-        onBack,
+        bridges, scan, checks, model::check, model::stop, connection, lockdown, needsReconnect, actions, settings, onChange,
+        onOpen, onBack,
     )
 }
 
@@ -79,6 +81,7 @@ internal fun OwnBridgesContent(
     onCheck: (List<BridgeLine>, ignoresSignIn: Boolean) -> Unit,
     onStop: () -> Unit,
     connection: ConnectionState,
+    lockdown: Boolean,
     needsReconnect: Boolean,
     actions: ConnectionActions,
     settings: Settings,
@@ -98,11 +101,14 @@ internal fun OwnBridgesContent(
     val list = rememberLazyListState()
     var hasAdded by remember { mutableStateOf(false) }
     LaunchedEffect(bridges) {
-        if (hasAdded) list.animateScrollToItem(if (showsProblems) inputIndex(bridges.size) else 0)
-        hasAdded = false
+        if (hasAdded) {
+            hasAdded = false // First, because a touch ends the scrolling.
+            list.animateScrollToItem(if (showsProblems) inputIndex(bridges.size) else 0)
+        }
     }
     val chosen = remember(settings) { settings.chosenBridgeLine() }
-    val choose = chooseBridge(connection, needsReconnect, actions, settings, onChange)
+    val switch = rememberSwitch(connection, needsReconnect, actions, settings, onChange)
+    val focus = LocalFocusManager.current
 
     /** What cannot be used stays in the field, so that it can be corrected there. */
     fun add(text: String) {
@@ -112,6 +118,7 @@ internal fun OwnBridgesContent(
         draft = rejected.joinToString("\n") { it.text }
         showsProblems = rejected.isNotEmpty()
         hasAdded = added > 0
+        if (rejected.isEmpty()) focus.clearFocus() // The list needs the space of the keyboard.
         if (added > 0 || rejected.isEmpty()) scope.launch { snackbar.showSnackbar(resources.addedMessage(added)) }
     }
 
@@ -135,11 +142,7 @@ internal fun OwnBridgesContent(
         scope.launch {
             val answer = snackbar.showSnackbar(message, resources.getString(R.string.own_bridges_undo))
             if (answer == SnackbarResult.ActionPerformed) {
-                onChange {
-                    it.copy(
-                        ownBridges = before.ownBridges, useOwnBridges = before.useOwnBridges, chosenBridge = before.chosenBridge,
-                    )
-                }
+                onChange { it.withRestoredBridges(before, deleted) }
             }
         }
     }
@@ -152,10 +155,10 @@ internal fun OwnBridgesContent(
         onBack = onBack,
         snackbar = snackbar,
         notice = when {
-            needsReconnect -> ({ ReconnectOffer(actions::reconnect) })
+            needsReconnect && !switch.isPending -> ({ ReconnectOffer(actions::reconnect) })
             // The very first time Home has something to explain before it connects.
             settings.firstRunDone && settings.bridgeChoice == BridgeChoice.OWN ->
-                ({ ConnectionBar(connection, settings, actions::connect, actions::disconnect) })
+                ({ ConnectionBar(connection, lockdown, settings, actions::connect, actions::disconnect) })
             else -> null
         },
     ) { padding ->
@@ -164,7 +167,7 @@ internal fun OwnBridgesContent(
             areUsed = settings.bridgeChoice == BridgeChoice.OWN,
             onUse = { use -> onChange { it.copy(useOwnBridges = use) } },
             chosen = chosen,
-            onChoose = choose,
+            onChoose = switch.choose,
             checks = checks,
             onEdit = { editing = it.raw },
             padding = padding,
@@ -198,30 +201,35 @@ internal fun OwnBridgesContent(
     )
 }
 
-/** Picks one bridge, or with null all of them. A connection that does not work yet switches to it at once. */
+/** [choose] picks one bridge, or with null all of them. Meanwhile it [isPending] that the connection switches to it. */
+private class Switch(val isPending: Boolean, val choose: (BridgeLine?) -> Unit)
+
+/** A connection that does not work yet switches at once to what the user picks. */
 @Composable
-private fun chooseBridge(
+private fun rememberSwitch(
     connection: ConnectionState,
     needsReconnect: Boolean,
     actions: ConnectionActions,
     settings: Settings,
     onChange: ChangeSettings,
-): (BridgeLine?) -> Unit {
-    var wanted by remember { mutableStateOf<Settings?>(null) }
-    LaunchedEffect(wanted, settings, connection, needsReconnect) {
-        val choice = wanted ?: return@LaunchedEffect
+): Switch {
+    var isPending by rememberSaveable { mutableStateOf(false) }
+    var wanted by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(isPending, wanted, settings, connection, needsReconnect) {
         // Only once the choice is in the settings, because the connection reads it from there.
-        if (settings.chosenBridge != choice.chosenBridge || !settings.useOwnBridges) return@LaunchedEffect
+        if (!isPending || settings.chosenBridge != wanted || !settings.useOwnBridges) return@LaunchedEffect
         when (bridgeSwitch(connection, needsReconnect)) {
             BridgeSwitch.WAIT -> return@LaunchedEffect
             BridgeSwitch.RECONNECT -> actions.reconnect()
+            BridgeSwitch.CONNECT -> actions.connect()
             BridgeSwitch.LEAVE -> Unit
         }
-        wanted = null
+        isPending = false
     }
-    return { bridge ->
+    return Switch(isPending) { bridge ->
         onChange { it.withChosenBridge(bridge) }
-        wanted = settings.withChosenBridge(bridge)
+        wanted = bridge?.raw
+        isPending = true
     }
 }
 

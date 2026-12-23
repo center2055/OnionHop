@@ -2,8 +2,9 @@ package io.github.center2055.onionhop.ui.bridge
 
 import io.github.center2055.onionhop.AppScope
 import io.github.center2055.onionhop.ConnectionState
-import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.core.Bootstrap
+import io.github.center2055.onionhop.core.Transport
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -18,6 +19,14 @@ class BridgeSwitchTest {
             assertEquals(BridgeSwitch.RECONNECT, bridgeSwitch(state, needsReconnect = true))
             assertEquals("the same bridge", BridgeSwitch.LEAVE, bridgeSwitch(state, needsReconnect = false))
         }
+    }
+
+    @Test
+    fun `another bridge is tried at once when the last one did not get through`() {
+        fun after(reason: FailReason) =
+            bridgeSwitch(ConnectionState.Failed(reason, 2, Transport.OBFS4, 1, holdsTraffic = false), needsReconnect = false)
+        assertEquals(BridgeSwitch.CONNECT, after(FailReason.NOTHING_GOT_THROUGH))
+        assertEquals("the user turned it off", BridgeSwitch.LEAVE, after(FailReason.VPN_TURNED_OFF))
     }
 
     @Test

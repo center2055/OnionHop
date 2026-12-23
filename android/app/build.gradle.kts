@@ -8,8 +8,8 @@ plugins {
 
 // major * 1000000 + minor * 10000 + patch * 100 + build; build 1..89 = beta, 90 = final. The same for every APK of a
 // build, so people can move between the universal APK and the one for their device.
-val appVersionName = "3.13.0-beta.2"
-val appVersionCode = 3_13_00_02
+val appVersionName = "3.13.0-beta.3"
+val appVersionCode = 3_13_00_03
 
 android {
     namespace = "io.github.center2055.onionhop"

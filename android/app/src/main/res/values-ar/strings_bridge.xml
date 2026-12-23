@@ -87,7 +87,7 @@
     </plurals>
     <string name="own_bridges_all">كلها</string>
     <string name="own_bridges_all_hint">يستخدم OnionHop الجسور التي تستجيب.</string>
-    <string name="own_bridges_failed">لم ينجح الاتصال عبر هذا الجسر. اختر جسرًا آخر.</string>
+    <string name="own_bridges_failed">تعذّر الاتصال. اختر جسرًا آخر.</string>
     <string name="own_bridges_edit_one">تغيير %1$s</string>
     <string name="own_bridges_add_more">إضافة المزيد</string>
     <string name="own_bridges_none">لا توجد جسور بعد.</string>

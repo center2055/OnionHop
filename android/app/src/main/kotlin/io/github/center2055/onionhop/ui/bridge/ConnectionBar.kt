@@ -25,13 +25,16 @@ import io.github.center2055.onionhop.ui.components.rememberFirstTapOnly
 import io.github.center2055.onionhop.ui.home.HomeButton
 import io.github.center2055.onionhop.ui.home.homeUi
 import io.github.center2055.onionhop.ui.home.percentText
+import io.github.center2055.onionhop.ui.home.read
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 import io.github.center2055.onionhop.ui.theme.Spacing
+import io.github.center2055.onionhop.vpn.AppRule
 
-/** The connection in one line, so that people can try their bridges one after the other without going to Home. */
+/** The connection in short, so that people can try their bridges one after the other without going to Home. */
 @Composable
 internal fun ConnectionBar(
     connection: ConnectionState,
+    lockdown: Boolean,
     settings: Settings,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
@@ -40,32 +43,39 @@ internal fun ConnectionBar(
     horizontalArrangement = Arrangement.SpaceBetween,
     itemVerticalAlignment = Alignment.CenterVertically,
 ) {
-    // Its title and button depend neither on the apps nor on Android's lockdown.
-    val home = homeUi(connection, settings, AppScope.All, lockdown = false)
+    // Here it only matters whether some apps go past Tor, not how many.
+    val scope = if (settings.apps == AppRule.All) AppScope.All else AppScope.Only(1)
+    val home = homeUi(connection, settings, scope, lockdown)
     val firstTapOnly = rememberFirstTapOnly()
-    val state = stringResource(if (connection.chosenBridgeFailed(settings)) R.string.own_bridges_failed else home.title)
+    val title = stringResource(if (connection.chosenBridgeFailed(settings)) R.string.own_bridges_failed else home.title)
+    // While the internet is blocked, people have to know it and need a way out.
+    val blocked = if (home.offersDisconnect) home.notes.lastOrNull()?.read() else null
+    val spoken = listOfNotNull(title, blocked).joinToString("\n")
     Text(
-        home.percent?.let { stringResource(R.string.home_progress, state, percentText(it)) } ?: state,
+        home.percent?.let { stringResource(R.string.home_progress, title, percentText(it)) } ?: spoken,
         // Without the percentage, which changes all the time.
         Modifier.clearAndSetSemantics {
             liveRegion = LiveRegionMode.Polite
-            contentDescription = state
+            contentDescription = spoken
         },
         style = MaterialTheme.typography.bodyMedium,
     )
-    QuietButton(
-        stringResource(home.button.label),
-        onClick = {
-            firstTapOnly {
-                when (home.button) {
-                    HomeButton.CONNECT, HomeButton.CONTINUE, HomeButton.TRY_AGAIN -> onConnect()
-                    HomeButton.CANCEL, HomeButton.DISCONNECT -> onDisconnect()
-                    HomeButton.DISCONNECTING -> Unit
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        if (home.offersDisconnect) QuietButton(stringResource(R.string.home_disconnect), onDisconnect)
+        QuietButton(
+            stringResource(home.button.label),
+            onClick = {
+                firstTapOnly {
+                    when (home.button) {
+                        HomeButton.CONNECT, HomeButton.CONTINUE, HomeButton.TRY_AGAIN -> onConnect()
+                        HomeButton.CANCEL, HomeButton.DISCONNECT -> onDisconnect()
+                        HomeButton.DISCONNECTING -> Unit
+                    }
                 }
-            }
-        },
-        enabled = home.button != HomeButton.DISCONNECTING,
-    )
+            },
+            enabled = home.button != HomeButton.DISCONNECTING,
+        )
+    }
 }
 
 private fun ConnectionState.chosenBridgeFailed(settings: Settings): Boolean =
@@ -74,4 +84,4 @@ private fun ConnectionState.chosenBridgeFailed(settings: Settings): Boolean =
 @Preview
 @Preview(fontScale = 2f, locale = "fa")
 @Composable
-private fun ConnectionBarPreview() = OnionHopTheme { ConnectionBar(ConnectionState.Off, Settings(), {}, {}) }
+private fun ConnectionBarPreview() = OnionHopTheme { ConnectionBar(ConnectionState.Off, lockdown = false, Settings(), {}, {}) }

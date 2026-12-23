@@ -200,7 +200,7 @@ internal val shots: List<Shot> = listOf(
         OwnBridges(ownSettings.copy(chosenBridge = checkedBridges[1].bridge.raw), checked, attempt)
     },
     Shot("own-bridges-failed", Destination.OWN_BRIDGES) {
-        val failure = ConnectionState.Failed(FailReason.NOTHING_GOT_THROUGH, 2, Transport.OBFS4, 1, holdsTraffic = false)
+        val failure = ConnectionState.Failed(FailReason.NOTHING_GOT_THROUGH, 2, Transport.OBFS4, 1, holdsTraffic = true)
         OwnBridges(ownSettings.copy(chosenBridge = checkedBridges[1].bridge.raw), checked, failure)
     },
     Shot("scan-start", Destination.SCAN) { Scan(ScanState()) },
@@ -290,7 +290,7 @@ private fun OwnBridges(
 ) = OwnBridgesContent(
     settings.ownBridgeLines(), scan,
     CheckMemory().with(scan.results.associate { it.bridge to LastCheck(System.currentTimeMillis(), it.answered, it.millis) }),
-    onCheck = { _, _ -> }, onStop = {}, connection, needsReconnect = false, NoActions, settings, onChange = {}, onOpen = {}, onBack = {},
+    onCheck = { _, _ -> }, onStop = {}, connection, lockdown = false, needsReconnect = false, NoActions, settings, onChange = {}, onOpen = {}, onBack = {},
 )
 
 @Composable

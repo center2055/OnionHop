@@ -3,6 +3,7 @@ package io.github.center2055.onionhop.ui.bridge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -11,17 +12,19 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.center2055.onionhop.AppScope
 import io.github.center2055.onionhop.ConnectionState
+import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.R
+import io.github.center2055.onionhop.connect.BridgeAnswer
 import io.github.center2055.onionhop.connect.ScanState
+import io.github.center2055.onionhop.core.Bootstrap
 import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.core.bridge.CheckMemory
-import io.github.center2055.onionhop.connect.BridgeAnswer
-import io.github.center2055.onionhop.core.Bootstrap
 import io.github.center2055.onionhop.engine.RouteHop
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.chosenBridgeLine
@@ -71,7 +74,7 @@ class OwnBridgesContentTest {
             OnionHopTheme {
                 OwnBridgesContent(
                     settings.ownBridgeLines(), ScanState(), CheckMemory(), onCheck = { _, _ -> }, onStop = {},
-                    connection, connection.needsReconnect(inUse, settings.connectChoices()), actions, settings,
+                    connection, lockdown = false, connection.needsReconnect(inUse, settings.connectChoices()), actions, settings,
                     onChange = { settings = it(settings) }, onOpen = {}, onBack = {},
                 )
             }
@@ -107,6 +110,16 @@ class OwnBridgesContentTest {
     }
 
     @Test
+    fun afterAFailureTheNextBridgeIsTriedWithOneTap() {
+        connection = ConnectionState.Failed(FailReason.NOTHING_GOT_THROUGH, 2, Transport.OBFS4, 1, holdsTraffic = true)
+        show()
+        tap(2)
+        rule.runOnIdle { assertEquals(listOf("connect"), asked) }
+        rule.onNodeWithText(text(R.string.home_disconnect)).performClick()
+        rule.runOnIdle { assertEquals(listOf("connect", "disconnect"), asked) }
+    }
+
+    @Test
     fun aTapWhileTheConnectionStartsIsNotLost() {
         connection = ConnectionState.Preparing(holdsTraffic = false)
         show()
@@ -131,7 +144,8 @@ class OwnBridgesContentTest {
         show()
         tap(2)
         rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasSetTextAction())
-        rule.onNode(hasSetTextAction()).performTextInput(line(4))
+        // Without the keyboard, which opens whenever it likes.
+        rule.onNode(hasSetTextAction()).performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(line(4))) }
         rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text(R.string.own_bridges_add)))
         rule.onNodeWithText(text(R.string.own_bridges_add)).performClick()
         rule.waitForIdle()

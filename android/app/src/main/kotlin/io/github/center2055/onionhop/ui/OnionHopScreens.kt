@@ -46,7 +46,7 @@ fun OnionHopScreens(
         Destination.SETTINGS -> SettingsScreen(settings, onChange, onOpen)
         Destination.BRIDGE -> BridgeScreen(needsReconnect, actions, settings, onChange, onOpen, onBack)
         Destination.OWN_BRIDGES ->
-            OwnBridgesScreen(connection, needsReconnect, actions, settings, onChange, onOpen, onBack)
+            OwnBridgesScreen(connection, lockdown, needsReconnect, actions, settings, onChange, onOpen, onBack)
         Destination.SCAN -> ScanScreen(needsReconnect, actions, settings, onChange, onBack)
         Destination.COUNTRY -> CountryScreen(settings, onChange, onBack)
         Destination.EXIT -> ExitScreen(settings, onChange, onBack)

@@ -33,7 +33,8 @@
             android:name=".AppActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:theme="@style/Theme.OnionHop.Starting" />
+            android:theme="@style/Theme.OnionHop.Starting"
+            android:windowSoftInputMode="adjustResize" />
         <!-- Never remove or rename one of these: whoever uses it would lose the app from the home screen with the update.
              The first one has the name of the activity in the first betas, so their icons stay where they are. -->
         <activity-alias

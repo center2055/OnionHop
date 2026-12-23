@@ -73,7 +73,7 @@
     </plurals>
     <string name="own_bridges_all">Tous</string>
     <string name="own_bridges_all_hint">OnionHop utilise ceux qui répondent.</string>
-    <string name="own_bridges_failed">Ce pont n\'a pas abouti. Choisissez-en un autre.</string>
+    <string name="own_bridges_failed">Échec de la connexion. Choisissez un autre pont.</string>
     <string name="own_bridges_edit_one">Modifier %1$s</string>
     <string name="own_bridges_add_more">En ajouter d\'autres</string>
     <string name="own_bridges_none">Aucun pont pour le moment.</string>

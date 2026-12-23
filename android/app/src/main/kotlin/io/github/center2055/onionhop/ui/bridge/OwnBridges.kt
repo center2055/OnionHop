@@ -35,6 +35,14 @@ internal fun Settings.withReplacedBridge(bridge: BridgeLine, text: String): Sett
 internal fun Settings.withoutBridges(bridges: Collection<BridgeLine>): Settings =
     withOwnBridges(ownBridgeLines() - bridges.toSet())
 
+/** Takes back that [deleted] were deleted [before], but not what the user has picked since. */
+internal fun Settings.withRestoredBridges(before: Settings, deleted: Collection<BridgeLine>): Settings {
+    val after = before.withoutBridges(deleted)
+    val restored = copy(ownBridges = before.ownBridges)
+    val hasPicked = useOwnBridges != after.useOwnBridges || chosenBridge != after.chosenBridge
+    return if (hasPicked) restored else restored.copy(useOwnBridges = before.useOwnBridges, chosenBridge = before.chosenBridge)
+}
+
 private fun Settings.withOwnBridges(bridges: List<BridgeLine>): Settings = copy(
     ownBridges = bridges.joinToString("\n") { it.raw },
     useOwnBridges = useOwnBridges && bridges.isNotEmpty(),

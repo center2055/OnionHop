@@ -68,7 +68,7 @@
     </plurals>
     <string name="own_bridges_all">Alle</string>
     <string name="own_bridges_all_hint">OnionHop nimmt die, die antworten.</string>
-    <string name="own_bridges_failed">Diese Brücke kam nicht durch. Wähle eine andere.</string>
+    <string name="own_bridges_failed">Verbindung fehlgeschlagen. Wähle eine andere Brücke.</string>
     <string name="own_bridges_edit_one">%1$s ändern</string>
     <string name="own_bridges_add_more">Weitere hinzufügen</string>
     <string name="own_bridges_none">Noch keine Brücken.</string>

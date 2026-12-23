@@ -89,6 +89,19 @@ class OwnBridgesTest {
     }
 
     @Test
+    fun `undo brings a deleted bridge back but keeps what was picked since`() {
+        val three = two.withAddedBridges(OTHER)
+        val (first, _, third) = three.ownBridgeLines()
+        val before = three.withChosenBridge(first)
+        val without = before.withoutBridges(listOf(first))
+        assertEquals(before, without.withRestoredBridges(before, listOf(first)))
+
+        val picked = without.withChosenBridge(third).withRestoredBridges(before, listOf(first))
+        assertEquals(three.ownBridgeLines(), picked.ownBridgeLines())
+        assertEquals(third, picked.chosenBridgeLine())
+    }
+
+    @Test
     fun `several bridges can be deleted at once`() {
         val three = two.withAddedBridges(OTHER)
         val rest = three.withoutBridges(three.ownBridgeLines().take(2))
