@@ -13,6 +13,7 @@ import io.github.center2055.onionhop.ExitInfo
 import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.engine.RouteHop
+import io.github.center2055.onionhop.net.ExitLookup
 import io.github.center2055.onionhop.net.LOOPBACK
 import io.github.center2055.onionhop.net.NetworkStatus.Offline
 import io.github.center2055.onionhop.net.NetworkStatus.Online
@@ -61,6 +62,7 @@ class ConnectionControllerTest {
     private val port = socksPort.number.value
     private var boot = 1
     private var exitIp: String? = "192.0.2.7"
+    private val exits = ExitLookup { _, whileOpen -> exitIp?.also { whileOpen(FakeSession.EXIT_SERVER) } }
     private val nothingThere = ConnectOutcome.Failed(FailReason.NOTHING_GOT_THROUGH, 10, Transport.OBFS4, attempts = 3)
 
     private val history = mutableListOf<ConnectionState>()
@@ -72,7 +74,7 @@ class ConnectionControllerTest {
     private fun test(body: suspend TestScope.(ConnectionController) -> Unit) = runTest {
         val tunnel = TunSession(engine) { true }
         val parts = ConnectionParts(
-            connector, tunnel, networks, names, { exitIp }, options, memory, socksPort, standby, { boot },
+            connector, tunnel, networks, names, exits, options, memory, socksPort, standby, { boot },
             { currentTime }, log = {},
         )
         val controller = ConnectionController(parts, backgroundScope)
@@ -493,10 +495,38 @@ class ConnectionControllerTest {
     fun `the route is known only while connected`() = test { controller ->
         assertEquals(emptyList<RouteHop>(), controller.route())
         val session = connected(controller)
-        assertEquals(session.route, controller.route())
+        assertEquals(session.routeToExit, controller.route())
         session.die()
         runCurrent()
         assertEquals(emptyList<RouteHop>(), controller.route())
+    }
+
+    @Test
+    fun `the route belongs to the exit that is shown`() = test { controller ->
+        exitIp = null
+        val session = connected(controller)
+        assertEquals("no exit yet, so the newest route", session.route, controller.route())
+        exitIp = "192.0.2.7"
+        wait(10_000)
+        val route = session.routeToExit
+        session.route = listOf(RouteHop("guard", "de"), RouteHop("middle", "fr"), RouteHop("exit", "at"))
+        assertEquals("a newer circuit does not matter", route, controller.route())
+
+        session.routeToExit = emptyList()
+        controller.newIdentity()
+        runCurrent()
+        assertEquals("unknown is better than wrong", emptyList<RouteHop>(), controller.route())
+    }
+
+    @Test
+    fun `an old route is not shown for a new exit country`() = test { controller ->
+        val session = connected(controller)
+        exitIp = null
+        options.value = VpnOptions(exitCountry = "nl")
+        runCurrent()
+        assertEquals(emptyList<RouteHop>(), controller.route())
+        session.route = listOf(RouteHop("guard", "de"), RouteHop("middle", "fr"), RouteHop("exit", "nl"))
+        assertEquals(session.route, controller.route())
     }
 
     @Test

@@ -49,8 +49,22 @@ data class Circuit(
     }
 }
 
-/** The newest circuit for ordinary connections: the one that a new connection most likely takes. */
-fun List<Circuit>.current(): Circuit? = filter { it.carriesTraffic }.maxByOrNull { it.id.toLongOrNull() ?: 0 }
+/** The circuits for ordinary connections. The first one is the one that a new connection most likely takes. */
+fun List<Circuit>.forTraffic(): List<Circuit> =
+    filter { it.carriesTraffic }.sortedByDescending { it.id.toLongOrNull() ?: 0 }
+
+/**
+ * The ids of the circuits with an open connection to [server] (host:port), from the answer to GETINFO stream-status.
+ * The other lines tell where the user's apps go, so nothing of them is kept.
+ */
+fun circuitsTo(server: String, streamStatus: String): Set<String> = streamStatus.lineSequence()
+    .map { it.split(' ') }
+    .filter { it.size >= STREAM_WORDS && it[1] == "SUCCEEDED" && it[3] == server }
+    .map { it[2] }
+    .toSet()
+
+/** id status circuit target */
+private const val STREAM_WORDS = 4
 
 /** The address in the answer to GETINFO ns/id/..., or null for a relay that is not in the public list. */
 fun relayAddress(networkStatus: String): String? = networkStatus.lineSequence()

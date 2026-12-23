@@ -16,7 +16,7 @@ interface ConnectionActions {
 
     fun newIdentity()
 
-    /** The route that new connections take, from the entry to the exit. Empty while there is none. */
+    /** The route to the exit that the state names, or if it names none, the newest one. Empty while there is none. */
     suspend fun route(): List<RouteHop>
 
     /** The country in the settings, or else where the phone seems to be. Two capital letters, null if unknown. */

@@ -1,6 +1,7 @@
 package io.github.center2055.onionhop.net
 
 import java.io.IOException
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -8,15 +9,20 @@ import kotlinx.serialization.json.Json
 
 /** The address websites see at the moment. */
 fun interface ExitLookup {
-    /** Null if nobody answered; that says nothing about the connection itself. */
-    suspend fun exitIp(socksPort: Int): String?
+    /**
+     * Null if nobody answered; that says nothing about the connection itself. [whileOpen] gets the server (host:port)
+     * while the request to it is open, because only then Tor can tell which circuit it takes.
+     */
+    suspend fun exitIp(socksPort: Int, whileOpen: suspend (server: String) -> Unit): String?
 }
 
 /** Asks the Tor Project, through Tor. */
-class TorProjectExitLookup : ExitLookup {
-    override suspend fun exitIp(socksPort: Int): String? = try {
+class TorProjectExitLookup(private val url: String = CHECK_URL) : ExitLookup {
+    override suspend fun exitIp(socksPort: Int, whileOpen: suspend (server: String) -> Unit): String? = try {
         withTimeoutOrNull(ANSWER_LIMIT_MILLIS) {
-            TorHttp(socksPort).get(CHECK_URL) { response ->
+            TorHttp(socksPort).get(url) { response ->
+                // Before the answer is read: its last byte closes the connection.
+                runBlocking { whileOpen(response.request.url.run { "$host:$port" }) }
                 if (response.isSuccessful) parseExitIp(response.peekBody(MAX_ANSWER_BYTES).string()) else null
             }
         }

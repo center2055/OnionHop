@@ -73,6 +73,7 @@ class ExecTorEngineTest {
             assertEquals(Duration.ZERO, session.newIdentity())
             assertTrue(session.newIdentity() > Duration.ZERO)
             assertEquals(emptyList<RouteHop>(), session.route())
+            assertEquals(emptyList<RouteHop>(), session.routeFrom("192.0.2.1", session.circuitsTo("example.org:443")))
         } finally {
             session.stop()
         }

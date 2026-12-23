@@ -37,7 +37,11 @@ class TorControllerTest {
         "GETINFO ip-to-country/192.0.2.2" to "250-ip-to-country/192.0.2.2=se\n250 OK",
     )
 
-    private fun controlling(now: () -> Long = { 0 }, test: suspend (TorController, FakeTor) -> Unit) = runBlocking {
+    private fun controlling(
+        now: () -> Long = { 0 },
+        answers: Map<String, String> = this.answers,
+        test: suspend (TorController, FakeTor) -> Unit,
+    ) = runBlocking {
         val tor = FakeTor(answers)
         TorController(tor.connection, NewIdentityLimit(now)).use { test(it, tor) }
     }
@@ -77,5 +81,63 @@ class TorControllerTest {
             listOf(RouteHop("bridge", null), RouteHop("middle", null), RouteHop("exit", "se")),
             controller.route(),
         )
+    }
+
+    private val server = "check.example.org:443"
+    private val otherExit = "D".repeat(40)
+
+    /** The newest circuit, 9, ends in Austria; the older ones, 7 and 8, are linked and end in Sweden. */
+    private fun answersWith(vararg streams: String) = answers + mapOf(
+        "GETINFO circuit-status" to """
+            250+circuit-status=
+            7 BUILT ${'$'}$guard~bridge,${'$'}$middle~middle,${'$'}$exit~exit PURPOSE=CONFLUX_LINKED
+            8 BUILT ${'$'}$guard~bridge,${'$'}$otherExit~other,${'$'}$exit~exit PURPOSE=CONFLUX_LINKED
+            9 BUILT ${'$'}$guard~bridge,${'$'}$middle~middle,${'$'}$otherExit~other PURPOSE=GENERAL
+            .
+            250 OK
+        """.trimIndent(),
+        "GETINFO stream-status" to
+            if (streams.isEmpty()) "250-stream-status=\n250 OK"
+            else "250+stream-status=\n${streams.joinToString("\n")}\n.\n250 OK",
+        "GETINFO ns/id/$otherExit" to "250+ns/id/$otherExit=\n${router("192.0.2.3")}\ns Exit\n.\n250 OK",
+        "GETINFO ip-to-country/192.0.2.3" to "250-ip-to-country/192.0.2.3=at\n250 OK",
+        "GETINFO ip-to-country/192.0.2.9" to "250-ip-to-country/192.0.2.9=nl\n250 OK",
+        "GETINFO ip-to-country/192.0.2.22" to "250-ip-to-country/192.0.2.22=se\n250 OK",
+        "GETINFO ip-to-country/2001:db8::1" to "250-ip-to-country/2001:db8::1=??\n250 OK",
+    )
+
+    private fun routeTo(seen: String, vararg streams: String): List<RouteHop> {
+        lateinit var route: List<RouteHop>
+        controlling(answers = answersWith(*streams)) { controller, _ ->
+            route = controller.routeFrom(seen, controller.circuitsTo(server))
+        }
+        return route
+    }
+
+    private val linked = listOf(RouteHop("bridge", null), RouteHop("other", "at"), RouteHop("exit", "se"))
+
+    @Test fun `the route of a request is that of its circuit and not the newest`() {
+        assertEquals(linked, routeTo("192.0.2.2", "30 SUCCEEDED 9 example.org:443", "31 SUCCEEDED 8 $server"))
+    }
+
+    @Test fun `an exit that sends from another address is still the exit`() {
+        val seenInOtherCountry = linked.dropLast(1) + RouteHop("exit", "nl")
+        assertEquals(seenInOtherCountry, routeTo("192.0.2.9", "31 SUCCEEDED 8 $server"))
+        assertEquals("country unknown", linked, routeTo("2001:db8::1", "31 SUCCEEDED 8 $server"))
+    }
+
+    @Test fun `an app on the same server does not change the route`() {
+        val streams = arrayOf("31 SUCCEEDED 9 $server", "32 SUCCEEDED 8 $server")
+        assertEquals(linked, routeTo("192.0.2.2", *streams))
+        assertEquals("only the country fits", linked, routeTo("192.0.2.22", *streams))
+        assertEquals("neither fits", emptyList<RouteHop>(), routeTo("192.0.2.9", *streams))
+    }
+
+    @Test fun `without the request a circuit with the same exit has to do, but no other`() {
+        assertEquals(linked, routeTo("192.0.2.2"))
+        assertEquals("only the country fits", linked, routeTo("192.0.2.22"))
+        assertEquals("other", routeTo("192.0.2.3").last().nickname)
+        assertEquals(emptyList<RouteHop>(), routeTo("192.0.2.9"))
+        assertEquals("country unknown", emptyList<RouteHop>(), routeTo("2001:db8::1"))
     }
 }

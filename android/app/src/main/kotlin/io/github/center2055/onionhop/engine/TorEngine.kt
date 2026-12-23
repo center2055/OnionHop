@@ -48,8 +48,14 @@ interface TorSession {
     /** Uses new routes for new connections and returns how long Tor waits before it does that. */
     suspend fun newIdentity(): Duration
 
-    /** The route that new connections take, from the entry to the exit. Empty while there is none. */
+    /** The route that new connections most likely take, from the entry to the exit. Empty while there is none. */
     suspend fun route(): List<RouteHop>
+
+    /** The ids of the circuits with an open connection to [server] (host:port). */
+    suspend fun circuitsTo(server: String): Set<String>
+
+    /** The route to the [exit] address that a request found out, which took one of these [circuits]. Empty if unknown. */
+    suspend fun routeFrom(exit: String, circuits: Set<String>): List<RouteHop>
 
     /** Tor's own answer for an address: two lower-case letters, or null if it does not know. */
     suspend fun countryOf(ip: String): String?

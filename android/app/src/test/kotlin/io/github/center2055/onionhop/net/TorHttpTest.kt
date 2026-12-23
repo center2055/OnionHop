@@ -7,8 +7,10 @@ import java.net.ServerSocket
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -44,8 +46,38 @@ class TorHttpTest {
         assertNull(parseExitIp("<html>blocked</html>"))
     }
 
-    /** A SOCKS5 server that accepts one connection and plays the website itself. */
-    private fun answerOnce(server: ServerSocket, askedFor: CompletableFuture<String>) = server.accept().use { socket ->
+    /** Tor can only tell the circuit of a connection that is still there. */
+    @Test
+    fun `the exit lookup lets Tor be asked while its request is open`() {
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+            val closed = CompletableFuture<Unit>()
+            thread {
+                runCatching { answerOnce(server, CompletableFuture(), """{"IP":"192.0.2.1"}""", closed) }
+                    .onFailure(closed::completeExceptionally)
+            }
+            var asked: String? = null
+
+            val ip = runBlocking {
+                TorProjectExitLookup("http://example.invalid/").exitIp(server.localPort) {
+                    asked = it
+                    delay(100) // long enough to see it if the connection was closed already
+                    assertFalse(closed.isDone)
+                }
+            }
+
+            assertEquals("192.0.2.1", ip)
+            assertEquals("example.invalid:80", asked)
+            closed.get(5, TimeUnit.SECONDS)
+        }
+    }
+
+    /** A SOCKS5 server that accepts one connection and plays the website itself. [closed]: the app has hung up. */
+    private fun answerOnce(
+        server: ServerSocket,
+        askedFor: CompletableFuture<String>,
+        answer: String = "ok",
+        closed: CompletableFuture<Unit>? = null,
+    ) = server.accept().use { socket ->
         val input = DataInputStream(socket.getInputStream())
         val output = socket.getOutputStream()
         input.readByte()
@@ -60,8 +92,12 @@ class TorHttpTest {
 
         val request = input.bufferedReader()
         while (request.readLine().isNotEmpty()) Unit
-        output.write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".toByteArray())
+        output.write("HTTP/1.1 200 OK\r\nContent-Length: ${answer.length}\r\n\r\n$answer".toByteArray())
         output.flush()
+        closed?.run {
+            request.read()
+            complete(Unit)
+        }
     }
 
     private companion object {

@@ -55,6 +55,9 @@ internal class ConnectionRun(
     private var exitCountry: String? = null
     private var session: TorSession? = null
 
+    /** The way to the exit that the state shows. It stays with that exit even after Tor has closed this circuit. */
+    private var exitRoute: List<RouteHop> = emptyList()
+
     /** Not null once this run has been connected. */
     private var lastTransport: Transport? = null
     private var keepsTrying = false
@@ -73,7 +76,17 @@ internal class ConnectionRun(
         if (state.value is Connected) identityRequests.trySend(Unit)
     }
 
-    suspend fun route(): List<RouteHop> = if (state.value is Connected) session?.route().orEmpty() else emptyList()
+    suspend fun route(): List<RouteHop> {
+        val connected = state.value as? Connected ?: return emptyList()
+        return if (connected.exit != null) exitRoute else newestRoute()
+    }
+
+    /** Right after the user has chosen another exit country there can still be a circuit to the old one. */
+    private suspend fun newestRoute(): List<RouteHop> {
+        val route = session?.route().orEmpty()
+        val chosen = parts.options.first().exitCountry ?: return route
+        return route.takeIf { it.lastOrNull()?.countryCode in setOf(chosen, null) }.orEmpty()
+    }
 
     /** Returns only when it gives up. */
     suspend fun run(): Failed = coroutineScope {
@@ -309,7 +322,10 @@ internal class ConnectionRun(
         }
     }
 
-    private fun showExit(exit: ExitInfo?) = state.update { if (it is Connected) it.copy(exit = exit) else it }
+    private fun showExit(exit: ExitInfo?, route: List<RouteHop>) {
+        exitRoute = route
+        state.update { if (it is Connected) it.copy(exit = exit) else it }
+    }
 
     /** Null if the tunnel is open. */
     private suspend fun openTunnel(): FailReason? {

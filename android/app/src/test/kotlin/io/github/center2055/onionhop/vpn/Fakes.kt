@@ -72,7 +72,8 @@ class FakeSession(
         private set
     var identityDelay = Duration.ZERO
     val exitCountries = mutableListOf<String?>()
-    val route = listOf(RouteHop("guard", "de"), RouteHop("middle", "fr"), RouteHop("exit", "se"))
+    var route = listOf(RouteHop("guard", "de"), RouteHop("middle", "fr"), RouteHop("exit", "se"))
+    var routeToExit = listOf(RouteHop("guard", "de"), RouteHop("other", "pl"), RouteHop("exit", "se"))
 
     fun die() {
         ended.complete(Unit)
@@ -81,6 +82,10 @@ class FakeSession(
     override suspend fun awaitEnd() = ended.await()
     override suspend fun countryOf(ip: String) = "se"
     override suspend fun route() = route
+    override suspend fun circuitsTo(server: String) = setOf(server)
+    override suspend fun routeFrom(exit: String, circuits: Set<String>) =
+        routeToExit.takeIf { circuits == setOf(EXIT_SERVER) }.orEmpty()
+
     override suspend fun newIdentity(): Duration {
         identities++
         return identityDelay
@@ -93,6 +98,11 @@ class FakeSession(
     override suspend fun stop() {
         delay(stopMillis)
         stopped = true
+    }
+
+    companion object {
+        /** Tells the fake exit's address. */
+        const val EXIT_SERVER = "check.example.org:443"
     }
 }
 

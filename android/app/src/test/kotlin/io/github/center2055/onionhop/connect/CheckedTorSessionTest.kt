@@ -4,6 +4,7 @@ import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.core.smart.TrafficResult
 import io.github.center2055.onionhop.core.tor.Circuit
 import io.github.center2055.onionhop.core.tor.TorEvent
+import io.github.center2055.onionhop.engine.RouteHop
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
@@ -172,5 +173,6 @@ class CheckedTorSessionTest {
     @Test
     fun `answers quietly when Tor has just ended`() = runTest {
         assertNull(session().countryOf("192.0.2.1"))
+        assertEquals(emptyList<RouteHop>(), session().routeFrom("192.0.2.1", session().circuitsTo("example.org:443")))
     }
 }
