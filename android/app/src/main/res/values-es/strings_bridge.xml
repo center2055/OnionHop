@@ -77,6 +77,24 @@
     <string name="own_bridges_deleted">Puente eliminado</string>
     <string name="own_bridges_undo">Deshacer</string>
 
+    <string name="own_bridges_check">Comprobar tus puentes</string>
+    <string name="own_bridges_check_hint">OnionHop los contacta directamente, sin Tor, y tu proveedor de Internet puede verlo.</string>
+    <string name="own_bridges_answers_in">Responde en %1$d ms (%2$s)</string>
+    <string name="own_bridges_answers">Responde (%1$s)</string>
+    <string name="own_bridges_silent">Sin respuesta (%1$s)</string>
+    <string name="own_bridges_today">hoy</string>
+    <string name="own_bridges_none_answered">Ninguno de tus puentes respondió. Es probable que esta red bloquee la comprobación, así que esto dice poco sobre tus puentes.</string>
+    <plurals name="own_bridges_delete_silent">
+        <item quantity="one">Eliminar %d sin respuesta</item>
+        <item quantity="many">Eliminar %d sin respuesta</item>
+        <item quantity="other">Eliminar %d sin respuesta</item>
+    </plurals>
+    <plurals name="own_bridges_deleted_count">
+        <item quantity="one">%d puente eliminado</item>
+        <item quantity="many">%d de puentes eliminados</item>
+        <item quantity="other">%d puentes eliminados</item>
+    </plurals>
+
     <string name="own_bridges_problem_not_a_bridge">Esto no es una línea de puente.</string>
     <string name="own_bridges_problem_unknown">OnionHop no conoce este tipo de puente.</string>
     <string name="own_bridges_problem_plain">Este puente no oculta que usas Tor.</string>

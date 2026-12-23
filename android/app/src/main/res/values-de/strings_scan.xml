@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_title">Nutzbare Brücken finden</string>
+    <string name="scan_hint">Zeigt, welche Brücken in diesem Netzwerk antworten</string>
+    <string name="scan_intro">OnionHop kontaktiert die Brücken direkt, ohne Tor, und dein Internetanbieter kann das sehen. Eine Antwort ist ein gutes Zeichen, aber erst beim Verbinden zeigt sich, ob eine Brücke funktioniert.</string>
+    <string name="scan_all">Alle</string>
+    <string name="scan_start">Starten</string>
+    <string name="scan_stop">Stoppen</string>
+    <string name="scan_again">Erneut suchen</string>
+    <string name="scan_anyway">Trotzdem versuchen</string>
+    <string name="scan_progress">%1$d von %2$d geprüft</string>
+    <plurals name="scan_done">
+        <item quantity="one">%1$d von %2$d geprüft, %3$d hat geantwortet</item>
+        <item quantity="other">%1$d von %2$d geprüft, %3$d haben geantwortet</item>
+    </plurals>
+    <string name="scan_offline">Es gibt keine Internetverbindung.</string>
+    <string name="scan_sign_in">Dieses Netzwerk verlangt anscheinend zuerst eine Anmeldung. Melde dich im Browser an und komm dann zurück.</string>
+    <string name="scan_network_changed">Prüfung gestoppt, weil sich das Netzwerk geändert hat.</string>
+    <string name="scan_nothing">Keine Brücke hat geantwortet. Wahrscheinlich blockiert dieses Netzwerk diese Brücken oder die Prüfung. Snowflake kommt vielleicht trotzdem durch, und „Automatisch“ probiert es aus.</string>
+    <string name="scan_automatic">„Automatisch“ nutzen</string>
+    <string name="scan_automatic_done">OnionHop nutzt jetzt „Automatisch“.</string>
+    <plurals name="scan_answers">
+        <item quantity="one">%d Brücke antwortet</item>
+        <item quantity="other">%d Brücken antworten</item>
+    </plurals>
+    <string name="scan_answer">Antwortet in %d ms</string>
+    <string name="scan_answer_saved">Antwortet in %d ms. Gehört schon zu deinen Brücken.</string>
+    <plurals name="scan_save">
+        <item quantity="one">%d Brücke speichern</item>
+        <item quantity="other">%d Brücken speichern</item>
+    </plurals>
+    <plurals name="scan_saved">
+        <item quantity="one">%d Brücke gespeichert. OnionHop verbindet sich jetzt nur über deine Brücken.</item>
+        <item quantity="other">%d Brücken gespeichert. OnionHop verbindet sich jetzt nur über deine Brücken.</item>
+    </plurals>
+
+    <string name="scan_lists">Neuere Brücken</string>
+    <string name="scan_lists_intro">OnionHop aktualisiert seine Brückenlisten von selbst, einmal am Tag, während es verbunden ist.</string>
+    <string name="scan_lists_renew">Listen jetzt aktualisieren</string>
+    <string name="scan_lists_bundled">Mit der App geliefert</string>
+    <string name="scan_lists_today">Heute um %1$s aktualisiert</string>
+    <string name="scan_lists_date">Am %1$s aktualisiert</string>
+    <string name="scan_lists_connect">Verbinde dich zuerst.</string>
+    <string name="scan_lists_running">Neue Listen werden über Tor geholt. Das kann zwei Minuten dauern.</string>
+    <string name="scan_lists_done">Fertig. Die Suche probiert jetzt auch die neuen Brücken aus.</string>
+    <string name="scan_lists_fresh">Die Listen sind aktuell.</string>
+    <string name="scan_lists_failed">Das hat nicht geklappt. Versuche es später noch einmal.</string>
+</resources>

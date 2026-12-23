@@ -72,6 +72,22 @@
     <string name="own_bridges_deleted">پل حذف شد</string>
     <string name="own_bridges_undo">واگرد</string>
 
+    <string name="own_bridges_check">بررسی پل‌های شما</string>
+    <string name="own_bridges_check_hint">&#x200F;OnionHop مستقیم و بدون Tor با آن‌ها تماس می‌گیرد و ارائه‌دهنده اینترنت شما می‌تواند این را ببیند.</string>
+    <string name="own_bridges_answers_in">پاسخ در %1$d میلی‌ثانیه (%2$s)</string>
+    <string name="own_bridges_answers">پاسخ می‌دهد (%1$s)</string>
+    <string name="own_bridges_silent">بدون پاسخ (%1$s)</string>
+    <string name="own_bridges_today">امروز</string>
+    <string name="own_bridges_none_answered">هیچ‌کدام از پل‌های شما پاسخ نداد. این شبکه احتمالاً جلوی بررسی را می‌گیرد، پس این نتیجه چیز زیادی درباره پل‌های شما نمی‌گوید.</string>
+    <plurals name="own_bridges_delete_silent">
+        <item quantity="one">حذف %d پل بدون پاسخ</item>
+        <item quantity="other">حذف %d پل بدون پاسخ</item>
+    </plurals>
+    <plurals name="own_bridges_deleted_count">
+        <item quantity="one">%d پل حذف شد</item>
+        <item quantity="other">%d پل حذف شد</item>
+    </plurals>
+
     <string name="own_bridges_problem_not_a_bridge">این خط پل نیست.</string>
     <string name="own_bridges_problem_unknown">&#x200F;OnionHop این نوع پل را نمی‌شناسد.</string>
     <string name="own_bridges_problem_plain">این پل پنهان نمی‌کند که شما از Tor استفاده می‌کنید.</string>

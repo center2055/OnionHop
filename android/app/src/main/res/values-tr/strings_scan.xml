@@ -1,0 +1,47 @@
+<resources>
+    <string name="scan_title">Çalışan köprüleri bul</string>
+    <string name="scan_hint">Bu ağda hangi köprülerin yanıt verdiğini görün</string>
+    <string name="scan_intro">OnionHop köprülere Tor olmadan, doğrudan ulaşır ve internet sağlayıcınız bunu görebilir. Yanıt gelmesi iyi bir işarettir, ama bir köprünün çalışıp çalışmadığı ancak bağlanınca anlaşılır.</string>
+    <string name="scan_all">Tümü</string>
+    <string name="scan_start">Başlat</string>
+    <string name="scan_stop">Durdur</string>
+    <string name="scan_again">Yeniden ara</string>
+    <string name="scan_anyway">Yine de dene</string>
+    <string name="scan_progress">Kontrol edilen: %1$d/%2$d</string>
+    <plurals name="scan_done">
+        <item quantity="one">Kontrol edilen: %1$d/%2$d, yanıt veren: %3$d</item>
+        <item quantity="other">Kontrol edilen: %1$d/%2$d, yanıt veren: %3$d</item>
+    </plurals>
+    <string name="scan_offline">İnternet bağlantısı yok.</string>
+    <string name="scan_sign_in">Bu ağ önce oturum açmanızı istiyor gibi görünüyor. Bunu tarayıcınızda yapıp geri dönün.</string>
+    <string name="scan_network_changed">Ağ değiştiği için OnionHop kontrolü durdurdu.</string>
+    <string name="scan_nothing">Hiçbir köprü yanıt vermedi. Bu ağ büyük olasılıkla bu köprüleri veya kontrolü engelliyor. Snowflake yine de işe yarayabilir ve Otomatik seçenek onu dener.</string>
+    <string name="scan_automatic">Otomatik seçeneği kullan</string>
+    <string name="scan_automatic_done">OnionHop artık Otomatik seçeneği kullanıyor.</string>
+    <plurals name="scan_answers">
+        <item quantity="one">%d köprü yanıt veriyor</item>
+        <item quantity="other">%d köprü yanıt veriyor</item>
+    </plurals>
+    <string name="scan_answer">Yanıt süresi: %d ms</string>
+    <string name="scan_answer_saved">Yanıt süresi: %d ms. Bu köprü sizde zaten var.</string>
+    <plurals name="scan_save">
+        <item quantity="one">%d köprüyü kaydet</item>
+        <item quantity="other">%d köprüyü kaydet</item>
+    </plurals>
+    <plurals name="scan_saved">
+        <item quantity="one">%d köprü kaydedildi. OnionHop artık yalnızca sizin köprüleriniz üzerinden bağlanır.</item>
+        <item quantity="other">%d köprü kaydedildi. OnionHop artık yalnızca sizin köprüleriniz üzerinden bağlanır.</item>
+    </plurals>
+
+    <string name="scan_lists">Daha yeni köprüler</string>
+    <string name="scan_lists_intro">OnionHop köprü listelerini bağlıyken günde bir kez kendiliğinden yeniler.</string>
+    <string name="scan_lists_renew">Listeleri şimdi yenile</string>
+    <string name="scan_lists_bundled">Uygulamayla birlikte geldi</string>
+    <string name="scan_lists_today">Yenilendi: bugün %1$s</string>
+    <string name="scan_lists_date">Yenilendi: %1$s</string>
+    <string name="scan_lists_connect">Önce bağlanın.</string>
+    <string name="scan_lists_running">Yeni listeler Tor üzerinden alınıyor. Bu iki dakika sürebilir.</string>
+    <string name="scan_lists_done">Bitti. Arama artık yeni köprüleri de dener.</string>
+    <string name="scan_lists_fresh">Listeler güncel.</string>
+    <string name="scan_lists_failed">Olmadı. Daha sonra yeniden deneyin.</string>
+</resources>

@@ -78,6 +78,24 @@
     <string name="own_bridges_deleted">Pont supprimé</string>
     <string name="own_bridges_undo">Annuler</string>
 
+    <string name="own_bridges_check">Vérifier vos ponts</string>
+    <string name="own_bridges_check_hint">OnionHop les contacte directement, sans Tor, et votre fournisseur d\'accès peut le voir.</string>
+    <string name="own_bridges_answers_in">Répond en %1$d ms (%2$s)</string>
+    <string name="own_bridges_answers">Répond (%1$s)</string>
+    <string name="own_bridges_silent">Pas de réponse (%1$s)</string>
+    <string name="own_bridges_today">aujourd\'hui</string>
+    <string name="own_bridges_none_answered">Aucun de vos ponts n\'a répondu. Ce réseau bloque probablement la vérification, donc cela en dit peu sur vos ponts.</string>
+    <plurals name="own_bridges_delete_silent">
+        <item quantity="one">Supprimer %d sans réponse</item>
+        <item quantity="many">Supprimer %d sans réponse</item>
+        <item quantity="other">Supprimer %d sans réponse</item>
+    </plurals>
+    <plurals name="own_bridges_deleted_count">
+        <item quantity="one">%d pont supprimé</item>
+        <item quantity="many">%d de ponts supprimés</item>
+        <item quantity="other">%d ponts supprimés</item>
+    </plurals>
+
     <string name="own_bridges_problem_not_a_bridge">Ce n\'est pas une ligne de pont.</string>
     <string name="own_bridges_problem_unknown">OnionHop ne connaît pas ce type de pont.</string>
     <string name="own_bridges_problem_plain">Ce pont ne cache pas que vous utilisez Tor.</string>

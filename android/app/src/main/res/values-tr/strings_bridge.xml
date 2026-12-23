@@ -72,6 +72,22 @@
     <string name="own_bridges_deleted">Köprü silindi</string>
     <string name="own_bridges_undo">Geri al</string>
 
+    <string name="own_bridges_check">Köprülerinizi kontrol et</string>
+    <string name="own_bridges_check_hint">OnionHop onlara Tor olmadan, doğrudan ulaşır ve internet sağlayıcınız bunu görebilir.</string>
+    <string name="own_bridges_answers_in">Yanıt süresi: %1$d ms (%2$s)</string>
+    <string name="own_bridges_answers">Yanıt veriyor (%1$s)</string>
+    <string name="own_bridges_silent">Yanıt yok (%1$s)</string>
+    <string name="own_bridges_today">bugün</string>
+    <string name="own_bridges_none_answered">Köprülerinizin hiçbiri yanıt vermedi. Bu ağ büyük olasılıkla kontrolü engelliyor, bu yüzden bu sonuç köprüleriniz hakkında pek bir şey söylemez.</string>
+    <plurals name="own_bridges_delete_silent">
+        <item quantity="one">Yanıt vermeyen %d köprüyü sil</item>
+        <item quantity="other">Yanıt vermeyen %d köprüyü sil</item>
+    </plurals>
+    <plurals name="own_bridges_deleted_count">
+        <item quantity="one">%d köprü silindi</item>
+        <item quantity="other">%d köprü silindi</item>
+    </plurals>
+
     <string name="own_bridges_problem_not_a_bridge">Bu bir köprü satırı değil.</string>
     <string name="own_bridges_problem_unknown">OnionHop bu köprü türünü tanımıyor.</string>
     <string name="own_bridges_problem_plain">Bu köprü, Tor kullandığınızı gizlemez.</string>

@@ -73,6 +73,22 @@
     <string name="own_bridges_deleted">Brücke gelöscht</string>
     <string name="own_bridges_undo">Rückgängig</string>
 
+    <string name="own_bridges_check">Deine Brücken prüfen</string>
+    <string name="own_bridges_check_hint">OnionHop kontaktiert sie direkt, ohne Tor, und dein Internetanbieter kann das sehen.</string>
+    <string name="own_bridges_answers_in">Antwortet in %1$d ms (%2$s)</string>
+    <string name="own_bridges_answers">Antwortet (%1$s)</string>
+    <string name="own_bridges_silent">Keine Antwort (%1$s)</string>
+    <string name="own_bridges_today">heute</string>
+    <string name="own_bridges_none_answered">Keine deiner Brücken hat geantwortet. Wahrscheinlich blockiert dieses Netzwerk die Prüfung. Das sagt also wenig über deine Brücken aus.</string>
+    <plurals name="own_bridges_delete_silent">
+        <item quantity="one">%d ohne Antwort löschen</item>
+        <item quantity="other">%d ohne Antwort löschen</item>
+    </plurals>
+    <plurals name="own_bridges_deleted_count">
+        <item quantity="one">%d Brücke gelöscht</item>
+        <item quantity="other">%d Brücken gelöscht</item>
+    </plurals>
+
     <string name="own_bridges_problem_not_a_bridge">Das ist keine Brückenzeile.</string>
     <string name="own_bridges_problem_unknown">OnionHop kennt diese Art von Brücke nicht.</string>
     <string name="own_bridges_problem_plain">Diese Brücke verbirgt nicht, dass du Tor nutzt.</string>

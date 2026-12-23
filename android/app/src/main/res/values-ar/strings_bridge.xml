@@ -92,6 +92,30 @@
     <string name="own_bridges_deleted">تم حذف الجسر</string>
     <string name="own_bridges_undo">تراجع</string>
 
+    <string name="own_bridges_check">فحص جسورك</string>
+    <string name="own_bridges_check_hint">يتواصل OnionHop معها مباشرة، دون Tor، ويمكن لمزوّد الإنترنت لديك أن يرى ذلك.</string>
+    <string name="own_bridges_answers_in">يستجيب خلال %1$d مللي ثانية (%2$s)</string>
+    <string name="own_bridges_answers">يستجيب (%1$s)</string>
+    <string name="own_bridges_silent">لا يستجيب (%1$s)</string>
+    <string name="own_bridges_today">اليوم</string>
+    <string name="own_bridges_none_answered">لم يستجب أي من جسورك. من المرجّح أن هذه الشبكة تحظر الفحص، لذلك لا يدل هذا على الكثير بشأن جسورك.</string>
+    <plurals name="own_bridges_delete_silent">
+        <item quantity="zero">لا يوجد ما يُحذف</item>
+        <item quantity="one">حذف جسر واحد لا يستجيب</item>
+        <item quantity="two">حذف جسرين لا يستجيبان</item>
+        <item quantity="few">حذف %d جسور لا تستجيب</item>
+        <item quantity="many">حذف %d جسرًا لا يستجيب</item>
+        <item quantity="other">حذف %d جسر لا يستجيب</item>
+    </plurals>
+    <plurals name="own_bridges_deleted_count">
+        <item quantity="zero">لم يتم حذف أي جسر</item>
+        <item quantity="one">تم حذف جسر واحد</item>
+        <item quantity="two">تم حذف جسرين</item>
+        <item quantity="few">تم حذف %d جسور</item>
+        <item quantity="many">تم حذف %d جسرًا</item>
+        <item quantity="other">تم حذف %d جسر</item>
+    </plurals>
+
     <string name="own_bridges_problem_not_a_bridge">هذا ليس سطر جسر.</string>
     <string name="own_bridges_problem_unknown">لا يعرف OnionHop هذا النوع من الجسور.</string>
     <string name="own_bridges_problem_plain">هذا الجسر لا يخفي أنك تستخدم Tor.</string>
