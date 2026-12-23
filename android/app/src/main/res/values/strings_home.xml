@@ -149,6 +149,17 @@
     <!-- After the first connection -->
     <string name="home_tile_dismiss">No thanks</string>
 
+    <!-- In the place of the browser check. Keep them short: one line each on a small phone. The first two are for
+         people who have set "Private DNS" in Android's settings to a server. "Automatic" is the choice there. Use the
+         names that Android itself has for both, or nobody finds them. -->
+    <string name="home_private_dns">Some apps may not load</string>
+    <string name="home_private_dns_hint">Set Private DNS to Automatic</string>
+    <!-- 1: version number, such as 3.14.0-beta.12, which has to fit beside the X -->
+    <string name="home_new_version">Version %1$s is out</string>
+    <string name="home_new_version_hint">Opens the download page</string>
+    <!-- What a screen reader says for the X beside it -->
+    <string name="home_new_version_dismiss">Hide this version</string>
+
     <!-- Before the first connect -->
     <string name="home_first_title">Before you connect</string>
     <string name="home_first_does">OnionHop sends your apps through Tor. Websites then see the address of a Tor relay, not yours.</string>

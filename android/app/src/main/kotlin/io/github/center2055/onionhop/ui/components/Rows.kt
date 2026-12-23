@@ -74,6 +74,7 @@ fun OfferRow(
     onDismiss: () -> Unit,
     position: RowPosition,
     modifier: Modifier = Modifier,
+    hint: String? = null,
 ) = SegmentedListItem(
     onClick = onAccept,
     shapes = position.shapes(),
@@ -81,6 +82,7 @@ fun OfferRow(
     trailingContent = {
         IconButton(onDismiss) { Icon(painterResource(R.drawable.ic_close), contentDescription = dismissLabel) }
     },
+    supportingContent = hint?.let { { RowHint(it) } },
     verticalAlignment = Alignment.CenterVertically,
     colors = rowColors(),
 ) { RowTitle(title) }

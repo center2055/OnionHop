@@ -32,6 +32,7 @@ import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.connect.BridgeAnswer
 import io.github.center2055.onionhop.core.Bootstrap
 import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.core.update.LatestVersion
 import io.github.center2055.onionhop.engine.RouteHop
 import io.github.center2055.onionhop.log.LogBook
 import io.github.center2055.onionhop.settings.Settings
@@ -51,6 +52,7 @@ import io.github.center2055.onionhop.ui.components.SheetContent
 import io.github.center2055.onionhop.ui.exit.ExitScreen
 import io.github.center2055.onionhop.ui.home.FirstConnectDetails
 import io.github.center2055.onionhop.ui.home.HomeScreen
+import io.github.center2055.onionhop.ui.home.Notices
 import io.github.center2055.onionhop.ui.home.RouteDetails
 import io.github.center2055.onionhop.ui.home.routeSteps
 import io.github.center2055.onionhop.ui.logs.LogsScreen
@@ -84,6 +86,9 @@ internal fun ShownScreen(shot: Shot, theme: ThemeSetting) = OnionHopTheme(theme,
 private val settings = Settings(firstRunDone = true, tileOffered = true)
 private val route = listOf(RouteHop(null, null), RouteHop(null, "fr"), RouteHop(null, "se"))
 
+/** A beta, because its name is the longest that Home has to find room for. */
+internal val newVersion = LatestVersion(3_14_00_12, "3.14.0-beta.12")
+
 private object NoActions : ConnectionActions {
     override fun connect() = Unit
     override fun disconnect() = Unit
@@ -101,12 +106,14 @@ private fun connected() = ConnectionState.Connected(
 private fun home(
     name: String,
     settings: Settings = io.github.center2055.onionhop.gallery.settings,
+    notices: Notices = Notices(),
     state: () -> ConnectionState,
-) = Shot(name, Destination.HOME) { Home(remember { state() }, settings) }
+) = Shot(name, Destination.HOME) { Home(remember { state() }, settings, notices) }
 
 @Composable
-private fun Home(state: ConnectionState, settings: Settings) =
-    HomeScreen(state, lockdown = false, needsReconnect = false, NoActions, settings, onChange = {}, onOpen = {})
+private fun Home(state: ConnectionState, settings: Settings, notices: Notices = Notices()) = HomeScreen(
+    state, lockdown = false, needsReconnect = false, NoActions, settings, onChange = {}, onOpen = {}, notices,
+)
 
 internal val shots: List<Shot> = listOf(
     home("home-off") { ConnectionState.Off },
@@ -118,7 +125,9 @@ internal val shots: List<Shot> = listOf(
     },
     home("home-checking") { ConnectionState.Checking(Transport.SNOWFLAKE, holdsTraffic = false) },
     home("home-connected", state = ::connected),
-    home("home-connected-first-time", settings.copy(tileOffered = false), ::connected),
+    home("home-connected-first-time", settings.copy(tileOffered = false), state = ::connected),
+    home("home-connected-private-dns", notices = Notices(hasFixedPrivateDns = true), state = ::connected),
+    home("home-connected-new-version", notices = Notices(newVersion = newVersion), state = ::connected),
     home("home-reconnecting") { ConnectionState.Reconnecting(Transport.SNOWFLAKE, Bootstrap(30, "loading_status")) },
     home("home-no-internet") { ConnectionState.NoInternet(holdsTraffic = false) },
     home("home-failed-blocked") {
@@ -160,6 +169,7 @@ internal val shots: List<Shot> = listOf(
     Shot("exit", Destination.EXIT) { ExitScreen(settings.copy(exitCountry = "se"), onChange = {}, onBack = {}) },
     Shot("logs", Destination.LOGS) { LogsScreen(remember { exampleLog() }, onBack = {}) },
     Shot("about", Destination.ABOUT) { AboutScreen(onOpen = {}, onBack = {}) },
+    Shot("about-new-version", Destination.ABOUT) { AboutScreen(onOpen = {}, onBack = {}, newVersion) },
 )
 
 private val apps = listOf(

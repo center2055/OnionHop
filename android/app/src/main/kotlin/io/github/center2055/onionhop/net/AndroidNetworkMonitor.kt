@@ -2,6 +2,7 @@ package io.github.center2055.onionhop.net
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
@@ -18,12 +19,26 @@ class AndroidNetworkMonitor(context: Context) : NetworkMonitor {
     private val _status = MutableStateFlow<NetworkStatus>(NetworkStatus.Offline)
     override val status: StateFlow<NetworkStatus> = _status.asStateFlow()
 
+    private val _hasFixedPrivateDns = MutableStateFlow(false)
+
+    /**
+     * Whether "Private DNS" in Android's settings is set to a server that the user has typed in. Android then also asks
+     * that server for the apps in our VPN. Not a part of [status], because a change is no reason to connect again.
+     */
+    val hasFixedPrivateDns: StateFlow<Boolean> = _hasFixedPrivateDns.asStateFlow()
+
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
             _status.value = NetworkStatus.Online(
                 id = network.networkHandle,
                 captivePortal = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
             )
+        }
+
+        override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) {
+            // With the setting "Automatic" there is no name.
+            _hasFixedPrivateDns.value = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+                link.isPrivateDnsActive && link.privateDnsServerName != null
         }
 
         override fun onLost(network: Network) {

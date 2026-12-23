@@ -36,6 +36,8 @@ Every push to the branch `android` builds the app and tests it on emulators with
 - `ci/preview-test.sh` connects and disconnects with the shrunk build.
 - `ci/rough-test.sh` takes the network away, updates and kills the app, and watches for traffic that gets around Tor.
 - `ci/censored-test.sh` blocks all public Tor relays and checks that the app gets through with a bridge.
+- `ci/private-dns-measure.sh` reports whether websites still load while Private DNS is set to a fixed server. It
+  measures and never fails.
 - `ci/check-native.sh` compares Tor and lyrebird inside the finished APKs with the checked files.
 
 These scripts change settings of the device and end apps. Use them with an emulator, not with your own phone.
@@ -58,4 +60,20 @@ lost, nobody who has the app can update it, so it needs a backup. With `ONIONHOP
 `./gradlew :app:assembleRelease` signs the APKs. Without them they stay unsigned. Raise `appVersionCode` in
 `app/build.gradle.kts` first, or phones refuse the update.
 
+A store that updates its apps itself needs `-PforStore`. That build never asks for new versions.
+
 `ci/test-key.keystore` is public on purpose. It only lets test builds update each other and must never sign a release.
+
+## Telling people about a new version
+
+Most people install the APK by hand, so the app itself has to tell them about an update. Once a day while connected, it
+reads [latest.json](latest.json) from the branch `master` through Tor. If the `versionCode` there is higher than its own,
+Home shows the `versionName` and opens the download page on a tap. It never downloads or installs anything.
+
+**Change `latest.json` on `master` with every release**, but only after the APKs are on the download page. Take both
+values from `app/build.gradle.kts`. The name may have at most 20 characters: digits, dots, letters from A to Z and minus.
+Up to 14 characters, such as `3.13.0-beta.12`, fit on one line of a small phone.
+While the file is missing or damaged, nobody hears of the update. A unit test checks that the app can read it.
+
+If GitHub does not send the file, the app asks for it at `center2055.github.io/OnionHop`. That address only works while
+GitHub Pages is turned on for this repository, with the branch `master` as its source.

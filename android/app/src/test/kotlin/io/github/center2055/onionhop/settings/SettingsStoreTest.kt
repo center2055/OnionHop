@@ -45,6 +45,7 @@ class SettingsStoreTest {
         dynamicColour = true,
         firstRunDone = true,
         tileOffered = true,
+        hiddenVersion = 3_14_00_90,
     )
 
     private fun TestScope.store(storage: DataStore<Preferences>) = SettingsStore(storage, backgroundScope)

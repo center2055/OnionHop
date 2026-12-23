@@ -20,7 +20,11 @@ dependencies {
 
 // BridgeAssetsTest reads the bridge lines that the app ships.
 val bridgeAssets = rootProject.layout.projectDirectory.dir("app/src/main/assets/bridges")
+// LatestVersionTest reads what the app is told about new versions.
+val latestVersion = rootProject.layout.projectDirectory.file("latest.json")
 tasks.test {
     inputs.dir(bridgeAssets).withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("bridgeAssets", bridgeAssets.asFile.path)
+    inputs.file(latestVersion).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("latestVersion", latestVersion.asFile.path)
 }

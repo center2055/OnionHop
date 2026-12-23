@@ -32,6 +32,8 @@ data class Settings(
     val firstRunDone: Boolean = false,
     /** The user has answered whether to add the tile to the Quick Settings. */
     val tileOffered: Boolean = false,
+    /** The version code of a newer app that the user does not want to hear of on Home any more. */
+    val hiddenVersion: Int? = null,
 )
 
 enum class ThemeSetting { SYSTEM, LIGHT, DARK }

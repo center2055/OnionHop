@@ -13,6 +13,7 @@ import io.github.center2055.onionhop.ui.bridge.OwnBridgesScreen
 import io.github.center2055.onionhop.ui.country.CountryScreen
 import io.github.center2055.onionhop.ui.exit.ExitScreen
 import io.github.center2055.onionhop.ui.home.HomeScreen
+import io.github.center2055.onionhop.ui.home.Notices
 import io.github.center2055.onionhop.ui.logs.LogsScreen
 import io.github.center2055.onionhop.ui.settings.AlwaysOnScreen
 import io.github.center2055.onionhop.ui.settings.SettingsScreen
@@ -30,11 +31,12 @@ fun OnionHopScreens(
     settings: Settings,
     onChange: ChangeSettings,
     logBook: LogBook,
+    notices: Notices,
 ) = AppShell { destination, navigator ->
     val onOpen = navigator::open
     val onBack = navigator::back
     when (destination) {
-        Destination.HOME -> HomeScreen(connection, lockdown, needsReconnect, actions, settings, onChange, onOpen)
+        Destination.HOME -> HomeScreen(connection, lockdown, needsReconnect, actions, settings, onChange, onOpen, notices)
         Destination.APPS -> AppsScreen(settings, lockdown, onChange)
         Destination.SETTINGS -> SettingsScreen(settings, onChange, onOpen)
         Destination.BRIDGE -> BridgeScreen(needsReconnect, actions, settings, onChange, onOpen, onBack)
@@ -43,7 +45,7 @@ fun OnionHopScreens(
         Destination.EXIT -> ExitScreen(settings, onChange, onBack)
         Destination.ALWAYS_ON -> AlwaysOnScreen(onBack)
         Destination.LOGS -> LogsScreen(logBook, onBack)
-        Destination.ABOUT -> AboutScreen(onOpen, onBack)
+        Destination.ABOUT -> AboutScreen(onOpen, onBack, notices.newVersion)
         Destination.LICENCES -> LicencesScreen(onBack)
     }
 }

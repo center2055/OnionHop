@@ -55,6 +55,8 @@ internal class SmartConnector(
     private val servers: ServerCheck = SocketServerCheck(),
     private val traffic: TrafficMeter = TrafficMeter(::measureTraffic),
     private val timeSource: TimeSource = TimeSource.Monotonic,
+    /** Null if somebody else takes care of new versions. */
+    private val updates: UpdateCheck? = null,
 ) : Connector {
     private val connecting = Mutex()
     private var torRuns = false
@@ -177,7 +179,9 @@ internal class SmartConnector(
             val port = attempts.socksPort
             ConnectOutcome.Ready(
                 CheckedTorSession(checkNotNull(attempts.session), result.transport, port, traffic) {
-                    refresher.refreshIfOld(TorHttp(port))
+                    val tor = TorHttp(port)
+                    refresher.refreshIfOld(tor)
+                    updates?.keepChecking(tor)
                 },
             )
         }

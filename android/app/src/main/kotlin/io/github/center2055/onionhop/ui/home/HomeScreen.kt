@@ -59,14 +59,14 @@ fun HomeScreen(
     settings: Settings,
     onChange: ChangeSettings,
     onOpen: (Destination) -> Unit,
+    notices: Notices = Notices(),
 ) {
     var sheet by rememberSaveable { mutableStateOf<HomeSheet?>(null) }
     var isChoosingCountry by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = remember(settings.apps) { settings.vpnOptions(context.packageManager::isInstalled).apps.toScope() }
-    val ui = remember(connection, settings, scope, lockdown, needsReconnect) {
-        val ui = homeUi(connection, settings, scope, lockdown, needsReconnect)
-        if (settings.tileOffered || !canOfferTile()) ui else ui.withTileOffer()
+    val ui = remember(connection, settings, scope, lockdown, needsReconnect, notices) {
+        homeUi(connection, settings, scope, lockdown, needsReconnect).with(notices.first(settings, canOfferTile()))
     }
     val route = currentRoute(connection, actions)
     StateHaptics(connection)
@@ -108,6 +108,8 @@ fun HomeScreen(
                     onChange { it.copy(tileOffered = true) }
                     offerTile(context, ::say)
                 }
+                HomeRow.PrivateDns -> context.openNetworkSettings()
+                is HomeRow.NewVersion -> if (!context.openDownloads()) say(R.string.about_no_browser)
                 is HomeRow.Step -> when (row.step) {
                     NextStep.CHECK_INTERNET -> context.openInternetSettings()
                     NextStep.LET_APP_CHOOSE -> {
@@ -125,7 +127,7 @@ fun HomeScreen(
                 }
             }
         },
-        onDismissTile = { onChange { it.copy(tileOffered = true) } },
+        onDismiss = { row -> onChange { it.without(row) } },
     )
 
     var isRenewing by remember { mutableStateOf(false) }
@@ -186,7 +188,7 @@ internal fun HomeContent(
     onButton: (HomeButton) -> Unit,
     onDisconnect: () -> Unit,
     onRow: (HomeRow) -> Unit,
-    onDismissTile: () -> Unit = {},
+    onDismiss: (HomeRow) -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val haptics = LocalHapticFeedback.current
@@ -208,7 +210,7 @@ internal fun HomeContent(
                 onDisconnect,
             )
         },
-        rows = { HomeRows(ui.rows, route, onRow, onDismissTile) },
+        rows = { HomeRows(ui.rows, route, onRow, onDismiss) },
         snackbar = { SnackbarHost(snackbar, it) },
     )
 }

@@ -23,6 +23,8 @@ android {
         targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersionName
+        // A store tells people about new versions itself: build with -PforStore for one.
+        buildConfigField("boolean", "CHECKS_FOR_UPDATES", (!project.hasProperty("forStore")).toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     androidResources { generateLocaleConfig = true }

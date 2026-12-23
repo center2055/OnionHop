@@ -134,6 +134,11 @@
     <string name="home_new_identity_hint">Новые соединения пойдут по новому маршруту. Уже открытые соединения не изменятся.</string>
 
     <string name="home_tile_dismiss">Нет, спасибо</string>
+    <string name="home_private_dns">Возможны сбои в приложениях</string>
+    <string name="home_private_dns_hint">Частный DNS: «Автоматически»</string>
+    <string name="home_new_version">Вышла версия %1$s</string>
+    <string name="home_new_version_hint">Откроется страница загрузки</string>
+    <string name="home_new_version_dismiss">Скрыть эту версию</string>
 
     <string name="home_first_title">Перед подключением</string>
     <string name="home_first_does">OnionHop направляет ваши приложения через Tor. При этом сайты видят адрес узла Tor, а не ваш.</string>
