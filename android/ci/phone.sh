@@ -1,0 +1,49 @@
+# Sourced by the test scripts that use the app the way a person does. They set pkg and out first.
+
+# Tries a command once a second until it works or the time is up: wait_until <seconds> <command...>
+wait_until() {
+  local end=$((SECONDS + $1)); shift
+  until "$@"; do
+    [ "$SECONDS" -lt "$end" ] || return 1
+    sleep 1
+  done
+}
+
+install_app() { adb install -r -g "$(ls app/build/outputs/apk/preview/*x86_64*.apk | head -n 1)"; }
+open_app() { adb shell am start -W -n "$pkg/io.github.center2055.onionhop.MainActivity"; }
+
+# Taps the middle of the element with exactly this text, and scrolls down to it if needed.
+tap() {
+  for _ in 1 2 3 4 5; do
+    if on_screen "$1"; then adb shell input tap "$x" "$y"; return; fi
+    adb shell input swipe 160 500 160 200 1000 # slowly, or the list flies past the element
+    sleep 1
+  done
+  echo "FAILED: \"$1\" is not on the screen"; return 1
+}
+# Leaves the middle of the element in x and y.
+on_screen() {
+  save_screen || return 1
+  read -r x y < <(python3 - "$out/ui.xml" "$1" <<'PY'
+import re, sys, xml.etree.ElementTree as tree
+for node in tree.parse(sys.argv[1]).iter("node"):
+    if sys.argv[2] in (node.get("text"), node.get("content-desc")):
+        a, b, c, d = map(int, re.findall(r"\d+", node.get("bounds")))
+        print((a + c) // 2, (b + d) // 2)
+        break
+PY
+)
+}
+# Android writes no file while something on the screen moves. The last one must not pass for the screen of now.
+save_screen() {
+  adb shell 'rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; [ -s /sdcard/ui.xml ]' || return 1
+  adb exec-out cat /sdcard/ui.xml > "$out/ui.xml"
+}
+
+# Asks the probe app, see ProbeProvider.kt. A connection that hangs is given up, because the next one may work.
+probe_uri=content://io.github.center2055.onionhop.probe
+probe() { timeout 20 adb shell content call --uri "$probe_uri" --method "$1" | grep -o "$1=[a-z]*" || true; }
+tor_is() { answer="$(probe tor)"; [ "$answer" = "tor=$1" ]; }
+
+# For everything that ends up in public logs.
+hide_addresses() { sed -E 's/([0-9]{1,3}\.){3}[0-9]{1,3}/[ip]/g; s/([0-9a-fA-F]{0,4}:){3,}[0-9a-fA-F]{0,4}/[ip]/g'; }

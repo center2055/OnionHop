@@ -1,0 +1,60 @@
+# OnionHop for Android
+
+A native app (Kotlin, Jetpack Compose, Android 8 and newer) that sends the traffic of a phone, or of some apps, through Tor.
+
+## What is where
+
+| Folder | Content |
+|---|---|
+| `core/` | Decisions without Android: Smart Connect, bridge lines, Tor's control protocol, hiding addresses in logs |
+| `app/` | The app: user interface, VPN service, running Tor and lyrebird, settings |
+| `hev/` | The tunnel engine between the VPN interface and Tor's SOCKS port, see [hev/README.md](hev/README.md) |
+| `probe/` | A second app, only for tests: it tells whether other apps on the phone really use Tor |
+| `scripts/` | Fetch Tor, renew the bridges that come with the app |
+| `ci/` | What GitHub Actions runs, see `.github/workflows/android.yml` |
+
+## Build and test
+
+You need JDK 21 or newer and the Android SDK (`ANDROID_HOME`) with `platforms;android-37.1`, `build-tools;37.0.0` and
+`ndk;30.0.16248370`. On Windows, run the scripts in Git Bash. In this folder:
+
+```
+./scripts/fetch-tor.sh                             # once, and after every new Tor version
+./gradlew :app:assembleDebug                       # APKs in app/build/outputs/apk/debug
+./gradlew :core:test :app:testDebugUnitTest :app:lintDebug
+```
+
+| Build | App id ends with | For |
+|---|---|---|
+| `assembleDebug` | `.debug` | Development. Writes its log to logcat too |
+| `assemblePreview` | `.test` | Testers: the same code and shrinking as a release, signed with the public test key |
+| `assembleRelease` | nothing added | Users |
+
+Every push to the branch `android` builds the app and tests it on emulators with several versions of Android:
+
+- `ci/emulator-test.sh` runs the instrumented tests of the debug build, then the scripts below.
+- `ci/preview-test.sh` connects and disconnects with the shrunk build.
+- `ci/rough-test.sh` takes the network away, updates and kills the app, and watches for traffic that gets around Tor.
+- `ci/check-native.sh` compares Tor and lyrebird inside the finished APKs with the checked files.
+
+These scripts change settings of the device and end apps. Use them with an emulator, not with your own phone.
+Their output is public, so it must never contain addresses, bridges or host names.
+
+## Where Tor and the bridges come from
+
+- **Tor, lyrebird and GeoIP** come from the Tor Project's expert bundles for Android and are not in this repository.
+  `scripts/fetch-tor.sh` names the version and the SHA-256 of every bundle and program, and also checks the signature
+  of the Tor Browser developers. For a new version, change the version and the hashes there.
+- **Bridges** for the first connection come with the app. The [README](app/src/main/assets/bridges/README.md) beside
+  them names every source and how to renew it. A unit test checks each line with the rules of the app. Later the app
+  fetches newer ones through Tor.
+
+## Signing a release
+
+Only the owner of OnionHop has the release key. It never belongs in this repository, in an issue or in a log. If it is
+lost, nobody who has the app can update it, so it needs a backup. With `ONIONHOP_KEYSTORE` (the path),
+`ONIONHOP_KEYSTORE_PASSWORD`, `ONIONHOP_KEY_ALIAS` and `ONIONHOP_KEY_PASSWORD` in the environment,
+`./gradlew :app:assembleRelease` signs the APKs. Without them they stay unsigned. Raise `appVersionCode` in
+`app/build.gradle.kts` first, or phones refuse the update.
+
+`ci/test-key.keystore` is public on purpose. It only lets test builds update each other and must never sign a release.
