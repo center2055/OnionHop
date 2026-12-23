@@ -4,6 +4,7 @@
 
 Fixes
 - **The history on the About page shows every release again.** After the first release of the Android app it only listed that one. It now lists the desktop releases only.
+- **No more dead link on the About page (#100).** The GitHub account of Delta-Kronecker, whose project our bridge collector is based on, no longer exists. The credit stays, without the link. The bridge lists come from our own collector and are not affected.
 
 ## v3.12.2 (2026-12-12)
 

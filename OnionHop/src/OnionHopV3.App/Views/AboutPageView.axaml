@@ -178,18 +178,9 @@
               <TextBlock Text="{DynamicResource About.CollectorDerived}"
                          Classes="SectionCaption"
                          TextWrapping="Wrap" />
-              <Button Classes="ActionGhost"
-                      HorizontalAlignment="Left"
-                      Tag="https://github.com/Delta-Kronecker/Tor-Bridges-Collector"
-                      Click="OnOpenLinkClick">
-                <StackPanel Orientation="Horizontal"
-                            Spacing="8">
-                  <icons:MaterialIcon Kind="{x:Static mi:MaterialIconKind.Github}"
-                                      Width="18"
-                                      Height="18" />
-                  <TextBlock Text="Delta-Kronecker/Tor-Bridges-Collector" />
-                </StackPanel>
-              </Button>
+              <!-- Credit without a link: GitHub removed the account. -->
+              <TextBlock Text="Delta-Kronecker/Tor-Bridges-Collector"
+                         TextWrapping="Wrap" />
               <TextBlock Text="{DynamicResource About.RussiaBridges}"
                          Classes="SectionCaption"
                          TextWrapping="Wrap" />
