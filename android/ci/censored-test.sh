@@ -30,7 +30,7 @@ connect() { # <what is blocked> <seconds>
   wait_until 30 tor_is no || { echo "FAILED: $1: still through Tor after Disconnect"; return 1; }
 }
 
-command -v ipset >/dev/null || sudo apt-get install -y -qq ipset >/dev/null
+command -v ipset >/dev/null || sudo NEEDRESTART_SUSPEND=1 apt-get install -y -qq ipset >/dev/null
 sudo ipset create relays hash:ip maxelem 100000
 curl -sSf -m 60 --retry 3 "$relays_url" | python3 -c '
 import json, sys

@@ -20,6 +20,7 @@ internal data class BootstrapEnd(val last: Bootstrap, val failure: AttemptFailur
 internal suspend fun awaitBootstrap(
     updates: Flow<Bootstrap>,
     budget: Duration,
+    answerLimit: Duration,
     timeSource: TimeSource,
     onUpdate: suspend (Bootstrap) -> Unit,
 ): BootstrapEnd = coroutineScope {
@@ -36,7 +37,7 @@ internal suspend fun awaitBootstrap(
     var noRouteAt: Duration? = null
     var failure: AttemptFailureCause? = null
     while (last.percent < DONE_PERCENT && failure == null) {
-        val endsAt = noRouteAt?.plus(NO_ROUTE_LIMIT) ?: attemptEndsAt(budget, last.percent, progressAt)
+        val endsAt = noRouteAt?.plus(NO_ROUTE_LIMIT) ?: attemptEndsAt(budget, last.percent, progressAt, answerLimit)
         val next = withTimeoutOrNull(endsAt - started.elapsedNow()) { received.receiveCatching() }
         val update = next?.getOrNull()
         if (update != null) {

@@ -174,7 +174,25 @@ class SmartConnectRunnerTest {
     fun `no route to a single relay is only a failure`() = runTest {
         tor.on(DIRECT) { emit(noRoute(5)); awaitCancellation() }
         assertEquals(SmartConnectResult.Connected(OBFS4), connect(Ladder.forCountry(null)))
-        assertEquals(90.seconds, failures.single().after)
+        assertEquals(30.seconds, failures.single().after)
+    }
+
+    @Test
+    fun `direct Tor gets its full time as soon as one relay answers`() = runTest {
+        tor.on(DIRECT) {
+            emit(Bootstrap(5, "conn"))
+            delay(29_000)
+            emit(Bootstrap(10, "conn_done"))
+            delay(55_000)
+            emit(Bootstrap(100, "done"))
+        }
+        assertEquals(SmartConnectResult.Connected(DIRECT), connect(Ladder.forCountry(null)))
+    }
+
+    @Test
+    fun `a bridge that reports nothing keeps its full time`() = runTest {
+        tor.on(SNOWFLAKE) { delay(80_000); emit(Bootstrap(100, "done")) }
+        assertEquals(SmartConnectResult.Connected(SNOWFLAKE), connect(Ladder.of(listOf(SNOWFLAKE))))
     }
 
     @Test
