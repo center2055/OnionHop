@@ -32,7 +32,7 @@ class LastChecksTest {
         runCurrent()
         assertEquals(good, restarted.memory.value.of(obfs4(1)))
         assertEquals(bad, restarted.memory.value.of(webtunnel(2)))
-        assertFalse("1.1.3.4" in file.readText())
+        assertFalse(obfs4(1).host in file.readText())
     }
 
     @Test
