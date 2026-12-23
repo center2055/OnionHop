@@ -17,12 +17,13 @@ ok() { echo "OK: $step ($((SECONDS - began)) s)${1:+, $1}"; }
 fail() { reason="$1"; exit 1; }
 
 airplane_mode() { # enable or disable
-  local radio=enable
-  [ "$1" = disable ] || radio=disable
   if [ "$api" -ge 30 ]; then
     adb shell cmd connectivity airplane-mode "$1"
   else
-    adb shell "svc wifi $radio; svc data $radio"
+    local on=1 state=true
+    [ "$1" = enable ] || { on=0; state=false; }
+    adb shell "su 0 settings put global airplane_mode_on $on
+      su 0 am broadcast -a android.intent.action.AIRPLANE_MODE --ez state $state" >/dev/null
   fi
 }
 # The network below the VPN: "none" or a number.
@@ -34,6 +35,16 @@ go_offline() {
 go_online() {
   airplane_mode disable
   wait_until 60 default_network_is '[0-9]' || fail "the emulator got no network back, which is not the app's fault"
+}
+
+# Some old emulators keep their network whatever they are told. The steps that need airplane mode are left out there.
+can_go_offline() {
+  local works=0
+  airplane_mode enable
+  wait_until 20 default_network_is none || works=1
+  airplane_mode disable
+  [ "$works" = 0 ] || return 1
+  wait_until 60 kept || fail "the emulator got no network back, which is not the app's fault"
 }
 
 # Lets the probe app ask twice a second until stop_watch. The output goes to a file, because a background process that
@@ -104,6 +115,8 @@ open_app >/dev/null
 began=$SECONDS
 kept() { [ "$(probe own)" = own=kept ]; }
 wait_until 60 kept || fail "the emulator has no internet without the app"
+offline_works=yes
+can_go_offline || offline_works=no
 
 begin "1. Connect"
 tap Connect
@@ -112,14 +125,18 @@ runs_tor || fail "the list of processes does not show Tor, so step 6 would prove
 ok
 
 begin "2. 20 seconds of airplane mode"
-start_watch
-go_offline
-sleep 20
-go_online
-wait_until 120 tor_is yes || fail "Tor did not come back within 2 minutes"
-stop_watch
-no_leak
-ok "never tor=no"
+if [ "$offline_works" = yes ]; then
+  start_watch
+  go_offline
+  sleep 20
+  go_online
+  wait_until 120 tor_is yes || fail "Tor did not come back within 2 minutes"
+  stop_watch
+  no_leak
+  ok "never tor=no"
+else
+  echo "SKIPPED: $step: this emulator cannot go offline"
+fi
 
 begin "3. Update while connected"
 start_watch
@@ -140,22 +157,26 @@ else
 fi
 
 begin "5. Connect without internet, with \"Block internet while connecting\""
-open_app >/dev/null
-tap Settings
-tap "Block internet while connecting"
-tap Home
-tap Disconnect
-wait_until 20 on_screen Connect || fail "the app did not disconnect"
-go_offline
-start_watch
-tap Connect
-# Without an open tunnel the button would say Cancel. Going online before the tunnel is there would test nothing.
-wait_until 30 on_screen Disconnect || fail "the app does not block the internet"
-go_online
-wait_until 120 tor_is yes || fail "no Tor within 2 minutes"
-stop_watch
-no_leak
-ok "never tor=no"
+if [ "$offline_works" = yes ]; then
+  open_app >/dev/null
+  tap Settings
+  tap "Block internet while connecting"
+  tap Home
+  tap Disconnect
+  wait_until 20 on_screen Connect || fail "the app did not disconnect"
+  go_offline
+  start_watch
+  tap Connect
+  # Without an open tunnel the button would say Cancel. Going online before the tunnel is there would test nothing.
+  wait_until 30 on_screen Disconnect || fail "the app does not block the internet"
+  go_online
+  wait_until 120 tor_is yes || fail "no Tor within 2 minutes"
+  stop_watch
+  no_leak
+  ok "never tor=no"
+else
+  echo "SKIPPED: $step: this emulator cannot go offline"
+fi
 
 begin "6. Disconnect"
 tap Disconnect
