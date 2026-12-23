@@ -42,6 +42,7 @@ class OnionVpnService : VpnService(), TunnelHost {
         when (intent?.action) {
             ACTION_HOST -> Unit
             ACTION_DISCONNECT -> if (!isTappedOnLockedPhone()) connection.disconnect()
+            ACTION_TRY_AGAIN -> if (!isTappedOnLockedPhone()) tryAgain()
             ACTION_NEW_IDENTITY -> connection.newIdentity()
             SERVICE_INTERFACE -> connection.connect(ConnectTrigger.SYSTEM) // always-on VPN
             // Android restarts the service without an action after it ended the process.
@@ -49,6 +50,15 @@ class OnionVpnService : VpnService(), TunnelHost {
         }
         connection.serviceStarted(this, startId)
         return START_STICKY
+    }
+
+    /** Android's permission dialog needs a screen, so without the permission only the app can go on. */
+    private fun tryAgain() {
+        if (prepare(this) == null) {
+            connection.connect(ConnectTrigger.USER)
+        } else {
+            connection.permissionRefused(FailReason.PERMISSION_DECLINED)
+        }
     }
 
     /** Since Android 12 the button itself asks to unlock the phone. */
@@ -104,6 +114,7 @@ class OnionVpnService : VpnService(), TunnelHost {
         /** Only asks for the service itself; what to do has been told to the [ConnectionController]. */
         private const val ACTION_HOST = "io.github.center2055.onionhop.HOST"
         private const val ACTION_DISCONNECT = "io.github.center2055.onionhop.DISCONNECT"
+        private const val ACTION_TRY_AGAIN = "io.github.center2055.onionhop.TRY_AGAIN"
         private const val ACTION_NEW_IDENTITY = "io.github.center2055.onionhop.NEW_IDENTITY"
         private const val NOTIFICATION_INTERVAL_MILLIS = 1_000L
 
@@ -112,6 +123,7 @@ class OnionVpnService : VpnService(), TunnelHost {
             ContextCompat.startForegroundService(context, intent(context, ACTION_HOST))
 
         internal fun disconnectIntent(context: Context) = pendingIntent(context, ACTION_DISCONNECT)
+        internal fun tryAgainIntent(context: Context) = pendingIntent(context, ACTION_TRY_AGAIN)
         internal fun newIdentityIntent(context: Context) = pendingIntent(context, ACTION_NEW_IDENTITY)
 
         private fun intent(context: Context, action: String) =

@@ -15,6 +15,7 @@ internal data class NotificationText(
     val percent: Int? = null,
     val stopAction: StopAction? = null,
     val offersNewIdentity: Boolean = false,
+    val offersTryAgain: Boolean = false,
 ) {
     sealed interface Detail {
         data class Text(@StringRes val id: Int) : Detail
@@ -79,8 +80,19 @@ private fun failed(state: ConnectionState.Failed) = when {
         title = R.string.notification_failed,
         detail = text(R.string.notification_failed_blocked),
         stopAction = StopAction.DISCONNECT,
+        offersTryAgain = canTryAgain(state.reason),
     )
-    else -> NotificationText(R.string.notification_failed, text(R.string.notification_failed_open))
+    else -> NotificationText(
+        title = R.string.notification_failed,
+        detail = text(R.string.notification_failed_open),
+        offersTryAgain = canTryAgain(state.reason),
+    )
+}
+
+/** Not where the app has to show something first, or where every try ends the same way. */
+private fun canTryAgain(reason: FailReason) = when (reason) {
+    FailReason.PERMISSION_DECLINED, FailReason.OTHER_VPN_ALWAYS_ON, FailReason.WRONG_APP_FILE -> false
+    else -> true
 }
 
 @StringRes

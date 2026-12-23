@@ -5,6 +5,9 @@
     <string name="settings_exit">出口</string>
     <string name="settings_boot">重启后自动连接</string>
     <string name="settings_boot_hint">手机解锁后，OnionHop 就会连接。</string>
+    <string name="settings_background">保持后台运行</string>
+    <string name="settings_background_hint">如果手机为了省电而关闭 OnionHop，这会有帮助。</string>
+    <string name="settings_background_allowed">已允许。有些手机还有自己的应用电池设置。</string>
     <string name="settings_tile">添加快捷设置按钮</string>
     <string name="settings_tile_hint">无需打开 OnionHop 即可连接和断开连接。</string>
     <string name="settings_reset">重置 Smart Connect</string>

@@ -29,13 +29,18 @@ import io.github.center2055.onionhop.ui.components.SwitchRow
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 import io.github.center2055.onionhop.ui.theme.systemColoursAvailable
 
-/** [onAddTile] is null if Android cannot be asked to add the tile. */
+/**
+ * [runsInBackground] is null if the phone does not let the user choose that. [onAddTile] is null if Android cannot be
+ * asked to add the tile.
+ */
 @Composable
 internal fun SettingsList(
     settings: Settings,
     onChange: ChangeSettings,
     connectsAfterRestart: Boolean,
     onConnectAfterRestart: (Boolean) -> Unit,
+    runsInBackground: Boolean?,
+    onRunInBackground: () -> Unit,
     language: String?,
     onOpen: (Destination) -> Unit,
     onSheet: (SettingsSheet) -> Unit,
@@ -46,7 +51,10 @@ internal fun SettingsList(
     verticalArrangement = Arrangement.spacedBy(RowGap),
 ) {
     SectionHeader(stringResource(R.string.settings_connection))
-    ConnectionRows(settings, connectsAfterRestart, onConnectAfterRestart, onOpen, onSheet, onAddTile)
+    ConnectionRows(
+        settings, connectsAfterRestart, onConnectAfterRestart, runsInBackground, onRunInBackground,
+        onOpen, onSheet, onAddTile,
+    )
     SectionHeader(stringResource(R.string.settings_privacy))
     PrivacyRows(settings, onChange, onOpen)
     SectionHeader(stringResource(R.string.settings_look))
@@ -66,11 +74,13 @@ private fun ConnectionRows(
     settings: Settings,
     connectsAfterRestart: Boolean,
     onConnectAfterRestart: (Boolean) -> Unit,
+    runsInBackground: Boolean?,
+    onRunInBackground: () -> Unit,
     onOpen: (Destination) -> Unit,
     onSheet: (SettingsSheet) -> Unit,
     onAddTile: (() -> Unit)?,
 ) {
-    val count = if (onAddTile == null) 4 else 5
+    val count = 4 + listOfNotNull(runsInBackground, onAddTile).size
     LinkRow(
         title = stringResource(remember(settings) { settings.bridgeChoice }.title),
         onClick = { onOpen(Destination.BRIDGE) },
@@ -91,11 +101,21 @@ private fun ConnectionRows(
         position = RowPosition(2, count),
         hint = stringResource(R.string.settings_boot_hint),
     )
+    if (runsInBackground != null) {
+        LinkRow(
+            title = stringResource(R.string.settings_background),
+            onClick = onRunInBackground,
+            position = RowPosition(3, count),
+            hint = stringResource(
+                if (runsInBackground) R.string.settings_background_allowed else R.string.settings_background_hint,
+            ),
+        )
+    }
     if (onAddTile != null) {
         LinkRow(
             title = stringResource(R.string.settings_tile),
             onClick = onAddTile,
-            position = RowPosition(3, count),
+            position = RowPosition(count - 2, count),
             hint = stringResource(R.string.settings_tile_hint),
         )
     }
@@ -169,5 +189,7 @@ internal val ThemeSetting.title: Int
 @Preview(heightDp = 2200, fontScale = 2f, locale = "fa")
 @Composable
 private fun SettingsListPreview() = OnionHopTheme {
-    ScreenFrame("Settings") { SettingsList(Settings(exitCountry = "se"), {}, false, {}, null, {}, {}, {}, it) }
+    ScreenFrame("Settings") {
+        SettingsList(Settings(exitCountry = "se"), {}, false, {}, false, {}, null, {}, {}, {}, it)
+    }
 }

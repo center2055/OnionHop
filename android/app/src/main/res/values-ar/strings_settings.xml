@@ -5,6 +5,9 @@
     <string name="settings_exit">نقطة الخروج</string>
     <string name="settings_boot">الاتصال بعد إعادة التشغيل</string>
     <string name="settings_boot_hint">يتصل OnionHop بعد أن تفتح قفل هاتفك.</string>
+    <string name="settings_background">مواصلة العمل في الخلفية</string>
+    <string name="settings_background_hint">يفيد إذا كان هاتفك يوقف OnionHop لتوفير البطارية.</string>
+    <string name="settings_background_allowed">مسموح. لدى بعض الهواتف أيضًا إعداد بطارية خاص بها للتطبيقات.</string>
     <string name="settings_tile">إضافة زر إلى الإعدادات السريعة</string>
     <string name="settings_tile_hint">الاتصال وقطع الاتصال دون فتح OnionHop.</string>
     <string name="settings_reset">إعادة ضبط Smart Connect</string>

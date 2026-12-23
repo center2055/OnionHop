@@ -2,7 +2,9 @@ package io.github.center2055.onionhop.vpn
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -51,20 +53,24 @@ internal class StatusNotification(private val context: Context) {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion(text))
         text.percent?.let { builder.setProgress(100, it, false) }
-        text.stopAction?.let {
-            val stop = NotificationCompat.Action.Builder(
-                0, words.getString(it.label), OnionVpnService.disconnectIntent(context),
-            )
-            // Nobody else who holds the locked phone should be able to turn Tor off. Android 12 and newer obey this,
-            // and before that the service checks it.
-            builder.addAction(stop.setAuthenticationRequired(true).build())
+        if (text.offersTryAgain) {
+            val label = R.string.notification_action_try_again
+            builder.addAction(ownerAction(label, OnionVpnService.tryAgainIntent(context)))
         }
+        text.stopAction?.let { builder.addAction(ownerAction(it.label, OnionVpnService.disconnectIntent(context))) }
         if (text.offersNewIdentity) {
             val label = words.getString(R.string.notification_action_new_identity)
             builder.addAction(0, label, OnionVpnService.newIdentityIntent(context))
         }
         return builder.build()
     }
+
+    /**
+     * Nobody else who holds the locked phone should be able to turn Tor on or off. Android 12 and newer obey this, and
+     * before that the service checks it.
+     */
+    private fun ownerAction(@StringRes label: Int, intent: PendingIntent): NotificationCompat.Action =
+        NotificationCompat.Action.Builder(0, words.getString(label), intent).setAuthenticationRequired(true).build()
 
     /** For the lock screen of people who hide private content there: no country, no way into Tor. */
     private fun publicVersion(text: NotificationText): Notification = NotificationCompat.Builder(context, CHANNEL)

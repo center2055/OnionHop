@@ -6,6 +6,9 @@
     <string name="settings_exit">Sortie</string>
     <string name="settings_boot">Se connecter après un redémarrage</string>
     <string name="settings_boot_hint">OnionHop se connecte une fois que vous avez déverrouillé votre téléphone.</string>
+    <string name="settings_background">Rester actif en arrière-plan</string>
+    <string name="settings_background_hint">Utile si votre téléphone ferme OnionHop pour économiser la batterie.</string>
+    <string name="settings_background_allowed">Autorisé. Certains téléphones ont aussi leur propre réglage de batterie pour les applis.</string>
     <string name="settings_tile">Ajouter un bouton aux Réglages rapides</string>
     <string name="settings_tile_hint">Connectez-vous et déconnectez-vous sans ouvrir OnionHop.</string>
     <string name="settings_reset">Réinitialiser Smart Connect</string>

@@ -30,6 +30,7 @@
     <string name="notification_disconnecting">正在断开连接</string>
     <string name="notification_action_cancel">取消</string>
     <string name="notification_action_disconnect">断开连接</string>
+    <string name="notification_action_try_again">重试</string>
     <string name="notification_action_new_identity">新身份</string>
 
     <string name="transport_direct">直连</string>

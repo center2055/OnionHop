@@ -5,6 +5,9 @@
     <string name="settings_exit">Çıkış noktası</string>
     <string name="settings_boot">Yeniden başlatınca bağlan</string>
     <string name="settings_boot_hint">Telefonunuzun kilidini açtığınızda OnionHop bağlanır.</string>
+    <string name="settings_background">Arka planda çalışmaya devam et</string>
+    <string name="settings_background_hint">Telefonunuz pil tasarrufu için OnionHop\'u kapatıyorsa işe yarar.</string>
+    <string name="settings_background_allowed">İzin verildi. Bazı telefonlarda uygulamalar için ayrı bir pil ayarı da vardır.</string>
     <string name="settings_tile">Hızlı Ayarlar düğmesi ekle</string>
     <string name="settings_tile_hint">OnionHop\'u açmadan bağlanın ve bağlantıyı kesin.</string>
     <string name="settings_reset">Smart Connect\'i sıfırla</string>

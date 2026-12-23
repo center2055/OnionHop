@@ -30,6 +30,7 @@
     <string name="notification_disconnecting">Bağlantı kesiliyor</string>
     <string name="notification_action_cancel">İptal</string>
     <string name="notification_action_disconnect">Bağlantıyı kes</string>
+    <string name="notification_action_try_again">Yeniden dene</string>
     <string name="notification_action_new_identity">Yeni kimlik</string>
 
     <string name="transport_direct">Doğrudan</string>
