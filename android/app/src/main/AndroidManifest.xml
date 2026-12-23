@@ -57,6 +57,9 @@
                 android:value="true" />
         </service>
         <service
+            android:name=".vpn.RestartService"
+            android:exported="false" />
+        <service
             android:name=".tile.ConnectionTile"
             android:exported="true"
             android:icon="@drawable/ic_stat_onion"

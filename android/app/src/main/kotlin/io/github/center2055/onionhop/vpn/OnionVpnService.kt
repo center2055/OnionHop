@@ -45,6 +45,7 @@ class OnionVpnService : VpnService(), TunnelHost {
             stopSelf()
             return START_NOT_STICKY
         }
+        RestartService.start(this)
         when (intent?.action) {
             ACTION_HOST -> Unit
             ACTION_DISCONNECT -> if (!isTappedOnLockedPhone()) connection.disconnect()
@@ -116,6 +117,7 @@ class OnionVpnService : VpnService(), TunnelHost {
     override fun onRevoke() = connection.revoked()
 
     override fun onDestroy() {
+        RestartService.stop(this)
         connection.serviceGone(this)
         scope.cancel()
         // The collector may have written an outdated state after release() removed the notification.
