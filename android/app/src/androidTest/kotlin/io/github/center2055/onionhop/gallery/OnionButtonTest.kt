@@ -56,7 +56,7 @@ class OnionButtonTest {
         val damaged = cases.filter { case ->
             rule.runOnUiThread { current = case }
             rule.waitForIdle()
-            shownText().let { it.hasVisualOverflow || it.breaksInsideAWord() }
+            shownText().let { it.isCut() || it.breaksInsideAWord() }
         }
         assertEquals(emptyList<Pair<HomeButton, Frame>>(), damaged)
     }
@@ -94,9 +94,17 @@ class OnionButtonTest {
         }
     }
 
+    /** Compose's own hasVisualOverflow compares with the width that was allowed, so it is true for every short word. */
+    private fun TextLayoutResult.isCut(): Boolean = multiParagraph.height > size.height + ROUNDING ||
+        (0 until lineCount).any { getLineRight(it) - getLineLeft(it) > size.width + ROUNDING }
+
     private fun TextLayoutResult.breaksInsideAWord(): Boolean = (0 until lineCount - 1).any { line ->
         val end = getLineEnd(line)
         val text = layoutInput.text
         !text[end - 1].isWhitespace() && !text[end].isWhitespace()
+    }
+
+    private companion object {
+        const val ROUNDING = 1f
     }
 }
