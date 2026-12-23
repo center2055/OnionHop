@@ -165,6 +165,16 @@ class SmartConnectRunnerTest {
     }
 
     @Test
+    fun `no route at the end is a failure if a bridge server answers`() = runTest {
+        probe = ReachabilityProbe { if (it == SNOWFLAKE) 1 else 0 }
+        Transport.entries.forEach { tor.on(it) { awaitCancellation() } }
+        tor.on(DIRECT) { emit(noRoute(0)); awaitCancellation() }
+        val result = connect(Ladder.forCountry("RU"))
+        assertEquals(DIRECT, tor.started.last())
+        assertEquals(Reason.NOTHING_GOT_THROUGH, (result as SmartConnectResult.Failed).reason)
+    }
+
+    @Test
     fun `a route that comes a moment later is enough`() = runTest {
         tor.on(DIRECT) { emit(noRoute(0)); delay(5_000); emit(Bootstrap(5, "conn")); delay(20_000); emit(Bootstrap(100, "done")) }
         assertEquals(SmartConnectResult.Connected(DIRECT), connect(Ladder.forCountry(null)))

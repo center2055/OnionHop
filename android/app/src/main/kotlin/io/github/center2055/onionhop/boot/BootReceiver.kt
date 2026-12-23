@@ -40,7 +40,7 @@ class BootReceiver : BroadcastReceiver() {
 class AppUpdatedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        if (context.connection().wanted) context.launcher().restore()
+        if (context.connection().wanted) context.launcher().resume()
     }
 }
 

@@ -38,7 +38,20 @@ class VpnLauncher(private val context: Context, private val connection: Connecti
         }
     }
 
-    /** Connects without anybody watching. Does nothing if the permission is missing. */
+    /**
+     * Goes on with the connection after the process or the app was replaced. Does not ask Android for the permission:
+     * it is still there unless another VPN has taken over, and that one must stay. Returns false if Android refuses.
+     */
+    fun resume(): Boolean = try {
+        OnionVpnService.start(context)
+        connection.connect(ConnectTrigger.SYSTEM)
+        true
+    } catch (_: IllegalStateException) {
+        connection.permissionRefused(FailReason.PERMISSION_DECLINED)
+        false
+    }
+
+    /** Connects after a restart of the phone. Does nothing if the permission is missing. */
     fun restore() {
         if (VpnService.prepare(context) == null) start(ConnectTrigger.SYSTEM)
     }

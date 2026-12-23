@@ -94,7 +94,7 @@ class SmartConnectRunner(
 
             currentCoroutineContext().ensureActive()
             val hasNoWayOut = failure.cause == AttemptFailureCause.NO_ROUTE && !internetWorks &&
-                !anyAnswers(plan.drop(index + 1))
+                !anyAnswers(plan)
             if (!isOnline() || hasNoWayOut) {
                 failedWays.clear()
                 return SmartConnectResult.NoInternet

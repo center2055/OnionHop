@@ -15,7 +15,8 @@ class RestartService : Service() {
         // Only a restart by Android comes without an intent.
         if (intent == null) {
             val connection = (application as ConnectionOwner).connection
-            if (connection.wanted) VpnLauncher(applicationContext, connection).restore() else stopSelf()
+            val goesOn = connection.wanted && VpnLauncher(applicationContext, connection).resume()
+            if (!goesOn) stopSelf()
         }
         return START_STICKY
     }
