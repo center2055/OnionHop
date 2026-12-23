@@ -1,6 +1,7 @@
 package io.github.center2055.onionhop.ui.bridge
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -99,7 +100,7 @@ internal fun OwnBridgeList(
             },
         )
     }
-    item { check() }
+    item { Box(Modifier.padding(top = Spacing.m)) { check() } }
     item { SectionHeader(stringResource(R.string.own_bridges_add_more)) }
     item(INPUT) { Input(input) }
 }
