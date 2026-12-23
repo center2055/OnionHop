@@ -516,6 +516,8 @@ class ConnectionControllerTest {
         controller.newIdentity()
         runCurrent()
         assertEquals("unknown is better than wrong", emptyList<RouteHop>(), controller.route())
+        session.route = listOf(RouteHop("guard", "de"), RouteHop("middle", "fr"), RouteHop("exit", "se"))
+        assertEquals("a route to the same country can be shown", session.route, controller.route())
     }
 
     @Test

@@ -78,7 +78,9 @@ internal class ConnectionRun(
 
     suspend fun route(): List<RouteHop> {
         val connected = state.value as? Connected ?: return emptyList()
-        return if (connected.exit != null) exitRoute else newestRoute()
+        val exit = connected.exit ?: return newestRoute()
+        // Without a route of its own the next one that ends in the same country does, instead of none until the next lookup.
+        return exitRoute.ifEmpty { newestRoute().takeIf { it.lastOrNull()?.countryCode == exit.countryCode }.orEmpty() }
     }
 
     /** Right after the user has chosen another exit country there can still be a circuit to the old one. */
