@@ -1,4 +1,4 @@
-# OnionHop for Android 3.13.0-beta.2
+# OnionHop for Android 3.13.0 Preview 2
 
 The second public beta of OnionHop for Android. It is a native app of its own, not a copy of the desktop app: it sends the traffic of your phone, or only of the apps you choose, through Tor.
 

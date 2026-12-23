@@ -17,7 +17,7 @@ if ! grep -q ' false$' <<<"$releases"; then
     [ -z "$id" ] || gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
   done <<<"$releases"
   # A draft first: the release becomes public only once every file is there.
-  gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "OnionHop for Android $version_name" \
+  gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$version_title" \
     --notes-file "$notes" "${kind[@]}" "$signed"/*.apk "$signed/SHA256SUMS.txt"
 fi
 there="$(gh release view "$TAG" --json assets --jq '.assets[] | select(.name | endswith(".apk")) | "\(.digest | ltrimstr("sha256:"))  \(.name)"' | sort)"

@@ -14,7 +14,7 @@ git config user.name test; git config user.email test@example.invalid
 mkdir -p android/app; cp -r "$android/ci" "$android/release-notes.md" android/; cp "$android/app/build.gradle.kts" android/app/
 echo '{"versionCode": 1, "versionName": "0.0.1"}' >android/latest.json
 . android/ci/release-version.sh
-sed -i "1s/.*/# OnionHop for Android $version_name/" android/release-notes.md
+sed -i "1s/.*/# $version_title/" android/release-notes.md
 git add -A; git commit -q -m start; git remote add origin "$work/origin"; git push -q origin master
 
 # Remembers one release: its state is "draft" or "public".
@@ -35,9 +35,10 @@ chmod +x "$work/bin/gh"
 export PATH="$work/bin:$PATH" CALLS="$work/calls" STATE="$work/state" SUMS="$work/signed/SHA256SUMS.txt"
 export GITHUB_REPOSITORY=center2055/OnionHop GITHUB_SHA="$(git rev-parse HEAD)" GITHUB_REF=refs/heads/master
 
-TAG=android-beta-99 bash android/ci/check-release.sh
+TAG=android-99 bash android/ci/check-release.sh
 must_fail "must look like" env TAG=android-3.13.0 bash android/ci/check-release.sh
-must_fail "Only master" env TAG=android-beta-99 GITHUB_REF=refs/heads/android bash android/ci/check-release.sh
+must_fail "must look like" env TAG=android-beta-2 bash android/ci/check-release.sh
+must_fail "Only master" env TAG=android-99 GITHUB_REF=refs/heads/android bash android/ci/check-release.sh
 
 password="Throwaway-$RANDOM$RANDOM"
 keytool -genkeypair -keystore "$work/key" -storepass "$password" -alias onionhop -keyalg RSA -keysize 2048 -validity 1 \
@@ -53,7 +54,7 @@ bash android/ci/sign-release.sh "$apks" "$work/signed" 2>&1 | tee "$work/sign.lo
 if grep -q "$password" "$work/sign.log"; then fail "the password is in the log"; fi
 
 git push -q origin master; : >"$CALLS"
-export TAG=android-beta-99
+export TAG=android-99
 if UPLOAD_FAILS=1 bash android/ci/publish-release.sh "$work/signed" >/dev/null 2>&1; then fail "a failed upload went unnoticed"; fi
 [ "$(cat "$STATE")" = draft ] || fail "public although the upload failed"
 : >"$CALLS"; bash android/ci/publish-release.sh "$work/signed"
