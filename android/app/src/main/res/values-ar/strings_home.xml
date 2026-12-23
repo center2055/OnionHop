@@ -135,7 +135,7 @@
     <string name="home_route_middle">المرحّل الأوسط</string>
     <string name="home_route_exit">مرحّل الخروج</string>
     <string name="home_route_internet">الإنترنت</string>
-    <string name="home_route_hint">تسلك الاتصالات الجديدة هذا المسار. يغيّره Tor من وقت لآخر.</string>
+    <string name="home_route_hint">قد تسلك الاتصالات مسارات أخرى أيضًا. يغيّر Tor المسارات من وقت لآخر.</string>
     <string name="home_address">العنوان الذي تراه المواقع</string>
     <string name="home_address_copy">نسخ العنوان</string>
     <string name="home_address_copied">تم النسخ</string>

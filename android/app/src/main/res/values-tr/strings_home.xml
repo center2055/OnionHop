@@ -123,7 +123,7 @@
     <string name="home_route_middle">Orta aktarıcı</string>
     <string name="home_route_exit">Çıkış aktarıcısı</string>
     <string name="home_route_internet">İnternet</string>
-    <string name="home_route_hint">Yeni bağlantılar bu rotayı kullanır. Tor rotayı zaman zaman değiştirir.</string>
+    <string name="home_route_hint">Bağlantılar başka rotaları da kullanabilir. Tor rotaları zaman zaman değiştirir.</string>
     <string name="home_address">Sitelerin gördüğü adres</string>
     <string name="home_address_copy">Adresi kopyala</string>
     <string name="home_address_copied">Kopyalandı</string>

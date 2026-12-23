@@ -120,7 +120,7 @@
     <string name="home_route_middle">中间中继</string>
     <string name="home_route_exit">出口中继</string>
     <string name="home_route_internet">互联网</string>
-    <string name="home_route_hint">新的连接会使用这条线路。Tor 会不时更换线路。</string>
+    <string name="home_route_hint">连接也可能使用其他线路。Tor 会不时更换线路。</string>
     <string name="home_address">网站看到的地址</string>
     <string name="home_address_copy">复制地址</string>
     <string name="home_address_copied">已复制</string>

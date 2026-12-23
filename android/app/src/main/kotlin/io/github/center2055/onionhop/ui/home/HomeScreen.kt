@@ -218,7 +218,7 @@ internal fun HomeContent(
     )
 }
 
-/** Asks Tor again and again while somebody is looking, because it changes the route without saying so. */
+/** Asks again and again while somebody is looking, because the route can change while the state stays the same. */
 @Composable
 private fun currentRoute(connection: ConnectionState, actions: ConnectionActions): List<RouteStep> {
     val connected = connection as? ConnectionState.Connected

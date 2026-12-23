@@ -144,7 +144,7 @@
     <string name="home_route_middle">Middle relay</string>
     <string name="home_route_exit">Exit relay</string>
     <string name="home_route_internet">Internet</string>
-    <string name="home_route_hint">New connections take this route. Tor changes it from time to time.</string>
+    <string name="home_route_hint">Connections can also take other routes. Tor changes them from time to time.</string>
     <string name="home_address">Address that websites see</string>
     <string name="home_address_copy">Copy address</string>
     <string name="home_address_copied">Copied</string>

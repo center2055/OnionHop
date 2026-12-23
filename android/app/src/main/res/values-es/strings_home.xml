@@ -126,7 +126,7 @@
     <string name="home_route_middle">Repetidor intermedio</string>
     <string name="home_route_exit">Repetidor de salida</string>
     <string name="home_route_internet">Internet</string>
-    <string name="home_route_hint">Las conexiones nuevas usan esta ruta. Tor la cambia de vez en cuando.</string>
+    <string name="home_route_hint">Las conexiones también pueden usar otras rutas. Tor las cambia de vez en cuando.</string>
     <string name="home_address">Dirección que ven los sitios web</string>
     <string name="home_address_copy">Copiar dirección</string>
     <string name="home_address_copied">Copiada</string>
