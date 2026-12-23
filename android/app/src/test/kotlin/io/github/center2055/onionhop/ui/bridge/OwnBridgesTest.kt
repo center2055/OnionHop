@@ -94,9 +94,9 @@ class OwnBridgesTest {
         val (first, _, third) = three.ownBridgeLines()
         val before = three.withChosenBridge(first)
         val without = before.withoutBridges(listOf(first))
-        assertEquals(before, without.withRestoredBridges(before, listOf(first)))
+        assertEquals(before, without.withRestoredBridges(before, listOf(first), lostChoice = first.raw))
 
-        val picked = without.withChosenBridge(third).withRestoredBridges(before, listOf(first))
+        val picked = without.withChosenBridge(third).withRestoredBridges(before, listOf(first), lostChoice = null)
         assertEquals(three.ownBridgeLines(), picked.ownBridgeLines())
         assertEquals(third, picked.chosenBridgeLine())
     }
@@ -107,13 +107,23 @@ class OwnBridgesTest {
         val before = two.withChosenBridge(second)
         val without = before.withoutBridges(listOf(first))
 
-        val added = without.withAddedBridges(OTHER).withRestoredBridges(before, listOf(first))
+        val added = without.withAddedBridges(OTHER).withRestoredBridges(before, listOf(first), lostChoice = null)
         assertEquals(two.withAddedBridges(OTHER).ownBridgeLines(), added.ownBridgeLines())
         assertNull("the new one is in use too", added.chosenBridge)
 
-        val changed = without.withReplacedBridge(second, OTHER).withRestoredBridges(before, listOf(first))
+        val changed = without.withReplacedBridge(second, OTHER).withRestoredBridges(before, listOf(first), lostChoice = null)
         assertEquals(listOf(first) + readBridgeList(OTHER), changed.ownBridgeLines())
         assertEquals(readBridgeList(OTHER).single(), changed.chosenBridgeLine())
+    }
+
+    @Test
+    fun `undo brings the picked bridge back even if another was changed since`() {
+        val (first, second) = two.ownBridgeLines()
+        val before = two.withChosenBridge(second)
+        val back = before.withoutBridges(listOf(second)).withReplacedBridge(first, OTHER)
+            .withRestoredBridges(before, listOf(second), lostChoice = second.raw)
+        assertEquals(second, back.chosenBridgeLine())
+        assertEquals(readBridgeList(OTHER) + second, back.ownBridgeLines().sortedBy { it == second })
     }
 
     @Test
@@ -122,7 +132,9 @@ class OwnBridgesTest {
         val withoutFirst = two.withoutBridges(listOf(first))
         val none = withoutFirst.withoutBridges(listOf(second))
         assertEquals(false, none.useOwnBridges)
-        val back = none.withRestoredBridges(two, listOf(first)).withRestoredBridges(withoutFirst, listOf(second))
+        val back = none.withRestoredBridges(two, listOf(first), lostChoice = second.raw)
+            .withRestoredBridges(withoutFirst, listOf(second), lostChoice = second.raw)
+        assertEquals("the second was picked", second, back.chosenBridgeLine())
         assertEquals(two.ownBridgeLines().toSet(), back.ownBridgeLines().toSet())
         assertEquals(two.useOwnBridges, back.useOwnBridges)
     }

@@ -1,5 +1,6 @@
 package io.github.center2055.onionhop.gallery
 
+import android.content.res.Configuration
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -311,11 +313,19 @@ private fun scrollDown(rule: ComposeTestRule) {
 private fun addDamagedBridge(rule: ComposeTestRule) {
     rule.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollToIndex) { it(inputIndex(1)) }
     rule.mainClock.advanceTimeByFrame()
-    val add = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.own_bridges_add)
     rule.onNode(hasSetTextAction())
         .performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("obfs4 192.0.2.11 0123456789")) }
     rule.mainClock.advanceTimeByFrame()
-    rule.onNode(hasText(add)).performSemanticsAction(SemanticsActions.OnClick)
+    rule.onNode(hasTextInAnyFrame(R.string.own_bridges_add)).performSemanticsAction(SemanticsActions.OnClick)
+}
+
+/** The frames have languages of their own, whatever the phone is set to. */
+private fun hasTextInAnyFrame(id: Int): SemanticsMatcher {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    return (Frame.All + Frame.Special).map { it.locale }.distinct().map { locale ->
+        val configuration = Configuration(context.resources.configuration).apply { setLocale(locale) }
+        hasText(context.createConfigurationContext(configuration).getString(id))
+    }.reduce(SemanticsMatcher::or)
 }
 
 private fun exampleLog(): LogBook {

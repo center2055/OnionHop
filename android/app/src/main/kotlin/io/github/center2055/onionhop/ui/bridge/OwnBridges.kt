@@ -35,25 +35,22 @@ internal fun Settings.withReplacedBridge(bridge: BridgeLine, text: String): Sett
 internal fun Settings.withoutBridges(bridges: Collection<BridgeLine>): Settings =
     withOwnBridges(ownBridgeLines() - bridges.toSet())
 
-/** Puts [deleted] back to where they were [before], but keeps what the user has added, changed or picked since. */
-internal fun Settings.withRestoredBridges(before: Settings, deleted: Collection<BridgeLine>): Settings {
-    val after = before.withoutBridges(deleted)
-    val now = ownBridgeLines()
-    val isUntouched =
-        now == after.ownBridgeLines() && useOwnBridges == after.useOwnBridges && chosenBridge == after.chosenBridge
-
+/**
+ * Puts [deleted] back to where they were [before], but keeps what the user has added, changed or picked since. If the
+ * deletion has cost the user the bridge that was picked, that is [lostChoice].
+ */
+internal fun Settings.withRestoredBridges(before: Settings, deleted: Collection<BridgeLine>, lostChoice: String?): Settings {
     val old = before.ownBridgeLines()
-    val lines = now.toMutableList()
+    val lines = ownBridgeLines().toMutableList()
+    // An empty list cannot be used, so nobody has turned that off.
+    val areUsed = if (lines.isEmpty()) before.useOwnBridges else useOwnBridges
     for ((index, bridge) in old.withIndex()) {
         if (bridge !in deleted || bridge in lines) continue
         val above = old.take(index).lastOrNull { it in lines }
         lines.add(if (above == null) 0 else lines.indexOf(above) + 1, bridge)
     }
-    return copy(
-        // An empty list cannot be used, so nobody has turned that off.
-        useOwnBridges = if (isUntouched || now.isEmpty()) before.useOwnBridges else useOwnBridges,
-        chosenBridge = if (isUntouched) before.chosenBridge else chosenBridge,
-    ).withOwnBridges(lines)
+    val restored = lostChoice?.takeIf { choice -> deleted.any { it.raw == choice } }
+    return copy(useOwnBridges = areUsed, chosenBridge = restored ?: chosenBridge).withOwnBridges(lines)
 }
 
 private fun Settings.withOwnBridges(bridges: List<BridgeLine>): Settings = copy(

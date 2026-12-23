@@ -21,6 +21,7 @@ import io.github.center2055.onionhop.net.SocksPort
 import io.github.center2055.onionhop.vpn.FakeConnector.Companion.attempting
 import io.github.center2055.onionhop.vpn.FakeConnector.Companion.fails
 import io.github.center2055.onionhop.vpn.FakeConnector.Companion.hangs
+import io.github.center2055.onionhop.vpn.FakeConnector.Companion.hangsAndStopsAfter
 import io.github.center2055.onionhop.vpn.FakeConnector.Companion.succeeds
 import io.github.center2055.onionhop.vpn.FakeEngine.Companion.NAMES_OFF
 import io.github.center2055.onionhop.vpn.FakeEngine.Companion.NAMES_ON
@@ -973,6 +974,37 @@ class ConnectionControllerTest {
         connect(controller)
         wait(600_000)
         assertTrue("a later connect by the user gives up again", controller.state.value is Failed)
+    }
+
+    @Test
+    fun `the next try waits for the old one to end, however often somebody reconnects`() = test { controller ->
+        var hasStopped = false
+        connector.attempts += hangsAndStopsAfter(3_000) { hasStopped = true }
+        connect(controller)
+        repeat(3) {
+            controller.reconnect()
+            wait(500)
+        }
+        assertEquals("the old one still ends", 1, connector.requests.size)
+        assertFalse(hasStopped)
+        wait(2_000)
+        assertTrue(hasStopped)
+        assertEquals("only the last one is left", 2, connector.requests.size)
+    }
+
+    @Test
+    fun `is off only when the old try has ended, even right after a reconnect`() = test { controller ->
+        var hasStopped = false
+        connector.attempts += hangsAndStopsAfter(3_000) { hasStopped = true }
+        connect(controller)
+        controller.reconnect()
+        controller.disconnect()
+        wait(1_000)
+        assertEquals(ConnectionState.Disconnecting, controller.state.value)
+        wait(2_500)
+        assertTrue(hasStopped)
+        assertEquals(Off, controller.state.value)
+        assertEquals(1, connector.requests.size)
     }
 
     @Test

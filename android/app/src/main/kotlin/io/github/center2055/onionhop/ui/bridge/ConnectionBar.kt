@@ -15,7 +15,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.center2055.onionhop.AppScope
 import io.github.center2055.onionhop.ConnectionState
@@ -47,6 +46,8 @@ internal fun ConnectionBar(
     val home = homeUi(connection, settings, scope, lockdown)
     val firstTapOnly = rememberFirstTapOnly()
     val title = stringResource(if (connection.chosenBridgeFailed(settings)) R.string.own_bridges_failed else home.title)
+    // While the internet is blocked, people have to know it and need a way out.
+    val blocked = if (home.offersDisconnect) home.notes.lastOrNull()?.read() else null
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -54,10 +55,10 @@ internal fun ConnectionBar(
     ) {
         Text(
             home.percent?.let { stringResource(R.string.home_progress, title, percentText(it)) } ?: title,
-            // Without the percentage, which changes all the time.
+            // Without the percentage, which changes all the time. TalkBack only announces a change of what is there already.
             Modifier.clearAndSetSemantics {
                 liveRegion = LiveRegionMode.Polite
-                contentDescription = title
+                contentDescription = listOfNotNull(title, blocked).joinToString("\n")
             },
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -75,14 +76,15 @@ internal fun ConnectionBar(
                 },
                 enabled = home.button != HomeButton.DISCONNECTING,
             )
-            if (home.offersDisconnect) QuietButton(stringResource(R.string.home_disconnect), onDisconnect)
+            if (home.offersDisconnect) {
+                QuietButton(stringResource(R.string.home_disconnect), { firstTapOnly(onDisconnect) })
+            }
         }
     }
-    // While the internet is blocked, people have to know it and need the way out above.
-    if (home.offersDisconnect) home.notes.lastOrNull()?.let { note ->
+    if (blocked != null) {
         Text(
-            note.read(),
-            Modifier.padding(top = Spacing.xs).semantics { liveRegion = LiveRegionMode.Polite },
+            blocked,
+            Modifier.padding(top = Spacing.xs).clearAndSetSemantics {}, // The title says it already.
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         )

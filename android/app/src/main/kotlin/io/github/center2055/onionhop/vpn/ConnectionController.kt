@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Everything a connection is made of. */
@@ -70,6 +72,9 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
     private var startId = 0
     private var run: ConnectionRun? = null
     private var runJob: Job? = null
+
+    /** Held by a run until its Tor has really ended, which goes on for a moment after the run was cancelled. */
+    private val oneRun = Mutex()
 
     /** Keeps the tunnel as the settings want it after a run has given up and left it open. */
     private var tunnelJob: Job? = null
@@ -152,13 +157,11 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
         parts.memory.wantedInBoot = parts.bootCount()
         _state.value = ConnectionState.Preparing(parts.tunnel.isOpen)
         tunnelJob?.cancel()
-        val previous = runJob
         val trigger = if (startedBySystem) ConnectTrigger.SYSTEM else ConnectTrigger.USER
         val next = ConnectionRun(parts, host, _state, trigger)
         run = next
         runJob = scope.launch {
-            previous?.join()
-            giveUp(next, next.run())
+            oneRun.withLock { giveUp(next, next.run()) }
         }
     }
 
@@ -181,7 +184,7 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
             runJob?.cancel()
             withTimeoutOrNull(DISCONNECT_LIMIT_MILLIS) {
                 parts.tunnel.close()
-                runJob?.join()
+                oneRun.withLock {} // Waits for all runs. A new one starts only after this command.
             }
         }
         _state.value = state

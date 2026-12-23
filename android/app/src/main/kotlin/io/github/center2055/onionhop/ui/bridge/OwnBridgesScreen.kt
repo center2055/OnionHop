@@ -114,10 +114,14 @@ internal fun OwnBridgesContent(
     var leaving by remember { mutableStateOf<ConnectionState?>(null) }
     LaunchedEffect(connection) { if (connection != leaving) leaving = null }
 
+    // The picked bridge if it was deleted, for the undo. Forgotten once the user decides something else.
+    var lostChoice by remember { mutableStateOf<String?>(null) }
+
     /** Null picks all of them. A connection that does not work yet switches at once, because it finds the new settings. */
     fun choose(bridge: BridgeLine?) {
         val isOther = settings.withChosenBridge(bridge).connectChoices() != settings.connectChoices()
         onChange { it.withChosenBridge(bridge) }
+        lostChoice = null
         if (isOther) when (bridgeSwitch(connection)) {
             BridgeSwitch.RECONNECT -> {
                 leaving = connection
@@ -136,6 +140,7 @@ internal fun OwnBridgesContent(
         draft = rejected.joinToString("\n") { it.text }
         showsProblems = rejected.isNotEmpty()
         hasAdded = added > 0
+        if (added > 0) lostChoice = null
         if (rejected.isEmpty()) focus.clearFocus() // The list needs the space of the keyboard.
         if (added > 0 || rejected.isEmpty()) scope.launch { snackbar.showSnackbar(resources.addedMessage(added)) }
     }
@@ -156,11 +161,13 @@ internal fun OwnBridgesContent(
 
     fun delete(deleted: List<BridgeLine>, message: String) {
         val before = settings
+        if (deleted.any { it.raw == before.chosenBridge }) lostChoice = before.chosenBridge
         onChange { it.withoutBridges(deleted) }
         scope.launch {
             val answer = snackbar.showSnackbar(message, resources.getString(R.string.own_bridges_undo))
             if (answer == SnackbarResult.ActionPerformed) {
-                onChange { it.withRestoredBridges(before, deleted) }
+                val choice = lostChoice
+                onChange { it.withRestoredBridges(before, deleted, choice) }
             }
         }
     }

@@ -8,11 +8,13 @@ import io.github.center2055.onionhop.net.NetworkMonitor
 import io.github.center2055.onionhop.net.NetworkStatus
 import kotlin.time.Duration
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 /** What one call of [FakeConnector.connect] does. */
 typealias Attempt = suspend (ConnectRequest, (ConnectProgress) -> Unit) -> ConnectOutcome
@@ -42,6 +44,17 @@ class FakeConnector : Connector {
         fun hangs(progress: ConnectProgress = attempting(5)): Attempt = { _, report ->
             report(progress)
             awaitCancellation()
+        }
+
+        /** Like a Tor that takes a while to end. */
+        fun hangsAndStopsAfter(millis: Long, onStopped: () -> Unit): Attempt = { _, report ->
+            report(attempting(5))
+            try {
+                awaitCancellation()
+            } finally {
+                withContext(NonCancellable) { delay(millis) }
+                onStopped()
+            }
         }
 
         fun fails(outcome: ConnectOutcome.Failed, afterMillis: Long = 1_000): Attempt = { _, report ->
