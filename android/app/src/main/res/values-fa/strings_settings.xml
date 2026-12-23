@@ -60,6 +60,7 @@
     <string name="about_title">درباره</string>
     <string name="about_text">&#x200F;OnionHop برنامه‌های شما را از شبکه Tor عبور می‌دهد. رایگان و متن‌باز است.</string>
     <string name="about_version">نسخه %1$s</string>
+    <string name="about_tor_version">با Tor %1$s</string>
     <string name="about_website">وب‌سایت</string>
     <string name="about_source">کد منبع</string>
     <string name="about_issues">اعلام مشکل</string>

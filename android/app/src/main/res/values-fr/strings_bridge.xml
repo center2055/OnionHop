@@ -46,10 +46,12 @@
     <string name="country_no_match">Aucun pays ne correspond à «&#160;%1$s&#160;».</string>
 
     <string name="own_bridges_title">Vos ponts</string>
-    <string name="own_bridges_intro">Collez des lignes de pont reçues d\'une personne de confiance, une par ligne. Vous pouvez aussi en obtenir sur bridges.torproject.org ou auprès du bot Telegram GetBridgesBot.</string>
+    <string name="own_bridges_intro">Collez des lignes de pont reçues d\'une personne de confiance, une par ligne. Vous pouvez aussi en obtenir sur bridges.torproject.org.</string>
     <string name="own_bridges_field">Lignes de pont</string>
     <string name="own_bridges_paste">Coller</string>
     <string name="own_bridges_add">Ajouter</string>
+    <string name="own_bridges_telegram">Obtenir des ponts sur Telegram</string>
+    <string name="own_bridges_telegram_hint">Copiez la réponse et collez-la ici.</string>
     <string name="own_bridges_nothing_to_paste">Il n\'y a pas de texte à coller.</string>
     <string name="own_bridges_known">Vous avez déjà ces ponts.</string>
     <plurals name="own_bridges_added">

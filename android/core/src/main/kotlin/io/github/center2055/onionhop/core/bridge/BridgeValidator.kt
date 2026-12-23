@@ -50,6 +50,7 @@ object BridgeValidator {
     private val PRINTABLE_ASCII = '!'..'~'
 
     private const val FINGERPRINT_LENGTH = 40
+    private val TRANSPORT_NAME = Regex("[A-Za-z0-9_-]+")
     private val ARGUMENT = Regex("[A-Za-z0-9_-]+=.+")
     private val OBFS4_CERT = Regex("[A-Za-z0-9+/]{70}")
     private val OBFS4_IAT_MODES = setOf("0", "1", "2")
@@ -76,6 +77,7 @@ object BridgeValidator {
     private fun problemWithoutTransport(parts: BridgeParts): BridgeProblem = when {
         parts.endpoint == null -> BridgeProblem.NOT_A_BRIDGE
         parts.transport == BridgeParser.PLAIN -> BridgeProblem.PLAIN_BRIDGE
+        !TRANSPORT_NAME.matches(parts.transport) -> BridgeProblem.FORBIDDEN_CHARACTER
         else -> BridgeProblem.UNKNOWN_TRANSPORT
     }
 

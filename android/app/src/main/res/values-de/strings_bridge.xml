@@ -44,10 +44,12 @@
     <string name="country_no_match">Kein Land passt zu „%1$s“.</string>
 
     <string name="own_bridges_title">Deine Brücken</string>
-    <string name="own_bridges_intro">Füge Brückenzeilen von jemandem ein, dem du vertraust, eine pro Zeile. Du bekommst auch welche auf bridges.torproject.org oder vom Telegram-Bot GetBridgesBot.</string>
+    <string name="own_bridges_intro">Füge Brückenzeilen von jemandem ein, dem du vertraust, eine pro Zeile. Du bekommst auch welche auf bridges.torproject.org.</string>
     <string name="own_bridges_field">Brückenzeilen</string>
     <string name="own_bridges_paste">Einfügen</string>
     <string name="own_bridges_add">Hinzufügen</string>
+    <string name="own_bridges_telegram">Brücken auf Telegram holen</string>
+    <string name="own_bridges_telegram_hint">Kopiere die Antwort und füge sie hier ein.</string>
     <string name="own_bridges_nothing_to_paste">Es gibt keinen Text zum Einfügen.</string>
     <string name="own_bridges_known">Du hast diese Brücken schon.</string>
     <plurals name="own_bridges_added">

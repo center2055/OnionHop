@@ -27,25 +27,27 @@ import io.github.center2055.onionhop.ui.theme.Spacing
 @Composable
 internal fun BridgeField(text: String, onTextChange: (String) -> Unit, rejected: List<RejectedLine>, modifier: Modifier = Modifier) =
     Column(modifier, Arrangement.spacedBy(Spacing.s)) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = onTextChange,
-            modifier = Modifier.fillMaxWidth(),
-            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = FontFamily.Monospace,
-                textDirection = TextDirection.Ltr,
-            ),
-            label = { Text(stringResource(R.string.own_bridges_field)) },
-            isError = rejected.isNotEmpty(),
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.None,
-                autoCorrectEnabled = false,
-                keyboardType = KeyboardType.Ascii,
-            ),
-            minLines = 3,
-            maxLines = 8,
-            shape = MaterialTheme.shapes.large,
-        )
+        PrivateKeyboard {
+            OutlinedTextField(
+                value = text,
+                onValueChange = onTextChange,
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = FontFamily.Monospace,
+                    textDirection = TextDirection.Ltr,
+                ),
+                label = { Text(stringResource(R.string.own_bridges_field)) },
+                isError = rejected.isNotEmpty(),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    keyboardType = KeyboardType.Ascii,
+                ),
+                minLines = 3,
+                maxLines = 8,
+                shape = MaterialTheme.shapes.large,
+            )
+        }
         if (rejected.isNotEmpty()) RejectedLines(rejected)
     }
 

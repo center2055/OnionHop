@@ -51,10 +51,12 @@
     <string name="country_no_match">لا يوجد بلد يطابق «%1$s».</string>
 
     <string name="own_bridges_title">جسورك</string>
-    <string name="own_bridges_intro">ألصق أسطر جسور من شخص تثق به، كل جسر في سطر. يمكنك أيضًا الحصول على جسور من bridges.torproject.org أو من البوت GetBridgesBot على Telegram.</string>
+    <string name="own_bridges_intro">ألصق أسطر جسور من شخص تثق به، كل جسر في سطر. يمكنك أيضًا الحصول على جسور من bridges.torproject.org.</string>
     <string name="own_bridges_field">أسطر الجسور</string>
     <string name="own_bridges_paste">لصق</string>
     <string name="own_bridges_add">إضافة</string>
+    <string name="own_bridges_telegram">الحصول على جسور من Telegram</string>
+    <string name="own_bridges_telegram_hint">انسخ الرد وألصقه هنا.</string>
     <string name="own_bridges_nothing_to_paste">لا يوجد نص للصقه.</string>
     <string name="own_bridges_known">هذه الجسور موجودة لديك بالفعل.</string>
     <plurals name="own_bridges_added">

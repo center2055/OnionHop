@@ -29,13 +29,15 @@ private const val WEBSITE = "https://www.onionhop.de"
 private const val SOURCE_CODE = "https://github.com/center2055/OnionHop"
 private const val ISSUES = "$SOURCE_CODE/issues"
 
+/** [torVersion] is null until Tor has said it, or if it cannot. */
 @Composable
-fun AboutScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit) {
+fun AboutScreen(torVersion: String?, onOpen: (Destination) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val noBrowser = stringResource(R.string.about_no_browser)
     About(
+        torVersion = torVersion,
         onBrowse = { if (!context.tryToBrowse(it)) scope.launch { snackbar.showSnackbar(noBrowser) } },
         onLicences = { onOpen(Destination.LICENCES) },
         onBack = onBack,
@@ -44,29 +46,42 @@ fun AboutScreen(onOpen: (Destination) -> Unit, onBack: () -> Unit) {
 }
 
 @Composable
-private fun About(onBrowse: (String) -> Unit, onLicences: () -> Unit, onBack: () -> Unit, snackbar: SnackbarHostState) =
-    ScreenFrame(stringResource(R.string.about_title), onBack = onBack, snackbar = snackbar) { padding ->
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(padding),
-            verticalArrangement = Arrangement.spacedBy(RowGap),
-        ) {
-            Intro(stringResource(R.string.about_text))
-            Intro(stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
-            LinkRow(stringResource(R.string.about_website), { onBrowse(WEBSITE) }, RowPosition(0, 4), hint = WEBSITE)
-            LinkRow(stringResource(R.string.about_source), { onBrowse(SOURCE_CODE) }, RowPosition(1, 4), hint = SOURCE_CODE)
-            LinkRow(
-                title = stringResource(R.string.about_issues),
-                onClick = { onBrowse(ISSUES) },
-                position = RowPosition(2, 4),
-                hint = stringResource(R.string.about_issues_hint),
-            )
-            LinkRow(stringResource(R.string.licences_title), onLicences, RowPosition(3, 4))
-            Intro(stringResource(R.string.about_links_note))
-            Intro(stringResource(R.string.about_tor))
-        }
+private fun About(
+    torVersion: String?,
+    onBrowse: (String) -> Unit,
+    onLicences: () -> Unit,
+    onBack: () -> Unit,
+    snackbar: SnackbarHostState,
+) = ScreenFrame(stringResource(R.string.about_title), onBack = onBack, snackbar = snackbar) { padding ->
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(padding),
+        verticalArrangement = Arrangement.spacedBy(RowGap),
+    ) {
+        Intro(stringResource(R.string.about_text))
+        Intro(versions(torVersion))
+        LinkRow(stringResource(R.string.about_website), { onBrowse(WEBSITE) }, RowPosition(0, 4), hint = WEBSITE)
+        LinkRow(stringResource(R.string.about_source), { onBrowse(SOURCE_CODE) }, RowPosition(1, 4), hint = SOURCE_CODE)
+        LinkRow(
+            title = stringResource(R.string.about_issues),
+            onClick = { onBrowse(ISSUES) },
+            position = RowPosition(2, 4),
+            hint = stringResource(R.string.about_issues_hint),
+        )
+        LinkRow(stringResource(R.string.licences_title), onLicences, RowPosition(3, 4))
+        Intro(stringResource(R.string.about_links_note))
+        Intro(stringResource(R.string.about_tor))
     }
+}
+
+/** Always two lines, so that nothing moves when Tor's version arrives. */
+@Composable
+private fun versions(torVersion: String?): String {
+    val ours = stringResource(R.string.about_version, BuildConfig.VERSION_NAME)
+    val tor = torVersion?.let { stringResource(R.string.about_tor_version, it) }.orEmpty()
+    return "$ours\n$tor"
+}
 
 @Preview
 @Preview(heightDp = 1400, fontScale = 2f, locale = "fa")
 @Composable
-private fun AboutPreview() = OnionHopTheme { About({}, {}, {}, remember { SnackbarHostState() }) }
+private fun AboutPreview() = OnionHopTheme { About("0.4.9.18", {}, {}, {}, remember { SnackbarHostState() }) }

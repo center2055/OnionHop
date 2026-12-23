@@ -47,10 +47,12 @@
     <string name="country_no_match">Нет стран по запросу «%1$s».</string>
 
     <string name="own_bridges_title">Ваши мосты</string>
-    <string name="own_bridges_intro">Вставьте строки мостов, полученные от того, кому вы доверяете, каждую с новой строки. Мосты также можно получить на сайте bridges.torproject.org или у бота GetBridgesBot в Telegram.</string>
+    <string name="own_bridges_intro">Вставьте строки мостов, полученные от того, кому вы доверяете, каждую с новой строки. Мосты также можно получить на сайте bridges.torproject.org.</string>
     <string name="own_bridges_field">Строки мостов</string>
     <string name="own_bridges_paste">Вставить</string>
     <string name="own_bridges_add">Добавить</string>
+    <string name="own_bridges_telegram">Получить мосты в Telegram</string>
+    <string name="own_bridges_telegram_hint">Скопируйте ответ и вставьте его здесь.</string>
     <string name="own_bridges_nothing_to_paste">Нет текста для вставки.</string>
     <string name="own_bridges_known">Эти мосты у вас уже есть.</string>
     <plurals name="own_bridges_added">

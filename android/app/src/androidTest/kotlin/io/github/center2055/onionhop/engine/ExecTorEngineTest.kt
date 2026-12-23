@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.center2055.onionhop.core.Attempt
 import io.github.center2055.onionhop.core.BridgeLine
 import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.core.tor.torVersionNumber
 import io.github.center2055.onionhop.net.LOOPBACK
 import java.io.File
 import java.io.IOException
@@ -60,7 +61,7 @@ class ExecTorEngineTest {
     private suspend fun awaitNoChildren() = withTimeout(5_000) { while (children().isNotEmpty()) delay(50) }
 
     @Test fun torFitsThisDevice() = runBlocking {
-        assertTrue(engine.checkBinary().startsWith("Tor version 0.4."))
+        assertTrue(torVersionNumber(engine.checkBinary())!!.startsWith("0.4."))
     }
 
     @Test fun answersAfterAuthentication() = runBlocking {

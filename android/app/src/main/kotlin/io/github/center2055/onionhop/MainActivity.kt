@@ -72,6 +72,7 @@ class MainActivity : AppCompatActivity() {
         OnionHopTheme(settings.theme, settings.dynamicColour) {
             OnionHopScreens(
                 connection, systemVpn.lockdown, needsReconnect, actions, settings, app::changeSettings, app.logBook,
+                app.torVersion,
             )
         }
     }
