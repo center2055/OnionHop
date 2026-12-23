@@ -3,6 +3,8 @@ name: Android
 # Builds the Android app in android/ and tests it on emulators. Creates no release.
 on:
   workflow_dispatch:
+  # android-release.yml runs the same build and tests before it signs.
+  workflow_call:
   push:
     branches: ["android"]
     paths: ["android/**", ".github/workflows/android.yml"]
@@ -30,6 +32,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
         with:
           cache-read-only: false
+          # A release starts from nothing: other jobs on master could have put something into this cache.
+          cache-disabled: ${{ github.ref == 'refs/heads/master' }}
       - name: Fetch Tor and check hashes and signatures
         run: ./scripts/fetch-tor.sh
       - name: SDK packages
@@ -41,11 +45,13 @@ jobs:
         run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :probe:assembleDebug :app:assemblePreview :app:assembleRelease --console=plain
       - name: Native libraries inside the APKs
         run: ./ci/check-native.sh app/build/outputs/apk/preview
+      - name: Rehearse a release with a throwaway key
+        run: ./ci/test-release.sh app/build/outputs/apk/release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: onionhop-android-preview
           path: android/app/build/outputs/apk/preview/*.apk
-      # The owner signs these on their own PC, see scripts/sign-release.ps1.
+      # android-release.yml signs these.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: onionhop-android-release-unsigned
