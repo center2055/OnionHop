@@ -16,8 +16,9 @@ on:
   release:
     types: [published]
 
+# The build runs downloaded tools, so it may only read. Only the small job "release" may change a release.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   cli:
@@ -46,17 +47,17 @@ jobs:
             docker-env: -e DOTNET_EnableWriteXorExecute=0
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
       - name: Setup .NET 9
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: "9.0.x"
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: "stable"
 
@@ -94,7 +95,7 @@ jobs:
 
       - name: Set up QEMU
         if: matrix.platform
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
 
       # Every bundled program must start on the target. The ARM builds run in a plain Debian 13
       # container: no libicu, no OpenSSL, the package folder mounted read-only.
@@ -159,7 +160,7 @@ jobs:
           ls -lh "$NAME"
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: OnionHopCLI-${{ matrix.rid }}
           path: |
@@ -167,10 +168,33 @@ jobs:
             OnionHopCLI-*-${{ matrix.rid }}.tar.gz.sha256.txt
           if-no-files-found: error
 
+  # Runs nothing but GitHub's own tools on the finished files.
+  release:
+    name: Attach to release ${{ matrix.rid }}
+    needs: cli
+    if: >-
+      ${{ !cancelled() && needs.cli.result != 'skipped'
+      && (github.event_name == 'release' || inputs.release_tag != '') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    strategy:
+      # One architecture that fails does not hold back the others.
+      fail-fast: false
+      matrix:
+        rid: [linux-x64, linux-arm64, linux-arm]
+    steps:
+      - name: Download the build artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: OnionHopCLI-${{ matrix.rid }}
+          path: files
+
       - name: Attach to release
-        if: ${{ github.event_name == 'release' || inputs.release_tag != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
+        working-directory: files
         run: |
-          TAG="${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}"
-          gh release upload "$TAG" OnionHopCLI-*-${{ matrix.rid }}.tar.gz OnionHopCLI-*-${{ matrix.rid }}.tar.gz.sha256.txt --repo "${{ github.repository }}" --clobber
+          sha256sum -c *.sha256.txt
+          gh release upload "$TAG" * --repo "$GITHUB_REPOSITORY" --clobber

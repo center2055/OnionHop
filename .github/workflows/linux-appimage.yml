@@ -15,8 +15,9 @@ on:
   release:
     types: [published]
 
+# The build runs downloaded tools, so it may only read. Only the small job "release" may change a release.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   appimage:
@@ -31,23 +32,27 @@ jobs:
           - arch: x86_64
             deps-arch: x64
             rid: linux-x64
+            runtime: 617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46
+            runtime-20251108: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
           - arch: aarch64
             deps-arch: arm64
             rid: linux-arm64
+            runtime: 9a72a744d221576c9347ec074243acc5c3c7568896b12714e0e82e9f0bf47900
+            runtime-20251108: 00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444
             cross: gcc-aarch64-linux-gnu libc6-dev-arm64-cross
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
       - name: Setup .NET 9
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: "9.0.x"
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: "stable"
 
@@ -125,22 +130,25 @@ jobs:
 
       # The maintained appimagetool (AppImage/appimagetool) embeds the static type 2 runtime, so the
       # AppImage no longer needs libfuse2 on the user's system; the old AppImageKit build did. The
-      # tool itself runs here on x86_64; for aarch64 it is handed the aarch64 runtime, which is all
-      # that differs, since the rest of an AppImage is the AppDir as a squashfs image. The update
+      # tool itself runs here on x86_64 and is handed the runtime of the target, which is all that
+      # differs, since the rest of an AppImage is the AppDir as a squashfs image. Without that file it
+      # would download the newest runtime itself, unchecked. The update
       # information lets AppImageUpdate and similar tools fetch only the changed blocks from the latest
       # release, using the .zsync file published next to each AppImage.
       - name: Build AppImage
         run: |
           NAME="OnionHop-${{ matrix.arch }}.AppImage"
-          wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -O appimagetool
+          fetch() { wget -q "https://github.com/AppImage/$1" -O "$2" && echo "$3  $2" | sha256sum -c -; }
+          fetch appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage appimagetool \
+            ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
           chmod +x appimagetool
-          RUNTIME_ARGS=()
-          if [ "${{ matrix.arch }}" != "x86_64" ]; then
-            wget -q "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-${{ matrix.arch }}" -O runtime
-            RUNTIME_ARGS=(--runtime-file runtime)
-          fi
+          # The runtime of 2026-10-19 unpacks into folders that only the user can open. It has no version of its own yet,
+          # so its address moves on with the next one: then the last numbered version is used until these lines change.
+          fetch type2-runtime/releases/download/continuous/runtime-${{ matrix.arch }} runtime ${{ matrix.runtime }} \
+            || { echo "::warning::The AppImage runtime has changed. Check the new one and update its SHA-256 here."
+              fetch type2-runtime/releases/download/20251108/runtime-${{ matrix.arch }} runtime ${{ matrix.runtime-20251108 }}; }
           UPDATE_INFO="gh-releases-zsync|${GITHUB_REPOSITORY_OWNER}|${GITHUB_REPOSITORY#*/}|latest|${NAME}.zsync"
-          ARCH=${{ matrix.arch }} APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool "${RUNTIME_ARGS[@]}" -u "$UPDATE_INFO" OnionHop.AppDir "$NAME"
+          ARCH=${{ matrix.arch }} APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool --runtime-file runtime -u "$UPDATE_INFO" OnionHop.AppDir "$NAME"
           # appimagetool writes the .zsync itself when zsyncmake is installed; make sure it exists.
           if [ ! -f "$NAME.zsync" ]; then
             zsyncmake -u "$NAME" -o "$NAME.zsync" "$NAME"
@@ -150,7 +158,7 @@ jobs:
           ls -lh "$NAME" "$NAME.zsync"
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: OnionHop-${{ matrix.arch }}.AppImage
           path: |
@@ -159,18 +167,39 @@ jobs:
             OnionHop-${{ matrix.arch }}.AppImage.zsync
           if-no-files-found: error
 
+  # Runs nothing but GitHub's own tools on the finished files.
+  release:
+    name: Attach to release ${{ matrix.arch }}
+    needs: appimage
+    if: >-
+      ${{ !cancelled() && needs.appimage.result != 'skipped'
+      && (github.event_name == 'release' || inputs.release_tag != '') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    strategy:
+      # One architecture that fails does not hold back the others.
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    steps:
+      - name: Download the build artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: OnionHop-${{ matrix.arch }}.AppImage
+          path: files
+
       - name: Attach to release
-        if: ${{ github.event_name == 'release' || inputs.release_tag != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
+        working-directory: files
         run: |
-          TAG="${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}"
-          NAME="OnionHop-${{ matrix.arch }}.AppImage"
-          echo "Attaching $NAME to release $TAG"
-          gh release upload "$TAG" "$NAME" "$NAME.sha256.txt" "$NAME.zsync" --repo "${{ github.repository }}" --clobber
+          sha256sum -c *.sha256.txt
+          gh release upload "$TAG" * --repo "$GITHUB_REPOSITORY" --clobber
 
   # Starts each AppImage on a runner of its architecture, the aarch64 one on GitHub's ARM64 runner
-  # rather than under emulation. Does not hold back the release upload above.
+  # rather than under emulation. Does not hold back the job "release".
   start-test:
     name: Start test ${{ matrix.arch }}
     needs: appimage
@@ -185,12 +214,12 @@ jobs:
             runner: ubuntu-22.04-arm
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
 
       - name: Download the AppImage
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: OnionHop-${{ matrix.arch }}.AppImage
 
@@ -205,7 +234,7 @@ jobs:
 
       - name: Upload the screenshot
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: onionhop-${{ matrix.arch }}-screenshot
           path: onionhop-${{ matrix.arch }}.png
