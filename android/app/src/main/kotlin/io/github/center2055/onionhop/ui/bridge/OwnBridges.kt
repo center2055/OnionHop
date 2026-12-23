@@ -35,12 +35,25 @@ internal fun Settings.withReplacedBridge(bridge: BridgeLine, text: String): Sett
 internal fun Settings.withoutBridges(bridges: Collection<BridgeLine>): Settings =
     withOwnBridges(ownBridgeLines() - bridges.toSet())
 
-/** Takes back that [deleted] were deleted [before], but not what the user has picked since. */
+/** Puts [deleted] back to where they were [before], but keeps what the user has added, changed or picked since. */
 internal fun Settings.withRestoredBridges(before: Settings, deleted: Collection<BridgeLine>): Settings {
     val after = before.withoutBridges(deleted)
-    val restored = copy(ownBridges = before.ownBridges)
-    val hasPicked = useOwnBridges != after.useOwnBridges || chosenBridge != after.chosenBridge
-    return if (hasPicked) restored else restored.copy(useOwnBridges = before.useOwnBridges, chosenBridge = before.chosenBridge)
+    val now = ownBridgeLines()
+    val isUntouched =
+        now == after.ownBridgeLines() && useOwnBridges == after.useOwnBridges && chosenBridge == after.chosenBridge
+
+    val old = before.ownBridgeLines()
+    val lines = now.toMutableList()
+    for ((index, bridge) in old.withIndex()) {
+        if (bridge !in deleted || bridge in lines) continue
+        val above = old.take(index).lastOrNull { it in lines }
+        lines.add(if (above == null) 0 else lines.indexOf(above) + 1, bridge)
+    }
+    return copy(
+        // An empty list cannot be used, so nobody has turned that off.
+        useOwnBridges = if (isUntouched || now.isEmpty()) before.useOwnBridges else useOwnBridges,
+        chosenBridge = if (isUntouched) before.chosenBridge else chosenBridge,
+    ).withOwnBridges(lines)
 }
 
 private fun Settings.withOwnBridges(bridges: List<BridgeLine>): Settings = copy(

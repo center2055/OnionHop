@@ -15,29 +15,22 @@ class BridgeSwitchTest {
 
     @Test
     fun `a bridge that hangs is left at once`() {
-        for (state in listOf(connecting, ConnectionState.Reconnecting(Transport.OBFS4, null))) {
-            assertEquals(BridgeSwitch.RECONNECT, bridgeSwitch(state, needsReconnect = true))
-            assertEquals("the same bridge", BridgeSwitch.LEAVE, bridgeSwitch(state, needsReconnect = false))
+        val preparing = ConnectionState.Preparing(holdsTraffic = false)
+        for (state in listOf(preparing, connecting, ConnectionState.Reconnecting(Transport.OBFS4, null))) {
+            assertEquals(BridgeSwitch.RECONNECT, bridgeSwitch(state))
         }
     }
 
     @Test
     fun `another bridge is tried at once when the last one did not get through`() {
-        fun after(reason: FailReason) =
-            bridgeSwitch(ConnectionState.Failed(reason, 2, Transport.OBFS4, 1, holdsTraffic = false), needsReconnect = false)
+        fun after(reason: FailReason) = bridgeSwitch(ConnectionState.Failed(reason, 2, Transport.OBFS4, 1, holdsTraffic = false))
         assertEquals(BridgeSwitch.CONNECT, after(FailReason.NOTHING_GOT_THROUGH))
         assertEquals("the user turned it off", BridgeSwitch.LEAVE, after(FailReason.VPN_TURNED_OFF))
     }
 
     @Test
     fun `a connection that works is not cut by a tap`() {
-        val connected = ConnectionState.Connected(0, Transport.OBFS4, exit = null, AppScope.All)
-        assertEquals(BridgeSwitch.LEAVE, bridgeSwitch(connected, needsReconnect = true))
-        assertEquals(BridgeSwitch.LEAVE, bridgeSwitch(ConnectionState.Off, needsReconnect = false))
-    }
-
-    @Test
-    fun `waits until it is clear which bridge a new connection uses`() {
-        assertEquals(BridgeSwitch.WAIT, bridgeSwitch(ConnectionState.Preparing(holdsTraffic = false), needsReconnect = false))
+        assertEquals(BridgeSwitch.LEAVE, bridgeSwitch(ConnectionState.Connected(0, Transport.OBFS4, exit = null, AppScope.All)))
+        assertEquals(BridgeSwitch.LEAVE, bridgeSwitch(ConnectionState.Off))
     }
 }

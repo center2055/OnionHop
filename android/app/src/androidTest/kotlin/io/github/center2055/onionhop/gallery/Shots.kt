@@ -85,7 +85,7 @@ internal class Shot(
     val hasBar: Boolean = true,
     val content: @Composable () -> Unit,
 ) {
-    val isMain get() = destination in Destination.Top || destination == Destination.BRIDGE || destination == Destination.SCAN
+    val isMain get() = destination in Destination.Top + listOf(Destination.BRIDGE, Destination.SCAN, Destination.OWN_BRIDGES)
 }
 
 @Composable

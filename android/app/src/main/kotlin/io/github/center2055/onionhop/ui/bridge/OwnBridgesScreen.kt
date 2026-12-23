@@ -32,6 +32,7 @@ import io.github.center2055.onionhop.core.bridge.CheckMemory
 import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.chosenBridgeLine
+import io.github.center2055.onionhop.settings.connectChoices
 import io.github.center2055.onionhop.settings.ownBridgeLines
 import io.github.center2055.onionhop.ui.ConnectionActions
 import io.github.center2055.onionhop.ui.Destination
@@ -107,8 +108,25 @@ internal fun OwnBridgesContent(
         }
     }
     val chosen = remember(settings) { settings.chosenBridgeLine() }
-    val switch = rememberSwitch(connection, needsReconnect, actions, settings, onChange)
     val focus = LocalFocusManager.current
+
+    // Until the connection has started over, nobody has to be told to reconnect.
+    var leaving by remember { mutableStateOf<ConnectionState?>(null) }
+    LaunchedEffect(connection) { if (connection != leaving) leaving = null }
+
+    /** Null picks all of them. A connection that does not work yet switches at once, because it finds the new settings. */
+    fun choose(bridge: BridgeLine?) {
+        val isOther = settings.withChosenBridge(bridge).connectChoices() != settings.connectChoices()
+        onChange { it.withChosenBridge(bridge) }
+        if (isOther) when (bridgeSwitch(connection)) {
+            BridgeSwitch.RECONNECT -> {
+                leaving = connection
+                actions.reconnect()
+            }
+            BridgeSwitch.CONNECT -> actions.connect()
+            BridgeSwitch.LEAVE -> Unit
+        }
+    }
 
     /** What cannot be used stays in the field, so that it can be corrected there. */
     fun add(text: String) {
@@ -155,7 +173,7 @@ internal fun OwnBridgesContent(
         onBack = onBack,
         snackbar = snackbar,
         notice = when {
-            needsReconnect && !switch.isPending -> ({ ReconnectOffer(actions::reconnect) })
+            needsReconnect && connection != leaving -> ({ ReconnectOffer(actions::reconnect) })
             // The very first time Home has something to explain before it connects.
             settings.firstRunDone && settings.bridgeChoice == BridgeChoice.OWN ->
                 ({ ConnectionBar(connection, lockdown, settings, actions::connect, actions::disconnect) })
@@ -167,7 +185,7 @@ internal fun OwnBridgesContent(
             areUsed = settings.bridgeChoice == BridgeChoice.OWN,
             onUse = { use -> onChange { it.copy(useOwnBridges = use) } },
             chosen = chosen,
-            onChoose = switch.choose,
+            onChoose = ::choose,
             checks = checks,
             onEdit = { editing = it.raw },
             padding = padding,
@@ -199,38 +217,6 @@ internal fun OwnBridgesContent(
         },
         onDismiss = { editing = null },
     )
-}
-
-/** [choose] picks one bridge, or with null all of them. Meanwhile it [isPending] that the connection switches to it. */
-private class Switch(val isPending: Boolean, val choose: (BridgeLine?) -> Unit)
-
-/** A connection that does not work yet switches at once to what the user picks. */
-@Composable
-private fun rememberSwitch(
-    connection: ConnectionState,
-    needsReconnect: Boolean,
-    actions: ConnectionActions,
-    settings: Settings,
-    onChange: ChangeSettings,
-): Switch {
-    var isPending by rememberSaveable { mutableStateOf(false) }
-    var wanted by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(isPending, wanted, settings, connection, needsReconnect) {
-        // Only once the choice is in the settings, because the connection reads it from there.
-        if (!isPending || settings.chosenBridge != wanted || !settings.useOwnBridges) return@LaunchedEffect
-        when (bridgeSwitch(connection, needsReconnect)) {
-            BridgeSwitch.WAIT -> return@LaunchedEffect
-            BridgeSwitch.RECONNECT -> actions.reconnect()
-            BridgeSwitch.CONNECT -> actions.connect()
-            BridgeSwitch.LEAVE -> Unit
-        }
-        isPending = false
-    }
-    return Switch(isPending) { bridge ->
-        onChange { it.withChosenBridge(bridge) }
-        wanted = bridge?.raw
-        isPending = true
-    }
 }
 
 private fun Resources.addedMessage(count: Int): String =

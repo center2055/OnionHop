@@ -124,9 +124,8 @@ class OwnBridgesContentTest {
         connection = ConnectionState.Preparing(holdsTraffic = false)
         show()
         tap(2)
-        rule.runOnIdle { assertEquals(emptyList<String>(), asked) }
-        connection = connecting
-        rule.runOnIdle { assertEquals(listOf("reconnect to 192.0.2.2"), asked) }
+        tap(2)
+        rule.runOnIdle { assertEquals("once", listOf("reconnect to 192.0.2.2"), asked) }
     }
 
     @Test

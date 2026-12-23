@@ -9,11 +9,14 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -75,25 +78,38 @@ fun ScreenFrame(
                 scrollBehavior = scrolling,
             )
         },
-        bottomBar = { if (notice != null) NoticeBar(sideSpace + Spacing.cardMargin, notice) },
+        // While somebody types, the space above the keyboard belongs to the text field.
+        bottomBar = {
+            if (notice != null && !isKeyboardOpen()) {
+                NoticeBar(sideSpace + Spacing.cardMargin, maxHeight = this@BoxWithConstraints.maxHeight * MAX_NOTICE_SHARE, notice)
+            }
+        },
         snackbarHost = { SnackbarHost(snackbar) },
         contentWindowInsets = WindowInsets.safeDrawing,
     ) { bars ->
         // Lists end above a notice and the keyboard, so that a text field scrolls into view when people tap it.
-        val isCovered = notice != null || WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        val isCovered = notice != null || isKeyboardOpen()
         val covered = if (isCovered) bars.calculateBottomPadding() else 0.dp
         Box(Modifier.padding(bottom = covered)) { content(bars.plusSides(sideSpace + Spacing.cardMargin, covered)) }
     }
 }
 
+@Composable
+private fun isKeyboardOpen(): Boolean = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+/** With large text a notice could otherwise take the whole screen. */
+private const val MAX_NOTICE_SHARE = 0.4f
+
 /** In the colour of the cards, on which a quiet button stands out in light and dark. The line keeps it apart from them. */
 @Composable
-private fun NoticeBar(sideSpace: Dp, notice: @Composable () -> Unit) =
+private fun NoticeBar(sideSpace: Dp, maxHeight: Dp, notice: @Composable () -> Unit) =
     Surface(Modifier.fillMaxWidth(), color = OnionHopTheme.colors.card) {
         HorizontalDivider()
         Box(
             Modifier
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                .heightIn(max = maxHeight)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = sideSpace, vertical = Spacing.s),
         ) { notice() }
     }

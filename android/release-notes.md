@@ -10,7 +10,7 @@ The third public beta of OnionHop for Android. It is a native app of its own, no
 - **Switch right away.** If a bridge hangs or does not get through, tap another one and OnionHop tries that one at once. A connection that works is only ended when you say so.
 - **Your bridges come first.** The list is now at the top, with a pencil to change or delete each bridge, and the field for new ones is below it.
 - **Telegram, Discord and Ko-fi** are now linked under About.
-- **Fixed:** the keyboard no longer covers the field for new bridges.
+- **Fixed:** "Undo" after deleting a bridge keeps bridges that you added since.
 
 Thank you to everybody who tried the last beta and wrote to us. You can install this version over the old one, and your settings stay.
 

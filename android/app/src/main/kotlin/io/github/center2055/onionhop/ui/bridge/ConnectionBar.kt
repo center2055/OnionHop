@@ -1,8 +1,10 @@
 package io.github.center2055.onionhop.ui.bridge
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,6 +15,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.center2055.onionhop.AppScope
 import io.github.center2055.onionhop.ConnectionState
@@ -38,42 +41,50 @@ internal fun ConnectionBar(
     settings: Settings,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
-) = FlowRow(
-    Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.SpaceBetween,
-    itemVerticalAlignment = Alignment.CenterVertically,
-) {
+) = Column(Modifier.fillMaxWidth()) {
     // Here it only matters whether some apps go past Tor, not how many.
     val scope = if (settings.apps == AppRule.All) AppScope.All else AppScope.Only(1)
     val home = homeUi(connection, settings, scope, lockdown)
     val firstTapOnly = rememberFirstTapOnly()
     val title = stringResource(if (connection.chosenBridgeFailed(settings)) R.string.own_bridges_failed else home.title)
-    // While the internet is blocked, people have to know it and need a way out.
-    val blocked = if (home.offersDisconnect) home.notes.lastOrNull()?.read() else null
-    val spoken = listOfNotNull(title, blocked).joinToString("\n")
-    Text(
-        home.percent?.let { stringResource(R.string.home_progress, title, percentText(it)) } ?: spoken,
-        // Without the percentage, which changes all the time.
-        Modifier.clearAndSetSemantics {
-            liveRegion = LiveRegionMode.Polite
-            contentDescription = spoken
-        },
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        if (home.offersDisconnect) QuietButton(stringResource(R.string.home_disconnect), onDisconnect)
-        QuietButton(
-            stringResource(home.button.label),
-            onClick = {
-                firstTapOnly {
-                    when (home.button) {
-                        HomeButton.CONNECT, HomeButton.CONTINUE, HomeButton.TRY_AGAIN -> onConnect()
-                        HomeButton.CANCEL, HomeButton.DISCONNECT -> onDisconnect()
-                        HomeButton.DISCONNECTING -> Unit
-                    }
-                }
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            home.percent?.let { stringResource(R.string.home_progress, title, percentText(it)) } ?: title,
+            // Without the percentage, which changes all the time.
+            Modifier.clearAndSetSemantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = title
             },
-            enabled = home.button != HomeButton.DISCONNECTING,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            QuietButton(
+                stringResource(home.button.label),
+                onClick = {
+                    firstTapOnly {
+                        when (home.button) {
+                            HomeButton.CONNECT, HomeButton.CONTINUE, HomeButton.TRY_AGAIN -> onConnect()
+                            HomeButton.CANCEL, HomeButton.DISCONNECT -> onDisconnect()
+                            HomeButton.DISCONNECTING -> Unit
+                        }
+                    }
+                },
+                enabled = home.button != HomeButton.DISCONNECTING,
+            )
+            if (home.offersDisconnect) QuietButton(stringResource(R.string.home_disconnect), onDisconnect)
+        }
+    }
+    // While the internet is blocked, people have to know it and need the way out above.
+    if (home.offersDisconnect) home.notes.lastOrNull()?.let { note ->
+        Text(
+            note.read(),
+            Modifier.padding(top = Spacing.xs).semantics { liveRegion = LiveRegionMode.Polite },
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
         )
     }
 }

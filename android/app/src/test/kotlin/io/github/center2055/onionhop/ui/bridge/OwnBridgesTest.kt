@@ -102,6 +102,32 @@ class OwnBridgesTest {
     }
 
     @Test
+    fun `undo keeps what was added or changed since`() {
+        val (first, second) = two.ownBridgeLines()
+        val before = two.withChosenBridge(second)
+        val without = before.withoutBridges(listOf(first))
+
+        val added = without.withAddedBridges(OTHER).withRestoredBridges(before, listOf(first))
+        assertEquals(two.withAddedBridges(OTHER).ownBridgeLines(), added.ownBridgeLines())
+        assertNull("the new one is in use too", added.chosenBridge)
+
+        val changed = without.withReplacedBridge(second, OTHER).withRestoredBridges(before, listOf(first))
+        assertEquals(listOf(first) + readBridgeList(OTHER), changed.ownBridgeLines())
+        assertEquals(readBridgeList(OTHER).single(), changed.chosenBridgeLine())
+    }
+
+    @Test
+    fun `two deletions can both be undone`() {
+        val (first, second) = two.ownBridgeLines()
+        val withoutFirst = two.withoutBridges(listOf(first))
+        val none = withoutFirst.withoutBridges(listOf(second))
+        assertEquals(false, none.useOwnBridges)
+        val back = none.withRestoredBridges(two, listOf(first)).withRestoredBridges(withoutFirst, listOf(second))
+        assertEquals(two.ownBridgeLines().toSet(), back.ownBridgeLines().toSet())
+        assertEquals(two.useOwnBridges, back.useOwnBridges)
+    }
+
+    @Test
     fun `several bridges can be deleted at once`() {
         val three = two.withAddedBridges(OTHER)
         val rest = three.withoutBridges(three.ownBridgeLines().take(2))
