@@ -1,7 +1,10 @@
 package io.github.center2055.onionhop.ui.components
 
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemColors
@@ -21,6 +24,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -63,6 +67,30 @@ fun LinkRow(
     supportingContent = hint?.let { { RowHint(it) } },
     verticalAlignment = Alignment.CenterVertically,
     colors = rowColors(),
+) { RowTitle(title) }
+
+/**
+ * Does something right here, without opening anything. While it [isBusy] or is not [enabled], its words stay readable:
+ * they say why.
+ */
+@Composable
+fun ActionRow(
+    title: String,
+    onClick: () -> Unit,
+    position: RowPosition,
+    modifier: Modifier = Modifier,
+    hint: String? = null,
+    enabled: Boolean = true,
+    isBusy: Boolean = false,
+) = SegmentedListItem(
+    onClick = onClick,
+    shapes = position.shapes(),
+    modifier = modifier.rowSize().semantics { role = Role.Button },
+    enabled = enabled && !isBusy,
+    trailingContent = if (isBusy) ({ CircularProgressIndicator(Modifier.size(24.dp).clearAndSetSemantics {}) }) else null,
+    supportingContent = hint?.let { { RowHint(it) } },
+    verticalAlignment = Alignment.CenterVertically,
+    colors = rowColors().let { it.copy(disabledSupportingContentColor = it.supportingContentColor) },
 ) { RowTitle(title) }
 
 /** Something new that the user can also turn down for good. */
@@ -117,6 +145,31 @@ fun SwitchRow(
         colors = rowColors(selected = OnionHopTheme.colors.card),
     ) { RowTitle(title) }
 }
+
+/** One of several things, of which the user can choose any. [label] says what kind of thing it is. */
+@Composable
+fun CheckRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    position: RowPosition,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    hint: String? = null,
+    enabled: Boolean = true,
+) = SegmentedListItem(
+    checked = checked,
+    onCheckedChange = onCheckedChange,
+    shapes = position.shapes(),
+    modifier = modifier.rowSize(isTall = label != null).semantics { role = Role.Checkbox },
+    enabled = enabled,
+    leadingContent = { Checkbox(checked, onCheckedChange = null, enabled = enabled) },
+    overlineContent = label?.let { { RowLabel(it) } },
+    supportingContent = hint?.let { { RowHint(it) } },
+    verticalAlignment = Alignment.CenterVertically,
+    colors = rowColors(selected = OnionHopTheme.colors.card)
+        .let { it.copy(disabledSupportingContentColor = it.supportingContentColor) },
+) { RowTitle(title) }
 
 /** One of several choices, of which exactly one is [selected]. */
 @Composable
