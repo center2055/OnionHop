@@ -15,6 +15,7 @@ import io.github.center2055.onionhop.ui.exit.ExitScreen
 import io.github.center2055.onionhop.ui.home.HomeScreen
 import io.github.center2055.onionhop.ui.logs.LogsScreen
 import io.github.center2055.onionhop.ui.settings.AlwaysOnScreen
+import io.github.center2055.onionhop.ui.settings.HideScreen
 import io.github.center2055.onionhop.ui.settings.SettingsScreen
 
 /**
@@ -42,6 +43,7 @@ fun OnionHopScreens(
         Destination.COUNTRY -> CountryScreen(settings, onChange, onBack)
         Destination.EXIT -> ExitScreen(settings, onChange, onBack)
         Destination.ALWAYS_ON -> AlwaysOnScreen(onBack)
+        Destination.HIDE -> HideScreen(settings, onChange, onBack)
         Destination.LOGS -> LogsScreen(logBook, onBack)
         Destination.ABOUT -> AboutScreen(onOpen, onBack)
         Destination.LICENCES -> LicencesScreen(onBack)

@@ -1,0 +1,7 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/look_notes" />
+    <foreground android:drawable="@drawable/ic_look_notes_foreground" />
+    <monochrome>
+        <inset android:drawable="@drawable/ic_look_notes" android:inset="27%" />
+    </monochrome>
+</adaptive-icon>

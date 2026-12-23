@@ -17,6 +17,9 @@ import io.github.center2055.onionhop.core.smart.NetworkMemory
 import io.github.center2055.onionhop.engine.ExecTorEngine
 import io.github.center2055.onionhop.engine.LyrebirdTransport
 import io.github.center2055.onionhop.log.LogBook
+import io.github.center2055.onionhop.look.AppLook
+import io.github.center2055.onionhop.look.appLook
+import io.github.center2055.onionhop.look.changeAppLook
 import io.github.center2055.onionhop.net.AndroidNetworkMonitor
 import io.github.center2055.onionhop.net.MeekHttp
 import io.github.center2055.onionhop.settings.Settings
@@ -27,6 +30,7 @@ import io.github.center2055.onionhop.settings.settingsStorage
 import io.github.center2055.onionhop.settings.vpnOptions
 import io.github.center2055.onionhop.vpn.ConnectionController
 import io.github.center2055.onionhop.vpn.ConnectionOwner
+import io.github.center2055.onionhop.vpn.StatusNotification
 import io.github.center2055.onionhop.vpn.VpnLauncher
 import io.github.center2055.onionhop.vpn.appInstalls
 import io.github.center2055.onionhop.vpn.createConnection
@@ -68,6 +72,9 @@ class OnionHopApp : Application(), ConnectionOwner {
 
     private val _languageChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = DROP_OLDEST)
     override val languageChanges: SharedFlow<Unit> = _languageChanges.asSharedFlow()
+
+    private val _look by lazy { MutableStateFlow(appLook()) }
+    val look: StateFlow<AppLook> get() = _look.asStateFlow()
 
     private val phone by lazy { AndroidPhone(this) }
     private val networkMemory by lazy { FileNetworkMemory(File(noBackupFilesDir, "smartconnect.json")) }
@@ -115,6 +122,13 @@ class OnionHopApp : Application(), ConnectionOwner {
     /** Before Android 13 a language chosen in the app starts only its activities again, so these have to call this. */
     fun languageMayHaveChanged() {
         _languageChanges.tryEmit(Unit)
+    }
+
+    /** Changes the icon and the name of the app everywhere, except in the VPN settings: there it is done when connecting. */
+    fun changeLook(look: AppLook) {
+        changeAppLook(look)
+        _look.value = look
+        StatusNotification(this).update(connection.state.value)
     }
 
     /**

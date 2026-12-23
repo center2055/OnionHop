@@ -4,6 +4,7 @@ import android.os.ParcelFileDescriptor.AutoCloseInputStream
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.center2055.onionhop.look.AppLook
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -24,7 +25,7 @@ class ConnectTest {
     @Before
     fun openApp() {
         shell("appops set ${app.packageName} ACTIVATE_VPN allow")
-        shell("am start -W -n ${app.packageName}/${MainActivity::class.java.name}")
+        shell("am start -W -n ${app.packageName}/${AppLook.ONIONHOP.alias}")
     }
 
     @After

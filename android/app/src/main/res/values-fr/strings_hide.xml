@@ -1,0 +1,30 @@
+<resources>
+    <string name="look_notes">Notes</string>
+    <string name="look_calculator">Calculatrice</string>
+    <string name="look_weather">Météo</string>
+
+    <string name="hide_title">Masquer OnionHop</string>
+    <string name="hide_hint">Une autre icône, un autre nom et un verrouillage de l\'appli.</string>
+    <string name="hide_intro">OnionHop peut ressembler à une autre appli sur votre écran d\'accueil. Cela aide contre un coup d\'œil, pas contre quelqu\'un qui fouille votre téléphone.</string>
+    <string name="hide_look">Icône et nom</string>
+    <string name="hide_find">Désormais, cherchez «&#160;%1$s&#160;». La nouvelle icône peut mettre quelques secondes à apparaître, et vous devrez peut-être la remettre sur l\'écran d\'accueil.</string>
+    <string name="hide_lock">Verrouillage</string>
+    <string name="hide_lock_ask">Demander le verrouillage de l\'écran</string>
+    <string name="hide_lock_hint">Chaque fois que vous ouvrez l\'appli. La connexion reste active.</string>
+    <string name="hide_lock_missing">Configurez d\'abord un code, un schéma ou un mot de passe sur votre téléphone.</string>
+    <string name="hide_limits">Ce qui reste visible</string>
+    <string name="hide_limit_android">Android lui-même affiche toujours le nom OnionHop&#160;: dans sa liste d\'applis, dans ses paramètres VPN et sur la notification.</string>
+    <string name="hide_limit_key">Tant que vous êtes connecté, une clé dans la barre d\'état indique qu\'un VPN est actif.</string>
+    <string name="hide_limit_open">Sans le verrouillage, toute personne qui ouvre l\'appli voit ce que c\'est.</string>
+    <string name="hide_limit_tile">Le bouton des Réglages rapides est désactivé tant qu\'OnionHop est masqué. Si vous le voyez encore, retirez-le en modifiant les Réglages rapides.</string>
+
+    <string name="lock_text">Confirmez le verrouillage de l\'écran pour ouvrir l\'appli.</string>
+    <string name="lock_open">Déverrouiller</string>
+
+    <string name="hidden_channel">État</string>
+    <string name="hidden_running">En cours</string>
+    <string name="hidden_busy">Veuillez patienter</string>
+    <string name="hidden_problem">Un problème est survenu. Appuyez pour ouvrir</string>
+    <string name="hidden_stopped">Arrêté</string>
+    <string name="hidden_action_stop">Arrêter</string>
+</resources>

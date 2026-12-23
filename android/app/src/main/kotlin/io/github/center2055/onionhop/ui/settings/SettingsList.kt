@@ -132,22 +132,28 @@ private fun PrivacyRows(settings: Settings, onChange: ChangeSettings, onOpen: (D
     LinkRow(
         title = stringResource(R.string.settings_always_on),
         onClick = { onOpen(Destination.ALWAYS_ON) },
-        position = RowPosition(0, 3),
+        position = RowPosition(0, 4),
         hint = stringResource(R.string.settings_always_on_hint),
     )
     SwitchRow(
         title = stringResource(R.string.settings_block),
         checked = settings.blockWhileConnecting,
         onCheckedChange = { on -> onChange { it.copy(blockWhileConnecting = on) } },
-        position = RowPosition(1, 3),
+        position = RowPosition(1, 4),
         hint = stringResource(R.string.settings_block_hint),
     )
     SwitchRow(
         title = stringResource(R.string.settings_lan),
         checked = settings.allowLan,
         onCheckedChange = { on -> onChange { it.copy(allowLan = on) } },
-        position = RowPosition(2, 3),
+        position = RowPosition(2, 4),
         hint = stringResource(R.string.settings_lan_hint),
+    )
+    LinkRow(
+        title = stringResource(R.string.hide_title),
+        onClick = { onOpen(Destination.HIDE) },
+        position = RowPosition(3, 4),
+        hint = stringResource(R.string.hide_hint),
     )
 }
 

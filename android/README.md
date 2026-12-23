@@ -41,6 +41,17 @@ Every push to the branch `android` builds the app and tests it on emulators with
 These scripts change settings of the device and end apps. Use them with an emulator, not with your own phone.
 Their output is public, so it must never contain addresses, bridges or host names.
 
+## The icons that hide the app
+
+People can give the app another icon and name. Every look is an `activity-alias` in the manifest and an entry in
+`look/AppLook.kt`, and Android remembers which one is on. So:
+
+- Never remove or rename an alias. Whoever uses it would lose the app from the home screen with the update.
+- `.MainActivity` is the alias with OnionHop's own icon. It has the name of the activity in the first betas, so their
+  icons still work. The activity itself is `.AppActivity` and has no icon.
+- Nothing that others can see may say OnionHop or Tor while the app is hidden: notification, start screen, recent apps,
+  lock screen.
+
 ## Where Tor and the bridges come from
 
 - **Tor, lyrebird and GeoIP** come from the Tor Project's expert bundles for Android and are not in this repository.

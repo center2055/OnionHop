@@ -21,6 +21,7 @@ private val ALLOW_LAN = booleanPreferencesKey("allow_lan")
 private val BLOCK_WHILE_CONNECTING = booleanPreferencesKey("block_while_connecting")
 private val THEME = stringPreferencesKey("theme")
 private val DYNAMIC_COLOUR = booleanPreferencesKey("dynamic_colour")
+private val ASK_FOR_SCREEN_LOCK = booleanPreferencesKey("ask_for_screen_lock")
 private val FIRST_RUN_DONE = booleanPreferencesKey("first_run_done")
 private val TILE_OFFERED = booleanPreferencesKey("tile_offered")
 
@@ -44,6 +45,7 @@ internal fun Preferences.toSettings(): Settings {
         blockWhileConnecting = value(BLOCK_WHILE_CONNECTING) ?: default.blockWhileConnecting,
         theme = ThemeSetting.entries.find { it.name == value(THEME) } ?: default.theme,
         dynamicColour = value(DYNAMIC_COLOUR) ?: default.dynamicColour,
+        askForScreenLock = value(ASK_FOR_SCREEN_LOCK) ?: default.askForScreenLock,
         firstRunDone = value(FIRST_RUN_DONE) ?: default.firstRunDone,
         tileOffered = value(TILE_OFFERED) ?: default.tileOffered,
     )
@@ -63,6 +65,7 @@ internal fun MutablePreferences.write(settings: Settings) {
     this[BLOCK_WHILE_CONNECTING] = settings.blockWhileConnecting
     this[THEME] = settings.theme.name
     this[DYNAMIC_COLOUR] = settings.dynamicColour
+    this[ASK_FOR_SCREEN_LOCK] = settings.askForScreenLock
     this[FIRST_RUN_DONE] = settings.firstRunDone
     this[TILE_OFFERED] = settings.tileOffered
 }

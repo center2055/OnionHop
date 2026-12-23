@@ -43,6 +43,7 @@ class SettingsStoreTest {
         blockWhileConnecting = true,
         theme = ThemeSetting.DARK,
         dynamicColour = true,
+        askForScreenLock = true,
         firstRunDone = true,
         tileOffered = true,
     )

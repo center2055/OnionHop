@@ -27,20 +27,63 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.OnionHop"
         tools:targetApi="33">
+        <!-- Only opened through the names below. Which of them is on is the user's choice, see look/AppLook.kt. -->
         <activity
+            android:name=".AppActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.OnionHop.Starting" />
+        <!-- Never remove or rename one of these: whoever uses it would lose the app from the home screen with the update.
+             The first one has the name of the activity in the first betas, so their icons stay where they are. -->
+        <activity-alias
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTask"
-            android:theme="@style/Theme.OnionHop.Starting">
+            android:targetActivity=".AppActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- A long press on the tile. -->
+            <!-- A long press on the tile, which is there only while the app is not hidden. -->
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".look.Notes"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_look_notes"
+            android:label="@string/look_notes"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".look.Calculator"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_look_calculator"
+            android:label="@string/look_calculator"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".look.Weather"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_look_weather"
+            android:label="@string/look_weather"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <!-- The priority makes Android pick this service as the always-on VPN, not the self-test of debug builds.
              Lint asks for an alarm permission, but the VPN permission allows this service type as well. -->
         <service

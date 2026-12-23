@@ -1,0 +1,30 @@
+<resources>
+    <string name="look_notes">Notlar</string>
+    <string name="look_calculator">Hesap makinesi</string>
+    <string name="look_weather">Hava durumu</string>
+
+    <string name="hide_title">OnionHop\'u gizle</string>
+    <string name="hide_hint">Başka bir simge ve ad, ayrıca uygulama için kilit.</string>
+    <string name="hide_intro">OnionHop, ana ekranınızda başka bir uygulama gibi görünebilir. Bu, kısa bir bakışa karşı işe yarar, telefonunuzu karıştıran birine karşı değil.</string>
+    <string name="hide_look">Simge ve ad</string>
+    <string name="hide_find">Bundan sonra “%1$s” adını arayın. Yeni simgenin görünmesi birkaç saniye sürebilir. Simgeyi ana ekrana yeniden eklemeniz gerekebilir.</string>
+    <string name="hide_lock">Kilit</string>
+    <string name="hide_lock_ask">Ekran kilidini sor</string>
+    <string name="hide_lock_hint">Uygulamayı her açtığınızda sorulur. Bağlantı çalışmaya devam eder.</string>
+    <string name="hide_lock_missing">Önce telefonunuzda bir PIN, desen veya şifre ayarlayın.</string>
+    <string name="hide_limits">Görünmeye devam edenler</string>
+    <string name="hide_limit_android">Android\'in kendisi OnionHop adını göstermeye devam eder: uygulama listesinde, VPN ayarlarında ve bildirimde.</string>
+    <string name="hide_limit_key">Bağlıyken durum çubuğundaki anahtar simgesi bir VPN\'nin açık olduğunu gösterir.</string>
+    <string name="hide_limit_open">Kilit olmadan, uygulamayı açan herkes ne olduğunu görür.</string>
+    <string name="hide_limit_tile">OnionHop gizliyken Hızlı Ayarlar düğmesi kapalıdır. Düğmeyi hâlâ görüyorsanız Hızlı Ayarlar\'ı düzenleyerek kaldırın.</string>
+
+    <string name="lock_text">Uygulamayı açmak için ekran kilidinizi onaylayın.</string>
+    <string name="lock_open">Kilidi aç</string>
+
+    <string name="hidden_channel">Durum</string>
+    <string name="hidden_running">Çalışıyor</string>
+    <string name="hidden_busy">Lütfen bekleyin</string>
+    <string name="hidden_problem">Bir sorun oluştu. Açmak için dokunun</string>
+    <string name="hidden_stopped">Durduruldu</string>
+    <string name="hidden_action_stop">Durdur</string>
+</resources>

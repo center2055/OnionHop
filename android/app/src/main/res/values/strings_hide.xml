@@ -1,0 +1,37 @@
+<resources>
+    <!-- The names under the icon when the app is hidden. The usual words for such apps, but no brand. -->
+    <string name="look_notes">Notes</string>
+    <string name="look_calculator">Calculator</string>
+    <string name="look_weather">Weather</string>
+
+    <!-- The screen where people hide the app. Names start with hide_. -->
+    <string name="hide_title">Hide OnionHop</string>
+    <string name="hide_hint">Another icon and name, and a lock for the app.</string>
+    <string name="hide_intro">OnionHop can look like another app on your home screen. That helps against a glance, not against somebody who searches your phone.</string>
+    <string name="hide_look">Icon and name</string>
+    <!-- 1: the new name, such as Notes -->
+    <string name="hide_find">Look for “%1$s” from now on. The new icon can take a few seconds, and you may have to put it on your home screen again.</string>
+    <!-- Heading over the switch below. The screen lock is the PIN, pattern, password or fingerprint of the phone. -->
+    <string name="hide_lock">Lock</string>
+    <string name="hide_lock_ask">Ask for your screen lock</string>
+    <string name="hide_lock_hint">Whenever you open the app. The connection keeps running.</string>
+    <string name="hide_lock_missing">First set up a PIN, pattern or password on your phone.</string>
+    <string name="hide_limits">What stays visible</string>
+    <string name="hide_limit_android">Android itself still says OnionHop: in its list of apps, in its VPN settings and on the notification.</string>
+    <string name="hide_limit_key">While you are connected, a key in the status bar shows that a VPN is on.</string>
+    <string name="hide_limit_open">Without the lock, anybody who opens the app sees what it is.</string>
+    <!-- The same words as in settings_tile -->
+    <string name="hide_limit_tile">The Quick Settings button is turned off while OnionHop is hidden. If you still see it, remove it by editing your Quick Settings.</string>
+
+    <!-- In place of the app until the screen lock is confirmed. Must not say what the app does. -->
+    <string name="lock_text">Confirm your screen lock to open the app.</string>
+    <string name="lock_open">Unlock</string>
+
+    <!-- The notification of the hidden app. Not a word about connections, VPN or Tor. -->
+    <string name="hidden_channel">Status</string>
+    <string name="hidden_running">Running</string>
+    <string name="hidden_busy">Please wait</string>
+    <string name="hidden_problem">Something went wrong. Tap to open</string>
+    <string name="hidden_stopped">Stopped</string>
+    <string name="hidden_action_stop">Stop</string>
+</resources>

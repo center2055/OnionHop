@@ -24,6 +24,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.center2055.onionhop.ConnectionState
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.core.tor.NewIdentityLimit
+import io.github.center2055.onionhop.look.appLook
 import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.isInstalled
@@ -66,7 +67,8 @@ fun HomeScreen(
     val scope = remember(settings.apps) { settings.vpnOptions(context.packageManager::isInstalled).apps.toScope() }
     val ui = remember(connection, settings, scope, lockdown, needsReconnect) {
         val ui = homeUi(connection, settings, scope, lockdown, needsReconnect)
-        if (settings.tileOffered || !canOfferTile()) ui else ui.withTileOffer()
+        // A hidden app has no tile: it would show our name.
+        if (settings.tileOffered || !canOfferTile() || context.appLook().isHidden) ui else ui.withTileOffer()
     }
     val route = currentRoute(connection, actions)
     StateHaptics(connection)
@@ -104,7 +106,7 @@ fun HomeScreen(
                 is HomeRow.Exit, is HomeRow.ExitChoice -> onOpen(Destination.EXIT)
                 is HomeRow.Bridge -> onOpen(Destination.BRIDGE)
                 is HomeRow.BrowserCheck -> if (!context.openTorCheck()) say(R.string.about_no_browser)
-                HomeRow.TileOffer -> {
+                HomeRow.TileOffer -> if (canOfferTile()) {
                     onChange { it.copy(tileOffered = true) }
                     offerTile(context, ::say)
                 }

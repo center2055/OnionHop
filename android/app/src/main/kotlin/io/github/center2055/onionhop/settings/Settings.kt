@@ -29,6 +29,8 @@ data class Settings(
     val blockWhileConnecting: Boolean = false,
     val theme: ThemeSetting = ThemeSetting.SYSTEM,
     val dynamicColour: Boolean = false,
+    /** Before the app shows anything. See [io.github.center2055.onionhop.look.AppLock]. */
+    val askForScreenLock: Boolean = false,
     val firstRunDone: Boolean = false,
     /** The user has answered whether to add the tile to the Quick Settings. */
     val tileOffered: Boolean = false,

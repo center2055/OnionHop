@@ -8,20 +8,19 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import java.net.InetAddress
 
-private const val SESSION_NAME = "OnionHop"
 private const val HOST_PREFIX = 32
 
 /**
  * IPv6 is left out on purpose: Android then makes it unreachable for the apps in the tunnel. Allowing the family
  * would let it pass around the tunnel.
  */
-internal fun VpnService.Builder.establish(spec: TunnelSpec, openApp: PendingIntent?): Established {
-    setSession(SESSION_NAME)
+internal fun VpnService.Builder.establish(spec: TunnelSpec, name: String, openApp: PendingIntent): Established {
+    setSession(name)
     setMtu(TunnelAddresses.MTU)
     addAddress(TunnelAddresses.INTERFACE, HOST_PREFIX)
     addDnsServer(TunnelAddresses.DNS)
     setBlocking(false)
-    openApp?.let(::setConfigureIntent)
+    setConfigureIntent(openApp)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setMetered(false)
     addRoutes(spec.lanBypass)
     if (!addApps(spec.apps)) return Established.NoApps
