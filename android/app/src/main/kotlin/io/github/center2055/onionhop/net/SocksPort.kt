@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class SocksPort {
     private val _number = MutableStateFlow(ANY)
-    private var guard: ServerSocket? = null
+    private var guard: Guard? = null
 
     /** Changes only when another app was faster. Tor and the tunnel both have to follow then. */
     val number: StateFlow<Int> = _number.asStateFlow()
@@ -24,15 +24,18 @@ class SocksPort {
     fun guard() {
         if (guard != null) return
         val socket = listenOn(number.value) ?: listenOn(ANY) ?: return
-        guard = socket
         _number.value = socket.localPort
-        thread(isDaemon = true, name = "socks-port") { turnAwayAll(socket) }
+        guard = Guard(socket, thread(isDaemon = true, name = "socks-port") { turnAwayAll(socket) })
     }
 
     /** Frees the port for a Tor that starts right after this, or because there is no tunnel any more. */
     @Synchronized
     fun release() {
-        guard?.close()
+        guard?.run {
+            socket.close()
+            // The port is only free once nobody waits for connections there any more.
+            thread.join(RELEASE_LIMIT_MILLIS)
+        }
         guard = null
     }
 
@@ -58,7 +61,10 @@ class SocksPort {
         }
     }
 
+    private class Guard(val socket: ServerSocket, val thread: Thread)
+
     private companion object {
         const val ANY = 0
+        const val RELEASE_LIMIT_MILLIS = 1_000L
     }
 }
