@@ -137,7 +137,7 @@
     <string name="home_traffic_speed">%1$s/s</string>
     <string name="home_traffic_received">Réception&#160;: %1$s, %2$s au total</string>
     <string name="home_traffic_sent">Envoi&#160;: %1$s, %2$s au total</string>
-    <string name="home_traffic_total">%1$s reçus, %2$s envoyés</string>
+    <string name="home_traffic_total">Réception&#160;: %1$s, envoi&#160;: %2$s</string>
     <string name="home_new_identity">Nouvelle identité</string>
     <string name="home_new_identity_hint">Les nouvelles connexions utilisent un nouveau circuit. Les connexions ouvertes ne changent pas.</string>
 

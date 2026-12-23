@@ -17,7 +17,11 @@ private const val REFRESH_MILLIS = 1_000L
 private const val WINDOW_MILLIS = 3_500L
 
 /** How fast it is, in bytes [perSecond], and how much it was in [total]. */
-internal data class TrafficNow(val perSecond: Traffic = Traffic.None, val total: Traffic = Traffic.None)
+internal data class TrafficNow(
+    val perSecond: Traffic = Traffic.None,
+    val total: Traffic = Traffic.None,
+    val atMillis: Long = 0,
+)
 
 /** Makes speeds out of the readings of the last seconds. */
 internal class TrafficSpeed {
@@ -37,7 +41,7 @@ internal class TrafficSpeed {
             sent = (total.sent - first.total.sent) * 1_000 / millis,
             received = (total.received - first.total.received) * 1_000 / millis,
         )
-        return TrafficNow(perSecond, total)
+        return TrafficNow(perSecond, total, reading.atMillis)
     }
 }
 

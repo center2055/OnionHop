@@ -69,7 +69,7 @@ internal fun ColumnScope.RouteDetails(
     connection.exit?.let { Address(it.ip) }
     Column {
         QuietLine(connectedFor(connection.sinceElapsedRealtime))
-        QuietLine(trafficText(traffic().total))
+        TrafficTotal(traffic())
     }
     QuietButton(stringResource(R.string.home_new_identity), onNewIdentity, Modifier.fillMaxWidth(), enabled = canRenew)
     QuietLine(stringResource(R.string.home_new_identity_hint))
@@ -133,8 +133,9 @@ private fun Address(ip: String) {
 }
 
 @Composable
-private fun QuietLine(text: String) = Text(
+internal fun QuietLine(text: String, modifier: Modifier = Modifier) = Text(
     text,
+    modifier,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
     style = MaterialTheme.typography.bodyMedium,
 )

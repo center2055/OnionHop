@@ -13,7 +13,7 @@ class TrafficSpeedTest {
 
     @Test
     fun `nobody knows the speed from a single look`() {
-        assertEquals(TrafficNow(Traffic.None, Traffic(500, 5_000)), at(60_000, 500, 5_000))
+        assertEquals(TrafficNow(Traffic.None, Traffic(500, 5_000), 60_000), at(60_000, 500, 5_000))
     }
 
     @Test
@@ -28,14 +28,14 @@ class TrafficSpeedTest {
     @Test
     fun `what came while nobody looked is not taken for speed`() {
         at(1_000, 0, 0)
-        assertEquals(TrafficNow(Traffic.None, Traffic(900, 90_000)), at(60_000, 900, 90_000))
+        assertEquals(TrafficNow(Traffic.None, Traffic(900, 90_000), 60_000), at(60_000, 900, 90_000))
         assertEquals(Traffic(10, 100), at(61_000, 910, 90_100).perSecond)
     }
 
     @Test
     fun `another connection starts at zero and not below`() {
         at(1_000, 900, 90_000)
-        assertEquals(TrafficNow(), at(2_000, 0, 0))
+        assertEquals(TrafficNow(atMillis = 2_000), at(2_000, 0, 0))
         assertEquals(Traffic(5, 7), at(3_000, 5, 7).perSecond)
     }
 

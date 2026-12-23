@@ -50,8 +50,14 @@ class TunSession(private val engine: TunnelEngine, private val androidShowsVpn: 
     /** Since the tunnel was opened. A replacement does not start it over. */
     fun traffic(): Traffic = if (isOpen) count.read(engine.traffic()) else Traffic.None
 
-    /** Waits for a change to finish, because the engine stands still for a moment then. */
-    suspend fun isWorking(): Boolean = changing.withLock { isOpen && engine.isRunning }
+    /**
+     * Waits for a change to finish, because the engine stands still for a moment then. Asking also keeps the count
+     * right while nobody looks at it: see [TrafficCount].
+     */
+    suspend fun isWorking(): Boolean = changing.withLock {
+        traffic()
+        isOpen && engine.isRunning
+    }
 
     /**
      * Opens the tunnel or changes it to [spec] and [socksPort]. The new interface comes up before the old one goes

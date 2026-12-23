@@ -14,7 +14,7 @@ data class TrafficReading(val total: Traffic, val atMillis: Long)
 
 /**
  * Adds up what the engines of one tunnel have moved. Each one counts from zero, and on phones with 32 bits it does so
- * again after 4 GB, so a smaller number means a new start.
+ * again after 4 GB, so a smaller number means a new start. To notice that it has to be read now and then.
  */
 internal class TrafficCount {
     private var before = Traffic.None

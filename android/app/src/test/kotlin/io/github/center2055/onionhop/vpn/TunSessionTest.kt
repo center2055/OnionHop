@@ -86,6 +86,18 @@ class TunSessionTest {
     }
 
     @Test
+    fun `watching over the engine keeps the count right without anybody looking at it`() = runTest {
+        tunnel.open(host, spec, 1)
+        engine.traffic = Traffic(10, 4_000)
+        tunnel.isWorking()
+        // Only 32 bits: the engine is at the beginning again.
+        engine.traffic = Traffic(20, 300)
+        tunnel.isWorking()
+        engine.traffic = Traffic(30, 5_000)
+        assertEquals(Traffic(30, 9_000), tunnel.traffic())
+    }
+
+    @Test
     fun `a replacement is still reported after its caller was cancelled`() = runTest {
         var isShown = true
         val tunnel = TunSession(engine) { isShown }
