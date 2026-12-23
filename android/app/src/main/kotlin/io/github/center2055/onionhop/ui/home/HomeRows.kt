@@ -105,7 +105,7 @@ private fun HomeLine(
             hint = stringResource(if (row.allApps) R.string.home_check_hint else R.string.home_check_hint_some),
         )
         HomeRow.TileOffer -> OfferRow(
-            stringResource(R.string.settings_tile), stringResource(R.string.settings_tile_hint), onClick,
+            stringResource(R.string.settings_tile), onClick,
             dismissLabel = stringResource(R.string.home_tile_dismiss), onDismissTile, position, modifier,
         )
         is HomeRow.Step ->

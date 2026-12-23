@@ -69,7 +69,6 @@ fun LinkRow(
 @Composable
 fun OfferRow(
     title: String,
-    hint: String,
     onAccept: () -> Unit,
     dismissLabel: String,
     onDismiss: () -> Unit,
@@ -82,7 +81,6 @@ fun OfferRow(
     trailingContent = {
         IconButton(onDismiss) { Icon(painterResource(R.drawable.ic_close), contentDescription = dismissLabel) }
     },
-    supportingContent = { RowHint(hint) },
     verticalAlignment = Alignment.CenterVertically,
     colors = rowColors(),
 ) { RowTitle(title) }

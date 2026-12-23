@@ -12,13 +12,20 @@ wait_until() {
 install_app() { adb install -r -g "$(ls app/build/outputs/apk/preview/*x86_64*.apk | head -n 1)"; }
 open_app() { adb shell am start -W -n "$pkg/io.github.center2055.onionhop.MainActivity"; }
 
-# Taps the middle of the element with exactly this text, and scrolls down to it if needed.
+# Taps the middle of the element with exactly this text, and scrolls down to it if needed. Looks twice, because the
+# button moves for a moment when the state changes.
 tap() {
-  local found
+  local found seen
   for _ in 1 2 3 4 5 6 7 8; do
     found=0; on_screen "$1" || found=$?
     case "$found" in
-      0) adb shell input tap "$x" "$y"; return ;;
+      0)
+        seen="$x $y"
+        if on_screen "$1" && [ "$x $y" = "$seen" ]; then
+          adb shell input tap "$x" "$y"
+          return 0 # Without the 0 it would be the script's exit status when finish calls this.
+        fi
+        ;;
       1) adb shell input swipe 160 500 160 200 1000 ;; # slowly, or the list flies past the element
     esac
     sleep 1
