@@ -131,6 +131,9 @@
     <string name="home_address_copied">Kopiert</string>
     <string name="home_connected_for">Seit %1$s verbunden</string>
     <string name="home_connected_now">Gerade eben verbunden</string>
+    <string name="home_data_kilobytes">%1$s&#160;kB</string>
+    <string name="home_data_megabytes">%1$s&#160;MB</string>
+    <string name="home_data_gigabytes">%1$s&#160;GB</string>
     <string name="home_traffic_speed">%1$s/s</string>
     <string name="home_traffic_received">Download: %1$s, insgesamt %2$s</string>
     <string name="home_traffic_sent">Upload: %1$s, insgesamt %2$s</string>

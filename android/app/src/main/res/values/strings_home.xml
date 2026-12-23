@@ -152,6 +152,10 @@
     <!-- 1: length of time, such as 12 minutes -->
     <string name="home_connected_for">Connected for %1$s</string>
     <string name="home_connected_now">Connected just now</string>
+    <!-- Amounts of data, 1: number. As short as people know it, there is little room -->
+    <string name="home_data_kilobytes">%1$s&#160;kB</string>
+    <string name="home_data_megabytes">%1$s&#160;MB</string>
+    <string name="home_data_gigabytes">%1$s&#160;GB</string>
     <!-- 1: amount of data, such as 1.2 MB. The whole is a speed: 1.2 MB per second -->
     <string name="home_traffic_speed">%1$s/s</string>
     <!-- For screen readers. 1: speed, such as 1.2 MB/s, 2: amount of data since connecting, such as 32.8 MB -->

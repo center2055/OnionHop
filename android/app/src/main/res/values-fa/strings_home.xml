@@ -130,6 +130,9 @@
     <string name="home_address_copied">کپی شد</string>
     <string name="home_connected_for">مدت اتصال: %1$s</string>
     <string name="home_connected_now">همین حالا وصل شد</string>
+    <string name="home_data_kilobytes">%1$s&#160;kB</string>
+    <string name="home_data_megabytes">%1$s&#160;MB</string>
+    <string name="home_data_gigabytes">%1$s&#160;GB</string>
     <string name="home_traffic_speed">%1$s/ث</string>
     <string name="home_traffic_received">دریافت: %1$s، در مجموع %2$s</string>
     <string name="home_traffic_sent">ارسال: %1$s، در مجموع %2$s</string>

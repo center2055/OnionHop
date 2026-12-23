@@ -134,6 +134,9 @@
     <string name="home_address_copied">Copié</string>
     <string name="home_connected_for">Connecté depuis %1$s</string>
     <string name="home_connected_now">Connecté à l\'instant</string>
+    <string name="home_data_kilobytes">%1$s&#160;ko</string>
+    <string name="home_data_megabytes">%1$s&#160;Mo</string>
+    <string name="home_data_gigabytes">%1$s&#160;Go</string>
     <string name="home_traffic_speed">%1$s/s</string>
     <string name="home_traffic_received">Réception&#160;: %1$s, %2$s au total</string>
     <string name="home_traffic_sent">Envoi&#160;: %1$s, %2$s au total</string>
