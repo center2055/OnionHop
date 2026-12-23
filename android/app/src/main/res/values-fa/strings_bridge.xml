@@ -65,6 +65,11 @@
         <item quantity="one">%d پل</item>
         <item quantity="other">%d پل</item>
     </plurals>
+    <string name="own_bridges_all">همه</string>
+    <string name="own_bridges_all_hint">OnionHop از پل‌هایی استفاده می‌کند که پاسخ می‌دهند.</string>
+    <string name="own_bridges_failed">اتصال از طریق این پل ممکن نشد. پل دیگری انتخاب کنید.</string>
+    <string name="own_bridges_edit_one">تغییر %1$s</string>
+    <string name="own_bridges_add_more">افزودن پل‌های بیشتر</string>
     <string name="own_bridges_none">هنوز پلی ندارید.</string>
     <string name="own_bridges_edit">تغییر پل</string>
     <string name="own_bridges_save">ذخیره</string>

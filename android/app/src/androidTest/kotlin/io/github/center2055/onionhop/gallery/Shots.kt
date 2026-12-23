@@ -61,6 +61,7 @@ import io.github.center2055.onionhop.ui.bridge.BridgeScreen
 import io.github.center2055.onionhop.ui.bridge.KnownLists
 import io.github.center2055.onionhop.ui.bridge.OwnBridgesContent
 import io.github.center2055.onionhop.ui.bridge.ScanContent
+import io.github.center2055.onionhop.ui.bridge.inputIndex
 import io.github.center2055.onionhop.ui.components.ScreenFrame
 import io.github.center2055.onionhop.ui.components.SheetContent
 import io.github.center2055.onionhop.ui.exit.ExitScreen
@@ -190,7 +191,17 @@ internal val shots: List<Shot> = listOf(
         OwnBridges(settings.copy(useOwnBridges = true, ownBridges = GOOD_BRIDGE))
     },
     Shot("own-bridges-checked", Destination.OWN_BRIDGES, prepare = ::scrollDown) {
-        OwnBridges(settings.copy(useOwnBridges = true, ownBridges = checkedBridges.joinToString("\n") { it.bridge.raw }), checked)
+        OwnBridges(ownSettings, checked)
+    },
+    Shot("own-bridges-connecting", Destination.OWN_BRIDGES) {
+        val attempt = ConnectionState.Connecting(
+            Transport.OBFS4, attempt = 1, attempts = 1, Bootstrap(2, "conn_pt"), lastFailure = null, holdsTraffic = false,
+        )
+        OwnBridges(ownSettings.copy(chosenBridge = checkedBridges[1].bridge.raw), checked, attempt)
+    },
+    Shot("own-bridges-failed", Destination.OWN_BRIDGES) {
+        val failure = ConnectionState.Failed(FailReason.NOTHING_GOT_THROUGH, 2, Transport.OBFS4, 1, holdsTraffic = false)
+        OwnBridges(ownSettings.copy(chosenBridge = checkedBridges[1].bridge.raw), checked, failure)
     },
     Shot("scan-start", Destination.SCAN) { Scan(ScanState()) },
     Shot("scan-running", Destination.SCAN) { Scan(found.copy(phase = ScanPhase.RUNNING, results = found.results.drop(24))) },
@@ -268,11 +279,18 @@ private val checkedBridges = listOf(
 )
 private val checked = ScanState(ScanPhase.DONE, checkedBridges.size, checkedBridges)
 
+private val ownSettings =
+    settings.copy(useOwnBridges = true, ownBridges = checkedBridges.joinToString("\n") { it.bridge.raw })
+
 @Composable
-private fun OwnBridges(settings: Settings, scan: ScanState = ScanState()) = OwnBridgesContent(
+private fun OwnBridges(
+    settings: Settings,
+    scan: ScanState = ScanState(),
+    connection: ConnectionState = ConnectionState.Off,
+) = OwnBridgesContent(
     settings.ownBridgeLines(), scan,
     CheckMemory().with(scan.results.associate { it.bridge to LastCheck(System.currentTimeMillis(), it.answered, it.millis) }),
-    onCheck = { _, _ -> }, onStop = {}, needsReconnect = false, NoActions, settings, onChange = {}, onOpen = {}, onBack = {},
+    onCheck = { _, _ -> }, onStop = {}, connection, needsReconnect = false, NoActions, settings, onChange = {}, onOpen = {}, onBack = {},
 )
 
 @Composable
@@ -291,6 +309,8 @@ private fun scrollDown(rule: ComposeTestRule) {
 }
 
 private fun addDamagedBridge(rule: ComposeTestRule) {
+    rule.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollToIndex) { it(inputIndex(1)) }
+    rule.mainClock.advanceTimeByFrame()
     val add = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.own_bridges_add)
     rule.onNode(hasSetTextAction())
         .performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("obfs4 192.0.2.11 0123456789")) }

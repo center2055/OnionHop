@@ -100,6 +100,7 @@
     <string name="home_next_automatic_hint">يجرّب كل طريقة قد تنجح هنا</string>
     <string name="home_next_bridge">اختيار جسر آخر</string>
     <string name="home_next_bridge_hint">للشبكات التي تحظر Tor</string>
+    <string name="home_next_own_bridge_hint">من قائمتك</string>
     <string name="home_next_ask_tor">طلب جسور جديدة من Tor</string>
     <string name="home_next_ask_tor_hint">يعمل أيضًا عندما يكون Tor محظورًا، ويستغرق نصف دقيقة على الأكثر</string>
     <string name="home_next_add_bridges">إضافة جسور</string>

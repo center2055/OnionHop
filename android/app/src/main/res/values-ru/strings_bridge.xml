@@ -75,6 +75,11 @@
         <item quantity="many">%d мостов</item>
         <item quantity="other">%d моста</item>
     </plurals>
+    <string name="own_bridges_all">Все</string>
+    <string name="own_bridges_all_hint">OnionHop использует те, которые отвечают.</string>
+    <string name="own_bridges_failed">Через этот мост подключиться не удалось. Выберите другой.</string>
+    <string name="own_bridges_edit_one">Изменить %1$s</string>
+    <string name="own_bridges_add_more">Добавить ещё</string>
     <string name="own_bridges_none">Мостов пока нет.</string>
     <string name="own_bridges_edit">Изменить мост</string>
     <string name="own_bridges_save">Сохранить</string>

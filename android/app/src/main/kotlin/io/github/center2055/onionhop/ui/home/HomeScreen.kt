@@ -1,13 +1,11 @@
 package io.github.center2055.onionhop.ui.home
 
-import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -36,6 +34,7 @@ import io.github.center2055.onionhop.ui.Destination
 import io.github.center2055.onionhop.ui.bridge.AskTorSheet
 import io.github.center2055.onionhop.ui.bridge.BridgeChoice
 import io.github.center2055.onionhop.ui.bridge.with
+import io.github.center2055.onionhop.ui.components.rememberFirstTapOnly
 import io.github.center2055.onionhop.vpn.toScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -43,9 +42,6 @@ import kotlinx.coroutines.launch
 private enum class HomeSheet { FIRST_CONNECT, ASK_TOR, ROUTE }
 
 private const val ROUTE_REFRESH_MILLIS = 5_000L
-
-/** The button changes its meaning at once, so the second half of a double tap would undo the first. */
-private const val DOUBLE_TAP_MILLIS = 400L
 
 /**
  * With [lockdown] Android blocks the internet of everything outside the VPN, and with [needsReconnect] the connection
@@ -119,6 +115,7 @@ fun HomeScreen(
                         connect()
                     }
                     NextStep.OTHER_BRIDGE -> onOpen(Destination.BRIDGE)
+                    NextStep.OTHER_OWN_BRIDGE -> onOpen(Destination.OWN_BRIDGES)
                     NextStep.ASK_TOR -> sheet = HomeSheet.ASK_TOR
                     NextStep.ADD_BRIDGES -> onOpen(Destination.OWN_BRIDGES)
                     NextStep.OTHER_EXIT -> onOpen(Destination.EXIT)
@@ -195,16 +192,14 @@ internal fun HomeContent(
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val haptics = LocalHapticFeedback.current
-    var pressedAt by remember { mutableLongStateOf(0) }
+    val firstTapOnly = rememberFirstTapOnly()
     HomeFrame(
         state = ui.title,
         button = { modifier ->
             OnionButton(
                 ui.button, ui.bulb,
                 onClick = {
-                    val now = SystemClock.uptimeMillis()
-                    if (now - pressedAt >= DOUBLE_TAP_MILLIS) {
-                        pressedAt = now
+                    firstTapOnly {
                         haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                         onButton(ui.button)
                     }

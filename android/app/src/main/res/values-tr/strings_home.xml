@@ -88,6 +88,7 @@
     <string name="home_next_automatic_hint">Burada işe yarayabilecek tüm yolları dener</string>
     <string name="home_next_bridge">Başka bir köprü seç</string>
     <string name="home_next_bridge_hint">Tor\'u engelleyen ağlar için</string>
+    <string name="home_next_own_bridge_hint">Kendi listenizden</string>
     <string name="home_next_ask_tor">Tor\'dan yeni köprüler iste</string>
     <string name="home_next_ask_tor_hint">Tor engelliyken de çalışır, en fazla yarım dakika sürer</string>
     <string name="home_next_add_bridges">Köprü ekle</string>

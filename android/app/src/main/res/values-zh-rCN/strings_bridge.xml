@@ -60,6 +60,11 @@
     <plurals name="own_bridges_count">
         <item quantity="other">%d 个网桥</item>
     </plurals>
+    <string name="own_bridges_all">全部</string>
+    <string name="own_bridges_all_hint">OnionHop 会使用有响应的网桥。</string>
+    <string name="own_bridges_failed">这个网桥没能连上。请选择其他网桥。</string>
+    <string name="own_bridges_edit_one">更改 %1$s</string>
+    <string name="own_bridges_add_more">添加更多</string>
     <string name="own_bridges_none">还没有网桥。</string>
     <string name="own_bridges_edit">更改网桥</string>
     <string name="own_bridges_save">保存</string>

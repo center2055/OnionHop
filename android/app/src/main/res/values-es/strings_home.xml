@@ -91,6 +91,7 @@
     <string name="home_next_automatic_hint">Prueba todos los métodos que pueden funcionar aquí</string>
     <string name="home_next_bridge">Elegir otro puente</string>
     <string name="home_next_bridge_hint">Para redes que bloquean Tor</string>
+    <string name="home_next_own_bridge_hint">De tu propia lista</string>
     <string name="home_next_ask_tor">Pedir puentes nuevos a Tor</string>
     <string name="home_next_ask_tor_hint">También funciona si Tor está bloqueado y tarda hasta medio minuto</string>
     <string name="home_next_add_bridges">Añadir puentes</string>

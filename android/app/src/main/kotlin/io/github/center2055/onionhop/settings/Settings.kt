@@ -18,6 +18,8 @@ data class Settings(
     val useOwnBridges: Boolean = false,
     /** One per line. Use [ownBridgeLines] to read them. */
     val ownBridges: String = "",
+    /** The line of the one own bridge to use. Null: all of them. Use [chosenBridgeLine] to read it. */
+    val chosenBridge: String? = null,
     /** Two lowercase letters, or null for any country. */
     val exitCountry: String? = null,
     val apps: AppRule = AppRule.All,
@@ -45,9 +47,13 @@ typealias ChangeSettings = ((Settings) -> Settings) -> Unit
 
 fun Settings.ownBridgeLines(): List<BridgeLine> = readBridgeList(ownBridges)
 
+/** The one that the user has picked out of several own bridges, or null if all of them are used. */
+fun Settings.chosenBridgeLine(): BridgeLine? =
+    if (chosenBridge == null) null else ownBridgeLines().takeIf { it.size > 1 }?.find { it.raw == chosenBridge }
+
 fun Settings.connectChoices() = ConnectChoices(
     transport = transport,
-    ownBridges = if (useOwnBridges) ownBridgeLines() else emptyList(),
+    ownBridges = if (useOwnBridges) chosenBridgeLine()?.let(::listOf) ?: ownBridgeLines() else emptyList(),
 )
 
 fun Settings.vpnOptions(isInstalled: (packageName: String) -> Boolean) = VpnOptions(

@@ -14,16 +14,23 @@ import io.github.center2055.onionhop.settings.ownBridgeLines
 import java.net.URI
 import java.net.URISyntaxException
 
-/** Adds the usable lines of [text] behind the others. Whoever adds bridges wants to use them, so that is turned on. */
+/** Adds the usable lines of [text] behind the others. Whoever adds bridges wants to use them, so all are turned on. */
 internal fun Settings.withAddedBridges(text: String): Settings {
     val before = ownBridgeLines()
     val after = readBridgeList("$ownBridges\n$text")
-    return if (after.size == before.size) this else withOwnBridges(after).copy(useOwnBridges = true)
+    return if (after.size == before.size) this else withOwnBridges(after).copy(useOwnBridges = true, chosenBridge = null)
 }
 
-/** Puts the usable lines of [text] in the place of [bridge]. */
-internal fun Settings.withReplacedBridge(bridge: BridgeLine, text: String): Settings =
-    withOwnBridges(ownBridgeLines().flatMap { if (it == bridge) readBridgeList(text) else listOf(it) })
+/** Uses only [bridge] from now on, or with null all of them. */
+internal fun Settings.withChosenBridge(bridge: BridgeLine?): Settings = copy(useOwnBridges = true, chosenBridge = bridge?.raw)
+
+/** Puts the usable lines of [text] in the place of [bridge]. If that was the chosen one, the first of them is now. */
+internal fun Settings.withReplacedBridge(bridge: BridgeLine, text: String): Settings {
+    val lines = readBridgeList(text)
+    val chosen = if (chosenBridge == bridge.raw) lines.firstOrNull()?.raw else chosenBridge
+    return copy(chosenBridge = chosen)
+        .withOwnBridges(ownBridgeLines().flatMap { if (it == bridge) lines else listOf(it) })
+}
 
 internal fun Settings.withoutBridges(bridges: Collection<BridgeLine>): Settings =
     withOwnBridges(ownBridgeLines() - bridges.toSet())
@@ -31,6 +38,7 @@ internal fun Settings.withoutBridges(bridges: Collection<BridgeLine>): Settings 
 private fun Settings.withOwnBridges(bridges: List<BridgeLine>): Settings = copy(
     ownBridges = bridges.joinToString("\n") { it.raw },
     useOwnBridges = useOwnBridges && bridges.isNotEmpty(),
+    chosenBridge = chosenBridge.takeIf { chosen -> bridges.any { it.raw == chosen } },
 )
 
 /** A line that cannot be used. [number] is its place in the text, counted from 1. */

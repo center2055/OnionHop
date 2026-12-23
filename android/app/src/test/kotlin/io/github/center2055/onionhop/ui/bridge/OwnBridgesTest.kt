@@ -5,9 +5,11 @@ import io.github.center2055.onionhop.core.bridge.BridgeProblem
 import io.github.center2055.onionhop.core.bridge.readBridgeList
 import io.github.center2055.onionhop.core.bridge.without
 import io.github.center2055.onionhop.settings.Settings
+import io.github.center2055.onionhop.settings.chosenBridgeLine
 import io.github.center2055.onionhop.settings.ownBridgeLines
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -54,6 +56,36 @@ class OwnBridgesTest {
         assertEquals(listOf("example.com"), one.places())
         assertTrue(one.useOwnBridges)
         assertFalse(one.withoutBridges(one.ownBridgeLines()).useOwnBridges)
+    }
+
+    @Test
+    fun `picking a bridge turns own bridges on`() {
+        val second = two.ownBridgeLines().last()
+        val picked = two.copy(useOwnBridges = false).withChosenBridge(second)
+        assertTrue(picked.useOwnBridges)
+        assertEquals(second, picked.chosenBridgeLine())
+        assertNull(picked.withChosenBridge(null).chosenBridgeLine())
+    }
+
+    @Test
+    fun `the picked bridge stays picked when it or another one changes`() {
+        val (first, second) = two.ownBridgeLines()
+        val picked = two.withChosenBridge(first)
+        assertEquals("192.0.2.2:443", picked.withReplacedBridge(first, OTHER).chosenBridgeLine()?.place)
+        val three = picked.withReplacedBridge(second, "$WEBTUNNEL\n$OTHER")
+        assertEquals(3, three.ownBridgeLines().size)
+        assertEquals(first, three.chosenBridgeLine())
+        assertEquals(first, three.withoutBridges(listOf(second)).chosenBridgeLine())
+    }
+
+    @Test
+    fun `all bridges are used again when the picked one is deleted or new ones come`() {
+        val three = two.withAddedBridges(OTHER)
+        val picked = three.withChosenBridge(three.ownBridgeLines().first())
+        assertNull(picked.withoutBridges(three.ownBridgeLines().take(1)).chosenBridge)
+        val fourth = OBFS4.replace("192.0.2.1:", "192.0.2.4:")
+        assertNull(picked.withAddedBridges(fourth).chosenBridge)
+        assertEquals("nothing new", picked, picked.withAddedBridges(OTHER))
     }
 
     @Test

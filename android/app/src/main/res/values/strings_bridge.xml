@@ -69,6 +69,11 @@
         <item quantity="one">%d bridge</item>
         <item quantity="other">%d bridges</item>
     </plurals>
+    <string name="own_bridges_all">All of them</string>
+    <string name="own_bridges_all_hint">OnionHop takes the ones that answer.</string>
+    <string name="own_bridges_failed">This bridge did not get through. Choose another one.</string>
+    <string name="own_bridges_edit_one">Change %1$s</string>
+    <string name="own_bridges_add_more">Add more</string>
     <string name="own_bridges_none">No bridges yet.</string>
     <string name="own_bridges_edit">Change bridge</string>
     <string name="own_bridges_save">Save</string>

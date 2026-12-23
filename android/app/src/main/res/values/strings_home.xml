@@ -105,6 +105,7 @@
     <string name="home_next_automatic_hint">Tries every way that may work here</string>
     <string name="home_next_bridge">Choose another bridge</string>
     <string name="home_next_bridge_hint">For networks that block Tor</string>
+    <string name="home_next_own_bridge_hint">From your own list</string>
     <string name="home_next_ask_tor">Ask Tor for new bridges</string>
     <string name="home_next_ask_tor_hint">Also works while Tor is blocked, takes up to half a minute</string>
     <string name="home_next_add_bridges">Add bridges</string>

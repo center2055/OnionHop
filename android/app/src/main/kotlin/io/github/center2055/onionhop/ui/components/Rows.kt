@@ -171,7 +171,7 @@ fun CheckRow(
         .let { it.copy(disabledSupportingContentColor = it.supportingContentColor) },
 ) { RowTitle(title) }
 
-/** One of several choices, of which exactly one is [selected]. */
+/** One of several choices, of which exactly one is [selected]. [label] says what kind of thing it is. */
 @Composable
 fun ChoiceRow(
     title: String,
@@ -179,6 +179,7 @@ fun ChoiceRow(
     onSelect: () -> Unit,
     position: RowPosition,
     modifier: Modifier = Modifier,
+    label: String? = null,
     hint: String? = null,
     enabled: Boolean = true,
     trailing: @Composable (() -> Unit)? = null,
@@ -191,10 +192,11 @@ fun ChoiceRow(
             onSelect()
         },
         shapes = position.shapes(),
-        modifier = modifier.rowSize(),
+        modifier = modifier.rowSize(isTall = label != null),
         enabled = enabled,
         leadingContent = { RadioButton(selected, onClick = null, enabled = enabled) },
         trailingContent = trailing,
+        overlineContent = label?.let { { RowLabel(it) } },
         supportingContent = hint?.let { { RowHint(it) } },
         verticalAlignment = Alignment.CenterVertically,
         colors = rowColors(),

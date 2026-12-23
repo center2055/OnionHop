@@ -94,6 +94,7 @@
     <string name="home_next_automatic_hint">Испробует все способы, которые могут здесь сработать</string>
     <string name="home_next_bridge">Выбрать другой мост</string>
     <string name="home_next_bridge_hint">Для сетей, где Tor заблокирован</string>
+    <string name="home_next_own_bridge_hint">Из вашего списка</string>
     <string name="home_next_ask_tor">Запросить у Tor новые мосты</string>
     <string name="home_next_ask_tor_hint">Работает, даже если Tor заблокирован, занимает до полминуты</string>
     <string name="home_next_add_bridges">Добавить мосты</string>

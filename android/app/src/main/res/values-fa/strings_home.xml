@@ -88,6 +88,7 @@
     <string name="home_next_automatic_hint">هر راهی را که شاید اینجا کار کند امتحان می‌کند</string>
     <string name="home_next_bridge">انتخاب پل دیگر</string>
     <string name="home_next_bridge_hint">برای شبکه‌هایی که Tor را مسدود می‌کنند</string>
+    <string name="home_next_own_bridge_hint">از فهرست خودتان</string>
     <string name="home_next_ask_tor">درخواست پل جدید از Tor</string>
     <string name="home_next_ask_tor_hint">وقتی Tor مسدود است هم کار می‌کند، تا نیم دقیقه طول می‌کشد</string>
     <string name="home_next_add_bridges">افزودن پل</string>

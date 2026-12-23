@@ -85,6 +85,7 @@
     <string name="home_next_automatic_hint">尝试所有在这里可能有效的方式</string>
     <string name="home_next_bridge">选择其他网桥</string>
     <string name="home_next_bridge_hint">适用于封锁 Tor 的网络</string>
+    <string name="home_next_own_bridge_hint">从你自己的列表中选择</string>
     <string name="home_next_ask_tor">向 Tor 请求新网桥</string>
     <string name="home_next_ask_tor_hint">Tor 被封锁时也能用，最多需要半分钟</string>
     <string name="home_next_add_bridges">添加网桥</string>
