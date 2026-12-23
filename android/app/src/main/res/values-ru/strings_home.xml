@@ -32,7 +32,8 @@
         <item quantity="other">Ваши приложения работают через Tor, кроме %d приложения.</item>
     </plurals>
     <string name="home_private_dns">Частный DNS не работает</string>
-    <string name="home_private_dns_sentence">Tor подключён, но Android не может связаться с сервером частного DNS. Большинство приложений не загрузится.</string>
+    <string name="home_private_dns_all">Tor подключён, но Android не может связаться с сервером частного DNS. Большинство приложений не загрузится.</string>
+    <string name="home_private_dns_some">Tor подключён, но Android не может связаться с сервером частного DNS. Большинство приложений, которые используют Tor, не загрузится.</string>
     <string name="home_reconnecting">Переподключение</string>
     <string name="home_reconnecting_all">Интернет заблокирован, пока Tor не подключится снова.</string>
     <string name="home_reconnecting_some">Приложения, которые используют Tor, остаются без интернета, пока Tor не подключится снова.</string>

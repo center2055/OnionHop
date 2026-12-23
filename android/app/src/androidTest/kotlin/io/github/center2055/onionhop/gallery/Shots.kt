@@ -135,6 +135,7 @@ internal val shots: List<Shot> = listOf(
     home("home-connected", state = ::connected),
     home("home-connected-first-time", settings.copy(tileOffered = false), state = ::connected),
     home("home-private-dns-blocks") { connected().copy(namesBlocked = true) },
+    home("home-private-dns-blocks-some") { connected().copy(namesBlocked = true, scope = AppScope.Only(3)) },
     home("home-connected-new-version", notices = Notices(newVersion = newVersion), state = ::connected),
     home("home-reconnecting") { ConnectionState.Reconnecting(Transport.SNOWFLAKE, Bootstrap(30, "loading_status")) },
     home("home-no-internet") { ConnectionState.NoInternet(holdsTraffic = false) },

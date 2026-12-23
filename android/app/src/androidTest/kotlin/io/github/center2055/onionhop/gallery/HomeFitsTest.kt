@@ -55,7 +55,8 @@ class HomeFitsTest {
 
     @Test
     fun blockedNamesFitInEveryLanguage() {
-        val shot = shots.single { it.name == "home-private-dns-blocks" }
+        // With the longer one of the two texts.
+        val shot = shots.single { it.name == "home-private-dns-blocks-some" }
         var language by mutableStateOf(languages.first())
         rule.mainClock.autoAdvance = false
         rule.setContent {

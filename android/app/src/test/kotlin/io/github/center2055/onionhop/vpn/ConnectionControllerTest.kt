@@ -588,9 +588,6 @@ class ConnectionControllerTest {
         names.work = true
         wait(2_000)
         assertFalse(controller.stateAs<Connected>().namesBlocked)
-        steps.clear()
-        wait(120_000)
-        assertTrue(steps.isEmpty())
 
         names.work = false
         wait(9_000)
@@ -601,6 +598,50 @@ class ConnectionControllerTest {
         names.hasFixedServer.value = false
         runCurrent()
         assertFalse("the setting is Automatic again", controller.stateAs<Connected>().namesBlocked)
+    }
+
+    @Test
+    fun `Android is asked to check names now and then while they work`() = test { controller ->
+        names.hasFixedServer.value = true
+        names.work = true
+        connected(controller)
+        steps.clear()
+        wait(29_000)
+        assertTrue(steps.isEmpty())
+        wait(1_000)
+        assertEquals(listOf(RECHECK), steps)
+        wait(299_000)
+        assertEquals(listOf(RECHECK), steps)
+        wait(1_000)
+        assertEquals(listOf(RECHECK, RECHECK), steps)
+
+        steps.clear()
+        options.value = VpnOptions(exitCountry = "de")
+        wait(29_000)
+        assertTrue("Android still uses the old exit", steps.isEmpty())
+        wait(1_000)
+        assertEquals("the new country may have no exit for the server", listOf(RECHECK), steps)
+    }
+
+    @Test
+    fun `an error while asking Android about names does not end the connection`() = test { controller ->
+        names.hasFixedServer.value = true
+        names.breaksWith = SecurityException("not your package")
+        val session = FakeSession()
+        connector.attempts += succeeds(session)
+        connect(controller)
+        wait(60_000)
+        assertTrue(controller.stateAs<Connected>().namesBlocked)
+        options.value = VpnOptions(allowLan = true)
+        wait(5_000)
+        assertTrue(RECHECK in steps)
+        assertTrue(tunnelIsOpen)
+        assertFalse(session.stopped)
+
+        names.breaksWith = null
+        names.work = true
+        wait(2_000)
+        assertFalse(controller.stateAs<Connected>().namesBlocked)
     }
 
     @Test

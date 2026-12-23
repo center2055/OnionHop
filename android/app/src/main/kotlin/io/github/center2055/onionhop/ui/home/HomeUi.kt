@@ -107,7 +107,9 @@ internal fun homeUi(
                 HomeRow.Bridge(name(state.transport), needsReconnect),
                 state.exit?.let(HomeRow::Exit) ?: HomeRow.ExitChoice(settings.exitCountry, lookingUp = true),
             ),
-            sentence = Words(R.string.home_private_dns_sentence),
+            sentence = Words(
+                if (state.scope.isEverything) R.string.home_private_dns_all else R.string.home_private_dns_some,
+            ),
         )
         is ConnectionState.Connected -> HomeUi(
             bulb, R.string.home_connected, HomeButton.DISCONNECT,

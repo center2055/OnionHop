@@ -161,11 +161,16 @@ class FakeNetworks(initial: NetworkStatus = NetworkStatus.Online(1)) : NetworkMo
 class FakeNames(private val events: MutableList<String>) : AppNames {
     override val hasFixedServer = MutableStateFlow(false)
     var work = false
+    var breaksWith: Exception? = null
 
-    override fun work() = work
+    override fun work(): Boolean {
+        breaksWith?.let { throw it }
+        return work
+    }
 
     override fun recheck() {
         events += RECHECK
+        breaksWith?.let { throw it }
     }
 
     companion object {

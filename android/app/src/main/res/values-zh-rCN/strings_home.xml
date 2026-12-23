@@ -26,7 +26,8 @@
         <item quantity="other">除 %d 个应用外，你的其他应用都通过 Tor 联网。</item>
     </plurals>
     <string name="home_private_dns">专用（私人）DNS 无法使用</string>
-    <string name="home_private_dns_sentence">Tor 已连接，但 Android 无法连接你的专用（私人）DNS 服务器。大多数应用将无法加载。</string>
+    <string name="home_private_dns_all">Tor 已连接，但 Android 无法连接你的专用（私人）DNS 服务器。大多数应用将无法加载。</string>
+    <string name="home_private_dns_some">Tor 已连接，但 Android 无法连接你的专用（私人）DNS 服务器。大多数使用 Tor 的应用将无法加载。</string>
     <string name="home_reconnecting">正在重新连接</string>
     <string name="home_reconnecting_all">Tor 恢复之前，网络保持阻断。</string>
     <string name="home_reconnecting_some">Tor 恢复之前，使用 Tor 的应用无法联网。</string>

@@ -1,6 +1,7 @@
 package io.github.center2055.onionhop.vpn
 
 import io.github.center2055.onionhop.vpn.TunSession.Result
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.currentTime
@@ -66,6 +67,21 @@ class TunSessionTest {
         assertEquals(Result.REPLACED, tunnel.open(host, spec, 2))
         tunnel.close()
         assertEquals(Result.OPEN, tunnel.open(host, spec, 2))
+    }
+
+    @Test
+    fun `a replacement is still reported after its caller was cancelled`() = runTest {
+        var isShown = true
+        val tunnel = TunSession(engine) { isShown }
+        tunnel.open(host, spec, 1)
+        isShown = false
+        val change = launch { tunnel.open(host, spec, 2) }
+        delay(100)
+        change.cancelAndJoin()
+        isShown = true
+        assertEquals(Result.REPLACED, tunnel.open(host, spec, 2))
+        assertEquals(Result.OPEN, tunnel.open(host, spec, 2))
+        assertEquals(2, host.specs.size)
     }
 
     @Test

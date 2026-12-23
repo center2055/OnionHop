@@ -66,16 +66,23 @@ trap 'fail "this took too long"' TERM
 # The title of Home: Connected, Checking and so on.
 home_says() { save_screen && grep -q "content-desc=\"$1&#10;" "$out/ui.xml"; }
 connected() { home_says Connected; }
+# Returns as soon as the tunnel is open. With "Block internet while connecting" that is long before Tor is ready, and the
+# screen does not show it.
 start_connecting() {
   open_app >/dev/null
+  vpn_before="$(vpn_network)"
   tap Connect
-  # The button says Disconnect as soon as the tunnel is open, which can be long before Tor is ready.
-  wait_until 120 on_screen Disconnect || fail "no tunnel within 2 minutes"
+  wait_until 120 new_vpn || fail "no tunnel within 2 minutes"
   count_packets
 }
+new_vpn() {
+  local now; now="$(vpn_network)"
+  [ -n "$now" ] && [ "$now" != "$vpn_before" ]
+}
+wait_connected() { wait_until 120 connected || fail "Home does not say Connected within 2 minutes"; }
 connect() {
   start_connecting
-  wait_until 120 connected || fail "Home does not say Connected within 2 minutes"
+  wait_connected
 }
 disconnect() {
   tap Disconnect
@@ -88,20 +95,35 @@ reach_devices_near_you() {
 }
 
 # Every site is asked for only once in this script, or a remembered address would look like a working DNS. A slow
-# website is not the app's fault, but a name that is not found is.
+# website is not the app's fault, but names that are not found are.
 load() {
-  local site answer number=0 loaded=0 site_began
+  local site number=0 loaded=0
   for site in "$@"; do
-    number=$((number + 1)); site_began=$SECONDS
-    answer="$(timeout 25 adb shell content call --uri "$probe_uri" --method site --arg "https://$site/" \
-      | sed -nE 's/.*site=([A-Za-z: ]+).*/\1/p')" || true
-    echo "  Website $number: ${answer:-no answer} ($((SECONDS - site_began)) s)"
-    case "$answer" in
+    number=$((number + 1))
+    ask "Website $number" "$site"
+    case "$site_answer" in
       loaded) loaded=$((loaded + 1)) ;;
-      *UnknownHost*) fail "names do not work" ;;
+      *UnknownHost*) try_another_name ;;
     esac
   done
   [ "$loaded" -ge $(($# - 1)) ] || fail "only $loaded of $# websites loaded"
+}
+ask() { # <what to call it> <site>
+  local asked=$SECONDS
+  site_answer="$(timeout 25 adb shell content call --uri "$probe_uri" --method site --arg "https://$2/" \
+    | sed -nE 's/.*site=([A-Za-z: ]+).*/\1/p')" || true
+  echo "  $1: ${site_answer:-no answer} ($((SECONDS - asked)) s)"
+}
+# Android asks for all names over one connection, so a route through Tor that has just died looks like names that do not
+# work. Without a new check of the server those stay away for a minute.
+other_sites=(www.sqlite.org www.openssl.org www.gnupg.org www.videolan.org www.perl.org)
+try_another_name() {
+  echo "  Note: a name was not found, so a second try was needed"
+  [ "${#other_sites[@]}" -gt 0 ] || fail "names are not found again and again"
+  sleep 5
+  ask "Another website" "${other_sites[0]}"
+  other_sites=("${other_sites[@]:1}")
+  case "$site_answer" in *UnknownHost*) fail "names do not work" ;; esac
 }
 
 # Counts packets that leave by a real network: those of the probe app, and those that Android means for the network of
@@ -195,7 +217,7 @@ if [ "$(adb shell su 0 id -u 2>/dev/null | tr -d '\r')" = 0 ]; then
   adb shell "su 0 kill -9 \$(pidof $pkg)" || fail "the process could not be killed"
   sleep 3
   open_app >/dev/null
-  wait_until 120 connected || fail "Home does not say Connected within 2 minutes"
+  wait_connected
   count_packets
   load www.kernel.org www.python.org
   no_packets
@@ -207,7 +229,14 @@ disconnect
 
 begin "4. Fixed server, blocking while connecting"
 block_while_connecting; blocks=yes
-connect
+start_connecting
+ask "Before Tor is ready" www.torproject.org
+if [ "$site_answer" = loaded ]; then
+  home_says Connecting && fail "a website loaded before Tor was ready"
+  echo "  Note: Tor was ready before the website was, so this says nothing about names"
+fi
+no_packets
+wait_connected
 load www.mozilla.org www.w3.org www.rust-lang.org
 no_packets
 ok
@@ -216,11 +245,12 @@ begin "5. A server that does not exist"
 disconnect
 fixed_server private-dns.invalid
 start_connecting
-checking=""
+checking="" # Starts again with every try. First the app checks Tor itself, up to 50 s, and then waits 10 s for names.
 until home_says "Private DNS blocks apps"; do
   if grep -q 'content-desc="Connected&#10;' "$out/ui.xml"; then fail "Home says Connected, but names cannot work"; fi
+  if grep -q 'content-desc="Connecting&#10;' "$out/ui.xml"; then checking=""; fi
   if [ -z "$checking" ] && grep -q 'content-desc="Checking&#10;' "$out/ui.xml"; then checking=$SECONDS; fi
-  [ $((SECONDS - ${checking:-$SECONDS})) -le 30 ] || fail "Home says nothing about Private DNS within 30 s"
+  [ $((SECONDS - ${checking:-$SECONDS})) -le 75 ] || fail "Home says nothing about Private DNS within 75 s"
   [ $((SECONDS - began)) -le 150 ] || fail "no Tor within 2 minutes"
 done
 no_packets

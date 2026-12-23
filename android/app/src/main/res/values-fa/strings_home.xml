@@ -28,7 +28,8 @@
         <item quantity="other">برنامه‌های شما از Tor عبور می‌کنند، به‌جز %d برنامه.</item>
     </plurals>
     <string name="home_private_dns">&#x200F;DNS خصوصی کار نمی‌کند</string>
-    <string name="home_private_dns_sentence">&#x200F;Tor وصل است، اما Android به سرور DNS خصوصی شما دسترسی ندارد. بیشتر برنامه‌ها باز نمی‌شوند.</string>
+    <string name="home_private_dns_all">&#x200F;Tor وصل است، اما Android به سرور DNS خصوصی شما دسترسی ندارد. بیشتر برنامه‌ها باز نمی‌شوند.</string>
+    <string name="home_private_dns_some">&#x200F;Tor وصل است، اما Android به سرور DNS خصوصی شما دسترسی ندارد. بیشتر برنامه‌هایی که از Tor استفاده می‌کنند باز نمی‌شوند.</string>
     <string name="home_reconnecting">در حال اتصال دوباره</string>
     <string name="home_reconnecting_all">تا بازگشت Tor، اینترنت مسدود است.</string>
     <string name="home_reconnecting_some">تا بازگشت Tor، برنامه‌هایی که از Tor استفاده می‌کنند اینترنت ندارند.</string>

@@ -29,7 +29,8 @@
         <item quantity="other">Deine Apps laufen über Tor, bis auf %d.</item>
     </plurals>
     <string name="home_private_dns">Privates DNS blockiert Apps</string>
-    <string name="home_private_dns_sentence">Tor ist verbunden, aber Android erreicht deinen Server für Privates DNS nicht. Die meisten Apps laden nicht.</string>
+    <string name="home_private_dns_all">Tor ist verbunden, aber Android erreicht deinen Server für Privates DNS nicht. Die meisten Apps laden nicht.</string>
+    <string name="home_private_dns_some">Tor ist verbunden, aber Android erreicht deinen Server für Privates DNS nicht. Die meisten Apps, die Tor nutzen, laden nicht.</string>
     <string name="home_reconnecting">Wird neu verbunden</string>
     <string name="home_reconnecting_all">Das Internet ist blockiert, bis Tor wieder da ist.</string>
     <string name="home_reconnecting_some">Apps, die Tor nutzen, haben kein Internet, bis Tor wieder da ist.</string>

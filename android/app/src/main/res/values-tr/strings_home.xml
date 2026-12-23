@@ -28,7 +28,8 @@
         <item quantity="other">%d uygulama dışında, uygulamalarınız internete Tor üzerinden bağlanıyor.</item>
     </plurals>
     <string name="home_private_dns">Gizli DNS çalışmıyor</string>
-    <string name="home_private_dns_sentence">Tor bağlı, ancak Android Gizli DNS sunucunuza ulaşamıyor. Çoğu uygulama açılmayacak.</string>
+    <string name="home_private_dns_all">Tor bağlı, ancak Android Gizli DNS sunucunuza ulaşamıyor. Çoğu uygulama açılmayacak.</string>
+    <string name="home_private_dns_some">Tor bağlı, ancak Android Gizli DNS sunucunuza ulaşamıyor. Tor kullanan uygulamaların çoğu açılmayacak.</string>
     <string name="home_reconnecting">Yeniden bağlanıyor</string>
     <string name="home_reconnecting_all">Tor yeniden bağlanana kadar internet engelli.</string>
     <string name="home_reconnecting_some">Tor yeniden bağlanana kadar Tor kullanan uygulamaların interneti yok.</string>

@@ -26,8 +26,11 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
@@ -240,27 +243,43 @@ internal class ConnectionRun(
     private suspend fun awaitNames(transport: Transport): Boolean {
         show(ConnectProgress.Checking(transport))
         val work = withTimeoutOrNull(NAMES_LIMIT_MILLIS) {
-            while (parts.names.hasFixedServer.value && !parts.names.work()) delay(NAMES_POLL_MILLIS)
+            while (parts.names.hasFixedServer.value && !namesWork()) delay(NAMES_POLL_MILLIS)
         } != null
         logNames(work)
         return work
     }
 
+    /** Starts over with another exit country, because there may be no exit in it that reaches the server. */
+    private suspend fun followNames() {
+        val exitCountries = parts.options.map { it.exitCountry }.distinctUntilChanged()
+        combine(parts.names.hasFixedServer, exitCountries) { isFixed, _ -> isFixed }.collectLatest { isFixed ->
+            if (isFixed) watchNames() else showNames(work = true)
+        }
+    }
+
     /**
-     * A new tunnel and a new server always fail the first looks, because Android has to check them first. Its own checks
-     * can be ten minutes apart, so it is asked for one more often while names do not work.
+     * A new tunnel and a new server always fail the first looks, because Android has to check them first. While names do
+     * not work, its own checks can be ten minutes apart. Once they work, it never checks a VPN again. So it is asked:
+     * often while they do not work, and otherwise soon after the start and then now and then.
      */
-    private suspend fun followNames(): Nothing = parts.names.hasFixedServer.collectLatest { isFixed ->
-        if (!isFixed) return@collectLatest showNames(work = true)
+    private suspend fun watchNames(): Nothing {
+        var looks = 0
         var failedLooks = 0
         while (true) {
-            val work = parts.names.work()
+            val work = namesWork()
             failedLooks = if (work) 0 else failedLooks + 1
             if (work || failedLooks > LOOKS_UNTIL_BLOCKED) showNames(work)
-            if (!work && failedLooks % LOOKS_PER_RECHECK == 0) parts.names.recheck()
+            val isDue = when {
+                work -> looks % LOOKS_PER_ROUTINE_CHECK == LOOKS_PER_RECHECK
+                else -> failedLooks % LOOKS_PER_RECHECK == 0
+            }
+            if (isDue) surviving(Unit) { parts.names.recheck() }
+            looks++
             delay(NAMES_LOOK_MILLIS)
         }
     }
+
+    private suspend fun namesWork(): Boolean = surviving(false) { parts.names.work() }
 
     private fun showNames(work: Boolean) {
         val connected = state.value as? Connected ?: return
@@ -282,10 +301,12 @@ internal class ConnectionRun(
         parts.log(if (on) "Names on" else "Names off")
     }
 
-    private fun recheckNames() {
+    private suspend fun recheckNames() {
         if (!parts.names.hasFixedServer.value) return
-        parts.names.recheck()
-        parts.log("Asked Android to check names again")
+        surviving(Unit) {
+            parts.names.recheck()
+            parts.log("Asked Android to check names again")
+        }
     }
 
     private fun showExit(exit: ExitInfo?) = state.update { if (it is Connected) it.copy(exit = exit) else it }
@@ -387,6 +408,11 @@ internal class ConnectionRun(
         const val NAMES_POLL_MILLIS = 250L
         const val NAMES_LOOK_MILLIS = 2_000L
         const val LOOKS_UNTIL_BLOCKED = 5
+
+        /** 30 s. Android keeps an unused connection to the server for 20 s, and with it the old exit. */
         const val LOOKS_PER_RECHECK = 15
+
+        /** 5 minutes. */
+        const val LOOKS_PER_ROUTINE_CHECK = 150
     }
 }

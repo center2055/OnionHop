@@ -34,7 +34,8 @@
     <!-- Connected, but apps cannot look up names. For people who have set "Private DNS" in Android's settings to a server.
          Use the name that Android itself has for it, or nobody finds it. The title may take two lines on a small phone. -->
     <string name="home_private_dns">Private DNS blocks apps</string>
-    <string name="home_private_dns_sentence">Tor is connected, but Android cannot reach your Private DNS server. Most apps will not load.</string>
+    <string name="home_private_dns_all">Tor is connected, but Android cannot reach your Private DNS server. Most apps will not load.</string>
+    <string name="home_private_dns_some">Tor is connected, but Android cannot reach your Private DNS server. Most apps that use Tor will not load.</string>
     <string name="home_reconnecting">Reconnecting</string>
     <string name="home_reconnecting_all">Internet is blocked until Tor is back.</string>
     <string name="home_reconnecting_some">Apps that use Tor have no internet until Tor is back.</string>

@@ -34,6 +34,9 @@ class TunSession(private val engine: TunnelEngine, private val androidShowsVpn: 
     private var tun: Tun? = null
     private var settings: Settings? = null
 
+    /** Kept until [open] can say so, because a caller that is cancelled meanwhile never hears of it. */
+    private var wasReplaced = false
+
     /** While this is true, no app in the tunnel reaches the internet without Tor. */
     val isOpen: Boolean get() = tun != null
 
@@ -51,7 +54,7 @@ class TunSession(private val engine: TunnelEngine, private val androidShowsVpn: 
         // Without this a cancelled caller could open the tunnel again right after close().
         currentCoroutineContext().ensureActive()
         val wanted = Settings(spec, socksPort)
-        if (settings == wanted && engine.isRunning) return Result.OPEN
+        if (settings == wanted && engine.isRunning) return opened()
 
         val next = when (val established = host.establish(spec)) {
             is Established.Open -> established.tun
@@ -62,16 +65,19 @@ class TunSession(private val engine: TunnelEngine, private val androidShowsVpn: 
         tun = next
         settings = wanted
         if (previous != null) {
+            wasReplaced = true
             withContext(NonCancellable) {
                 engine.stop()
                 previous.close()
             }
         }
-        when {
-            !engine.start(next.fd, socksPort) || !awaitVpn() -> Result.NOT_WORKING
-            previous != null -> Result.REPLACED
-            else -> Result.OPEN
-        }
+        if (engine.start(next.fd, socksPort) && awaitVpn()) opened() else Result.NOT_WORKING
+    }
+
+    private fun opened(): Result {
+        val result = if (wasReplaced) Result.REPLACED else Result.OPEN
+        wasReplaced = false
+        return result
     }
 
     suspend fun close() = withContext(NonCancellable) {
@@ -82,6 +88,7 @@ class TunSession(private val engine: TunnelEngine, private val androidShowsVpn: 
             }
             tun = null
             settings = null
+            wasReplaced = false
         }
     }
 

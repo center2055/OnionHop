@@ -151,11 +151,16 @@ class HomeUiTest {
         val exit = ExitInfo("203.0.113.7", "se")
         val ui = ui(connected(exit).copy(namesBlocked = true))
         assertEquals(R.string.home_private_dns, ui.title)
-        assertEquals(Words(R.string.home_private_dns_sentence), ui.sentence)
+        assertEquals(Words(R.string.home_private_dns_all), ui.sentence)
         assertEquals(HomeButton.DISCONNECT, ui.button)
         assertEquals(HomeRow.Step(NextStep.PRIVATE_DNS), ui.rows.first())
         assertTrue(HomeRow.Exit(exit) in ui.rows)
         assertNull("that would sound as if all was well", ui.connectedSince)
+
+        for (scope in listOf(AppScope.Only(1), AppScope.Except(2))) {
+            val some = ui(connected(exit, scope).copy(namesBlocked = true))
+            assertEquals("$scope", Words(R.string.home_private_dns_some), some.sentence)
+        }
     }
 
     @Test

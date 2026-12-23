@@ -9,6 +9,7 @@ import android.net.NetworkRequest
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,8 +71,13 @@ class AndroidNetworkMonitor(context: Context, private val vpnAddress: String) : 
     /** Two for a moment while one replaces the other. A work profile can have the VPN of another app. */
     @Suppress("DEPRECATION")
     private fun ownVpns(): List<Network> = connectivity.allNetworks.filter { network ->
-        connectivity.getLinkProperties(network)?.linkAddresses.orEmpty().any { it.address.hostAddress == vpnAddress }
+        val addresses = connectivity.getLinkProperties(network)?.linkAddresses.orEmpty()
+        addresses.any { it.address.hostAddress == vpnAddress } && isOwn(network)
     }
+
+    /** The address alone would also fit a second OnionHop in a work profile. Before Android 11 nobody tells. */
+    private fun isOwn(network: Network): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
+        connectivity.getNetworkCapabilities(network)?.ownerUid == Process.myUid()
 
     /** With a fixed server Android calls a VPN validated only after it has found a name through that server. */
     private fun isValidated(network: Network): Boolean =
