@@ -1,10 +1,20 @@
 package io.github.center2055.onionhop.look
 
+import android.os.Build
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+
+/**
+ * From Android 15 on, the system's question for a fingerprint or a face can show the icon and the name from the manifest.
+ * No app can change that, whatever look the user has chosen.
+ */
+internal fun lockQuestionNamesApp(sdk: Int = Build.VERSION.SDK_INT): Boolean = sdk >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+
+/** Otherwise people have to tap first, so that a curious tap on the neutral icon does not bring up our name. */
+internal fun AppLook.asksForLockAtOnce(sdk: Int = Build.VERSION.SDK_INT): Boolean = !isHidden || !lockQuestionNamesApp(sdk)
 
 /**
  * Keeps the screens closed until somebody has confirmed the screen lock of the phone. It lives as long as the activity,

@@ -15,7 +15,9 @@
     <string name="hide_limits">Görünmeye devam edenler</string>
     <string name="hide_limit_android">Android\'in kendisi OnionHop adını göstermeye devam eder: uygulama listesinde, VPN ayarlarında ve bildirimde.</string>
     <string name="hide_limit_key">Bağlıyken durum çubuğundaki anahtar simgesi bir VPN\'nin açık olduğunu gösterir.</string>
+    <string name="hide_limit_panel">Bağlıyken Hızlı Ayarlar da telefonunuzun internete OnionHop üzerinden bağlı olduğunu gösterebilir.</string>
     <string name="hide_limit_open">Kilit olmadan, uygulamayı açan herkes ne olduğunu görür.</string>
+    <string name="hide_limit_lock">Android parmak izinizi veya yüzünüzü sorarken OnionHop adını gösterebilir. Bu yüzden uygulama gizliyken ancak “Kilidi aç” düğmesine dokunduğunuzda sorar.</string>
     <string name="hide_limit_tile">OnionHop gizliyken Hızlı Ayarlar düğmesi kapalıdır. Düğmeyi hâlâ görüyorsanız Hızlı Ayarlar\'ı düzenleyerek kaldırın.</string>
 
     <string name="lock_text">Uygulamayı açmak için ekran kilidinizi onaylayın.</string>

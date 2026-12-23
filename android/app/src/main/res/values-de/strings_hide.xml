@@ -15,7 +15,9 @@
     <string name="hide_limits">Was sichtbar bleibt</string>
     <string name="hide_limit_android">Android selbst zeigt weiter den Namen OnionHop: in der Liste der Apps, in den VPN-Einstellungen und auf der Benachrichtigung.</string>
     <string name="hide_limit_key">Solange du verbunden bist, zeigt ein Schlüssel in der Statusleiste, dass ein VPN läuft.</string>
+    <string name="hide_limit_panel">Solange du verbunden bist, kann auch in den Schnelleinstellungen stehen, dass dein Handy über OnionHop mit dem Internet verbunden ist.</string>
     <string name="hide_limit_open">Ohne die Sperre sieht jeder, der die App öffnet, was sie ist.</string>
+    <string name="hide_limit_lock">Wenn Android nach deinem Fingerabdruck oder Gesicht fragt, kann dort der Name OnionHop stehen. Solange die App versteckt ist, kommt die Frage deshalb erst, wenn du auf „Entsperren“ tippst.</string>
     <string name="hide_limit_tile">Die Kachel in den Schnelleinstellungen ist ausgeschaltet, solange OnionHop versteckt ist. Wenn du sie noch siehst, entferne sie beim Bearbeiten der Schnelleinstellungen.</string>
 
     <string name="lock_text">Bestätige deine Displaysperre, um die App zu öffnen.</string>

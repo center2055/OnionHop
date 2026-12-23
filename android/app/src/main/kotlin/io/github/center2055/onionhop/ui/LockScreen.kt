@@ -36,7 +36,10 @@ import io.github.center2055.onionhop.ui.components.MainButton
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 import io.github.center2055.onionhop.ui.theme.Spacing
 
-/** Behind Android's question for the screen lock, and in place of the app if nobody answers it. Says only the [look]. */
+/**
+ * In place of the app until the screen lock is confirmed, and behind Android's question for it. Says only the [look].
+ * The question itself can say more, see `lockQuestionNamesApp()`.
+ */
 @Composable
 fun LockScreen(look: AppLook, onUnlock: () -> Unit) =
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {

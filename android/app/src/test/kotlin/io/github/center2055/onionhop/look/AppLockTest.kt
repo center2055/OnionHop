@@ -1,5 +1,6 @@
 package io.github.center2055.onionhop.look
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -89,6 +90,27 @@ class AppLockTest {
         open()
         comeBackAfter(0)
         assertFalse(lock.shown(isNeeded = false))
+        assertTrue(lock.isOpen)
+    }
+
+    @Test
+    fun `a hidden app waits for a tap where the question of Android shows our name`() {
+        for (look in AppLook.entries) {
+            assertTrue("$look on Android 14", look.asksForLockAtOnce(sdk = 34))
+            for (sdk in 35..36) assertEquals("$look with API $sdk", look == AppLook.ONIONHOP, look.asksForLockAtOnce(sdk))
+        }
+    }
+
+    @Test
+    fun `without a question the app stays closed until somebody confirms`() {
+        assertTrue(lock.shown(isNeeded = true))
+        assertFalse(lock.isOpen)
+        comeBackAfter(0)
+        assertTrue(lock.shown(isNeeded = true))
+        assertFalse(lock.isOpen)
+
+        lock.asking() // the tap
+        lock.answered(confirmed = true)
         assertTrue(lock.isOpen)
     }
 }

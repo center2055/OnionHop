@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -24,6 +25,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.center2055.onionhop.OnionHopApp
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.look.AppLook
+import io.github.center2055.onionhop.look.lockQuestionNamesApp
+import io.github.center2055.onionhop.look.nameInLauncher
 import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.ui.LookIcon
@@ -47,6 +50,7 @@ fun HideScreen(settings: Settings, onChange: ChangeSettings, onBack: () -> Unit)
         hasScreenLock = context.hasScreenLock()
         onPauseOrDispose {}
     }
+    val names = remember(context, LocalConfiguration.current) { AppLook.entries.associateWith(context::nameInLauncher) }
     HideChoices(
         look = look,
         onLook = app::changeLook,
@@ -54,6 +58,8 @@ fun HideScreen(settings: Settings, onChange: ChangeSettings, onBack: () -> Unit)
         onAskForScreenLock = { on -> onChange { it.copy(askForScreenLock = on) } },
         hasScreenLock = hasScreenLock,
         onBack = onBack,
+        lockNamesApp = lockQuestionNamesApp(),
+        nameOf = { names.getValue(it) },
     )
 }
 
@@ -68,6 +74,8 @@ internal fun HideChoices(
     onAskForScreenLock: (Boolean) -> Unit,
     hasScreenLock: Boolean,
     onBack: () -> Unit,
+    lockNamesApp: Boolean = true,
+    nameOf: @Composable (AppLook) -> String = { stringResource(it.title) },
 ) = ScreenFrame(stringResource(R.string.hide_title), onBack = onBack) { padding ->
     var hasChanged by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(padding)) {
@@ -76,7 +84,7 @@ internal fun HideChoices(
         Column(Modifier.selectableGroup(), Arrangement.spacedBy(RowGap)) {
             for (each in AppLook.entries) {
                 ChoiceRow(
-                    title = stringResource(each.title),
+                    title = nameOf(each),
                     selected = each == look,
                     onSelect = {
                         if (each != look) {
@@ -89,7 +97,7 @@ internal fun HideChoices(
                 )
             }
         }
-        if (hasChanged || look.isHidden) Intro(stringResource(R.string.hide_find, stringResource(look.title)))
+        if (hasChanged || look.isHidden) Intro(stringResource(R.string.hide_find, nameOf(look)))
         SectionHeader(stringResource(R.string.hide_lock))
         SwitchRow(
             title = stringResource(R.string.hide_lock_ask),
@@ -102,7 +110,9 @@ internal fun HideChoices(
         SectionHeader(stringResource(R.string.hide_limits))
         Intro(stringResource(R.string.hide_limit_android))
         Intro(stringResource(R.string.hide_limit_key))
+        Intro(stringResource(R.string.hide_limit_panel))
         Intro(stringResource(R.string.hide_limit_open))
+        if (lockNamesApp) Intro(stringResource(R.string.hide_limit_lock))
         Intro(stringResource(R.string.hide_limit_tile))
     }
 }

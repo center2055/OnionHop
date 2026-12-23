@@ -1,5 +1,7 @@
 package io.github.center2055.onionhop.look
 
+import android.annotation.SuppressLint
+import android.app.LocaleManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -7,6 +9,10 @@ import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
 import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
 import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 import android.content.pm.PackageManager.DONT_KILL_APP
+import android.content.res.Configuration
+import android.content.res.Resources
+import android.os.Build
+import android.os.LocaleList
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import io.github.center2055.onionhop.R
@@ -41,6 +47,20 @@ fun Context.openAppIntent(): Intent = Intent(Intent.ACTION_MAIN)
     .addCategory(Intent.CATEGORY_LAUNCHER)
     .setComponent(ComponentName(this, appLook().alias))
     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+/** The name under the icon. Launchers write it in the language of the phone, also if the app is set to another one. */
+@SuppressLint("AppBundleLocaleChanges") // we publish APKs, which have all languages
+internal fun Context.nameInLauncher(look: AppLook): String {
+    val likeThePhone = Configuration(resources.configuration).apply { setLocales(phoneLocales()) }
+    return createConfigurationContext(likeThePhone).getString(look.title)
+}
+
+private fun Context.phoneLocales(): LocaleList =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        getSystemService(LocaleManager::class.java).systemLocales
+    } else {
+        Resources.getSystem().configuration.locales
+    }
 
 /** Takes the old icon away only when the new one is there. If the app ends in between, there are two, but never none. */
 internal fun Context.changeAppLook(look: AppLook) {

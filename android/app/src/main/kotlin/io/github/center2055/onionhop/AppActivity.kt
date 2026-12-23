@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.center2055.onionhop.look.AppLock
+import io.github.center2055.onionhop.look.asksForLockAtOnce
 import io.github.center2055.onionhop.look.showInRecentApps
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.connectChoices
@@ -83,7 +84,8 @@ class AppActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 val settings = app.settings.loaded.first()
-                if (lock.shown(isNeeded = settings.askForScreenLock && hasScreenLock())) askForScreenLock()
+                val shouldAsk = lock.shown(isNeeded = settings.askForScreenLock && hasScreenLock())
+                if (shouldAsk && app.look.value.asksForLockAtOnce()) askForScreenLock()
             }
         }
     }

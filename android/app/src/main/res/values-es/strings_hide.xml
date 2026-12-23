@@ -15,7 +15,9 @@
     <string name="hide_limits">Lo que sigue a la vista</string>
     <string name="hide_limit_android">El propio Android sigue mostrando el nombre OnionHop: en su lista de apps, en los ajustes de VPN y en la notificación.</string>
     <string name="hide_limit_key">Mientras estás conectado, una llave en la barra de estado indica que hay una VPN activa.</string>
+    <string name="hide_limit_panel">Mientras estás conectado, los Ajustes rápidos también pueden indicar que tu teléfono está conectado a Internet a través de OnionHop.</string>
     <string name="hide_limit_open">Sin el bloqueo, cualquiera que abra la app ve lo que es.</string>
+    <string name="hide_limit_lock">Cuando Android pide tu huella o tu cara, puede mostrar el nombre OnionHop. Por eso, mientras la app está oculta, solo las pide después de que toques “Desbloquear”.</string>
     <string name="hide_limit_tile">El botón de Ajustes rápidos se desactiva mientras OnionHop está oculto. Si aún lo ves, quítalo editando los Ajustes rápidos.</string>
 
     <string name="lock_text">Confirma tu bloqueo de pantalla para abrir la app.</string>

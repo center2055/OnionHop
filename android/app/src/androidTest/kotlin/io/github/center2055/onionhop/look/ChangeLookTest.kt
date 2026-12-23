@@ -4,6 +4,7 @@ import android.app.Notification
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import androidx.core.graphics.drawable.IconCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,9 +15,11 @@ import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.tile.ConnectionTile
 import io.github.center2055.onionhop.vpn.StatusNotification
+import java.util.Locale
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -37,6 +40,18 @@ class ChangeLookTest {
             assertEquals(listOf(look.alias to context.getString(look.title)), iconsInLauncher())
             assertEquals(look.alias, packages.resolveActivity(context.openAppIntent(), 0)?.activityInfo?.name)
             assertEquals(!look.isHidden, hasTile())
+        }
+    }
+
+    /** Somebody who is told another name does not find the app any more. */
+    @Test
+    fun theNameToLookForIsTheOneInTheLauncherWhateverLanguageTheAppHas() {
+        val persian = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag("fa")) }
+        val persianApp = context.createConfigurationContext(persian)
+        assertNotEquals(context.getString(R.string.look_notes), persianApp.getString(R.string.look_notes))
+        for (look in AppLook.entries) {
+            context.changeAppLook(look)
+            assertEquals(listOf(look.alias to persianApp.nameInLauncher(look)), iconsInLauncher())
         }
     }
 

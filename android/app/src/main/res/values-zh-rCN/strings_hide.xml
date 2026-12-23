@@ -15,7 +15,9 @@
     <string name="hide_limits">仍然可见的内容</string>
     <string name="hide_limit_android">Android 系统本身仍会显示 OnionHop 这个名称：在应用列表、VPN 设置和通知中。</string>
     <string name="hide_limit_key">连接期间，状态栏中的钥匙图标会表明 VPN 已开启。</string>
+    <string name="hide_limit_panel">连接期间，快捷设置中也可能会显示你的手机正通过 OnionHop 连接到互联网。</string>
     <string name="hide_limit_open">如果不加锁，任何人打开应用都能看出它是什么。</string>
+    <string name="hide_limit_lock">Android 要求验证指纹或面孔时，可能会显示 OnionHop 这个名称。因此在应用隐藏期间，只有在你点按“解锁”后才会要求验证。</string>
     <string name="hide_limit_tile">OnionHop 隐藏期间，快捷设置按钮会停用。如果你仍能看到它，请编辑快捷设置将其移除。</string>
 
     <string name="lock_text">请验证屏幕锁定以打开应用。</string>

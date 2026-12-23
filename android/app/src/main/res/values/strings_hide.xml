@@ -19,7 +19,10 @@
     <string name="hide_limits">What stays visible</string>
     <string name="hide_limit_android">Android itself still says OnionHop: in its list of apps, in its VPN settings and on the notification.</string>
     <string name="hide_limit_key">While you are connected, a key in the status bar shows that a VPN is on.</string>
+    <string name="hide_limit_panel">While you are connected, the Quick Settings can also say that your phone is connected to the internet through OnionHop.</string>
     <string name="hide_limit_open">Without the lock, anybody who opens the app sees what it is.</string>
+    <!-- Shown from Android 15 on. Unlock is lock_open -->
+    <string name="hide_limit_lock">When Android asks for your fingerprint or face, it can show the name OnionHop. While the app is hidden, it therefore asks only after you tap “Unlock”.</string>
     <!-- The same words as in settings_tile -->
     <string name="hide_limit_tile">The Quick Settings button is turned off while OnionHop is hidden. If you still see it, remove it by editing your Quick Settings.</string>
 

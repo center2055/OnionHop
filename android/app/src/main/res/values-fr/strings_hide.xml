@@ -15,7 +15,9 @@
     <string name="hide_limits">Ce qui reste visible</string>
     <string name="hide_limit_android">Android lui-même affiche toujours le nom OnionHop&#160;: dans sa liste d\'applis, dans ses paramètres VPN et sur la notification.</string>
     <string name="hide_limit_key">Tant que vous êtes connecté, une clé dans la barre d\'état indique qu\'un VPN est actif.</string>
+    <string name="hide_limit_panel">Tant que vous êtes connecté, les Réglages rapides peuvent aussi indiquer que votre téléphone est connecté à Internet via OnionHop.</string>
     <string name="hide_limit_open">Sans le verrouillage, toute personne qui ouvre l\'appli voit ce que c\'est.</string>
+    <string name="hide_limit_lock">Quand Android demande votre empreinte ou votre visage, il peut afficher le nom OnionHop. Tant que l\'appli est masquée, il ne les demande donc qu\'après un appui sur «&#160;Déverrouiller&#160;».</string>
     <string name="hide_limit_tile">Le bouton des Réglages rapides est désactivé tant qu\'OnionHop est masqué. Si vous le voyez encore, retirez-le en modifiant les Réglages rapides.</string>
 
     <string name="lock_text">Confirmez le verrouillage de l\'écran pour ouvrir l\'appli.</string>

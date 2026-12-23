@@ -15,7 +15,9 @@
     <string name="hide_limits">ما يبقى ظاهرًا</string>
     <string name="hide_limit_android">يظل نظام Android نفسه يعرض اسم OnionHop: في قائمة التطبيقات وفي إعدادات VPN وعلى الإشعار.</string>
     <string name="hide_limit_key">أثناء اتصالك، يُظهر رمز المفتاح في شريط الحالة أن شبكة VPN قيد التشغيل.</string>
+    <string name="hide_limit_panel">أثناء اتصالك، قد تذكر الإعدادات السريعة أيضًا أن هاتفك متصل بالإنترنت عبر OnionHop.</string>
     <string name="hide_limit_open">بدون القفل، يرى كل من يفتح التطبيق ما هو.</string>
+    <string name="hide_limit_lock">عندما يطلب Android بصمة إصبعك أو وجهك، قد يعرض اسم OnionHop. لذلك لا يظهر هذا الطلب أثناء إخفاء التطبيق إلا بعد النقر على «فتح القفل».</string>
     <string name="hide_limit_tile">يتوقف زر الإعدادات السريعة ما دام OnionHop مخفيًا. إذا كنت لا تزال تراه، فأزله من خلال تعديل الإعدادات السريعة.</string>
 
     <string name="lock_text">أكّد قفل الشاشة لفتح التطبيق.</string>
