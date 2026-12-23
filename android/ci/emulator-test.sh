@@ -37,11 +37,16 @@ rough=0
 if [ "$shrunk" = 0 ] && { [ "$api" = 26 ] || [ "$api" = 35 ]; }; then
   ./ci/rough-test.sh 2>&1 | tee "$out/rough.txt" || rough=1
 fi
+censored=0
+if [ "$shrunk" = 0 ] && { [ "$api" = 33 ] || [ "$api" = 36 ]; }; then
+  ./ci/censored-test.sh 2>&1 | tee "$out/censored.txt" || censored=1
+fi
 # Only this app's lines and crashes, and no addresses: the file is public.
 adb logcat -d -s OnionHop:* ConnectTest:* TestRunner:* AndroidRuntime:* DEBUG:* ActivityManager:E \
   | hide_addresses > "$out/logcat.txt" || true
 [ "$shrunk" = 0 ]
 [ "$rough" = 0 ]
+[ "$censored" = 0 ]
 # am instrument exits 0 even when tests fail.
 grep -q '^OK (' "$out/instrument.txt"
 if [ "$api" = 35 ]; then

@@ -35,6 +35,7 @@ Every push to the branch `android` builds the app and tests it on emulators with
 - `ci/emulator-test.sh` runs the instrumented tests of the debug build, then the scripts below.
 - `ci/preview-test.sh` connects and disconnects with the shrunk build.
 - `ci/rough-test.sh` takes the network away, updates and kills the app, and watches for traffic that gets around Tor.
+- `ci/censored-test.sh` blocks all public Tor relays and checks that the app gets through with a bridge.
 - `ci/check-native.sh` compares Tor and lyrebird inside the finished APKs with the checked files.
 
 These scripts change settings of the device and end apps. Use them with an emulator, not with your own phone.

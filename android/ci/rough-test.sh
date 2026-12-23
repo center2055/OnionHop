@@ -97,17 +97,6 @@ explain() {
     echo "Without the app this emulator has no internet either, so the app may not be at fault."
   fi
 }
-screen_texts() {
-  save_screen || return 0
-  echo "$1:"
-  python3 - "$out/ui.xml" <<'PY' | hide_addresses
-import sys, xml.etree.ElementTree as tree
-for node in tree.parse(sys.argv[1]).iter("node"):
-    text = node.get("text") or node.get("content-desc")
-    if text:
-        print("  " + text.replace("\n", " "))
-PY
-}
 trap finish EXIT
 
 adb shell 'svc power stayon true; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard' || true

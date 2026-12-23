@@ -45,6 +45,19 @@ save_screen() {
   adb exec-out cat /sdcard/ui.xml > "$out/ui.xml"
 }
 
+# Prints all texts of the screen under a title.
+screen_texts() {
+  save_screen || return 0
+  echo "$1:"
+  python3 - "$out/ui.xml" <<'PY' | hide_addresses
+import sys, xml.etree.ElementTree as tree
+for node in tree.parse(sys.argv[1]).iter("node"):
+    text = node.get("text") or node.get("content-desc")
+    if text:
+        print("  " + text.replace("\n", " "))
+PY
+}
+
 # Asks the probe app, see ProbeProvider.kt. A connection that hangs is given up, because the next one may work.
 probe_uri=content://io.github.center2055.onionhop.probe
 probe() { timeout 20 adb shell content call --uri "$probe_uri" --method "$1" | grep -o "$1=[a-z]*" || true; }
