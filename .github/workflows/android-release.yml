@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "New tag, android- and a running number (e.g. android-beta-2). Leave blank to only sign, without a release."
+        description: "New tag, android- and a running number (e.g. android-2). Leave blank to only sign, without a release."
         required: false
         default: ""
 

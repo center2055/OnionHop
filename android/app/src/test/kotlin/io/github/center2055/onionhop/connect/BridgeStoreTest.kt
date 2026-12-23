@@ -30,7 +30,7 @@ class BridgeStoreTest {
         assertEquals(listOf(OBFS4), known.advice?.transports)
         assertEquals(listOf(obfs4(1)), known.country)
         assertEquals(listOf(builtIn, obfs4(2), webtunnel(3)), known.others)
-        assertEquals(0, store().refreshedAtMillis)
+        assertNull(store().renewedAtMillis)
     }
 
     @Test
@@ -43,7 +43,7 @@ class BridgeStoreTest {
         assertEquals(listOf(Transport.WEBTUNNEL), known.advice?.transports)
         assertEquals(listOf(obfs4(8), webtunnel(5)), known.country)
         assertEquals(listOf(builtIn, obfs4(6), obfs4(7), webtunnel(3)), known.others)
-        assertTrue(store().refreshedAtMillis > 0)
+        assertTrue(store().renewedAtMillis != null)
         assertNull(store().load("IR").advice)
     }
 
@@ -59,7 +59,9 @@ class BridgeStoreTest {
         store().saveMap(mapJson("ru", webtunnel(5)))
         store().saveList(OBFS4, listOf(obfs4(6)))
         store().saveFromTor("IR", listOf(obfs4(8)))
-        val known = store(installedAtMillis = System.currentTimeMillis() + 60_000).load("IR")
+        val updated = store(installedAtMillis = System.currentTimeMillis() + 60_000)
+        assertNull(updated.renewedAtMillis)
+        val known = updated.load("IR")
         assertEquals(listOf(obfs4(1)), known.country)
         assertEquals(listOf(builtIn, obfs4(2), webtunnel(3)), known.others)
     }

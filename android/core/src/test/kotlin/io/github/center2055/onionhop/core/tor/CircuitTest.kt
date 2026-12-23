@@ -41,14 +41,27 @@ class CircuitTest {
         ).forEach { assertFalse(it, circuit(it).carriesTraffic) }
     }
 
-    @Test fun `the newest usable circuit wins`() {
+    @Test fun `the newest usable circuit comes first`() {
         val status = """
             9 BUILT $path BUILD_FLAGS=NEED_CAPACITY PURPOSE=GENERAL $created
             10 BUILT $path BUILD_FLAGS=NEED_CAPACITY PURPOSE=CONFLUX_LINKED $created
             11 LAUNCHED BUILD_FLAGS=NEED_CAPACITY PURPOSE=GENERAL $created
         """.trimIndent()
-        assertEquals("10", Circuit.parseAll(status).current()?.id)
-        assertNull(Circuit.parseAll("").current())
+        assertEquals(listOf("10", "9"), Circuit.parseAll(status).forTraffic().map { it.id })
+        assertEquals(emptyList<Circuit>(), Circuit.parseAll("").forTraffic())
+    }
+
+    /** The lines have the form of getinfo_helper_events in Tor 0.4.9. */
+    @Test fun `circuits of open connections to one server`() {
+        val status = """
+            20 SUCCEEDED 9 example.org:443
+            21 SUCCEEDED 12 check.example.org:443
+            22 SENTCONNECT 13 check.example.org:443
+            23 NEW 0 check.example.org:443
+            24 SUCCEEDED 14 check.example.org:80
+        """.trimIndent()
+        assertEquals(setOf("12"), circuitsTo("check.example.org:443", status))
+        assertEquals(emptySet<String>(), circuitsTo("check.example.org:443", ""))
     }
 
     @Test fun `broken lines`() {

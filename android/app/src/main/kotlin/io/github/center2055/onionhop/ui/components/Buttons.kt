@@ -13,8 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.center2055.onionhop.R
@@ -34,15 +32,13 @@ fun MainButton(
     modifier: Modifier = Modifier,
     strong: Boolean = true,
     enabled: Boolean = true,
-    clickLabel: String? = null,
 ) = Button(
     onClick = onClick,
     shapes = ButtonDefaults.shapesFor(MainButtonHeight),
     modifier = modifier
         .widthIn(max = 480.dp)
         .fillMaxWidth()
-        .heightIn(min = MainButtonHeight)
-        .semantics { onClick(clickLabel, action = null) },
+        .heightIn(min = MainButtonHeight),
     enabled = enabled,
     colors = if (strong) {
         ButtonDefaults.buttonColors(OnionHopTheme.colors.brand, OnionHopTheme.colors.onBrand)

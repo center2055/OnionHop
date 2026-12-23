@@ -1,0 +1,47 @@
+<resources>
+    <string name="scan_title">پیدا کردن پل‌های فعال</string>
+    <string name="scan_hint">ببینید کدام پل‌ها در این شبکه پاسخ می‌دهند</string>
+    <string name="scan_intro">&#x200F;OnionHop مستقیم و بدون Tor با پل‌ها تماس می‌گیرد و ارائه‌دهنده اینترنت شما می‌تواند این را ببیند. پاسخ دادن نشانه خوبی است، اما فقط با وصل شدن معلوم می‌شود که پل کار می‌کند یا نه.</string>
+    <string name="scan_all">همه</string>
+    <string name="scan_start">شروع</string>
+    <string name="scan_stop">توقف</string>
+    <string name="scan_again">جستجوی دوباره</string>
+    <string name="scan_anyway">در هر حال امتحان کن</string>
+    <string name="scan_progress">%1$d از %2$d بررسی شد</string>
+    <plurals name="scan_done">
+        <item quantity="one">%1$d از %2$d بررسی شد، %3$d پل پاسخ داد</item>
+        <item quantity="other">%1$d از %2$d بررسی شد، %3$d پل پاسخ داد</item>
+    </plurals>
+    <string name="scan_offline">اتصال اینترنت برقرار نیست.</string>
+    <string name="scan_sign_in">به نظر می‌رسد این شبکه می‌خواهد اول وارد شوید. این کار را در مرورگر انجام دهید و برگردید.</string>
+    <string name="scan_network_changed">چون شبکه تغییر کرد، OnionHop بررسی را متوقف کرد.</string>
+    <string name="scan_nothing">هیچ پلی پاسخ نداد. این شبکه احتمالاً این پل‌ها یا خود بررسی را مسدود می‌کند. شاید Snowflake هنوز کار کند و حالت خودکار آن را امتحان می‌کند.</string>
+    <string name="scan_automatic">استفاده از حالت خودکار</string>
+    <string name="scan_automatic_done">&#x200F;OnionHop حالا از حالت خودکار استفاده می‌کند.</string>
+    <plurals name="scan_answers">
+        <item quantity="one">%d پل پاسخ می‌دهد</item>
+        <item quantity="other">%d پل پاسخ می‌دهد</item>
+    </plurals>
+    <string name="scan_answer">پاسخ در %d میلی‌ثانیه</string>
+    <string name="scan_answer_saved">پاسخ در %d میلی‌ثانیه. این پل را از قبل دارید.</string>
+    <plurals name="scan_save">
+        <item quantity="one">ذخیره %d پل</item>
+        <item quantity="other">ذخیره %d پل</item>
+    </plurals>
+    <plurals name="scan_saved">
+        <item quantity="one">%d پل ذخیره شد. OnionHop حالا فقط از طریق پل‌های شما وصل می‌شود.</item>
+        <item quantity="other">%d پل ذخیره شد. OnionHop حالا فقط از طریق پل‌های شما وصل می‌شود.</item>
+    </plurals>
+
+    <string name="scan_lists">پل‌های جدیدتر</string>
+    <string name="scan_lists_intro">&#x200F;OnionHop فهرست پل‌ها را خودش به‌روز می‌کند، روزی یک بار وقتی متصل است.</string>
+    <string name="scan_lists_renew">به‌روزرسانی فهرست‌ها</string>
+    <string name="scan_lists_bundled">همراه برنامه آمده‌اند</string>
+    <string name="scan_lists_today">امروز ساعت %1$s به‌روز شد</string>
+    <string name="scan_lists_date">در تاریخ %1$s به‌روز شد</string>
+    <string name="scan_lists_connect">اول وصل شوید.</string>
+    <string name="scan_lists_running">در حال دریافت فهرست‌های جدید از طریق Tor. این کار ممکن است دو دقیقه طول بکشد.</string>
+    <string name="scan_lists_done">تمام شد. جستجو حالا پل‌های جدید را هم امتحان می‌کند.</string>
+    <string name="scan_lists_fresh">فهرست‌ها به‌روز هستند.</string>
+    <string name="scan_lists_failed">نشد. بعداً دوباره تلاش کنید.</string>
+</resources>

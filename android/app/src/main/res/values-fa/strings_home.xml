@@ -123,7 +123,7 @@
     <string name="home_route_middle">رله میانی</string>
     <string name="home_route_exit">رله خروجی</string>
     <string name="home_route_internet">اینترنت</string>
-    <string name="home_route_hint">اتصال‌های جدید از این مسیر می‌روند. Tor هر از گاهی آن را تغییر می‌دهد.</string>
+    <string name="home_route_hint">اتصال‌ها ممکن است از مسیرهای دیگری هم بروند. Tor هر از گاهی مسیرها را تغییر می‌دهد.</string>
     <string name="home_address">آدرسی که وب‌سایت‌ها می‌بینند</string>
     <string name="home_address_copy">کپی آدرس</string>
     <string name="home_address_copied">کپی شد</string>

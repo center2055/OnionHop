@@ -44,7 +44,7 @@ fun OnionHopTheme(
         colors = colors.withSystemColours(scheme, dark)
     } else if (context.wantsHighContrast()) {
         scheme = scheme.withHighContrast()
-        colors = colors.copy(bulbRest = scheme.outline)
+        colors = colors.copy(bulbRest = scheme.outline, bulbRestOnStrong = scheme.outline)
     }
     CompositionLocalProvider(
         LocalOnionHopColors provides colors,

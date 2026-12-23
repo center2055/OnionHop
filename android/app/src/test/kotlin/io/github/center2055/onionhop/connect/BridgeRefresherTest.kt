@@ -1,20 +1,27 @@
 package io.github.center2055.onionhop.connect
 
+import io.github.center2055.onionhop.connect.RefreshState.NOT_CONNECTED
+import io.github.center2055.onionhop.connect.RefreshState.READY
+import io.github.center2055.onionhop.connect.RefreshState.RUNNING
 import io.github.center2055.onionhop.core.Transport.OBFS4
 import io.github.center2055.onionhop.core.Transport.WEBTUNNEL
 import io.github.center2055.onionhop.core.map.Collector
 import io.github.center2055.onionhop.core.map.Moat
 import io.github.center2055.onionhop.net.WebRoute
 import java.io.File
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -34,12 +41,28 @@ class BridgeRefresherTest {
     private fun TestScope.store() =
         BridgeStore(folder.root, 1, bundled = { if (it == "map.json") "{}" else "" }, StandardTestDispatcher(testScheduler))
 
-    private suspend fun TestScope.refresh(web: WebRoute, country: String? = "IR") =
-        BridgeRefresher(store(), { country }, log = {}).refreshIfOld(web)
+    private fun TestScope.refresher(country: String? = "IR") = BridgeRefresher(store(), { country }, log = {})
+
+    /** A connection that lasts for [seconds]. */
+    private suspend fun TestScope.connected(
+        web: WebRoute,
+        refresher: BridgeRefresher = refresher(),
+        seconds: Long = 200,
+        meanwhile: suspend () -> Unit = {},
+    ) {
+        val upkeep = launch { refresher.keepFresh(web) }
+        runCurrent()
+        meanwhile()
+        advanceTimeBy(seconds * 1_000)
+        upkeep.cancelAndJoin()
+    }
+
+    private fun hoursPass(hours: Long) =
+        assertTrue(File(folder.root, "map.json").setLastModified(System.currentTimeMillis() - hours * 60 * 60 * 1_000))
 
     @Test
     fun `gets the map, the lists and the bridges of the country`() = runTest {
-        refresh(FakeWeb(answers))
+        connected(FakeWeb(answers))
         val known = store().load("IR")
         assertEquals(listOf(webtunnel(30), webtunnel(1)), known.country)
         assertEquals(newList.toSet() + (1..20).map(::webtunnel), known.others.toSet())
@@ -48,15 +71,26 @@ class BridgeRefresherTest {
     @Test
     fun `lets the user go first and works once a day`() = runTest {
         val web = FakeWeb(answers)
-        refresh(web)
-        assertTrue(currentTime >= 30_000)
+        connected(web, seconds = 29)
+        assertEquals(0, web.asked.size)
+        connected(web)
         val requests = web.asked.size
-        refresh(web)
+        assertTrue(requests > 0)
+        connected(web)
         assertEquals(requests, web.asked.size)
 
-        File(folder.root, "map.json").setLastModified(System.currentTimeMillis() - 25 * 60 * 60 * 1_000)
-        refresh(web)
+        hoursPass(25)
+        connected(web)
         assertEquals(2 * requests, web.asked.size)
+    }
+
+    @Test
+    fun `goes on once a day during a long connection, also after a failure`() = runTest {
+        for (web in listOf(FakeWeb(answers), FakeWeb(emptyMap()))) {
+            folder.root.listFiles()?.forEach(File::delete)
+            connected(web, seconds = 3 * 24 * 60 * 60)
+            assertEquals(3, web.asked.count { it == Moat.MAP_URL })
+        }
     }
 
     @Test
@@ -64,7 +98,8 @@ class BridgeRefresherTest {
         for (country in listOf("DE", null)) {
             folder.root.listFiles()?.forEach(File::delete)
             val web = FakeWeb(answers)
-            refresh(web, country)
+            connected(web, refresher(country))
+            assertTrue(web.asked.isNotEmpty())
             assertTrue(Moat.SETTINGS_URL !in web.asked)
         }
     }
@@ -72,33 +107,105 @@ class BridgeRefresherTest {
     @Test
     fun `keeps what it has if the new files are bad, and tries again next time`() = runTest {
         store().saveList(OBFS4, listOf(obfs4(99)))
-        val web = FakeWeb(
-            Collector.urls(OBFS4).associateWith { newList.take(3).asText() } + (Moat.MAP_URL to "<html>error</html>"),
-        )
-        refresh(web, "DE")
-        assertEquals(listOf(obfs4(99)), store().load("DE").others)
-        assertEquals(0, store().refreshedAtMillis)
+        val short = Collector.urls(OBFS4).associateWith { newList.take(3).asText() }
+        for (map in listOf("<html>error</html>", mapJson("ir", webtunnel(1)))) {
+            connected(FakeWeb(short + (Moat.MAP_URL to map)), refresher("DE"))
+            assertEquals(listOf(obfs4(99)), store().load("DE").others)
+            assertNull(store().renewedAtMillis)
+        }
     }
 
     @Test
     fun `gives up on a slow route in time`() = runTest {
-        refresh({ _, _ -> awaitCancellation() })
-        assertEquals(30_000L + 120_000, currentTime)
+        val refresher = refresher()
+        val states = mutableListOf<RefreshState>()
+        backgroundScope.launch { refresher.state.collect(states::add) }
+        connected({ _, _ -> awaitCancellation() }, refresher, seconds = 149)
+        assertEquals(listOf(NOT_CONNECTED, READY, RUNNING, NOT_CONNECTED), states)
+        states.clear()
+        connected({ _, _ -> awaitCancellation() }, refresher, seconds = 151)
+        assertEquals(listOf(READY, RUNNING, READY, NOT_CONNECTED), states)
     }
 
     @Test
     fun `one that is cut short is not done`() = runTest {
         val web = FakeWeb(answers)
-        val refreshing = launch { refresh(web) }
-        delay(31_000)
-        refreshing.cancelAndJoin()
-        assertTrue(web.asked.isNotEmpty())
-        assertEquals(0, store().refreshedAtMillis)
+        connected(web, seconds = 31)
+        val requests = web.asked.size
+        assertTrue(requests > 0)
+        assertNull(store().renewedAtMillis)
+        advanceTimeBy(60_000)
+        assertEquals("nothing goes on without the connection", requests, web.asked.size)
     }
 
     @Test
     fun `an unexpected error does not get out`() = runTest {
-        refresh({ _, _ -> error("bug") })
-        assertEquals(0, store().refreshedAtMillis)
+        connected({ _, _ -> error("bug") })
+        assertNull(store().renewedAtMillis)
+    }
+
+    @Test
+    fun `the user does not have to wait, and gets nothing new within the hour`() = runTest {
+        val web = FakeWeb(answers)
+        val refresher = refresher()
+        connected(web, refresher) {
+            assertEquals(RefreshResult.DONE, refresher.refreshNow())
+            assertTrue("it took $currentTime", currentTime < 30_000)
+            val requests = web.asked.size
+            assertEquals(RefreshResult.UP_TO_DATE, refresher.refreshNow())
+            assertEquals(requests, web.asked.size)
+
+            hoursPass(2)
+            assertEquals(RefreshResult.DONE, refresher.refreshNow())
+            assertEquals(2 * requests, web.asked.size)
+        }
+    }
+
+    @Test
+    fun `never renews twice at the same time`() = runTest {
+        val web = FakeWeb(answers)
+        val refresher = refresher()
+        connected(web, refresher) {
+            val first = async { refresher.refreshNow() }
+            val second = async { refresher.refreshNow() }
+            assertEquals(listOf(RefreshResult.DONE, RefreshResult.UP_TO_DATE), awaitAll(first, second))
+        }
+        assertEquals(web.asked.distinct(), web.asked)
+    }
+
+    @Test
+    fun `tells the user that it failed, and may be asked again`() = runTest {
+        val web = FakeWeb(emptyMap())
+        val refresher = refresher()
+        connected(web, refresher) {
+            assertEquals(RefreshResult.FAILED, refresher.refreshNow())
+            assertEquals(RefreshResult.FAILED, refresher.refreshNow())
+        }
+        assertEquals(2, web.asked.count { it == Moat.MAP_URL })
+    }
+
+    @Test
+    fun `without a connection nothing is sent, also not later`() = runTest {
+        val web = FakeWeb(answers)
+        val refresher = refresher()
+        assertEquals(RefreshResult.FAILED, refresher.refreshNow())
+        connected(web, refresher, seconds = 20)
+        assertEquals(0, web.asked.size)
+    }
+
+    @Test
+    fun `the end of the connection ends the renewal of the user`() = runTest {
+        val web = FakeWeb(answers)
+        val refresher = refresher()
+        val upkeep = launch { refresher.keepFresh(web) }
+        runCurrent()
+        val result = async { refresher.refreshNow() }
+        advanceTimeBy(700)
+        upkeep.cancelAndJoin()
+        assertEquals(RefreshResult.FAILED, result.await())
+        val requests = web.asked.size
+        advanceTimeBy(60_000)
+        assertEquals(requests, web.asked.size)
+        assertNull(store().renewedAtMillis)
     }
 }

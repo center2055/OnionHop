@@ -79,6 +79,10 @@ class FakeTorSession(percent: Int = 100) : TorSession {
     override suspend fun setExitCountry(country: String?) = Unit
     override suspend fun newIdentity(): Duration = Duration.ZERO
     override suspend fun route(): List<RouteHop> = emptyList()
+    override suspend fun circuitsTo(server: String): Set<String> = throw IOException("Tor has ended")
+    override suspend fun routeFrom(exit: String, circuits: Set<String>): List<RouteHop> =
+        throw IOException("Tor has ended")
+
     override suspend fun countryOf(ip: String): String? = throw IOException("Tor has ended")
     override suspend fun setNetworkEnabled(enabled: Boolean) = Unit
     override suspend fun stop() {

@@ -23,6 +23,7 @@ import io.github.center2055.onionhop.OnionHopApp
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
+import io.github.center2055.onionhop.ui.components.ChoiceButtons
 import io.github.center2055.onionhop.ui.components.RowGap
 import io.github.center2055.onionhop.ui.components.ScreenFrame
 import io.github.center2055.onionhop.ui.components.SearchField
@@ -75,7 +76,9 @@ internal fun AppsContent(
     val chosenCount = remember(apps, rule) { apps.orEmpty().count { it.packageName in rule.chosen } }
 
     LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(RowGap)) {
-        item(key = "mode") { ModePicker(rule.mode, onModeChange) }
+        item(key = "mode") {
+            ChoiceButtons(AppMode.entries, rule.mode, onModeChange) { stringResource(it.label) }
+        }
         item(key = "notice") {
             Box(Modifier.padding(vertical = Spacing.l)) {
                 ModeNotice(rule.mode, nothingChosen = apps != null && chosenCount == 0, blocksOthers)

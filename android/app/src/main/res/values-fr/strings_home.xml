@@ -127,7 +127,7 @@
     <string name="home_route_middle">Relais intermédiaire</string>
     <string name="home_route_exit">Relais de sortie</string>
     <string name="home_route_internet">Internet</string>
-    <string name="home_route_hint">Les nouvelles connexions suivent ce circuit. Tor en change de temps en temps.</string>
+    <string name="home_route_hint">Les connexions peuvent aussi suivre d\'autres circuits. Tor en change de temps en temps.</string>
     <string name="home_address">Adresse que voient les sites web</string>
     <string name="home_address_copy">Copier l\'adresse</string>
     <string name="home_address_copied">Copié</string>

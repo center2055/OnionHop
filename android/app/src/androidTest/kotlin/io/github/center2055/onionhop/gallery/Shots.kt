@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -30,14 +31,23 @@ import io.github.center2055.onionhop.ExitInfo
 import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.connect.BridgeAnswer
+import io.github.center2055.onionhop.connect.CheckedBridge
+import io.github.center2055.onionhop.connect.RefreshState
+import io.github.center2055.onionhop.connect.ScanPhase
+import io.github.center2055.onionhop.connect.ScanState
 import io.github.center2055.onionhop.core.Bootstrap
+import io.github.center2055.onionhop.core.BridgeLine
 import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.core.bridge.CheckMemory
+import io.github.center2055.onionhop.core.bridge.LastCheck
+import io.github.center2055.onionhop.core.bridge.readBridgeList
 import io.github.center2055.onionhop.core.update.LatestVersion
 import io.github.center2055.onionhop.engine.RouteHop
 import io.github.center2055.onionhop.log.LogBook
 import io.github.center2055.onionhop.look.AppLook
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.ThemeSetting
+import io.github.center2055.onionhop.settings.ownBridgeLines
 import io.github.center2055.onionhop.ui.AppShell
 import io.github.center2055.onionhop.ui.ConnectionActions
 import io.github.center2055.onionhop.ui.Destination
@@ -48,7 +58,9 @@ import io.github.center2055.onionhop.ui.apps.AppsContent
 import io.github.center2055.onionhop.ui.apps.IconPlaceholder
 import io.github.center2055.onionhop.ui.apps.InstalledApp
 import io.github.center2055.onionhop.ui.bridge.BridgeScreen
-import io.github.center2055.onionhop.ui.bridge.OwnBridgesScreen
+import io.github.center2055.onionhop.ui.bridge.KnownLists
+import io.github.center2055.onionhop.ui.bridge.OwnBridgesContent
+import io.github.center2055.onionhop.ui.bridge.ScanContent
 import io.github.center2055.onionhop.ui.components.ScreenFrame
 import io.github.center2055.onionhop.ui.components.SheetContent
 import io.github.center2055.onionhop.ui.exit.ExitScreen
@@ -72,7 +84,7 @@ internal class Shot(
     val hasBar: Boolean = true,
     val content: @Composable () -> Unit,
 ) {
-    val isMain get() = destination in Destination.Top || destination == Destination.BRIDGE
+    val isMain get() = destination in Destination.Top || destination == Destination.BRIDGE || destination == Destination.SCAN
 }
 
 @Composable
@@ -172,11 +184,22 @@ internal val shots: List<Shot> = listOf(
         BridgeScreen(needsReconnect = true, NoActions, settings, onChange = {}, onOpen = {}, onBack = {})
     },
     Shot("own-bridges-none", Destination.OWN_BRIDGES) {
-        OwnBridgesScreen(needsReconnect = false, NoActions, settings, onChange = {}, onBack = {})
+        OwnBridges(settings)
     },
     Shot("own-bridges", Destination.OWN_BRIDGES, prepare = ::addDamagedBridge) {
-        val used = settings.copy(useOwnBridges = true, ownBridges = GOOD_BRIDGE)
-        OwnBridgesScreen(needsReconnect = false, NoActions, used, onChange = {}, onBack = {})
+        OwnBridges(settings.copy(useOwnBridges = true, ownBridges = GOOD_BRIDGE))
+    },
+    Shot("own-bridges-checked", Destination.OWN_BRIDGES, prepare = ::scrollDown) {
+        OwnBridges(settings.copy(useOwnBridges = true, ownBridges = checkedBridges.joinToString("\n") { it.bridge.raw }), checked)
+    },
+    Shot("scan-start", Destination.SCAN) { Scan(ScanState()) },
+    Shot("scan-running", Destination.SCAN) { Scan(found.copy(phase = ScanPhase.RUNNING, results = found.results.drop(24))) },
+    Shot("scan-results", Destination.SCAN) { Scan(found, KnownLists(System.currentTimeMillis(), RefreshState.READY)) },
+    Shot("scan-lists", Destination.SCAN, prepare = ::scrollDown) {
+        Scan(found, KnownLists(LONG_AGO, RefreshState.RUNNING), needsReconnect = true)
+    },
+    Shot("scan-nothing", Destination.SCAN) {
+        Scan(ScanState(ScanPhase.DONE, SCANNED, silent), settings = settings.copy(transport = Transport.OBFS4))
     },
     Shot("exit", Destination.EXIT) { ExitScreen(settings.copy(exitCountry = "se"), onChange = {}, onBack = {}) },
     Shot("hide", Destination.HIDE) {
@@ -211,6 +234,61 @@ private val apps = listOf(
 
 private val GOOD_BRIDGE =
     "obfs4 192.0.2.10:443 0123456789ABCDEF0123456789ABCDEF01234567 cert=${"A".repeat(70)} iat-mode=0"
+
+/** Whatever [number] says, the address is one for examples. */
+private fun obfs4(number: Int) = bridge(GOOD_BRIDGE.replace("192.0.2.10", "192.0.2.$number"))
+
+private fun webtunnel(name: String) =
+    bridge("webtunnel [2001:db8::1]:443 0123456789ABCDEF0123456789ABCDEF01234567 url=https://$name/path ver=0.0.3")
+
+private fun bridge(line: String): BridgeLine = readBridgeList(line).single()
+
+private const val SCANNED = 120
+private const val LONG_AGO = 1_767_225_600_000
+
+private val silent = (1..SCANNED).map { CheckedBridge(obfs4(it), answered = false) }
+
+/** The second one is among the user's bridges already. */
+private val found = ScanState(
+    ScanPhase.DONE, SCANNED,
+    results = silent.drop(80) + listOf(
+        CheckedBridge(obfs4(11), true, 48), CheckedBridge(bridge(GOOD_BRIDGE), true, 71),
+        CheckedBridge(webtunnel("files.example.com"), true, 154), CheckedBridge(webtunnel("example.org"), true, 1_203),
+    ),
+)
+
+private val checkedBridges = listOf(
+    CheckedBridge(obfs4(11), answered = true, millis = 48),
+    CheckedBridge(obfs4(12), answered = false),
+    CheckedBridge(webtunnel("files.example.com"), answered = false),
+    CheckedBridge(
+        bridge("snowflake 192.0.2.3:80 0123456789ABCDEF0123456789ABCDEF01234567 url=https://example.net/ fronts=example.com"),
+        answered = true,
+    ),
+)
+private val checked = ScanState(ScanPhase.DONE, checkedBridges.size, checkedBridges)
+
+@Composable
+private fun OwnBridges(settings: Settings, scan: ScanState = ScanState()) = OwnBridgesContent(
+    settings.ownBridgeLines(), scan,
+    CheckMemory().with(scan.results.associate { it.bridge to LastCheck(System.currentTimeMillis(), it.answered, it.millis) }),
+    onCheck = { _, _ -> }, onStop = {}, needsReconnect = false, NoActions, settings, onChange = {}, onOpen = {}, onBack = {},
+)
+
+@Composable
+private fun Scan(
+    scan: ScanState,
+    lists: KnownLists = KnownLists(),
+    needsReconnect: Boolean = false,
+    settings: Settings = io.github.center2055.onionhop.gallery.settings.copy(ownBridges = GOOD_BRIDGE),
+) = ScanContent(
+    scan, unwanted = setOf(obfs4(11)), lists, onStart = { _, _ -> }, onStop = {}, onWant = { _, _ -> }, onRenewLists = {},
+    needsReconnect, NoActions, settings, onChange = {}, onBack = {},
+)
+
+private fun scrollDown(rule: ComposeTestRule) {
+    rule.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
+}
 
 private fun addDamagedBridge(rule: ComposeTestRule) {
     val add = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.own_bridges_add)

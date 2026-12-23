@@ -87,18 +87,24 @@ private fun BridgeChoices(
             }
         }
         SectionHeader(stringResource(R.string.bridge_more))
-        LinkRow(stringResource(R.string.bridge_edit_own), { onOpen(Destination.OWN_BRIDGES) }, RowPosition(0, 3))
+        LinkRow(
+            title = stringResource(R.string.scan_title),
+            onClick = { onOpen(Destination.SCAN) },
+            position = RowPosition(0, 4),
+            hint = stringResource(R.string.scan_hint),
+        )
+        LinkRow(stringResource(R.string.bridge_edit_own), { onOpen(Destination.OWN_BRIDGES) }, RowPosition(1, 4))
         LinkRow(
             title = stringResource(R.string.bridge_ask),
             onClick = onAskTor,
-            position = RowPosition(1, 3),
+            position = RowPosition(2, 4),
             hint = stringResource(R.string.bridge_ask_hint),
         )
         LinkRow(
             title = settings.country?.let { countryName(it, textLocale()) }
                 ?: stringResource(R.string.country_automatic),
             onClick = { onOpen(Destination.COUNTRY) },
-            position = RowPosition(2, 3),
+            position = RowPosition(3, 4),
             label = stringResource(R.string.country_title),
         )
     }

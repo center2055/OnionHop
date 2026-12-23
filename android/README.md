@@ -83,10 +83,12 @@ Without a tag, the same workflow only signs. The key and its password are secret
 (Settings > Environments), which works only on `master` and only with the owner's approval. If GitHub is not available,
 the owner can sign on their own PC with [scripts/sign-release.ps1](scripts/sign-release.ps1).
 
-**The tag must be `android-` and a running number**, such as `android-beta-1`, and the release must never become the
+**The tag must be `android-` and a running number**, such as `android-2`, and the release must never become the
 "latest" one. The desktop app reads the releases of the same repository: a tag with a dot in its number, such as
 `android-3.13.0`, looks like an update of the desktop app to people who chose its preview channel. The number of the
-version belongs in the title.
+version belongs in the title. Neither the tag nor the title may contain "beta", "alpha" or "rc": the history in the
+desktop app up to 3.12.2 leaves out every release before the first one with such a word. So `3.13.0-beta.2` has the title
+"OnionHop for Android 3.13.0 Preview 2".
 
 A store that updates its apps itself needs `-PforStore`. That build never asks for new versions.
 

@@ -76,6 +76,27 @@
     <string name="own_bridges_deleted">Bridge deleted</string>
     <string name="own_bridges_undo">Undo</string>
 
+    <!-- Checking whether they answer -->
+    <string name="own_bridges_check">Check your bridges</string>
+    <string name="own_bridges_check_hint">OnionHop contacts them directly, without Tor, and your provider can see that.</string>
+    <!-- What the last check said, below each bridge. 1: milliseconds. 2: "today" or a date, such as 12/20/26 -->
+    <string name="own_bridges_answers_in">Answers in %1$d ms (%2$s)</string>
+    <!-- 1: "today" or a date -->
+    <string name="own_bridges_answers">Answers (%1$s)</string>
+    <!-- 1: "today" or a date -->
+    <string name="own_bridges_silent">No answer (%1$s)</string>
+    <string name="own_bridges_today">today</string>
+    <string name="own_bridges_none_answered">None of your bridges answered. Either they are offline, or this network blocks them or the check.</string>
+    <!-- Button: deletes the bridges that did not answer -->
+    <plurals name="own_bridges_delete_silent">
+        <item quantity="one">Delete %d without an answer</item>
+        <item quantity="other">Delete %d without an answer</item>
+    </plurals>
+    <plurals name="own_bridges_deleted_count">
+        <item quantity="one">%d bridge deleted</item>
+        <item quantity="other">%d bridges deleted</item>
+    </plurals>
+
     <!-- Why a line cannot be used -->
     <string name="own_bridges_problem_not_a_bridge">This is not a bridge line.</string>
     <string name="own_bridges_problem_unknown">OnionHop does not know this kind of bridge.</string>

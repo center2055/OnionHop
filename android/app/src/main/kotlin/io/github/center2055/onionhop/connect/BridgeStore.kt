@@ -35,8 +35,8 @@ internal class BridgeStore(
     private val map = textFile(MAP)
     private val fromTor = textFile("country.txt")
 
-    /** 0 if that never happened. */
-    val refreshedAtMillis: Long get() = map.savedAtMillis
+    /** Null while the bridges that came with the app are in use, also because an update of the app brought other ones. */
+    val renewedAtMillis: Long? get() = map.savedAtMillis.takeIf { it > installedAtMillis }
 
     /** [country] is an upper-case code, or null if it is unknown. */
     suspend fun load(country: String?): KnownBridges = withContext(io) {
@@ -50,7 +50,7 @@ internal class BridgeStore(
         )
     }
 
-    /** [json] must be a map that [CircumventionMap.parse] accepts. This also sets [refreshedAtMillis]. */
+    /** [json] must be a map that [CircumventionMap.parse] accepts. This also sets [renewedAtMillis]. */
     suspend fun saveMap(json: String) = map.write(json)
 
     suspend fun saveList(transport: Transport, lines: List<BridgeLine>) = listFile(transport).write(lines.asText())

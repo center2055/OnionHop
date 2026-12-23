@@ -1,6 +1,9 @@
 package io.github.center2055.onionhop.ui.bridge
 
+import io.github.center2055.onionhop.core.BridgeLine
 import io.github.center2055.onionhop.core.bridge.BridgeProblem
+import io.github.center2055.onionhop.core.bridge.readBridgeList
+import io.github.center2055.onionhop.core.bridge.without
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.ownBridgeLines
 import org.junit.Assert.assertEquals
@@ -47,10 +50,30 @@ class OwnBridgesTest {
 
     @Test
     fun `without the last bridge own bridges are turned off`() {
-        val one = two.withoutBridge(two.ownBridgeLines().first())
+        val one = two.withoutBridges(listOf(two.ownBridgeLines().first()))
         assertEquals(listOf("example.com"), one.places())
         assertTrue(one.useOwnBridges)
-        assertFalse(one.withoutBridge(one.ownBridgeLines().single()).useOwnBridges)
+        assertFalse(one.withoutBridges(one.ownBridgeLines()).useOwnBridges)
+    }
+
+    @Test
+    fun `several bridges can be deleted at once`() {
+        val three = two.withAddedBridges(OTHER)
+        val rest = three.withoutBridges(three.ownBridgeLines().take(2))
+        assertEquals(listOf("192.0.2.2:443"), rest.places())
+        assertTrue(rest.useOwnBridges)
+        assertEquals(three, three.withoutBridges(emptyList()))
+    }
+
+    @Test
+    fun `bridges from a scan are added like pasted ones`() {
+        val found = readBridgeList("$OBFS4\n$WEBTUNNEL")
+        val turnedOff = Settings().withAddedBridges(OBFS4).copy(useOwnBridges = false)
+        assertEquals(found.drop(1), found.without(turnedOff.ownBridgeLines()))
+        val settings = turnedOff.withAddedBridges(found.joinToString("\n") { it.raw })
+        assertEquals(found, settings.ownBridgeLines())
+        assertTrue(settings.useOwnBridges)
+        assertEquals(emptyList<BridgeLine>(), found.without(settings.ownBridgeLines()))
     }
 
     @Test

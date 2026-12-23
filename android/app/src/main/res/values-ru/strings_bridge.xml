@@ -82,6 +82,26 @@
     <string name="own_bridges_deleted">Мост удалён</string>
     <string name="own_bridges_undo">Вернуть</string>
 
+    <string name="own_bridges_check">Проверить свои мосты</string>
+    <string name="own_bridges_check_hint">OnionHop обращается к ним напрямую, без Tor, и ваш провайдер может это видеть.</string>
+    <string name="own_bridges_answers_in">Отвечает за %1$d мс (%2$s)</string>
+    <string name="own_bridges_answers">Отвечает (%1$s)</string>
+    <string name="own_bridges_silent">Нет ответа (%1$s)</string>
+    <string name="own_bridges_today">сегодня</string>
+    <string name="own_bridges_none_answered">Ни один из ваших мостов не ответил. Либо они не работают, либо эта сеть блокирует их или саму проверку.</string>
+    <plurals name="own_bridges_delete_silent">
+        <item quantity="one">Удалить %d без ответа</item>
+        <item quantity="few">Удалить %d без ответа</item>
+        <item quantity="many">Удалить %d без ответа</item>
+        <item quantity="other">Удалить %d без ответа</item>
+    </plurals>
+    <plurals name="own_bridges_deleted_count">
+        <item quantity="one">Удалён %d мост</item>
+        <item quantity="few">Удалено %d моста</item>
+        <item quantity="many">Удалено %d мостов</item>
+        <item quantity="other">Удалено %d моста</item>
+    </plurals>
+
     <string name="own_bridges_problem_not_a_bridge">Это не строка моста.</string>
     <string name="own_bridges_problem_unknown">OnionHop не знает такой тип моста.</string>
     <string name="own_bridges_problem_plain">Этот мост не скрывает, что вы пользуетесь Tor.</string>

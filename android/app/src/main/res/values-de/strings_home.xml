@@ -124,7 +124,7 @@
     <string name="home_route_middle">Mittleres Relay</string>
     <string name="home_route_exit">Austrittsrelay</string>
     <string name="home_route_internet">Internet</string>
-    <string name="home_route_hint">Neue Verbindungen nehmen diese Route. Tor ändert sie von Zeit zu Zeit.</string>
+    <string name="home_route_hint">Verbindungen können auch andere Routen nehmen. Tor wechselt sie von Zeit zu Zeit.</string>
     <string name="home_address">Adresse, die Websites sehen</string>
     <string name="home_address_copy">Adresse kopieren</string>
     <string name="home_address_copied">Kopiert</string>

@@ -56,6 +56,11 @@ internal class CheckedTorSession(
 
     override suspend fun route(): List<RouteHop> = ifRunning { tor.route() }.orEmpty()
 
+    override suspend fun circuitsTo(server: String): Set<String> = ifRunning { tor.circuitsTo(server) }.orEmpty()
+
+    override suspend fun routeFrom(exit: String, circuits: Set<String>): List<RouteHop> =
+        ifRunning { tor.routeFrom(exit, circuits) }.orEmpty()
+
     override suspend fun newIdentity(): Duration = ifRunning { tor.newIdentity() } ?: Duration.ZERO
 
     override suspend fun setExitCountry(countryCode: String?) {

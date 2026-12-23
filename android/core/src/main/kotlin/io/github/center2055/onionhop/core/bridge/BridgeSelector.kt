@@ -33,6 +33,10 @@ class BridgeSelector(private val random: Random) {
         return ranked.take(transport, MAX_LINES_PER_PROBE)
     }
 
+    /** The order in which a scan asks the [lines] for [transports]: a new one each time, so that all get their turn. */
+    fun forScan(transports: Set<Transport>, lines: List<BridgeLine>): List<BridgeLine> =
+        lines.filter { it.transport in transports }.shuffled(random).eachOnce()
+
     private fun List<BridgeLine>.take(transport: Transport, limit: Int): List<BridgeLine> =
         usable(transport).take(limit)
 
@@ -45,10 +49,11 @@ class BridgeSelector(private val random: Random) {
         fun attemptsForAll(transport: Transport, lines: List<BridgeLine>): Int =
             lines.usable(transport).chunked(MAX_LINES_PER_ATTEMPT).size
 
-        /** Of two bridges with the same address and port Tor silently keeps only the last, so the better one is chosen here. */
         private fun List<BridgeLine>.usable(transport: Transport): List<BridgeLine> =
-            filter { it.transport == transport }
-                .distinctBy(::bridgeIdentity)
-                .distinctBy { it.host to it.port }
+            filter { it.transport == transport }.eachOnce()
+
+        /** Of two bridges with the same address and port Tor silently keeps only the last, so the better one is chosen here. */
+        private fun List<BridgeLine>.eachOnce(): List<BridgeLine> =
+            distinctBy(::bridgeIdentity).distinctBy { it.host to it.port }
     }
 }

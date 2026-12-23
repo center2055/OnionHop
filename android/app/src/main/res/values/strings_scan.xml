@@ -1,0 +1,55 @@
+<resources>
+    <!-- Find working bridges. Names start with scan_. -->
+    <string name="scan_title">Find working bridges</string>
+    <string name="scan_hint">See which bridges answer on this network</string>
+    <string name="scan_intro">OnionHop contacts the bridges directly, without Tor, and your provider can see that. An answer is a good sign, but only connecting shows whether a bridge works.</string>
+    <!-- All kinds of bridges -->
+    <string name="scan_all">All</string>
+    <string name="scan_start">Start</string>
+    <string name="scan_stop">Stop</string>
+    <string name="scan_again">Scan again</string>
+    <string name="scan_anyway">Try anyway</string>
+    <!-- 1: how many bridges have been checked so far. 2: how many there are -->
+    <string name="scan_progress">Checked %1$d of %2$d</string>
+    <!-- The scan has ended. 1: how many bridges were checked. 2: how many there are. 3: how many answered, which the quantity goes by -->
+    <plurals name="scan_done">
+        <item quantity="one">Checked %1$d of %2$d, %3$d answered</item>
+        <item quantity="other">Checked %1$d of %2$d, %3$d answered</item>
+    </plurals>
+    <string name="scan_offline">There is no internet connection.</string>
+    <string name="scan_sign_in">This network seems to want you to sign in first. Do that in your browser and come back.</string>
+    <string name="scan_network_changed">The check stopped because the network changed.</string>
+    <string name="scan_nothing">No bridge answered. This network probably blocks these bridges or the check. Snowflake may still get through, and Automatic tries it.</string>
+    <string name="scan_automatic">Use Automatic</string>
+    <string name="scan_automatic_done">OnionHop uses Automatic now.</string>
+    <plurals name="scan_answers">
+        <item quantity="one">%d bridge answers</item>
+        <item quantity="other">%d bridges answer</item>
+    </plurals>
+    <!-- Milliseconds, shown below a bridge -->
+    <string name="scan_answer">Answers in %d ms</string>
+    <string name="scan_answer_saved">Answers in %d ms. Already one of your bridges.</string>
+    <plurals name="scan_save">
+        <item quantity="one">Save %d bridge</item>
+        <item quantity="other">Save %d bridges</item>
+    </plurals>
+    <plurals name="scan_saved">
+        <item quantity="one">%d bridge saved. OnionHop now connects through your bridges only.</item>
+        <item quantity="other">%d bridges saved. OnionHop now connects through your bridges only.</item>
+    </plurals>
+
+    <!-- Renewing the lists of bridges that the app knows -->
+    <string name="scan_lists">Newer bridges</string>
+    <string name="scan_lists_intro">OnionHop renews its lists of bridges by itself, once a day while it is connected.</string>
+    <string name="scan_lists_renew">Renew the lists now</string>
+    <string name="scan_lists_bundled">Came with the app</string>
+    <!-- 1: time of day, such as 14:05 -->
+    <string name="scan_lists_today">Renewed today at %1$s</string>
+    <!-- 1: date, such as 12/20/26 -->
+    <string name="scan_lists_date">Renewed on %1$s</string>
+    <string name="scan_lists_connect">Connect first.</string>
+    <string name="scan_lists_running">Getting new lists through Tor. This can take two minutes.</string>
+    <string name="scan_lists_done">Done. A scan now tries the new bridges.</string>
+    <string name="scan_lists_fresh">The lists are up to date.</string>
+    <string name="scan_lists_failed">That did not work. Try again later.</string>
+</resources>

@@ -105,7 +105,7 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
     fun disconnect() = send(Command.End(ConnectionState.Off))
     fun newIdentity() = send(Command.NewIdentity)
 
-    /** The route that new connections take, from the entry to the exit. Empty without a connection. */
+    /** The route to the exit that the state names, or if it names none, the newest one. Empty without a connection. */
     suspend fun route(): List<RouteHop> = scope.async { run?.route().orEmpty() }.await()
 
     fun permissionNeeded() = send(Command.AskPermission)

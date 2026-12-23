@@ -198,27 +198,27 @@ internal fun HomeContent(
     var pressedAt by remember { mutableLongStateOf(0) }
     HomeFrame(
         state = ui.title,
-        bulb = { AnimatedBulb(ui.bulb, it) },
-        status = {
-            HomeStatus(
-                ui,
-                onButton = { button ->
+        button = { modifier ->
+            OnionButton(
+                ui.button, ui.bulb,
+                onClick = {
                     val now = SystemClock.uptimeMillis()
                     if (now - pressedAt >= DOUBLE_TAP_MILLIS) {
                         pressedAt = now
                         haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                        onButton(button)
+                        onButton(ui.button)
                     }
                 },
-                onDisconnect,
+                modifier,
             )
         },
+        status = { HomeStatus(ui, onDisconnect) },
         rows = { HomeRows(ui.rows, route, onRow, onDismiss) },
         snackbar = { SnackbarHost(snackbar, it) },
     )
 }
 
-/** Asks Tor again and again while somebody is looking, because it changes the route without saying so. */
+/** Asks again and again while somebody is looking, because the route can change while the state stays the same. */
 @Composable
 private fun currentRoute(connection: ConnectionState, actions: ConnectionActions): List<RouteStep> {
     val connected = connection as? ConnectionState.Connected

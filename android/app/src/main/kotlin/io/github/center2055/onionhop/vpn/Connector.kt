@@ -66,8 +66,14 @@ interface TorSession {
     /** Tor's own answer for an exit address: two lowercase letters, or null if it does not know. */
     suspend fun countryOf(ip: String): String?
 
-    /** The route that new connections take, from the entry to the exit. Empty while there is none. */
+    /** The route that new connections most likely take, from the entry to the exit. Empty while there is none. */
     suspend fun route(): List<RouteHop>
+
+    /** The ids of the circuits with an open connection to [server] (host:port). */
+    suspend fun circuitsTo(server: String): Set<String>
+
+    /** The route to the [exit] address that a request found out, which took one of these [circuits]. Empty if unknown. */
+    suspend fun routeFrom(exit: String, circuits: Set<String>): List<RouteHop>
 
     /** New connections use a new route once the returned time is over. */
     suspend fun newIdentity(): Duration

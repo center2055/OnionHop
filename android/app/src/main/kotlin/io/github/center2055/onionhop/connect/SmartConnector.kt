@@ -28,7 +28,9 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -180,8 +182,10 @@ internal class SmartConnector(
             ConnectOutcome.Ready(
                 CheckedTorSession(checkNotNull(attempts.session), result.transport, port, traffic) {
                     val tor = TorHttp(port)
-                    refresher.refreshIfOld(tor)
-                    updates?.keepChecking(tor)
+                    coroutineScope {
+                        launch { refresher.keepFresh(tor) }
+                        updates?.keepChecking(tor)
+                    }
                 },
             )
         }

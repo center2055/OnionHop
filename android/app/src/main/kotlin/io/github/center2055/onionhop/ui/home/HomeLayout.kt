@@ -6,8 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -22,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import io.github.center2055.onionhop.R
@@ -32,10 +30,10 @@ internal enum class HomeLayout {
     /** Everything in one column. */
     COLUMN,
 
-    /** A phone on its side: the bulb on the left, everything else beside it. */
+    /** A phone on its side: the button on the left, everything else beside it. */
     LOW,
 
-    /** A tablet: the bulb with the button on the left, the rows on the right. */
+    /** A tablet: the button with the state on the left, the rows on the right. */
     WIDE,
 }
 
@@ -50,17 +48,21 @@ internal fun homeLayout(width: Dp, height: Dp): HomeLayout = when {
     else -> HomeLayout.COLUMN
 }
 
-/** For the layouts with two columns. The bulb gives way to the text: to a large font, and in low windows. */
-internal fun bulbHeight(isLow: Boolean, height: Dp, fontScale: Float): Dp {
-    val fitting = if (isLow) (height - Spacing.xxl).coerceIn(140.dp, 244.dp) else (height * 0.42f).coerceIn(140.dp, 320.dp)
-    return if (fontScale >= LARGE_TEXT) fitting.coerceAtMost(160.dp) else fitting
+/** The button's size in the layouts with two columns. Where the state stands below it, it gives way to a large font. */
+internal fun buttonSize(isLow: Boolean, height: Dp, fontScale: Float): Dp = when {
+    isLow -> (height - Spacing.xxl).coerceIn(140.dp, 280.dp)
+    fontScale >= LARGE_TEXT -> (height * 0.5f).coerceIn(140.dp, 220.dp)
+    else -> (height * 0.5f).coerceIn(140.dp, 320.dp)
 }
 
-/** Puts the three parts of Home where the window has room for them. [state] is what the bulb changes its size for. */
+/**
+ * Puts the three parts of Home where the window has room for them. [state] is what the button changes its size for. It
+ * gets the least height it should have.
+ */
 @Composable
 internal fun HomeFrame(
     state: Any,
-    bulb: @Composable (Modifier) -> Unit,
+    button: @Composable (Modifier) -> Unit,
     status: @Composable () -> Unit,
     rows: @Composable () -> Unit,
     snackbar: @Composable (Modifier) -> Unit,
@@ -68,11 +70,11 @@ internal fun HomeFrame(
     BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
         val layout = homeLayout(maxWidth, maxHeight)
         val isLow = layout == HomeLayout.LOW
-        val bulbSize = Modifier.height(bulbHeight(isLow, maxHeight, LocalDensity.current.fontScale))
+        val size = Modifier.heightIn(min = buttonSize(isLow, maxHeight, LocalDensity.current.fontScale))
         when (layout) {
-            HomeLayout.COLUMN -> FittingColumn(maxHeight, state, { AppName() }, { bulb(Modifier) }, status, rows)
+            HomeLayout.COLUMN -> FittingColumn(maxHeight, state, { AppName() }, { button(Modifier) }, status, rows)
             HomeLayout.LOW -> TwoColumns(
-                start = { bulb(bulbSize) },
+                start = { button(size) },
                 end = {
                     status()
                     rows()
@@ -82,7 +84,7 @@ internal fun HomeFrame(
                 AppName()
                 TwoColumns(
                     start = {
-                        bulb(bulbSize)
+                        button(size)
                         status()
                     },
                     end = rows,
@@ -96,7 +98,7 @@ internal fun HomeFrame(
 @Composable
 private fun AppName() = Text(
     stringResource(R.string.app_name),
-    Modifier.fillMaxWidth().padding(horizontal = Spacing.textMargin, vertical = Spacing.m),
+    Modifier.padding(horizontal = Spacing.textMargin, vertical = Spacing.m),
     style = MaterialTheme.typography.titleLarge,
 )
 

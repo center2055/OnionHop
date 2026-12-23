@@ -129,7 +129,7 @@
     <string name="home_route_middle">Промежуточный узел</string>
     <string name="home_route_exit">Выходной узел</string>
     <string name="home_route_internet">Интернет</string>
-    <string name="home_route_hint">Новые соединения идут по этому маршруту. Время от времени Tor его меняет.</string>
+    <string name="home_route_hint">Соединения могут идти и по другим маршрутам. Время от времени Tor их меняет.</string>
     <string name="home_address">Адрес, который видят сайты</string>
     <string name="home_address_copy">Скопировать адрес</string>
     <string name="home_address_copied">Скопировано</string>

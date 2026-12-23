@@ -1,6 +1,7 @@
 package io.github.center2055.onionhop.vpn
 
 import io.github.center2055.onionhop.ExitInfo
+import io.github.center2055.onionhop.engine.RouteHop
 import io.github.center2055.onionhop.net.ExitLookup
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -21,7 +22,8 @@ internal class ExitFollower(
     private val session: TorSession,
     private var country: String?,
     private val exits: ExitLookup,
-    private val show: (ExitInfo?) -> Unit,
+    /** Gets the exit and the route to it. */
+    private val show: (ExitInfo?, List<RouteHop>) -> Unit,
 ) {
     /** Each with the time that Tor still needs for it. */
     private val changes = Channel<Duration>(Channel.CONFLATED)
@@ -41,7 +43,7 @@ internal class ExitFollower(
             }
         }
         changes.receiveAsFlow().onStart { emit(Duration.ZERO) }.collectLatest { wait ->
-            show(null)
+            show(null, emptyList())
             // Until then a lookup would find the old exit.
             delay(wait)
             keepLookingUp()
@@ -51,10 +53,11 @@ internal class ExitFollower(
     private suspend fun keepLookingUp() {
         var misses = 0
         while (true) {
-            val ip = exits.exitIp(session.socksPort)
+            var circuits = emptySet<String>()
+            val ip = exits.exitIp(session.socksPort) { server -> circuits = session.circuitsTo(server) }
             if (ip != null) {
                 misses = 0
-                show(ExitInfo(ip, session.countryOf(ip)))
+                show(ExitInfo(ip, session.countryOf(ip)), session.routeFrom(ip, circuits))
                 delay(REFRESH_MILLIS)
             } else {
                 delay(RETRY_MILLIS[misses.coerceAtMost(RETRY_MILLIS.lastIndex)])
