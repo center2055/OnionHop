@@ -161,6 +161,14 @@ vpn_network() {
   adb shell dumpsys connectivity 2>/dev/null | tr -d '\r' \
     | sed -nE 's/.*network\{([0-9]+)\}.*ni\{VPN .*/\1/p; s/.*\[([0-9]+) [A-Z|]*VPN\].*/\1/p' | sort -n | tail -n 1
 }
+# With a server that does not exist, Android takes the internet of every network for broken. Afterwards it checks them one
+# by one, seconds apart, and changes to a better one as soon as that works again. The app then connects anew, as it should.
+networks_settled() {
+  local broken
+  broken="$(adb shell dumpsys connectivity 2>/dev/null | tr -d '\r' | awk '
+    /NetworkAgentInfo.*ni\{(WIFI|MOBILE|CELLULAR|Ethernet)[^}]* CONNECTED/ && /INTERNET/ && !/[&: ]VALIDATED/ { n++ } END { print n + 0 }')"
+  [ "$broken" = 0 ]
+}
 # Without the VPN both must count, or their zero would prove nothing later.
 try_counters() {
   [ "$(adb shell su 0 id -u 2>/dev/null | tr -d '\r')" = 0 ] || { echo "SKIPPED: packets around Tor: no root"; return; }
@@ -258,7 +266,10 @@ ok
 
 begin "6. Back to Automatic"
 write_setting private_dns_mode opportunistic
-wait_until 30 connected || fail "Home does not say Connected within 30 s"
+wait_until 60 networks_settled || echo "  Note: Android still takes a network for broken"
+sleep 3 # So the app has seen a change of the network.
+wait_until 60 connected || fail "Home does not say Connected within a minute"
+count_packets
 load example.net www.postgresql.org www.apache.org
 no_packets
 ok
