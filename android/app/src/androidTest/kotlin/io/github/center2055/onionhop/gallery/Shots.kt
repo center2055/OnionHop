@@ -86,7 +86,8 @@ internal fun ShownScreen(shot: Shot, theme: ThemeSetting) = OnionHopTheme(theme,
 private val settings = Settings(firstRunDone = true, tileOffered = true)
 private val route = listOf(RouteHop(null, null), RouteHop(null, "fr"), RouteHop(null, "se"))
 
-private val newVersion = LatestVersion(3_14_00_90, "3.14.0")
+/** A beta, because its name is the longest that Home has to find room for. */
+internal val newVersion = LatestVersion(3_14_00_12, "3.14.0-beta.12")
 
 private object NoActions : ConnectionActions {
     override fun connect() = Unit

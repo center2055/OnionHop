@@ -135,7 +135,7 @@
 
     <string name="home_tile_dismiss">Нет, спасибо</string>
     <string name="home_private_dns">Возможны сбои в приложениях</string>
-    <string name="home_private_dns_hint">Персональный DNS: режим «Авто»</string>
+    <string name="home_private_dns_hint">Частный DNS: «Автоматически»</string>
     <string name="home_new_version">Вышла версия %1$s</string>
     <string name="home_new_version_hint">Откроется страница загрузки</string>
     <string name="home_new_version_dismiss">Скрыть эту версию</string>

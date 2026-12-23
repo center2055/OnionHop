@@ -134,7 +134,7 @@
     <string name="home_tile_dismiss">Non merci</string>
     <string name="home_private_dns">Des applis risquent de bloquer</string>
     <string name="home_private_dns_hint">Mettez DNS privé sur Automatique</string>
-    <string name="home_new_version">Version %1$s disponible</string>
+    <string name="home_new_version">Mise à jour : %1$s</string>
     <string name="home_new_version_hint">Ouvre les téléchargements</string>
     <string name="home_new_version_dismiss">Masquer cette version</string>
 

@@ -72,6 +72,7 @@ Home shows the `versionName` and opens the download page on a tap. It never down
 
 **Change `latest.json` on `master` with every release**, but only after the APKs are on the download page. Take both
 values from `app/build.gradle.kts`. The name may have at most 20 characters: digits, dots, letters from A to Z and minus.
+Up to 14 characters, such as `3.13.0-beta.12`, fit on one line of a small phone.
 While the file is missing or damaged, nobody hears of the update. A unit test checks that the app can read it.
 
 If GitHub does not send the file, the app asks for it at `center2055.github.io/OnionHop`. That address only works while

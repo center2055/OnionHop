@@ -133,7 +133,7 @@
     <string name="home_tile_dismiss">No, gracias</string>
     <string name="home_private_dns">Algunas apps podrían no cargar</string>
     <string name="home_private_dns_hint">Pon el DNS privado en Automático</string>
-    <string name="home_new_version">Versión %1$s disponible</string>
+    <string name="home_new_version">Nueva versión: %1$s</string>
     <string name="home_new_version_hint">Abre la página de descargas</string>
     <string name="home_new_version_dismiss">Ocultar esta versión</string>
 

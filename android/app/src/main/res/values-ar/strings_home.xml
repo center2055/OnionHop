@@ -141,7 +141,7 @@
 
     <string name="home_tile_dismiss">لا، شكرًا</string>
     <string name="home_private_dns">قد لا تعمل بعض التطبيقات</string>
-    <string name="home_private_dns_hint">اضبط DNS الخاص على تلقائي</string>
+    <string name="home_private_dns_hint">نظام أسماء النطاقات الخاص: تلقائي</string>
     <string name="home_new_version">الإصدار %1$s متاح</string>
     <string name="home_new_version_hint">يفتح صفحة التنزيل</string>
     <string name="home_new_version_dismiss">إخفاء هذا الإصدار</string>

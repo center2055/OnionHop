@@ -5,11 +5,17 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.center2055.onionhop.ui.home.HomeRow
+import io.github.center2055.onionhop.ui.home.HomeRows
+import io.github.center2055.onionhop.ui.theme.OnionHopTheme
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -20,6 +26,9 @@ import org.junit.runner.RunWith
 class HomeFitsTest {
     @get:Rule
     val rule = createComposeRule()
+
+    private val languages = listOf("en", "de", "es", "fr", "tr", "ru", "ar", "fa", "zh-CN")
+    private val notices = listOf(HomeRow.PrivateDns, HomeRow.NewVersion(newVersion))
 
     @Test
     fun homeFitsOnAShortPhone() {
@@ -41,6 +50,38 @@ class HomeFitsTest {
             shot.name to pixelsToScroll()
         }.filterValues { it > 0f }
         assertEquals(emptyMap<String, Float>(), tooLong)
+    }
+
+    /** A second line would push Home over the edge of a short phone. */
+    @Test
+    fun noticesTakeOneLineInEveryLanguage() {
+        var language by mutableStateOf(languages.first())
+        rule.setContent {
+            val frame = Frame.Short.copy(locale = Locale.forLanguageTag(language))
+            key(language) {
+                FixedWindow(frame, rememberGraphicsLayer()) {
+                    OnionHopTheme(frame.theme, dynamicColour = false) {
+                        HomeRows(notices, route = emptyList(), onOpen = {}, onDismiss = {})
+                    }
+                }
+            }
+        }
+        val wrapped = languages.flatMap { tag ->
+            rule.runOnUiThread { language = tag }
+            rule.waitForIdle()
+            val texts = shownTexts()
+            assertEquals("texts in $tag", 2 * notices.size, texts.size)
+            texts.filter { it.lineCount > 1 }.map { "$tag: ${it.layoutInput.text}" }
+        }
+        assertEquals(emptyList<String>(), wrapped)
+    }
+
+    private fun shownTexts(): List<TextLayoutResult> {
+        val texts = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+        val nodes = rule.onAllNodes(texts, useUnmergedTree = true).fetchSemanticsNodes()
+        return rule.runOnUiThread {
+            buildList { nodes.forEach { it.config[SemanticsActions.GetTextLayoutResult].action!!(this) } }
+        }
     }
 
     private fun pixelsToScroll(): Float {

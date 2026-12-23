@@ -130,7 +130,7 @@
     <string name="home_tile_dismiss">نه، ممنون</string>
     <string name="home_private_dns">شاید بعضی برنامه‌ها باز نشوند</string>
     <string name="home_private_dns_hint">&#x200F;DNS خصوصی را روی خودکار بگذارید</string>
-    <string name="home_new_version">نسخه %1$s منتشر شد</string>
+    <string name="home_new_version">نسخه جدید: %1$s</string>
     <string name="home_new_version_hint">صفحه دانلود را باز می‌کند</string>
     <string name="home_new_version_dismiss">پنهان کردن این نسخه</string>
 
