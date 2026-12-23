@@ -148,9 +148,7 @@ fi
 begin "5. Connect without internet, with \"Block internet while connecting\""
 if [ "$offline_works" = yes ]; then
   open_app >/dev/null
-  tap Settings
-  tap "Block internet while connecting"
-  tap Home
+  block_while_connecting
   tap Disconnect
   wait_until 20 on_screen Connect || fail "the app did not disconnect"
   go_offline
@@ -172,3 +170,4 @@ tap Disconnect
 wait_until 30 tor_is no || fail "the internet did not come back without Tor"
 wait_until 10 runs_no_tor || fail "Tor or lyrebird is still running"
 ok
+if [ "$offline_works" = yes ]; then block_while_connecting; fi # off again for what comes next

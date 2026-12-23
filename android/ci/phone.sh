@@ -32,6 +32,12 @@ tap() {
   done
   echo "FAILED: \"$1\" is not on the screen"; return 1
 }
+# Turns the switch over, whatever it was.
+block_while_connecting() {
+  tap Settings
+  tap "Block internet while connecting"
+  tap Home
+}
 # Leaves the middle of the element in x and y. Returns 1 if it is not there, and 2 if the screen could not be read:
 # scrolling on without having looked would miss the element.
 on_screen() {

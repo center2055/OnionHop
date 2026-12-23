@@ -38,7 +38,8 @@ connect() {
   open_app >/dev/null
   sleep 2
   on_screen Disconnect || tap Connect
-  wait_until 120 on_screen Disconnect
+  # The button says Disconnect as soon as the tunnel is open, which can be long before Tor is ready.
+  wait_until 120 on_screen $'Connected\nYour apps go through Tor.'
 }
 # The notice is in the last row, which may be below the edge of a small screen. Afterwards the button is there again.
 shows_notice() {
@@ -51,15 +52,13 @@ shows_notice() {
 
 # What Android knows about the servers. The made-up addresses and the ones of the server stay recognisable.
 name_addresses() {
-  sed -E 's/\b198\\.18\\.0\\.2\b/[our-dns]/g; s/\b2(4[1-9]|5[0-4])(\.[0-9]{1,3}){3}\b/[made-up]/g; s/\b8\.8\.(8\.8|4\.4)\b/[dns-google]/g' | hide_addresses | cut -c1-260
+  sed -E 's/\b198\.18\.0\.2\b/[our-dns]/g; s/\b2(4[1-9]|5[0-4])(\.[0-9]{1,3}){3}\b/[made-up]/g; s/\b8\.8\.(8\.8|4\.4)\b/[dns-google]/g' | hide_addresses | cut -c1-260
 }
 diagnose() {
-  echo "--- resolver"
-  adb shell dumpsys dnsresolver | grep -iE 'netid|private|strict|tls|dot|validat|server|mode' | tail -n 60 | name_addresses
-  echo "--- networks"
-  adb shell dumpsys connectivity | grep -iE 'vpn|private.?dns' | tail -n 40 | name_addresses
-  echo "--- log"
-  adb logcat -d -v time | grep -iE 'private.?dns|dnsotls|dnstls|resolv *\(|NetworkMonitor' | tail -n 80 | name_addresses
+  echo "--- what Android did with the server"
+  adb logcat -d -v time \
+    | grep -E 'alidat.*DnsTlsServer|Strict mode hostname res.*OK:|PROBE_PRIVDNS|updatePrivateDns|PRIVATE_DNS_BROKEN|Established by|OnionHop' \
+    | tail -n 80 | name_addresses
   echo "---"
 }
 
@@ -77,18 +76,21 @@ tap Disconnect
 wait_until 30 on_screen Connect || echo "Note: the app did not disconnect"
 load "The same without OnionHop" example.net www.gnu.org www.python.org
 
-if connect; then
-  load "Connected with the fixed server already set" www.mozilla.org www.w3.org www.rust-lang.org
-  diagnose
-  sleep 45
-  load "The same a minute later" www.postgresql.org www.apache.org
-  write_setting private_dns_mode opportunistic
-  sleep 3
-  write_setting private_dns_mode hostname
-  sleep 5
-  load "After the setting was changed to automatic and back" www.sqlite.org www.openssl.org
-  diagnose
-  tap Disconnect
-else
-  echo "No connection with the fixed server already set"
-fi
+compare() { # <title> <site...>
+  echo "=== $1"; shift
+  adb logcat -c || true
+  if connect; then
+    load "Right after connecting" "$1" "$2" "$3"
+    sleep 70
+    load "More than a minute later" "$4" "$5"
+    diagnose
+    tap Disconnect
+    wait_until 30 on_screen Connect || echo "Note: the app did not disconnect"
+  else
+    echo "No connection"
+  fi
+}
+compare "Fixed server, a usual connection" www.mozilla.org www.w3.org www.rust-lang.org www.postgresql.org www.apache.org
+block_while_connecting
+compare "Fixed server, blocking while connecting" www.sqlite.org www.openssl.org www.perl.org www.php.net www.ietf.org
+block_while_connecting
