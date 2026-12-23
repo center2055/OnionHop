@@ -65,6 +65,7 @@
     <string name="about_source">源代码</string>
     <string name="about_issues">报告问题</string>
     <string name="about_issues_hint">在 GitHub 上提交，所有人都能看到。</string>
+    <string name="about_support">支持 OnionHop</string>
     <string name="about_links_note">链接会在其他应用中打开，例如你的浏览器。只有 OnionHop 已连接时，它们才会经过 Tor。</string>
     <string name="about_no_browser">这部手机上没有可以打开此链接的应用。</string>
     <string name="about_tor">OnionHop 并非由 Tor Project 开发。Tor 是 The Tor Project, Inc. 的商标。</string>

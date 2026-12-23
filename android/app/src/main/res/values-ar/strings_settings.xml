@@ -65,6 +65,7 @@
     <string name="about_source">الشفرة المصدرية</string>
     <string name="about_issues">الإبلاغ عن مشكلة</string>
     <string name="about_issues_hint">على GitHub، حيث يمكن للجميع قراءته.</string>
+    <string name="about_support">ادعم OnionHop</string>
     <string name="about_links_note">تفتح الروابط في تطبيق آخر، مثل متصفحك. يجب أن يكون OnionHop متصلاً لكي تمر عبر Tor.</string>
     <string name="about_no_browser">لا يوجد على هذا الهاتف تطبيق يمكنه فتح هذا الرابط.</string>
     <string name="about_tor">&#x200F;OnionHop ليس من إنتاج مشروع Tor. والاسم Tor علامة تجارية لمنظمة The Tor Project, Inc.&#x200E;</string>

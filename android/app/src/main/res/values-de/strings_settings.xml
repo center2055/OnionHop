@@ -66,6 +66,7 @@
     <string name="about_source">Quellcode</string>
     <string name="about_issues">Problem melden</string>
     <string name="about_issues_hint">Auf GitHub, wo es alle lesen können.</string>
+    <string name="about_support">OnionHop unterstützen</string>
     <string name="about_links_note">Links öffnen sich in einer anderen App, zum Beispiel in deinem Browser. Sie laufen nur über Tor, wenn OnionHop verbunden ist.</string>
     <string name="about_no_browser">Keine App auf diesem Handy kann diesen Link öffnen.</string>
     <string name="about_tor">OnionHop wird nicht vom Tor Project entwickelt. Tor ist eine Marke von The Tor Project, Inc.</string>

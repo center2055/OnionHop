@@ -65,6 +65,7 @@
     <string name="about_source">Kaynak kodu</string>
     <string name="about_issues">Sorun bildir</string>
     <string name="about_issues_hint">GitHub\'da. Yazdıklarınızı herkes okuyabilir.</string>
+    <string name="about_support">OnionHop\'u destekle</string>
     <string name="about_links_note">Bağlantılar tarayıcınız gibi başka bir uygulamada açılır. Tor üzerinden açılmaları için OnionHop\'un bağlı olması gerekir.</string>
     <string name="about_no_browser">Bu telefonda bu bağlantıyı açabilecek bir uygulama yok.</string>
     <string name="about_tor">OnionHop, Tor Projesi tarafından geliştirilmemiştir. Tor, The Tor Project, Inc. kuruluşunun ticari markasıdır.</string>
