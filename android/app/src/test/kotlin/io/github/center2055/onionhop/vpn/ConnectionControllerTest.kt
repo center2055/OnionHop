@@ -213,6 +213,21 @@ class ConnectionControllerTest {
     }
 
     @Test
+    fun `trying again after a failure that blocks the internet lets nothing out`() = test { controller ->
+        options.value = VpnOptions(blockWhileConnecting = true)
+        connector.attempts += fails(nothingThere)
+        connect(controller)
+        wait(1_000)
+        assertTrue(controller.stateAs<Failed>().holdsTraffic)
+
+        connect(controller)
+        assertTrue(controller.stateAs<Connecting>().holdsTraffic)
+        assertTrue(tunnelIsOpen)
+        assertFalse("close 1" in events)
+        assertEquals(2, connector.requests.size)
+    }
+
+    @Test
     fun `an always-on VPN blocks from the start and never stops trying`() = test { controller ->
         host.systemVpn = SystemVpn(alwaysOn = true, lockdown = true)
         repeat(7) { connector.attempts += fails(nothingThere, afterMillis = 0) }

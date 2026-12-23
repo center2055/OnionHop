@@ -6,6 +6,9 @@
     <string name="settings_exit">Austrittsland</string>
     <string name="settings_boot">Nach Neustart verbinden</string>
     <string name="settings_boot_hint">OnionHop verbindet sich, sobald du dein Handy entsperrt hast.</string>
+    <string name="settings_background">Im Hintergrund weiterlaufen</string>
+    <string name="settings_background_hint">Hilft, wenn dein Handy OnionHop beendet, um Akku zu sparen.</string>
+    <string name="settings_background_allowed">Erlaubt. Manche Handys haben zusätzlich eine eigene Akku-Einstellung für Apps.</string>
     <string name="settings_tile">Kachel zu den Schnelleinstellungen hinzufügen</string>
     <string name="settings_tile_hint">Verbinden und trennen, ohne OnionHop zu öffnen.</string>
     <string name="settings_reset">Smart Connect zurücksetzen</string>

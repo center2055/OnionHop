@@ -30,6 +30,7 @@
     <string name="notification_disconnecting">در حال قطع اتصال</string>
     <string name="notification_action_cancel">لغو</string>
     <string name="notification_action_disconnect">قطع اتصال</string>
+    <string name="notification_action_try_again">تلاش دوباره</string>
     <string name="notification_action_new_identity">هویت جدید</string>
 
     <string name="transport_direct">اتصال مستقیم</string>

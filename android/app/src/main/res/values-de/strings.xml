@@ -31,6 +31,7 @@
     <string name="notification_disconnecting">Wird getrennt</string>
     <string name="notification_action_cancel">Abbrechen</string>
     <string name="notification_action_disconnect">Trennen</string>
+    <string name="notification_action_try_again">Erneut versuchen</string>
     <string name="notification_action_new_identity">Neue Identität</string>
 
     <string name="transport_direct">Direkt</string>

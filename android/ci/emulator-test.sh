@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out="$PWD/ci-out"; mkdir -p "$out"
 pkg=io.github.center2055.onionhop.debug
+. ci/phone.sh
 apk() { ls "$1"/*"$2"*.apk | head -n 1; }
 
 adb wait-for-device
@@ -32,10 +33,15 @@ if [ "$api" = 35 ]; then
   adb pull "/sdcard/Android/data/$pkg/files/gallery" "$out/" || true
 fi
 shrunk=0; ./ci/preview-test.sh 2>&1 | tee "$out/preview.txt" || shrunk=1
+rough=0
+if [ "$shrunk" = 0 ] && { [ "$api" = 26 ] || [ "$api" = 35 ]; }; then
+  ./ci/rough-test.sh 2>&1 | tee "$out/rough.txt" || rough=1
+fi
 # Only this app's lines and crashes, and no addresses: the file is public.
 adb logcat -d -s OnionHop:* ConnectTest:* TestRunner:* AndroidRuntime:* DEBUG:* ActivityManager:E \
-  | sed -E 's/([0-9]{1,3}\.){3}[0-9]{1,3}/[ip]/g' > "$out/logcat.txt" || true
+  | hide_addresses > "$out/logcat.txt" || true
 [ "$shrunk" = 0 ]
+[ "$rough" = 0 ]
 # am instrument exits 0 even when tests fail.
 grep -q '^OK (' "$out/instrument.txt"
 if [ "$api" = 35 ]; then

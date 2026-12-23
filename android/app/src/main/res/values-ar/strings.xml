@@ -30,6 +30,7 @@
     <string name="notification_disconnecting">جارٍ قطع الاتصال</string>
     <string name="notification_action_cancel">إلغاء</string>
     <string name="notification_action_disconnect">قطع الاتصال</string>
+    <string name="notification_action_try_again">إعادة المحاولة</string>
     <string name="notification_action_new_identity">هوية جديدة</string>
 
     <string name="transport_direct">الاتصال المباشر</string>

@@ -30,6 +30,7 @@
     <string name="notification_disconnecting">Desconectando</string>
     <string name="notification_action_cancel">Cancelar</string>
     <string name="notification_action_disconnect">Desconectar</string>
+    <string name="notification_action_try_again">Reintentar</string>
     <string name="notification_action_new_identity">Nueva identidad</string>
 
     <string name="transport_direct">Conexión directa</string>

@@ -5,6 +5,9 @@
     <string name="settings_exit">خروجی</string>
     <string name="settings_boot">اتصال پس از راه‌اندازی دوباره</string>
     <string name="settings_boot_hint">پس از باز کردن قفل گوشی، OnionHop وصل می‌شود.</string>
+    <string name="settings_background">ادامه کار در پس‌زمینه</string>
+    <string name="settings_background_hint">اگر گوشی شما برای صرفه‌جویی در باتری OnionHop را می‌بندد، این کمک می‌کند.</string>
+    <string name="settings_background_allowed">مجاز است. بعضی گوشی‌ها تنظیم باتری جداگانه‌ای هم برای برنامه‌ها دارند.</string>
     <string name="settings_tile">افزودن دکمه به تنظیمات سریع</string>
     <string name="settings_tile_hint">وصل و قطع کردن بدون باز کردن OnionHop.</string>
     <string name="settings_reset">بازنشانی Smart Connect</string>
