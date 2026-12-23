@@ -109,10 +109,6 @@ private fun HomeLine(
             stringResource(R.string.settings_tile), onClick,
             dismissLabel = stringResource(R.string.home_tile_dismiss), { onDismiss(row) }, position, modifier,
         )
-        HomeRow.PrivateDns -> LinkRow(
-            stringResource(R.string.home_private_dns), onClick, position, modifier,
-            hint = stringResource(R.string.home_private_dns_hint),
-        )
         is HomeRow.NewVersion -> OfferRow(
             newVersionText(row.version), onClick,
             dismissLabel = stringResource(R.string.home_new_version_dismiss), { onDismiss(row) }, position, modifier,

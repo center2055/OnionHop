@@ -28,6 +28,8 @@
         <item quantity="one">Deine Apps laufen über Tor, bis auf %d.</item>
         <item quantity="other">Deine Apps laufen über Tor, bis auf %d.</item>
     </plurals>
+    <string name="home_private_dns">Privates DNS blockiert Apps</string>
+    <string name="home_private_dns_sentence">Tor ist verbunden, aber Android erreicht deinen Server für Privates DNS nicht. Die meisten Apps laden nicht.</string>
     <string name="home_reconnecting">Wird neu verbunden</string>
     <string name="home_reconnecting_all">Das Internet ist blockiert, bis Tor wieder da ist.</string>
     <string name="home_reconnecting_some">Apps, die Tor nutzen, haben kein Internet, bis Tor wieder da ist.</string>
@@ -96,6 +98,8 @@
     <string name="home_next_clock_hint">Öffnet die Einstellungen für Datum und Uhrzeit</string>
     <string name="home_next_vpn">VPN-Einstellungen öffnen</string>
     <string name="home_next_vpn_hint">Schalte beim anderen VPN „Durchgehend aktives VPN“ aus</string>
+    <string name="home_next_network">Netzwerkeinstellungen öffnen</string>
+    <string name="home_private_dns_hint">Stell Privates DNS auf Automatisch</string>
     <string name="home_next_app_file">Richtige Version holen</string>
     <string name="home_next_app_file_hint">Öffnet GitHub in deinem Browser, ohne Tor</string>
     <string name="home_next_log">Brauchst du Hilfe?</string>
@@ -129,8 +133,6 @@
     <string name="home_new_identity_hint">Neue Verbindungen nutzen eine neue Route. Offene Verbindungen bleiben, wie sie sind.</string>
 
     <string name="home_tile_dismiss">Nein danke</string>
-    <string name="home_private_dns">Vielleicht laden nicht alle Apps</string>
-    <string name="home_private_dns_hint">Stell Privates DNS auf Automatisch</string>
     <string name="home_new_version">Version %1$s ist da</string>
     <string name="home_new_version_hint">Öffnet die Downloadseite</string>
     <string name="home_new_version_dismiss">Diese Version ausblenden</string>

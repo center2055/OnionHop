@@ -46,6 +46,9 @@ class TileLookTest {
         val blocked = TileLook(true, R.string.tile_blocked, Tap.OPEN_APP)
         assertEquals(blocked, tileLook(ConnectionState.Reconnecting(Transport.OBFS4, null)))
         assertEquals(blocked, failed(FailReason.TOR_STOPPED, holdsTraffic = true))
+        val exit = ExitInfo("192.0.2.1", "se")
+        val namesBlocked = ConnectionState.Connected(0, Transport.DIRECT, exit, AppScope.All, namesBlocked = true)
+        assertEquals(blocked, tileLook(namesBlocked))
         assertEquals(Tap.OPEN_APP, tileLook(ConnectionState.NoInternet(holdsTraffic = true)).onTap)
         assertEquals(Tap.DISCONNECT, tileLook(ConnectionState.NoInternet(holdsTraffic = false)).onTap)
     }

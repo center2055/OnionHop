@@ -30,6 +30,8 @@
         <item quantity="many">Vos applis passent par Tor, sauf %d.</item>
         <item quantity="other">Vos applis passent par Tor, sauf %d.</item>
     </plurals>
+    <string name="home_private_dns">Le DNS privé bloque des applis</string>
+    <string name="home_private_dns_sentence">Tor est connecté, mais Android n\'atteint pas votre serveur DNS privé. La plupart des applis ne chargeront pas.</string>
     <string name="home_reconnecting">Reconnexion…</string>
     <string name="home_reconnecting_all">Internet est bloqué jusqu\'au retour de Tor.</string>
     <string name="home_reconnecting_some">Les applis qui utilisent Tor n\'ont pas accès à Internet jusqu\'au retour de Tor.</string>
@@ -99,6 +101,8 @@
     <string name="home_next_clock_hint">Ouvre les paramètres de date et d\'heure</string>
     <string name="home_next_vpn">Ouvrir les paramètres VPN</string>
     <string name="home_next_vpn_hint">Désactivez «&#160;VPN permanent&#160;» pour l\'autre VPN</string>
+    <string name="home_next_network">Ouvrir les paramètres réseau</string>
+    <string name="home_private_dns_hint">Mettez DNS privé sur Automatique</string>
     <string name="home_next_app_file">Obtenir la bonne version</string>
     <string name="home_next_app_file_hint">Ouvre GitHub dans votre navigateur, sans Tor</string>
     <string name="home_next_log">Besoin d\'aide&#160;?</string>
@@ -132,8 +136,6 @@
     <string name="home_new_identity_hint">Les nouvelles connexions utilisent un nouveau circuit. Les connexions ouvertes ne changent pas.</string>
 
     <string name="home_tile_dismiss">Non merci</string>
-    <string name="home_private_dns">Des applis risquent de bloquer</string>
-    <string name="home_private_dns_hint">Mettez DNS privé sur Automatique</string>
     <string name="home_new_version">Mise à jour : %1$s</string>
     <string name="home_new_version_hint">Ouvre les téléchargements</string>
     <string name="home_new_version_dismiss">Masquer cette version</string>

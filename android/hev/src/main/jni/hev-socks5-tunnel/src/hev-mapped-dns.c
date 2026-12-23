@@ -7,6 +7,7 @@
  ============================================================================
  */
 
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,8 +21,12 @@
 #include "hev-mapped-dns.h"
 
 #define HEV_MAPPED_DNS_NAME_MAX 256
+#define DNS_RCODE_SERVFAIL 2
 
 static HevMappedDNS *singleton;
+
+/* Not a part of the object, because it has to outlast the tunnel. */
+static atomic_int answering = 1;
 
 typedef struct _DNSHdr DNSHdr;
 
@@ -74,6 +79,12 @@ void
 hev_mapped_dns_put (HevMappedDNS *self)
 {
     singleton = self;
+}
+
+void
+hev_mapped_dns_set_answering (int on)
+{
+    atomic_store (&answering, on);
 }
 
 static HevMappedDNSNode *
@@ -232,6 +243,7 @@ hev_mapped_dns_handle (HevMappedDNS *self, void *req, int qlen, void *res,
     DNSHdr *shdr = res;
     const uint8_t *rb = req;
     uint8_t *sb = res;
+    int answers = atomic_load (&answering);
     uint16_t qd, fl;
     int ips[32];
     int ipo[32];
@@ -274,7 +286,8 @@ hev_mapped_dns_handle (HevMappedDNS *self, void *req, int qlen, void *res,
         if (noff > 0x3fff)
             return -1;
 
-        if ((read_u16 (&rb[off + 0]) == 1) && (read_u16 (&rb[off + 2]) == 1)) {
+        if (answers && (read_u16 (&rb[off + 0]) == 1) &&
+            (read_u16 (&rb[off + 2]) == 1)) {
             int idx;
 
             idx = hev_mapped_dns_find (self, name);
@@ -301,6 +314,11 @@ hev_mapped_dns_handle (HevMappedDNS *self, void *req, int qlen, void *res,
 
         off += 16;
     }
+
+    /* An error makes the resolver ask again later. With no reply at all it
+     * would wait, and an empty reply would mean that the name has no address. */
+    if (!answers)
+        fl |= DNS_RCODE_SERVFAIL;
 
     shdr->fl = htons (fl | 0x8000 | ((fl & 0x100) >> 1));
     shdr->an = htons (ipn);

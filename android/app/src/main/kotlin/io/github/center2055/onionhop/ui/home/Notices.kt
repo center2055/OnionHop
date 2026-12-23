@@ -4,11 +4,10 @@ import io.github.center2055.onionhop.core.update.LatestVersion
 import io.github.center2055.onionhop.settings.Settings
 
 /** What Home may have to say while connected, apart from the connection itself. */
-data class Notices(val hasFixedPrivateDns: Boolean = false, val newVersion: LatestVersion? = null)
+data class Notices(val newVersion: LatestVersion? = null)
 
 /** Only one at a time, the most important first. The next one comes when the user has dealt with it. */
 internal fun Notices.first(settings: Settings, canOfferTile: Boolean): HomeRow? = when {
-    hasFixedPrivateDns -> HomeRow.PrivateDns
     newVersion != null && newVersion.versionCode != settings.hiddenVersion -> HomeRow.NewVersion(newVersion)
     canOfferTile && !settings.tileOffered -> HomeRow.TileOffer
     else -> null

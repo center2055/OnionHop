@@ -14,6 +14,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.center2055.onionhop.ui.home.HomeRow
 import io.github.center2055.onionhop.ui.home.HomeRows
+import io.github.center2055.onionhop.ui.home.NextStep
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -28,13 +29,13 @@ class HomeFitsTest {
     val rule = createComposeRule()
 
     private val languages = listOf("en", "de", "es", "fr", "tr", "ru", "ar", "fa", "zh-CN")
-    private val notices = listOf(HomeRow.PrivateDns, HomeRow.NewVersion(newVersion))
+    private val notices = listOf(HomeRow.Step(NextStep.PRIVATE_DNS), HomeRow.NewVersion(newVersion))
 
     @Test
     fun homeFitsOnAShortPhone() {
         val names = setOf(
             "home-off", "home-connecting", "home-checking", "home-connected", "home-connected-first-time",
-            "home-connected-private-dns", "home-connected-new-version",
+            "home-connected-new-version", "home-private-dns-blocks",
         )
         val usual = shots.filter { it.name in names }
         assertEquals(names.size, usual.size)
@@ -48,6 +49,23 @@ class HomeFitsTest {
             rule.runOnUiThread { current = shot }
             rule.mainClock.advanceTimeBy(3_000)
             shot.name to pixelsToScroll()
+        }.filterValues { it > 0f }
+        assertEquals(emptyMap<String, Float>(), tooLong)
+    }
+
+    @Test
+    fun blockedNamesFitInEveryLanguage() {
+        val shot = shots.single { it.name == "home-private-dns-blocks" }
+        var language by mutableStateOf(languages.first())
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            val frame = Frame.Short.copy(locale = Locale.forLanguageTag(language))
+            key(language) { FixedWindow(frame, rememberGraphicsLayer()) { ShownScreen(shot, frame.theme) } }
+        }
+        val tooLong = languages.associateWith { tag ->
+            rule.runOnUiThread { language = tag }
+            rule.mainClock.advanceTimeBy(3_000)
+            pixelsToScroll()
         }.filterValues { it > 0f }
         assertEquals(emptyMap<String, Float>(), tooLong)
     }

@@ -21,6 +21,7 @@ internal fun tileLook(state: ConnectionState): TileLook = when (state) {
     ConnectionState.NeedsPermission -> TileLook(false, R.string.tile_needs_permission, TileLook.Tap.OPEN_APP)
     is ConnectionState.Preparing, is ConnectionState.Connecting, is ConnectionState.Checking ->
         TileLook(true, R.string.tile_connecting, TileLook.Tap.DISCONNECT)
+    is ConnectionState.Connected if state.namesBlocked -> blocked
     is ConnectionState.Connected ->
         TileLook(true, R.string.tile_on, TileLook.Tap.DISCONNECT, state.exit?.countryCode)
     is ConnectionState.Reconnecting -> blocked

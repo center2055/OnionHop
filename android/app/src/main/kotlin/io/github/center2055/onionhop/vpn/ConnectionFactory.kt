@@ -26,6 +26,7 @@ fun createConnection(
         connector = connector,
         tunnel = TunSession(engine, networks::hasVpn),
         networks = networks,
+        names = networks,
         exits = TorProjectExitLookup(),
         options = options,
         memory = memory,

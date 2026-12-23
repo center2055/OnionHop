@@ -18,11 +18,15 @@ interface TunnelEngine {
 
     /** Returns when the engine no longer touches the interface. */
     suspend fun stop()
+
+    /** Whether apps get answers when they ask for names. Also counts for an engine that starts later. */
+    fun answerNames(on: Boolean)
 }
 
 /** The VPN interface together with the engine that serves it. It lives longer than any single Tor. */
 class TunSession(private val engine: TunnelEngine, private val androidShowsVpn: () -> Boolean) {
-    enum class Result { OPEN, NO_PERMISSION, NO_APPS, NOT_WORKING }
+    /** REPLACED is OPEN, too, but with a new interface in the place of an old one. */
+    enum class Result { OPEN, REPLACED, NO_PERMISSION, NO_APPS, NOT_WORKING }
 
     private data class Settings(val spec: TunnelSpec, val socksPort: Int)
 
@@ -33,12 +37,15 @@ class TunSession(private val engine: TunnelEngine, private val androidShowsVpn: 
     /** While this is true, no app in the tunnel reaches the internet without Tor. */
     val isOpen: Boolean get() = tun != null
 
+    /** While names are off, the apps only hear "try later". They never ask anybody else. */
+    fun answerNames(on: Boolean) = engine.answerNames(on)
+
     /** Waits for a change to finish, because the engine stands still for a moment then. */
     suspend fun isWorking(): Boolean = changing.withLock { isOpen && engine.isRunning }
 
     /**
      * Opens the tunnel or changes it to [spec] and [socksPort]. The new interface comes up before the old one goes
-     * down, so no app gets a direct connection in between. On any other result than OPEN an interface may remain.
+     * down, so no app gets a direct connection in between. After a failure an interface may remain.
      */
     suspend fun open(host: TunnelHost, spec: TunnelSpec, socksPort: Int): Result = changing.withLock {
         // Without this a cancelled caller could open the tunnel again right after close().
@@ -60,7 +67,11 @@ class TunSession(private val engine: TunnelEngine, private val androidShowsVpn: 
                 previous.close()
             }
         }
-        if (engine.start(next.fd, socksPort) && awaitVpn()) Result.OPEN else Result.NOT_WORKING
+        when {
+            !engine.start(next.fd, socksPort) || !awaitVpn() -> Result.NOT_WORKING
+            previous != null -> Result.REPLACED
+            else -> Result.OPEN
+        }
     }
 
     suspend fun close() = withContext(NonCancellable) {

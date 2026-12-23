@@ -147,6 +147,18 @@ class HomeUiTest {
     }
 
     @Test
+    fun `while names are blocked Home says why the apps do not load, and what helps`() {
+        val exit = ExitInfo("203.0.113.7", "se")
+        val ui = ui(connected(exit).copy(namesBlocked = true))
+        assertEquals(R.string.home_private_dns, ui.title)
+        assertEquals(Words(R.string.home_private_dns_sentence), ui.sentence)
+        assertEquals(HomeButton.DISCONNECT, ui.button)
+        assertEquals(HomeRow.Step(NextStep.PRIVATE_DNS), ui.rows.first())
+        assertTrue(HomeRow.Exit(exit) in ui.rows)
+        assertNull("that would sound as if all was well", ui.connectedSince)
+    }
+
+    @Test
     fun `the browser check is offered only while connected`() {
         assertTrue(HomeRow.BrowserCheck(allApps = true) in ui(connected()).rows)
         assertTrue(HomeRow.BrowserCheck(allApps = false) in ui(connected(scope = AppScope.Only(1))).rows)

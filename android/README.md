@@ -36,8 +36,8 @@ Every push to the branch `android` builds the app and tests it on emulators with
 - `ci/preview-test.sh` connects and disconnects with the shrunk build.
 - `ci/rough-test.sh` takes the network away, updates and kills the app, and watches for traffic that gets around Tor.
 - `ci/censored-test.sh` blocks all public Tor relays and checks that the app gets through with a bridge.
-- `ci/private-dns-measure.sh` reports whether websites still load while Private DNS is set to a fixed server. It
-  measures and never fails.
+- `ci/private-dns-test.sh` sets Private DNS to a fixed server and checks that websites load as soon as the app says
+  "Connected", and that it says what is wrong if the server cannot be reached.
 - `ci/check-native.sh` compares Tor and lyrebird inside the finished APKs with the checked files.
 
 These scripts change settings of the device and end apps. Use them with an emulator, not with your own phone.

@@ -59,9 +59,6 @@ internal sealed interface HomeRow {
     /** A button in Android's Quick Settings, offered after the first connection until the user has answered. */
     data object TileOffer : HomeRow
 
-    /** Android asks a server of the user's choice for addresses, and apps may fail because of that. */
-    data object PrivateDns : HomeRow
-
     data class NewVersion(val version: LatestVersion) : HomeRow
     data class Step(val step: NextStep) : HomeRow
 }
@@ -101,6 +98,16 @@ internal fun homeUi(
             rows = listOf(HomeRow.Bridge(name(state.transport), needsReconnect), HomeRow.ExitChoice(settings.exitCountry)),
             sentence = Words(R.string.home_checking_sentence),
             notes = listOf(meanwhile(state.holdsTraffic, scope, lockdown)),
+        )
+        // No word about how long it has been connected: that would sound as if all was well.
+        is ConnectionState.Connected if state.namesBlocked -> HomeUi(
+            bulb, R.string.home_private_dns, HomeButton.DISCONNECT,
+            rows = listOf(
+                HomeRow.Step(NextStep.PRIVATE_DNS),
+                HomeRow.Bridge(name(state.transport), needsReconnect),
+                state.exit?.let(HomeRow::Exit) ?: HomeRow.ExitChoice(settings.exitCountry, lookingUp = true),
+            ),
+            sentence = Words(R.string.home_private_dns_sentence),
         )
         is ConnectionState.Connected -> HomeUi(
             bulb, R.string.home_connected, HomeButton.DISCONNECT,

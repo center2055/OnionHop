@@ -35,6 +35,8 @@
         <item quantity="many">تمر تطبيقاتك عبر Tor، باستثناء %d تطبيقًا.</item>
         <item quantity="other">تمر تطبيقاتك عبر Tor، باستثناء %d تطبيق.</item>
     </plurals>
+    <string name="home_private_dns">نظام أسماء النطاقات الخاص لا يعمل</string>
+    <string name="home_private_dns_sentence">&#x200F;Tor متصل، لكن Android لا يستطيع الوصول إلى خادم نظام أسماء النطاقات الخاص. لن تعمل معظم التطبيقات.</string>
     <string name="home_reconnecting">جارٍ إعادة الاتصال</string>
     <string name="home_reconnecting_all">الإنترنت محظور إلى أن يعود Tor.</string>
     <string name="home_reconnecting_some">التطبيقات التي تستخدم Tor بلا إنترنت إلى أن يعود Tor.</string>
@@ -107,6 +109,8 @@
     <string name="home_next_clock_hint">يفتح إعدادات التاريخ والوقت</string>
     <string name="home_next_vpn">فتح إعدادات VPN</string>
     <string name="home_next_vpn_hint">أوقف التشغيل الدائم لشبكة VPN الأخرى</string>
+    <string name="home_next_network">فتح إعدادات الشبكة</string>
+    <string name="home_private_dns_hint">نظام أسماء النطاقات الخاص: تلقائي</string>
     <string name="home_next_app_file">تنزيل الإصدار الصحيح</string>
     <string name="home_next_app_file_hint">يفتح GitHub في متصفحك، بدون Tor</string>
     <string name="home_next_log">هل تحتاج إلى مساعدة؟</string>
@@ -140,8 +144,6 @@
     <string name="home_new_identity_hint">تستخدم الاتصالات الجديدة مسارًا جديدًا. تبقى الاتصالات المفتوحة كما هي.</string>
 
     <string name="home_tile_dismiss">لا، شكرًا</string>
-    <string name="home_private_dns">قد لا تعمل بعض التطبيقات</string>
-    <string name="home_private_dns_hint">نظام أسماء النطاقات الخاص: تلقائي</string>
     <string name="home_new_version">الإصدار %1$s متاح</string>
     <string name="home_new_version_hint">يفتح صفحة التنزيل</string>
     <string name="home_new_version_dismiss">إخفاء هذا الإصدار</string>

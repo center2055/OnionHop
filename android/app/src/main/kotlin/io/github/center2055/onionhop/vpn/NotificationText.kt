@@ -43,6 +43,12 @@ internal fun notificationText(state: ConnectionState): NotificationText? = when 
         stopAction = StopAction.CANCEL,
     )
     is ConnectionState.Checking -> connecting(R.string.notification_checking)
+    is ConnectionState.Connected if state.namesBlocked -> NotificationText(
+        title = R.string.home_private_dns,
+        detail = text(R.string.home_private_dns_hint),
+        stopAction = StopAction.DISCONNECT,
+        offersNewIdentity = true,
+    )
     is ConnectionState.Connected -> NotificationText(
         title = R.string.notification_connected,
         detail = state.exit?.countryCode?.let(NotificationText.Detail::Exit) ?: text(scopeText(state.scope)),
@@ -83,6 +89,7 @@ internal fun hiddenNotificationText(state: ConnectionState, @StringRes name: Int
 
 @StringRes
 private fun hiddenDetail(state: ConnectionState): Int = when (state) {
+    is ConnectionState.Connected if state.namesBlocked -> R.string.hidden_problem
     is ConnectionState.Connected -> R.string.hidden_running
     is ConnectionState.NoInternet -> R.string.notification_no_internet
     is ConnectionState.Failed ->

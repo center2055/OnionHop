@@ -37,6 +37,7 @@ internal fun bulbLook(state: ConnectionState): BulbLook = when (state) {
     is ConnectionState.Preparing -> Rest
     is ConnectionState.Connecting -> progress(state.bootstrap.percent, BulbTone.ACTIVE)
     is ConnectionState.Checking -> BulbLook(100f, ROUTE_VERIFYING, motion = BulbMotion.VERIFYING)
+    is ConnectionState.Connected if state.namesBlocked -> Blocked
     is ConnectionState.Connected -> BulbLook(100f, 1f, BulbTone.VERIFIED)
     is ConnectionState.Reconnecting -> Blocked.copy(motion = BulbMotion.HOLDING)
     is ConnectionState.NoInternet -> if (state.holdsTraffic) Blocked else Rest

@@ -52,6 +52,23 @@ class NotificationTextTest {
     }
 
     @Test
+    fun `while names are blocked nothing says that all is well`() {
+        val exit = ExitInfo("192.0.2.1", "se")
+        val blocked = ConnectionState.Connected(0, Transport.DIRECT, exit, AppScope.All, namesBlocked = true)
+        assertEquals(
+            NotificationText(
+                R.string.home_private_dns, Detail.Text(R.string.home_private_dns_hint), null, StopAction.DISCONNECT,
+                offersNewIdentity = true,
+            ),
+            notificationText(blocked),
+        )
+        assertEquals(
+            NotificationText(R.string.look_notes, Detail.Text(R.string.hidden_problem), null, StopAction.STOP),
+            hiddenNotificationText(blocked, R.string.look_notes),
+        )
+    }
+
+    @Test
     fun `waiting for internet can be cancelled, or disconnected if it blocks the internet`() {
         assertEquals(StopAction.CANCEL, notificationText(ConnectionState.NoInternet(false))?.stopAction)
         val blocked = notificationText(ConnectionState.NoInternet(true))

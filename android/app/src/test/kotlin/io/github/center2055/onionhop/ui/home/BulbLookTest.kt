@@ -25,6 +25,7 @@ class BulbLookTest {
     fun `a blocked connection stops the line before the first layer`() {
         val states = listOf(
             ConnectionState.Reconnecting(Transport.DIRECT, null), ConnectionState.NoInternet(holdsTraffic = true),
+            ConnectionState.Connected(0, Transport.DIRECT, null, AppScope.All, namesBlocked = true),
         )
         for (state in states) {
             val look = bulbLook(state)

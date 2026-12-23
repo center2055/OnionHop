@@ -19,4 +19,10 @@ object TProxyService {
 
     /** tx packets, tx bytes, rx packets, rx bytes; tx is what apps sent. */
     @JvmStatic external fun TProxyGetStats(): LongArray
+
+    /**
+     * Whether the tunnel answers questions for names. While it does not, they get an error that means "try later". The
+     * choice also counts for tunnels that start later, and may be made at any time.
+     */
+    @JvmStatic external fun TProxyAnswerNames(on: Boolean)
 }

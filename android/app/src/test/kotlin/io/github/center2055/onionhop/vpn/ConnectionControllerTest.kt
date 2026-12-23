@@ -21,6 +21,9 @@ import io.github.center2055.onionhop.vpn.FakeConnector.Companion.attempting
 import io.github.center2055.onionhop.vpn.FakeConnector.Companion.fails
 import io.github.center2055.onionhop.vpn.FakeConnector.Companion.hangs
 import io.github.center2055.onionhop.vpn.FakeConnector.Companion.succeeds
+import io.github.center2055.onionhop.vpn.FakeEngine.Companion.NAMES_OFF
+import io.github.center2055.onionhop.vpn.FakeEngine.Companion.NAMES_ON
+import io.github.center2055.onionhop.vpn.FakeNames.Companion.RECHECK
 import java.io.IOException
 import java.net.ServerSocket
 import kotlin.time.Duration.Companion.seconds
@@ -41,11 +44,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ConnectionControllerTest {
-    private val events = mutableListOf<String>()
+    /** What happens to the tunnel and to names, in order. */
+    private val steps = mutableListOf<String>()
+
+    /** The tunnel alone. */
+    private val events get() = steps.filter { it !in setOf(NAMES_ON, NAMES_OFF, RECHECK) }
     private val connector = FakeConnector()
-    private val engine = FakeEngine(events)
-    private val host = FakeHost(events)
+    private val engine = FakeEngine(steps)
+    private val host = FakeHost(steps)
     private val networks = FakeNetworks()
+    private val names = FakeNames(steps)
     private val options = MutableStateFlow(VpnOptions())
     private val memory = FakeMemory()
     private val standby = FakeStandby()
@@ -64,7 +72,7 @@ class ConnectionControllerTest {
     private fun test(body: suspend TestScope.(ConnectionController) -> Unit) = runTest {
         val tunnel = TunSession(engine) { true }
         val parts = ConnectionParts(
-            connector, tunnel, networks, { exitIp }, options, memory, socksPort, standby, { boot },
+            connector, tunnel, networks, names, { exitIp }, options, memory, socksPort, standby, { boot },
             { currentTime }, log = {},
         )
         val controller = ConnectionController(parts, backgroundScope)
@@ -503,6 +511,147 @@ class ConnectionControllerTest {
         assertEquals("192.0.2.8", controller.stateAs<Connected>().exit?.ip)
     }
 
+    // Names, and a fixed Private DNS server
+
+    @Test
+    fun `names are on before a new tunnel opens`() = test { controller ->
+        connected(controller)
+        assertEquals(listOf(NAMES_OFF, NAMES_ON, "establish 1", "start 1 on $port"), steps)
+    }
+
+    @Test
+    fun `an open tunnel gives no answers until Tor is ready`() = test { controller ->
+        names.hasFixedServer.value = true
+        names.work = true
+        options.value = VpnOptions(blockWhileConnecting = true)
+        connector.attempts += fails(nothingThere)
+        connect(controller, ConnectTrigger.SYSTEM)
+        wait(1_000)
+        val opened = listOf(NAMES_OFF, "establish 1", "start 1 on $port")
+        assertEquals(opened, steps)
+
+        connector.attempts += succeeds(FakeSession())
+        wait(16_000)
+        assertTrue(controller.state.value is Connected)
+        assertEquals(opened + listOf(NAMES_ON, RECHECK), steps)
+    }
+
+    @Test
+    fun `names go off before Tor stops, and Android checks again after a reconnect`() = test { controller ->
+        names.hasFixedServer.value = true
+        names.work = true
+        val first = connected(controller, FakeSession(stopMillis = 2_000))
+        steps.clear()
+        connector.attempts += succeeds(FakeSession())
+        first.die()
+        runCurrent()
+        assertFalse(first.stopped)
+        assertEquals(listOf(NAMES_OFF), steps)
+        wait(3_000)
+        assertTrue(controller.state.value is Connected)
+        assertEquals(listOf(NAMES_OFF, NAMES_ON, RECHECK), steps)
+
+        steps.clear()
+        controller.disconnect()
+        runCurrent()
+        assertEquals(1, steps.count { it == NAMES_OFF })
+        assertFalse(NAMES_ON in steps)
+    }
+
+    @Test
+    fun `it says connected as soon as names work`() = test { controller ->
+        names.hasFixedServer.value = true
+        connector.attempts += succeeds(FakeSession())
+        connect(controller)
+        wait(4_000)
+        assertEquals(ConnectionState.Checking(Transport.OBFS4, holdsTraffic = true), controller.state.value)
+        names.work = true
+        wait(1_000)
+        assertFalse(controller.stateAs<Connected>().namesBlocked)
+        assertTrue(history.none { it is Connected && it.namesBlocked })
+    }
+
+    @Test
+    fun `names that do not work are never called a calm connected`() = test { controller ->
+        names.hasFixedServer.value = true
+        connector.attempts += succeeds(FakeSession())
+        connect(controller)
+        wait(10_999)
+        assertTrue(controller.state.value is ConnectionState.Checking)
+        wait(1)
+        assertTrue(controller.stateAs<Connected>().namesBlocked)
+        assertTrue(history.none { it is Connected && !it.namesBlocked })
+
+        steps.clear()
+        wait(60_000)
+        assertEquals("Android is asked every 30 s", listOf(RECHECK, RECHECK), steps)
+        names.work = true
+        wait(2_000)
+        assertFalse(controller.stateAs<Connected>().namesBlocked)
+        steps.clear()
+        wait(120_000)
+        assertTrue(steps.isEmpty())
+
+        names.work = false
+        wait(9_000)
+        assertFalse("Android may still be checking", controller.stateAs<Connected>().namesBlocked)
+        wait(4_000)
+        assertTrue(controller.stateAs<Connected>().namesBlocked)
+        assertEquals("the exit stays", "se", controller.stateAs<Connected>().exit?.countryCode)
+        names.hasFixedServer.value = false
+        runCurrent()
+        assertFalse("the setting is Automatic again", controller.stateAs<Connected>().namesBlocked)
+    }
+
+    @Test
+    fun `setting the server back to automatic ends the wait`() = test { controller ->
+        names.hasFixedServer.value = true
+        connector.attempts += succeeds(FakeSession())
+        connect(controller)
+        wait(3_000)
+        names.hasFixedServer.value = false
+        wait(1_000)
+        assertFalse(controller.stateAs<Connected>().namesBlocked)
+    }
+
+    @Test
+    fun `a Tor that dies while names are awaited was never connected`() = test { controller ->
+        names.hasFixedServer.value = true
+        val session = FakeSession()
+        connector.attempts += succeeds(session)
+        connect(controller)
+        wait(3_000)
+        session.die()
+        wait(20_000)
+        assertTrue(session.stopped)
+        assertTrue(tunnelIsOpen)
+        assertEquals(NAMES_OFF, steps.last())
+        assertTrue(history.none { it is Connected })
+    }
+
+    @Test
+    fun `without a fixed server nothing waits and nothing is checked`() = test { controller ->
+        connected(controller)
+        options.value = VpnOptions(allowLan = true)
+        wait(60_000)
+        assertFalse(controller.stateAs<Connected>().namesBlocked)
+        assertFalse(RECHECK in steps)
+    }
+
+    @Test
+    fun `Android checks again when the tunnel was replaced, and only then`() = test { controller ->
+        names.hasFixedServer.value = true
+        names.work = true
+        connected(controller)
+        steps.clear()
+        options.value = VpnOptions(exitCountry = "de") // needs no other tunnel
+        wait(5_000)
+        assertTrue(steps.isEmpty())
+        options.value = VpnOptions(allowLan = true)
+        wait(5_000)
+        assertEquals(listOf("establish 2", "stop", "close 1", "start 2 on $port", RECHECK), steps)
+    }
+
     // Networks
 
     @Test
@@ -529,7 +678,7 @@ class ConnectionControllerTest {
             "system" to { controller -> connect(controller, ConnectTrigger.SYSTEM) },
         )
         for ((way, start) in waysToBlock) for (status in listOf(Offline, Online(1, captivePortal = true))) {
-            events.clear()
+            steps.clear()
             networks.status.value = status
             options.value = VpnOptions()
             test { controller ->
@@ -791,7 +940,7 @@ class ConnectionControllerTest {
             },
         )
         for ((name, goThere) in waysIn) {
-            events.clear()
+            steps.clear()
             host.specs.clear()
             networks.status.value = Online(1)
             test { controller ->
@@ -868,7 +1017,7 @@ class ConnectionControllerTest {
     @Test
     fun `only the end of the current service ends the connection`() = test { controller ->
         connected(controller)
-        controller.serviceGone(FakeHost(events))
+        controller.serviceGone(FakeHost(steps))
         runCurrent()
         assertTrue(controller.state.value is Connected)
         controller.serviceGone(host)

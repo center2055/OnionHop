@@ -27,6 +27,8 @@
         <item quantity="one">%d uygulama dışında, uygulamalarınız internete Tor üzerinden bağlanıyor.</item>
         <item quantity="other">%d uygulama dışında, uygulamalarınız internete Tor üzerinden bağlanıyor.</item>
     </plurals>
+    <string name="home_private_dns">Gizli DNS çalışmıyor</string>
+    <string name="home_private_dns_sentence">Tor bağlı, ancak Android Gizli DNS sunucunuza ulaşamıyor. Çoğu uygulama açılmayacak.</string>
     <string name="home_reconnecting">Yeniden bağlanıyor</string>
     <string name="home_reconnecting_all">Tor yeniden bağlanana kadar internet engelli.</string>
     <string name="home_reconnecting_some">Tor yeniden bağlanana kadar Tor kullanan uygulamaların interneti yok.</string>
@@ -95,6 +97,8 @@
     <string name="home_next_clock_hint">Tarih ve saat ayarlarını açar</string>
     <string name="home_next_vpn">VPN ayarlarını aç</string>
     <string name="home_next_vpn_hint">Diğer VPN için “Her zaman açık VPN” seçeneğini kapatın</string>
+    <string name="home_next_network">Ağ ayarlarını aç</string>
+    <string name="home_private_dns_hint">Gizli DNS\'i Otomatik yapın</string>
     <string name="home_next_app_file">Doğru sürümü indir</string>
     <string name="home_next_app_file_hint">GitHub\'ı tarayıcınızda Tor olmadan açar</string>
     <string name="home_next_log">Yardım mı gerekiyor?</string>
@@ -128,8 +132,6 @@
     <string name="home_new_identity_hint">Yeni bağlantılar yeni bir rota kullanır. Açık bağlantılar olduğu gibi kalır.</string>
 
     <string name="home_tile_dismiss">Hayır, teşekkürler</string>
-    <string name="home_private_dns">Bazı uygulamalar açılmayabilir</string>
-    <string name="home_private_dns_hint">Gizli DNS\'i Otomatik yapın</string>
     <string name="home_new_version">Yeni sürüm: %1$s</string>
     <string name="home_new_version_hint">İndirme sayfasını açar</string>
     <string name="home_new_version_dismiss">Bu sürümü gizle</string>

@@ -11,7 +11,7 @@ import io.github.center2055.onionhop.ui.bridge.bridgeChoice
 import io.github.center2055.onionhop.ui.home.HomeText.Part
 import io.github.center2055.onionhop.ui.home.HomeText.Words
 
-/** What the user can do after a failure, apart from trying again. */
+/** What the user can do when something does not work, apart from trying again. */
 internal enum class NextStep(@StringRes val title: Int, @StringRes val hint: Int) {
     CHECK_INTERNET(R.string.home_next_internet, R.string.home_next_internet_hint),
     LET_APP_CHOOSE(R.string.home_next_automatic, R.string.home_next_automatic_hint),
@@ -22,6 +22,7 @@ internal enum class NextStep(@StringRes val title: Int, @StringRes val hint: Int
     SET_CLOCK(R.string.home_next_clock, R.string.home_next_clock_hint),
     VPN_SETTINGS(R.string.home_next_vpn, R.string.home_next_vpn_hint),
     GET_APP_FILE(R.string.home_next_app_file, R.string.home_next_app_file_hint),
+    PRIVATE_DNS(R.string.home_next_network, R.string.home_private_dns_hint),
     OPEN_LOG(R.string.home_next_log, R.string.home_next_log_hint),
 }
 

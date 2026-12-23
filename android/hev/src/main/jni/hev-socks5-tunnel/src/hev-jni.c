@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "hev-main.h"
+#include "hev-mapped-dns.h"
 
 #include "hev-jni.h"
 
@@ -55,6 +56,7 @@ static jboolean native_start_service (JNIEnv *env, jobject thiz,
 static jboolean native_stop_service (JNIEnv *env, jobject thiz);
 static jboolean native_is_running (JNIEnv *env, jobject thiz);
 static jlongArray native_get_stats (JNIEnv *env, jobject thiz);
+static void native_answer_names (JNIEnv *env, jobject thiz, jboolean on);
 
 static JNINativeMethod native_methods[] = {
     { "TProxyStartService", "(Ljava/lang/String;I)Z",
@@ -62,6 +64,7 @@ static JNINativeMethod native_methods[] = {
     { "TProxyStopService", "()Z", (void *)native_stop_service },
     { "TProxyIsRunning", "()Z", (void *)native_is_running },
     { "TProxyGetStats", "()[J", (void *)native_get_stats },
+    { "TProxyAnswerNames", "(Z)V", (void *)native_answer_names },
 };
 
 static void
@@ -208,6 +211,12 @@ native_get_stats (JNIEnv *env, jobject thiz)
     (*env)->SetLongArrayRegion (env, res, 0, 4, array);
 
     return res;
+}
+
+static void
+native_answer_names (JNIEnv *env, jobject thiz, jboolean on)
+{
+    hev_mapped_dns_set_answering (on);
 }
 
 #endif /* ANDROID */

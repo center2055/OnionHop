@@ -56,6 +56,9 @@ internal class ConnectionRun(
     private var lastTransport: Transport? = null
     private var keepsTrying = false
     private var holdsTraffic = false
+
+    /** Null until this run has decided it for the first time. */
+    private var namesAreOn: Boolean? = null
     private var failures = 0
     private var lastConnectionWasShort = false
 
@@ -77,6 +80,7 @@ internal class ConnectionRun(
         // An open tunnel is left from before a reconnect. Closing it now would surprise the user.
         holdsTraffic = keepsTrying || tunnel.isOpen || parts.options.first().blockWhileConnecting
         parts.socksPort.guard()
+        answerNames(false)
 
         val following = launch { followSettings() }
         try {
@@ -129,10 +133,13 @@ internal class ConnectionRun(
             }
             is ConnectOutcome.Ready -> Unit
         }
+        // Before the tunnel opens, so that Android's first question in a new one gets its answer.
+        answerNames(true)
         openTunnel()?.let { reason ->
             stopSession()
             return failure(reason)
         }
+        recheckNames()
         stayConnected(network)
         return null
     }
@@ -187,9 +194,6 @@ internal class ConnectionRun(
         val since = parts.elapsedRealtime()
         keepsTrying = true
         holdsTraffic = true
-        lastTransport = session.transport
-        state.value = Connected(since, session.transport, exit = null, parts.options.first().apps.toScope())
-        parts.log("Connected through ${session.transport.id}")
 
         // A sign-in page that shows up only now does not matter: the connection works.
         val sameNetwork = { status: NetworkStatus -> status is NetworkStatus.Online && status.id == network.id }
@@ -209,7 +213,11 @@ internal class ConnectionRun(
     /** Returns why the connection ended. */
     private suspend fun serve(session: TorSession): String = coroutineScope {
         val exit = ExitFollower(session, exitCountry, parts.exits, ::showExit)
-        launch { exit.follow(parts.options, identityRequests) }
+        launch {
+            showConnected(session.transport)
+            launch { followNames() }
+            exit.follow(parts.options, identityRequests)
+        }
         val torEnded = launch { session.awaitEnd() }
         val tunnelEnded = launch { while (tunnel.isWorking()) delay(TUNNEL_CHECK_MILLIS) }
         val reason = select {
@@ -218,6 +226,66 @@ internal class ConnectionRun(
         }
         coroutineContext.cancelChildren()
         reason
+    }
+
+    /** With a fixed Private DNS server this waits until Android says that names work, but not for ever. */
+    private suspend fun showConnected(transport: Transport) {
+        val namesBlocked = parts.names.hasFixedServer.value && !awaitNames(transport)
+        lastTransport = transport
+        val scope = parts.options.first().apps.toScope()
+        state.value = Connected(parts.elapsedRealtime(), transport, exit = null, scope, namesBlocked)
+        parts.log("Connected through ${transport.id}")
+    }
+
+    private suspend fun awaitNames(transport: Transport): Boolean {
+        show(ConnectProgress.Checking(transport))
+        val work = withTimeoutOrNull(NAMES_LIMIT_MILLIS) {
+            while (parts.names.hasFixedServer.value && !parts.names.work()) delay(NAMES_POLL_MILLIS)
+        } != null
+        logNames(work)
+        return work
+    }
+
+    /**
+     * A new tunnel and a new server always fail the first looks, because Android has to check them first. Its own checks
+     * can be ten minutes apart, so it is asked for one more often while names do not work.
+     */
+    private suspend fun followNames(): Nothing = parts.names.hasFixedServer.collectLatest { isFixed ->
+        if (!isFixed) return@collectLatest showNames(work = true)
+        var failedLooks = 0
+        while (true) {
+            val work = parts.names.work()
+            failedLooks = if (work) 0 else failedLooks + 1
+            if (work || failedLooks > LOOKS_UNTIL_BLOCKED) showNames(work)
+            if (!work && failedLooks % LOOKS_PER_RECHECK == 0) parts.names.recheck()
+            delay(NAMES_LOOK_MILLIS)
+        }
+    }
+
+    private fun showNames(work: Boolean) {
+        val connected = state.value as? Connected ?: return
+        if (connected.namesBlocked != work) return
+        state.value = connected.copy(namesBlocked = !work)
+        logNames(work)
+    }
+
+    private fun logNames(work: Boolean) = parts.log("Names work: ${if (work) "yes" else "no"}")
+
+    /**
+     * Only while Tor is ready. With an answer before that, Android would check a fixed Private DNS server in vain and
+     * then not again for a minute or longer.
+     */
+    private fun answerNames(on: Boolean) {
+        if (on == namesAreOn) return
+        namesAreOn = on
+        tunnel.answerNames(on)
+        parts.log(if (on) "Names on" else "Names off")
+    }
+
+    private fun recheckNames() {
+        if (!parts.names.hasFixedServer.value) return
+        parts.names.recheck()
+        parts.log("Asked Android to check names again")
     }
 
     private fun showExit(exit: ExitInfo?) = state.update { if (it is Connected) it.copy(exit = exit) else it }
@@ -230,8 +298,10 @@ internal class ConnectionRun(
             tunnel.open(host, spec, parts.socksPort.number.value)
         }
         if (result != TunSession.Result.OPEN) parts.log("Tunnel: $result")
+        // Android still has the address that the last engine gave out for the server. In the new one it means nothing.
+        if (result == TunSession.Result.REPLACED && namesAreOn == true) recheckNames()
         return when (result) {
-            TunSession.Result.OPEN -> null
+            TunSession.Result.OPEN, TunSession.Result.REPLACED -> null
             TunSession.Result.NO_PERMISSION -> FailReason.PERMISSION_DECLINED
             TunSession.Result.NO_APPS, TunSession.Result.NOT_WORKING -> FailReason.INTERNAL
         }
@@ -288,6 +358,7 @@ internal class ConnectionRun(
     }
 
     private suspend fun stopSession() {
+        answerNames(false)
         withContext(NonCancellable) { session?.stop() }
         session = null
         parts.socksPort.guard()
@@ -310,5 +381,12 @@ internal class ConnectionRun(
         const val STABLE_AFTER_MILLIS = 60_000L
         const val TUNNEL_CHECK_MILLIS = 5_000L
         const val SETTINGS_SETTLE_MILLIS = 1_000L
+
+        /** Android's check takes about a second if the server answers. */
+        const val NAMES_LIMIT_MILLIS = 10_000L
+        const val NAMES_POLL_MILLIS = 250L
+        const val NAMES_LOOK_MILLIS = 2_000L
+        const val LOOKS_UNTIL_BLOCKED = 5
+        const val LOOKS_PER_RECHECK = 15
     }
 }

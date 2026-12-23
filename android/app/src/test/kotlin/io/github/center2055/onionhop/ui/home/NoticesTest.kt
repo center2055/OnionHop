@@ -12,12 +12,10 @@ import org.junit.Test
 
 class NoticesTest {
     private val version = LatestVersion(3_14_00_90, "3.14.0")
-    private val everything = Notices(hasFixedPrivateDns = true, newVersion = version)
 
     @Test
     fun `one at a time, the most important first`() {
         val settings = Settings()
-        assertEquals(HomeRow.PrivateDns, everything.first(settings, canOfferTile = true))
         assertEquals(HomeRow.NewVersion(version), Notices(newVersion = version).first(settings, canOfferTile = true))
         assertEquals(HomeRow.TileOffer, Notices().first(settings, canOfferTile = true))
         assertNull(Notices().first(settings, canOfferTile = false))
@@ -43,6 +41,8 @@ class NoticesTest {
         val notice = HomeRow.NewVersion(version)
         assertEquals(connected.rows.dropLast(1) + notice, connected.with(notice).rows)
         assertTrue(connected.with(null).rows.last() is HomeRow.BrowserCheck)
+        val blocked = ui(ConnectionState.Connected(1_000, Transport.DIRECT, null, AppScope.All, namesBlocked = true))
+        assertEquals("a problem is more important", blocked, blocked.with(notice))
         assertEquals("only while connected", ui(ConnectionState.Off), ui(ConnectionState.Off).with(notice))
     }
 }

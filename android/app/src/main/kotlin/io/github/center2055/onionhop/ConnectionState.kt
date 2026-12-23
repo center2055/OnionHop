@@ -28,6 +28,8 @@ sealed interface ConnectionState {
         val transport: Transport,
         val exit: ExitInfo?,
         val scope: AppScope,
+        /** Tor works, but most apps do not: Android cannot reach the Private DNS server that the user has set. */
+        val namesBlocked: Boolean = false,
     ) : ConnectionState
 
     /** Was connected and lost Tor. The tunnel stays up, so nothing leaves the phone. */

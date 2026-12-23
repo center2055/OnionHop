@@ -41,9 +41,9 @@ censored=0
 if [ "$shrunk" = 0 ] && { [ "$api" = 33 ] || [ "$api" = 36 ]; }; then
   ./ci/censored-test.sh 2>&1 | tee "$out/censored.txt" || censored=1
 fi
-# Only a measurement, whatever comes out of it. Last, because it changes a setting of the device.
-if [ "$shrunk" = 0 ] && [ "$api" = 35 ]; then
-  timeout -k 30 600 ./ci/private-dns-measure.sh 2>&1 | tee "$out/private-dns.txt" || true
+names=0
+if [ "$shrunk" = 0 ] && [ "$rough" = 0 ] && [ "$api" = 35 ]; then
+  timeout -k 60 420 ./ci/private-dns-test.sh 2>&1 | tee "$out/private-dns.txt" || names=1
 fi
 # Only this app's lines and crashes, and no addresses: the file is public.
 adb logcat -d -s OnionHop:* ConnectTest:* TestRunner:* AndroidRuntime:* DEBUG:* ActivityManager:E \
@@ -51,6 +51,7 @@ adb logcat -d -s OnionHop:* ConnectTest:* TestRunner:* AndroidRuntime:* DEBUG:* 
 [ "$shrunk" = 0 ]
 [ "$rough" = 0 ]
 [ "$censored" = 0 ]
+[ "$names" = 0 ]
 # am instrument exits 0 even when tests fail.
 grep -q '^OK (' "$out/instrument.txt"
 if [ "$api" = 35 ]; then

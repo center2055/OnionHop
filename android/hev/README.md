@@ -12,3 +12,5 @@ The files in `patches/` are already applied, in order:
 2. `udp: 'reject'`: UDP opens no proxy session, because Tor carries none. TCP to the DNS address or to a mapped
    address without a name is reset instead of being sent to Tor.
 3. Rejected UDP is answered with ICMP "port unreachable", so QUIC falls back to TCP at once.
+4. The app can switch the answers to name questions off and on, also while no tunnel runs. While they are off, every
+   question gets the error SERVFAIL. No address is given out that Tor could not serve yet.

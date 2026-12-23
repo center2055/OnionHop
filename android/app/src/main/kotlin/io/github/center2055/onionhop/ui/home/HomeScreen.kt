@@ -111,7 +111,6 @@ fun HomeScreen(
                     onChange { it.copy(tileOffered = true) }
                     offerTile(context, ::say)
                 }
-                HomeRow.PrivateDns -> context.openNetworkSettings()
                 is HomeRow.NewVersion -> if (!context.openDownloads()) say(R.string.about_no_browser)
                 is HomeRow.Step -> when (row.step) {
                     NextStep.CHECK_INTERNET -> context.openInternetSettings()
@@ -126,6 +125,7 @@ fun HomeScreen(
                     NextStep.SET_CLOCK -> context.openClockSettings()
                     NextStep.VPN_SETTINGS -> context.openVpnSettings()
                     NextStep.GET_APP_FILE -> if (!context.openDownloads()) say(R.string.about_no_browser)
+                    NextStep.PRIVATE_DNS -> context.openNetworkSettings()
                     NextStep.OPEN_LOG -> onOpen(Destination.LOGS)
                 }
             }
@@ -243,6 +243,7 @@ private fun currentRoute(connection: ConnectionState, actions: ConnectionActions
 private fun StateHaptics(connection: ConnectionState) {
     val haptics = LocalHapticFeedback.current
     val news = when (connection) {
+        is ConnectionState.Connected if connection.namesBlocked -> HapticFeedbackType.Reject
         is ConnectionState.Connected -> HapticFeedbackType.Confirm
         is ConnectionState.Failed -> HapticFeedbackType.Reject
         else -> null

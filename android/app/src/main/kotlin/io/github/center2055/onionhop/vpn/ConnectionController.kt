@@ -3,6 +3,7 @@ package io.github.center2055.onionhop.vpn
 import io.github.center2055.onionhop.ConnectionState
 import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.engine.RouteHop
+import io.github.center2055.onionhop.net.AppNames
 import io.github.center2055.onionhop.net.ExitLookup
 import io.github.center2055.onionhop.net.NetworkMonitor
 import io.github.center2055.onionhop.net.SocksPort
@@ -22,6 +23,7 @@ class ConnectionParts(
     val connector: Connector,
     val tunnel: TunSession,
     val networks: NetworkMonitor,
+    val names: AppNames,
     val exits: ExitLookup,
     val options: Flow<VpnOptions>,
     val memory: ConnectionMemory,

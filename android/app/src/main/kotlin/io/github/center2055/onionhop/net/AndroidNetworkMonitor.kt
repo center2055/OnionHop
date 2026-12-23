@@ -13,19 +13,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Create one per process; it listens for as long as the process lives. */
-class AndroidNetworkMonitor(context: Context) : NetworkMonitor {
+/** Create one per process; it listens for as long as the process lives. Our own VPN is the one with [vpnAddress]. */
+class AndroidNetworkMonitor(context: Context, private val vpnAddress: String) : NetworkMonitor, AppNames {
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private val _status = MutableStateFlow<NetworkStatus>(NetworkStatus.Offline)
     override val status: StateFlow<NetworkStatus> = _status.asStateFlow()
 
-    private val _hasFixedPrivateDns = MutableStateFlow(false)
-
-    /**
-     * Whether "Private DNS" in Android's settings is set to a server that the user has typed in. Android then also asks
-     * that server for the apps in our VPN. Not a part of [status], because a change is no reason to connect again.
-     */
-    val hasFixedPrivateDns: StateFlow<Boolean> = _hasFixedPrivateDns.asStateFlow()
+    /** Not a part of [status], because a change is no reason to connect again. */
+    private val _hasFixedServer = MutableStateFlow(false)
+    override val hasFixedServer: StateFlow<Boolean> = _hasFixedServer.asStateFlow()
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
@@ -36,8 +32,8 @@ class AndroidNetworkMonitor(context: Context) : NetworkMonitor {
         }
 
         override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) {
-            // With the setting "Automatic" there is no name.
-            _hasFixedPrivateDns.value = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            // With the setting "Automatic" there is no name. Android 9 has the setting, but does not use it for VPNs.
+            _hasFixedServer.value = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
                 link.isPrivateDnsActive && link.privateDnsServerName != null
         }
 
@@ -65,4 +61,20 @@ class AndroidNetworkMonitor(context: Context) : NetworkMonitor {
     fun hasVpn(): Boolean = connectivity.allNetworks.any {
         connectivity.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
     }
+
+    override fun work(): Boolean = ownVpns().let { it.isNotEmpty() && it.all(::isValidated) }
+
+    // Android ignores a report that says what it believes already.
+    override fun recheck() = ownVpns().forEach { connectivity.reportNetworkConnectivity(it, !isValidated(it)) }
+
+    /** Two for a moment while one replaces the other. A work profile can have the VPN of another app. */
+    @Suppress("DEPRECATION")
+    private fun ownVpns(): List<Network> = connectivity.allNetworks.filter { network ->
+        connectivity.getLinkProperties(network)?.linkAddresses.orEmpty().any { it.address.hostAddress == vpnAddress }
+    }
+
+    /** With a fixed server Android calls a VPN validated only after it has found a name through that server. */
+    private fun isValidated(network: Network): Boolean =
+        connectivity.getNetworkCapabilities(network)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
 }

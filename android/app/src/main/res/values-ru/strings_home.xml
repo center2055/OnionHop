@@ -31,6 +31,8 @@
         <item quantity="many">Ваши приложения работают через Tor, кроме %d приложений.</item>
         <item quantity="other">Ваши приложения работают через Tor, кроме %d приложения.</item>
     </plurals>
+    <string name="home_private_dns">Частный DNS не работает</string>
+    <string name="home_private_dns_sentence">Tor подключён, но Android не может связаться с сервером частного DNS. Большинство приложений не загрузится.</string>
     <string name="home_reconnecting">Переподключение</string>
     <string name="home_reconnecting_all">Интернет заблокирован, пока Tor не подключится снова.</string>
     <string name="home_reconnecting_some">Приложения, которые используют Tor, остаются без интернета, пока Tor не подключится снова.</string>
@@ -101,6 +103,8 @@
     <string name="home_next_clock_hint">Откроются настройки даты и времени</string>
     <string name="home_next_vpn">Открыть настройки VPN</string>
     <string name="home_next_vpn_hint">Отключите постоянную VPN для другого приложения</string>
+    <string name="home_next_network">Открыть настройки сети</string>
+    <string name="home_private_dns_hint">Частный DNS: «Автоматически»</string>
     <string name="home_next_app_file">Скачать нужную версию</string>
     <string name="home_next_app_file_hint">Откроется GitHub в вашем браузере, без Tor</string>
     <string name="home_next_log">Нужна помощь?</string>
@@ -134,8 +138,6 @@
     <string name="home_new_identity_hint">Новые соединения пойдут по новому маршруту. Уже открытые соединения не изменятся.</string>
 
     <string name="home_tile_dismiss">Нет, спасибо</string>
-    <string name="home_private_dns">Возможны сбои в приложениях</string>
-    <string name="home_private_dns_hint">Частный DNS: «Автоматически»</string>
     <string name="home_new_version">Вышла версия %1$s</string>
     <string name="home_new_version_hint">Откроется страница загрузки</string>
     <string name="home_new_version_dismiss">Скрыть эту версию</string>

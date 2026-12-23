@@ -58,6 +58,17 @@ class TunSessionTest {
     }
 
     @Test
+    fun `only a new interface in the place of an old one counts as replaced`() = runTest {
+        assertEquals(Result.OPEN, tunnel.open(host, spec, 1))
+        assertEquals(Result.REPLACED, tunnel.open(host, spec, 2))
+        assertEquals(Result.OPEN, tunnel.open(host, spec, 2))
+        engine.isRunning = false
+        assertEquals(Result.REPLACED, tunnel.open(host, spec, 2))
+        tunnel.close()
+        assertEquals(Result.OPEN, tunnel.open(host, spec, 2))
+    }
+
+    @Test
     fun `a dead engine keeps the interface, which blocks the apps`() = runTest {
         engine.works = false
         assertEquals(Result.NOT_WORKING, tunnel.open(host, spec, 1))

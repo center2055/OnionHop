@@ -54,6 +54,9 @@ HevMappedDNS *hev_mapped_dns_new (int net, int mask, int max);
 HevMappedDNS *hev_mapped_dns_get (void);
 void hev_mapped_dns_put (HevMappedDNS *self);
 
+/* From any thread. While off, every question gets SERVFAIL and no address. */
+void hev_mapped_dns_set_answering (int on);
+
 int hev_mapped_dns_handle (HevMappedDNS *self, void *req, int qlen, void *res,
                            int slen);
 const char *hev_mapped_dns_lookup (HevMappedDNS *self, int ip);

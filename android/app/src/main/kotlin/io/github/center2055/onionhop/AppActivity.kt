@@ -148,12 +148,11 @@ class AppActivity : AppCompatActivity() {
         val connection by app.connection.state.collectAsStateWithLifecycle()
         val systemVpn by app.connection.systemVpn.collectAsStateWithLifecycle()
         val choicesInUse by app.choicesInUse.collectAsStateWithLifecycle()
-        val hasFixedPrivateDns by app.hasFixedPrivateDns.collectAsStateWithLifecycle()
         val newVersion by app.newVersion.collectAsStateWithLifecycle()
         val needsReconnect = connection.needsReconnect(choicesInUse, remember(settings) { settings.connectChoices() })
         OnionHopScreens(
             connection, systemVpn.lockdown, needsReconnect, actions, settings, app::changeSettings, app.logBook,
-            Notices(hasFixedPrivateDns, newVersion), app.torVersion,
+            Notices(newVersion), app.torVersion,
         )
     }
 

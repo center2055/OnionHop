@@ -38,6 +38,8 @@ class HevEngine(
         if (stopped == null) Process.killProcess(Process.myPid())
     }
 
+    override fun answerNames(on: Boolean) = TProxyService.TProxyAnswerNames(on)
+
     private companion object {
         const val START_CHECK_MILLIS = 300L
         const val STOP_LIMIT_MILLIS = 3_000L

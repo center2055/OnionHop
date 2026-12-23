@@ -27,6 +27,8 @@
         <item quantity="one">برنامه‌های شما از Tor عبور می‌کنند، به‌جز %d برنامه.</item>
         <item quantity="other">برنامه‌های شما از Tor عبور می‌کنند، به‌جز %d برنامه.</item>
     </plurals>
+    <string name="home_private_dns">&#x200F;DNS خصوصی کار نمی‌کند</string>
+    <string name="home_private_dns_sentence">&#x200F;Tor وصل است، اما Android به سرور DNS خصوصی شما دسترسی ندارد. بیشتر برنامه‌ها باز نمی‌شوند.</string>
     <string name="home_reconnecting">در حال اتصال دوباره</string>
     <string name="home_reconnecting_all">تا بازگشت Tor، اینترنت مسدود است.</string>
     <string name="home_reconnecting_some">تا بازگشت Tor، برنامه‌هایی که از Tor استفاده می‌کنند اینترنت ندارند.</string>
@@ -95,6 +97,8 @@
     <string name="home_next_clock_hint">تنظیمات تاریخ و زمان را باز می‌کند</string>
     <string name="home_next_vpn">باز کردن تنظیمات VPN</string>
     <string name="home_next_vpn_hint">حالت همیشه روشن را برای VPN دیگر خاموش کنید</string>
+    <string name="home_next_network">باز کردن تنظیمات شبکه</string>
+    <string name="home_private_dns_hint">&#x200F;DNS خصوصی را روی خودکار بگذارید</string>
     <string name="home_next_app_file">دریافت نسخه درست</string>
     <string name="home_next_app_file_hint">&#x200F;GitHub را در مرورگر شما باز می‌کند، بدون Tor</string>
     <string name="home_next_log">کمک لازم دارید؟</string>
@@ -128,8 +132,6 @@
     <string name="home_new_identity_hint">اتصال‌های جدید از مسیری جدید می‌روند. اتصال‌های باز تغییری نمی‌کنند.</string>
 
     <string name="home_tile_dismiss">نه، ممنون</string>
-    <string name="home_private_dns">شاید بعضی برنامه‌ها باز نشوند</string>
-    <string name="home_private_dns_hint">&#x200F;DNS خصوصی را روی خودکار بگذارید</string>
     <string name="home_new_version">نسخه جدید: %1$s</string>
     <string name="home_new_version_hint">صفحه دانلود را باز می‌کند</string>
     <string name="home_new_version_dismiss">پنهان کردن این نسخه</string>

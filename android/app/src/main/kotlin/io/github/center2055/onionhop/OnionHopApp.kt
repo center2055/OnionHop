@@ -37,6 +37,7 @@ import io.github.center2055.onionhop.settings.vpnOptions
 import io.github.center2055.onionhop.vpn.ConnectionController
 import io.github.center2055.onionhop.vpn.ConnectionOwner
 import io.github.center2055.onionhop.vpn.StatusNotification
+import io.github.center2055.onionhop.vpn.TunnelAddresses
 import io.github.center2055.onionhop.vpn.VpnLauncher
 import io.github.center2055.onionhop.vpn.appInstalls
 import io.github.center2055.onionhop.vpn.createConnection
@@ -105,13 +106,10 @@ class OnionHopApp : Application(), ConnectionOwner {
         MoatClient(bridges, ::log) { request -> lyrebird.withMeek { request(MeekHttp(it, Moat.MEEK_TARGETS)) } }
     }
 
-    private val networks by lazy { AndroidNetworkMonitor(this) }
+    private val networks by lazy { AndroidNetworkMonitor(this, TunnelAddresses.INTERFACE) }
     private val updates by lazy {
         UpdateCheck(TextFile(File(noBackupFilesDir, "latest.json")), BuildConfig.VERSION_CODE, scope)
     }
-
-    /** See [AndroidNetworkMonitor.hasFixedPrivateDns]. */
-    val hasFixedPrivateDns: StateFlow<Boolean> get() = networks.hasFixedPrivateDns
 
     /** Null as long as this is the newest version that the app knows of. */
     val newVersion: StateFlow<LatestVersion?> get() = updates.newer

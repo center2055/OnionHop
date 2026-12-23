@@ -3,6 +3,7 @@ package io.github.center2055.onionhop.vpn
 import io.github.center2055.onionhop.core.Bootstrap
 import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.engine.RouteHop
+import io.github.center2055.onionhop.net.AppNames
 import io.github.center2055.onionhop.net.NetworkMonitor
 import io.github.center2055.onionhop.net.NetworkStatus
 import kotlin.time.Duration
@@ -114,6 +115,15 @@ class FakeEngine(private val events: MutableList<String>) : TunnelEngine {
         events += "stop"
         isRunning = false
     }
+
+    override fun answerNames(on: Boolean) {
+        events += if (on) NAMES_ON else NAMES_OFF
+    }
+
+    companion object {
+        const val NAMES_ON = "names on"
+        const val NAMES_OFF = "names off"
+    }
 }
 
 class FakeHost(private val events: MutableList<String>) : TunnelHost {
@@ -145,6 +155,22 @@ class FakeHost(private val events: MutableList<String>) : TunnelHost {
 
 class FakeNetworks(initial: NetworkStatus = NetworkStatus.Online(1)) : NetworkMonitor {
     override val status = MutableStateFlow(initial)
+}
+
+/** Android with "Private DNS" set to a server if [hasFixedServer]. */
+class FakeNames(private val events: MutableList<String>) : AppNames {
+    override val hasFixedServer = MutableStateFlow(false)
+    var work = false
+
+    override fun work() = work
+
+    override fun recheck() {
+        events += RECHECK
+    }
+
+    companion object {
+        const val RECHECK = "recheck"
+    }
 }
 
 class FakeMemory : ConnectionMemory {
