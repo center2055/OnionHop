@@ -36,8 +36,8 @@
         <item quantity="other">تمر تطبيقاتك عبر Tor، باستثناء %d تطبيق.</item>
     </plurals>
     <string name="home_private_dns">نظام أسماء النطاقات الخاص لا يعمل</string>
-    <string name="home_private_dns_all">&#x200F;Tor متصل، لكن Android لا يستطيع الوصول إلى خادم نظام أسماء النطاقات الخاص. لن تعمل معظم التطبيقات.</string>
-    <string name="home_private_dns_some">&#x200F;Tor متصل، لكن Android لا يستطيع الوصول إلى خادم نظام أسماء النطاقات الخاص. لن تعمل معظم التطبيقات التي تستخدم Tor.</string>
+    <string name="home_private_dns_all">&#x200F;Tor متصل، لكن خادم أسماء النطاقات الخاص بك لا يستجيب. لن تعمل معظم التطبيقات.</string>
+    <string name="home_private_dns_some">&#x200F;Tor متصل، لكن خادم أسماء النطاقات الخاص بك لا يستجيب. لن تعمل معظم التطبيقات التي تستخدم Tor.</string>
     <string name="home_reconnecting">جارٍ إعادة الاتصال</string>
     <string name="home_reconnecting_all">الإنترنت محظور إلى أن يعود Tor.</string>
     <string name="home_reconnecting_some">التطبيقات التي تستخدم Tor بلا إنترنت إلى أن يعود Tor.</string>
