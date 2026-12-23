@@ -124,9 +124,6 @@
     <string name="home_new_identity">新身份</string>
     <string name="home_new_identity_hint">新的连接会使用新线路。已打开的连接保持不变。</string>
 
-    <string name="home_tile">更快连接</string>
-    <string name="home_tile_text">将 OnionHop 按钮添加到快捷设置，也就是屏幕顶部的面板。</string>
-    <string name="home_tile_add">添加按钮</string>
     <string name="home_tile_dismiss">不用了</string>
 
     <string name="home_first_title">连接之前</string>

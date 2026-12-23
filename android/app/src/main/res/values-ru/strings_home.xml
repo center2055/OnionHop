@@ -133,9 +133,6 @@
     <string name="home_new_identity">Новая личность</string>
     <string name="home_new_identity_hint">Новые соединения пойдут по новому маршруту. Уже открытые соединения не изменятся.</string>
 
-    <string name="home_tile">Подключайтесь быстрее</string>
-    <string name="home_tile_text">Добавьте кнопку OnionHop в быстрые настройки: это панель в верхней части экрана.</string>
-    <string name="home_tile_add">Добавить кнопку</string>
     <string name="home_tile_dismiss">Нет, спасибо</string>
 
     <string name="home_first_title">Перед подключением</string>

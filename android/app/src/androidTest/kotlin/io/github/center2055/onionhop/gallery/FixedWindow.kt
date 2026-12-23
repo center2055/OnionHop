@@ -50,12 +50,16 @@ internal data class Frame(
             Frame("wide-dark", 1138, 640, ThemeSetting.DARK),
         )
 
+        /** What the bars of the system leave over on a phone with 360 x 640 dp, a common small size. */
+        val Short = Frame("short-german", 360, 616, ThemeSetting.DARK, locale = Locale.GERMAN)
+
         /** For the main screens. The words of German and Russian are long, and these two phones are small. */
         val Special = listOf(
             Frame("large-text", 412, 892, fontScale = 2f),
             Frame("right-to-left", 412, 892, locale = Locale.forLanguageTag("fa")),
             Frame("small-german", 320, 640, locale = Locale.GERMAN),
             Frame("small-russian", 360, 720, locale = Locale.forLanguageTag("ru")),
+            Short,
         )
     }
 }

@@ -38,6 +38,7 @@ private class States : PreviewParameterProvider<ConnectionState> {
 @Composable
 private fun StatesPreview(@PreviewParameter(States::class) state: ConnectionState) = Home(state)
 
+@Preview(name = "Short", widthDp = 360, heightDp = 552, locale = "de")
 @Preview(name = "Dark", widthDp = 360, heightDp = 720, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Preview(name = "Large text", widthDp = 360, heightDp = 1200, fontScale = 2f)
 @Preview(name = "Right to left", widthDp = 360, heightDp = 720, locale = "fa")

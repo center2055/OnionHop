@@ -127,9 +127,6 @@
     <string name="home_new_identity">هویت جدید</string>
     <string name="home_new_identity_hint">اتصال‌های جدید از مسیری جدید می‌روند. اتصال‌های باز تغییری نمی‌کنند.</string>
 
-    <string name="home_tile">اتصال سریع‌تر</string>
-    <string name="home_tile_text">دکمه OnionHop را به «تنظیمات سریع»، یعنی پانل بالای صفحه، اضافه کنید.</string>
-    <string name="home_tile_add">افزودن دکمه</string>
     <string name="home_tile_dismiss">نه، ممنون</string>
 
     <string name="home_first_title">پیش از اتصال</string>

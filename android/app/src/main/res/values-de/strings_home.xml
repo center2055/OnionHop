@@ -128,9 +128,6 @@
     <string name="home_new_identity">Neue Identität</string>
     <string name="home_new_identity_hint">Neue Verbindungen nutzen eine neue Route. Offene Verbindungen bleiben, wie sie sind.</string>
 
-    <string name="home_tile">Schneller verbinden</string>
-    <string name="home_tile_text">Füge eine Kachel für OnionHop zu den Schnelleinstellungen hinzu, dem Bereich oben am Bildschirm.</string>
-    <string name="home_tile_add">Hinzufügen</string>
     <string name="home_tile_dismiss">Nein danke</string>
 
     <string name="home_first_title">Bevor du dich verbindest</string>

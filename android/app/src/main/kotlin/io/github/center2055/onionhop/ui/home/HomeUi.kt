@@ -54,8 +54,15 @@ internal sealed interface HomeRow {
 
     /** [allApps]: the browser surely goes through Tor. */
     data class BrowserCheck(val allApps: Boolean) : HomeRow
+
+    /** A button in Android's Quick Settings, offered after the first connection until the user has answered. */
+    data object TileOffer : HomeRow
     data class Step(val step: NextStep) : HomeRow
 }
+
+/** Puts the offer in the place of the browser check, so that Home does not grow. */
+internal fun HomeUi.withTileOffer(): HomeUi =
+    copy(rows = rows.map { if (it is HomeRow.BrowserCheck) HomeRow.TileOffer else it })
 
 /** [scope]: the apps that go through Tor. With [lockdown] Android blocks the internet of everything outside the VPN. */
 internal fun homeUi(
@@ -97,8 +104,8 @@ internal fun homeUi(
             bulb, R.string.home_connected, HomeButton.DISCONNECT,
             rows = listOf(
                 HomeRow.Route,
-                state.exit?.let(HomeRow::Exit) ?: HomeRow.ExitChoice(settings.exitCountry, lookingUp = true),
                 HomeRow.Bridge(name(state.transport), needsReconnect),
+                state.exit?.let(HomeRow::Exit) ?: HomeRow.ExitChoice(settings.exitCountry, lookingUp = true),
                 HomeRow.BrowserCheck(allApps = state.scope.isEverything),
             ),
             sentence = protectedApps(state.scope),

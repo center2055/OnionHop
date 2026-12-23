@@ -50,19 +50,16 @@ internal fun homeLayout(width: Dp, height: Dp): HomeLayout = when {
     else -> HomeLayout.COLUMN
 }
 
-/** The bulb gives way to the text: to a large font, and in low windows. */
-internal fun bulbHeight(layout: HomeLayout, height: Dp, fontScale: Float): Dp {
-    val fitting = when (layout) {
-        HomeLayout.COLUMN -> (height * 0.36f).coerceIn(140.dp, 300.dp)
-        HomeLayout.LOW -> (height - Spacing.xxl).coerceIn(140.dp, 244.dp)
-        HomeLayout.WIDE -> (height * 0.42f).coerceIn(140.dp, 320.dp)
-    }
+/** For the layouts with two columns. The bulb gives way to the text: to a large font, and in low windows. */
+internal fun bulbHeight(isLow: Boolean, height: Dp, fontScale: Float): Dp {
+    val fitting = if (isLow) (height - Spacing.xxl).coerceIn(140.dp, 244.dp) else (height * 0.42f).coerceIn(140.dp, 320.dp)
     return if (fontScale >= LARGE_TEXT) fitting.coerceAtMost(160.dp) else fitting
 }
 
-/** Puts the three parts of Home where the window has room for them. */
+/** Puts the three parts of Home where the window has room for them. [state] is what the bulb changes its size for. */
 @Composable
 internal fun HomeFrame(
+    state: Any,
     bulb: @Composable (Modifier) -> Unit,
     status: @Composable () -> Unit,
     rows: @Composable () -> Unit,
@@ -70,14 +67,10 @@ internal fun HomeFrame(
 ) = Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
     BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
         val layout = homeLayout(maxWidth, maxHeight)
-        val bulbSize = Modifier.height(bulbHeight(layout, maxHeight, LocalDensity.current.fontScale))
+        val isLow = layout == HomeLayout.LOW
+        val bulbSize = Modifier.height(bulbHeight(isLow, maxHeight, LocalDensity.current.fontScale))
         when (layout) {
-            HomeLayout.COLUMN -> ScrollingColumn(Modifier.fillMaxSize()) {
-                AppName()
-                bulb(bulbSize)
-                status()
-                rows()
-            }
+            HomeLayout.COLUMN -> FittingColumn(maxHeight, state, { AppName() }, { bulb(Modifier) }, status, rows)
             HomeLayout.LOW -> TwoColumns(
                 start = { bulb(bulbSize) },
                 end = {

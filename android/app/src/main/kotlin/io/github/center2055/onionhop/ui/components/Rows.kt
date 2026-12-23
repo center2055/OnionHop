@@ -1,9 +1,12 @@
 package io.github.center2055.onionhop.ui.components
 
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
@@ -26,7 +29,10 @@ import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 
 /** Where a row stands in its group: the outer corners of a group are rounder than the inner ones. */
 @Immutable
-data class RowPosition(val index: Int, val count: Int) {
+data class RowPosition(val index: Int, val count: Int, val side: Side? = null) {
+    /** For two rows that share a line as tiles. */
+    enum class Side { START, END }
+
     companion object {
         val Single = RowPosition(0, 1)
     }
@@ -48,9 +54,35 @@ fun LinkRow(
     onClick = onClick,
     shapes = position.shapes(),
     modifier = modifier.rowSize(isTall = label != null).semantics { role = Role.Button },
-    trailingContent = { Icon(painterResource(R.drawable.ic_chevron), contentDescription = null) },
+    trailingContent = if (position.side == null) {
+        { Icon(painterResource(R.drawable.ic_chevron), contentDescription = null) }
+    } else {
+        null // A tile needs the width for its words.
+    },
     overlineContent = label?.let { { RowLabel(it) } },
     supportingContent = hint?.let { { RowHint(it) } },
+    verticalAlignment = Alignment.CenterVertically,
+    colors = rowColors(),
+) { RowTitle(title) }
+
+/** Something new that the user can also turn down for good. */
+@Composable
+fun OfferRow(
+    title: String,
+    hint: String,
+    onAccept: () -> Unit,
+    dismissLabel: String,
+    onDismiss: () -> Unit,
+    position: RowPosition,
+    modifier: Modifier = Modifier,
+) = SegmentedListItem(
+    onClick = onAccept,
+    shapes = position.shapes(),
+    modifier = modifier.rowSize().semantics { role = Role.Button },
+    trailingContent = {
+        IconButton(onDismiss) { Icon(painterResource(R.drawable.ic_close), contentDescription = dismissLabel) }
+    },
+    supportingContent = { RowHint(hint) },
     verticalAlignment = Alignment.CenterVertically,
     colors = rowColors(),
 ) { RowTitle(title) }
@@ -124,7 +156,22 @@ private fun RowLabel(text: String) = Text(text, style = MaterialTheme.typography
 private fun RowHint(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium)
 
 @Composable
-private fun RowPosition.shapes() = ListItemDefaults.segmentedShapes(index, count)
+private fun RowPosition.shapes(): ListItemShapes {
+    val shapes = ListItemDefaults.segmentedShapes(index, count)
+    if (side == null) return shapes
+    val outer = MaterialTheme.shapes.large
+    val inner = MaterialTheme.shapes.extraSmall
+    val isFirst = index == 0
+    val isLast = index == count - 1
+    return shapes.copy(
+        shape = RoundedCornerShape(
+            topStart = (if (isFirst && side == RowPosition.Side.START) outer else inner).topStart,
+            topEnd = (if (isFirst && side == RowPosition.Side.END) outer else inner).topEnd,
+            bottomEnd = (if (isLast && side == RowPosition.Side.END) outer else inner).bottomEnd,
+            bottomStart = (if (isLast && side == RowPosition.Side.START) outer else inner).bottomStart,
+        ),
+    )
+}
 
 @Composable
 private fun rowColors(

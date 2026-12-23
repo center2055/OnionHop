@@ -147,9 +147,6 @@
     <string name="home_new_identity_hint">New connections use a new route. Open connections stay as they are.</string>
 
     <!-- After the first connection -->
-    <string name="home_tile">Connect faster</string>
-    <string name="home_tile_text">Add an OnionHop button to the Quick Settings, the panel at the top of the screen.</string>
-    <string name="home_tile_add">Add button</string>
     <string name="home_tile_dismiss">No thanks</string>
 
     <!-- Before the first connect -->

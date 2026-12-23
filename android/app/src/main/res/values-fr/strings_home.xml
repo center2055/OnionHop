@@ -131,9 +131,6 @@
     <string name="home_new_identity">Nouvelle identité</string>
     <string name="home_new_identity_hint">Les nouvelles connexions utilisent un nouveau circuit. Les connexions ouvertes ne changent pas.</string>
 
-    <string name="home_tile">Se connecter plus vite</string>
-    <string name="home_tile_text">Ajoutez un bouton OnionHop aux Réglages rapides, le panneau en haut de l\'écran.</string>
-    <string name="home_tile_add">Ajouter</string>
     <string name="home_tile_dismiss">Non merci</string>
 
     <string name="home_first_title">Avant de vous connecter</string>

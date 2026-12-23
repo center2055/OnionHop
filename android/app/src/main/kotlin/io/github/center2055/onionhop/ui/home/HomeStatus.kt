@@ -48,11 +48,17 @@ internal fun HomeStatus(ui: HomeUi, onButton: (HomeButton) -> Unit, onDisconnect
         .widthIn(max = ColumnWidth)
         .fillMaxWidth()
         .padding(horizontal = Spacing.textMargin)
-        .padding(top = Spacing.m, bottom = Spacing.xl),
+        .padding(top = Spacing.m, bottom = Spacing.l),
     verticalArrangement = Arrangement.spacedBy(Spacing.m),
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
-    StateInWords(stringResource(ui.title), ui.sentence?.read().orEmpty(), ui.percent?.let { percentText(it) })
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs), horizontalAlignment = Alignment.CenterHorizontally) {
+        StateInWords(
+            stringResource(ui.title), ui.sentence?.read().orEmpty(), ui.percent?.let { percentText(it) },
+            minLines = if (ui.connectedSince == null) 2 else 1,
+        )
+        ui.connectedSince?.let { QuietText(connectedFor(it)) }
+    }
     MainButton(
         text = stringResource(ui.button.label),
         onClick = { onButton(ui.button) },
@@ -63,16 +69,15 @@ internal fun HomeStatus(ui: HomeUi, onButton: (HomeButton) -> Unit, onDisconnect
     if (ui.offersDisconnect) {
         QuietButton(stringResource(R.string.home_disconnect), onDisconnect, Modifier.fillMaxWidth())
     }
-    ui.connectedSince?.let { QuietText(connectedFor(it)) }
     Notes(ui.notes, isSlow = isSlow(ui.attempt))
 }
 
 /**
- * Screen readers announce every change of [title] and [sentence], but not of [percent]. The sentence always takes two
- * lines, so that the button stays where it is.
+ * Screen readers announce every change of [title] and [sentence], but not of [percent]. The sentence takes
+ * [minLines], so that the button stays where it is.
  */
 @Composable
-private fun StateInWords(title: String, sentence: String, percent: String?) {
+private fun StateInWords(title: String, sentence: String, percent: String?, minLines: Int) {
     val spoken = listOf(title, sentence).filter(String::isNotEmpty).joinToString("\n")
     Column(
         Modifier.fillMaxWidth().clearAndSetSemantics {
@@ -97,7 +102,7 @@ private fun StateInWords(title: String, sentence: String, percent: String?) {
         QuietText(
             if (percent == null) sentence else stringResource(R.string.home_progress, sentence, percent),
             style = MaterialTheme.typography.bodyMedium.withEvenDigits,
-            minLines = 2,
+            minLines = minLines,
         )
     }
 }
