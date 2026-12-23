@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+Fixes
+- **The history on the About page shows every release again.** After the first release of the Android app it only listed that one. It now lists the desktop releases only.
+
 ## v3.12.2 (2026-12-12)
 
 Fixes

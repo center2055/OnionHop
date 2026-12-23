@@ -38,4 +38,13 @@ public sealed class UpdateServiceTests
         Assert.Equal(0, v.Minor);
         Assert.Equal(0, v.Build);
     }
+
+    [Theory]
+    [InlineData("v3.12.2", true)]
+    [InlineData("v4.0-beta.1", true)]
+    [InlineData(null, true)]
+    [InlineData("android-2", false)]
+    [InlineData("android-beta-1", false)]
+    public void IsDesktopRelease_leaves_out_the_android_app(string? tag, bool expected)
+        => Assert.Equal(expected, UpdateService.IsDesktopRelease(tag));
 }

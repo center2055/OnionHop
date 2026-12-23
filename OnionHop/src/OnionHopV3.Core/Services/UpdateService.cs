@@ -88,6 +88,13 @@ public sealed class UpdateService
         return targetPath;
     }
 
+    /// <summary>
+    /// The Android app is released in the same repository, with tags such as android-2. It has versions and notes of
+    /// its own, so the desktop app neither offers it as an update nor lists it in its history.
+    /// </summary>
+    public static bool IsDesktopRelease(string? tag)
+        => tag?.TrimStart().StartsWith("android", StringComparison.OrdinalIgnoreCase) != true;
+
     /// <summary>Parses a version from a tag string (e.g. "v1.2.3"). Used by update logic and tests.</summary>
     public static Version ParseVersionFromTag(string? tag)
     {
