@@ -71,13 +71,17 @@ import io.github.center2055.onionhop.ui.home.FirstConnectDetails
 import io.github.center2055.onionhop.ui.home.HomeScreen
 import io.github.center2055.onionhop.ui.home.Notices
 import io.github.center2055.onionhop.ui.home.RouteDetails
+import io.github.center2055.onionhop.ui.home.TrafficNow
 import io.github.center2055.onionhop.ui.home.routeSteps
 import io.github.center2055.onionhop.ui.logs.LogsScreen
 import io.github.center2055.onionhop.ui.settings.HideChoices
 import io.github.center2055.onionhop.ui.settings.SettingsScreen
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 import io.github.center2055.onionhop.vpn.AppRule
+import io.github.center2055.onionhop.vpn.Traffic
+import io.github.center2055.onionhop.vpn.TrafficReading
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicLong
 
 /** One picture. [prepare] can use the screen like a user before it is taken. [hasBar]: with the bar of the app. */
 internal class Shot(
@@ -112,12 +116,22 @@ private val route = listOf(RouteHop(null, null), RouteHop(null, "fr"), RouteHop(
 /** A beta, because its name is the longest that Home has to find room for. */
 internal val newVersion = LatestVersion(3_14_00_12, "3.14.0-beta.12")
 
+private val seconds = AtomicLong()
+
+/** A busy connection, a second later each time. */
+private fun trafficSoFar() = seconds.incrementAndGet().let {
+    TrafficReading(Traffic(sent = 2_140_000 + it * 84_000, received = 32_800_000 + it * 1_240_000), it * 1_000)
+}
+
+private fun trafficNow() = TrafficNow(Traffic(84_000, 1_240_000), Traffic(2_140_000, 32_800_000))
+
 private object NoActions : ConnectionActions {
     override fun connect() = Unit
     override fun disconnect() = Unit
     override fun reconnect() = Unit
     override fun newIdentity() = Unit
     override suspend fun route() = route
+    override suspend fun traffic() = trafficSoFar()
     override suspend fun likelyCountry() = "IR"
     override suspend fun askForBridges() = BridgeAnswer.Unreachable
 }
@@ -168,7 +182,7 @@ internal val shots: List<Shot> = listOf(
     Shot("home-route", Destination.HOME) {
         val state = remember { connected() }
         WithSheet(stringResource(R.string.home_route), { Home(state, settings) }) {
-            RouteDetails(state, routeSteps(route, state.transport), canRenew = true, onNewIdentity = {})
+            RouteDetails(state, routeSteps(route, state.transport), ::trafficNow, canRenew = true, onNewIdentity = {})
         }
     },
     Shot("apps", Destination.APPS) {

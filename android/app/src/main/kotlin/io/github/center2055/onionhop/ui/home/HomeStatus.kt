@@ -40,9 +40,9 @@ import kotlinx.coroutines.delay
 /** An attempt that takes longer than this is explained. */
 private const val SLOW_AFTER_MILLIS = 20_000L
 
-/** The state in words, and what else there is to know. */
+/** The state in words, and what else there is to know. Where it [isRoomy], also how much the apps have moved. */
 @Composable
-internal fun HomeStatus(ui: HomeUi, onDisconnect: () -> Unit) = Column(
+internal fun HomeStatus(ui: HomeUi, traffic: () -> TrafficNow, isRoomy: Boolean, onDisconnect: () -> Unit) = Column(
     Modifier
         .widthIn(max = ColumnWidth)
         .fillMaxWidth()
@@ -57,12 +57,18 @@ internal fun HomeStatus(ui: HomeUi, onDisconnect: () -> Unit) = Column(
             minLines = if (ui.connectedSince == null) 2 else 1,
         )
         ui.connectedSince?.let { QuietText(connectedFor(it)) }
+        if (ui.connectedSince != null && !isRoomy) CurrentTraffic(traffic, withTotals = false)
     }
+    if (ui.connectedSince != null && isRoomy) CurrentTraffic(traffic, withTotals = true)
     if (ui.offersDisconnect) {
         QuietButton(stringResource(R.string.home_disconnect), onDisconnect, Modifier.fillMaxWidth())
     }
     Notes(ui.notes, isSlow = isSlow(ui.attempt))
 }
+
+/** Reads the numbers by itself, because they change every second. */
+@Composable
+private fun CurrentTraffic(traffic: () -> TrafficNow, withTotals: Boolean) = TrafficLine(traffic(), withTotals)
 
 /**
  * Screen readers announce every change of [title] and [sentence], but not of [percent]. The sentence takes

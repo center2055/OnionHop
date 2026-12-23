@@ -125,6 +125,7 @@ class FakeEngine(private val events: MutableList<String>) : TunnelEngine {
     var works = true
     var breaksWith: Exception? = null
     var startMillis = 0L
+    var traffic = Traffic.None
 
     override suspend fun start(tunFd: Int, socksPort: Int): Boolean {
         events += "start $tunFd on $socksPort"
@@ -137,7 +138,10 @@ class FakeEngine(private val events: MutableList<String>) : TunnelEngine {
     override suspend fun stop() {
         events += "stop"
         isRunning = false
+        traffic = Traffic.None
     }
+
+    override fun traffic() = traffic
 
     override fun answerNames(on: Boolean) {
         events += if (on) NAMES_ON else NAMES_OFF

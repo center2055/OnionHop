@@ -40,6 +40,11 @@ class HevEngine(
 
     override fun answerNames(on: Boolean) = TProxyService.TProxyAnswerNames(on)
 
+    override fun traffic(): Traffic {
+        val (_, sent, _, received) = TProxyService.TProxyGetStats()
+        return Traffic(sent, received)
+    }
+
     private companion object {
         const val START_CHECK_MILLIS = 300L
         const val STOP_LIMIT_MILLIS = 3_000L

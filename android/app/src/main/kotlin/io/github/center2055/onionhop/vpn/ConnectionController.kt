@@ -113,6 +113,10 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
     /** The route to the exit that the state names, or if it names none, the newest one. Empty without a connection. */
     suspend fun route(): List<RouteHop> = scope.async { run?.route().orEmpty() }.await()
 
+    /** What the apps have moved since the tunnel was opened. Connecting again does not start it over. */
+    suspend fun traffic(): TrafficReading =
+        scope.async { TrafficReading(parts.tunnel.traffic(), parts.elapsedRealtime()) }.await()
+
     fun permissionNeeded() = send(Command.AskPermission)
     fun permissionRefused(reason: FailReason) = send(Command.End(failed(reason)))
 

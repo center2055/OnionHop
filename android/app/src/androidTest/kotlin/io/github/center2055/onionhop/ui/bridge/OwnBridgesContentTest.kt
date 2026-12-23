@@ -32,6 +32,8 @@ import io.github.center2055.onionhop.settings.connectChoices
 import io.github.center2055.onionhop.settings.ownBridgeLines
 import io.github.center2055.onionhop.ui.ConnectionActions
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
+import io.github.center2055.onionhop.vpn.Traffic
+import io.github.center2055.onionhop.vpn.TrafficReading
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -59,6 +61,7 @@ class OwnBridgesContentTest {
         override fun reconnect() { asked += "reconnect to ${settings.chosenBridgeLine()?.host}" }
         override fun newIdentity() = Unit
         override suspend fun route() = emptyList<RouteHop>()
+        override suspend fun traffic() = TrafficReading(Traffic.None, 0)
         override suspend fun likelyCountry(): String? = null
         override suspend fun askForBridges() = BridgeAnswer.Unreachable
     }

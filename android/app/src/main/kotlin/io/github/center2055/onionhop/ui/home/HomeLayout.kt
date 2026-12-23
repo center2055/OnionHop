@@ -41,6 +41,9 @@ internal enum class HomeLayout {
 internal val ColumnWidth = 480.dp
 private const val LARGE_TEXT = 1.5f
 
+/** From this height on there is room for more than the usual words, unless the text is large. */
+private val ROOMY = 600.dp
+
 /** [width] and [height] are what the system bars and the navigation leave over. */
 internal fun homeLayout(width: Dp, height: Dp): HomeLayout = when {
     height < 440.dp && width >= 560.dp -> HomeLayout.LOW
@@ -57,13 +60,13 @@ internal fun buttonSize(isLow: Boolean, height: Dp, fontScale: Float): Dp = when
 
 /**
  * Puts the three parts of Home where the window has room for them. [state] is what the button changes its size for. It
- * gets the least height it should have.
+ * gets the least height it should have, and [status] whether there is room for more than what is needed.
  */
 @Composable
 internal fun HomeFrame(
     state: Any,
     button: @Composable (Modifier) -> Unit,
-    status: @Composable () -> Unit,
+    status: @Composable (isRoomy: Boolean) -> Unit,
     rows: @Composable () -> Unit,
     snackbar: @Composable (Modifier) -> Unit,
 ) = Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -71,12 +74,13 @@ internal fun HomeFrame(
         val layout = homeLayout(maxWidth, maxHeight)
         val isLow = layout == HomeLayout.LOW
         val size = Modifier.heightIn(min = buttonSize(isLow, maxHeight, LocalDensity.current.fontScale))
+        val isRoomy = maxHeight >= ROOMY * LocalDensity.current.fontScale
         when (layout) {
-            HomeLayout.COLUMN -> FittingColumn(maxHeight, state, { AppName() }, { button(Modifier) }, status, rows)
+            HomeLayout.COLUMN -> FittingColumn(maxHeight, state, { AppName() }, { button(Modifier) }, { status(isRoomy) }, rows)
             HomeLayout.LOW -> TwoColumns(
                 start = { button(size) },
                 end = {
-                    status()
+                    status(isRoomy)
                     rows()
                 },
             )
@@ -85,7 +89,7 @@ internal fun HomeFrame(
                 TwoColumns(
                     start = {
                         button(size)
-                        status()
+                        status(isRoomy)
                     },
                     end = rows,
                 )

@@ -43,29 +43,34 @@ import kotlinx.coroutines.launch
 
 private const val COPIED_MILLIS = 2_000L
 
-/** The relays between this phone and the internet, and New identity. */
+/** The relays between this phone and the internet, how much went that way, and New identity. */
 @Composable
 internal fun RouteSheet(
     connection: ConnectionState.Connected,
     route: List<RouteStep>,
+    traffic: () -> TrafficNow,
     canRenew: Boolean,
     onNewIdentity: () -> Unit,
     onDismiss: () -> Unit,
 ) = SheetFrame(stringResource(R.string.home_route), onDismiss) {
-    RouteDetails(connection, route, canRenew, onNewIdentity)
+    RouteDetails(connection, route, traffic, canRenew, onNewIdentity)
 }
 
 @Composable
 internal fun ColumnScope.RouteDetails(
     connection: ConnectionState.Connected,
     route: List<RouteStep>,
+    traffic: () -> TrafficNow,
     canRenew: Boolean,
     onNewIdentity: () -> Unit,
 ) {
     RouteLine(route, connection.transport)
     QuietLine(stringResource(R.string.home_route_hint))
     connection.exit?.let { Address(it.ip) }
-    QuietLine(connectedFor(connection.sinceElapsedRealtime))
+    Column {
+        QuietLine(connectedFor(connection.sinceElapsedRealtime))
+        QuietLine(trafficText(traffic().total))
+    }
     QuietButton(stringResource(R.string.home_new_identity), onNewIdentity, Modifier.fillMaxWidth(), enabled = canRenew)
     QuietLine(stringResource(R.string.home_new_identity_hint))
 }

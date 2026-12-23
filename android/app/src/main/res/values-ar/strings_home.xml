@@ -142,6 +142,10 @@
     <string name="home_address_copied">تم النسخ</string>
     <string name="home_connected_for">مدة الاتصال: %1$s</string>
     <string name="home_connected_now">تم الاتصال للتو</string>
+    <string name="home_traffic_speed">%1$s/ث</string>
+    <string name="home_traffic_received">التنزيل: %1$s، الإجمالي %2$s</string>
+    <string name="home_traffic_sent">الرفع: %1$s، الإجمالي %2$s</string>
+    <string name="home_traffic_total">تم استقبال %1$s وإرسال %2$s</string>
     <string name="home_new_identity">هوية جديدة</string>
     <string name="home_new_identity_hint">تستخدم الاتصالات الجديدة مسارًا جديدًا. تبقى الاتصالات المفتوحة كما هي.</string>
 

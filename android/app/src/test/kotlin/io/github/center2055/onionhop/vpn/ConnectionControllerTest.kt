@@ -108,6 +108,24 @@ class ConnectionControllerTest {
 
     private inline fun <reified T : ConnectionState> ConnectionController.stateAs(): T = state.value as T
 
+    // How much the apps move
+
+    @Test
+    fun `traffic counts from connecting to disconnecting, also through a reconnect`() = test { controller ->
+        connected(controller)
+        engine.traffic = Traffic(10, 100)
+        assertEquals(TrafficReading(Traffic(10, 100), currentTime), controller.traffic())
+        connector.attempts += succeeds(FakeSession())
+        controller.reconnect()
+        wait(1_000)
+        assertTrue(controller.state.value is Connected)
+        engine.traffic = Traffic(15, 150)
+        assertEquals(Traffic(15, 150), controller.traffic().total)
+        controller.disconnect()
+        wait(1_000)
+        assertEquals(Traffic.None, controller.traffic().total)
+    }
+
     // The way up
 
     @Test

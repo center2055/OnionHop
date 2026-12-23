@@ -68,6 +68,7 @@ fun HomeScreen(
         homeUi(connection, settings, scope, lockdown, needsReconnect).with(notices.first(settings, canOfferTile))
     }
     val route = currentRoute(connection, actions)
+    val traffic = currentTraffic(isConnected = connection is ConnectionState.Connected, actions)
     StateHaptics(connection)
 
     val snackbar = remember { SnackbarHostState() }
@@ -88,6 +89,7 @@ fun HomeScreen(
     HomeContent(
         ui = ui,
         route = route,
+        traffic = traffic,
         snackbar = snackbar,
         onButton = { button ->
             when (button) {
@@ -166,7 +168,7 @@ fun HomeScreen(
         )
         HomeSheet.ROUTE -> if (connection is ConnectionState.Connected) {
             RouteSheet(
-                connection, route,
+                connection, route, traffic,
                 canRenew = !isRenewing,
                 onNewIdentity = {
                     isRenewing = true
@@ -189,6 +191,7 @@ internal fun HomeContent(
     onDisconnect: () -> Unit,
     onRow: (HomeRow) -> Unit,
     onDismiss: (HomeRow) -> Unit = {},
+    traffic: () -> TrafficNow = { TrafficNow() },
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val haptics = LocalHapticFeedback.current
@@ -207,7 +210,7 @@ internal fun HomeContent(
                 modifier,
             )
         },
-        status = { HomeStatus(ui, onDisconnect) },
+        status = { isRoomy -> HomeStatus(ui, traffic, isRoomy, onDisconnect) },
         rows = { HomeRows(ui.rows, route, onRow, onDismiss) },
         snackbar = { SnackbarHost(snackbar, it) },
     )

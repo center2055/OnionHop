@@ -45,6 +45,8 @@ class ConnectTest {
         assertTrue("ended with $end", end is ConnectionState.Connected)
 
         assertEquals("yes", probe("tor"))
+        val traffic = app.connection.traffic().total
+        assertTrue("counted $traffic", traffic.sent > 0 && traffic.received > 0)
         assertTrue("UDP leaves the phone", probe("udp").startsWith("failed"))
         assertTrue("IPv6 leaves the phone", probe("ipv6").startsWith("failed"))
         assertTrue("the bridge lists cannot be renewed", renewsBridges())

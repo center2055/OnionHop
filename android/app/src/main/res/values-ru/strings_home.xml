@@ -136,6 +136,10 @@
     <string name="home_address_copied">Скопировано</string>
     <string name="home_connected_for">С момента подключения: %1$s</string>
     <string name="home_connected_now">Подключено только что</string>
+    <string name="home_traffic_speed">%1$s/с</string>
+    <string name="home_traffic_received">Получение: %1$s, всего %2$s</string>
+    <string name="home_traffic_sent">Отправка: %1$s, всего %2$s</string>
+    <string name="home_traffic_total">Получено %1$s, отправлено %2$s</string>
     <string name="home_new_identity">Новая личность</string>
     <string name="home_new_identity_hint">Новые соединения пойдут по новому маршруту. Уже открытые соединения не изменятся.</string>
 

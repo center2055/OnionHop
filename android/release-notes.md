@@ -9,6 +9,7 @@ The third public beta of OnionHop for Android. It is a native app of its own, no
 - **Use a single one of your bridges.** In "Your bridges" you now tap the bridge you want, or "All of them". A bar on the same screen connects and shows how far it is.
 - **Switch right away.** If a bridge hangs or does not get through, tap another one and OnionHop tries that one at once. A connection that works is only ended when you say so.
 - **Your bridges come first.** The list is now at the top, with a pencil to change or delete each bridge, and the field for new ones is below it.
+- **See your traffic.** While connected, the start screen shows how fast your apps receive and send, and how much it was so far.
 - **Telegram, Discord and Ko-fi** are now linked under About.
 - **Fixed:** "Undo" after deleting a bridge keeps bridges that you added since.
 

@@ -152,6 +152,13 @@
     <!-- 1: length of time, such as 12 minutes -->
     <string name="home_connected_for">Connected for %1$s</string>
     <string name="home_connected_now">Connected just now</string>
+    <!-- 1: amount of data, such as 1.2 MB. The whole is a speed: 1.2 MB per second -->
+    <string name="home_traffic_speed">%1$s/s</string>
+    <!-- For screen readers. 1: speed, such as 1.2 MB/s, 2: amount of data since connecting, such as 32.8 MB -->
+    <string name="home_traffic_received">Download: %1$s, %2$s in total</string>
+    <string name="home_traffic_sent">Upload: %1$s, %2$s in total</string>
+    <!-- 1 and 2: amounts of data, such as 32.8 MB -->
+    <string name="home_traffic_total">%1$s received, %2$s sent</string>
     <string name="home_new_identity">New identity</string>
     <string name="home_new_identity_hint">New connections use a new route. Open connections stay as they are.</string>
 

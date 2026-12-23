@@ -131,6 +131,10 @@
     <string name="home_address_copied">Kopiert</string>
     <string name="home_connected_for">Seit %1$s verbunden</string>
     <string name="home_connected_now">Gerade eben verbunden</string>
+    <string name="home_traffic_speed">%1$s/s</string>
+    <string name="home_traffic_received">Download: %1$s, insgesamt %2$s</string>
+    <string name="home_traffic_sent">Upload: %1$s, insgesamt %2$s</string>
+    <string name="home_traffic_total">%1$s empfangen, %2$s gesendet</string>
     <string name="home_new_identity">Neue Identität</string>
     <string name="home_new_identity_hint">Neue Verbindungen nutzen eine neue Route. Offene Verbindungen bleiben, wie sie sind.</string>
 

@@ -130,6 +130,10 @@
     <string name="home_address_copied">کپی شد</string>
     <string name="home_connected_for">مدت اتصال: %1$s</string>
     <string name="home_connected_now">همین حالا وصل شد</string>
+    <string name="home_traffic_speed">%1$s/ث</string>
+    <string name="home_traffic_received">دریافت: %1$s، در مجموع %2$s</string>
+    <string name="home_traffic_sent">ارسال: %1$s، در مجموع %2$s</string>
+    <string name="home_traffic_total">%1$s دریافت و %2$s ارسال شد</string>
     <string name="home_new_identity">هویت جدید</string>
     <string name="home_new_identity_hint">اتصال‌های جدید از مسیری جدید می‌روند. اتصال‌های باز تغییری نمی‌کنند.</string>
 
