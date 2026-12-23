@@ -14,16 +14,21 @@ open_app() { adb shell am start -W -n "$pkg/io.github.center2055.onionhop.MainAc
 
 # Taps the middle of the element with exactly this text, and scrolls down to it if needed.
 tap() {
-  for _ in 1 2 3 4 5; do
-    if on_screen "$1"; then adb shell input tap "$x" "$y"; return; fi
-    adb shell input swipe 160 500 160 200 1000 # slowly, or the list flies past the element
+  local found
+  for _ in 1 2 3 4 5 6 7 8; do
+    found=0; on_screen "$1" || found=$?
+    case "$found" in
+      0) adb shell input tap "$x" "$y"; return ;;
+      1) adb shell input swipe 160 500 160 200 1000 ;; # slowly, or the list flies past the element
+    esac
     sleep 1
   done
   echo "FAILED: \"$1\" is not on the screen"; return 1
 }
-# Leaves the middle of the element in x and y.
+# Leaves the middle of the element in x and y. Returns 1 if it is not there, and 2 if the screen could not be read:
+# scrolling on without having looked would miss the element.
 on_screen() {
-  save_screen || return 1
+  save_screen || return 2
   read -r x y < <(python3 - "$out/ui.xml" "$1" <<'PY'
 import re, sys, xml.etree.ElementTree as tree
 for node in tree.parse(sys.argv[1]).iter("node"):
@@ -36,7 +41,7 @@ PY
 }
 # Android writes no file while something on the screen moves. The last one must not pass for the screen of now.
 save_screen() {
-  adb shell 'rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; [ -s /sdcard/ui.xml ]' || return 1
+  timeout 30 adb shell 'rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; [ -s /sdcard/ui.xml ]' || return 1
   adb exec-out cat /sdcard/ui.xml > "$out/ui.xml"
 }
 

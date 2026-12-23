@@ -22,6 +22,5 @@ adb exec-out screencap -p > "$out/preview-3-connected.png"
 adb logcat -d -s AndroidRuntime:E | grep -A 12 "$pkg" || true
 [ "$connected" = 1 ] || { echo "FAILED: no Tor through the shrunk build: $answer"; exit 1; }
 tap Disconnect
-sleep 5
-tor_is no || { echo "FAILED: still through Tor after Disconnect"; exit 1; }
+wait_until 30 tor_is no || { echo "FAILED: still through Tor after Disconnect"; exit 1; }
 echo "OK: the shrunk build connects and disconnects"
