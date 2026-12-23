@@ -1,0 +1,18 @@
+This file has been converted from the IPFire Location database
+using Tor's geoip-db-tool, which is available in the
+scripts/maint/geoip/geoip-db-tool directory in the Tor source
+code repository at https://gitlab.torproject.org/tpo/core/tor/ .
+
+For more information on the data, see https://location.ipfire.org/.
+
+Below is the header from the original export:
+
+Location Database Export
+
+Generated: Wed, 02 Dec 2026 04:50:21 GMT
+Vendor:    IPFire Project
+License:   CC BY-SA 4.0
+
+This database has been obtained from https://location.ipfire.org/
+
+Find the full license terms at https://creativecommons.org/licenses/by-sa/4.0/

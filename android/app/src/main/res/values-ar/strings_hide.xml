@@ -1,0 +1,32 @@
+<resources>
+    <string name="look_notes">ملاحظات</string>
+    <string name="look_calculator">الآلة الحاسبة</string>
+    <string name="look_weather">الطقس</string>
+
+    <string name="hide_title">إخفاء OnionHop</string>
+    <string name="hide_hint">أيقونة واسم آخران، وقفل للتطبيق.</string>
+    <string name="hide_intro">يمكن أن يبدو OnionHop كتطبيق آخر على شاشتك الرئيسية. يفيد ذلك ضد نظرة عابرة، لا ضد من يفتّش هاتفك.</string>
+    <string name="hide_look">الأيقونة والاسم</string>
+    <string name="hide_find">ابحث من الآن فصاعدًا عن «%1$s». قد يستغرق ظهور الأيقونة الجديدة بضع ثوانٍ، وقد تحتاج إلى وضعها على شاشتك الرئيسية من جديد.</string>
+    <string name="hide_lock">القفل</string>
+    <string name="hide_lock_ask">طلب قفل الشاشة</string>
+    <string name="hide_lock_hint">في كل مرة تفتح فيها التطبيق. يستمر الاتصال في العمل.</string>
+    <string name="hide_lock_missing">عيّن أولاً رقم PIN أو نقشًا أو كلمة مرور لهاتفك.</string>
+    <string name="hide_limits">ما يبقى ظاهرًا</string>
+    <string name="hide_limit_android">يظل نظام Android نفسه يعرض اسم OnionHop: في قائمة التطبيقات وفي إعدادات VPN وعلى الإشعار.</string>
+    <string name="hide_limit_key">أثناء اتصالك، يُظهر رمز المفتاح في شريط الحالة أن شبكة VPN قيد التشغيل.</string>
+    <string name="hide_limit_panel">أثناء اتصالك، قد تذكر الإعدادات السريعة أيضًا أن هاتفك متصل بالإنترنت عبر OnionHop.</string>
+    <string name="hide_limit_open">بدون القفل، يرى كل من يفتح التطبيق ما هو.</string>
+    <string name="hide_limit_lock">عندما يطلب Android بصمة إصبعك أو وجهك، قد يعرض اسم OnionHop. لذلك لا يظهر هذا الطلب أثناء إخفاء التطبيق إلا بعد النقر على «فتح القفل».</string>
+    <string name="hide_limit_tile">يتوقف زر الإعدادات السريعة ما دام OnionHop مخفيًا. إذا كنت لا تزال تراه، فأزله من خلال تعديل الإعدادات السريعة.</string>
+
+    <string name="lock_text">أكّد قفل الشاشة لفتح التطبيق.</string>
+    <string name="lock_open">فتح القفل</string>
+
+    <string name="hidden_channel">الحالة</string>
+    <string name="hidden_running">قيد التشغيل</string>
+    <string name="hidden_busy">يُرجى الانتظار</string>
+    <string name="hidden_problem">حدث خطأ ما. انقر للفتح</string>
+    <string name="hidden_stopped">متوقف</string>
+    <string name="hidden_action_stop">إيقاف</string>
+</resources>

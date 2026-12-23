@@ -1,0 +1,13 @@
+<resources>
+    <string name="tile_off">غير مفعّل</string>
+    <string name="tile_on">مفعّل</string>
+    <string name="tile_connecting">جارٍ الاتصال</string>
+    <string name="tile_disconnecting">جارٍ قطع الاتصال</string>
+    <string name="tile_blocked">الإنترنت محظور</string>
+    <string name="tile_no_internet">لا يوجد إنترنت</string>
+    <string name="tile_needs_permission">انقر للإعداد</string>
+    <string name="tile_failed">تعذّر الاتصال</string>
+    <string name="tile_description">&#x200F;OnionHop، %1$s</string>
+    <string name="tile_already_added">الزر موجود بالفعل في الإعدادات السريعة.</string>
+    <string name="tile_not_possible">لم يسمح هاتفك بذلك. يمكنك إضافة الزر عن طريق تعديل الإعدادات السريعة.</string>
+</resources>

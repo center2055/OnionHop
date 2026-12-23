@@ -21,6 +21,7 @@
   <img src="https://img.shields.io/badge/Windows-0078D6?style=flat&logo=windows&logoColor=white" alt="Windows"/>
   <img src="https://img.shields.io/badge/macOS-000000?style=flat&logo=apple&logoColor=white" alt="macOS"/>
   <img src="https://img.shields.io/badge/Linux-FCC624?style=flat&logo=linux&logoColor=black" alt="Linux"/>
+  <img src="https://img.shields.io/badge/Android-beta-3DDC84?style=flat&logo=android&logoColor=white" alt="Android (beta)"/>
 </div>
 
 **OnionHop V3** is a modern, **cross-platform** desktop app (Windows, macOS and Linux) that routes your traffic through **Tor**. It can run Tor as a local SOCKS proxy or as a system-wide tunnel, automatically pick a working connection strategy for your network with **Smart Connect**, scan and apply working bridges for censored networks across every transport, and even let you volunteer as a Snowflake proxy.
@@ -65,6 +66,7 @@ Grab the latest build for your platform from **[Releases](https://github.com/cen
 | **Linux CLI** | `OnionHopCLI-…linux-x64.tar.gz` | Terminal interface |
 | **Linux CLI (ARM)** | `OnionHopCLI-…linux-arm64.tar.gz` (64-bit) / `…linux-arm.tar.gz` (32-bit ARMv7) | Raspberry Pi and other ARM boards; see [Headless use](#headless-use-cli) |
 | **macOS CLI** | `OnionHopCLI-…macos-arm64.tar.gz` (Apple Silicon) / `…macos-x64.tar.gz` (Intel) | Terminal interface; signed & notarized — from the [macOS repo](https://github.com/rana-gmbh/onionhopMac/releases/latest) like the DMGs |
+| **Android (beta)** | `OnionHop-Android-…-arm64-v8a.apk` | Android 8 and newer; a native app of its own, see [android/](android/README.md). From the [Android releases](https://github.com/center2055/OnionHop/releases?q=android) |
 
 > The macOS `.dmg` is published from the dedicated, code-signing [rana-gmbh/onionhopMac](https://github.com/rana-gmbh/onionhopMac/releases/latest) repository.
 

@@ -1,0 +1,99 @@
+package io.github.center2055.onionhop.ui.components
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumFlexibleTopAppBar
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.dp
+import io.github.center2055.onionhop.ui.theme.Spacing
+
+/** Wide enough for a comfortable line of text. More width only makes a list harder to read. */
+private val MaxContentWidth = 640.dp
+
+/**
+ * Every screen except Home: a title that shrinks when scrolling, and one centred column.
+ *
+ * Give the padding that [content] gets to the list as its `contentPadding`, or put it inside the scrolling column.
+ * Then the list also scrolls when touched beside the column, and passes behind the system bars.
+ *
+ * A [notice] stays in sight below the content.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ScreenFrame(
+    title: String,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
+    notice: (@Composable () -> Unit)? = null,
+    content: @Composable (PaddingValues) -> Unit,
+) = BoxWithConstraints(modifier) {
+    val sideSpace = ((maxWidth - MaxContentWidth) / 2).coerceAtLeast(0.dp)
+    val scrolling = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrolling.nestedScrollConnection),
+        topBar = {
+            MediumFlexibleTopAppBar(
+                title = { Text(title) },
+                modifier = Modifier.padding(horizontal = sideSpace),
+                navigationIcon = { if (onBack != null) BackButton(onBack) },
+                actions = actions,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.background,
+                ),
+                scrollBehavior = scrolling,
+            )
+        },
+        bottomBar = { if (notice != null) NoticeBar(sideSpace + Spacing.cardMargin, notice) },
+        snackbarHost = { SnackbarHost(snackbar) },
+        contentWindowInsets = WindowInsets.safeDrawing,
+    ) { bars -> content(bars.plusSides(sideSpace + Spacing.cardMargin)) }
+}
+
+@Composable
+private fun NoticeBar(sideSpace: Dp, notice: @Composable () -> Unit) =
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Box(
+            Modifier
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                .padding(horizontal = sideSpace, vertical = Spacing.s),
+        ) { notice() }
+    }
+
+@Composable
+private fun PaddingValues.plusSides(space: Dp): PaddingValues {
+    val direction = LocalLayoutDirection.current
+    return PaddingValues(
+        start = calculateStartPadding(direction) + space,
+        top = calculateTopPadding() + Spacing.s,
+        end = calculateEndPadding(direction) + space,
+        bottom = calculateBottomPadding() + Spacing.xl,
+    )
+}

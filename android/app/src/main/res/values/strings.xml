@@ -1,0 +1,46 @@
+<resources>
+    <!-- Used by more than one screen, or outside the screens. The texts of the screens are in the other strings files. -->
+    <string name="app_name" translatable="false">OnionHop</string>
+    <!-- The language tag of this file, for example "de". Numbers and country names are written in this language. -->
+    <string name="text_language">en</string>
+
+    <string name="nav_home">Home</string>
+    <string name="nav_apps">Apps</string>
+    <string name="nav_settings">Settings</string>
+    <string name="back">Back</string>
+    <string name="clear_search">Clear search</string>
+
+    <string name="notification_channel">Connection status</string>
+    <string name="notification_connecting">Connecting</string>
+    <string name="notification_preparing">Looking at your network</string>
+    <!-- 1: name of the method, such as Snowflake. 2 and 3: numbers -->
+    <string name="notification_attempt">%1$s, try %2$d of %3$d</string>
+    <string name="notification_checking">Making sure websites load through Tor</string>
+    <string name="notification_connected">Connected</string>
+    <!-- 1: country name. The exit is where websites see the user. -->
+    <string name="notification_exit">Exit: %1$s</string>
+    <string name="notification_all_apps">Your apps go through Tor</string>
+    <string name="notification_some_apps">The apps you chose go through Tor</string>
+    <string name="notification_most_apps">Your apps go through Tor, except the ones you chose</string>
+    <string name="notification_reconnecting">Reconnecting</string>
+    <string name="notification_blocked">Internet is blocked until Tor is back</string>
+    <string name="notification_no_internet">Waiting for internet</string>
+    <string name="notification_waits_for_internet">OnionHop connects when it is back</string>
+    <string name="notification_waits_blocked">Apps stay offline until OnionHop is connected</string>
+    <string name="notification_failed">Could not connect</string>
+    <string name="notification_failed_open">Tap to see what to try next</string>
+    <string name="notification_failed_blocked">Internet is blocked. Tap to see what to try next</string>
+    <string name="notification_disconnected">Disconnected</string>
+    <string name="notification_turned_off">Turned off in Android or by another VPN app</string>
+    <string name="notification_disconnecting">Disconnecting</string>
+    <string name="notification_action_cancel">Cancel</string>
+    <string name="notification_action_disconnect">Disconnect</string>
+    <string name="notification_action_try_again">Try again</string>
+    <string name="notification_action_new_identity">New identity</string>
+
+    <string name="transport_direct">Direct</string>
+    <string name="transport_obfs4" translatable="false">obfs4</string>
+    <string name="transport_webtunnel" translatable="false">WebTunnel</string>
+    <string name="transport_snowflake" translatable="false">Snowflake</string>
+    <string name="transport_meek" translatable="false">meek</string>
+</resources>

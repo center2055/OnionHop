@@ -1,0 +1,92 @@
+<resources>
+    <string name="bridge_title">پل</string>
+    <string name="bridge_intro">راهی که OnionHop از آن به Tor می‌رسد. اگر نمی‌توانید وصل شوید، این را تغییر دهید.</string>
+    <string name="bridge_automatic">خودکار</string>
+    <string name="bridge_automatic_hint">&#x200F;Smart Connect راه‌هایی را امتحان می‌کند که در کشور شما کار می‌کنند. توصیه می‌شود.</string>
+    <string name="bridge_direct_hint">سریع. ارائه‌دهنده اینترنت شما می‌تواند ببیند که از Tor استفاده می‌کنید.</string>
+    <string name="bridge_snowflake_hint">شبیه تماس تصویری به نظر می‌رسد.</string>
+    <string name="bridge_webtunnel_hint">شبیه وب‌گردی معمولی به نظر می‌رسد.</string>
+    <string name="bridge_obfs4_hint">شبیه داده‌های تصادفی به نظر می‌رسد.</string>
+    <string name="bridge_meek_hint">سرعت آن کم است. وقتی هیچ راه دیگری کار نمی‌کند، این را امتحان کنید.</string>
+    <string name="bridge_own">پل‌های شما</string>
+    <string name="bridge_own_none">هنوز پلی ندارید. برای افزودن ضربه بزنید.</string>
+    <plurals name="bridge_own_count">
+        <item quantity="one">%d پل اضافه شده است</item>
+        <item quantity="other">%d پل اضافه شده است</item>
+    </plurals>
+    <string name="bridge_more">بیشتر</string>
+    <string name="bridge_edit_own">افزودن یا تغییر پل‌ها</string>
+    <string name="bridge_reconnect">انتخاب جدید شما پس از اتصال دوباره به کار می‌رود</string>
+    <string name="bridge_reconnect_action">اتصال دوباره</string>
+
+    <string name="bridge_ask">درخواست پل جدید از Tor</string>
+    <string name="bridge_ask_hint">برای وقتی که حالت خودکار به Tor نمی‌رسد</string>
+    <string name="bridge_ask_title">پل‌های جدید از Tor</string>
+    <string name="bridge_ask_waiting">&#x200F;OnionHop از پروژه Tor می‌پرسد که در کشور شما از کدام پل‌ها استفاده کند. این کار ممکن است نیم دقیقه طول بکشد.</string>
+    <plurals name="bridge_ask_received">
+        <item quantity="one">&#x200F;Tor تعداد %d پل فرستاد. دفعه بعد که وصل شوید، حالت خودکار آن را امتحان می‌کند.</item>
+        <item quantity="other">&#x200F;Tor تعداد %d پل فرستاد. دفعه بعد که وصل شوید، حالت خودکار آن‌ها را امتحان می‌کند.</item>
+    </plurals>
+    <string name="bridge_ask_none">&#x200F;Tor در حال حاضر پل دیگری برای شما ندارد.</string>
+    <string name="bridge_ask_unreachable">سرویس پل Tor در دسترس نبود. بعداً یا در شبکه‌ای دیگر دوباره تلاش کنید.</string>
+    <string name="bridge_ask_clock">ساعت این گوشی درست نیست و در این حالت بسیاری از پل‌ها کار نمی‌کنند. اول ساعت را درست تنظیم کنید.</string>
+    <string name="bridge_ask_connect">اتصال</string>
+    <string name="bridge_ask_done">تمام</string>
+    <string name="bridge_ask_again">تلاش دوباره</string>
+    <string name="bridge_ask_set_clock">تنظیم ساعت</string>
+
+    <string name="country_title">کشور شما</string>
+    <string name="country_intro">دفعه بعد که وصل شوید، Smart Connect پل‌ها را برای این کشور انتخاب می‌کند. انتخاب شما روی همین گوشی می‌ماند.</string>
+    <string name="country_automatic">تشخیص خودکار</string>
+    <string name="country_automatic_hint">از روی شبکه تلفن همراه و منطقه زمانی شما، بدون پرسیدن از کسی.</string>
+    <string name="country_search">جستجوی کشورها</string>
+    <string name="country_no_match">هیچ کشوری با «%1$s» پیدا نشد.</string>
+
+    <string name="own_bridges_title">پل‌های شما</string>
+    <string name="own_bridges_intro">خط‌های پل را از کسی که به او اعتماد دارید بگیرید و اینجا جای‌گذاری کنید، هر پل در یک خط. می‌توانید از نشانی bridges.torproject.org هم پل بگیرید.</string>
+    <string name="own_bridges_field">خط‌های پل</string>
+    <string name="own_bridges_paste">جای‌گذاری</string>
+    <string name="own_bridges_add">افزودن</string>
+    <string name="own_bridges_telegram">دریافت پل از Telegram</string>
+    <string name="own_bridges_telegram_hint">پاسخ را کپی کنید و اینجا جای‌گذاری کنید.</string>
+    <string name="own_bridges_nothing_to_paste">متنی برای جای‌گذاری وجود ندارد.</string>
+    <string name="own_bridges_known">این پل‌ها را از قبل دارید.</string>
+    <plurals name="own_bridges_added">
+        <item quantity="one">%d پل اضافه شد.</item>
+        <item quantity="other">%d پل اضافه شد.</item>
+    </plurals>
+    <plurals name="own_bridges_rejected">
+        <item quantity="one">%d خط قابل استفاده نیست. آن را در بالا اصلاح کنید یا کل خط را دوباره کپی کنید.</item>
+        <item quantity="other">%d خط قابل استفاده نیست. آن‌ها را در بالا اصلاح کنید یا کل خط‌ها را دوباره کپی کنید.</item>
+    </plurals>
+    <string name="own_bridges_use">استفاده از پل‌های شما</string>
+    <string name="own_bridges_use_hint">در این حالت، OnionHop فقط از طریق این پل‌ها وصل می‌شود.</string>
+    <plurals name="own_bridges_count">
+        <item quantity="one">%d پل</item>
+        <item quantity="other">%d پل</item>
+    </plurals>
+    <string name="own_bridges_none">هنوز پلی ندارید.</string>
+    <string name="own_bridges_edit">تغییر پل</string>
+    <string name="own_bridges_save">ذخیره</string>
+    <string name="own_bridges_delete">حذف</string>
+    <string name="own_bridges_deleted">پل حذف شد</string>
+    <string name="own_bridges_undo">واگرد</string>
+
+    <string name="own_bridges_problem_not_a_bridge">این خط پل نیست.</string>
+    <string name="own_bridges_problem_unknown">&#x200F;OnionHop این نوع پل را نمی‌شناسد.</string>
+    <string name="own_bridges_problem_plain">این پل پنهان نمی‌کند که شما از Tor استفاده می‌کنید.</string>
+    <string name="own_bridges_problem_address">آدرس وجود ندارد یا اشتباه است.</string>
+    <string name="own_bridges_problem_fingerprint">شناسه‌ای که ۴۰ حرف و رقم دارد وجود ندارد یا کامل نیست.</string>
+    <string name="own_bridges_problem_character">نویسه‌ای در این خط هست که جایش در خط پل نیست.</string>
+    <string name="own_bridges_problem_argument">بخشی از خط خراب است یا دو بار آمده است.</string>
+    <string name="own_bridges_problem_cert">کلید بعد از «cert» یا عدد بعد از «iat-mode» وجود ندارد یا خراب است.</string>
+    <string name="own_bridges_problem_url">نشانی وب وجود ندارد یا اشتباه است.</string>
+    <string name="own_bridges_problem_rendezvous">بخشی که راه رسیدن به Snowflake را مشخص می‌کند وجود ندارد یا اشتباه است.</string>
+    <string name="own_bridges_problem_too_long">این خط برای Tor بیش از حد طولانی است.</string>
+
+    <string name="exit_title">خروجی</string>
+    <string name="exit_intro">کشوری که وب‌سایت‌ها می‌بینند. اگر Tor مسدود باشد، این کمکی نمی‌کند. در آن صورت پل را تغییر دهید.</string>
+    <string name="exit_any">هر کشوری</string>
+    <string name="exit_any_hint">&#x200F;Tor انتخاب می‌کند و کشور ممکن است تغییر کند. توصیه می‌شود.</string>
+    <string name="exit_few">خروجی‌های کمی دارد. ممکن است کند باشد یا کار نکند.</string>
+</resources>

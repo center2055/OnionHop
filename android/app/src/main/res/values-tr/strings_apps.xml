@@ -1,0 +1,31 @@
+<resources>
+    <string name="apps_title">Uygulamalar</string>
+
+    <string name="apps_mode_all">Tümü</string>
+    <string name="apps_mode_only">Seçilenler</string>
+    <string name="apps_mode_except">Hariç tut</string>
+
+    <string name="apps_all_text">OnionHop bağlıyken uygulamalarınız Tor üzerinden bağlanır.</string>
+    <string name="apps_only_text">Yalnızca seçtiğiniz uygulamalar Tor üzerinden bağlanır. Diğer tüm uygulamalar normal bağlantınızı kullanır ve gerçek IP adresinizi gösterir.</string>
+    <string name="apps_only_none">En az bir uygulama seçin. O zamana kadar tüm uygulamalarınız Tor üzerinden bağlanır.</string>
+    <string name="apps_except_text">Seçtiğiniz uygulamalar normal bağlantınızı kullanır ve gerçek IP adresinizi gösterir. Diğer uygulamalarınız Tor üzerinden bağlanır.</string>
+    <string name="apps_only_text_blocked">Yalnızca seçtiğiniz uygulamalar Tor üzerinden bağlanır. Android ayarlarında “VPN\'si olmayan bağlantıları engelle” açık olduğu için diğer tüm uygulamaların interneti yoktur.</string>
+    <string name="apps_except_text_blocked">Android ayarlarında “VPN\'si olmayan bağlantıları engelle” açık olduğu için seçtiğiniz uygulamaların interneti yoktur. Diğer uygulamalarınız Tor üzerinden bağlanır.</string>
+    <string name="apps_other_profiles">OnionHop, klonlanan uygulamaları ve iş profilindeki, Güvenli Klasör\'deki veya özel alandaki uygulamaları koruyamaz. OnionHop orada da bağlı değilse bu uygulamalar gerçek IP adresinizi gösterir.</string>
+    <string name="apps_calls">Sesli ve görüntülü görüşmeler genellikle Tor üzerinden çalışmaz. “Hariç tut” altında bir görüşme uygulaması seçebilirsiniz. Bu uygulama o zaman gerçek IP adresinizi gösterir.</string>
+
+    <string name="apps_search">Uygulama ara</string>
+    <string name="apps_no_match">“%1$s” ile eşleşen uygulama yok.</string>
+    <string name="apps_loading">Uygulamalarınız yükleniyor</string>
+    <string name="apps_none_chosen">Uygulama seçilmedi</string>
+    <plurals name="apps_chosen">
+        <item quantity="one">%1$d uygulama seçildi</item>
+        <item quantity="other">%1$d uygulama seçildi</item>
+    </plurals>
+
+    <string name="apps_show_system">Sistem uygulamalarını göster</string>
+    <string name="apps_show_system_hint">Android\'in kendiniz açamayacağınız parçaları</string>
+    <string name="apps_system">Sistem uygulamaları</string>
+    <string name="apps_own_tor">Tor\'a kendi bağlanan uygulamalar</string>
+    <string name="apps_own_tor_hint">Kendi Tor bağlantısını kullanır</string>
+</resources>

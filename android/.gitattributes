@@ -1,0 +1,5 @@
+*.sh text eol=lf
+*.patch -text
+gradlew text eol=lf
+hev/src/main/jni/** -text
+app/src/main/assets/bridges/** text eol=lf

@@ -1,0 +1,77 @@
+<resources>
+    <string name="settings_title">Настройки</string>
+    <string name="settings_connection">Подключение</string>
+    <string name="settings_bridge">Мост</string>
+    <string name="settings_exit">Точка выхода</string>
+    <string name="settings_boot">Подключаться после перезагрузки</string>
+    <string name="settings_boot_hint">OnionHop подключится, как только вы разблокируете телефон.</string>
+    <string name="settings_background">Работать в фоновом режиме</string>
+    <string name="settings_background_hint">Помогает, если телефон закрывает OnionHop, чтобы сэкономить заряд.</string>
+    <string name="settings_background_allowed">Разрешено. На некоторых телефонах есть ещё и своя настройка батареи для приложений.</string>
+    <string name="settings_tile">Добавить кнопку в быстрые настройки</string>
+    <string name="settings_tile_hint">Подключайтесь и отключайтесь, не открывая OnionHop.</string>
+    <string name="settings_reset">Сбросить Smart Connect</string>
+    <string name="settings_reset_hint">Забыть, что работало в ваших сетях.</string>
+    <string name="settings_reset_text">Smart Connect запоминает, что сработало в каждой сети, чтобы подключаться быстрее. После сброса он снова пробует всё.</string>
+    <string name="settings_reset_action">Сбросить</string>
+    <string name="settings_reset_done">При следующем подключении Smart Connect начнёт заново.</string>
+
+    <string name="settings_privacy">Конфиденциальность</string>
+    <string name="settings_always_on">Постоянная VPN</string>
+    <string name="settings_always_on_hint">Чтобы Android блокировал приложениям интернет, когда OnionHop не подключён.</string>
+    <string name="settings_block">Блокировать интернет во время подключения</string>
+    <string name="settings_block_hint">Приложения, которые используют Tor, остаются без интернета, пока Tor не будет готов.</string>
+    <string name="settings_lan">Доступ к устройствам рядом</string>
+    <string name="settings_lan_hint">Принтеры и другие устройства в вашей сети остаются доступны. Этот трафик не идёт через Tor.</string>
+
+    <string name="settings_look">Оформление</string>
+    <string name="settings_theme">Тема</string>
+    <string name="settings_theme_system">Как в системе</string>
+    <string name="settings_theme_light">Светлая</string>
+    <string name="settings_theme_dark">Тёмная</string>
+    <string name="settings_colours">Использовать цвета системы</string>
+    <string name="settings_colours_hint">Цвета подбираются под ваши обои.</string>
+    <string name="settings_language">Язык</string>
+    <string name="settings_language_system">Как в системе</string>
+
+    <string name="settings_help">Помощь</string>
+    <string name="settings_log_hint">Посмотреть или отправить записи о работе OnionHop.</string>
+
+    <string name="always_on_title">Постоянная VPN</string>
+    <string name="always_on_intro">Android может оставлять приложения без интернета, когда OnionHop не подключён, даже после перезагрузки.</string>
+    <string name="always_on_step_connect">Подключитесь через OnionHop хотя бы один раз. Только после этого он появится в списке Android.</string>
+    <string name="always_on_step_open">Откройте настройки VPN и нажмите на шестерёнку рядом с OnionHop.</string>
+    <string name="always_on_step_switches">Включите «Постоянная VPN» и «Блокировать соединения без VPN».</string>
+    <string name="always_on_open">Открыть настройки VPN</string>
+    <string name="always_on_missing">На этом телефоне нет такой страницы. Найдите VPN в его настройках.</string>
+    <string name="always_on_notes">Полезно знать</string>
+    <string name="always_on_note_offline">Если OnionHop не может подключиться, у ваших приложений не будет интернета, пока вы не выключите блокировку.</string>
+    <string name="always_on_note_apps">У приложений, которым вы разрешили подключаться без Tor, тогда совсем не будет интернета.</string>
+    <string name="always_on_note_android">Сам Android всё равно устанавливает некоторые соединения в обход VPN, например чтобы проверить сеть.</string>
+
+    <string name="logs_title">Журнал</string>
+    <string name="logs_hidden">OnionHop скрывает здесь IP-адреса, мосты и названия сайтов. Но всё же просмотрите журнал, прежде чем делиться им.</string>
+    <string name="logs_copy">Скопировать журнал</string>
+    <string name="logs_copied">Журнал скопирован</string>
+    <string name="logs_share">Поделиться журналом</string>
+    <string name="logs_clear">Очистить журнал</string>
+    <string name="logs_empty">Здесь пока пусто. Журнал заполняется при подключении и исчезает, когда приложение завершает работу.</string>
+
+    <string name="about_title">О приложении</string>
+    <string name="about_text">OnionHop направляет ваши приложения через сеть Tor. Это бесплатное приложение с открытым исходным кодом.</string>
+    <string name="about_version">Версия %1$s</string>
+    <string name="about_tor_version">С Tor %1$s</string>
+    <string name="about_website">Сайт</string>
+    <string name="about_source">Исходный код</string>
+    <string name="about_issues">Сообщить о проблеме</string>
+    <string name="about_issues_hint">На GitHub, где это могут прочитать все.</string>
+    <string name="about_links_note">Ссылки открываются в вашем браузере. Они идут через Tor, только если OnionHop подключён.</string>
+    <string name="about_no_browser">На этом телефоне нет приложения, которое может открыть эту ссылку.</string>
+    <string name="about_tor">OnionHop не разрабатывается организацией Tor Project. Товарный знак Tor принадлежит The Tor Project, Inc.</string>
+
+    <string name="licences_title">Лицензии</string>
+    <string name="licences_intro">OnionHop создан с помощью этих проектов.</string>
+    <string name="licences_libraries">Библиотеки Android и Kotlin</string>
+    <string name="licences_geoip">База данных стран</string>
+    <string name="licences_font">Шрифт</string>
+</resources>

@@ -1,0 +1,13 @@
+<resources>
+    <string name="tile_off">Отключено</string>
+    <string name="tile_on">Подключено</string>
+    <string name="tile_connecting">Подключение</string>
+    <string name="tile_disconnecting">Отключение</string>
+    <string name="tile_blocked">Сеть заблокирована</string>
+    <string name="tile_no_internet">Нет интернета</string>
+    <string name="tile_needs_permission">Нужна настройка</string>
+    <string name="tile_failed">Ошибка подключения</string>
+    <string name="tile_description">OnionHop, %1$s</string>
+    <string name="tile_already_added">Кнопка уже есть в быстрых настройках.</string>
+    <string name="tile_not_possible">Телефон не разрешил это сделать. Кнопку можно добавить вручную, изменив быстрые настройки.</string>
+</resources>

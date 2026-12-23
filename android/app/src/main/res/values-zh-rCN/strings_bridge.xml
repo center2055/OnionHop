@@ -1,0 +1,87 @@
+<resources>
+    <string name="bridge_title">网桥</string>
+    <string name="bridge_intro">OnionHop 连接 Tor 的方式。如果连不上，请在这里更换。</string>
+    <string name="bridge_automatic">自动</string>
+    <string name="bridge_automatic_hint">Smart Connect 会尝试在你所在国家/地区可用的方式。推荐。</string>
+    <string name="bridge_direct_hint">速度快。网络运营商能看到你在使用 Tor。</string>
+    <string name="bridge_snowflake_hint">看起来像视频通话。</string>
+    <string name="bridge_webtunnel_hint">看起来像普通的网页浏览。</string>
+    <string name="bridge_obfs4_hint">看起来像随机数据。</string>
+    <string name="bridge_meek_hint">速度慢。其他方式都不行时再试。</string>
+    <string name="bridge_own">你的网桥</string>
+    <string name="bridge_own_none">还没有。点按即可添加。</string>
+    <plurals name="bridge_own_count">
+        <item quantity="other">已添加 %d 个网桥</item>
+    </plurals>
+    <string name="bridge_more">更多</string>
+    <string name="bridge_edit_own">添加或更改你的网桥</string>
+    <string name="bridge_reconnect">新的选择将在重新连接后生效</string>
+    <string name="bridge_reconnect_action">重新连接</string>
+
+    <string name="bridge_ask">向 Tor 请求新网桥</string>
+    <string name="bridge_ask_hint">适合“自动”连不上的时候</string>
+    <string name="bridge_ask_title">来自 Tor 的新网桥</string>
+    <string name="bridge_ask_waiting">OnionHop 正在向 Tor Project 询问你所在国家/地区适合使用哪些网桥。这可能需要半分钟。</string>
+    <plurals name="bridge_ask_received">
+        <item quantity="other">Tor 发来了 %d 个网桥。下次连接时，“自动”会尝试使用。</item>
+    </plurals>
+    <string name="bridge_ask_none">Tor 目前没有其他网桥可以提供给你。</string>
+    <string name="bridge_ask_unreachable">无法连接到 Tor 的网桥服务。请稍后再试，或换一个网络。</string>
+    <string name="bridge_ask_clock">这部手机的时间不正确，许多网桥会因此拒绝工作。请先设置正确的时间。</string>
+    <string name="bridge_ask_connect">连接</string>
+    <string name="bridge_ask_done">完成</string>
+    <string name="bridge_ask_again">重试</string>
+    <string name="bridge_ask_set_clock">设置时间</string>
+
+    <string name="country_title">你所在的国家/地区</string>
+    <string name="country_intro">下次连接时，Smart Connect 会选用适合这个国家/地区的网桥。你的选择只保存在这部手机上。</string>
+    <string name="country_automatic">自动判断</string>
+    <string name="country_automatic_hint">根据你的移动网络和时区判断，不会向任何人查询。</string>
+    <string name="country_search">搜索国家/地区</string>
+    <string name="country_no_match">没有与“%1$s”匹配的国家/地区。</string>
+
+    <string name="own_bridges_title">你的网桥</string>
+    <string name="own_bridges_intro">粘贴你信任的人给你的网桥行，每行一条。你也可以在 bridges.torproject.org 获取。</string>
+    <string name="own_bridges_field">网桥行</string>
+    <string name="own_bridges_paste">粘贴</string>
+    <string name="own_bridges_add">添加</string>
+    <string name="own_bridges_telegram">在 Telegram 上获取网桥</string>
+    <string name="own_bridges_telegram_hint">复制回复，然后粘贴到这里。</string>
+    <string name="own_bridges_nothing_to_paste">没有可粘贴的文字。</string>
+    <string name="own_bridges_known">你已经有这些网桥了。</string>
+    <plurals name="own_bridges_added">
+        <item quantity="other">已添加 %d 个网桥。</item>
+    </plurals>
+    <plurals name="own_bridges_rejected">
+        <item quantity="other">有 %d 行无法使用。请在上方更正，或重新复制完整的网桥行。</item>
+    </plurals>
+    <string name="own_bridges_use">使用你的网桥</string>
+    <string name="own_bridges_use_hint">开启后，OnionHop 只通过这些网桥连接。</string>
+    <plurals name="own_bridges_count">
+        <item quantity="other">%d 个网桥</item>
+    </plurals>
+    <string name="own_bridges_none">还没有网桥。</string>
+    <string name="own_bridges_edit">更改网桥</string>
+    <string name="own_bridges_save">保存</string>
+    <string name="own_bridges_delete">删除</string>
+    <string name="own_bridges_deleted">网桥已删除</string>
+    <string name="own_bridges_undo">撤消</string>
+
+    <string name="own_bridges_problem_not_a_bridge">这不是网桥行。</string>
+    <string name="own_bridges_problem_unknown">OnionHop 不认识这种网桥。</string>
+    <string name="own_bridges_problem_plain">这个网桥不会隐藏你在使用 Tor 的事实。</string>
+    <string name="own_bridges_problem_address">地址缺失或有误。</string>
+    <string name="own_bridges_problem_fingerprint">由 40 个字母和数字组成的 ID 缺失或不完整。</string>
+    <string name="own_bridges_problem_character">其中有不应出现在网桥行里的字符。</string>
+    <string name="own_bridges_problem_argument">这一行有一部分已损坏或重复出现。</string>
+    <string name="own_bridges_problem_cert">“cert”后面的密钥或“iat-mode”后面的数字缺失或已损坏。</string>
+    <string name="own_bridges_problem_url">网址缺失或有误。</string>
+    <string name="own_bridges_problem_rendezvous">说明如何连接 Snowflake 的部分缺失或有误。</string>
+    <string name="own_bridges_problem_too_long">这一行太长，Tor 无法使用。</string>
+
+    <string name="exit_title">出口</string>
+    <string name="exit_intro">网站看到的国家/地区。如果 Tor 被封锁，更改出口没有帮助，请更换网桥。</string>
+    <string name="exit_any">任意国家/地区</string>
+    <string name="exit_any_hint">由 Tor 选择，国家/地区可能会变化。推荐。</string>
+    <string name="exit_few">出口很少，可能很慢或无法使用。</string>
+</resources>

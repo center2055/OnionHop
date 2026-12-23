@@ -1,0 +1,30 @@
+<resources>
+    <string name="apps_title">应用</string>
+
+    <string name="apps_mode_all">所有应用</string>
+    <string name="apps_mode_only">仅限所选</string>
+    <string name="apps_mode_except">排除所选</string>
+
+    <string name="apps_all_text">OnionHop 已连接时，你的应用通过 Tor 联网。</string>
+    <string name="apps_only_text">只有你选择的应用通过 Tor 联网。其他所有应用使用你的普通连接，会暴露你的真实 IP 地址。</string>
+    <string name="apps_only_none">请至少选择一个应用。在此之前，你的所有应用都通过 Tor 联网。</string>
+    <string name="apps_except_text">你选择的应用使用你的普通连接，会暴露你的真实 IP 地址。其他应用通过 Tor 联网。</string>
+    <string name="apps_only_text_blocked">只有你选择的应用通过 Tor 联网。其他所有应用都无法联网，因为 Android 设置中的“屏蔽未使用 VPN 的所有连接”已开启。</string>
+    <string name="apps_except_text_blocked">你选择的应用无法联网，因为 Android 设置中的“屏蔽未使用 VPN 的所有连接”已开启。其他应用通过 Tor 联网。</string>
+    <string name="apps_other_profiles">OnionHop 无法保护应用分身，也无法保护工作资料、安全文件夹或私密空间中的应用。它们会暴露你的真实 IP 地址，除非那里的 OnionHop 也已连接。</string>
+    <string name="apps_calls">语音和视频通话通常无法通过 Tor 使用。你可以在“排除所选”中选择通话应用，但它会暴露你的真实 IP 地址。</string>
+
+    <string name="apps_search">搜索应用</string>
+    <string name="apps_no_match">没有与“%1$s”匹配的应用。</string>
+    <string name="apps_loading">正在加载你的应用</string>
+    <string name="apps_none_chosen">未选择应用</string>
+    <plurals name="apps_chosen">
+        <item quantity="other">已选择 %1$d 个应用</item>
+    </plurals>
+
+    <string name="apps_show_system">显示系统应用</string>
+    <string name="apps_show_system_hint">Android 的组成部分，你无法自行打开</string>
+    <string name="apps_system">系统应用</string>
+    <string name="apps_own_tor">由应用自行处理</string>
+    <string name="apps_own_tor_hint">自带 Tor</string>
+</resources>

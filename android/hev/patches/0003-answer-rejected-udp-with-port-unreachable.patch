@@ -1,0 +1,73 @@
+diff --git a/src/hev-socks5-tunnel.c b/src/hev-socks5-tunnel.c
+index 0f917a7..1b597b7 100644
+--- a/src/hev-socks5-tunnel.c
++++ b/src/hev-socks5-tunnel.c
+@@ -20,6 +20,8 @@
+ 
+ #include <lwip/tcp.h>
+ #include <lwip/udp.h>
++#include <lwip/icmp.h>
++#include <lwip/inet_chksum.h>
+ #include <lwip/nd6.h>
+ #include <lwip/netif.h>
+ #include <lwip/ip4_frag.h>
+@@ -346,6 +348,50 @@ udp_drop_handler (void *arg, struct udp_pcb *pcb, struct pbuf *p,
+     udp_remove (pcb);
+ }
+ 
++/* Tells the app at once that nothing listens there, so QUIC falls back to TCP
++ * without waiting. The source has to be the address the app talked to:
++ * lwIP's icmp_port_unreach() uses the netif address (loopback), which Linux
++ * drops as martian. The tunnel has no IPv6. */
++static void
++udp_reject_handler (void *arg, struct udp_pcb *pcb, struct pbuf *p,
++                    const ip_addr_t *addr, u16_t port)
++{
++    const ip_addr_t *src = ip_current_src_addr ();
++    const ip_addr_t *dst = ip_current_dest_addr ();
++    struct netif *inp = ip_current_input_netif ();
++    u16_t hlen = ip_current_header_tot_len ();
++    struct icmp_hdr *h;
++    struct pbuf *q;
++    u16_t len;
++
++    if (ip_current_is_v6 () || ip_addr_ismulticast (dst) ||
++        ip_addr_isbroadcast (dst, inp))
++        goto exit;
++
++    /* back to the IP header of the rejected datagram */
++    if (pbuf_header_force (p, (s16_t)(hlen + UDP_HLEN)))
++        goto exit;
++
++    len = LWIP_MIN (p->tot_len, hlen + UDP_HLEN);
++    q = pbuf_alloc (PBUF_IP, sizeof (struct icmp_hdr) + len, PBUF_RAM);
++    if (!q)
++        goto exit;
++
++    h = q->payload;
++    memset (h, 0, sizeof (struct icmp_hdr));
++    h->type = ICMP_DUR;
++    h->code = ICMP_DUR_PORT;
++    pbuf_copy_partial (p, (u8_t *)q->payload + sizeof (struct icmp_hdr), len, 0);
++    h->chksum = inet_chksum (h, q->len);
++    ip4_output_if (q, ip_2_ip4 (dst), ip_2_ip4 (src), 64, 0, IP_PROTO_ICMP, inp);
++    pbuf_free (q);
++
++exit:
++    pbuf_free (p);
++    udp_recv (pcb, NULL, NULL);
++    udp_remove (pcb);
++}
++
+ static void
+ udp_recv_handler (void *arg, struct udp_pcb *pcb, struct pbuf *p,
+                   const ip_addr_t *addr, u16_t port)
+@@ -373,7 +419,7 @@ udp_recv_handler (void *arg, struct udp_pcb *pcb, struct pbuf *p,
+ 
+     /* Tor carries no UDP: don't open a proxy session for every datagram. */
+     if (hev_config_get_socks5_server ()->udp_reject) {
+-        udp_recv (pcb, udp_drop_handler, NULL);
++        udp_recv (pcb, udp_reject_handler, NULL);
+         return;
+     }
+ 

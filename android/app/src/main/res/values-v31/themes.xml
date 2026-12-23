@@ -1,0 +1,8 @@
+<resources>
+    <!-- Without an icon of its own, the start screen shows the one that was tapped. That is right for a hidden app too. -->
+    <style name="Theme.OnionHop.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/screen</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@null</item>
+        <item name="postSplashScreenTheme">@style/Theme.OnionHop</item>
+    </style>
+</resources>

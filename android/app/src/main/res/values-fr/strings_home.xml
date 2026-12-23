@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_connect">Se connecter</string>
+    <string name="home_connect_action">se connecter à Tor</string>
+    <string name="home_continue">Continuer</string>
+    <string name="home_continue_action">continuer</string>
+    <string name="home_try_again">Réessayer</string>
+    <string name="home_cancel">Annuler</string>
+    <string name="home_cancel_action">annuler la connexion en cours</string>
+    <string name="home_disconnect">Se déconnecter</string>
+    <string name="home_disconnect_action">se déconnecter de Tor</string>
+
+    <string name="home_off">Non connecté</string>
+    <string name="home_off_sentence">Votre trafic ne passe pas par Tor.</string>
+    <string name="home_permission">Autorisation requise</string>
+    <string name="home_permission_sentence">Android demande si OnionHop peut configurer un VPN. Sans VPN, vos applis ne peuvent pas utiliser Tor.</string>
+    <string name="home_connecting">Connexion…</string>
+    <string name="home_preparing">Analyse de votre réseau</string>
+    <string name="home_checking">Vérification…</string>
+    <string name="home_checking_sentence">Vérification du chargement des sites web via Tor.</string>
+    <string name="home_connected">Connecté</string>
+    <string name="home_connected_all">Vos applis passent par Tor.</string>
+    <plurals name="home_connected_only">
+        <item quantity="one">%d appli passe par Tor.</item>
+        <item quantity="many">%d d\'applis passent par Tor.</item>
+        <item quantity="other">%d applis passent par Tor.</item>
+    </plurals>
+    <plurals name="home_connected_except">
+        <item quantity="one">Vos applis passent par Tor, sauf %d.</item>
+        <item quantity="many">Vos applis passent par Tor, sauf %d.</item>
+        <item quantity="other">Vos applis passent par Tor, sauf %d.</item>
+    </plurals>
+    <string name="home_private_dns">Le DNS privé bloque des applis</string>
+    <string name="home_private_dns_all">Tor est connecté, mais Android n\'atteint pas votre serveur DNS privé. La plupart des applis ne chargeront pas.</string>
+    <string name="home_private_dns_some">Tor est connecté, mais Android n\'atteint pas votre serveur DNS privé. La plupart des applis qui utilisent Tor ne chargeront pas.</string>
+    <string name="home_reconnecting">Reconnexion…</string>
+    <string name="home_reconnecting_all">Internet est bloqué jusqu\'au retour de Tor.</string>
+    <string name="home_reconnecting_some">Les applis qui utilisent Tor n\'ont pas accès à Internet jusqu\'au retour de Tor.</string>
+    <string name="home_no_internet">Pas d\'Internet</string>
+    <string name="home_no_internet_sentence">Vérifiez le Wi-Fi ou les données mobiles. OnionHop se connectera dès le retour d\'Internet.</string>
+    <string name="home_no_internet_sign_in">Si ce Wi-Fi vous demande de vous identifier, faites-le d\'abord.</string>
+    <string name="home_failed">Échec de la connexion</string>
+    <string name="home_disconnecting">Déconnexion…</string>
+
+    <string name="home_step_starting">Démarrage de %1$s</string>
+    <string name="home_step_starting_tor">Démarrage de Tor</string>
+    <string name="home_step_looking">Recherche d\'un accès à Tor</string>
+    <string name="home_step_found">Relais trouvé, mise en place du chiffrement</string>
+    <string name="home_step_network">Chargement de l\'aperçu du réseau</string>
+    <string name="home_step_relays">Chargement de la liste des relais</string>
+    <string name="home_step_route">Construction de votre circuit</string>
+    <string name="home_progress">%1$s, %2$s</string>
+    <string name="home_attempt">%1$s, essai %2$d sur %3$d</string>
+    <string name="home_attempt_stopped">«&#160;%1$s&#160;» s\'est arrêté à %2$s. Essai suivant&#160;: «&#160;%3$s&#160;».</string>
+    <string name="home_slow">Sur un réseau filtré, cela peut prendre quelques minutes.</string>
+
+    <string name="home_meanwhile_normal">Vos applis utilisent votre connexion normale tant qu\'OnionHop n\'est pas connecté.</string>
+    <string name="home_meanwhile_blocked_all">Internet est bloqué tant qu\'OnionHop n\'est pas connecté.</string>
+    <string name="home_meanwhile_blocked_some">Les applis qui utilisent Tor n\'ont pas accès à Internet tant qu\'OnionHop n\'est pas connecté.</string>
+    <string name="home_disconnect_releases">Si vous vous déconnectez, les applis pourront utiliser votre connexion normale.</string>
+    <string name="home_blocked_all">Internet est bloqué. Si vous vous déconnectez, les applis pourront utiliser votre connexion normale.</string>
+    <string name="home_blocked_some">Les applis qui utilisent Tor n\'ont pas accès à Internet. Si vous vous déconnectez, elles pourront utiliser votre connexion normale.</string>
+
+    <string name="home_lockdown">Android bloque Internet tant qu\'OnionHop n\'est pas connecté. Vous pouvez changer cela dans les paramètres VPN.</string>
+
+    <plurals name="home_failed_ways">
+        <item quantity="one">%d tentative n\'a pas abouti.</item>
+        <item quantity="many">Aucune des %d tentatives n\'a abouti.</item>
+        <item quantity="other">Aucune des %d tentatives n\'a abouti.</item>
+    </plurals>
+    <string name="home_failed_way">«&#160;%1$s&#160;» n\'a pas abouti.</string>
+    <string name="home_failed_nothing">Aucune tentative n\'a abouti.</string>
+    <string name="home_failed_tor_stopped">Tor s\'est arrêté de façon inattendue.</string>
+    <string name="home_failed_clock">L\'horloge de ce téléphone n\'est pas à l\'heure. Tor a besoin de l\'heure exacte.</string>
+    <string name="home_failed_permission">Android n\'a pas autorisé le VPN. Sans VPN, vos applis ne peuvent pas utiliser Tor.</string>
+    <string name="home_failed_other_vpn">Un autre VPN est peut-être réglé comme VPN permanent. Désactivez ce réglage pour utiliser OnionHop.</string>
+    <string name="home_failed_turned_off">Le VPN a été désactivé dans les paramètres d\'Android ou par une autre appli VPN.</string>
+    <string name="home_failed_app_file">Ce fichier d\'OnionHop est endommagé ou prévu pour un autre appareil. Installez la version %1$s.</string>
+    <string name="home_failed_no_bridges">Il n\'y a aucun pont à essayer.</string>
+    <string name="home_failed_no_exit">Tor n\'a pas de relais de sortie dans le pays choisi en ce moment.</string>
+    <string name="home_failed_internal">Un problème est survenu dans OnionHop.</string>
+    <string name="home_cause_no_answer">Rien n\'a répondu sur ce réseau.</string>
+    <string name="home_cause_not_started">La connexion à Tor n\'a pas démarré.</string>
+    <string name="home_cause_not_reached">Aucun relais ni pont n\'a pu être joint.</string>
+    <string name="home_cause_cut">Un relais ou un pont a répondu, mais la connexion a été coupée.</string>
+    <string name="home_cause_slow">Le meilleur essai est arrivé à %1$s. Réessayer permet souvent d\'aller plus loin.</string>
+    <string name="home_cause_no_websites">Tor était prêt, mais les sites web ne se chargeaient pas via Tor.</string>
+
+    <string name="home_next_internet">Vérifier votre connexion</string>
+    <string name="home_next_internet_hint">Ouvre les paramètres Internet</string>
+    <string name="home_next_automatic">Laisser OnionHop choisir</string>
+    <string name="home_next_automatic_hint">Essaie tout ce qui peut fonctionner ici</string>
+    <string name="home_next_bridge">Choisir un autre pont</string>
+    <string name="home_next_bridge_hint">Pour les réseaux qui bloquent Tor</string>
+    <string name="home_next_ask_tor">Demander de nouveaux ponts à Tor</string>
+    <string name="home_next_ask_tor_hint">Fonctionne aussi quand Tor est bloqué. Peut prendre jusqu\'à une demi-minute</string>
+    <string name="home_next_add_bridges">Ajouter des ponts</string>
+    <string name="home_next_add_bridges_hint">Utiliser des ponts que vous avez obtenus vous-même</string>
+    <string name="home_next_exit">Choisir une autre sortie</string>
+    <string name="home_next_exit_hint">« N\'importe quel pays » marche le mieux</string>
+    <string name="home_next_clock">Régler l\'heure</string>
+    <string name="home_next_clock_hint">Ouvre les paramètres de date et d\'heure</string>
+    <string name="home_next_vpn">Ouvrir les paramètres VPN</string>
+    <string name="home_next_vpn_hint">Désactivez «&#160;VPN permanent&#160;» pour l\'autre VPN</string>
+    <string name="home_next_network">Ouvrir les paramètres réseau</string>
+    <string name="home_private_dns_hint">Mettez DNS privé sur Automatique</string>
+    <string name="home_next_app_file">Obtenir la bonne version</string>
+    <string name="home_next_app_file_hint">Ouvre GitHub dans votre navigateur, sans Tor</string>
+    <string name="home_next_log">Besoin d\'aide&#160;?</string>
+    <string name="home_next_log_hint">Ouvrez le journal et partagez-le</string>
+
+    <string name="home_bridge">Pont</string>
+    <string name="home_exit">Sortie</string>
+    <string name="home_exit_any">N\'importe quel pays</string>
+    <string name="home_exit_looking_up">Recherche de l\'adresse que voient les sites web</string>
+    <string name="home_country_unknown">Pays inconnu</string>
+    <string name="home_check">Vérifier dans votre navigateur</string>
+    <string name="home_check_hint">Ouvre check.torproject.org</string>
+    <string name="home_check_hint_some">Ouvre check.torproject.org. Votre navigateur doit faire partie des applis qui utilisent Tor.</string>
+
+    <string name="home_route">Votre circuit</string>
+    <string name="home_route_none">Tor choisit un circuit</string>
+    <string name="home_route_separator">", "</string>
+    <string name="home_route_phone">Ce téléphone</string>
+    <string name="home_route_bridge">Pont</string>
+    <string name="home_route_first">Premier relais</string>
+    <string name="home_route_middle">Relais intermédiaire</string>
+    <string name="home_route_exit">Relais de sortie</string>
+    <string name="home_route_internet">Internet</string>
+    <string name="home_route_hint">Les nouvelles connexions suivent ce circuit. Tor en change de temps en temps.</string>
+    <string name="home_address">Adresse que voient les sites web</string>
+    <string name="home_address_copy">Copier l\'adresse</string>
+    <string name="home_address_copied">Copié</string>
+    <string name="home_connected_for">Connecté depuis %1$s</string>
+    <string name="home_connected_now">Connecté à l\'instant</string>
+    <string name="home_new_identity">Nouvelle identité</string>
+    <string name="home_new_identity_hint">Les nouvelles connexions utilisent un nouveau circuit. Les connexions ouvertes ne changent pas.</string>
+
+    <string name="home_tile_dismiss">Non merci</string>
+    <string name="home_new_version">Mise à jour : %1$s</string>
+    <string name="home_new_version_hint">Ouvre les téléchargements</string>
+    <string name="home_new_version_dismiss">Masquer cette version</string>
+
+    <string name="home_first_title">Avant de vous connecter</string>
+    <string name="home_first_does">OnionHop fait passer vos applis par Tor. Les sites web voient alors l\'adresse d\'un relais Tor, pas la vôtre.</string>
+    <string name="home_first_does_not">Tor ne cache pas qui vous êtes quand vous vous connectez à un compte ou saisissez votre nom. Votre fournisseur d\'accès voit peut-être que vous utilisez Tor. Certains sites web bloquent Tor, et les appels ne fonctionnent pas dans la plupart des applis.</string>
+    <string name="home_first_permission">Android va peut-être vous demander si OnionHop peut configurer un VPN. OnionHop n\'a pas ses propres serveurs et ne collecte rien sur vous.</string>
+    <string name="home_country">Votre pays</string>
+    <string name="home_country_hint">Aide à trouver un accès qui y fonctionne</string>
+</resources>

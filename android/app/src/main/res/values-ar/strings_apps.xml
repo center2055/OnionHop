@@ -1,0 +1,35 @@
+<resources>
+    <string name="apps_title">التطبيقات</string>
+
+    <string name="apps_mode_all">كل التطبيقات</string>
+    <string name="apps_mode_only">المختارة فقط</string>
+    <string name="apps_mode_except">الكل ما عدا</string>
+
+    <string name="apps_all_text">تمر تطبيقاتك عبر Tor ما دام OnionHop متصلاً.</string>
+    <string name="apps_only_text">لا تمر عبر Tor إلا التطبيقات التي تختارها. أما كل التطبيقات الأخرى فتستخدم اتصالك العادي وتُظهر عنوان IP الحقيقي الخاص بك.</string>
+    <string name="apps_only_none">اختر تطبيقًا واحدًا على الأقل. وإلى ذلك الحين تمر كل تطبيقاتك عبر Tor.</string>
+    <string name="apps_except_text">التطبيقات التي تختارها تستخدم اتصالك العادي وتُظهر عنوان IP الحقيقي الخاص بك. أما تطبيقاتك الأخرى فتمر عبر Tor.</string>
+    <string name="apps_only_text_blocked">لا تمر عبر Tor إلا التطبيقات التي تختارها. أما كل التطبيقات الأخرى فلا إنترنت لديها، لأن خيار «حظر أي اتصالات بدون شبكة VPN» مفعّل في إعدادات Android.</string>
+    <string name="apps_except_text_blocked">التطبيقات التي تختارها لا إنترنت لديها، لأن خيار «حظر أي اتصالات بدون شبكة VPN» مفعّل في إعدادات Android. أما تطبيقاتك الأخرى فتمر عبر Tor.</string>
+    <string name="apps_other_profiles">لا يستطيع OnionHop حماية التطبيقات المستنسخة ولا التطبيقات الموجودة في ملف العمل أو المجلد الآمن (Secure Folder) أو المساحة الخاصة. فهي تُظهر عنوان IP الحقيقي الخاص بك، إلا إذا كان OnionHop متصلاً هناك أيضًا.</string>
+    <string name="apps_calls">لا تعمل المكالمات الصوتية ومكالمات الفيديو عادةً عبر Tor. يمكنك اختيار تطبيق المكالمات ضمن «الكل ما عدا»، وعندها يُظهر هذا التطبيق عنوان IP الحقيقي الخاص بك.</string>
+
+    <string name="apps_search">البحث في التطبيقات</string>
+    <string name="apps_no_match">لا يوجد تطبيق يطابق «%1$s».</string>
+    <string name="apps_loading">جارٍ تحميل تطبيقاتك</string>
+    <string name="apps_none_chosen">لم يتم اختيار أي تطبيق</string>
+    <plurals name="apps_chosen">
+        <item quantity="zero">لم يتم اختيار أي تطبيق</item>
+        <item quantity="one">تم اختيار تطبيق واحد</item>
+        <item quantity="two">تم اختيار تطبيقين</item>
+        <item quantity="few">تم اختيار %1$d تطبيقات</item>
+        <item quantity="many">تم اختيار %1$d تطبيقًا</item>
+        <item quantity="other">تم اختيار %1$d تطبيق</item>
+    </plurals>
+
+    <string name="apps_show_system">إظهار تطبيقات النظام</string>
+    <string name="apps_show_system_hint">أجزاء من Android لا يمكنك فتحها بنفسك</string>
+    <string name="apps_system">تطبيقات النظام</string>
+    <string name="apps_own_tor">يتولى التطبيق ذلك بنفسه</string>
+    <string name="apps_own_tor_hint">لديه Tor خاص به</string>
+</resources>

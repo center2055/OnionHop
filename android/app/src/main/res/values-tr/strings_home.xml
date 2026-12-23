@@ -1,0 +1,146 @@
+<resources>
+    <string name="home_connect">Bağlan</string>
+    <string name="home_connect_action">Tor\'a bağlanmak</string>
+    <string name="home_continue">Devam</string>
+    <string name="home_continue_action">devam etmek</string>
+    <string name="home_try_again">Yeniden dene</string>
+    <string name="home_cancel">İptal</string>
+    <string name="home_cancel_action">bağlanmayı durdurmak</string>
+    <string name="home_disconnect">Bağlantıyı kes</string>
+    <string name="home_disconnect_action">Tor bağlantısını kesmek</string>
+
+    <string name="home_off">Bağlı değil</string>
+    <string name="home_off_sentence">Trafiğiniz Tor üzerinden geçmiyor.</string>
+    <string name="home_permission">Bir izin gerekiyor</string>
+    <string name="home_permission_sentence">Android, OnionHop\'un VPN bağlantısı kurmasına izin verip vermediğinizi soruyor. Bu izin olmadan uygulamalarınız Tor\'u kullanamaz.</string>
+    <string name="home_connecting">Bağlanıyor</string>
+    <string name="home_preparing">Ağınız inceleniyor</string>
+    <string name="home_checking">Kontrol ediliyor</string>
+    <string name="home_checking_sentence">Sitelerin Tor üzerinden açılıp açılmadığı kontrol ediliyor.</string>
+    <string name="home_connected">Bağlı</string>
+    <string name="home_connected_all">Uygulamalarınız internete Tor üzerinden bağlanıyor.</string>
+    <plurals name="home_connected_only">
+        <item quantity="one">%d uygulama internete Tor üzerinden bağlanıyor.</item>
+        <item quantity="other">%d uygulama internete Tor üzerinden bağlanıyor.</item>
+    </plurals>
+    <plurals name="home_connected_except">
+        <item quantity="one">%d uygulama dışında, uygulamalarınız internete Tor üzerinden bağlanıyor.</item>
+        <item quantity="other">%d uygulama dışında, uygulamalarınız internete Tor üzerinden bağlanıyor.</item>
+    </plurals>
+    <string name="home_private_dns">Gizli DNS çalışmıyor</string>
+    <string name="home_private_dns_all">Tor bağlı, ancak Android Gizli DNS sunucunuza ulaşamıyor. Çoğu uygulama açılmayacak.</string>
+    <string name="home_private_dns_some">Tor bağlı, ancak Android Gizli DNS sunucunuza ulaşamıyor. Tor kullanan uygulamaların çoğu açılmayacak.</string>
+    <string name="home_reconnecting">Yeniden bağlanıyor</string>
+    <string name="home_reconnecting_all">Tor yeniden bağlanana kadar internet engelli.</string>
+    <string name="home_reconnecting_some">Tor yeniden bağlanana kadar Tor kullanan uygulamaların interneti yok.</string>
+    <string name="home_no_internet">İnternet yok</string>
+    <string name="home_no_internet_sentence">Wi-Fi veya mobil veriyi kontrol edin. İnternet geri geldiğinde OnionHop bağlanır.</string>
+    <string name="home_no_internet_sign_in">Bu Wi-Fi ağı oturum açmanızı istiyorsa önce oturum açın.</string>
+    <string name="home_failed">Bağlanılamadı</string>
+    <string name="home_disconnecting">Bağlantı kesiliyor</string>
+
+    <string name="home_step_starting">%1$s başlatılıyor</string>
+    <string name="home_step_starting_tor">Tor başlatılıyor</string>
+    <string name="home_step_looking">Tor\'a giriş yolu aranıyor</string>
+    <string name="home_step_found">Aktarıcı bulundu, şifreleme kuruluyor</string>
+    <string name="home_step_network">Ağ bilgileri yükleniyor</string>
+    <string name="home_step_relays">Aktarıcı listesi yükleniyor</string>
+    <string name="home_step_route">Rotanız oluşturuluyor</string>
+    <string name="home_progress">%1$s, %2$s</string>
+    <string name="home_attempt">%1$s, deneme %2$d/%3$d</string>
+    <string name="home_attempt_stopped">%1$s, %2$s seviyesinde durdu. Şimdi %3$s deneniyor.</string>
+    <string name="home_slow">Filtrelenen ağlarda bu birkaç dakika sürebilir.</string>
+
+    <string name="home_meanwhile_normal">OnionHop bağlanana kadar uygulamalarınız normal bağlantınızı kullanır.</string>
+    <string name="home_meanwhile_blocked_all">OnionHop bağlanana kadar internet engelli.</string>
+    <string name="home_meanwhile_blocked_some">OnionHop bağlanana kadar Tor kullanan uygulamaların interneti yok.</string>
+    <string name="home_disconnect_releases">Bağlantıyı keserseniz uygulamalar normal bağlantınızı kullanır.</string>
+    <string name="home_blocked_all">İnternet engelli. Bağlantıyı keserseniz uygulamalar normal bağlantınızı kullanır.</string>
+    <string name="home_blocked_some">Tor kullanan uygulamaların interneti yok. Bağlantıyı keserseniz bu uygulamalar normal bağlantınızı kullanır.</string>
+
+    <string name="home_lockdown">OnionHop bağlı değilken Android interneti engeller. Bunu VPN ayarlarından değiştirebilirsiniz.</string>
+
+    <plurals name="home_failed_ways">
+        <item quantity="one">%d yol denendi, işe yaramadı.</item>
+        <item quantity="other">%d yol denendi, hiçbiri işe yaramadı.</item>
+    </plurals>
+    <string name="home_failed_way">%1$s: Bağlantı kurulamadı.</string>
+    <string name="home_failed_nothing">Hiçbir yol işe yaramadı.</string>
+    <string name="home_failed_tor_stopped">Tor beklenmedik şekilde durdu.</string>
+    <string name="home_failed_clock">Bu telefonun saati yanlış. Tor için saatin doğru olması gerekir.</string>
+    <string name="home_failed_permission">Android, VPN\'ye izin vermedi. VPN olmadan uygulamalarınız Tor\'u kullanamaz.</string>
+    <string name="home_failed_other_vpn">Başka bir VPN her zaman açık olarak ayarlanmış olabilir. OnionHop\'u kullanmak için bunu kapatın.</string>
+    <string name="home_failed_turned_off">VPN, Android ayarlarından veya başka bir VPN uygulaması tarafından kapatıldı.</string>
+    <string name="home_failed_app_file">Bu OnionHop dosyası bozuk veya başka bir cihaz için hazırlanmış. %1$s sürümünü yükleyin.</string>
+    <string name="home_failed_no_bridges">Denenecek köprü yok.</string>
+    <string name="home_failed_no_exit">Tor\'un şu anda seçtiğiniz ülkede çıkış noktası yok.</string>
+    <string name="home_failed_internal">OnionHop\'ta bir sorun oluştu.</string>
+    <string name="home_cause_no_answer">Bu ağda hiçbir yerden yanıt gelmedi.</string>
+    <string name="home_cause_not_started">Tor bağlantısı başlamadı.</string>
+    <string name="home_cause_not_reached">Hiçbir aktarıcıya veya köprüye ulaşılamadı.</string>
+    <string name="home_cause_cut">Bir aktarıcı veya köprü yanıt verdi, ancak bağlantı kesildi.</string>
+    <string name="home_cause_slow">En iyi deneme %1$s seviyesine ulaştı. Yeniden denemek çoğu zaman daha ileri götürür.</string>
+    <string name="home_cause_no_websites">Tor hazırdı, ancak siteler Tor üzerinden açılmadı.</string>
+
+    <string name="home_next_internet">Bağlantıyı kontrol et</string>
+    <string name="home_next_internet_hint">İnternet ayarlarını açar</string>
+    <string name="home_next_automatic">Seçimi OnionHop\'a bırak</string>
+    <string name="home_next_automatic_hint">Burada işe yarayabilecek tüm yolları dener</string>
+    <string name="home_next_bridge">Başka bir köprü seç</string>
+    <string name="home_next_bridge_hint">Tor\'u engelleyen ağlar için</string>
+    <string name="home_next_ask_tor">Tor\'dan yeni köprüler iste</string>
+    <string name="home_next_ask_tor_hint">Tor engelliyken de çalışır, en fazla yarım dakika sürer</string>
+    <string name="home_next_add_bridges">Köprü ekle</string>
+    <string name="home_next_add_bridges_hint">Kendi edindiğiniz köprüleri kullanın</string>
+    <string name="home_next_exit">Başka bir çıkış noktası seç</string>
+    <string name="home_next_exit_hint">En iyisi \"Herhangi bir ülke\"</string>
+    <string name="home_next_clock">Saati ayarla</string>
+    <string name="home_next_clock_hint">Tarih ve saat ayarlarını açar</string>
+    <string name="home_next_vpn">VPN ayarlarını aç</string>
+    <string name="home_next_vpn_hint">Diğer VPN için “Her zaman açık VPN” seçeneğini kapatın</string>
+    <string name="home_next_network">Ağ ayarlarını aç</string>
+    <string name="home_private_dns_hint">Gizli DNS\'i Otomatik yapın</string>
+    <string name="home_next_app_file">Doğru sürümü indir</string>
+    <string name="home_next_app_file_hint">GitHub\'ı tarayıcınızda Tor olmadan açar</string>
+    <string name="home_next_log">Yardım mı gerekiyor?</string>
+    <string name="home_next_log_hint">Günlüğü açın ve paylaşın</string>
+
+    <string name="home_bridge">Köprü</string>
+    <string name="home_exit">Çıkış noktası</string>
+    <string name="home_exit_any">Herhangi bir ülke</string>
+    <string name="home_exit_looking_up">Sitelerin gördüğü adres öğreniliyor</string>
+    <string name="home_country_unknown">Bilinmeyen ülke</string>
+    <string name="home_check">Tarayıcıda kontrol et</string>
+    <string name="home_check_hint">check.torproject.org adresini açar</string>
+    <string name="home_check_hint_some">check.torproject.org adresini açar. Tarayıcınız, Tor kullanan uygulamalardan biri olmalıdır.</string>
+
+    <string name="home_route">Rotanız</string>
+    <string name="home_route_none">Tor bir rota seçiyor</string>
+    <string name="home_route_separator">", "</string>
+    <string name="home_route_phone">Bu telefon</string>
+    <string name="home_route_bridge">Köprü</string>
+    <string name="home_route_first">İlk aktarıcı</string>
+    <string name="home_route_middle">Orta aktarıcı</string>
+    <string name="home_route_exit">Çıkış aktarıcısı</string>
+    <string name="home_route_internet">İnternet</string>
+    <string name="home_route_hint">Yeni bağlantılar bu rotayı kullanır. Tor rotayı zaman zaman değiştirir.</string>
+    <string name="home_address">Sitelerin gördüğü adres</string>
+    <string name="home_address_copy">Adresi kopyala</string>
+    <string name="home_address_copied">Kopyalandı</string>
+    <string name="home_connected_for">Bağlantı süresi: %1$s</string>
+    <string name="home_connected_now">Az önce bağlandı</string>
+    <string name="home_new_identity">Yeni kimlik</string>
+    <string name="home_new_identity_hint">Yeni bağlantılar yeni bir rota kullanır. Açık bağlantılar olduğu gibi kalır.</string>
+
+    <string name="home_tile_dismiss">Hayır, teşekkürler</string>
+    <string name="home_new_version">Yeni sürüm: %1$s</string>
+    <string name="home_new_version_hint">İndirme sayfasını açar</string>
+    <string name="home_new_version_dismiss">Bu sürümü gizle</string>
+
+    <string name="home_first_title">Bağlanmadan önce</string>
+    <string name="home_first_does">OnionHop, uygulamalarınızı internete Tor üzerinden bağlar. Böylece siteler sizin adresinizi değil, bir Tor aktarıcısının adresini görür.</string>
+    <string name="home_first_does_not">Oturum açtığınızda veya adınızı yazdığınızda Tor kim olduğunuzu gizlemez. İnternet sağlayıcınız Tor kullandığınızı görebilir. Bazı siteler Tor\'u engeller ve çoğu uygulamada sesli ve görüntülü görüşmeler çalışmaz.</string>
+    <string name="home_first_permission">Android şimdi OnionHop\'un VPN bağlantısı kurmasına izin verip vermediğinizi sorabilir. OnionHop\'un kendi sunucusu yoktur ve hakkınızda hiçbir bilgi toplamaz.</string>
+    <string name="home_country">Ülkeniz</string>
+    <string name="home_country_hint">Orada işe yarayan bir yol bulmaya yardımcı olur</string>
+</resources>

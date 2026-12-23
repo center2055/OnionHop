@@ -1,0 +1,37 @@
+<resources>
+    <string name="text_language">ar</string>
+
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_apps">التطبيقات</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="back">رجوع</string>
+    <string name="clear_search">محو البحث</string>
+
+    <string name="notification_channel">حالة الاتصال</string>
+    <string name="notification_connecting">جارٍ الاتصال</string>
+    <string name="notification_preparing">جارٍ فحص شبكتك</string>
+    <string name="notification_attempt">&#x200F;%1$s، المحاولة %2$d من %3$d</string>
+    <string name="notification_checking">جارٍ التأكد من أن المواقع تفتح عبر Tor</string>
+    <string name="notification_connected">متصل</string>
+    <string name="notification_exit">نقطة الخروج: %1$s</string>
+    <string name="notification_all_apps">تمر تطبيقاتك عبر Tor</string>
+    <string name="notification_some_apps">تمر التطبيقات التي اخترتها عبر Tor</string>
+    <string name="notification_most_apps">تمر تطبيقاتك عبر Tor، باستثناء التي اخترتها</string>
+    <string name="notification_reconnecting">جارٍ إعادة الاتصال</string>
+    <string name="notification_blocked">الإنترنت محظور إلى أن يعود Tor</string>
+    <string name="notification_no_internet">في انتظار الإنترنت</string>
+    <string name="notification_waits_for_internet">سيتصل OnionHop عند عودة الإنترنت</string>
+    <string name="notification_waits_blocked">تبقى التطبيقات بلا إنترنت إلى أن يتصل OnionHop</string>
+    <string name="notification_failed">تعذّر الاتصال</string>
+    <string name="notification_failed_open">انقر لمعرفة ما يمكنك تجربته الآن</string>
+    <string name="notification_failed_blocked">الإنترنت محظور. انقر لمعرفة ما يمكنك تجربته الآن</string>
+    <string name="notification_disconnected">انقطع الاتصال</string>
+    <string name="notification_turned_off">أُوقفت من Android أو من تطبيق VPN آخر</string>
+    <string name="notification_disconnecting">جارٍ قطع الاتصال</string>
+    <string name="notification_action_cancel">إلغاء</string>
+    <string name="notification_action_disconnect">قطع الاتصال</string>
+    <string name="notification_action_try_again">إعادة المحاولة</string>
+    <string name="notification_action_new_identity">هوية جديدة</string>
+
+    <string name="transport_direct">الاتصال المباشر</string>
+</resources>

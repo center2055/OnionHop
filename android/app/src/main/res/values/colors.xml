@@ -1,0 +1,9 @@
+<resources>
+    <color name="brand">#5031A8</color>
+    <!-- The background of the app, for the moment before the first screen is drawn. The same as in ui/theme/Colors.kt. -->
+    <color name="screen">#F4F4F7</color>
+    <!-- Behind the icons that hide the app -->
+    <color name="look_notes">#1F8072</color>
+    <color name="look_calculator">#3A4860</color>
+    <color name="look_weather">#3585D6</color>
+</resources>

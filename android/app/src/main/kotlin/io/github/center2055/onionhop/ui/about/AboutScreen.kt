@@ -1,0 +1,109 @@
+package io.github.center2055.onionhop.ui.about
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import io.github.center2055.onionhop.BuildConfig
+import io.github.center2055.onionhop.R
+import io.github.center2055.onionhop.core.update.LatestVersion
+import io.github.center2055.onionhop.ui.Destination
+import io.github.center2055.onionhop.ui.components.Intro
+import io.github.center2055.onionhop.ui.components.LinkRow
+import io.github.center2055.onionhop.ui.components.RowGap
+import io.github.center2055.onionhop.ui.components.RowPosition
+import io.github.center2055.onionhop.ui.components.ScreenFrame
+import io.github.center2055.onionhop.ui.home.DOWNLOADS
+import io.github.center2055.onionhop.ui.home.newVersionText
+import io.github.center2055.onionhop.ui.theme.OnionHopTheme
+import io.github.center2055.onionhop.ui.tryToBrowse
+import kotlinx.coroutines.launch
+
+private const val WEBSITE = "https://www.onionhop.de"
+private const val SOURCE_CODE = "https://github.com/center2055/OnionHop"
+private const val ISSUES = "$SOURCE_CODE/issues"
+
+/** [torVersion] is null until Tor has said it, or if it cannot. */
+@Composable
+fun AboutScreen(
+    torVersion: String?,
+    onOpen: (Destination) -> Unit,
+    onBack: () -> Unit,
+    newVersion: LatestVersion? = null,
+) {
+    val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val noBrowser = stringResource(R.string.about_no_browser)
+    About(
+        torVersion = torVersion,
+        onBrowse = { if (!context.tryToBrowse(it)) scope.launch { snackbar.showSnackbar(noBrowser) } },
+        onLicences = { onOpen(Destination.LICENCES) },
+        onBack = onBack,
+        snackbar = snackbar,
+        newVersion,
+    )
+}
+
+@Composable
+private fun About(
+    torVersion: String?,
+    onBrowse: (String) -> Unit,
+    onLicences: () -> Unit,
+    onBack: () -> Unit,
+    snackbar: SnackbarHostState,
+    newVersion: LatestVersion?,
+) = ScreenFrame(stringResource(R.string.about_title), onBack = onBack, snackbar = snackbar) { padding ->
+    // A new version comes first and pushes the other rows down.
+    val above = if (newVersion == null) 0 else 1
+    fun position(index: Int) = RowPosition(above + index, above + 4)
+
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(padding),
+        verticalArrangement = Arrangement.spacedBy(RowGap),
+    ) {
+        Intro(stringResource(R.string.about_text))
+        Intro(versions(torVersion))
+        newVersion?.let {
+            LinkRow(
+                newVersionText(it), { onBrowse(DOWNLOADS) }, RowPosition(0, above + 4),
+                hint = stringResource(R.string.home_new_version_hint),
+            )
+        }
+        LinkRow(stringResource(R.string.about_website), { onBrowse(WEBSITE) }, position(0), hint = WEBSITE)
+        LinkRow(stringResource(R.string.about_source), { onBrowse(SOURCE_CODE) }, position(1), hint = SOURCE_CODE)
+        LinkRow(
+            title = stringResource(R.string.about_issues),
+            onClick = { onBrowse(ISSUES) },
+            position = position(2),
+            hint = stringResource(R.string.about_issues_hint),
+        )
+        LinkRow(stringResource(R.string.licences_title), onLicences, position(3))
+        Intro(stringResource(R.string.about_links_note))
+        Intro(stringResource(R.string.about_tor))
+    }
+}
+
+/** Always two lines, so that nothing moves when Tor's version arrives. */
+@Composable
+private fun versions(torVersion: String?): String {
+    val ours = stringResource(R.string.about_version, BuildConfig.VERSION_NAME)
+    val tor = torVersion?.let { stringResource(R.string.about_tor_version, it) }.orEmpty()
+    return "$ours\n$tor"
+}
+
+@Preview
+@Preview(heightDp = 1400, fontScale = 2f, locale = "fa")
+@Composable
+private fun AboutPreview() = OnionHopTheme {
+    About("0.4.9.18", {}, {}, {}, remember { SnackbarHostState() }, LatestVersion(3_14_00_90, "3.14.0"))
+}

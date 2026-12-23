@@ -1,0 +1,37 @@
+<resources>
+    <string name="text_language">ru</string>
+
+    <string name="nav_home">Главная</string>
+    <string name="nav_apps">Приложения</string>
+    <string name="nav_settings">Настройки</string>
+    <string name="back">Назад</string>
+    <string name="clear_search">Очистить поиск</string>
+
+    <string name="notification_channel">Состояние подключения</string>
+    <string name="notification_connecting">Подключение</string>
+    <string name="notification_preparing">Проверяем вашу сеть</string>
+    <string name="notification_attempt">%1$s, попытка %2$d из %3$d</string>
+    <string name="notification_checking">Проверяем, открываются ли сайты через Tor</string>
+    <string name="notification_connected">Подключено</string>
+    <string name="notification_exit">Точка выхода: %1$s</string>
+    <string name="notification_all_apps">Ваши приложения работают через Tor</string>
+    <string name="notification_some_apps">Выбранные приложения работают через Tor</string>
+    <string name="notification_most_apps">Ваши приложения работают через Tor, кроме выбранных</string>
+    <string name="notification_reconnecting">Переподключение</string>
+    <string name="notification_blocked">Интернет заблокирован, пока Tor не подключится снова</string>
+    <string name="notification_no_internet">Ожидание интернета</string>
+    <string name="notification_waits_for_internet">OnionHop подключится, когда интернет появится</string>
+    <string name="notification_waits_blocked">Приложения остаются без интернета, пока OnionHop не подключится</string>
+    <string name="notification_failed">Не удалось подключиться</string>
+    <string name="notification_failed_open">Нажмите, чтобы узнать, что делать дальше</string>
+    <string name="notification_failed_blocked">Интернет заблокирован. Нажмите, чтобы узнать, что делать дальше</string>
+    <string name="notification_disconnected">Отключено</string>
+    <string name="notification_turned_off">Отключена в Android или другим VPN-приложением</string>
+    <string name="notification_disconnecting">Отключение</string>
+    <string name="notification_action_cancel">Отмена</string>
+    <string name="notification_action_disconnect">Отключиться</string>
+    <string name="notification_action_try_again">Повторить</string>
+    <string name="notification_action_new_identity">Новая личность</string>
+
+    <string name="transport_direct">Напрямую</string>
+</resources>

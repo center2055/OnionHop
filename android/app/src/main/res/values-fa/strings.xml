@@ -1,0 +1,37 @@
+<resources>
+    <string name="text_language">fa</string>
+
+    <string name="nav_home">خانه</string>
+    <string name="nav_apps">برنامه‌ها</string>
+    <string name="nav_settings">تنظیمات</string>
+    <string name="back">برگشت</string>
+    <string name="clear_search">پاک کردن جستجو</string>
+
+    <string name="notification_channel">وضعیت اتصال</string>
+    <string name="notification_connecting">در حال اتصال</string>
+    <string name="notification_preparing">در حال بررسی شبکه شما</string>
+    <string name="notification_attempt">&#x200F;%1$s، تلاش %2$d از %3$d</string>
+    <string name="notification_checking">در حال اطمینان از باز شدن وب‌سایت‌ها از طریق Tor</string>
+    <string name="notification_connected">متصل</string>
+    <string name="notification_exit">خروجی: %1$s</string>
+    <string name="notification_all_apps">برنامه‌های شما از Tor عبور می‌کنند</string>
+    <string name="notification_some_apps">برنامه‌هایی که انتخاب کرده‌اید از Tor عبور می‌کنند</string>
+    <string name="notification_most_apps">برنامه‌های شما از Tor عبور می‌کنند، به‌جز آن‌هایی که انتخاب کرده‌اید</string>
+    <string name="notification_reconnecting">در حال اتصال دوباره</string>
+    <string name="notification_blocked">تا بازگشت Tor، اینترنت مسدود است</string>
+    <string name="notification_no_internet">در انتظار اینترنت</string>
+    <string name="notification_waits_for_internet">وقتی اینترنت برگردد، OnionHop وصل می‌شود</string>
+    <string name="notification_waits_blocked">تا وصل شدن OnionHop، برنامه‌ها اینترنت ندارند</string>
+    <string name="notification_failed">اتصال برقرار نشد</string>
+    <string name="notification_failed_open">برای دیدن راه‌های پیشنهادی ضربه بزنید</string>
+    <string name="notification_failed_blocked">اینترنت مسدود است. برای دیدن راه‌های پیشنهادی ضربه بزنید</string>
+    <string name="notification_disconnected">اتصال قطع شد</string>
+    <string name="notification_turned_off">در Android یا توسط یک برنامه VPN دیگر خاموش شد</string>
+    <string name="notification_disconnecting">در حال قطع اتصال</string>
+    <string name="notification_action_cancel">لغو</string>
+    <string name="notification_action_disconnect">قطع اتصال</string>
+    <string name="notification_action_try_again">تلاش دوباره</string>
+    <string name="notification_action_new_identity">هویت جدید</string>
+
+    <string name="transport_direct">اتصال مستقیم</string>
+</resources>

@@ -1,0 +1,77 @@
+<resources>
+    <string name="settings_title">Ayarlar</string>
+    <string name="settings_connection">Bağlantı</string>
+    <string name="settings_bridge">Köprü</string>
+    <string name="settings_exit">Çıkış noktası</string>
+    <string name="settings_boot">Yeniden başlatınca bağlan</string>
+    <string name="settings_boot_hint">Telefonunuzun kilidini açtığınızda OnionHop bağlanır.</string>
+    <string name="settings_background">Arka planda çalışmaya devam et</string>
+    <string name="settings_background_hint">Telefonunuz pil tasarrufu için OnionHop\'u kapatıyorsa işe yarar.</string>
+    <string name="settings_background_allowed">İzin verildi. Bazı telefonlarda uygulamalar için ayrı bir pil ayarı da vardır.</string>
+    <string name="settings_tile">Hızlı Ayarlar düğmesi ekle</string>
+    <string name="settings_tile_hint">OnionHop\'u açmadan bağlanın ve bağlantıyı kesin.</string>
+    <string name="settings_reset">Smart Connect\'i sıfırla</string>
+    <string name="settings_reset_hint">Ağlarınızda neyin işe yaradığını unutur.</string>
+    <string name="settings_reset_text">Smart Connect, daha hızlı bağlanmak için her ağda neyin işe yaradığını hatırlar. Sıfırladıktan sonra her şeyi yeniden dener.</string>
+    <string name="settings_reset_action">Sıfırla</string>
+    <string name="settings_reset_done">Smart Connect, bir sonraki bağlantınızda baştan başlar.</string>
+
+    <string name="settings_privacy">Gizlilik</string>
+    <string name="settings_always_on">Her zaman açık VPN</string>
+    <string name="settings_always_on_hint">OnionHop bağlı olmadığında Android\'in uygulamaları engellemesini sağlayın.</string>
+    <string name="settings_block">Bağlanırken interneti engelle</string>
+    <string name="settings_block_hint">Tor kullanan uygulamalar, Tor hazır olana kadar çevrimdışı kalır.</string>
+    <string name="settings_lan">Yakındaki cihazlara eriş</string>
+    <string name="settings_lan_hint">Ağınızdaki yazıcılara ve diğer cihazlara erişim sürer. Bu trafik Tor üzerinden geçmez.</string>
+
+    <string name="settings_look">Görünüm</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_theme_system">Sistemle aynı</string>
+    <string name="settings_theme_light">Açık</string>
+    <string name="settings_theme_dark">Koyu</string>
+    <string name="settings_colours">Sistem renklerini kullan</string>
+    <string name="settings_colours_hint">Renkler duvar kağıdınıza uyar.</string>
+    <string name="settings_language">Dil</string>
+    <string name="settings_language_system">Sistemle aynı</string>
+
+    <string name="settings_help">Yardım</string>
+    <string name="settings_log_hint">OnionHop\'un neler yaptığını okuyun veya paylaşın.</string>
+
+    <string name="always_on_title">Her zaman açık VPN</string>
+    <string name="always_on_intro">Android, OnionHop bağlı olmadığında uygulamaları çevrimdışı tutabilir. Bu, yeniden başlatmadan sonra da geçerlidir.</string>
+    <string name="always_on_step_connect">OnionHop ile bir kez bağlanın. Android, OnionHop\'u ancak o zaman listeler.</string>
+    <string name="always_on_step_open">VPN ayarlarını açın ve OnionHop\'un yanındaki dişli simgesine dokunun.</string>
+    <string name="always_on_step_switches">“Her zaman açık VPN” ve “VPN\'si olmayan bağlantıları engelle” seçeneklerini açın.</string>
+    <string name="always_on_open">VPN ayarlarını aç</string>
+    <string name="always_on_missing">Bu telefonda bu sayfa yok. Telefonun ayarlarında VPN\'yi arayın.</string>
+    <string name="always_on_notes">Bilmenizde fayda var</string>
+    <string name="always_on_note_offline">OnionHop bağlanamazsa, siz engellemeyi kapatana kadar uygulamalarınızın interneti olmaz.</string>
+    <string name="always_on_note_apps">Tor olmadan bağlanmasına izin verdiğiniz uygulamaların o zaman hiç interneti olmaz.</string>
+    <string name="always_on_note_android">Android\'in kendisi, örneğin ağı kontrol etmek için, yine de VPN dışında birkaç bağlantı kurar.</string>
+
+    <string name="logs_title">Günlük</string>
+    <string name="logs_hidden">OnionHop burada IP adreslerini, köprüleri ve site adlarını gizler. Yine de paylaşmadan önce günlüğe göz atın.</string>
+    <string name="logs_copy">Günlüğü kopyala</string>
+    <string name="logs_copied">Günlük kopyalandı</string>
+    <string name="logs_share">Günlüğü paylaş</string>
+    <string name="logs_clear">Günlüğü temizle</string>
+    <string name="logs_empty">Burada henüz bir şey yok. Günlük, bağlandığınızda dolar ve uygulama sonlandığında silinir.</string>
+
+    <string name="about_title">Hakkında</string>
+    <string name="about_text">OnionHop, uygulamalarınızı internete Tor ağı üzerinden bağlar. Ücretsiz ve açık kaynaklıdır.</string>
+    <string name="about_version">Sürüm %1$s</string>
+    <string name="about_tor_version">Tor sürümü %1$s</string>
+    <string name="about_website">Web sitesi</string>
+    <string name="about_source">Kaynak kodu</string>
+    <string name="about_issues">Sorun bildir</string>
+    <string name="about_issues_hint">GitHub\'da. Yazdıklarınızı herkes okuyabilir.</string>
+    <string name="about_links_note">Bağlantılar tarayıcınızda açılır. Tor üzerinden açılmaları için OnionHop\'un bağlı olması gerekir.</string>
+    <string name="about_no_browser">Bu telefonda bu bağlantıyı açabilecek bir uygulama yok.</string>
+    <string name="about_tor">OnionHop, Tor Projesi tarafından geliştirilmemiştir. Tor, The Tor Project, Inc. kuruluşunun ticari markasıdır.</string>
+
+    <string name="licences_title">Lisanslar</string>
+    <string name="licences_intro">OnionHop bu projelerle geliştirilmiştir.</string>
+    <string name="licences_libraries">Android ve Kotlin kitaplıkları</string>
+    <string name="licences_geoip">Ülke veri tabanı</string>
+    <string name="licences_font">Yazı tipi</string>
+</resources>

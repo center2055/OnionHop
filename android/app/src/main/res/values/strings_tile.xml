@@ -1,0 +1,16 @@
+<resources>
+    <!-- The tile in the Quick Settings. There is room for about 18 letters. -->
+    <string name="tile_off">Off</string>
+    <string name="tile_on">On</string>
+    <string name="tile_connecting">Connecting</string>
+    <string name="tile_disconnecting">Disconnecting</string>
+    <string name="tile_blocked">Internet blocked</string>
+    <string name="tile_no_internet">No internet</string>
+    <string name="tile_needs_permission">Tap to set up</string>
+    <string name="tile_failed">Could not connect</string>
+    <!-- Read aloud on older versions of Android. 1: one of the texts above, or a country -->
+    <string name="tile_description">OnionHop, %1$s</string>
+    <!-- When the user wants to add the tile and Android shows nothing -->
+    <string name="tile_already_added">The button is already in your Quick Settings.</string>
+    <string name="tile_not_possible">Your phone did not allow that. You can add the button by editing your Quick Settings.</string>
+</resources>

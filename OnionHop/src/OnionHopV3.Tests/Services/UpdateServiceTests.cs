@@ -28,6 +28,9 @@ public sealed class UpdateServiceTests
     [InlineData("   ")]
     [InlineData("no-numbers")]
     [InlineData("beta")]
+    // Releases of the Android app. The desktop app must not offer them as its own update.
+    [InlineData("android-beta-1")]
+    [InlineData("android-12")]
     public void ParseVersionFromTag_returns_zero_version_for_invalid_or_empty(string? tag)
     {
         var v = UpdateService.ParseVersionFromTag(tag);

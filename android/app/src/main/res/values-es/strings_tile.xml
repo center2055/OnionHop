@@ -1,0 +1,13 @@
+<resources>
+    <string name="tile_off">Desactivado</string>
+    <string name="tile_on">Activado</string>
+    <string name="tile_connecting">Conectando</string>
+    <string name="tile_disconnecting">Desconectando</string>
+    <string name="tile_blocked">Internet bloqueado</string>
+    <string name="tile_no_internet">Sin Internet</string>
+    <string name="tile_needs_permission">Toca y configura</string>
+    <string name="tile_failed">Conexión fallida</string>
+    <string name="tile_description">OnionHop, %1$s</string>
+    <string name="tile_already_added">El botón ya está en tus Ajustes rápidos.</string>
+    <string name="tile_not_possible">Tu teléfono no lo permitió. Puedes añadir el botón editando tus Ajustes rápidos.</string>
+</resources>
