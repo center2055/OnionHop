@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -32,7 +33,10 @@ internal enum class ScanKind(@StringRes val label: Int, val transports: Set<Tran
     WEBTUNNEL(R.string.transport_webtunnel, setOf(Transport.WEBTUNNEL)),
 }
 
-/** The bridges the app knows: since when, null if they came with it, and what became of the user's last renewal. */
+/**
+ * The bridges the app knows: since when, null if they came with it, and what became of the user's last renewal, null
+ * once that is out of date.
+ */
 internal data class KnownLists(
     val renewedAtMillis: Long? = null,
     val state: RefreshState = RefreshState.NOT_CONNECTED,
@@ -61,6 +65,11 @@ internal class ScanViewModel(
     val lists: StateFlow<KnownLists> = combine(refresher.state, result, ::knownLists)
         .stateIn(viewModelScope, SharingStarted.Eagerly, knownLists(refresher.state.value, null))
 
+    init {
+        // After a lost connection or the next renewal, the result of the last tap says nothing any more.
+        viewModelScope.launch { refresher.state.filter { it != RefreshState.READY }.collect { result.value = null } }
+    }
+
     fun start(kind: ScanKind, ignoresSignIn: Boolean) {
         _unwanted.value = emptySet()
         runner.start(ENOUGH, ignoresSignIn) {
@@ -77,7 +86,11 @@ internal class ScanViewModel(
     /** Goes on if the user leaves the screen, because it does not depend on the network of the phone. */
     fun renewLists() {
         result.value = null
-        viewModelScope.launch { result.value = refresher.refreshNow() }
+        viewModelScope.launch {
+            val answer = refresher.refreshNow()
+            // Otherwise the connection is gone, and "try again later" would be wrong as soon as it is back.
+            if (refresher.state.value == RefreshState.READY) result.value = answer
+        }
     }
 
     private fun knownLists(state: RefreshState, result: RefreshResult?) = KnownLists(bridges.renewedAtMillis, state, result)

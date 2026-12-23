@@ -7,6 +7,8 @@ import io.github.center2055.onionhop.connect.RefreshState
 import io.github.center2055.onionhop.connect.ScanPhase
 import io.github.center2055.onionhop.connect.ScanState
 import io.github.center2055.onionhop.connect.obfs4
+import io.github.center2055.onionhop.connect.snowflake
+import io.github.center2055.onionhop.connect.webtunnel
 import java.time.Instant
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -38,6 +40,13 @@ class ScanTextTest {
     }
 
     @Test
+    fun `says that nothing answered after a scan behind a sign-in page that the user wanted`() {
+        val scan = ScanState(ScanPhase.SIGN_IN, 12, silent, ignoresSignIn = true)
+        assertEquals(R.string.scan_nothing, scan.obstacle())
+        assertEquals("still not the fault of the bridges", emptyList<Any>(), scan.reliable)
+    }
+
+    @Test
     fun `talks only now and then while it runs, and gives the exact number at the end`() {
         val running = (0..120).map { ScanState(ScanPhase.RUNNING, 120, List(it) { answer }).spokenCount }
         assertEquals(listOf(0, 30, 60, 90, 120), running.distinct())
@@ -56,6 +65,17 @@ class ScanTextTest {
         for (phase in listOf(ScanPhase.RUNNING, ScanPhase.OFFLINE, ScanPhase.NETWORK_CHANGED)) {
             assertEquals("$phase", emptyList<Any>(), done.copy(phase = phase).silentAmong(own))
         }
+    }
+
+    /** Snowflake answers through a large website, even where the network blocks every direct contact. */
+    @Test
+    fun `an answer from another kind of bridge does not make the silent ones look dead`() {
+        val living = CheckedBridge(snowflake("front.example"), answered = true)
+        val scan = ScanState(ScanPhase.DONE, 14, silent + living + CheckedBridge(webtunnel(1), answered = false))
+        val own = scan.results.map { it.bridge }
+        assertEquals(emptyList<Any>(), scan.silentAmong(own))
+        val withAnswer = scan.copy(results = scan.results + answer)
+        assertEquals(silent.map { it.bridge }, withAnswer.silentAmong(own))
     }
 
     @Test

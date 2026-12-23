@@ -41,9 +41,13 @@ internal class OwnBridgesViewModel(
     override fun onCleared() = runner.stop()
 }
 
-/** Those of [bridges] that are probably dead. None if nothing answered at all: then the network blocks the check. */
+/**
+ * Those of [bridges] that are probably dead. If none of a kind answered, the network may block the check for that kind,
+ * and an answer from another kind does not change that: Snowflake only needs a large website.
+ */
 internal fun ScanState.silentAmong(bridges: List<BridgeLine>): List<BridgeLine> {
-    if (isRunning || answers.isEmpty()) return emptyList()
-    val silent = reliable.filterNot { it.answered }.mapTo(HashSet()) { it.bridge }
+    if (isRunning) return emptyList()
+    val living = answers.mapTo(HashSet()) { it.bridge.transport }
+    val silent = reliable.filter { !it.answered && it.bridge.transport in living }.mapTo(HashSet()) { it.bridge }
     return bridges.filter(silent::contains)
 }

@@ -78,7 +78,7 @@
     <string name="own_bridges_answers">پاسخ می‌دهد (%1$s)</string>
     <string name="own_bridges_silent">بدون پاسخ (%1$s)</string>
     <string name="own_bridges_today">امروز</string>
-    <string name="own_bridges_none_answered">هیچ‌کدام از پل‌های شما پاسخ نداد. این شبکه احتمالاً جلوی بررسی را می‌گیرد، پس این نتیجه چیز زیادی درباره پل‌های شما نمی‌گوید.</string>
+    <string name="own_bridges_none_answered">هیچ‌کدام از پل‌های شما پاسخ نداد. یا از کار افتاده‌اند، یا این شبکه آن‌ها یا خود بررسی را مسدود می‌کند.</string>
     <plurals name="own_bridges_delete_silent">
         <item quantity="one">حذف %d پل بدون پاسخ</item>
         <item quantity="other">حذف %d پل بدون پاسخ</item>

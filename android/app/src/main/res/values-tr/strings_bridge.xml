@@ -78,7 +78,7 @@
     <string name="own_bridges_answers">Yanıt veriyor (%1$s)</string>
     <string name="own_bridges_silent">Yanıt yok (%1$s)</string>
     <string name="own_bridges_today">bugün</string>
-    <string name="own_bridges_none_answered">Köprülerinizin hiçbiri yanıt vermedi. Bu ağ büyük olasılıkla kontrolü engelliyor, bu yüzden bu sonuç köprüleriniz hakkında pek bir şey söylemez.</string>
+    <string name="own_bridges_none_answered">Köprülerinizin hiçbiri yanıt vermedi. Ya çevrimdışılar ya da bu ağ onları veya kontrolü engelliyor.</string>
     <plurals name="own_bridges_delete_silent">
         <item quantity="one">Yanıt vermeyen %d köprüyü sil</item>
         <item quantity="other">Yanıt vermeyen %d köprüyü sil</item>

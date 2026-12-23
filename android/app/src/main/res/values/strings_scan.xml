@@ -18,7 +18,7 @@
     </plurals>
     <string name="scan_offline">There is no internet connection.</string>
     <string name="scan_sign_in">This network seems to want you to sign in first. Do that in your browser and come back.</string>
-    <string name="scan_network_changed">OnionHop stopped because the network changed.</string>
+    <string name="scan_network_changed">The check stopped because the network changed.</string>
     <string name="scan_nothing">No bridge answered. This network probably blocks these bridges or the check. Snowflake may still get through, and Automatic tries it.</string>
     <string name="scan_automatic">Use Automatic</string>
     <string name="scan_automatic_done">OnionHop uses Automatic now.</string>

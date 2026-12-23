@@ -19,7 +19,10 @@ import io.github.center2055.onionhop.textLocale
 import io.github.center2055.onionhop.ui.components.QuietButton
 import io.github.center2055.onionhop.ui.theme.Spacing
 
-/** Checks all of the user's bridges. [silentCount] of them can be deleted, because they did not answer and others did. */
+/**
+ * Checks all of the user's bridges. [silentCount] of them can be deleted, because they did not answer and others of
+ * their kind did.
+ */
 @Composable
 internal fun OwnBridgeCheck(
     scan: ScanState,
@@ -44,7 +47,7 @@ internal fun OwnBridgeCheck(
         if (scan.isRunning) {
             QuietButton(stringResource(R.string.scan_stop), onStop)
         } else {
-            val check = if (isStuck) R.string.scan_anyway else R.string.own_bridges_check
+            val check = if (isStuck && !scan.foundNothing) R.string.scan_anyway else R.string.own_bridges_check
             QuietButton(stringResource(check), { onCheck(isStuck) })
         }
         if (silentCount > 0) {

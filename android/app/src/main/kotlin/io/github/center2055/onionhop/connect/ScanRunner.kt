@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal enum class ScanPhase {
-    /** Nobody has started a scan yet. */
+    /** Nobody has started a scan yet, or it was stopped before it knew the bridges. */
     READY,
     RUNNING,
 
@@ -29,16 +29,27 @@ internal enum class ScanPhase {
     NETWORK_CHANGED,
 }
 
-/** The latest scan. [total] is how many bridges there were to ask, 0 until that is known. */
+/**
+ * The latest scan. [total] is how many bridges there were to ask, 0 until that is known. [ignoresSignIn]: the user
+ * wanted it also behind what looks like a sign-in page.
+ */
 internal data class ScanState(
     val phase: ScanPhase = ScanPhase.READY,
     val total: Int = 0,
     val results: List<CheckedBridge> = emptyList(),
+    val ignoresSignIn: Boolean = false,
 ) {
     val isRunning: Boolean get() = phase == ScanPhase.RUNNING
 
     /** Fastest first. */
     val answers: List<CheckedBridge> get() = results.filter { it.answered }.sortedBy { it.millis ?: Long.MAX_VALUE }
+
+    /**
+     * All were asked and none answered. Who has scanned behind a sign-in page on purpose needs to know that too,
+     * because there may be no such page, only a censor.
+     */
+    val foundNothing: Boolean
+        get() = answers.isEmpty() && (phase == ScanPhase.DONE || phase == ScanPhase.SIGN_IN && ignoresSignIn)
 
     /** Without the silent ones if the network was in the way, because then silence says nothing about a bridge. */
     val reliable: List<CheckedBridge>
@@ -47,7 +58,8 @@ internal data class ScanState(
 
 /**
  * Runs one scan at a time for a screen, which has to [stop] it when nobody looks any more. [scope] must run one
- * coroutine at a time, and [start] and [stop] must be called from there. [onEnd] gets every scan that had begun.
+ * coroutine at a time, and [start] and [stop] must be called from there. [onEnd] gets every scan that had begun, except
+ * one that was stopped before it knew the bridges.
  */
 internal class ScanRunner(
     servers: ServerCheck,
@@ -64,7 +76,7 @@ internal class ScanRunner(
     /** Ends when [enough] bridges have answered. [ignoresSignIn]: also behind what looks like a sign-in page. */
     fun start(enough: Int = Int.MAX_VALUE, ignoresSignIn: Boolean = false, bridges: suspend () -> List<BridgeLine>) {
         if (state.value.isRunning) return
-        _state.value = ScanState(ScanPhase.RUNNING)
+        _state.value = ScanState(ScanPhase.RUNNING, ignoresSignIn = ignoresSignIn)
         job = scope.launch {
             withTimeoutOrNull(FIRST_ANSWER_MILLIS) { networks.status.first { it is NetworkStatus.Online } }
             val network = networks.status.value
@@ -81,7 +93,8 @@ internal class ScanRunner(
     fun stop() {
         if (!state.value.isRunning) return
         job?.cancel()
-        end(ScanPhase.STOPPED)
+        // "Checked 0 of 0" would sound as if the app knew no bridges.
+        if (state.value.total == 0) _state.value = ScanState() else end(ScanPhase.STOPPED)
     }
 
     private suspend fun scanOn(network: NetworkStatus.Online, bridges: List<BridgeLine>, enough: Int): ScanPhase {

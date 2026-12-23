@@ -124,7 +124,7 @@ internal fun ScanContent(
             item(key = "controls") {
                 ScanControls(scan, wanted.size, onStart = { onStart(kind, it) }, onStop, onSave = ::save)
             }
-            if (scan.phase == ScanPhase.DONE && scan.answers.isEmpty()) {
+            if (scan.foundNothing) {
                 item(key = "other ways") {
                     OtherWays(
                         onUseAutomatic = if (settings.bridgeChoice == BridgeChoice.AUTOMATIC) null else ::useAutomatic,
@@ -156,7 +156,7 @@ private fun ScanControls(
 ) {
     val isStuck = scan.phase == ScanPhase.SIGN_IN
     val start = when {
-        isStuck -> R.string.scan_anyway
+        isStuck && !scan.foundNothing -> R.string.scan_anyway
         scan.phase == ScanPhase.READY -> R.string.scan_start
         else -> R.string.scan_again
     }

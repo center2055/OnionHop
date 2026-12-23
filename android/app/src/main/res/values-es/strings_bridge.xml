@@ -83,7 +83,7 @@
     <string name="own_bridges_answers">Responde (%1$s)</string>
     <string name="own_bridges_silent">Sin respuesta (%1$s)</string>
     <string name="own_bridges_today">hoy</string>
-    <string name="own_bridges_none_answered">Ninguno de tus puentes respondió. Es probable que esta red bloquee la comprobación, así que esto dice poco sobre tus puentes.</string>
+    <string name="own_bridges_none_answered">Ninguno de tus puentes respondió. O están fuera de línea, o esta red los bloquea o bloquea la comprobación.</string>
     <plurals name="own_bridges_delete_silent">
         <item quantity="one">Eliminar %d sin respuesta</item>
         <item quantity="many">Eliminar %d sin respuesta</item>

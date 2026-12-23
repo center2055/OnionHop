@@ -98,7 +98,7 @@
     <string name="own_bridges_answers">يستجيب (%1$s)</string>
     <string name="own_bridges_silent">لا يستجيب (%1$s)</string>
     <string name="own_bridges_today">اليوم</string>
-    <string name="own_bridges_none_answered">لم يستجب أي من جسورك. من المرجّح أن هذه الشبكة تحظر الفحص، لذلك لا يدل هذا على الكثير بشأن جسورك.</string>
+    <string name="own_bridges_none_answered">لم يستجب أي من جسورك. إما أنها متوقفة عن العمل، أو أن هذه الشبكة تحظرها أو تحظر الفحص.</string>
     <plurals name="own_bridges_delete_silent">
         <item quantity="zero">لا يوجد ما يُحذف</item>
         <item quantity="one">حذف جسر واحد لا يستجيب</item>

@@ -126,7 +126,7 @@ class ScanViewModelTest {
         val model = scanModel(FakeServers())
         model.renewLists()
         runCurrent()
-        assertEquals(KnownLists(null, RefreshState.NOT_CONNECTED, RefreshResult.FAILED), model.lists.value)
+        assertEquals(KnownLists(null, RefreshState.NOT_CONNECTED), model.lists.value)
 
         val connection = launch { refresher.keepFresh(web) }
         runCurrent()
@@ -138,6 +138,36 @@ class ScanViewModelTest {
         assertEquals(RefreshState.READY to RefreshResult.DONE, renewed.state to renewed.result)
         assertNotNull(renewed.renewedAtMillis)
         connection.cancel()
+    }
+
+    @Test
+    fun `a failed renewal is forgotten with the connection and with the next renewal`() = runTest(dispatcher) {
+        val model = scanModel(FakeServers())
+        suspend fun TestScope.connect() = launch { refresher.keepFresh(FakeWeb(emptyMap())) }.also { runCurrent() }
+
+        val first = connect()
+        model.renewLists()
+        runCurrent()
+        assertEquals(RefreshState.RUNNING, model.lists.value.state)
+        first.cancel()
+        runCurrent()
+        val second = connect()
+        assertEquals("cut off", KnownLists(null, RefreshState.READY), model.lists.value)
+
+        model.renewLists()
+        advanceTimeBy(20_000)
+        assertEquals(KnownLists(null, RefreshState.READY, RefreshResult.FAILED), model.lists.value)
+        second.cancel()
+        runCurrent()
+        val third = connect()
+        assertEquals("connected again", KnownLists(null, RefreshState.READY), model.lists.value)
+
+        model.renewLists()
+        advanceTimeBy(20_000)
+        assertEquals(RefreshResult.FAILED, model.lists.value.result)
+        advanceTimeBy(24 * 60 * 60 * 1_000L)
+        assertEquals("the daily renewal came after it", KnownLists(null, RefreshState.READY), model.lists.value)
+        third.cancel()
     }
 
     @Test

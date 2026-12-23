@@ -90,8 +90,10 @@ class ScanRunnerTest {
         }
         advanceTimeBy(500)
         runner.stop()
+        assertEquals("not 0 of 0", ScanState(), runner.state.value)
         advanceTimeBy(5_000)
         assertEquals(emptyList<Int>(), servers.asked)
+        assertEquals(emptyList<ScanState>(), ended)
 
         runner.start { listOf(obfs4(1)) }
         runner.start { bridges }
@@ -135,6 +137,7 @@ class ScanRunnerTest {
             assertEquals(phase, runner.state.value.phase)
             assertEquals(20, runner.state.value.results.size)
             assertEquals(if (phase == ScanPhase.DONE) 20 else 0, runner.state.value.reliable.size)
+            assertEquals("the user has to hear it", alive.isEmpty(), runner.state.value.foundNothing)
         }
     }
 
@@ -163,5 +166,16 @@ class ScanRunnerTest {
         advanceTimeBy(5_000)
         assertEquals(ScanPhase.DONE, runner.state.value.phase)
         assertEquals(20, runner.state.value.results.size)
+    }
+
+    @Test
+    fun `asks to sign in first if Android finds the page during a scan without answers`() = runTest {
+        val runner = runner(Servers(alive = emptySet()))
+        runner.start { bridges }
+        runCurrent()
+        networks.status.value = Online(1, captivePortal = true)
+        advanceTimeBy(5_000)
+        assertEquals(ScanPhase.SIGN_IN, runner.state.value.phase)
+        assertFalse(runner.state.value.foundNothing)
     }
 }

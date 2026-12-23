@@ -73,7 +73,7 @@
     <string name="own_bridges_answers">有响应（%1$s）</string>
     <string name="own_bridges_silent">无响应（%1$s）</string>
     <string name="own_bridges_today">今天</string>
-    <string name="own_bridges_none_answered">你的网桥都没有响应。这个网络很可能封锁了这项检查，所以这说明不了网桥本身的情况。</string>
+    <string name="own_bridges_none_answered">你的网桥都没有响应。可能是网桥已离线，也可能是这个网络封锁了网桥或这项检查。</string>
     <plurals name="own_bridges_delete_silent">
         <item quantity="other">删除 %d 个无响应的网桥</item>
     </plurals>

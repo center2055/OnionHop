@@ -86,7 +86,7 @@
     <!-- 1: "today" or a date -->
     <string name="own_bridges_silent">No answer (%1$s)</string>
     <string name="own_bridges_today">today</string>
-    <string name="own_bridges_none_answered">None of your bridges answered. This network probably blocks the check, so this says little about your bridges.</string>
+    <string name="own_bridges_none_answered">None of your bridges answered. Either they are offline, or this network blocks them or the check.</string>
     <!-- Button: deletes the bridges that did not answer -->
     <plurals name="own_bridges_delete_silent">
         <item quantity="one">Delete %d without an answer</item>

@@ -259,6 +259,7 @@ private val found = ScanState(
 
 private val checkedBridges = listOf(
     CheckedBridge(obfs4(11), answered = true, millis = 48),
+    CheckedBridge(obfs4(12), answered = false),
     CheckedBridge(webtunnel("files.example.com"), answered = false),
     CheckedBridge(
         bridge("snowflake 192.0.2.3:80 0123456789ABCDEF0123456789ABCDEF01234567 url=https://example.net/ fronts=example.com"),

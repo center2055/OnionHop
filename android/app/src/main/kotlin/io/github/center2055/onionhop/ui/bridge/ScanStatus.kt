@@ -58,12 +58,11 @@ private fun ScanState.text(@StringRes nothingAnswered: Int, checked: Int): Strin
 
 /** What to say if the scan did not get what it was for. Null if it runs or has numbers to show. */
 @StringRes
-internal fun ScanState.obstacle(@StringRes nothingAnswered: Int): Int? = when (phase) {
+internal fun ScanState.obstacle(@StringRes nothingAnswered: Int): Int? = if (foundNothing) nothingAnswered else when (phase) {
     ScanPhase.OFFLINE -> R.string.scan_offline
     ScanPhase.SIGN_IN -> R.string.scan_sign_in
     ScanPhase.NETWORK_CHANGED -> R.string.scan_network_changed
-    ScanPhase.DONE -> nothingAnswered.takeIf { answers.isEmpty() }
-    ScanPhase.READY, ScanPhase.RUNNING, ScanPhase.STOPPED -> null
+    ScanPhase.READY, ScanPhase.RUNNING, ScanPhase.DONE, ScanPhase.STOPPED -> null
 }
 
 /** Grows in a few big steps while the scan runs, so that TalkBack does not talk all the time. */
