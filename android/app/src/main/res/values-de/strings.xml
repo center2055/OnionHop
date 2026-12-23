@@ -27,7 +27,7 @@
     <string name="notification_failed_open">Tippe für die nächsten Schritte</string>
     <string name="notification_failed_blocked">Das Internet ist blockiert. Tippe für die nächsten Schritte</string>
     <string name="notification_disconnected">Getrennt</string>
-    <string name="notification_other_vpn">Eine andere VPN-App hat übernommen</string>
+    <string name="notification_turned_off">In Android oder von einer anderen VPN-App ausgeschaltet</string>
     <string name="notification_disconnecting">Wird getrennt</string>
     <string name="notification_action_cancel">Abbrechen</string>
     <string name="notification_action_disconnect">Trennen</string>

@@ -26,7 +26,7 @@
     <string name="notification_failed_open">برای دیدن راه‌های پیشنهادی ضربه بزنید</string>
     <string name="notification_failed_blocked">اینترنت مسدود است. برای دیدن راه‌های پیشنهادی ضربه بزنید</string>
     <string name="notification_disconnected">اتصال قطع شد</string>
-    <string name="notification_other_vpn">یک برنامه VPN دیگر جای OnionHop را گرفت</string>
+    <string name="notification_turned_off">در Android یا توسط یک برنامه VPN دیگر خاموش شد</string>
     <string name="notification_disconnecting">در حال قطع اتصال</string>
     <string name="notification_action_cancel">لغو</string>
     <string name="notification_action_disconnect">قطع اتصال</string>

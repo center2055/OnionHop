@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,12 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import io.github.center2055.onionhop.ConnectionState
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.countryName
 import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
-import io.github.center2055.onionhop.settings.connectChoices
 import io.github.center2055.onionhop.settings.ownBridgeLines
 import io.github.center2055.onionhop.textLocale
 import io.github.center2055.onionhop.ui.ConnectionActions
@@ -37,10 +34,10 @@ import io.github.center2055.onionhop.ui.components.ScreenFrame
 import io.github.center2055.onionhop.ui.components.SectionHeader
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 
-/** The way into Tor. */
+/** The way into Tor. With [needsReconnect] the connection still uses another one than the settings say. */
 @Composable
 fun BridgeScreen(
-    connection: ConnectionState,
+    needsReconnect: Boolean,
     actions: ConnectionActions,
     settings: Settings,
     onChange: ChangeSettings,
@@ -48,9 +45,11 @@ fun BridgeScreen(
     onBack: () -> Unit,
 ) {
     var isAskingTor by rememberSaveable { mutableStateOf(false) }
-    val snackbar = remember { SnackbarHostState() }
-    ReconnectOffer(connection, remember(settings) { settings.connectChoices() }, snackbar, actions::reconnect)
-    ScreenFrame(stringResource(R.string.bridge_title), onBack = onBack, snackbar = snackbar) { padding ->
+    ScreenFrame(
+        title = stringResource(R.string.bridge_title),
+        onBack = onBack,
+        notice = if (needsReconnect) ({ ReconnectOffer(actions::reconnect) }) else null,
+    ) { padding ->
         BridgeChoices(settings, onChange, onOpen, onAskTor = { isAskingTor = true }, padding)
     }
     if (isAskingTor) {

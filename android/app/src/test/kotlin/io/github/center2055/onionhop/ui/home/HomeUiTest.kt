@@ -68,6 +68,15 @@ class HomeUiTest {
     }
 
     @Test
+    fun `the bridge row tells when the connection does not use the new choice yet`() {
+        val states = listOf(connecting(10), connected(), ConnectionState.Reconnecting(Transport.SNOWFLAKE, null))
+        for (state in states) for (needsReconnect in listOf(true, false)) {
+            val ui = homeUi(state, Settings(), AppScope.All, lockdown = false, needsReconnect)
+            assertEquals(needsReconnect, ui.rows.filterIsInstance<HomeRow.Bridge>().single().needsReconnect)
+        }
+    }
+
+    @Test
     fun `a missing permission is explained`() {
         val ui = ui(ConnectionState.NeedsPermission)
         assertEquals(R.string.home_permission, ui.title)
@@ -233,8 +242,8 @@ class HomeUiTest {
     }
 
     @Test
-    fun `another VPN taking over is not called a failed connection`() {
-        val ui = ui(failed(FailReason.OTHER_VPN_TOOK_OVER))
+    fun `a VPN that was turned off is not called a failed connection`() {
+        val ui = ui(failed(FailReason.VPN_TURNED_OFF))
         assertEquals(R.string.home_off, ui.title)
         assertEquals(HomeButton.CONNECT, ui.button)
     }

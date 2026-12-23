@@ -14,11 +14,14 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.center2055.onionhop.settings.Settings
+import io.github.center2055.onionhop.settings.connectChoices
 import io.github.center2055.onionhop.ui.ConnectionActions
 import io.github.center2055.onionhop.ui.OnionHopScreens
+import io.github.center2055.onionhop.ui.bridge.needsReconnect
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 import io.github.center2055.onionhop.ui.theme.isDark
 
@@ -52,6 +55,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().setKeepOnScreenCondition { app.settings.settings.value == null }
         super.onCreate(savedInstanceState)
+        app.languageMayHaveChanged()
         setContent {
             val settings by app.settings.settings.collectAsStateWithLifecycle()
             settings?.let { Content(it) }
@@ -62,9 +66,13 @@ class MainActivity : AppCompatActivity() {
     private fun Content(settings: Settings) {
         val connection by app.connection.state.collectAsStateWithLifecycle()
         val systemVpn by app.connection.systemVpn.collectAsStateWithLifecycle()
+        val choicesInUse by app.choicesInUse.collectAsStateWithLifecycle()
+        val needsReconnect = connection.needsReconnect(choicesInUse, remember(settings) { settings.connectChoices() })
         SystemBarIcons(settings.theme.isDark())
         OnionHopTheme(settings.theme, settings.dynamicColour) {
-            OnionHopScreens(connection, systemVpn.lockdown, actions, settings, app::changeSettings, app.logBook)
+            OnionHopScreens(
+                connection, systemVpn.lockdown, needsReconnect, actions, settings, app::changeSettings, app.logBook,
+            )
         }
     }
 

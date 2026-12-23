@@ -74,8 +74,8 @@ private fun connecting(@StringRes detail: Int) = NotificationText(
 )
 
 private fun failed(state: ConnectionState.Failed) = when {
-    state.reason == FailReason.OTHER_VPN_TOOK_OVER ->
-        NotificationText(R.string.notification_disconnected, text(R.string.notification_other_vpn))
+    state.reason == FailReason.VPN_TURNED_OFF ->
+        NotificationText(R.string.notification_disconnected, text(R.string.notification_turned_off))
     state.holdsTraffic -> NotificationText(
         title = R.string.notification_failed,
         detail = text(R.string.notification_failed_blocked),

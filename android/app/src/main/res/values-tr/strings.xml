@@ -26,7 +26,7 @@
     <string name="notification_failed_open">Ne yapabileceğinizi görmek için dokunun</string>
     <string name="notification_failed_blocked">İnternet engelli. Ne yapabileceğinizi görmek için dokunun</string>
     <string name="notification_disconnected">Bağlantı kesildi</string>
-    <string name="notification_other_vpn">OnionHop\'un yerini başka bir VPN uygulaması aldı</string>
+    <string name="notification_turned_off">Android\'den veya başka bir VPN uygulaması tarafından kapatıldı</string>
     <string name="notification_disconnecting">Bağlantı kesiliyor</string>
     <string name="notification_action_cancel">İptal</string>
     <string name="notification_action_disconnect">Bağlantıyı kes</string>

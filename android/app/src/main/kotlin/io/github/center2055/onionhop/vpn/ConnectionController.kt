@@ -69,6 +69,9 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
     private var run: ConnectionRun? = null
     private var runJob: Job? = null
 
+    /** Keeps the tunnel as the settings want it after a run has given up and left it open. */
+    private var tunnelJob: Job? = null
+
     /** Somebody relies on this connection without looking, so a reconnect must not make it give up. */
     private var startedBySystem = false
 
@@ -106,7 +109,7 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
     fun permissionNeeded() = send(Command.AskPermission)
     fun permissionRefused(reason: FailReason) = send(Command.End(failed(reason)))
 
-    fun revoked() = send(Command.End(failed(FailReason.OTHER_VPN_TOOK_OVER)))
+    fun revoked() = send(Command.End(failed(FailReason.VPN_TURNED_OFF)))
     fun serviceStarted(host: TunnelHost, startId: Int) = send(Command.ServiceStarted(host, startId))
     fun serviceGone(host: TunnelHost) = send(Command.ServiceGone(host))
 
@@ -146,28 +149,30 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
     private fun start() {
         parts.memory.wantedInBoot = parts.bootCount()
         _state.value = ConnectionState.Preparing(parts.tunnel.isOpen)
+        tunnelJob?.cancel()
         val previous = runJob
         val trigger = if (startedBySystem) ConnectTrigger.SYSTEM else ConnectTrigger.USER
         val next = ConnectionRun(parts, host, _state, trigger)
         run = next
         runJob = scope.launch {
             previous?.join()
-            giveUp(next.run())
+            giveUp(next, next.run())
         }
     }
 
-    private suspend fun giveUp(failure: ConnectionState.Failed) {
+    private suspend fun giveUp(run: ConnectionRun, failure: ConnectionState.Failed) {
         parts.log("Giving up: ${failure.reason}")
         if (!failure.holdsTraffic) {
             forget()
             parts.tunnel.close()
         }
         _state.value = failure
-        if (!failure.holdsTraffic) release()
+        if (failure.holdsTraffic) tunnelJob = scope.launch { run.followSettings() } else release()
     }
 
     private suspend fun end(state: ConnectionState) {
         forget()
+        tunnelJob?.cancel()
         if (!isIdle) {
             parts.log("Disconnecting")
             _state.value = ConnectionState.Disconnecting

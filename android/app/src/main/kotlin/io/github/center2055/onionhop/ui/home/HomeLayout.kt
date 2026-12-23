@@ -66,6 +66,7 @@ internal fun HomeFrame(
     bulb: @Composable (Modifier) -> Unit,
     status: @Composable () -> Unit,
     rows: @Composable () -> Unit,
+    snackbar: @Composable (Modifier) -> Unit,
 ) = Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
     BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
         val layout = homeLayout(maxWidth, maxHeight)
@@ -95,6 +96,7 @@ internal fun HomeFrame(
                 )
             }
         }
+        snackbar(Modifier.align(Alignment.BottomCenter))
     }
 }
 

@@ -1,11 +1,13 @@
 package io.github.center2055.onionhop
 
 import android.app.Application
+import android.content.res.Configuration
 import android.util.Log
 import io.github.center2055.onionhop.connect.AndroidPhone
 import io.github.center2055.onionhop.connect.BridgeAnswer
 import io.github.center2055.onionhop.connect.BridgeRefresher
 import io.github.center2055.onionhop.connect.BridgeStore
+import io.github.center2055.onionhop.connect.ConnectChoices
 import io.github.center2055.onionhop.connect.CountryFinder
 import io.github.center2055.onionhop.connect.FileNetworkMemory
 import io.github.center2055.onionhop.connect.MoatClient
@@ -36,6 +38,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -51,6 +60,14 @@ class OnionHopApp : Application(), ConnectionOwner {
     val settings: SettingsStore by lazy {
         SettingsStore(settingsStorage(File(noBackupFilesDir, "settings.preferences_pb")), scope)
     }
+
+    private val _choicesInUse = MutableStateFlow<ConnectChoices?>(null)
+
+    /** What the latest attempt to connect went by. The settings may say something else by now. */
+    val choicesInUse: StateFlow<ConnectChoices?> = _choicesInUse.asStateFlow()
+
+    private val _languageChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = DROP_OLDEST)
+    override val languageChanges: SharedFlow<Unit> = _languageChanges.asSharedFlow()
 
     private val phone by lazy { AndroidPhone(this) }
     private val networkMemory by lazy { FileNetworkMemory(File(noBackupFilesDir, "smartconnect.json")) }
@@ -78,7 +95,7 @@ class OnionHopApp : Application(), ConnectionOwner {
             bridges = bridges,
             moat = moat,
             refresher = BridgeRefresher(bridges, ::likelyCountry, ::log),
-            choices = { settings.loaded.first().connectChoices() },
+            choices = { settings.loaded.first().connectChoices().also { _choicesInUse.value = it } },
             log = ::log,
         )
         // Every connection asks anew what is installed, because apps come and go.
@@ -89,6 +106,16 @@ class OnionHopApp : Application(), ConnectionOwner {
     }
 
     val vpn: VpnLauncher by lazy { VpnLauncher(this, connection) }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        languageMayHaveChanged()
+    }
+
+    /** Before Android 13 a language chosen in the app starts only its activities again, so these have to call this. */
+    fun languageMayHaveChanged() {
+        _languageChanges.tryEmit(Unit)
+    }
 
     /**
      * Asks Tor's bridge service for bridges for the user's country, which works without a connection. Takes up to

@@ -17,7 +17,7 @@
     </plurals>
     <string name="bridge_more">Mehr</string>
     <string name="bridge_edit_own">Brücken hinzufügen oder ändern</string>
-    <string name="bridge_reconnect">Gilt erst, wenn du dich neu verbindest</string>
+    <string name="bridge_reconnect">Deine neue Auswahl gilt erst, wenn du dich neu verbindest</string>
     <string name="bridge_reconnect_action">Neu verbinden</string>
 
     <string name="bridge_ask">Tor nach neuen Brücken fragen</string>

@@ -1,5 +1,6 @@
 package io.github.center2055.onionhop.vpn
 
+import io.github.center2055.onionhop.AppScope
 import io.github.center2055.onionhop.ConnectionState
 import io.github.center2055.onionhop.ConnectionState.Connected
 import io.github.center2055.onionhop.ConnectionState.Connecting
@@ -44,7 +45,7 @@ internal class ConnectionRun(
     private val trigger: ConnectTrigger,
 ) {
     private val tunnel = parts.tunnel
-    private val usableNetwork = UsableNetwork(parts.networks)
+    private val usableNetwork = UsableNetwork(parts.networks, parts.standby::awaitAlarm)
     private val retryRequests = Channel<Unit>(Channel.CONFLATED)
     private val identityRequests = Channel<Unit>(Channel.CONFLATED)
 
@@ -77,16 +78,19 @@ internal class ConnectionRun(
         holdsTraffic = keepsTrying || tunnel.isOpen || parts.options.first().blockWhileConnecting
         parts.socksPort.guard()
 
-        val following = launch {
-            launch { followTunnelSettings() }
-            launch { followSocksPort() }
-        }
+        val following = launch { followSettings() }
         try {
             keepConnected()
         } finally {
             following.cancel()
             stopSession()
         }
+    }
+
+    /** Needed as long as the tunnel is open: the controller goes on with it after a failure that blocks the internet. */
+    suspend fun followSettings(): Unit = coroutineScope {
+        launch { followTunnelSettings() }
+        launch { followSocksPort() }
     }
 
     private suspend fun keepConnected(): Failed {
@@ -233,12 +237,23 @@ internal class ConnectionRun(
         }
     }
 
-    /** Applies a changed app list or home network setting without a gap. */
+    /** Applies a changed app list or home network setting without a gap, and blocks as soon as the user wants that. */
     private suspend fun followTunnelSettings() = parts.options.collectLatest { options ->
         delay(SETTINGS_SETTLE_MILLIS)
-        if (tunnel.isOpen && openTunnel() == null) {
-            state.update { if (it is Connected) it.copy(scope = options.apps.toScope()) else it }
+        val startsBlocking = options.blockWhileConnecting && !holdsTraffic
+        if (startsBlocking) holdsTraffic = true
+        if ((startsBlocking || tunnel.isOpen) && openTunnel() == null) {
+            state.update { it.withOpenTunnel(options.apps.toScope()) }
         }
+    }
+
+    private fun ConnectionState.withOpenTunnel(scope: AppScope) = when (this) {
+        is Connected -> copy(scope = scope)
+        is Preparing -> copy(holdsTraffic = true)
+        is Connecting -> copy(holdsTraffic = true)
+        is ConnectionState.Checking -> copy(holdsTraffic = true)
+        is NoInternet -> copy(holdsTraffic = true)
+        else -> this
     }
 
     /** At once: whoever has taken the old port gets what the tunnel sends there. */

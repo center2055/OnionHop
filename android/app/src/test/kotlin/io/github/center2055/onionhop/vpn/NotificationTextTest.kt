@@ -77,8 +77,8 @@ class NotificationTextTest {
         assertEquals(null, failed(FailReason.NOTHING_GOT_THROUGH, false)?.stopAction)
         assertEquals(StopAction.DISCONNECT, failed(FailReason.NOTHING_GOT_THROUGH, true)?.stopAction)
         assertEquals(
-            NotificationText(R.string.notification_disconnected, Detail.Text(R.string.notification_other_vpn)),
-            failed(FailReason.OTHER_VPN_TOOK_OVER, false),
+            NotificationText(R.string.notification_disconnected, Detail.Text(R.string.notification_turned_off)),
+            failed(FailReason.VPN_TURNED_OFF, false),
         )
     }
 
@@ -88,7 +88,7 @@ class NotificationTextTest {
             notificationText(ConnectionState.Failed(reason, 0, null, 0, holds))?.offersTryAgain
 
         val never = setOf(
-            FailReason.PERMISSION_DECLINED, FailReason.OTHER_VPN_ALWAYS_ON, FailReason.OTHER_VPN_TOOK_OVER,
+            FailReason.PERMISSION_DECLINED, FailReason.OTHER_VPN_ALWAYS_ON, FailReason.VPN_TURNED_OFF,
             FailReason.WRONG_APP_FILE,
         )
         for (reason in FailReason.entries) {

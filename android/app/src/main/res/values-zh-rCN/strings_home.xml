@@ -64,7 +64,7 @@
     <string name="home_failed_clock">这部手机的时间不正确。Tor 需要正确的时间。</string>
     <string name="home_failed_permission">Android 未允许 OnionHop 设置 VPN。没有 VPN，你的应用就无法使用 Tor。</string>
     <string name="home_failed_other_vpn">可能有另一个 VPN 被设为始终开启。请先关闭该设置，再使用 OnionHop。</string>
-    <string name="home_failed_taken_over">另一个 VPN 应用接管了连接。</string>
+    <string name="home_failed_turned_off">VPN 已在 Android 设置中关闭，或被另一个 VPN 应用关闭。</string>
     <string name="home_failed_app_file">这个 OnionHop 文件已损坏，或只适用于其他设备。请安装 %1$s 版本。</string>
     <string name="home_failed_no_bridges">没有可以尝试的网桥。</string>
     <string name="home_failed_no_exit">Tor 目前在你选择的国家/地区没有出口。</string>

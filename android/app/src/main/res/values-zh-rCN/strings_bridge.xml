@@ -15,7 +15,7 @@
     </plurals>
     <string name="bridge_more">更多</string>
     <string name="bridge_edit_own">添加或更改你的网桥</string>
-    <string name="bridge_reconnect">重新连接后生效</string>
+    <string name="bridge_reconnect">新的选择将在重新连接后生效</string>
     <string name="bridge_reconnect_action">重新连接</string>
 
     <string name="bridge_ask">向 Tor 请求新网桥</string>

@@ -53,6 +53,6 @@ class TileLookTest {
     @Test
     fun `a failure opens the app, but another VPN just means off`() {
         assertEquals(TileLook(false, R.string.tile_failed, Tap.OPEN_APP), failed(FailReason.NOTHING_GOT_THROUGH))
-        assertEquals(tileLook(ConnectionState.Off), failed(FailReason.OTHER_VPN_TOOK_OVER))
+        assertEquals(tileLook(ConnectionState.Off), failed(FailReason.VPN_TURNED_OFF))
     }
 }

@@ -22,12 +22,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import io.github.center2055.onionhop.ConnectionState
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.core.BridgeLine
 import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
-import io.github.center2055.onionhop.settings.connectChoices
 import io.github.center2055.onionhop.settings.ownBridgeLines
 import io.github.center2055.onionhop.ui.ConnectionActions
 import io.github.center2055.onionhop.ui.components.EmptyState
@@ -44,10 +42,10 @@ import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 import io.github.center2055.onionhop.ui.theme.Spacing
 import kotlinx.coroutines.launch
 
-/** Bridges the user got from somebody. */
+/** Bridges the user got from somebody. With [needsReconnect] the connection does not use the latest changes yet. */
 @Composable
 fun OwnBridgesScreen(
-    connection: ConnectionState,
+    needsReconnect: Boolean,
     actions: ConnectionActions,
     settings: Settings,
     onChange: ChangeSettings,
@@ -94,8 +92,12 @@ fun OwnBridgesScreen(
         }
     }
 
-    ReconnectOffer(connection, remember(settings) { settings.connectChoices() }, snackbar, actions::reconnect)
-    ScreenFrame(stringResource(R.string.own_bridges_title), onBack = onBack, snackbar = snackbar) { padding ->
+    ScreenFrame(
+        title = stringResource(R.string.own_bridges_title),
+        onBack = onBack,
+        snackbar = snackbar,
+        notice = if (needsReconnect) ({ ReconnectOffer(actions::reconnect) }) else null,
+    ) { padding ->
         OwnBridgeList(
             bridges = bridges,
             areUsed = settings.bridgeChoice == BridgeChoice.OWN,

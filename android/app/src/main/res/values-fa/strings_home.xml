@@ -67,7 +67,7 @@
     <string name="home_failed_clock">ساعت این گوشی درست نیست. Tor به ساعت درست نیاز دارد.</string>
     <string name="home_failed_permission">سیستم Android اجازه VPN را نداد. بدون آن، برنامه‌های شما نمی‌توانند از Tor استفاده کنند.</string>
     <string name="home_failed_other_vpn">شاید یک VPN دیگر روی حالت همیشه روشن باشد. برای استفاده از OnionHop، آن حالت را خاموش کنید.</string>
-    <string name="home_failed_taken_over">یک برنامه VPN دیگر جای OnionHop را گرفت.</string>
+    <string name="home_failed_turned_off">&#x200F;VPN در تنظیمات Android یا توسط یک برنامه VPN دیگر خاموش شد.</string>
     <string name="home_failed_app_file">این فایل OnionHop خراب است یا برای دستگاه دیگری ساخته شده است. نسخه %1$s را نصب کنید.</string>
     <string name="home_failed_no_bridges">هیچ پلی برای امتحان کردن وجود ندارد.</string>
     <string name="home_failed_no_exit">&#x200F;Tor در حال حاضر در کشوری که انتخاب کرده‌اید خروجی ندارد.</string>

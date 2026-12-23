@@ -48,7 +48,9 @@ internal sealed interface HomeRow {
 
     /** What websites see. */
     data class Exit(val exit: ExitInfo) : HomeRow
-    data class Bridge(val value: HomeText) : HomeRow
+
+    /** [needsReconnect]: the user has chosen another way by now, but the connection does not use it yet. */
+    data class Bridge(val value: HomeText, val needsReconnect: Boolean = false) : HomeRow
 
     /** [allApps]: the browser surely goes through Tor. */
     data class BrowserCheck(val allApps: Boolean) : HomeRow
@@ -56,7 +58,13 @@ internal sealed interface HomeRow {
 }
 
 /** [scope]: the apps that go through Tor. With [lockdown] Android blocks the internet of everything outside the VPN. */
-internal fun homeUi(state: ConnectionState, settings: Settings, scope: AppScope, lockdown: Boolean): HomeUi {
+internal fun homeUi(
+    state: ConnectionState,
+    settings: Settings,
+    scope: AppScope,
+    lockdown: Boolean,
+    needsReconnect: Boolean = false,
+): HomeUi {
     val bulb = bulbLook(state)
     val choices = listOf(HomeRow.Bridge(Words(settings.bridgeChoice.title)), HomeRow.ExitChoice(settings.exitCountry))
     return when (state) {
@@ -73,7 +81,7 @@ internal fun homeUi(state: ConnectionState, settings: Settings, scope: AppScope,
         )
         is ConnectionState.Connecting -> HomeUi(
             bulb, R.string.home_connecting, HomeButton.CANCEL,
-            rows = listOf(HomeRow.Bridge(attempt(state)), HomeRow.ExitChoice(settings.exitCountry)),
+            rows = listOf(HomeRow.Bridge(attempt(state), needsReconnect), HomeRow.ExitChoice(settings.exitCountry)),
             sentence = step(state.bootstrap.percent, state.transport),
             percent = state.bootstrap.percent,
             notes = listOfNotNull(lastFailure(state), meanwhile(state.holdsTraffic, scope, lockdown)),
@@ -81,7 +89,7 @@ internal fun homeUi(state: ConnectionState, settings: Settings, scope: AppScope,
         )
         is ConnectionState.Checking -> HomeUi(
             bulb, R.string.home_checking, HomeButton.CANCEL,
-            rows = listOf(HomeRow.Bridge(name(state.transport)), HomeRow.ExitChoice(settings.exitCountry)),
+            rows = listOf(HomeRow.Bridge(name(state.transport), needsReconnect), HomeRow.ExitChoice(settings.exitCountry)),
             sentence = Words(R.string.home_checking_sentence),
             notes = listOf(meanwhile(state.holdsTraffic, scope, lockdown)),
         )
@@ -90,7 +98,7 @@ internal fun homeUi(state: ConnectionState, settings: Settings, scope: AppScope,
             rows = listOf(
                 HomeRow.Route,
                 state.exit?.let(HomeRow::Exit) ?: HomeRow.ExitChoice(settings.exitCountry, lookingUp = true),
-                HomeRow.Bridge(name(state.transport)),
+                HomeRow.Bridge(name(state.transport), needsReconnect),
                 HomeRow.BrowserCheck(allApps = state.scope.isEverything),
             ),
             sentence = protectedApps(state.scope),
@@ -98,7 +106,7 @@ internal fun homeUi(state: ConnectionState, settings: Settings, scope: AppScope,
         )
         is ConnectionState.Reconnecting -> HomeUi(
             bulb, R.string.home_reconnecting, HomeButton.DISCONNECT,
-            rows = listOf(HomeRow.Bridge(reconnecting(state)), HomeRow.ExitChoice(settings.exitCountry)),
+            rows = listOf(HomeRow.Bridge(reconnecting(state), needsReconnect), HomeRow.ExitChoice(settings.exitCountry)),
             sentence = Words(
                 if (scope.isEverything) R.string.home_reconnecting_all else R.string.home_reconnecting_some,
             ),

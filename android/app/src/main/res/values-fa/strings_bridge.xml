@@ -16,7 +16,7 @@
     </plurals>
     <string name="bridge_more">بیشتر</string>
     <string name="bridge_edit_own">افزودن یا تغییر پل‌ها</string>
-    <string name="bridge_reconnect">برای استفاده از این، دوباره وصل شوید</string>
+    <string name="bridge_reconnect">انتخاب جدید شما پس از اتصال دوباره به کار می‌رود</string>
     <string name="bridge_reconnect_action">اتصال دوباره</string>
 
     <string name="bridge_ask">درخواست پل جدید از Tor</string>

@@ -20,7 +20,7 @@
     </plurals>
     <string name="bridge_more">المزيد</string>
     <string name="bridge_edit_own">إضافة جسورك أو تغييرها</string>
-    <string name="bridge_reconnect">أعد الاتصال لاستخدام هذا الخيار</string>
+    <string name="bridge_reconnect">لن يسري اختيارك الجديد إلا بعد إعادة الاتصال</string>
     <string name="bridge_reconnect_action">إعادة الاتصال</string>
 
     <string name="bridge_ask">طلب جسور جديدة من Tor</string>

@@ -2,11 +2,21 @@ package io.github.center2055.onionhop.net
 
 import io.github.center2055.onionhop.net.NetworkStatus.Offline
 import io.github.center2055.onionhop.net.NetworkStatus.Online
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Waits for a network on which connecting to Tor has a chance, so that no attempt is wasted without one. */
-class UsableNetwork(private val networks: NetworkMonitor) {
+/**
+ * Waits for a network on which connecting to Tor has a chance, so that no attempt is wasted without one. [awaitAlarm]
+ * returns after that many milliseconds even if the phone sleeps.
+ */
+class UsableNetwork(
+    private val networks: NetworkMonitor,
+    private val awaitAlarm: suspend (millis: Long) -> Unit,
+) {
     private var triedPortal: Long? = null
 
     /** Calls [onWaiting] if there is no such network yet. */
@@ -24,9 +34,16 @@ class UsableNetwork(private val networks: NetworkMonitor) {
     }
 
     /** A censor that answers Android's internet test itself looks like a sign-in page. So do not wait for ever. */
-    private suspend fun awaitSignIn(portal: Online) {
-        val changed = withTimeoutOrNull(SIGN_IN_PATIENCE_MILLIS) { networks.status.first { it != portal } }
-        if (changed == null) triedPortal = portal.id
+    private suspend fun awaitSignIn(portal: Online) = coroutineScope {
+        val patienceIsOver = launch {
+            withTimeoutOrNull(SIGN_IN_PATIENCE_MILLIS) { awaitAlarm(SIGN_IN_PATIENCE_MILLIS) }
+        }
+        val changed = launch { networks.status.first { it != portal } }
+        select {
+            changed.onJoin {}
+            patienceIsOver.onJoin { triedPortal = portal.id }
+        }
+        coroutineContext.cancelChildren()
     }
 
     private fun isUsable(status: NetworkStatus): Boolean =

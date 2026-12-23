@@ -26,7 +26,7 @@
     <string name="notification_failed_open">Нажмите, чтобы узнать, что делать дальше</string>
     <string name="notification_failed_blocked">Интернет заблокирован. Нажмите, чтобы узнать, что делать дальше</string>
     <string name="notification_disconnected">Отключено</string>
-    <string name="notification_other_vpn">Вместо OnionHop подключилось другое VPN-приложение</string>
+    <string name="notification_turned_off">Отключена в Android или другим VPN-приложением</string>
     <string name="notification_disconnecting">Отключение</string>
     <string name="notification_action_cancel">Отмена</string>
     <string name="notification_action_disconnect">Отключиться</string>

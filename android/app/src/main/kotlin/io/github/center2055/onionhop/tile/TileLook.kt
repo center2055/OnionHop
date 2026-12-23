@@ -30,7 +30,7 @@ internal fun tileLook(state: ConnectionState): TileLook = when (state) {
         onTap = if (state.holdsTraffic) TileLook.Tap.OPEN_APP else TileLook.Tap.DISCONNECT,
     )
     is ConnectionState.Failed -> when {
-        state.reason == FailReason.OTHER_VPN_TOOK_OVER -> off
+        state.reason == FailReason.VPN_TURNED_OFF -> off
         state.holdsTraffic -> blocked
         else -> TileLook(false, R.string.tile_failed, TileLook.Tap.OPEN_APP)
     }

@@ -67,7 +67,7 @@
     <string name="home_failed_clock">Bu telefonun saati yanlış. Tor için saatin doğru olması gerekir.</string>
     <string name="home_failed_permission">Android, VPN\'ye izin vermedi. VPN olmadan uygulamalarınız Tor\'u kullanamaz.</string>
     <string name="home_failed_other_vpn">Başka bir VPN her zaman açık olarak ayarlanmış olabilir. OnionHop\'u kullanmak için bunu kapatın.</string>
-    <string name="home_failed_taken_over">OnionHop\'un yerini başka bir VPN uygulaması aldı.</string>
+    <string name="home_failed_turned_off">VPN, Android ayarlarından veya başka bir VPN uygulaması tarafından kapatıldı.</string>
     <string name="home_failed_app_file">Bu OnionHop dosyası bozuk veya başka bir cihaz için hazırlanmış. %1$s sürümünü yükleyin.</string>
     <string name="home_failed_no_bridges">Denenecek köprü yok.</string>
     <string name="home_failed_no_exit">Tor\'un şu anda seçtiğiniz ülkede çıkış noktası yok.</string>

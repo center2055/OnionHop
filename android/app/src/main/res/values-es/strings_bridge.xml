@@ -17,7 +17,7 @@
     </plurals>
     <string name="bridge_more">Más</string>
     <string name="bridge_edit_own">Añadir o cambiar tus puentes</string>
-    <string name="bridge_reconnect">Reconéctate para usar esta opción</string>
+    <string name="bridge_reconnect">Tu nueva opción se usará cuando te reconectes</string>
     <string name="bridge_reconnect_action">Reconectar</string>
 
     <string name="bridge_ask">Pedir puentes nuevos a Tor</string>

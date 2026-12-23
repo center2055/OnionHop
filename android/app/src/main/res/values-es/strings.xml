@@ -26,7 +26,7 @@
     <string name="notification_failed_open">Toca para ver qué puedes probar</string>
     <string name="notification_failed_blocked">Internet está bloqueado. Toca para ver qué puedes probar</string>
     <string name="notification_disconnected">Desconectado</string>
-    <string name="notification_other_vpn">Otra app de VPN tomó el control</string>
+    <string name="notification_turned_off">Desactivada en Android o desde otra app de VPN</string>
     <string name="notification_disconnecting">Desconectando</string>
     <string name="notification_action_cancel">Cancelar</string>
     <string name="notification_action_disconnect">Desconectar</string>

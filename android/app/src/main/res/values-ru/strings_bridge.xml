@@ -18,7 +18,7 @@
     </plurals>
     <string name="bridge_more">Ещё</string>
     <string name="bridge_edit_own">Добавить или изменить свои мосты</string>
-    <string name="bridge_reconnect">Переподключитесь, чтобы применить</string>
+    <string name="bridge_reconnect">Новый выбор начнёт действовать после переподключения</string>
     <string name="bridge_reconnect_action">Переподключиться</string>
 
     <string name="bridge_ask">Запросить у Tor новые мосты</string>

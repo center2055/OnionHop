@@ -18,7 +18,7 @@
     </plurals>
     <string name="bridge_more">More</string>
     <string name="bridge_edit_own">Add or change your bridges</string>
-    <string name="bridge_reconnect">Reconnect to use this</string>
+    <string name="bridge_reconnect">Your new choice is used after you reconnect</string>
     <string name="bridge_reconnect_action">Reconnect</string>
 
     <!-- Asking Tor for bridges -->

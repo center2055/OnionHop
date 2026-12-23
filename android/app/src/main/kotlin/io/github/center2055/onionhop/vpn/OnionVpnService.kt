@@ -15,16 +15,22 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /** The application implements this. The connection belongs to the process, not to one service instance. */
 interface ConnectionOwner {
     val connection: ConnectionController
+
+    /** Emits when the texts outside the app's screens may have to be written again in another language. */
+    val languageChanges: Flow<Unit>
 }
 
 /** Keeps the process in the foreground and gives the connection its VPN interface. All decisions are made elsewhere. */
 class OnionVpnService : VpnService(), TunnelHost {
-    private val connection by lazy { (application as ConnectionOwner).connection }
+    private val owner get() = application as ConnectionOwner
+    private val connection by lazy { owner.connection }
     private val notification by lazy { StatusNotification(this) }
     private val scope = CoroutineScope(Dispatchers.Main.immediate)
 
@@ -88,6 +94,13 @@ class OnionVpnService : VpnService(), TunnelHost {
                 delay(NOTIFICATION_INTERVAL_MILLIS)
             }
         }
+        scope.launch {
+            owner.languageChanges.collectLatest {
+                delay(LANGUAGE_SETTLE_MILLIS)
+                notification.nameChannel()
+                notification.update(connection.state.value)
+            }
+        }
     }
 
     override fun establish(spec: TunnelSpec): Established = Builder().establish(spec, openAppIntent())
@@ -117,6 +130,9 @@ class OnionVpnService : VpnService(), TunnelHost {
         private const val ACTION_TRY_AGAIN = "io.github.center2055.onionhop.TRY_AGAIN"
         private const val ACTION_NEW_IDENTITY = "io.github.center2055.onionhop.NEW_IDENTITY"
         private const val NOTIFICATION_INTERVAL_MILLIS = 1_000L
+
+        /** Before Android 13 the chosen language is read from a file, which is written in the background. */
+        private const val LANGUAGE_SETTLE_MILLIS = 1_000L
 
         /** The caller has checked the VPN permission. */
         internal fun start(context: Context) =

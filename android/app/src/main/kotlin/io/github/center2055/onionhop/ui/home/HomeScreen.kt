@@ -1,6 +1,9 @@
 package io.github.center2055.onionhop.ui.home
 
 import android.os.SystemClock
+import androidx.annotation.StringRes
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -8,15 +11,18 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.center2055.onionhop.ConnectionState
+import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.core.tor.NewIdentityLimit
 import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
@@ -31,6 +37,7 @@ import io.github.center2055.onionhop.ui.bridge.BridgeChoice
 import io.github.center2055.onionhop.ui.bridge.with
 import io.github.center2055.onionhop.vpn.toScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private enum class HomeSheet { FIRST_CONNECT, ASK_TOR, ROUTE }
 
@@ -39,11 +46,15 @@ private const val ROUTE_REFRESH_MILLIS = 5_000L
 /** The button changes its meaning at once, so the second half of a double tap would undo the first. */
 private const val DOUBLE_TAP_MILLIS = 400L
 
-/** With [lockdown] Android blocks the internet of everything outside the VPN. */
+/**
+ * With [lockdown] Android blocks the internet of everything outside the VPN, and with [needsReconnect] the connection
+ * still uses another bridge than the settings say.
+ */
 @Composable
 fun HomeScreen(
     connection: ConnectionState,
     lockdown: Boolean,
+    needsReconnect: Boolean,
     actions: ConnectionActions,
     settings: Settings,
     onChange: ChangeSettings,
@@ -53,9 +64,19 @@ fun HomeScreen(
     var isChoosingCountry by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = remember(settings.apps) { settings.vpnOptions(context.packageManager::isInstalled).apps.toScope() }
-    val ui = remember(connection, settings, scope, lockdown) { homeUi(connection, settings, scope, lockdown) }
+    val ui = remember(connection, settings, scope, lockdown, needsReconnect) {
+        homeUi(connection, settings, scope, lockdown, needsReconnect)
+    }
     val route = currentRoute(connection, actions)
     StateHaptics(connection)
+
+    val snackbar = remember { SnackbarHostState() }
+    val coroutines = rememberCoroutineScope()
+    val resources = LocalResources.current
+
+    fun say(@StringRes text: Int) {
+        coroutines.launch { snackbar.showSnackbar(resources.getString(text)) }
+    }
 
     // Runs when the user comes back from the list of countries, because Home is not there meanwhile.
     LaunchedEffect(Unit) {
@@ -67,6 +88,7 @@ fun HomeScreen(
     HomeContent(
         ui = ui,
         route = route,
+        snackbar = snackbar,
         onButton = { button ->
             when (button) {
                 HomeButton.CONNECT, HomeButton.CONTINUE, HomeButton.TRY_AGAIN -> connect()
@@ -80,7 +102,7 @@ fun HomeScreen(
                 HomeRow.Route -> sheet = HomeSheet.ROUTE
                 is HomeRow.Exit, is HomeRow.ExitChoice -> onOpen(Destination.EXIT)
                 is HomeRow.Bridge -> onOpen(Destination.BRIDGE)
-                is HomeRow.BrowserCheck -> context.openTorCheck()
+                is HomeRow.BrowserCheck -> if (!context.openTorCheck()) say(R.string.about_no_browser)
                 is HomeRow.Step -> when (row.step) {
                     NextStep.CHECK_INTERNET -> context.openInternetSettings()
                     NextStep.LET_APP_CHOOSE -> {
@@ -93,7 +115,7 @@ fun HomeScreen(
                     NextStep.OTHER_EXIT -> onOpen(Destination.EXIT)
                     NextStep.SET_CLOCK -> context.openClockSettings()
                     NextStep.VPN_SETTINGS -> context.openVpnSettings()
-                    NextStep.GET_APP_FILE -> context.openDownloads()
+                    NextStep.GET_APP_FILE -> if (!context.openDownloads()) say(R.string.about_no_browser)
                     NextStep.OPEN_LOG -> onOpen(Destination.LOGS)
                 }
             }
@@ -103,7 +125,7 @@ fun HomeScreen(
                 TileCard(
                     onAdd = {
                         onChange { it.copy(tileOffered = true) }
-                        offerTile(context, onNothingShown = {})
+                        offerTile(context, ::say)
                     },
                     onDismiss = { onChange { it.copy(tileOffered = true) } },
                 )
@@ -169,6 +191,7 @@ internal fun HomeContent(
     onButton: (HomeButton) -> Unit,
     onDisconnect: () -> Unit,
     onRow: (HomeRow) -> Unit,
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
     notice: @Composable () -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
@@ -193,6 +216,7 @@ internal fun HomeContent(
             notice()
             HomeRows(ui.rows, route, onRow)
         },
+        snackbar = { SnackbarHost(snackbar, it) },
     )
 }
 

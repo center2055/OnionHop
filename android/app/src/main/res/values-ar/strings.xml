@@ -26,7 +26,7 @@
     <string name="notification_failed_open">انقر لمعرفة ما يمكنك تجربته الآن</string>
     <string name="notification_failed_blocked">الإنترنت محظور. انقر لمعرفة ما يمكنك تجربته الآن</string>
     <string name="notification_disconnected">انقطع الاتصال</string>
-    <string name="notification_other_vpn">حلّ تطبيق VPN آخر محل OnionHop</string>
+    <string name="notification_turned_off">أُوقفت من Android أو من تطبيق VPN آخر</string>
     <string name="notification_disconnecting">جارٍ قطع الاتصال</string>
     <string name="notification_action_cancel">إلغاء</string>
     <string name="notification_action_disconnect">قطع الاتصال</string>

@@ -17,11 +17,15 @@ import io.github.center2055.onionhop.ui.logs.LogsScreen
 import io.github.center2055.onionhop.ui.settings.AlwaysOnScreen
 import io.github.center2055.onionhop.ui.settings.SettingsScreen
 
-/** The whole app: gives every destination its screen. With [lockdown] Android blocks everything outside the VPN. */
+/**
+ * The whole app: gives every destination its screen. With [lockdown] Android blocks everything outside the VPN, and with
+ * [needsReconnect] the connection still uses another bridge than the settings say.
+ */
 @Composable
 fun OnionHopScreens(
     connection: ConnectionState,
     lockdown: Boolean,
+    needsReconnect: Boolean,
     actions: ConnectionActions,
     settings: Settings,
     onChange: ChangeSettings,
@@ -30,11 +34,11 @@ fun OnionHopScreens(
     val onOpen = navigator::open
     val onBack = navigator::back
     when (destination) {
-        Destination.HOME -> HomeScreen(connection, lockdown, actions, settings, onChange, onOpen)
+        Destination.HOME -> HomeScreen(connection, lockdown, needsReconnect, actions, settings, onChange, onOpen)
         Destination.APPS -> AppsScreen(settings, lockdown, onChange)
         Destination.SETTINGS -> SettingsScreen(settings, onChange, onOpen)
-        Destination.BRIDGE -> BridgeScreen(connection, actions, settings, onChange, onOpen, onBack)
-        Destination.OWN_BRIDGES -> OwnBridgesScreen(connection, actions, settings, onChange, onBack)
+        Destination.BRIDGE -> BridgeScreen(needsReconnect, actions, settings, onChange, onOpen, onBack)
+        Destination.OWN_BRIDGES -> OwnBridgesScreen(needsReconnect, actions, settings, onChange, onBack)
         Destination.COUNTRY -> CountryScreen(settings, onChange, onBack)
         Destination.EXIT -> ExitScreen(settings, onChange, onBack)
         Destination.ALWAYS_ON -> AlwaysOnScreen(onBack)

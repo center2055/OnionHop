@@ -106,7 +106,7 @@ private fun home(
 
 @Composable
 private fun Home(state: ConnectionState, settings: Settings) =
-    HomeScreen(state, lockdown = false, NoActions, settings, onChange = {}, onOpen = {})
+    HomeScreen(state, lockdown = false, needsReconnect = false, NoActions, settings, onChange = {}, onOpen = {})
 
 internal val shots: List<Shot> = listOf(
     home("home-off") { ConnectionState.Off },
@@ -148,11 +148,14 @@ internal val shots: List<Shot> = listOf(
     },
     Shot("settings", Destination.SETTINGS) { SettingsScreen(settings, onChange = {}, onOpen = {}) },
     Shot("bridge", Destination.BRIDGE) {
-        BridgeScreen(ConnectionState.Off, NoActions, settings, onChange = {}, onOpen = {}, onBack = {})
+        BridgeScreen(needsReconnect = false, NoActions, settings, onChange = {}, onOpen = {}, onBack = {})
+    },
+    Shot("bridge-reconnect", Destination.BRIDGE) {
+        BridgeScreen(needsReconnect = true, NoActions, settings, onChange = {}, onOpen = {}, onBack = {})
     },
     Shot("own-bridges", Destination.OWN_BRIDGES, prepare = ::addDamagedBridge) {
         val used = settings.copy(useOwnBridges = true, ownBridges = GOOD_BRIDGE)
-        OwnBridgesScreen(ConnectionState.Off, NoActions, used, onChange = {}, onBack = {})
+        OwnBridgesScreen(needsReconnect = false, NoActions, used, onChange = {}, onBack = {})
     },
     Shot("exit", Destination.EXIT) { ExitScreen(settings.copy(exitCountry = "se"), onChange = {}, onBack = {}) },
     Shot("logs", Destination.LOGS) { LogsScreen(remember { exampleLog() }, onBack = {}) },

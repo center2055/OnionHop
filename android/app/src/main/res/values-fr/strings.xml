@@ -27,7 +27,7 @@
     <string name="notification_failed_open">Appuyez pour voir ce que vous pouvez essayer</string>
     <string name="notification_failed_blocked">Internet est bloqué. Appuyez pour voir ce que vous pouvez essayer</string>
     <string name="notification_disconnected">Déconnecté</string>
-    <string name="notification_other_vpn">Une autre appli VPN a remplacé OnionHop</string>
+    <string name="notification_turned_off">Désactivé dans Android ou par une autre appli VPN</string>
     <string name="notification_disconnecting">Déconnexion…</string>
     <string name="notification_action_cancel">Annuler</string>
     <string name="notification_action_disconnect">Se déconnecter</string>

@@ -213,6 +213,59 @@ class ConnectionControllerTest {
     }
 
     @Test
+    fun `blocking that is turned on during a connect starts at once`() = test { controller ->
+        connect(controller)
+        assertFalse(controller.stateAs<Connecting>().holdsTraffic)
+        options.value = VpnOptions(blockWhileConnecting = true)
+        wait(1_000)
+        assertTrue(tunnelIsOpen)
+        assertTrue(controller.stateAs<Connecting>().holdsTraffic)
+        assertEquals("the attempt goes on", 1, connector.requests.size)
+    }
+
+    @Test
+    fun `blocking that is turned on while offline starts at once and outlasts a failure`() = test { controller ->
+        networks.status.value = Offline
+        connect(controller)
+        wait(1_000)
+        assertEquals(NoInternet(holdsTraffic = false), controller.state.value)
+        options.value = VpnOptions(blockWhileConnecting = true)
+        wait(1_000)
+        assertTrue(tunnelIsOpen)
+        assertEquals(NoInternet(holdsTraffic = true), controller.state.value)
+
+        connector.attempts += fails(nothingThere)
+        networks.status.value = Online(2)
+        wait(1_000)
+        assertTrue(controller.stateAs<Failed>().holdsTraffic)
+        assertTrue(tunnelIsOpen)
+    }
+
+    @Test
+    fun `a new app list counts even after a failure that blocks the internet`() = test { controller ->
+        options.value = VpnOptions(AppRule.Except(setOf("browser")), blockWhileConnecting = true)
+        connector.attempts += fails(nothingThere)
+        connect(controller)
+        wait(1_000)
+        assertTrue(controller.stateAs<Failed>().holdsTraffic)
+        assertEquals(1, host.specs.size)
+
+        options.value = VpnOptions(AppRule.All, blockWhileConnecting = true)
+        wait(1_000)
+        assertEquals(2, host.specs.size)
+        assertNotEquals(host.specs.first(), host.specs.last())
+        assertEquals("the new tunnel is there before the old one goes", "establish 2", events[2])
+        assertTrue(controller.stateAs<Failed>().holdsTraffic)
+
+        controller.disconnect()
+        runCurrent()
+        options.value = VpnOptions(AppRule.Except(setOf("browser")))
+        wait(5_000)
+        assertFalse("nothing may open it again", tunnelIsOpen)
+        assertEquals(2, host.specs.size)
+    }
+
+    @Test
     fun `trying again after a failure that blocks the internet lets nothing out`() = test { controller ->
         options.value = VpnOptions(blockWhileConnecting = true)
         connector.attempts += fails(nothingThere)
@@ -603,13 +656,36 @@ class ConnectionControllerTest {
         assertTrue(standby.isAwake)
         wait(1_000)
         assertFalse(standby.isAwake)
-        assertEquals(listOf(15_000L), standby.alarms)
+        assertEquals(15_000L, standby.alarms.last())
 
         standby.rings.emit(Unit)
         runCurrent()
         assertEquals(2, connector.requests.size)
         assertTrue(standby.isAwake)
     }
+
+    @Test
+    fun `an attempt that takes longer than the phone may stay awake goes on after an alarm or with the screen`() =
+        test { controller ->
+            connector.attempts += fails(nothingThere, afterMillis = 600_000)
+            connect(controller, ConnectTrigger.SYSTEM)
+            assertEquals(1, standby.awakeFor.size)
+            val pause = standby.alarms.single() - standby.awakeFor.single()
+            assertTrue("the alarm has to ring after the lock has ended", pause > 0)
+
+            standby.rings.emit(Unit)
+            runCurrent()
+            assertEquals(2, standby.awakeFor.size)
+            assertEquals("there is always a next alarm", 2, standby.alarms.size)
+            standby.screenOn.emit(Unit)
+            runCurrent()
+            assertEquals(3, standby.awakeFor.size)
+            assertEquals("it is still the same attempt", 1, connector.requests.size)
+
+            wait(600_000)
+            assertFalse(standby.isAwake)
+            assertEquals("the next try is due", 15_000L, standby.alarms.last())
+        }
 
     @Test
     fun `turning the screen on ends a pause, but not within fifteen seconds`() = test { controller ->
@@ -770,11 +846,11 @@ class ConnectionControllerTest {
     }
 
     @Test
-    fun `another VPN taking over ends everything`() = test { controller ->
+    fun `a VPN that Android turns off ends everything`() = test { controller ->
         val session = connected(controller)
         controller.revoked()
         runCurrent()
-        assertEquals(FailReason.OTHER_VPN_TOOK_OVER, controller.stateAs<Failed>().reason)
+        assertEquals(FailReason.VPN_TURNED_OFF, controller.stateAs<Failed>().reason)
         assertFalse(controller.stateAs<Failed>().holdsTraffic)
         assertTrue(session.stopped)
         assertFalse(tunnelIsOpen)

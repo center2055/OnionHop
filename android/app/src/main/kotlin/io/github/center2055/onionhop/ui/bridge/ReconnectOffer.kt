@@ -1,50 +1,46 @@
 package io.github.center2055.onionhop.ui.bridge
 
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import io.github.center2055.onionhop.ConnectionState
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.connect.ConnectChoices
+import io.github.center2055.onionhop.ui.components.QuietButton
+import io.github.center2055.onionhop.ui.theme.Spacing
 
 /**
- * A connection keeps the bridge it was started with. If [choices] change while there is one, this offers to start
- * over, and takes the offer back if the user returns to the old choice.
+ * A connection keeps the bridge it was started with. Whether that differs from what the user [wants] by now. [inUse] is
+ * what the latest attempt went by.
  */
-@Composable
-internal fun ReconnectOffer(
-    connection: ConnectionState,
-    choices: ConnectChoices,
-    snackbar: SnackbarHostState,
-    onReconnect: () -> Unit,
-) {
-    val message = stringResource(R.string.bridge_reconnect)
-    val action = stringResource(R.string.bridge_reconnect_action)
-    val isRunning = connection.isRunning
-    var inUse by remember { mutableStateOf(choices) }
-    LaunchedEffect(choices, isRunning) {
-        if (!isRunning) inUse = choices
-        if (choices == inUse) return@LaunchedEffect
-        val answer = snackbar.showSnackbar(message, action, duration = SnackbarDuration.Long)
-        if (answer == SnackbarResult.ActionPerformed) {
-            inUse = choices
-            onReconnect()
-        }
-    }
+internal fun ConnectionState.needsReconnect(inUse: ConnectChoices?, wants: ConnectChoices): Boolean = when (this) {
+    is ConnectionState.Connecting, is ConnectionState.Checking, is ConnectionState.Connected,
+    is ConnectionState.Reconnecting,
+    -> inUse != null && inUse != wants
+    // Nothing runs, or the next attempt reads the settings anyway.
+    ConnectionState.Off, ConnectionState.NeedsPermission, ConnectionState.Disconnecting,
+    is ConnectionState.Preparing, is ConnectionState.NoInternet, is ConnectionState.Failed,
+    -> false
 }
 
-/** Whether `reconnect()` would do something. */
-internal val ConnectionState.isRunning: Boolean
-    get() = when (this) {
-        ConnectionState.Off, ConnectionState.NeedsPermission, ConnectionState.Disconnecting, is ConnectionState.Failed -> false
-        is ConnectionState.Preparing, is ConnectionState.Connecting, is ConnectionState.Checking,
-        is ConnectionState.Connected, is ConnectionState.Reconnecting, is ConnectionState.NoInternet,
-        -> true
-    }
+/** Stays until the user reconnects or returns to the old choice: the provider may see Tor until then. */
+@Composable
+internal fun ReconnectOffer(onReconnect: () -> Unit) = FlowRow(
+    horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+    itemVerticalAlignment = Alignment.CenterVertically,
+) {
+    Text(
+        stringResource(R.string.bridge_reconnect),
+        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    QuietButton(stringResource(R.string.bridge_reconnect_action), onReconnect)
+}

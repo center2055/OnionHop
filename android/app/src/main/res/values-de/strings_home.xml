@@ -68,7 +68,7 @@
     <string name="home_failed_clock">Die Uhr auf diesem Handy geht falsch. Tor braucht die richtige Zeit.</string>
     <string name="home_failed_permission">Android hat das VPN nicht erlaubt. Ohne VPN können deine Apps Tor nicht nutzen.</string>
     <string name="home_failed_other_vpn">Vielleicht ist ein anderes VPN als durchgehend aktiv eingestellt. Schalte das aus, um OnionHop zu nutzen.</string>
-    <string name="home_failed_taken_over">Eine andere VPN-App hat übernommen.</string>
+    <string name="home_failed_turned_off">Das VPN wurde in den Android-Einstellungen oder von einer anderen VPN-App ausgeschaltet.</string>
     <string name="home_failed_app_file">Diese OnionHop-Datei ist beschädigt oder für ein anderes Gerät bestimmt. Installiere die Version für %1$s.</string>
     <string name="home_failed_no_bridges">Es gibt keine Brücke zum Ausprobieren.</string>
     <string name="home_failed_no_exit">Tor hat im gewählten Land gerade kein Austrittsrelay.</string>

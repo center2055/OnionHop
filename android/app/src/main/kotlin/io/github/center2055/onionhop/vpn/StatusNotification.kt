@@ -22,6 +22,11 @@ internal class StatusNotification(private val context: Context) {
     private val words: Context get() = ContextCompat.getContextForLanguage(context)
 
     init {
+        nameChannel()
+    }
+
+    /** Creates the channel, or changes its name to the current language. */
+    fun nameChannel() {
         val channel = NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
             .setName(words.getString(R.string.notification_channel))
             .setShowBadge(false)

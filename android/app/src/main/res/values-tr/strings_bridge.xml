@@ -16,7 +16,7 @@
     </plurals>
     <string name="bridge_more">Diğer</string>
     <string name="bridge_edit_own">Köprü ekle veya düzenle</string>
-    <string name="bridge_reconnect">Bunu kullanmak için yeniden bağlanın</string>
+    <string name="bridge_reconnect">Yeni seçiminiz, yeniden bağlandığınızda kullanılır</string>
     <string name="bridge_reconnect_action">Yeniden bağlan</string>
 
     <string name="bridge_ask">Tor\'dan yeni köprüler iste</string>

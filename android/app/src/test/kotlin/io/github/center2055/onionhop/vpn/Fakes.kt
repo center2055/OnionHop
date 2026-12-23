@@ -156,6 +156,7 @@ class FakeStandby : Standby {
     val alarms = mutableListOf<Long>()
     val rings = MutableSharedFlow<Unit>()
     val screenOn = MutableSharedFlow<Unit>()
+    val awakeFor = mutableListOf<Long>()
     var isAwake = false
         private set
 
@@ -166,12 +167,12 @@ class FakeStandby : Standby {
 
     override suspend fun awaitScreenOn() = screenOn.first()
 
-    override suspend fun <T> stayAwake(work: suspend () -> T): T {
+    override fun keepAwake(millis: Long) {
+        awakeFor += millis
         isAwake = true
-        return try {
-            work()
-        } finally {
-            isAwake = false
-        }
+    }
+
+    override fun letSleep() {
+        isAwake = false
     }
 }

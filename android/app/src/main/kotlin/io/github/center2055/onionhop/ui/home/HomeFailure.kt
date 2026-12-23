@@ -27,10 +27,10 @@ internal enum class NextStep(@StringRes val title: Int, @StringRes val hint: Int
 
 @StringRes
 internal fun failureTitle(reason: FailReason): Int =
-    if (reason == FailReason.OTHER_VPN_TOOK_OVER) R.string.home_off else R.string.home_failed
+    if (reason == FailReason.VPN_TURNED_OFF) R.string.home_off else R.string.home_failed
 
 internal fun failureButton(reason: FailReason): HomeButton =
-    if (reason == FailReason.OTHER_VPN_TOOK_OVER) HomeButton.CONNECT else HomeButton.TRY_AGAIN
+    if (reason == FailReason.VPN_TURNED_OFF) HomeButton.CONNECT else HomeButton.TRY_AGAIN
 
 internal fun failureSentence(failure: Failed): HomeText = when (failure.reason) {
     FailReason.NOTHING_GOT_THROUGH -> when {
@@ -42,7 +42,7 @@ internal fun failureSentence(failure: Failed): HomeText = when (failure.reason) 
     FailReason.WRONG_CLOCK -> Words(R.string.home_failed_clock)
     FailReason.PERMISSION_DECLINED -> Words(R.string.home_failed_permission)
     FailReason.OTHER_VPN_ALWAYS_ON -> Words(R.string.home_failed_other_vpn)
-    FailReason.OTHER_VPN_TOOK_OVER -> Words(R.string.home_failed_taken_over)
+    FailReason.VPN_TURNED_OFF -> Words(R.string.home_failed_turned_off)
     FailReason.WRONG_APP_FILE -> Words(R.string.home_failed_app_file, Part.Processor)
     FailReason.NO_BRIDGES -> Words(R.string.home_failed_no_bridges)
     FailReason.NO_EXIT -> Words(R.string.home_failed_no_exit)
@@ -79,6 +79,6 @@ internal fun nextSteps(failure: Failed, settings: Settings): List<NextStep> {
         FailReason.OTHER_VPN_ALWAYS_ON -> listOf(NextStep.VPN_SETTINGS)
         FailReason.WRONG_APP_FILE -> listOf(NextStep.GET_APP_FILE, NextStep.OPEN_LOG)
         FailReason.INTERNAL -> listOf(NextStep.OPEN_LOG)
-        FailReason.PERMISSION_DECLINED, FailReason.OTHER_VPN_TOOK_OVER -> emptyList()
+        FailReason.PERMISSION_DECLINED, FailReason.VPN_TURNED_OFF -> emptyList()
     }
 }

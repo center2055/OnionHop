@@ -7,7 +7,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.PowerManager
 import android.os.SystemClock
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 
 /** Reconnecting while nobody uses the phone. Coroutines stand still while it sleeps, and so do their timeouts. */
 interface Standby {
@@ -17,8 +21,46 @@ interface Standby {
     /** Returns when somebody turns the screen on. */
     suspend fun awaitScreenOn()
 
-    /** Keeps the phone from falling asleep during [work], within reason. */
-    suspend fun <T> stayAwake(work: suspend () -> T): T
+    /** Keeps the phone from falling asleep for [millis] from now on. */
+    fun keepAwake(millis: Long)
+
+    fun letSleep()
+}
+
+/** Enough for most connects. */
+private const val AWAKE_MILLIS = 180_000L
+
+/** A phone that finds no way all night must not run its battery empty. */
+private const val REST_MILLIS = 300_000L
+
+/**
+ * Keeps the phone awake during [work]. Longer work stands still while the phone rests in between, and goes on after an
+ * alarm or when somebody turns the screen on.
+ */
+suspend fun <T> Standby.stayAwake(work: suspend () -> T): T = coroutineScope {
+    keepAwake(AWAKE_MILLIS)
+    val renewing = launch {
+        while (true) {
+            awaitAlarmOrScreenOn(AWAKE_MILLIS + REST_MILLIS)
+            keepAwake(AWAKE_MILLIS)
+        }
+    }
+    try {
+        work()
+    } finally {
+        renewing.cancel()
+        letSleep()
+    }
+}
+
+private suspend fun Standby.awaitAlarmOrScreenOn(millis: Long) = coroutineScope {
+    val alarm = launch { awaitAlarm(millis) }
+    val screenIsOn = launch { awaitScreenOn() }
+    select {
+        alarm.onJoin {}
+        screenIsOn.onJoin {}
+    }
+    coroutineContext.cancelChildren()
 }
 
 class AndroidStandby(private val context: Context) : Standby {
@@ -46,20 +88,12 @@ class AndroidStandby(private val context: Context) : Standby {
         context.broadcasts(IntentFilter(Intent.ACTION_SCREEN_ON)).first()
     }
 
-    override suspend fun <T> stayAwake(work: suspend () -> T): T {
-        wakeLock.acquire(AWAKE_LIMIT_MILLIS)
-        return try {
-            work()
-        } finally {
-            wakeLock.release()
-        }
-    }
+    override fun keepAwake(millis: Long) = wakeLock.acquire(millis)
+
+    override fun letSleep() = wakeLock.release()
 
     private companion object {
         const val ACTION_ALARM = "io.github.center2055.onionhop.NEXT_TRY"
         const val HANDOVER_MILLIS = 10_000L
-
-        /** Enough for most connects. A phone that finds no way all night must not run its battery empty. */
-        const val AWAKE_LIMIT_MILLIS = 180_000L
     }
 }

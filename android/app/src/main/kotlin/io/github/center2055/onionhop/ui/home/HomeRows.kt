@@ -36,8 +36,11 @@ internal fun HomeRows(rows: List<HomeRow>, route: List<RouteStep>, onOpen: (Home
                 countryText(row.exit.countryCode), onClick, position,
                 label = stringResource(R.string.home_exit), hint = leftToRight(row.exit.ip),
             )
-            is HomeRow.Bridge ->
-                LinkRow(row.value.read(), onClick, position, label = stringResource(R.string.home_bridge))
+            is HomeRow.Bridge -> LinkRow(
+                row.value.read(), onClick, position,
+                label = stringResource(R.string.home_bridge),
+                hint = if (row.needsReconnect) stringResource(R.string.bridge_reconnect) else null,
+            )
             is HomeRow.BrowserCheck -> LinkRow(
                 stringResource(R.string.home_check), onClick, position,
                 hint = stringResource(if (row.allApps) R.string.home_check_hint else R.string.home_check_hint_some),

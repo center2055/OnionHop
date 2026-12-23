@@ -26,7 +26,7 @@
     <string name="notification_failed_open">点按查看接下来可以怎么做</string>
     <string name="notification_failed_blocked">网络已阻断。点按查看接下来可以怎么做</string>
     <string name="notification_disconnected">已断开连接</string>
-    <string name="notification_other_vpn">另一个 VPN 应用接管了连接</string>
+    <string name="notification_turned_off">已在 Android 中关闭，或被另一个 VPN 应用关闭</string>
     <string name="notification_disconnecting">正在断开连接</string>
     <string name="notification_action_cancel">取消</string>
     <string name="notification_action_disconnect">断开连接</string>
