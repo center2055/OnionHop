@@ -93,7 +93,9 @@ class SmartConnectRunner(
             } ?: return SmartConnectResult.Connected(attempt.transport)
 
             currentCoroutineContext().ensureActive()
-            if (!isOnline() || failure.cause == AttemptFailureCause.NO_ROUTE && !internetWorks) {
+            val hasNoWayOut = failure.cause == AttemptFailureCause.NO_ROUTE && !internetWorks &&
+                !anyAnswers(plan.drop(index + 1))
+            if (!isOnline() || hasNoWayOut) {
                 failedWays.clear()
                 return SmartConnectResult.NoInternet
             }
@@ -140,6 +142,12 @@ class SmartConnectRunner(
         val reachable = measureReachability(ladder.transports - Transport.DIRECT, probe)
         onEvent(ReachabilityChecked(reachable))
         return ladder.sinkUnreachable(reachable)
+    }
+
+    /** Tor's relays need IPv4. On a network that has only IPv6 the servers in front of the bridges can still answer. */
+    private suspend fun anyAnswers(attempts: List<Attempt>): Boolean {
+        val ways = attempts.map { it.transport }.distinct() - Transport.DIRECT
+        return measureReachability(ways, probe).values.any { it > 0 }
     }
 
     /** One attempt. Returns null with Tor running if it worked; in every other case Tor is stopped. */

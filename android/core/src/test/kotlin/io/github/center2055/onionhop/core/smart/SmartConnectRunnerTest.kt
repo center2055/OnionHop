@@ -145,12 +145,23 @@ class SmartConnectRunnerTest {
     fun `no route at the start means no internet and blames nothing`() = runTest {
         store.memory = store.memory.withSuccess(NETWORK, DIRECT, NOW)
         val before = store.memory
+        probe = ReachabilityProbe { 0 }
         tor.on(DIRECT) { repeat(9) { emit(noRoute(0)); delay(5_000) } }
         assertEquals(SmartConnectResult.NoInternet, connect(Ladder.forCountry(null)))
         assertEquals(listOf(DIRECT), tor.started)
         assertEquals(10_000, currentTime)
         assertEquals(1, tor.stops)
         assertEquals(before, store.memory)
+    }
+
+    @Test
+    fun `no route to Tor's relays is only a failure where bridges can be reached, as with IPv6 alone`() = runTest {
+        probe = ReachabilityProbe { if (it == SNOWFLAKE) 1 else null }
+        tor.on(DIRECT) { emit(noRoute(0)); awaitCancellation() }
+        tor.on(OBFS4) { emit(noRoute(0)); awaitCancellation() }
+        assertEquals(SmartConnectResult.Connected(SNOWFLAKE), connect(Ladder.forCountry(null)))
+        assertEquals(listOf(DIRECT, OBFS4, SNOWFLAKE), tor.started)
+        assertEquals(setOf(DIRECT, OBFS4), store.memory.failed(NETWORK, NOW))
     }
 
     @Test
