@@ -80,4 +80,20 @@ class BridgeSelectorTest {
         val lines = listOf("[2001:db8::1]:443", "[2001:db8::2]:443").map { valid(webtunnel(it, "https://a.example/x")) }
         assertEquals(1, selector().forAttempt(Transport.WEBTUNNEL, BridgeSources(snapshot = lines)).size)
     }
+
+    @Test
+    fun `scans each bridge of the chosen kinds once, in a new order each time`() {
+        val website = valid(webtunnel("192.0.2.1:443", "https://example.com/a"))
+        val sameWebsite = valid(webtunnel("192.0.2.2:443", "https://example.com/a"))
+        val sameAddress = valid(obfs4("5.6.7.1:443").replace("iat-mode=0", "iat-mode=1"))
+        val lines = snapshot + snapshot + sameAddress + website + sameWebsite + valid(snowflake("url=https://broker.example/ fronts=a.example"))
+
+        val obfs4Only = selector().forScan(setOf(Transport.OBFS4), lines)
+        assertEquals(snapshot.map { it.host }.sorted(), obfs4Only.map { it.host }.sorted())
+        assertNotEquals(obfs4Only, selector(seed = 2).forScan(setOf(Transport.OBFS4), lines))
+
+        val both = selector().forScan(setOf(Transport.OBFS4, Transport.WEBTUNNEL), lines)
+        assertEquals(snapshot.size + 1, both.size)
+        assertEquals(1, both.count { it.transport == Transport.WEBTUNNEL })
+    }
 }
