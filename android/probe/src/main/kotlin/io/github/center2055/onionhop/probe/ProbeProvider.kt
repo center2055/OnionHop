@@ -10,6 +10,7 @@ import java.io.File
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
+import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -35,6 +36,7 @@ class ProbeProvider : ContentProvider() {
                 "stop" -> if (isWatching) "yes".also { isWatching = false } else "no"
                 "udp" -> udpAnswers()
                 "ipv6" -> ipv6Connects()
+                "site" -> loadSite(requireNotNull(arg))
                 else -> "unknown method"
             }
         } catch (e: IOException) {
@@ -115,6 +117,20 @@ class ProbeProvider : ContentProvider() {
         "connected"
     }
 
+    /** Any answer will do, because some websites turn Tor away. */
+    private fun loadSite(url: String): String {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = SITE_TIMEOUT_MILLIS
+            readTimeout = SITE_TIMEOUT_MILLIS
+            setRequestProperty("Connection", "close")
+        }
+        return try {
+            if (connection.responseCode > 0) "loaded" else "failed: not HTTP"
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     override fun onCreate() = true
     override fun query(uri: Uri, columns: Array<String>?, where: String?, args: Array<String>?, order: String?): Cursor? = null
     override fun getType(uri: Uri): String? = null
@@ -125,6 +141,7 @@ class ProbeProvider : ContentProvider() {
     private companion object {
         const val TIMEOUT_MILLIS = 40_000
         const val SHORT_TIMEOUT_MILLIS = 4_000
+        const val SITE_TIMEOUT_MILLIS = 20_000
         const val WATCH_INTERVAL_MILLIS = 500L
         const val LAST_ANSWERS_SECONDS = 10L
         val ADDRESS = Regex("\"IP\":\"([^\"]+)\"")

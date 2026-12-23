@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.center2055.onionhop.R
+import io.github.center2055.onionhop.core.update.LatestVersion
 import io.github.center2055.onionhop.countryName
 import io.github.center2055.onionhop.textLocale
 import io.github.center2055.onionhop.ui.components.LinkRow
@@ -35,13 +36,13 @@ internal fun HomeRows(
     rows: List<HomeRow>,
     route: List<RouteStep>,
     onOpen: (HomeRow) -> Unit,
-    onDismissTile: () -> Unit,
+    onDismiss: (HomeRow) -> Unit,
 ) = BoxWithConstraints(Modifier.widthIn(max = ColumnWidth).padding(horizontal = Spacing.cardMargin)) {
     val lines = homeLines(rows, canShare = maxWidth >= TwoTilesWidth && LocalDensity.current.fontScale < LARGE_TEXT)
     Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {
         lines.forEachIndexed { index, line ->
             if (line.size == 1) {
-                HomeLine(line.single(), route, onOpen, onDismissTile, RowPosition(index, lines.size))
+                HomeLine(line.single(), route, onOpen, onDismiss, RowPosition(index, lines.size))
             } else {
                 Row(
                     Modifier.fillMaxWidth().height(IntrinsicSize.Max),
@@ -50,7 +51,7 @@ internal fun HomeRows(
                     line.forEachIndexed { place, row ->
                         val side = if (place == 0) RowPosition.Side.START else RowPosition.Side.END
                         HomeLine(
-                            row, route, onOpen, onDismissTile, RowPosition(index, lines.size, side),
+                            row, route, onOpen, onDismiss, RowPosition(index, lines.size, side),
                             Modifier.weight(1f).fillMaxHeight(),
                         )
                     }
@@ -78,7 +79,7 @@ private fun HomeLine(
     row: HomeRow,
     route: List<RouteStep>,
     onOpen: (HomeRow) -> Unit,
-    onDismissTile: () -> Unit,
+    onDismiss: (HomeRow) -> Unit,
     position: RowPosition,
     modifier: Modifier = Modifier,
 ) {
@@ -106,12 +107,24 @@ private fun HomeLine(
         )
         HomeRow.TileOffer -> OfferRow(
             stringResource(R.string.settings_tile), stringResource(R.string.settings_tile_hint), onClick,
-            dismissLabel = stringResource(R.string.home_tile_dismiss), onDismissTile, position, modifier,
+            dismissLabel = stringResource(R.string.home_tile_dismiss), { onDismiss(row) }, position, modifier,
+        )
+        HomeRow.PrivateDns -> LinkRow(
+            stringResource(R.string.home_private_dns), onClick, position, modifier,
+            hint = stringResource(R.string.home_private_dns_hint),
+        )
+        is HomeRow.NewVersion -> OfferRow(
+            newVersionText(row.version), stringResource(R.string.home_new_version_hint), onClick,
+            dismissLabel = stringResource(R.string.home_new_version_dismiss), { onDismiss(row) }, position, modifier,
         )
         is HomeRow.Step ->
             LinkRow(stringResource(row.step.title), onClick, position, modifier, hint = stringResource(row.step.hint))
     }
 }
+
+@Composable
+internal fun newVersionText(version: LatestVersion): String =
+    stringResource(R.string.home_new_version, leftToRight(version.versionName))
 
 /** The countries of the relays, such as "Germany, France, Sweden". */
 @Composable

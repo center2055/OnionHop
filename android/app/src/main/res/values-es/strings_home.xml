@@ -131,6 +131,11 @@
     <string name="home_new_identity_hint">Las conexiones nuevas usan una ruta nueva. Las conexiones abiertas siguen como están.</string>
 
     <string name="home_tile_dismiss">No, gracias</string>
+    <string name="home_private_dns">Algunas apps podrían no cargar</string>
+    <string name="home_private_dns_hint">Pon el DNS privado en Automático</string>
+    <string name="home_new_version">Versión %1$s disponible</string>
+    <string name="home_new_version_hint">Abre la página de descargas</string>
+    <string name="home_new_version_dismiss">Ocultar esta versión</string>
 
     <string name="home_first_title">Antes de conectarte</string>
     <string name="home_first_does">OnionHop hace que tus apps pasen por Tor. Así, los sitios web ven la dirección de un repetidor de Tor, no la tuya.</string>

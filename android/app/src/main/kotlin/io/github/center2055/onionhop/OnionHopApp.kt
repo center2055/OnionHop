@@ -12,8 +12,11 @@ import io.github.center2055.onionhop.connect.CountryFinder
 import io.github.center2055.onionhop.connect.FileNetworkMemory
 import io.github.center2055.onionhop.connect.MoatClient
 import io.github.center2055.onionhop.connect.SmartConnector
+import io.github.center2055.onionhop.connect.TextFile
+import io.github.center2055.onionhop.connect.UpdateCheck
 import io.github.center2055.onionhop.core.map.Moat
 import io.github.center2055.onionhop.core.smart.NetworkMemory
+import io.github.center2055.onionhop.core.update.LatestVersion
 import io.github.center2055.onionhop.engine.ExecTorEngine
 import io.github.center2055.onionhop.engine.LyrebirdTransport
 import io.github.center2055.onionhop.log.LogBook
@@ -84,8 +87,18 @@ class OnionHopApp : Application(), ConnectionOwner {
         MoatClient(bridges, ::log) { request -> lyrebird.withMeek { request(MeekHttp(it, Moat.MEEK_TARGETS)) } }
     }
 
+    private val networks by lazy { AndroidNetworkMonitor(this) }
+    private val updates by lazy {
+        UpdateCheck(TextFile(File(noBackupFilesDir, "latest.json")), BuildConfig.VERSION_CODE, scope)
+    }
+
+    /** See [AndroidNetworkMonitor.hasFixedPrivateDns]. */
+    val hasFixedPrivateDns: StateFlow<Boolean> get() = networks.hasFixedPrivateDns
+
+    /** Null as long as this is the newest version that the app knows of. */
+    val newVersion: StateFlow<LatestVersion?> get() = updates.newer
+
     override val connection: ConnectionController by lazy {
-        val networks = AndroidNetworkMonitor(this)
         val connector = SmartConnector(
             engine = ExecTorEngine(this, onLog = ::log),
             phone = phone,
@@ -97,6 +110,7 @@ class OnionHopApp : Application(), ConnectionOwner {
             refresher = BridgeRefresher(bridges, ::likelyCountry, ::log),
             choices = { settings.loaded.first().connectChoices().also { _choicesInUse.value = it } },
             log = ::log,
+            updates = updates.takeIf { BuildConfig.CHECKS_FOR_UPDATES },
         )
         // Every connection asks anew what is installed, because apps come and go.
         val options = combine(settings.loaded, appInstalls().onStart { emit(Unit) }) { settings, _ ->

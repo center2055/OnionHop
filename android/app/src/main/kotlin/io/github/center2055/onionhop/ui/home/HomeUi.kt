@@ -7,6 +7,7 @@ import io.github.center2055.onionhop.ExitInfo
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.core.tor.BootstrapStage
+import io.github.center2055.onionhop.core.update.LatestVersion
 import io.github.center2055.onionhop.label
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.ui.bridge.bridgeChoice
@@ -57,12 +58,13 @@ internal sealed interface HomeRow {
 
     /** A button in Android's Quick Settings, offered after the first connection until the user has answered. */
     data object TileOffer : HomeRow
+
+    /** Android asks a server of the user's choice for addresses, and apps may fail because of that. */
+    data object PrivateDns : HomeRow
+
+    data class NewVersion(val version: LatestVersion) : HomeRow
     data class Step(val step: NextStep) : HomeRow
 }
-
-/** Puts the offer in the place of the browser check, so that Home does not grow. */
-internal fun HomeUi.withTileOffer(): HomeUi =
-    copy(rows = rows.map { if (it is HomeRow.BrowserCheck) HomeRow.TileOffer else it })
 
 /** [scope]: the apps that go through Tor. With [lockdown] Android blocks the internet of everything outside the VPN. */
 internal fun homeUi(

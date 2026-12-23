@@ -3,6 +3,7 @@ package io.github.center2055.onionhop.settings
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import io.github.center2055.onionhop.core.Transport
@@ -23,6 +24,7 @@ private val THEME = stringPreferencesKey("theme")
 private val DYNAMIC_COLOUR = booleanPreferencesKey("dynamic_colour")
 private val FIRST_RUN_DONE = booleanPreferencesKey("first_run_done")
 private val TILE_OFFERED = booleanPreferencesKey("tile_offered")
+private val HIDDEN_VERSION = intPreferencesKey("hidden_version")
 
 private const val RULE_ALL = "all"
 private const val RULE_ONLY = "only"
@@ -46,6 +48,7 @@ internal fun Preferences.toSettings(): Settings {
         dynamicColour = value(DYNAMIC_COLOUR) ?: default.dynamicColour,
         firstRunDone = value(FIRST_RUN_DONE) ?: default.firstRunDone,
         tileOffered = value(TILE_OFFERED) ?: default.tileOffered,
+        hiddenVersion = value(HIDDEN_VERSION),
     )
 }
 
@@ -65,6 +68,7 @@ internal fun MutablePreferences.write(settings: Settings) {
     this[DYNAMIC_COLOUR] = settings.dynamicColour
     this[FIRST_RUN_DONE] = settings.firstRunDone
     this[TILE_OFFERED] = settings.tileOffered
+    settings.hiddenVersion?.let { this[HIDDEN_VERSION] = it }
 }
 
 private fun Preferences.appRule(): AppRule = when (value(APP_RULE)) {

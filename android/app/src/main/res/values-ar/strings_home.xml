@@ -140,6 +140,11 @@
     <string name="home_new_identity_hint">تستخدم الاتصالات الجديدة مسارًا جديدًا. تبقى الاتصالات المفتوحة كما هي.</string>
 
     <string name="home_tile_dismiss">لا، شكرًا</string>
+    <string name="home_private_dns">قد لا تعمل بعض التطبيقات</string>
+    <string name="home_private_dns_hint">اضبط DNS الخاص على تلقائي</string>
+    <string name="home_new_version">الإصدار %1$s متاح</string>
+    <string name="home_new_version_hint">يفتح صفحة التنزيل</string>
+    <string name="home_new_version_dismiss">إخفاء هذا الإصدار</string>
 
     <string name="home_first_title">قبل الاتصال</string>
     <string name="home_first_does">يمرّر OnionHop تطبيقاتك عبر Tor. عندها ترى المواقع عنوان مرحّل تابع لشبكة Tor، وليس عنوانك.</string>

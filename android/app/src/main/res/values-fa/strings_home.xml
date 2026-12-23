@@ -128,6 +128,11 @@
     <string name="home_new_identity_hint">اتصال‌های جدید از مسیری جدید می‌روند. اتصال‌های باز تغییری نمی‌کنند.</string>
 
     <string name="home_tile_dismiss">نه، ممنون</string>
+    <string name="home_private_dns">شاید بعضی برنامه‌ها باز نشوند</string>
+    <string name="home_private_dns_hint">&#x200F;DNS خصوصی را روی خودکار بگذارید</string>
+    <string name="home_new_version">نسخه %1$s منتشر شد</string>
+    <string name="home_new_version_hint">صفحه دانلود را باز می‌کند</string>
+    <string name="home_new_version_dismiss">پنهان کردن این نسخه</string>
 
     <string name="home_first_title">پیش از اتصال</string>
     <string name="home_first_does">&#x200F;OnionHop برنامه‌های شما را از Tor عبور می‌دهد. در این حالت، وب‌سایت‌ها آدرس یک رله Tor را می‌بینند، نه آدرس شما را.</string>

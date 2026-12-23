@@ -125,6 +125,11 @@
     <string name="home_new_identity_hint">新的连接会使用新线路。已打开的连接保持不变。</string>
 
     <string name="home_tile_dismiss">不用了</string>
+    <string name="home_private_dns">部分应用可能无法加载</string>
+    <string name="home_private_dns_hint">请将私人 DNS 设为自动</string>
+    <string name="home_new_version">新版本 %1$s 已发布</string>
+    <string name="home_new_version_hint">打开下载页面</string>
+    <string name="home_new_version_dismiss">隐藏此版本</string>
 
     <string name="home_first_title">连接之前</string>
     <string name="home_first_does">OnionHop 让你的应用通过 Tor 联网。这样，网站看到的是 Tor 中继的地址，而不是你的地址。</string>

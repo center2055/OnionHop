@@ -23,8 +23,12 @@ class HomeFitsTest {
 
     @Test
     fun homeFitsOnAShortPhone() {
-        val usual = shots.filter { it.name in setOf("home-off", "home-connecting", "home-checking", "home-connected") }
-        assertEquals(4, usual.size)
+        val names = setOf(
+            "home-off", "home-connecting", "home-checking", "home-connected",
+            "home-connected-private-dns", "home-connected-new-version",
+        )
+        val usual = shots.filter { it.name in names }
+        assertEquals(names.size, usual.size)
         var current by mutableStateOf(usual.first())
         rule.mainClock.autoAdvance = false
         rule.setContent {

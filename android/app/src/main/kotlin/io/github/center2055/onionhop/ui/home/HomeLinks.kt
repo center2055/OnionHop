@@ -9,7 +9,7 @@ import io.github.center2055.onionhop.ui.tryToOpen
 
 // The browser of the user is an app like any other: while connected it goes through Tor if its owner wants that.
 private const val TOR_CHECK = "https://check.torproject.org"
-private const val DOWNLOADS = "https://github.com/center2055/OnionHop/releases"
+internal const val DOWNLOADS = "https://github.com/center2055/OnionHop/releases"
 
 internal fun Context.openTorCheck() = tryToBrowse(TOR_CHECK)
 internal fun Context.openDownloads() = tryToBrowse(DOWNLOADS)
@@ -22,6 +22,9 @@ internal fun Context.openInternetSettings() = openSettings(
         else Settings.ACTION_WIRELESS_SETTINGS,
     ),
 )
+
+/** Unlike [openInternetSettings] this is a whole page, because the way to Private DNS starts there. */
+internal fun Context.openNetworkSettings() = openSettings(Intent(Settings.ACTION_WIRELESS_SETTINGS))
 
 /** Some phones lack a page of the settings. Their first page is better than nothing. */
 private fun Context.openSettings(intent: Intent) {

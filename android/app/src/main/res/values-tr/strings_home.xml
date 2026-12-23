@@ -128,6 +128,11 @@
     <string name="home_new_identity_hint">Yeni bağlantılar yeni bir rota kullanır. Açık bağlantılar olduğu gibi kalır.</string>
 
     <string name="home_tile_dismiss">Hayır, teşekkürler</string>
+    <string name="home_private_dns">Bazı uygulamalar açılmayabilir</string>
+    <string name="home_private_dns_hint">Gizli DNS\'i Otomatik yapın</string>
+    <string name="home_new_version">Yeni sürüm: %1$s</string>
+    <string name="home_new_version_hint">İndirme sayfasını açar</string>
+    <string name="home_new_version_dismiss">Bu sürümü gizle</string>
 
     <string name="home_first_title">Bağlanmadan önce</string>
     <string name="home_first_does">OnionHop, uygulamalarınızı internete Tor üzerinden bağlar. Böylece siteler sizin adresinizi değil, bir Tor aktarıcısının adresini görür.</string>
