@@ -74,10 +74,14 @@ Only the owner of OnionHop has the release key. It never belongs in this reposit
 lost, nobody who has the app can update it, so it needs a backup.
 
 1. Raise `appVersionName` and `appVersionCode` in `app/build.gradle.kts`, or phones refuse the update.
-2. GitHub Actions builds the release and tests the same code. Download `onionhop-android-release-unsigned` from a green run.
-3. The owner signs it on their own PC with [scripts/sign-release.ps1](scripts/sign-release.ps1). It asks for the
-   password, checks every signature and writes `SHA256SUMS.txt`.
-4. Publish the APKs and `SHA256SUMS.txt` as a release of their own, with "Android" in its title.
+2. Write [release-notes.md](release-notes.md). Its first line names the version and becomes the title.
+3. Renew the bridges with `python -I scripts/snapshot-bridges.py`, and get all of it to `master`.
+4. Start **Release Android** under Actions on `master` with a new tag. It builds and tests the app, then waits.
+5. The owner approves. GitHub signs the APKs, publishes them and changes `latest.json`.
+
+Without a tag, the same workflow only signs. The key and its password are secrets of the environment `android-release`
+(Settings > Environments), which works only on `master` and only with the owner's approval. If GitHub is not available,
+the owner can sign on their own PC with [scripts/sign-release.ps1](scripts/sign-release.ps1).
 
 **The tag must be `android-` and a running number**, such as `android-beta-1`, and the release must never become the
 "latest" one. The desktop app reads the releases of the same repository: a tag with a dot in its number, such as
@@ -94,8 +98,8 @@ Most people install the APK by hand, so the app itself has to tell them about an
 reads [latest.json](latest.json) from the branch `master` through Tor. If the `versionCode` there is higher than its own,
 Home shows the `versionName` and opens the download page on a tap. It never downloads or installs anything.
 
-**Change `latest.json` on `master` with every release**, but only after the APKs are on the download page. Take both
-values from `app/build.gradle.kts`. The name may have at most 20 characters: digits, dots, letters from A to Z and minus.
+**`latest.json` on `master` has to change with every release**, but only after the APKs are on the download page. The
+release workflow does both. By hand, take the values from `app/build.gradle.kts`. The name may have at most 20 characters: digits, dots, letters from A to Z and minus.
 Up to 14 characters, such as `3.13.0-beta.12`, fit on one line of a small phone.
 While the file is missing or damaged, nobody hears of the update. A unit test checks that the app can read it.
 
