@@ -21,6 +21,9 @@ class ContrastTest {
             val shapes = listOf(colors.brand, colors.bulbActive, scheme.outline)
             shapes.forEachIndexed { index, shape -> assertContrast("shape $index on $name", SHAPE, shape, background) }
         }
+        // What the onion can show on a strong button.
+        assertContrast("failed on strong", SHAPE, scheme.error, scheme.primaryContainer)
+        assertContrast("line on strong", SHAPE, scheme.primary, scheme.primaryContainer)
         val pairs = with(scheme) {
             listOf(
                 onPrimary to primary,

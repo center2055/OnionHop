@@ -5,6 +5,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 
 /**
  * The colours that Material has no place for. Indigo means "act here" and is the onion itself. Green, amber and red
@@ -17,6 +18,8 @@ data class OnionHopColors(
     val onBrand: Color,
     val bulbActive: Color,
     val bulbRest: Color,
+    /** The same on Material's `primaryContainer`, the colour of a strong onion button. */
+    val bulbRestOnStrong: Color,
     /** Rows and boxes that lie on the background. */
     val card: Color,
     val sprout: Color,
@@ -34,6 +37,7 @@ internal val LightColors = OnionHopColors(
     onBrand = Color(0xFFFFFFFF),
     bulbActive = Color(0xFF5031A8),
     bulbRest = Color(0xFFCFD1DB),
+    bulbRestOnStrong = Color(0xFFAEA3D1),
     card = Color(0xFFFFFFFF),
     sprout = Color(0xFF1A7547),
     onSprout = Color(0xFFFFFFFF),
@@ -50,6 +54,7 @@ internal val DarkColors = OnionHopColors(
     onBrand = Color(0xFFFFFFFF),
     bulbActive = Color(0xFF9179EA),
     bulbRest = Color(0xFF3A3C45),
+    bulbRestOnStrong = Color(0xFF705EAA),
     card = Color(0xFF1C1D21),
     sprout = Color(0xFF6FD59B),
     onSprout = Color(0xFF00391F),
@@ -138,11 +143,14 @@ internal val DarkScheme = darkColorScheme(
     surfaceContainerHighest = Color(0xFF313339),
 )
 
+private const val REST_STRENGTH = 0.3f
+
 /** Takes the colours of the phone's wallpaper from [scheme]. What tells the state of the connection stays the same. */
 internal fun OnionHopColors.withSystemColours(scheme: ColorScheme, dark: Boolean) = copy(
     brand = scheme.primary,
     onBrand = scheme.onPrimary,
     bulbActive = scheme.primary,
+    bulbRestOnStrong = lerp(scheme.primaryContainer, scheme.onPrimaryContainer, REST_STRENGTH),
     card = if (dark) scheme.surfaceContainer else scheme.surfaceBright,
 )
 

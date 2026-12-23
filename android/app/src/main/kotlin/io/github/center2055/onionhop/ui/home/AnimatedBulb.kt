@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import io.github.center2055.onionhop.ui.theme.LocalReducedMotion
 
@@ -30,9 +31,12 @@ private const val VERIFYING_REACH = 0.05f
 private const val HOLDING_MILLIS = 1_200
 private const val HOLDING_FADE = 0.4f
 
-/** Moves the bulb from one [look] to the next. A bulb that comes on the screen starts with its look of the moment. */
+/**
+ * Moves the bulb from one [look] to the next. A bulb that comes on the screen starts with its look of the moment.
+ * [surface] and [rest] are the colours of [HopBulb].
+ */
 @Composable
-internal fun AnimatedBulb(look: BulbLook, modifier: Modifier = Modifier) {
+internal fun AnimatedBulb(look: BulbLook, surface: () -> Color, rest: () -> Color, modifier: Modifier = Modifier) {
     val percent = remember { Animatable(look.percent) }
     val route = remember { Animatable(look.route) }
     LaunchedEffect(look.percent) { percent.moveTo(look.percent, Fill) }
@@ -47,6 +51,8 @@ internal fun AnimatedBulb(look: BulbLook, modifier: Modifier = Modifier) {
         route = { (route.value + reach * (2 * wave() - 1)).coerceIn(0f, 1f) },
         strength = { 1f - fade * wave() },
         tone = look.tone,
+        surface = surface,
+        rest = rest,
         modifier = modifier.graphicsLayer {
             scaleX = scale()
             scaleY = scale()

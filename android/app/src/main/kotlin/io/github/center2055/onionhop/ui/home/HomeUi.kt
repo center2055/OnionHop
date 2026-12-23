@@ -23,7 +23,7 @@ internal data class HomeUi(
     val sentence: HomeText? = null,
     /** Shown after [sentence], but not read aloud with it, because it changes all the time. */
     val percent: Int? = null,
-    /** Below the button. The last one says what happens to the traffic of the apps. */
+    /** Below the [sentence]. The last one says what happens to the traffic of the apps. */
     val notes: List<HomeText> = emptyList(),
     /** Beside a [button] that does something else: the only way out while the internet is blocked. */
     val offersDisconnect: Boolean = false,
@@ -32,6 +32,7 @@ internal data class HomeUi(
     val connectedSince: Long? = null,
 )
 
+/** [strong]: pressing it is what most people want now. [clickLabel] is for TalkBack: "Double tap to connect to Tor". */
 internal enum class HomeButton(@StringRes val label: Int, @StringRes val clickLabel: Int, val strong: Boolean) {
     CONNECT(R.string.home_connect, R.string.home_connect_action, true),
     CONTINUE(R.string.home_continue, R.string.home_continue_action, true),

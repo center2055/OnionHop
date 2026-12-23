@@ -43,7 +43,8 @@ private val ArrowStroke = Stroke(6f, join = StrokeJoin.Round)
  * Screen readers skip it, because the words below say the same.
  *
  * [percent] (0..100), [route] (0..1) and [strength] (the opacity of the layers) are read only while drawing, so an
- * animation repeats nothing but that. The line cuts the layers with a gap in the colour of the screen.
+ * animation repeats nothing but that. The line cuts the layers with a gap in the colour of the [surface] below the
+ * onion. Whatever is not filled yet has the colour [rest].
  */
 @Composable
 internal fun HopBulb(
@@ -51,6 +52,8 @@ internal fun HopBulb(
     route: () -> Float,
     strength: () -> Float,
     tone: BulbTone,
+    surface: () -> Color,
+    rest: () -> Color,
     modifier: Modifier = Modifier,
 ) {
     val colors = OnionHopTheme.colors
@@ -89,8 +92,8 @@ internal fun HopBulb(
                         if (isMirrored) scale(-1f, 1f, center)
                         scale(scale, scale, Offset.Zero)
                     }) {
-                        drawLayers(layers, percent(), colors.bulbRest, layerColor.copy(alpha = strength()))
-                        drawLine(line, hops, route(), colors.bulbRest, lineColor, scheme.background)
+                        drawLayers(layers, percent(), rest(), layerColor.copy(alpha = strength()))
+                        drawLine(line, hops, route(), rest(), lineColor, surface())
                     }
                 }
             },

@@ -32,7 +32,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import io.github.center2055.onionhop.R
-import io.github.center2055.onionhop.ui.components.MainButton
 import io.github.center2055.onionhop.ui.components.QuietButton
 import io.github.center2055.onionhop.ui.theme.Spacing
 import io.github.center2055.onionhop.ui.theme.withEvenDigits
@@ -41,9 +40,9 @@ import kotlinx.coroutines.delay
 /** An attempt that takes longer than this is explained. */
 private const val SLOW_AFTER_MILLIS = 20_000L
 
-/** The state in words, the button, and what else there is to know. */
+/** The state in words, and what else there is to know. */
 @Composable
-internal fun HomeStatus(ui: HomeUi, onButton: (HomeButton) -> Unit, onDisconnect: () -> Unit) = Column(
+internal fun HomeStatus(ui: HomeUi, onDisconnect: () -> Unit) = Column(
     Modifier
         .widthIn(max = ColumnWidth)
         .fillMaxWidth()
@@ -59,13 +58,6 @@ internal fun HomeStatus(ui: HomeUi, onButton: (HomeButton) -> Unit, onDisconnect
         )
         ui.connectedSince?.let { QuietText(connectedFor(it)) }
     }
-    MainButton(
-        text = stringResource(ui.button.label),
-        onClick = { onButton(ui.button) },
-        strong = ui.button.strong,
-        enabled = ui.button != HomeButton.DISCONNECTING,
-        clickLabel = stringResource(ui.button.clickLabel),
-    )
     if (ui.offersDisconnect) {
         QuietButton(stringResource(R.string.home_disconnect), onDisconnect, Modifier.fillMaxWidth())
     }
@@ -74,7 +66,7 @@ internal fun HomeStatus(ui: HomeUi, onButton: (HomeButton) -> Unit, onDisconnect
 
 /**
  * Screen readers announce every change of [title] and [sentence], but not of [percent]. The sentence takes
- * [minLines], so that the button stays where it is.
+ * [minLines], so that the button keeps its size.
  */
 @Composable
 private fun StateInWords(title: String, sentence: String, percent: String?, minLines: Int) {
