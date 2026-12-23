@@ -3,7 +3,8 @@ name: Release Android
 # Builds, tests, signs and publishes the Android app. The owner starts it on master and approves the signing.
 #
 # The release key and its password are secrets of the environment "android-release". GitHub hands them only to the job
-# "sign", only on master and only after the owner's approval. That job runs nothing but our own script and Android's
+# "sign", only on master and only after the owner's approval. The page of the run lists every change since the last release: look
+# at it before you approve. That job runs nothing but our own script and Android's
 # signing tool. The job that may write to the repository never sees the key.
 #
 # Before a release: raise the version in android/app/build.gradle.kts and write android/release-notes.md.
@@ -30,6 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Is everything ready for this release?
         env:
           GH_TOKEN: ${{ github.token }}

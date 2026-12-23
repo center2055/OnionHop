@@ -17,16 +17,22 @@ echo '{"versionCode": 1, "versionName": "0.0.1"}' >android/latest.json
 sed -i "1s/.*/# OnionHop for Android $version_name/" android/release-notes.md
 git add -A; git commit -q -m start; git remote add origin "$work/origin"; git push -q origin master
 
+# Remembers one release: its state is "draft" or "public".
 mkdir "$work/bin"; cat >"$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
 echo "$*" >>"$CALLS"
-case "$1 $2" in
+case "$*" in
+  "api --paginate "*) if [ -e "$STATE" ]; then draft=false; [ "$(cat "$STATE")" = public ] || draft=true
+      echo "[{\"id\": 7, \"tag_name\": \"$TAG\", \"draft\": $draft}]"; else echo '[]'; fi ;;
+  "api -X DELETE "*) rm "$STATE" ;;
   api*) exit 1 ;;
-  "release view") sort "$SUMS" ;;
+  "release create "*) [ ! -e "$STATE" ] || exit 1; echo draft >"$STATE"; [ -z "${UPLOAD_FAILS:-}" ] || exit 1 ;;
+  "release edit "*) echo public >"$STATE" ;;
+  "release view "*) sort "$SUMS" ;;
 esac
 GH
 chmod +x "$work/bin/gh"
-export PATH="$work/bin:$PATH" CALLS="$work/calls" SUMS="$work/signed/SHA256SUMS.txt"
+export PATH="$work/bin:$PATH" CALLS="$work/calls" STATE="$work/state" SUMS="$work/signed/SHA256SUMS.txt"
 export GITHUB_REPOSITORY=center2055/OnionHop GITHUB_SHA="$(git rev-parse HEAD)" GITHUB_REF=refs/heads/master
 
 TAG=android-beta-99 bash android/ci/check-release.sh
@@ -47,10 +53,18 @@ bash android/ci/sign-release.sh "$apks" "$work/signed" 2>&1 | tee "$work/sign.lo
 if grep -q "$password" "$work/sign.log"; then fail "the password is in the log"; fi
 
 git push -q origin master; : >"$CALLS"
-TAG=android-beta-99 bash android/ci/publish-release.sh "$work/signed"
+export TAG=android-beta-99
+if UPLOAD_FAILS=1 bash android/ci/publish-release.sh "$work/signed" >/dev/null 2>&1; then fail "a failed upload went unnoticed"; fi
+[ "$(cat "$STATE")" = draft ] || fail "public although the upload failed"
+: >"$CALLS"; bash android/ci/publish-release.sh "$work/signed"
+[ "$(cat "$STATE")" = public ] || fail "not public"
 grep -E '^release (create|edit)' "$CALLS" | cut -c 1-60
 [ "$(grep -n -- '--draft ' "$CALLS" | cut -d : -f 1)" -lt "$(grep -n -- '--draft=false' "$CALLS" | cut -d : -f 1)" ] || fail "public before the files were there"
 [ "$(grep -c -- '--latest=false' "$CALLS")" = 2 ] || fail "it could become the latest release"
 [ "$(git -C "$work/origin" show master:android/latest.json | jq -r .versionCode)" = "$version_code" ] || fail "latest.json did not change"
 [ "$(git -C "$work/origin" log -1 --format='%an' master)" = center2055 ] || fail "somebody else changed latest.json"
+commits="$(git -C "$work/origin" rev-list --count master)"; : >"$CALLS"
+bash android/ci/publish-release.sh "$work/signed" >/dev/null
+if grep -q 'release create\|DELETE' "$CALLS"; then fail "a second try touched the public release"; fi
+[ "$(git -C "$work/origin" rev-list --count master)" = "$commits" ] || fail "a second try changed latest.json again"
 echo "OK: a release works from the check to latest.json"

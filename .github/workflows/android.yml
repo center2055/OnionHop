@@ -32,6 +32,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
         with:
           cache-read-only: false
+          # A release starts from nothing: other jobs on master could have put something into this cache.
+          cache-disabled: ${{ github.ref == 'refs/heads/master' }}
       - name: Fetch Tor and check hashes and signatures
         run: ./scripts/fetch-tor.sh
       - name: SDK packages
