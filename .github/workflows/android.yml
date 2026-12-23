@@ -38,13 +38,18 @@ jobs:
             "platforms;android-37.1" "build-tools;37.0.0" "ndk;30.0.16248370" >/dev/null || true
           ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/ndk"
       - name: Build and unit tests
-        run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :probe:assembleDebug :app:assemblePreview --console=plain
+        run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :probe:assembleDebug :app:assemblePreview :app:assembleRelease --console=plain
       - name: Native libraries inside the APKs
         run: ./ci/check-native.sh app/build/outputs/apk/preview
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: onionhop-android-preview
           path: android/app/build/outputs/apk/preview/*.apk
+      # The owner signs these on their own PC, see scripts/sign-release.ps1.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: onionhop-android-release-unsigned
+          path: android/app/build/outputs/apk/release/*-unsigned.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: test-apks

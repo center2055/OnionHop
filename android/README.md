@@ -71,10 +71,18 @@ People can give the app another icon and name. Every look is an `activity-alias`
 ## Signing a release
 
 Only the owner of OnionHop has the release key. It never belongs in this repository, in an issue or in a log. If it is
-lost, nobody who has the app can update it, so it needs a backup. With `ONIONHOP_KEYSTORE` (the path),
-`ONIONHOP_KEYSTORE_PASSWORD`, `ONIONHOP_KEY_ALIAS` and `ONIONHOP_KEY_PASSWORD` in the environment,
-`./gradlew :app:assembleRelease` signs the APKs. Without them they stay unsigned. Raise `appVersionCode` in
-`app/build.gradle.kts` first, or phones refuse the update.
+lost, nobody who has the app can update it, so it needs a backup.
+
+1. Raise `appVersionName` and `appVersionCode` in `app/build.gradle.kts`, or phones refuse the update.
+2. GitHub Actions builds the release and tests the same code. Download `onionhop-android-release-unsigned` from a green run.
+3. The owner signs it on their own PC with [scripts/sign-release.ps1](scripts/sign-release.ps1). It asks for the
+   password, checks every signature and writes `SHA256SUMS.txt`.
+4. Publish the APKs and `SHA256SUMS.txt` as a release of their own, with "Android" in its title.
+
+**The tag must be `android-` and a running number**, such as `android-beta-1`, and the release must never become the
+"latest" one. The desktop app reads the releases of the same repository: a tag with a dot in its number, such as
+`android-3.13.0`, looks like an update of the desktop app to people who chose its preview channel. The number of the
+version belongs in the title.
 
 A store that updates its apps itself needs `-PforStore`. That build never asks for new versions.
 

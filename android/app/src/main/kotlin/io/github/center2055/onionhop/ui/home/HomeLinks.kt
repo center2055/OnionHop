@@ -9,7 +9,7 @@ import io.github.center2055.onionhop.ui.tryToOpen
 
 // The browser of the user is an app like any other: while connected it goes through Tor if its owner wants that.
 private const val TOR_CHECK = "https://check.torproject.org"
-internal const val DOWNLOADS = "https://github.com/center2055/OnionHop/releases"
+internal const val DOWNLOADS = "https://github.com/center2055/OnionHop/releases?q=android"
 
 internal fun Context.openTorCheck() = tryToBrowse(TOR_CHECK)
 internal fun Context.openDownloads() = tryToBrowse(DOWNLOADS)

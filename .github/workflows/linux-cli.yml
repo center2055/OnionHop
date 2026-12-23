@@ -22,6 +22,8 @@ permissions:
 jobs:
   cli:
     name: CLI ${{ matrix.rid }}
+    # An Android release (tag android-...) has nothing to do with the desktop files.
+    if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'android')
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
