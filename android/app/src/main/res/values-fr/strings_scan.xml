@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_title">Trouver des ponts actifs</string>
+    <string name="scan_hint">Voir quels ponts répondent sur ce réseau</string>
+    <string name="scan_intro">OnionHop contacte les ponts directement, sans Tor, et votre fournisseur d\'accès peut le voir. Une réponse est bon signe, mais seule la connexion montre si un pont fonctionne.</string>
+    <string name="scan_all">Tous</string>
+    <string name="scan_start">Démarrer</string>
+    <string name="scan_stop">Arrêter</string>
+    <string name="scan_again">Chercher à nouveau</string>
+    <string name="scan_anyway">Essayer quand même</string>
+    <string name="scan_progress">%1$d sur %2$d vérifiés</string>
+    <plurals name="scan_done">
+        <item quantity="one">%1$d sur %2$d vérifiés, %3$d a répondu</item>
+        <item quantity="many">%1$d sur %2$d vérifiés, %3$d ont répondu</item>
+        <item quantity="other">%1$d sur %2$d vérifiés, %3$d ont répondu</item>
+    </plurals>
+    <string name="scan_offline">Il n\'y a pas de connexion Internet.</string>
+    <string name="scan_sign_in">Ce réseau semble vous demander de vous identifier d\'abord. Faites-le dans votre navigateur, puis revenez ici.</string>
+    <string name="scan_network_changed">OnionHop a arrêté la vérification, car le réseau a changé.</string>
+    <string name="scan_nothing">Aucun pont n\'a répondu. Ce réseau bloque probablement ces ponts ou la vérification. Snowflake peut encore passer, et le mode Automatique l\'essaie.</string>
+    <string name="scan_automatic">Utiliser le mode Automatique</string>
+    <string name="scan_automatic_done">OnionHop utilise maintenant le mode Automatique.</string>
+    <plurals name="scan_answers">
+        <item quantity="one">%d pont répond</item>
+        <item quantity="many">%d de ponts répondent</item>
+        <item quantity="other">%d ponts répondent</item>
+    </plurals>
+    <string name="scan_answer">Répond en %d ms</string>
+    <string name="scan_answer_saved">Répond en %d ms. Fait déjà partie de vos ponts.</string>
+    <plurals name="scan_save">
+        <item quantity="one">Enregistrer %d pont</item>
+        <item quantity="many">Enregistrer %d de ponts</item>
+        <item quantity="other">Enregistrer %d ponts</item>
+    </plurals>
+    <plurals name="scan_saved">
+        <item quantity="one">%d pont enregistré. OnionHop se connecte maintenant uniquement par vos ponts.</item>
+        <item quantity="many">%d de ponts enregistrés. OnionHop se connecte maintenant uniquement par vos ponts.</item>
+        <item quantity="other">%d ponts enregistrés. OnionHop se connecte maintenant uniquement par vos ponts.</item>
+    </plurals>
+
+    <string name="scan_lists">Ponts plus récents</string>
+    <string name="scan_lists_intro">OnionHop met à jour ses listes de ponts tout seul, une fois par jour quand il est connecté.</string>
+    <string name="scan_lists_renew">Mettre à jour les listes</string>
+    <string name="scan_lists_bundled">Fournies avec l\'appli</string>
+    <string name="scan_lists_today">Mises à jour aujourd\'hui à %1$s</string>
+    <string name="scan_lists_date">Mises à jour le %1$s</string>
+    <string name="scan_lists_connect">Connectez-vous d\'abord.</string>
+    <string name="scan_lists_running">Récupération de nouvelles listes via Tor. Cela peut prendre deux minutes.</string>
+    <string name="scan_lists_done">Terminé. La recherche essaie maintenant les nouveaux ponts.</string>
+    <string name="scan_lists_fresh">Les listes sont à jour.</string>
+    <string name="scan_lists_failed">Cela n\'a pas fonctionné. Réessayez plus tard.</string>
+</resources>

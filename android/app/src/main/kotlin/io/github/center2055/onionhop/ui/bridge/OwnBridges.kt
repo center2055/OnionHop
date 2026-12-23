@@ -25,7 +25,8 @@ internal fun Settings.withAddedBridges(text: String): Settings {
 internal fun Settings.withReplacedBridge(bridge: BridgeLine, text: String): Settings =
     withOwnBridges(ownBridgeLines().flatMap { if (it == bridge) readBridgeList(text) else listOf(it) })
 
-internal fun Settings.withoutBridge(bridge: BridgeLine): Settings = withOwnBridges(ownBridgeLines() - bridge)
+internal fun Settings.withoutBridges(bridges: Collection<BridgeLine>): Settings =
+    withOwnBridges(ownBridgeLines() - bridges.toSet())
 
 private fun Settings.withOwnBridges(bridges: List<BridgeLine>): Settings = copy(
     ownBridges = bridges.joinToString("\n") { it.raw },

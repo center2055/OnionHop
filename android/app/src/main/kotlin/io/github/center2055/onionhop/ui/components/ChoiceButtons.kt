@@ -1,4 +1,4 @@
-package io.github.center2055.onionhop.ui.apps
+package io.github.center2055.onionhop.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,74 +17,82 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.center2055.onionhop.ui.components.ChoiceRow
-import io.github.center2055.onionhop.ui.components.RowGap
-import io.github.center2055.onionhop.ui.components.RowPosition
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 
 private val SidePadding = 12.dp
 
-/** Three buttons side by side, or below each other if the words of a language or a large font need the space. */
+/**
+ * A few choices, of which exactly one is [selected]: buttons side by side, or below each other if the words of a
+ * language or a large font need the space.
+ */
 @Composable
-internal fun ModePicker(selected: AppMode, onSelect: (AppMode) -> Unit) = BoxWithConstraints {
-    val count = AppMode.entries.size
-    val buttonWidth = (maxWidth - ButtonGroupDefaults.ConnectedSpaceBetween * (count - 1)) / count
-    if (widestLabel() + SidePadding * 2 <= buttonWidth) {
-        ModeButtons(selected, onSelect)
+fun <T> ChoiceButtons(
+    choices: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    enabled: Boolean = true,
+    label: @Composable (T) -> String,
+) = BoxWithConstraints {
+    val labels = choices.map { label(it) }
+    val buttonWidth = (maxWidth - ButtonGroupDefaults.ConnectedSpaceBetween * (choices.size - 1)) / choices.size
+    val onSelectIndex = { index: Int -> onSelect(choices[index]) }
+    if (widest(labels) + SidePadding * 2 <= buttonWidth) {
+        Buttons(labels, choices.indexOf(selected), onSelectIndex, enabled)
     } else {
-        ModeRows(selected, onSelect)
+        ChoiceRows(labels, choices.indexOf(selected), onSelectIndex, enabled)
     }
 }
 
 @Composable
-private fun widestLabel(): Dp {
+private fun widest(labels: List<String>): Dp {
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelLarge
-    val widest = AppMode.entries.maxOf { measurer.measure(stringResource(it.label), style, maxLines = 1).size.width }
+    val widest = labels.maxOf { measurer.measure(it, style, maxLines = 1).size.width }
     return with(LocalDensity.current) { widest.toDp() }
 }
 
 @Composable
-private fun ModeButtons(selected: AppMode, onSelect: (AppMode) -> Unit) = Row(
+private fun Buttons(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, enabled: Boolean) = Row(
     Modifier.selectableGroup(),
     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
 ) {
     val haptics = LocalHapticFeedback.current
-    for (mode in AppMode.entries) {
+    labels.forEachIndexed { index, label ->
         ToggleButton(
-            checked = mode == selected,
+            checked = index == selected,
             onCheckedChange = {
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                onSelect(mode)
+                onSelect(index)
             },
             modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { role = Role.RadioButton },
-            shapes = when (mode) {
-                AppMode.entries.first() -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                AppMode.entries.last() -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+            enabled = enabled,
+            shapes = when (index) {
+                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                labels.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                 else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
             },
             colors = ToggleButtonDefaults.colors(containerColor = OnionHopTheme.colors.card),
             contentPadding = PaddingValues(horizontal = SidePadding),
-        ) { Text(stringResource(mode.label), style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+        ) { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
     }
 }
 
 @Composable
-private fun ModeRows(selected: AppMode, onSelect: (AppMode) -> Unit) =
+private fun ChoiceRows(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, enabled: Boolean) =
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(RowGap)) {
-        for (mode in AppMode.entries) {
+        labels.forEachIndexed { index, label ->
             ChoiceRow(
-                title = stringResource(mode.label),
-                selected = mode == selected,
-                onSelect = { onSelect(mode) },
-                position = RowPosition(mode.ordinal, AppMode.entries.size),
+                title = label,
+                selected = index == selected,
+                onSelect = { onSelect(index) },
+                position = RowPosition(index, labels.size),
+                enabled = enabled,
             )
         }
     }

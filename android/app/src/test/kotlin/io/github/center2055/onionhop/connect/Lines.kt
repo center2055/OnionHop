@@ -15,6 +15,10 @@ fun webtunnel(number: Int): BridgeLine =
 fun snowflake(vararg fronts: String): BridgeLine =
     bridge("snowflake 192.0.2.3:80 $FINGERPRINT url=https://broker.example/ fronts=${fronts.joinToString(",")}")
 
+fun overAmpCache(): BridgeLine = bridge(
+    "snowflake 192.0.2.3:80 $FINGERPRINT url=https://broker.example/ ampcache=https://cache.example/ front=front.example",
+)
+
 private fun bridge(line: String): BridgeLine = readBridgeList(line).single()
 
 /** An answer of Tor's bridge service, or one country of its map. */

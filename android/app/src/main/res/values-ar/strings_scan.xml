@@ -1,0 +1,63 @@
+<resources>
+    <string name="scan_title">البحث عن جسور تعمل</string>
+    <string name="scan_hint">اعرف الجسور التي تستجيب على هذه الشبكة</string>
+    <string name="scan_intro">يتواصل OnionHop مع الجسور مباشرة، دون Tor، ويمكن لمزوّد الإنترنت لديك أن يرى ذلك. الاستجابة علامة جيدة، لكن الاتصال وحده يبيّن هل يعمل الجسر.</string>
+    <string name="scan_all">الكل</string>
+    <string name="scan_start">بدء</string>
+    <string name="scan_stop">إيقاف</string>
+    <string name="scan_again">البحث من جديد</string>
+    <string name="scan_anyway">المحاولة على أي حال</string>
+    <string name="scan_progress">تم فحص %1$d من %2$d</string>
+    <plurals name="scan_done">
+        <item quantity="zero">تم فحص %1$d من %2$d، ولم يستجب أي جسر</item>
+        <item quantity="one">تم فحص %1$d من %2$d، واستجاب جسر واحد</item>
+        <item quantity="two">تم فحص %1$d من %2$d، واستجاب جسران</item>
+        <item quantity="few">تم فحص %1$d من %2$d، واستجابت %3$d جسور</item>
+        <item quantity="many">تم فحص %1$d من %2$d، واستجاب %3$d جسرًا</item>
+        <item quantity="other">تم فحص %1$d من %2$d، واستجاب %3$d جسر</item>
+    </plurals>
+    <string name="scan_offline">لا يوجد اتصال بالإنترنت.</string>
+    <string name="scan_sign_in">يبدو أن هذه الشبكة تطلب تسجيل الدخول أولاً. افعل ذلك في متصفحك ثم عد إلى هنا.</string>
+    <string name="scan_network_changed">أوقف OnionHop الفحص لأن الشبكة تغيّرت.</string>
+    <string name="scan_nothing">لم يستجب أي جسر. من المرجّح أن هذه الشبكة تحظر هذه الجسور أو الفحص. قد ينجح Snowflake رغم ذلك، والخيار التلقائي يجرّبه.</string>
+    <string name="scan_automatic">استخدام الخيار التلقائي</string>
+    <string name="scan_automatic_done">يستخدم OnionHop الآن الخيار التلقائي.</string>
+    <plurals name="scan_answers">
+        <item quantity="zero">لا يستجيب أي جسر</item>
+        <item quantity="one">يستجيب جسر واحد</item>
+        <item quantity="two">يستجيب جسران</item>
+        <item quantity="few">تستجيب %d جسور</item>
+        <item quantity="many">يستجيب %d جسرًا</item>
+        <item quantity="other">يستجيب %d جسر</item>
+    </plurals>
+    <string name="scan_answer">يستجيب خلال %d مللي ثانية</string>
+    <string name="scan_answer_saved">يستجيب خلال %d مللي ثانية. هذا الجسر من جسورك بالفعل.</string>
+    <plurals name="scan_save">
+        <item quantity="zero">لا يوجد ما يُحفظ</item>
+        <item quantity="one">حفظ جسر واحد</item>
+        <item quantity="two">حفظ جسرين</item>
+        <item quantity="few">حفظ %d جسور</item>
+        <item quantity="many">حفظ %d جسرًا</item>
+        <item quantity="other">حفظ %d جسر</item>
+    </plurals>
+    <plurals name="scan_saved">
+        <item quantity="zero">لم يتم حفظ أي جسر.</item>
+        <item quantity="one">تم حفظ جسر واحد. يتصل OnionHop الآن عبر جسورك فقط.</item>
+        <item quantity="two">تم حفظ جسرين. يتصل OnionHop الآن عبر جسورك فقط.</item>
+        <item quantity="few">تم حفظ %d جسور. يتصل OnionHop الآن عبر جسورك فقط.</item>
+        <item quantity="many">تم حفظ %d جسرًا. يتصل OnionHop الآن عبر جسورك فقط.</item>
+        <item quantity="other">تم حفظ %d جسر. يتصل OnionHop الآن عبر جسورك فقط.</item>
+    </plurals>
+
+    <string name="scan_lists">جسور أحدث</string>
+    <string name="scan_lists_intro">يحدّث OnionHop قوائم الجسور من تلقاء نفسه، مرة في اليوم ما دام متصلاً.</string>
+    <string name="scan_lists_renew">تحديث القوائم الآن</string>
+    <string name="scan_lists_bundled">مرفقة مع التطبيق</string>
+    <string name="scan_lists_today">تم التحديث اليوم الساعة %1$s</string>
+    <string name="scan_lists_date">تم التحديث بتاريخ %1$s</string>
+    <string name="scan_lists_connect">اتصل أولاً.</string>
+    <string name="scan_lists_running">جارٍ جلب قوائم جديدة عبر Tor. قد يستغرق هذا دقيقتين.</string>
+    <string name="scan_lists_done">تم. يجرّب البحث الآن الجسور الجديدة.</string>
+    <string name="scan_lists_fresh">القوائم محدّثة.</string>
+    <string name="scan_lists_failed">لم ينجح ذلك. أعد المحاولة لاحقًا.</string>
+</resources>

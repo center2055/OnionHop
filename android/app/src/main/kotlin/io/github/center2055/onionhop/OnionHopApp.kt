@@ -10,8 +10,11 @@ import io.github.center2055.onionhop.connect.BridgeStore
 import io.github.center2055.onionhop.connect.ConnectChoices
 import io.github.center2055.onionhop.connect.CountryFinder
 import io.github.center2055.onionhop.connect.FileNetworkMemory
+import io.github.center2055.onionhop.connect.LastChecks
 import io.github.center2055.onionhop.connect.MoatClient
+import io.github.center2055.onionhop.connect.ServerCheck
 import io.github.center2055.onionhop.connect.SmartConnector
+import io.github.center2055.onionhop.connect.SocketServerCheck
 import io.github.center2055.onionhop.connect.TextFile
 import io.github.center2055.onionhop.connect.UpdateCheck
 import io.github.center2055.onionhop.core.map.Moat
@@ -94,7 +97,7 @@ class OnionHopApp : Application(), ConnectionOwner {
     private val phone by lazy { AndroidPhone(this) }
     private val networkMemory by lazy { FileNetworkMemory(File(noBackupFilesDir, "smartconnect.json")) }
     private val countries by lazy { CountryFinder(phone, networkMemory) { settings.loaded.first().country } }
-    private val bridges by lazy {
+    internal val bridges by lazy {
         BridgeStore(
             directory = File(noBackupFilesDir, "bridges"),
             installedAtMillis = packageManager.getPackageInfo(packageName, 0).lastUpdateTime,
@@ -106,7 +109,15 @@ class OnionHopApp : Application(), ConnectionOwner {
         MoatClient(bridges, ::log) { request -> lyrebird.withMeek { request(MeekHttp(it, Moat.MEEK_TARGETS)) } }
     }
 
-    private val networks by lazy { AndroidNetworkMonitor(this, TunnelAddresses.INTERFACE) }
+    internal val refresher by lazy { BridgeRefresher(bridges, ::likelyCountry, ::log) }
+
+    /** For scans. Smart Connect has its own, so that a scan never keeps it waiting. */
+    internal val servers: ServerCheck by lazy { SocketServerCheck() }
+
+    /** Of the user's own bridges. */
+    internal val lastChecks by lazy { LastChecks(TextFile(File(noBackupFilesDir, "checks.json")), scope) }
+
+    internal val networks by lazy { AndroidNetworkMonitor(this, TunnelAddresses.INTERFACE) }
     private val updates by lazy {
         UpdateCheck(TextFile(File(noBackupFilesDir, "latest.json")), BuildConfig.VERSION_CODE, scope)
     }
@@ -123,7 +134,7 @@ class OnionHopApp : Application(), ConnectionOwner {
             countries = countries,
             bridges = bridges,
             moat = moat,
-            refresher = BridgeRefresher(bridges, ::likelyCountry, ::log),
+            refresher = refresher,
             choices = { settings.loaded.first().connectChoices().also { _choicesInUse.value = it } },
             log = ::log,
             updates = updates.takeIf { BuildConfig.CHECKS_FOR_UPDATES },
@@ -191,7 +202,7 @@ class OnionHopApp : Application(), ConnectionOwner {
         scope.launch { networkMemory.update { NetworkMemory() } }
     }
 
-    private fun log(text: String) {
+    internal fun log(text: String) {
         val line = logBook.add(text)
         if (BuildConfig.DEBUG) Log.i("OnionHop", line.text)
     }

@@ -4,6 +4,7 @@ import android.os.ParcelFileDescriptor.AutoCloseInputStream
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.center2055.onionhop.connect.RefreshResult
 import io.github.center2055.onionhop.look.AppLook
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -46,6 +47,14 @@ class ConnectTest {
         assertEquals("yes", probe("tor"))
         assertTrue("UDP leaves the phone", probe("udp").startsWith("failed"))
         assertTrue("IPv6 leaves the phone", probe("ipv6").startsWith("failed"))
+        assertTrue("the bridge lists cannot be renewed", renewsBridges())
+    }
+
+    /** As a tap on the button does. The daily renewal may have been faster. */
+    private suspend fun renewsBridges(): Boolean = (1..PROBE_TRIES).any {
+        val result = app.refresher.refreshNow()
+        Log.i("ConnectTest", "renewing: $result")
+        result != RefreshResult.FAILED
     }
 
     /** Asks the probe, which is another app and so goes through the VPN. A single route through Tor may be broken. */
