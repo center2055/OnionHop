@@ -104,7 +104,7 @@ fun HomeScreen(
                 is HomeRow.Exit, is HomeRow.ExitChoice -> onOpen(Destination.EXIT)
                 is HomeRow.Bridge -> onOpen(Destination.BRIDGE)
                 is HomeRow.BrowserCheck -> if (!context.openTorCheck()) say(R.string.about_no_browser)
-                HomeRow.TileOffer -> {
+                HomeRow.TileOffer -> if (canOfferTile()) {
                     onChange { it.copy(tileOffered = true) }
                     offerTile(context, ::say)
                 }
