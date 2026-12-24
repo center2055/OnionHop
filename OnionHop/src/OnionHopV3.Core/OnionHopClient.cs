@@ -1276,7 +1276,7 @@ public sealed class OnionHopClient : IDisposable
                     {
                         var systemHttpPort = UsesSocksOnlySystemProxyScope(resolvedOptions) ? null : _activeHttpPort;
                         _proxyService.ApplyTorProxy(_activeSocksPort, systemHttpPort, RaiseLog);
-                        if (systemHttpPort is null)
+                        if (systemHttpPort is null && _proxyService.IsApplied)
                         {
                             RaiseLog($"System proxy SOCKS browser/.onion mode enabled (socks={_activeProxyBindAddress}:{_activeSocksPort}).");
                         }
@@ -1327,7 +1327,7 @@ public sealed class OnionHopClient : IDisposable
                         ? "Tor is running. xray compatibility proxy is active (browser traffic via Tor)."
                     : "Tor is running. VPN tunnel is active (all traffic via Tor).")
                 : UsesSystemProxyScope(resolvedOptions)
-                    ? (resolvedOptions.ApplySystemProxyOnConnect
+                    ? (_proxyService.IsApplied
                         ? "Tor is running. System proxy mode is active."
                         : "Tor is running. System proxy is off (apps can use the SOCKS port directly).")
                     : "Tor is running. Local proxy mode is active (configure apps manually).";
@@ -1910,7 +1910,10 @@ public sealed class OnionHopClient : IDisposable
                 // Re-apply DNS-over-Tor together with the proxy so name resolution and traffic stay
                 // consistent.
                 _ = ApplyOnionDnsProxyAsync();
-                RaiseLog("System proxy re-enabled: system traffic and DNS are routed through Tor again (Tor stayed connected).");
+                if (_proxyService.IsApplied)
+                {
+                    RaiseLog("System proxy re-enabled: programs that use it go through Tor again (Tor stayed connected).");
+                }
             }
         }
         else

@@ -22,11 +22,12 @@ public sealed class SystemProxyCleanupTests
     {
         public string? Enabled { get; set; }
         public bool IsApplied { get; set; }
+        public bool CanBeSet { get; init; } = true;
 
         public void ApplyTorProxy(int socksPort, int? httpPort, Action<string> log)
         {
             events.Add("proxy set");
-            IsApplied = true;
+            IsApplied = CanBeSet;
         }
 
         public void RestorePreviousProxy(Action<string> log)
@@ -131,6 +132,35 @@ public sealed class SystemProxyCleanupTests
         var events = new List<string>();
         using var client = FakeAdminHelper.CreateConnectedClient(new(), []);
         FakeAdminHelper.Set(client, "_proxyService", new FakeProxy(events));
+        WhileTorRuns(client, () =>
+        {
+            Assert.True(client.CanToggleSystemProxy);
+
+            FakeAdminHelper.Set(client, "_isDisconnecting", true);
+            Assert.False(client.CanToggleSystemProxy);
+            Assert.False(client.SetSystemProxyEnabled(true));
+            Assert.Empty(events);
+        });
+    }
+
+    // It cannot be set on a Linux desktop without GNOME's or KDE's setting, or in a standard account on macOS.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_log_says_that_the_proxy_is_on_again_only_when_it_is(bool canBeSet)
+    {
+        var log = new List<string>();
+        using var client = FakeAdminHelper.CreateConnectedClient(new(), []);
+        FakeAdminHelper.Set(client, "_proxyService", new FakeProxy([]) { CanBeSet = canBeSet });
+        client.Log += (_, line) => log.Add(line);
+
+        WhileTorRuns(client, () => client.SetSystemProxyEnabled(true));
+
+        Assert.Equal(canBeSet, log.Any(line => line.StartsWith("System proxy re-enabled", StringComparison.Ordinal)));
+    }
+
+    private static void WhileTorRuns(OnionHopClient client, Action check)
+    {
         // Any program that runs for a while will do as Tor here.
         using var tor = Process.Start(new ProcessStartInfo(
             OperatingSystem.IsWindows() ? "ping" : "sleep", OperatingSystem.IsWindows() ? "-n 60 127.0.0.1" : "60")
@@ -139,12 +169,7 @@ public sealed class SystemProxyCleanupTests
         {
             var torService = typeof(OnionHopClient).GetField("_torService", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(client)!;
             typeof(TorService).GetField("_process", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(torService, tor);
-            Assert.True(client.CanToggleSystemProxy);
-
-            FakeAdminHelper.Set(client, "_isDisconnecting", true);
-            Assert.False(client.CanToggleSystemProxy);
-            Assert.False(client.SetSystemProxyEnabled(true));
-            Assert.Empty(events);
+            check();
         }
         finally
         {
