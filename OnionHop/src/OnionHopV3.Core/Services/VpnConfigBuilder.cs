@@ -694,9 +694,10 @@ internal static class VpnConfigBuilder
     }
 
     // sing-box compares process_name exactly, upper and lower case included, so "Chrome.exe" in the list
-    // would miss chrome.exe and that app would connect directly.
+    // would miss chrome.exe and that app would connect directly. On macOS browsers do their networking in
+    // helper programs inside the app's bundle ("Google Chrome.app/.../Google Chrome Helper").
     private static string[] BuildAppPathPatterns(IReadOnlyList<string> names) =>
-        names.Select(name => $@"(?i)(^|[\\/]){Regex.Escape(name)}$").ToArray();
+        names.Select(name => $@"(?i)(^|[\\/]){Regex.Escape(name)}($|\.app/)").ToArray();
 
     private static string[] BuildTorRelatedProcessNames()
     {

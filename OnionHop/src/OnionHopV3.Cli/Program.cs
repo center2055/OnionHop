@@ -398,8 +398,8 @@ internal sealed class CliHost : IAsyncDisposable
 
             case "proxy":
             {
-                if (rest.Count == 0) { WriteWarning("Usage: proxy <on|off>"); return CommandResult.Failure; }
-                var enable = ParseBoolean(rest[0], false);
+                // "proxy onn" used to count as off.
+                if (rest.Count == 0 || ParseSwitch(rest[0]) is not { } enable) { WriteWarning("Usage: proxy <on|off>"); return CommandResult.WrongUsage; }
                 if (!_client.CanToggleSystemProxy)
                 {
                     WriteWarning("System proxy can only be toggled while connected in a system-scope proxy mode.");
@@ -1442,7 +1442,8 @@ internal sealed class CliHost : IAsyncDisposable
             StrictManualExitNodeFingerprint: GetBool(o, "strict-exit-fingerprint", true),
             Engine: GetOption(o, "engine", "auto"),
             BridgeSource: GetOption(o, "bridge-source", "auto"),
-            BridgeSourceProvided: o.ContainsKey("bridge-source"),
+            // Empty counts as not given: a script's "--bridge-source=$SOURCE" must not replace a saved own list.
+            BridgeSourceProvided: GetOption(o, "bridge-source", string.Empty).Length > 0,
             ShareWithLan: GetBool(o, "lan", false),
             LanInterface: NullIfBlank(GetOption(o, "lan-interface", string.Empty)),
             SniHosts: NullIfBlank(GetOption(o, "sni", string.Empty)));
@@ -1501,11 +1502,13 @@ internal sealed class CliHost : IAsyncDisposable
     private static bool? GetNullableBool(IReadOnlyDictionary<string, string> o, string key)
         => o.TryGetValue(key, out var raw) && !string.IsNullOrWhiteSpace(raw) ? ParseBoolean(raw, false) : null;
 
-    private static bool ParseBoolean(string raw, bool fallback) => raw.Trim().ToLowerInvariant() switch
+    private static bool ParseBoolean(string raw, bool fallback) => ParseSwitch(raw) ?? fallback;
+
+    private static bool? ParseSwitch(string raw) => raw.Trim().ToLowerInvariant() switch
     {
         "1" or "true" or "on" or "yes" or "y" => true,
         "0" or "false" or "off" or "no" or "n" => false,
-        _ => fallback
+        _ => null
     };
 
     private static bool IsValidExitNodeFingerprint(string value)

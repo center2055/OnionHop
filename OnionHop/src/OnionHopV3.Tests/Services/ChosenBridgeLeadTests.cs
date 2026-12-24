@@ -121,8 +121,11 @@ public sealed class ChosenBridgeLeadTests
         };
 
         Assert.Null(SmartConnectAdvisor.TakeChosenBridge(IranPlan, ownList).Chosen);
-        // With nothing in the list there is only the type to go by.
-        Assert.Equal("bridge:obfs4", SmartConnectAdvisor.TakeChosenBridge(IranPlan, ownList with { CustomBridges = " " }).Chosen?.Name);
+        // With nothing in the list there is only the type to go by, and an empty list is no source for it.
+        var (chosen, rest) = SmartConnectAdvisor.TakeChosenBridge(IranPlan, ownList with { CustomBridges = " " });
+        Assert.Equal("bridge:obfs4", chosen?.Name);
+        Assert.Equal(OnionHopConnectOptions.BridgeSourceAuto, chosen?.Options.BridgeSourceMode);
+        Assert.DoesNotContain(rest, strategy => strategy.Name == "bridge:obfs4");
     }
 
     [Fact]

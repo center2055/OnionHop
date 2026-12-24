@@ -153,6 +153,8 @@ ExecStart=/opt/onionhop/OnionHopV3.Cli connect --proxy-scope local --lan-interfa
 KillMode=mixed
 TimeoutStopSec=30
 Restart=on-failure
+# A mistake in the options does not go away by trying again.
+RestartPreventExitStatus=2
 RestartSec=30
 
 [Install]

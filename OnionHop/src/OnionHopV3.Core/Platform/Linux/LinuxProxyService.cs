@@ -1,10 +1,16 @@
 using System;
-using System.Diagnostics;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace OnionHopV3.Core.Platform.Linux;
 
 internal sealed class LinuxProxyService : IProxyService
 {
+    private static readonly string[] KdeKeys = ["ProxyType", "socksProxy", "httpProxy", "httpsProxy"];
+
+    private readonly Func<string, string, string?> _run;
+    private readonly bool _isKde;
+    private readonly Dictionary<string, string> _previousKde = [];
     private bool _applied;
     private string? _previousMode;
     private string? _previousSocksHost;
@@ -14,6 +20,18 @@ internal sealed class LinuxProxyService : IProxyService
     private string? _previousHttpsHost;
     private string? _previousHttpsPort;
     private bool _savedPrevious;
+
+    public LinuxProxyService()
+        : this((tool, args) => PlatformHelper.RunCommand(tool, args), Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"))
+    {
+    }
+
+    /// <summary>Tests pass their own stand-in for the desktop's tools.</summary>
+    internal LinuxProxyService(Func<string, string, string?> run, string? desktop)
+    {
+        _run = run;
+        _isKde = (desktop ?? string.Empty).Split(':').Contains("KDE", StringComparer.OrdinalIgnoreCase);
+    }
 
     public bool IsApplied => _applied;
 
@@ -30,58 +48,48 @@ internal sealed class LinuxProxyService : IProxyService
 
     public void ApplyTorProxy(int socksPort, int? httpPort, Action<string> log)
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         if (!_savedPrevious)
         {
-            SavePreviousProxy();
+            SavePreviousProxy(socksPort);
             _savedPrevious = true;
         }
 
-        if (TryApplyGsettings(socksPort, httpPort, log))
-        {
-            _applied = true;
-            return;
-        }
+        // On KDE both: Chrome and KDE's own programs read KDE's setting there, Firefox reads GNOME's.
+        var gnome = TryApplyGsettings(socksPort, httpPort, log);
+        var kde = _isKde && TryApplyKdeProxy(socksPort, httpPort, log);
+        _applied = gnome || kde;
 
-        if (TryApplyKdeProxy(socksPort, httpPort, log))
+        var addresses = httpPort.HasValue
+            ? $"http/https=127.0.0.1:{httpPort.Value}, socks=127.0.0.1:{socksPort}"
+            : $"socks=127.0.0.1:{socksPort}";
+        if (!_applied)
         {
-            _applied = true;
-            return;
+            log($"System proxy NOT set: found neither GNOME's nor KDE's proxy setting. Programs go out directly unless you set the proxy in them: {addresses}");
         }
-
-        _applied = true;
-        if (httpPort.HasValue)
+        else if (_isKde && !kde)
         {
-            log($"Proxy enabled: http/https=127.0.0.1:{httpPort.Value}, socks=127.0.0.1:{socksPort} (environment/manual config required for non-GNOME/KDE desktops)");
-        }
-        else
-        {
-            log($"Proxy enabled: socks=127.0.0.1:{socksPort} (environment/manual config required for non-GNOME/KDE desktops)");
+            log($"KDE's own proxy setting could not be changed, so Chrome and KDE's programs may go out directly. Set it in System Settings: {addresses}");
         }
     }
 
     public void RestorePreviousProxy(Action<string> log)
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         if (!_applied)
         {
             return;
         }
 
         TryRestoreGsettings(log);
+        foreach (var (key, value) in _previousKde)
+        {
+            WriteKde(key, value);
+        }
+
         _applied = false;
         log("Proxy disabled (restored previous settings).");
     }
 
-    private static bool TryApplyGsettings(int socksPort, int? httpPort, Action<string> log)
+    private bool TryApplyGsettings(int socksPort, int? httpPort, Action<string> log)
     {
         if (!IsGsettingsAvailable())
         {
@@ -93,6 +101,10 @@ internal sealed class LinuxProxyService : IProxyService
             RunGsettings("set org.gnome.system.proxy mode 'manual'");
             RunGsettings($"set org.gnome.system.proxy.socks host '127.0.0.1'");
             RunGsettings($"set org.gnome.system.proxy.socks port {socksPort}");
+            if (GetGsetting("get org.gnome.system.proxy mode") != "'manual'")
+            {
+                return false; // The tool is there, but not GNOME's settings.
+            }
 
             if (httpPort.HasValue)
             {
@@ -104,6 +116,9 @@ internal sealed class LinuxProxyService : IProxyService
             }
             else
             {
+                // An address left in here would get the web traffic instead of Tor.
+                RunGsettings("set org.gnome.system.proxy.http host ''");
+                RunGsettings("set org.gnome.system.proxy.https host ''");
                 log($"Proxy enabled (GNOME gsettings): socks=127.0.0.1:{socksPort}");
             }
 
@@ -116,40 +131,42 @@ internal sealed class LinuxProxyService : IProxyService
         }
     }
 
-    private static bool TryApplyKdeProxy(int socksPort, int? httpPort, Action<string> log)
+    private bool TryApplyKdeProxy(int socksPort, int? httpPort, Action<string> log)
     {
-        if (!IsKwriteconfig5Available())
+        var http = httpPort.HasValue ? $"http://127.0.0.1:{httpPort.Value}" : string.Empty;
+        WriteKde("socksProxy", KdeSocksProxy(socksPort));
+        WriteKde("httpProxy", http);
+        WriteKde("httpsProxy", http);
+        WriteKde("ProxyType", "1");
+        if (ReadKde("ProxyType") != "1")
         {
             return false;
         }
 
-        try
-        {
-            RunKwriteconfig("--file kioslaverc --group 'Proxy Settings' --key ProxyType 1");
-            RunKwriteconfig($"--file kioslaverc --group 'Proxy Settings' --key socksProxy 'socks://127.0.0.1:{socksPort}'");
-
-            if (httpPort.HasValue)
-            {
-                RunKwriteconfig($"--file kioslaverc --group 'Proxy Settings' --key httpProxy 'http://127.0.0.1:{httpPort.Value}'");
-                RunKwriteconfig($"--file kioslaverc --group 'Proxy Settings' --key httpsProxy 'http://127.0.0.1:{httpPort.Value}'");
-                log($"Proxy enabled (KDE kwriteconfig): http/https=127.0.0.1:{httpPort.Value}, socks=127.0.0.1:{socksPort}");
-            }
-            else
-            {
-                log($"Proxy enabled (KDE kwriteconfig): socks=127.0.0.1:{socksPort}");
-            }
-
-            return true;
-        }
-        catch (Exception ex)
-        {
-            log($"KDE proxy setup failed: {ex.Message}");
-            return false;
-        }
+        log(httpPort.HasValue
+            ? $"Proxy enabled (KDE kwriteconfig): http/https=127.0.0.1:{httpPort.Value}, socks=127.0.0.1:{socksPort}"
+            : $"Proxy enabled (KDE kwriteconfig): socks=127.0.0.1:{socksPort}");
+        return true;
     }
 
-    private void SavePreviousProxy()
+    // Our own Tor has this port now, so where it is already set, an earlier session left it behind when it crashed or
+    // the user logged out while connected. "Restoring" that would leave a dead proxy, so it counts as no proxy.
+    private void SavePreviousProxy(int socksPort)
     {
+        if (_isKde)
+        {
+            foreach (var key in KdeKeys)
+            {
+                _previousKde[key] = ReadKde(key);
+            }
+
+            var type = _previousKde["ProxyType"];
+            if (type.Length == 0 || (type == "1" && _previousKde["socksProxy"] == KdeSocksProxy(socksPort)))
+            {
+                _previousKde["ProxyType"] = "0";
+            }
+        }
+
         try
         {
             if (IsGsettingsAvailable())
@@ -161,6 +178,10 @@ internal sealed class LinuxProxyService : IProxyService
                 _previousHttpPort = GetGsetting("get org.gnome.system.proxy.http port");
                 _previousHttpsHost = GetGsetting("get org.gnome.system.proxy.https host");
                 _previousHttpsPort = GetGsetting("get org.gnome.system.proxy.https port");
+                if (_previousMode == "'manual'" && _previousSocksHost == "'127.0.0.1'" && _previousSocksPort == socksPort.ToString())
+                {
+                    _previousMode = "'none'";
+                }
             }
         }
         catch
@@ -211,32 +232,17 @@ internal sealed class LinuxProxyService : IProxyService
         }
     }
 
-    private static bool IsGsettingsAvailable()
-    {
-        return PlatformHelper.RunCommand("which", "gsettings") != null
-            && !string.IsNullOrWhiteSpace(PlatformHelper.RunCommand("which", "gsettings"));
-    }
+    private bool IsAvailable(string tool) => !string.IsNullOrWhiteSpace(_run("which", tool));
+    private bool IsGsettingsAvailable() => IsAvailable("gsettings");
 
-    private static bool IsKwriteconfig5Available()
-    {
-        var path = PlatformHelper.RunCommand("which", "kwriteconfig5");
-        if (!string.IsNullOrWhiteSpace(path))
-        {
-            return true;
-        }
+    private void RunGsettings(string args) => _run("gsettings", args);
+    private string? GetGsetting(string args) => _run("gsettings", args);
 
-        path = PlatformHelper.RunCommand("which", "kwriteconfig6");
-        return !string.IsNullOrWhiteSpace(path);
-    }
+    private static string KdeSocksProxy(int socksPort) => $"socks://127.0.0.1:{socksPort}";
+    private void WriteKde(string key, string value) => RunKdeConfig("kwriteconfig", $"{key} \"{value}\"");
+    private string ReadKde(string key) => RunKdeConfig("kreadconfig", key) ?? string.Empty;
 
-    private static void RunGsettings(string args) => PlatformHelper.RunCommand("gsettings", args);
-    private static string? GetGsetting(string args) => PlatformHelper.RunCommand("gsettings", args);
-
-    private static void RunKwriteconfig(string args)
-    {
-        var tool = !string.IsNullOrWhiteSpace(PlatformHelper.RunCommand("which", "kwriteconfig6"))
-            ? "kwriteconfig6"
-            : "kwriteconfig5";
-        PlatformHelper.RunCommand(tool, args);
-    }
+    // Only double quotes keep a name with a space together: .NET hands single quotes on as part of the word.
+    private string? RunKdeConfig(string tool, string keyAndValue) =>
+        _run(tool + (IsAvailable(tool + "6") ? "6" : "5"), $"--file kioslaverc --group \"Proxy Settings\" --key {keyAndValue}");
 }

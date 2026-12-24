@@ -100,6 +100,15 @@ public partial class BridgeScannerPageView : UserControl
         ViewModel.Saved.NotifyCopiedAll();
     }
 
+    // The two answers in the question that Clear all opens.
+    private void OnClearSavedClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        ClearSavedButton.Flyout?.Hide();
+        ViewModel?.Saved.ClearCommand.Execute(null);
+    }
+
+    private void OnKeepSavedClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => ClearSavedButton.Flyout?.Hide();
+
     // Import bridge lines from a file into the bridge scanner's input (BridgeHop parity).
     private async void OnImportBridgeFileClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {

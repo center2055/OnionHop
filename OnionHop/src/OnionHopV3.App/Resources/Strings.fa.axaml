@@ -73,6 +73,7 @@
   <x:String x:Key="Saved.Title">پل‌ها و SNI ذخیره‌شده</x:String>
   <x:String x:Key="Saved.Subtitle">کتابخانه پل‌ها و میزبان‌های SNI ذخیره‌شده شما. برای استفاده اعمال کنید، یا برچسب‌گذاری و حذف کنید.</x:String>
   <x:String x:Key="Saved.Clear">پاک‌کردن همه</x:String>
+  <x:String x:Key="Saved.ClearQuestion">همه موارد ذخیره‌شده در اینجا حذف شوند؟ این کار برگشت‌پذیر نیست.</x:String>
   <x:String x:Key="Saved.ColType">نوع</x:String>
   <x:String x:Key="Saved.ColLine">پل / SNI</x:String>
   <x:String x:Key="Saved.ColLabel">برچسب</x:String>
@@ -449,7 +450,7 @@
   <x:String x:Key="Settings.ClipboardProtectionHint">مقادیر کپی‌شده توسط OnionHop را پس از تأخیر کوتاهی در صورتی که کلیپ‌بورد تغییر نکرده باشد پاک می‌کند.</x:String>
   <x:String x:Key="Settings.PersistentHelper">نگه داشتن کمکی مدیر در حال اجرا</x:String>
   <x:String x:Key="Settings.PersistentHelperHint">یک کمکی پس‌زمینه نصب می‌کند که هنگام ورود شروع می‌شود تا حالت TUN/VPN هر بار که متصل می‌شوید مجوز مدیر نخواهد. به‌طور پیش‌فرض خاموش است؛ وقتی خاموش است، OnionHop هیچ وظیفه راه‌اندازی اضافه نمی‌کند.</x:String>
-  <x:String x:Key="Settings.ResetDescription">بازگردانی پیش‌فرض تنظیمات و پاک کردن شمارنده‌های جلسه فعلی.</x:String>
+  <x:String x:Key="Settings.ResetDescription">بازگردانی پیش‌فرض تنظیمات و پاک کردن شمارنده‌های جلسه فعلی. پل‌های خودتان در اسکنر در تب «ذخیره‌شده» باقی می‌مانند.</x:String>
   <x:String x:Key="Settings.TorEngineSection">موتور Tor</x:String>
   <x:String x:Key="Settings.TorEngine">ترجیح محیط اجرا</x:String>
   <x:String x:Key="Settings.TorEngineAutomatic">خودکار (توصیه‌شده)</x:String>

@@ -199,9 +199,19 @@ public sealed class TorLogHelperTests
     {
         string[] torApps = ["firefox.exe", "chrome.exe"];
 
-        Assert.DoesNotContain("Firefox.exe", TorLogHelper.ParseProcessNames("Firefox Nightly.exe", true, torApps), StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Firefox.exe", TorLogHelper.ParseProcessNames("Firefox Nightly", true, torApps), StringComparer.OrdinalIgnoreCase);
         // Named itself, it was meant: the bypass list wins over the browsers that go through Tor by default.
         Assert.Equal(["Firefox.exe", "chrome.exe"], TorLogHelper.ParseProcessNames("Firefox.exe chrome.exe", true, torApps));
+    }
+
+    [Fact]
+    public void ParseProcessNames_BypassingAWholeWindowsNameBypassesNothingElse()
+    {
+        // docker.exe is another program, and nobody chose to send it around Tor.
+        Assert.Equal(["Docker Desktop.exe"], TorLogHelper.ParseProcessNames("Docker Desktop.exe", true, ["firefox.exe"]));
+        Assert.Equal(["Docker Desktop.exe"], TorLogHelper.ParseProcessNames("\"C:\\Program Files\\Docker\\Docker Desktop.exe\"", true, []));
+        // An old hand-written list still means both.
+        Assert.Subset(TorLogHelper.ParseProcessNames("steam discord", true, []).ToHashSet(), new HashSet<string> { "steam.exe", "discord.exe" });
     }
 
     [Theory]

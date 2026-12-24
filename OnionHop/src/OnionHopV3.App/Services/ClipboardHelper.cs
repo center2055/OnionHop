@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -94,7 +93,7 @@ public static class ClipboardHelper
                 {
                     if (clearAfterDelay)
                     {
-                        _ = ClearLinuxClipboardIfUnchangedAsync(text);
+                        _ = ClearLinuxClipboardIfUnchangedAsync(tool, text);
                     }
 
                     return;
@@ -126,6 +125,13 @@ public static class ClipboardHelper
     /// <summary>wl-copy only works in a Wayland session. xclip works in both, through XWayland in that one.</summary>
     internal static string[] LinuxCopyTools(string? waylandDisplay) =>
         string.IsNullOrWhiteSpace(waylandDisplay) ? ["xclip"] : ["wl-copy", "xclip"];
+
+    /// <summary>
+    /// How to read back what a tool copied. wl-paste adds a line break by itself, and with it the text never
+    /// matched, so clipboard protection cleared nothing in a Wayland session.
+    /// </summary>
+    internal static (string Tool, string Arguments) LinuxPasteCommand(string copyTool) =>
+        copyTool == "wl-copy" ? ("wl-paste", "--no-newline") : ("xclip", "-selection clipboard -o");
 
     /// <summary>False when the tool is not installed, reports an error or does not answer.</summary>
     internal static async Task<bool> TryCopyWithAsync(string tool, string text)
@@ -215,14 +221,12 @@ public static class ClipboardHelper
         }
     }
 
-    private static async Task ClearLinuxClipboardIfUnchangedAsync(string originalText)
+    private static async Task ClearLinuxClipboardIfUnchangedAsync(string copyTool, string originalText)
     {
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(30));
-            var isWayland = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
-            var readTool = isWayland && File.Exists("/usr/bin/wl-paste") ? "wl-paste" : "xclip";
-            var readArgs = readTool == "xclip" ? "-selection clipboard -o" : string.Empty;
+            var (readTool, readArgs) = LinuxPasteCommand(copyTool);
             var readProcess = Process.Start(new ProcessStartInfo(readTool, readArgs)
             {
                 RedirectStandardOutput = true,
@@ -236,23 +240,9 @@ public static class ClipboardHelper
 
             var current = await readProcess.StandardOutput.ReadToEndAsync();
             await readProcess.WaitForExitAsync();
-            if (!string.Equals(current, originalText, StringComparison.Ordinal))
+            if (string.Equals(current, originalText, StringComparison.Ordinal))
             {
-                return;
-            }
-
-            var writeTool = isWayland && File.Exists("/usr/bin/wl-copy") ? "wl-copy" : "xclip";
-            var writeArgs = writeTool == "xclip" ? "-selection clipboard" : string.Empty;
-            var writeProcess = Process.Start(new ProcessStartInfo(writeTool, writeArgs)
-            {
-                RedirectStandardInput = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            });
-            if (writeProcess != null)
-            {
-                writeProcess.StandardInput.Close();
-                await writeProcess.WaitForExitAsync();
+                await TryCopyWithAsync(copyTool, string.Empty);
             }
         }
         catch

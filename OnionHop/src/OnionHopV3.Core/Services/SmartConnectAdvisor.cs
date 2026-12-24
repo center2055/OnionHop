@@ -694,6 +694,13 @@ public sealed class SmartConnectAdvisor
             return (null, plan);
         }
 
+        if (string.Equals(options.BridgeSourceMode, OnionHopConnectOptions.BridgeSourceCustom, StringComparison.Ordinal))
+        {
+            // Their list is empty here (see GetChosenBridgeType). With it as the source this attempt would have no
+            // bridge at all, and the next one is often direct Tor.
+            options = options with { BridgeSourceMode = OnionHopConnectOptions.BridgeSourceAuto };
+        }
+
         var canonical = CanonicalTransport(bridgeType);
         bool IsChosen(Strategy strategy) => string.Equals(
             CanonicalTransport(GetStrategyTransport(strategy)), canonical, StringComparison.OrdinalIgnoreCase);

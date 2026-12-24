@@ -88,7 +88,7 @@ internal static class TorLogHelper
 
     // The fingerprint, and the word of a bridge line that Tor or Arti could not read.
     private static readonly Regex BridgeSecretRegex = new(
-        """(?<![0-9A-Fa-f])[0-9A-Fa-f]{40}(?![0-9A-Fa-f])|(?<=Bridge address ')[^']+|(?<=(?:Cannot parse|, found|, at) ")[^"]+""",
+        """(?<![0-9A-Fa-f])[0-9A-Fa-f]{40}(?![0-9A-Fa-f])|(?<=Bridge address ')[^']+|(?<=(?:Cannot parse|, found|, at) ")[^"]+|(?<=')[^']+(?=' is (?:not a (?:valid )?k=v|too short to be a k=v))|(?<=not a C identifier \()[^)]+""",
         RegexOptions.Compiled);
 
     /// <summary>
@@ -209,7 +209,10 @@ internal static class TorLogHelper
                     name += ".exe";
                 }
 
-                if (token.Length < entry.Length && torApps?.Contains(name, StringComparer.OrdinalIgnoreCase) == true)
+                // A whole Windows name such as "Docker Desktop.exe" is one program: bypassing it must not send docker.exe
+                // around Tor. Reading the words of a name in the other list only sends more through Tor.
+                if (token.Length < entry.Length && torApps != null &&
+                    (entry.TrimEnd('"').EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || torApps.Contains(name, StringComparer.OrdinalIgnoreCase)))
                 {
                     continue;
                 }

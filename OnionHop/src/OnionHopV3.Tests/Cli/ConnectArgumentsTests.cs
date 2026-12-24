@@ -19,6 +19,7 @@ public sealed class ConnectArgumentsTests
     [InlineData("--proxy-scope off", "--proxy-scope cannot be 'off'. Use system, socks or local.")]
     [InlineData("--bridges snowflake", "--bridges cannot be 'snowflake'. Use on or off.")]
     [InlineData("--bridge-type obfs", "--bridge-type cannot be 'obfs'. Use automatic, obfs4,")]
+    [InlineData("--bridge-source custm", "--bridge-source cannot be 'custm'. Use auto, online, collector, offline or custom.")]
     [InlineData("--tun-stack gvisr", "--tun-stack cannot be 'gvisr'. Use gvisor, mixed or system.")]
     [InlineData("--engine artyhop", "--engine cannot be 'artyhop'. Use auto, classic, arti or artihop.")]
     [InlineData("--mdoe tun", "Unknown option --mdoe.")]
@@ -38,6 +39,7 @@ public sealed class ConnectArgumentsTests
     [InlineData("proxy-scope", "system socks local Local")]
     [InlineData("bridges", "on off true false yes no y n 1 0 ON")]
     [InlineData("bridge-type", "automatic auto obfs4 snowflake webtunnel conjure dnstt meek-azure meek vanilla custom Snowflake")]
+    [InlineData("bridge-source", "auto online moat service collector offline custom Custom")]
     [InlineData("tun-stack", "gvisor mixed system auto gVisor")]
     [InlineData("engine", "auto automatic classic tor arti artihop fast 2-hop ArtiHop")]
     // Not checked: a wrong value falls back as before.

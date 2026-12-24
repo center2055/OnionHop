@@ -22,6 +22,12 @@ public sealed class EngineOutputPrivacyTests
     [InlineData("[warn] Error parsing Bridge address '" + Fingerprint + "x'", "Error parsing Bridge address")]
     [InlineData("error: Cannot parse \"cert=SECRETCERT\" as identity key (bad), or PT key=value", "as identity key")]
     [InlineData("error: Expected PT key=value parameter, found \"SECRETCERT\" (which lacks an equals sign)", "lacks an equals sign")]
+    // A cert with a space in it, or without "cert=": OnionHop hands these lines on and Tor refuses them.
+    [InlineData("[warn] '\"SECRETCERT\"' is not a k=v item.", "is not a k=v item")]
+    [InlineData("[warn] '\"SECRETCERT=\"' is not a k=v value.", "is not a k=v value")]
+    [InlineData("[warn] '\"=SECRETCERT\"' is not a valid k=v value.", "is not a valid k=v value")]
+    [InlineData("[warn] 'SECRETCERT' is too short to be a k=v value.", "is too short to be a k=v value")]
+    [InlineData("[warn] Transport name is not a C identifier (cert=SECRETCERT).", "Transport name is not a C identifier")]
     [InlineData("error: More than one identity of the same type specified, at \"$" + Fingerprint + "\"", "More than one identity")]
     public void What_the_engines_print_about_a_bridge_keeps_its_sense_but_not_the_secrets(string line, string kept)
     {

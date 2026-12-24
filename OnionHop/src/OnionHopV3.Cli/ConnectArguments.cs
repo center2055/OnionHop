@@ -22,6 +22,8 @@ internal static class ConnectArguments
         ["bridges"] = ("on or off", ["on", "off", "true", "false", "yes", "no", "y", "n", "1", "0"]),
         ["bridge-type"] = ("automatic, obfs4, snowflake, webtunnel, conjure, dnstt, meek-azure, vanilla or custom",
             ["automatic", "auto", "obfs4", "snowflake", "webtunnel", "conjure", "dnstt", "meek-azure", "meek", "vanilla", "custom"]),
+        ["bridge-source"] = ("auto, online, collector, offline or custom",
+            ["auto", "online", "moat", "service", "collector", "offline", "custom", "custom list"]),
         ["tun-stack"] = ("gvisor, mixed or system", ["gvisor", "mixed", "system", "auto"]),
         ["engine"] = ("auto, classic, arti or artihop", ["auto", "automatic", "classic", "tor", "arti", "artihop", "fast", "2-hop"])
     };

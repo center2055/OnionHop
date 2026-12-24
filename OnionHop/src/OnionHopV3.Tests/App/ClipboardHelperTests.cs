@@ -16,6 +16,12 @@ public sealed class ClipboardHelperTests
     public void The_session_decides_which_tools_are_tried(string? waylandDisplay, string[] expected) =>
         Assert.Equal(expected, ClipboardHelper.LinuxCopyTools(waylandDisplay));
 
+    [Theory]
+    [InlineData("wl-copy", "wl-paste", "--no-newline")]
+    [InlineData("xclip", "xclip", "-selection clipboard -o")]
+    public void Clearing_reads_back_exactly_what_was_copied(string copyTool, string tool, string arguments) =>
+        Assert.Equal((tool, arguments), ClipboardHelper.LinuxPasteCommand(copyTool));
+
     [Fact]
     public async Task A_tool_that_is_missing_or_fails_does_not_count_as_copied()
     {

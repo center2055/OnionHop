@@ -2148,6 +2148,8 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
             _systemProxyWish.Wanted = !_systemProxyWish.Wanted;
         }
 
+        // The click has already moved the switch. Going through the wish moves it back where nothing could be set.
+        SystemProxyEnabled = _systemProxyWish.Wanted;
         SyncSystemProxySwitch();
         SaveSettings();
         CanToggleSystemProxy = ComputeCanToggleSystemProxy();
@@ -2357,7 +2359,7 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
             UseCensoredMode = false;
             SelectedBridgeType = BridgeTypeAutomatic;
             BridgeSourceMode = BridgeSourceAuto;
-            CustomBridges = string.Empty;
+            EmptyOwnBridgeList();
             CustomSniHosts = string.Empty;
             UseSnowflakeAmp = false;
             SnowflakeAmpCache = string.Empty;
@@ -2427,6 +2429,17 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         ApplyTheme();
         SaveSettings();
         StatusMessage = LocalizationService.Get("Status.DefaultsRestored");
+    }
+
+    // Private bridges exist nowhere else, so they go into the saved library, or stay if that cannot be written.
+    internal void EmptyOwnBridgeList()
+    {
+        var notKept = new SavedBridgeStore().KeepReplacedBridges(CustomBridges, [], out var kept);
+        CustomBridges = string.Join(Environment.NewLine, notKept);
+        if (kept > 0)
+        {
+            AppendLog($"Restore defaults: kept {kept} bridge(s) of your own list in the saved library.");
+        }
     }
 
     private bool TryValidateConnectInputs(out string error)

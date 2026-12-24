@@ -73,6 +73,7 @@
   <x:String x:Key="Saved.Title">پردە و SNI پاشەکەوتکراوەکان</x:String>
   <x:String x:Key="Saved.Subtitle">کتێبخانەی پردە و هۆستە SNI پاشەکەوتکراوەکانت. بۆ بەکارهێنان جێبەجێی بکە، یان ناوی بگۆڕە و بیسڕەوە.</x:String>
   <x:String x:Key="Saved.Clear">سڕینەوەی هەموو</x:String>
+  <x:String x:Key="Saved.ClearQuestion">هەموو ئەوەی لێرە پاشەکەوتکراوە بسڕدرێتەوە؟ ئەمە ناگەڕێتەوە.</x:String>
   <x:String x:Key="Saved.ColType">جۆر</x:String>
   <x:String x:Key="Saved.ColLine">پرد / SNI</x:String>
   <x:String x:Key="Saved.ColLabel">ناونیشان</x:String>
@@ -449,7 +450,7 @@
   <x:String x:Key="Settings.ClipboardProtectionHint">بەهاکانی کۆپیکراوی OnionHop دوای کاتێکی کورت سڕێتەوە ئەگەر clipboard نەگۆڕابێت.</x:String>
   <x:String x:Key="Settings.PersistentHelper">هێشتن چالاکی یارمەتیدەری بەڕێوەبەر</x:String>
   <x:String x:Key="Settings.PersistentHelperHint">یارمەتیدەرێکی پاشزمینە دادەمەزرێنێت کە لە کاتی چوونەژوورەوەدا دەستپێدەکات تا دۆخی TUN/VPN هەموو جار مۆڵەتی بەڕێوەبەر داواناکات. بە پێشوەخت ناچالاکە؛ کاتێک ناچالاکە، OnionHop هیچ ئەرکی دەستپێکردنی زیاد ناکات.</x:String>
-  <x:String x:Key="Settings.ResetDescription">گەڕاندنەوەی پێشوەختەکانی ڕێکخستن و سڕینەوەی ژمێرەکانی دانیشتنی ئێستا.</x:String>
+  <x:String x:Key="Settings.ResetDescription">گەڕاندنەوەی پێشوەختەکانی ڕێکخستن و سڕینەوەی ژمێرەکانی دانیشتنی ئێستا. بریجەکانی خۆت لە سکانەردا لە تابی «پاشەکەوتکراو» دەمێننەوە.</x:String>
   <x:String x:Key="Settings.TorEngineSection">ئەنجینی Tor</x:String>
   <x:String x:Key="Settings.TorEngine">ئامادەکاری ڕانتایم</x:String>
   <x:String x:Key="Settings.TorEngineAutomatic">خۆکار (پێشنیازکراو)</x:String>

@@ -73,6 +73,7 @@
   <x:String x:Key="Saved.Title">已保存的网桥和 SNI</x:String>
   <x:String x:Key="Saved.Subtitle">你保存的网桥和 SNI 主机库。点击应用即可使用，或重命名、删除。</x:String>
   <x:String x:Key="Saved.Clear">全部清除</x:String>
+  <x:String x:Key="Saved.ClearQuestion">要删除这里保存的所有内容吗？此操作无法撤销。</x:String>
   <x:String x:Key="Saved.ColType">类型</x:String>
   <x:String x:Key="Saved.ColLine">网桥 / SNI</x:String>
   <x:String x:Key="Saved.ColLabel">标签</x:String>
@@ -449,7 +450,7 @@
   <x:String x:Key="Settings.ClipboardProtectionHint">如果剪贴板未发生更改，则在短暂延迟后清除 OnionHop 复制的值。</x:String>
   <x:String x:Key="Settings.PersistentHelper">保持管理员助手运行</x:String>
   <x:String x:Key="Settings.PersistentHelperHint">安装一个在登录时启动的后台助手，这样 TUN/VPN 模式就不会在每次连接时都请求管理员权限。默认关闭；关闭时，OnionHop 不会添加任何启动任务。</x:String>
-  <x:String x:Key="Settings.ResetDescription">恢复默认设置并清除当前会话计数器。</x:String>
+  <x:String x:Key="Settings.ResetDescription">恢复默认设置并清除当前会话计数器。你自己的网桥会保留在扫描器的“已保存”标签页中。</x:String>
   <x:String x:Key="Settings.TorEngineSection">Tor 引擎</x:String>
   <x:String x:Key="Settings.TorEngine">运行时首选项</x:String>
   <x:String x:Key="Settings.TorEngineAutomatic">自动（推荐）</x:String>

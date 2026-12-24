@@ -73,6 +73,7 @@
   <x:String x:Key="Saved.Title">Ponts et SNI enregistrés</x:String>
   <x:String x:Key="Saved.Subtitle">Votre bibliothèque de ponts et d'hôtes SNI enregistrés. Appliquez-en un, ou renommez et supprimez.</x:String>
   <x:String x:Key="Saved.Clear">Tout effacer</x:String>
+  <x:String x:Key="Saved.ClearQuestion">Supprimer tout ce qui est enregistré ici ? Cette action est irréversible.</x:String>
   <x:String x:Key="Saved.ColType">Type</x:String>
   <x:String x:Key="Saved.ColLine">Pont / SNI</x:String>
   <x:String x:Key="Saved.ColLabel">Etiquette</x:String>
@@ -449,7 +450,7 @@
   <x:String x:Key="Settings.ClipboardProtectionHint">Efface les valeurs copiées par OnionHop après un court délai si le presse-papiers n'a pas changé.</x:String>
   <x:String x:Key="Settings.PersistentHelper">Garder l'assistant admin actif</x:String>
   <x:String x:Key="Settings.PersistentHelperHint">Installe un assistant en arrière-plan qui démarre à l'ouverture de session afin que le mode TUN/VPN ne demande pas l'autorisation administrateur à chaque connexion. Désactivé par défaut ; lorsqu'il est désactivé, OnionHop n'ajoute aucune tâche de démarrage.</x:String>
-  <x:String x:Key="Settings.ResetDescription">Restaurer les paramètres par défaut et effacer les compteurs de la session actuelle.</x:String>
+  <x:String x:Key="Settings.ResetDescription">Restaurer les paramètres par défaut et effacer les compteurs de la session actuelle. Vos propres ponts sont conservés dans l'onglet Enregistrés du scanner.</x:String>
   <x:String x:Key="Settings.TorEngineSection">Moteur Tor</x:String>
   <x:String x:Key="Settings.TorEngine">Préférence d'exécution</x:String>
   <x:String x:Key="Settings.TorEngineAutomatic">Automatique (recommandé)</x:String>
