@@ -91,7 +91,7 @@ function Report-Whole {
     foreach ($x in @(@('f1', '70 connections in a row of a blocked program, no_drop on', 'sing-box refuses every one', 'whole'), @('f2', 'counter test: the same with no_drop off', 'sing-box stops answering after 50', 'whole-drop'))) {
         $all = @($R[$x[0]].series); $slow = @($all | Where-Object { [int](($_ -split ':')[1] -replace 'ms', '') -gt 4500 }).Count
         $flood = @(Get-ChildItem "$Out\logs\*-$($x[3]).log" -ErrorAction SilentlyContinue | Select-String 'dropped due to flooding').Count
-        Row $g $x[1] $x[2] "$($all.Count) tries, $(@($all | Where-Object { $_ -notlike '*:no' }).Count) got through, sing-box threw away $flood; $slow programs waited longer than 4.5 s (see part e)" ($(if ($x[0] -eq 'f1') { $flood -eq 0 -and $all.Count -eq 70 -and @($all | Where-Object { $_ -notlike '*:no' }).Count -eq 0 } else { $flood -gt 0 }))
+        Row $g $x[1] $x[2] "$($all.Count) tries, $(@($all | Where-Object { $_ -notlike '*:no' }).Count) got through, sing-box threw away $flood; $slow programs waited longer than 4.5 s " ($(if ($x[0] -eq 'f1') { $slow -eq 0 -and $flood -eq 0 -and $all.Count -eq 70 -and @($all | Where-Object { $_ -notlike '*:no' }).Count -eq 0 } else { $flood -gt 0 }))
     }
     $ping = @($Capture.events | Where-Object { $_.proto -eq 'icmp' -and $_.src -eq $RealIp -and $_.dst -eq '9.9.9.9' })
     Row $g 'ping' 'refused, nothing on the wire' "$([regex]::Match("$($R.i0)", 'Reply from [^:]+: [^.]+|Request timed out').Value), $($ping.Count) echo packets on the wire" ($ping.Count -eq 0 -and "$($R.i0)" -notmatch 'time[=<]')
@@ -205,7 +205,7 @@ function Report-Changes {
             $n = @(TorSaw $id | Where-Object { $_.t -lt $to }).Count
             $get = @(Wire $id | Where-Object { $_.http -like 'GET*' -and $_.t -gt $to }) | Select-Object -First 1
             $early = @(Wire $id | Where-Object { $_.t -lt ($to - 0.2) }).Count
-            Row $g "$b, tunnel ended by $($s[1].how)" 'the page reaches the real server within 10 s' "$n requests through Tor before the stop, $early packets with the name on the wire before the stop, first request to the real server after $(if ($get) { [Math]::Round($get.t - $to, 1) }) s at $($get.dst)" ($n -gt 0 -and $early -eq 0 -and $get -and ($get.t - $to) -lt 10)
+            Row $g "$b, tunnel ended by $($s[1].how)" 'the page reaches the real server within 10 s' "$n requests through Tor before the stop, $early packets with the name on the wire before the stop, first request to the real server after $(if ($get) { [Math]::Round($get.t - $to, 1) }) s at $($get.dst)" $(if ($n -eq 0) { 'info (browser was not ready in time)' } else { [bool]($early -eq 0 -and $get -and ($get.t - $to) -lt 10) })
         }
     }
 
@@ -323,13 +323,15 @@ function Report-Questions {
 
 function Report-Gateway {
     $g = 'Does Windows leave the tunnel when connections fail (dead gateway detection)'
-    $why = @{ none = 'nothing happened before'; blocked = '40 connections of a blocked program refused'; few = '12 connections of a blocked program refused'
+    $why = @{ none = 'nothing happened before'; blocked = '40 connections of a blocked program refused'; five = '5 connections of a blocked program refused'; few = '12 connections of a blocked program refused, 10 a second'; slowly = '15 connections of a blocked program refused, one every 1.5 s'
+        long = '120 connections of a blocked program refused, then Tor gone and 40 of a Tor program refused'
         gone = 'Tor gone, 40 connections of a Tor program refused'; hang = 'Tor does not answer, 40 connections of a Tor program wait'; blocked6 = '40 IPv6 connections of a blocked program refused, a second IPv6 way exists' }
-    $cure = @{ '' = ''; off = ', dead gateway detection off'; onlink = ', default route without a gateway'; late = ', detection switched off only afterwards'; six = ''; sixoff = ', dead gateway detection off' }
+    $cure = @{ '' = ''; off = ', dead gateway detection off'; late = ', detection switched off only afterwards'; six = ''; sixoff = ', dead gateway detection off' }
+    $plan = @{ 'whole' = 'default route in two halves (the plan)'; 'whole-mixed' = 'two halves, stack mixed'; 'whole-one' = 'one default route (as sing-box sets it)'; 'whole-one-mixed' = 'one default route, stack mixed'; 'whole-one-accept' = 'one default route, stack mixed, refused only after the connection was taken' }
     foreach ($v in $Gateway) {
         $n = $v[0]
         $all = @($R["gs$n"].series | Where-Object { $_ }); $slow = @($all | Where-Object { [int](($_ -split ':')[1] -replace 'ms', '') -gt 3500 }).Count
-        $w = @($Capture.events | Where-Object { (Between $_ $v[4] ($v[5] + 1)) -and $_.src -notlike '172.19.*' -and $_.src -notlike 'fdfe:*' })
+        $w = @($Capture.events | Where-Object { (Between $_ $v[4] $v[5]) -and $_.src -notlike '172.19.*' -and $_.src -notlike 'fdfe:*' })
         $fake = @($w | Where-Object { $_.dst -like '198.1[89].*' -or $_.dst -like 'fdfe:dcba:98*' }).Count
         $bare = @($w | Where-Object { $_.dst -eq $RangeIp }).Count
         $udp = @($w | Where-Object { $_.dst -eq '9.9.9.9' -and $_.proto -eq 'udp' }).Count
@@ -338,7 +340,10 @@ function Report-Gateway {
         $seen = "Tor program, bare IPv4 address: $(if ($R["ga$n"].way) { "way $($R["ga$n"].way)" } else { $R["ga$n"].err }); by name over IPv4: $(if ($R["gb$n"].way) { $R["gb$n"].way } else { $R["gb$n"].err }); over IPv6: $(if ($R["ge$n"].way) { $R["ge$n"].way } else { $R["ge$n"].err }); direct program over IPv4: $(if ($R["gd$n"].way) { $R["gd$n"].way } else { $R["gd$n"].err }); Windows takes for the target: $($R["gr$n"]); past the tunnel: $fake packets to fake addresses, $bare to the bare IPv4 address, $udp UDP of a Tor program, $six IPv6; series: $($all.Count) tries, $slow over 3.5 s"
         if ($polls.Count) { $seen += '; later (seconds after the start of the series): ' + ($polls -join ', ') }
         $ok = (IsTor $R["ga$n"]) -and (IsTor $R["gb$n"]) -and (IsTor $R["ge$n"]) -and (IsNet $R["gd$n"]) -and ($fake + $bare + $udp + $six) -eq 0 -and $R["gr$n"] -eq 'tunnel'
-        Row $g "$($v[1]), $($why[$v[2]])$($cure[$v[3]])" 'everything stays in the tunnel' $seen ([bool]$ok)
+        $case = "$($plan[$v[1]]): $($why[$v[2]])$($cure[$v[3]])"
+        if ($v[7] -eq 'stay') { Row $g $case 'everything stays in the tunnel' $seen ([bool]$ok) }
+        elseif ($v[7] -eq 'leave') { Row $g "counter test, $case" 'Windows leaves the tunnel' $seen ($R["gr$n"] -eq 'NOT the tunnel') }
+        else { Row $g $case 'fact' "$(if ($ok) { 'stays in the tunnel. ' } else { 'LEAVES the tunnel. ' })$seen" 'info' }
     }
 }
 

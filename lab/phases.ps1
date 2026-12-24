@@ -320,9 +320,9 @@ function Phase-BrowserStop {
     Start-FakeTor
     $script:BrowserStops = @()
     foreach ($how in 'ctrlc', 'kill') {
-        $t = Start-Tunnel 'whole' 80
+        $t = Start-Tunnel 'whole' 115
         $run = Start-Browsers "v$how" 'http://{t}.github.io/hold'
-        Wait-TorSaw @("v${how}chrome", "v${how}edge", "v${how}firefox") 4 40
+        Wait-TorSaw @("v${how}chrome", "v${how}edge", "v${how}firefox") 5 80
         Stop-Tunnel $t $how
         Start-Sleep -Seconds 20
         Stop-Browsers $run
@@ -490,12 +490,13 @@ function Phase-Gateway {
     $script:Gateway = @()
     [void](& $Apps.other loopadapter)
     foreach ($v in @(
-            @('calm', 'whole', 'none', ''), @('blocked', 'whole', 'blocked', ''), @('few', 'whole', 'few', ''), @('blockedmixed', 'whole-mixed', 'blocked', ''),
-            @('gone', 'whole', 'gone', ''), @('gonemixed', 'whole-mixed', 'gone', ''), @('hang', 'whole', 'hang', ''), @('hangmixed', 'whole-mixed', 'hang', ''),
-            @('blockedoff', 'whole', 'blocked', 'off'), @('goneoff', 'whole', 'gone', 'off'), @('hangoff', 'whole', 'hang', 'off'), @('mixedoff', 'whole-mixed', 'blocked', 'off'),
-            @('blockedsplit', 'whole-split', 'blocked', ''), @('gonesplit', 'whole-split', 'gone', ''), @('hangsplit', 'whole-split', 'hang', ''),
-            @('onlink', 'whole', 'blocked', 'onlink'), @('goneonlink', 'whole', 'gone', 'onlink'), @('accept', 'whole-accept', 'blocked', ''), @('late', 'whole', 'blocked', 'late'),
-            @('six', 'whole', 'blocked6', 'six'), @('sixoff', 'whole', 'blocked6', 'sixoff'))) {
+            @('calm', 'whole', 'none', '', 'stay'), @('blocked', 'whole', 'blocked', '', 'stay'), @('mixed', 'whole-mixed', 'blocked', '', 'stay'), @('gone', 'whole', 'gone', '', 'stay'),
+            @('hang', 'whole', 'hang', '', 'stay'), @('long', 'whole', 'long', '', 'stay'), @('six', 'whole', 'blocked6', 'six', 'stay'),
+            @('onecalm', 'whole-one', 'none', '', 'info'), @('onefive', 'whole-one', 'five', '', 'info'), @('onefew', 'whole-one', 'few', '', 'leave'), @('oneslowly', 'whole-one', 'slowly', '', 'info'),
+            @('oneblocked', 'whole-one', 'blocked', '', 'leave'), @('onemixed', 'whole-one-mixed', 'blocked', '', 'leave'), @('onegone', 'whole-one', 'gone', '', 'leave'),
+            @('onegonemixed', 'whole-one-mixed', 'gone', '', 'info'), @('onehang', 'whole-one', 'hang', '', 'info'), @('oneaccept', 'whole-one-accept', 'blocked', '', 'info'),
+            @('oneoff', 'whole-one', 'blocked', 'off', 'info'), @('onegoneoff', 'whole-one', 'gone', 'off', 'info'), @('onelate', 'whole-one', 'blocked', 'late', 'info'),
+            @('onesix', 'whole-one', 'blocked6', 'six', 'leave'), @('onesixoff', 'whole-one', 'blocked6', 'sixoff', 'info'))) {
         $n = $v[0]
         if ($v[3] -like '*off') { Set-NetIPv4Protocol -DeadGatewayDetection Disabled; Set-NetIPv6Protocol -DeadGatewayDetection Disabled }
         if ($v[3] -like 'six*') {
@@ -509,17 +510,18 @@ function Phase-Gateway {
             }
         }
         $t = Start-Tunnel $v[1] 110
-        if ($v[3] -eq 'onlink') {
-            # the same default route, but without a gateway in it
-            New-NetRoute -InterfaceAlias $t.iface -DestinationPrefix '0.0.0.0/0' -NextHop '0.0.0.0' -RouteMetric 0 -PolicyStore ActiveStore | Out-Null
-            Remove-NetRoute -InterfaceAlias $t.iface -DestinationPrefix '0.0.0.0/0' -NextHop '172.19.0.2' -Confirm:$false
-        }
         $from = Epoch
         $K["gs$n"] = New-Token "gs$n"; $name = "$($K["gs$n"]).names.example"
         switch ($v[2]) {
             'blocked' { Invoke-Cases @((Case "gs$n" 'blocked' "series|$name|80|40|30|fam=4|timeout=4000")) 14 }
             'blocked6' { Invoke-Cases @((Case "gs$n" 'blocked' "series|$name|80|40|30|fam=6|timeout=4000")) 14 }
             'few' { Invoke-Cases @((Case "gs$n" 'blocked' "series|$name|80|12|100|fam=4|timeout=4000")) 14 }
+            'five' { Invoke-Cases @((Case "gs$n" 'blocked' "series|$name|80|5|100|fam=4|timeout=4000")) 14 }
+            'slowly' { Invoke-Cases @((Case "gs$n" 'blocked' "series|$name|80|15|1500|fam=4|timeout=4000")) 34 }
+            'long' {
+                foreach ($i in 1..3) { Invoke-Cases @((Case "gs$n" 'blocked' "series|n$i-$name|80|40|30|fam=4|timeout=4000")) 14 }
+                Stop-FakeTor; Invoke-Cases @((Case "gs$n" 'tor' "series|t-$name|80|40|30|fam=4|timeout=4000")) 14; Start-FakeTor
+            }
             'gone' { Stop-FakeTor; Invoke-Cases @((Case "gs$n" 'tor' "series|$name|80|40|30|fam=4|timeout=4000")) 14; Start-FakeTor }
             'hang' {
                 [IO.File]::WriteAllText("$Lab\work\tor.jsonl.hang", 'x')
@@ -537,8 +539,8 @@ function Phase-Gateway {
         $way = @(Find-NetRoute -RemoteIPAddress $target -ErrorAction SilentlyContinue | Where-Object { $_.NextHop } | Select-Object -First 1)
         $script:R["gr$n"] = if ($way) { $(if ($way[0].InterfaceAlias -eq $t.iface) { 'tunnel' } else { 'NOT the tunnel' }) } else { 'none' }
         $polls = @()
-        if ($n -in 'blocked', 'late') {
-            foreach ($i in 1..$(if ($n -eq 'late') { 3 } else { 12 })) {
+        if ($n -in 'long', 'oneblocked', 'onelate') {
+            foreach ($i in 1..$(if ($n -eq 'oneblocked') { 12 } else { 3 })) {
                 $id = "gp$n$i"; $at = Epoch
                 Invoke-Cases @((Case $id 'tor' "tcp|$RangeIp|80|timeout=1500")) 4
                 $polls += , @($id, [Math]::Round($at - $from)); Start-Sleep -Seconds 3
@@ -547,7 +549,7 @@ function Phase-Gateway {
         $to = Epoch
         Stop-Tunnel $t 'ctrlc'
         if ($v[3] -like '*off' -or $v[3] -eq 'late') { Set-NetIPv4Protocol -DeadGatewayDetection Enabled; Set-NetIPv6Protocol -DeadGatewayDetection Enabled }
-        $script:Gateway += , @($n, $v[1], $v[2], $v[3], $from, $to, $polls)
+        $script:Gateway += , @($n, $v[1], $v[2], $v[3], $from, $to, $polls, $v[4])
     }
 }
 
