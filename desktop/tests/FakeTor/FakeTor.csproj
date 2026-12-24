@@ -2,4 +2,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="data/options.txt" LogicalName="options.txt" />
+  </ItemGroup>
 </Project>

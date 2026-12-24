@@ -1,0 +1,32 @@
+using Microsoft.Extensions.Time.Testing;
+
+namespace OnionHop.Tests.FakeTorTests;
+
+/// <summary>A clock that only runs when a test says so.</summary>
+public sealed class FastClock : FakeTimeProvider
+{
+    private readonly DateTimeOffset _start;
+
+    public FastClock() : base(new DateTimeOffset(2026, 12, 24, 18, 0, 0, TimeSpan.Zero)) => _start = GetUtcNow();
+
+    public TimeSpan Passed => GetUtcNow() - _start;
+
+    /// <summary>Lets time pass in steps until the task is done.</summary>
+    public async Task RunUntilAsync(Task done, int secondsPerStep = 5)
+    {
+        var limit = Task.Delay(FakeTorLab.Patience);
+        while (!done.IsCompleted && !limit.IsCompleted)
+        {
+            Advance(TimeSpan.FromSeconds(secondsPerStep));
+            // The work that waited for this moment gets a moment of real time.
+            await Task.WhenAny(done, Task.Delay(1));
+        }
+        await done.WaitAsync(TimeSpan.Zero);
+    }
+
+    public async Task<T> RunUntilAsync<T>(Task<T> done, int secondsPerStep = 5)
+    {
+        await RunUntilAsync((Task)done, secondsPerStep);
+        return await done;
+    }
+}
