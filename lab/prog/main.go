@@ -171,11 +171,23 @@ func main() {
 			}()
 		}
 		wait.Wait()
-	case "-udpexit": // HOST PORT: one datagram, and the program is gone
+	case "-udpexit": // HOST PORT MILLISECONDS: one datagram, and the program is gone after that time
+		pause, _ := strconv.Atoi(args[3])
 		if conn, err := net.Dial("udp", net.JoinHostPort(args[1], args[2])); err == nil {
 			conn.Write([]byte("hello"))
 		}
+		time.Sleep(time.Duration(pause) * time.Millisecond)
 		os.Exit(0)
+	case "-udpclose": // HOST PORT COUNT: datagrams from sockets that are closed at once, while the program goes on
+		count, _ := strconv.Atoi(args[3])
+		for i := 0; i < count; i++ {
+			if conn, err := net.Dial("udp", net.JoinHostPort(args[1], args[2])); err == nil {
+				conn.Write([]byte("hello"))
+				conn.Close()
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		time.Sleep(2 * time.Second)
 	case "-tcpexit": // HOST PORT: one request, and the program is gone without waiting for the answer
 		if conn, err := net.DialTimeout("tcp", net.JoinHostPort(args[1], args[2]), 10*time.Second); err == nil {
 			fmt.Fprintf(conn, "GET /cli HTTP/1.0\r\n\r\n")

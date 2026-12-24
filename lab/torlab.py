@@ -321,6 +321,22 @@ def setconf(lab, text):
     return answer[0].startswith("OK")
 
 
+def stay(lab, token, title):
+    """Does a login stay on one way while a program goes on working? 12 logins, one request every 5 seconds."""
+    steady_ones = [token("stable" + title[:4].strip(), i) for i in range(1, 13)]
+    began = time.time()
+    rounds = 0
+    while time.time() - began < 90:
+        at_once(lab, steady_ones, page=False)
+        rounds += 1
+        time.sleep(3)
+    listed, used = {c.id: c for c in lab.circuits()}, lab.streams_of(began)
+    ways = [len({listed[c].way if c in listed else c for c in used.get(login, [])}) for login in steady_ones]
+    exits = [len({listed[c].exit for c in used.get(login, []) if c in listed}) for login in steady_ones]
+    lab.row(f"{title}12 logins, {rounds} requests each within 90 s", "each login stays on one way", f"{sum(w == 1 for w in ways)} of 12 stayed; ways per login {sorted(ways)}, "
+            f"different exits per login {sorted(exits)}", all(w == 1 for w in ways))
+
+
 def run_main(lab, plain_port, keep_port, steps, settings):
     token = lambda group, i: (MAGIC, f"{group}-{i:02d}-{os.urandom(8).hex()}")
     with lab.lock:
@@ -332,6 +348,13 @@ def run_main(lab, plain_port, keep_port, steps, settings):
         began = time.time()
         results = at_once(lab, many, page=False, gap=settings.get("gap", 0))
         own_ways(lab, settings["title"], many, results, began)
+        if "live" in steps:     # the same Tor before and after ConfluxEnabled is switched off while it runs
+            stay(lab, token, "Conflux on: ")
+            setconf(lab, "SETCONF ConfluxEnabled=0")
+            time.sleep(5)
+            pairs = sum(1 for c in lab.circuits() if c.set)
+            stay(lab, token, "ConfluxEnabled switched to 0 while running: ")
+            lab.numbers["legs of Conflux pairs 5 s after the switch"] = pairs
         return
 
     # 1. thirty logins at the same time
@@ -339,6 +362,12 @@ def run_main(lab, plain_port, keep_port, steps, settings):
     began = time.time()
     first = at_once(lab, logins)
     own_ways(lab, "30 at once", logins, first, began)
+    seen = [r["ip"] for r in first if "ip" in r]
+    for index, result in enumerate(first):
+        if "SSL" in result.get("error", ""):    # the site closed during the TLS start: one more try on the same login
+            again = ask(lab, logins[index])
+            lab.numbers["site closed during the TLS start, second try"] = lab.numbers.get("site closed during the TLS start, second try", []) + [again.get("error", "page came")]
+            first[index] = again
     seen = [r["ip"] for r in first if "ip" in r]
     lab.row("30 at once: address the site saw", "30 answers through Tor", f"{len(seen)} answers, {sum(r.get('tor', False) for r in first)} known as Tor, "
             f"{len(set(seen))} different addresses, {times(first, 'done')}", len(seen) == 30 and all(r.get("tor") for r in first))
@@ -511,20 +540,8 @@ def run_main(lab, plain_port, keep_port, steps, settings):
             own_ways(lab, "30 at once, exit pinned to one relay", single, at_once(lab, single, page=False), began, one_exit=True)
         setconf(lab, "RESETCONF ExitNodes")
 
-    # Does a login stay on one way while a program goes on working? 12 logins, one request every 5 seconds.
     if "stable" in steps:
-        steady_ones = [token("stable", i) for i in range(1, 13)]
-        began = time.time()
-        rounds = 0
-        while time.time() - began < 90:
-            at_once(lab, steady_ones, page=False)
-            rounds += 1
-            time.sleep(3)
-        listed, used = {c.id: c for c in lab.circuits()}, lab.streams_of(began)
-        ways = [len({listed[c].way if c in listed else c for c in used.get(login, [])}) for login in steady_ones]
-        exits = [len({listed[c].exit for c in used.get(login, []) if c in listed}) for login in steady_ones]
-        lab.row(f"12 logins, {rounds} requests each within 90 s", "each login stays on one way", f"{sum(w == 1 for w in ways)} of 12 stayed; ways per login {sorted(ways)}, "
-                f"different exits per login {sorted(exits)}", all(w == 1 for w in ways))
+        stay(lab, token, "")
 
     # 9. how long does a login keep its circuit? Ten minutes by default; here 20 seconds to see it.
     if "age" in steps:

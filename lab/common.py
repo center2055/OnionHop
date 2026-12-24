@@ -159,8 +159,13 @@ def build_config(cases, socks, tun, log_file):
                 add(case, kind, port, "tcp", *conditions[kind])
         if case.get("udp"):
             add(case, "udp", UDP_PORT, "udp", {"process_path": [path]})
+        if case.get("unknown"):     # last of this case: a connection for which no program was found at all
+            action = {"action": "reject"} if case["unknown"] == "refuse" else {"outbound": "unknown"}
+            rules.append({"type": "logical", "mode": "and", "rules": [{"ip_cidr": [case["ip"] + "/32"]}, {"process_path_regex": ["."], "invert": True}], **action})
     outbounds.append({"type": "socks", "tag": "none", "server": socks[0], "server_port": socks[1], "version": "5",
                       "username": "none", "password": "lab"})
+    outbounds.append({"type": "socks", "tag": "unknown", "server": socks[0], "server_port": socks[1], "version": "5",
+                      "username": "unknown", "password": "lab"})
     outbounds.append({"type": "direct", "tag": "direct"})
     # Whatever is not a test address goes out directly: on the Windows runner that keeps its own connection alive.
     rules.append({"ip_cidr": [NET + "0/24", NET6 + "/32"], "outbound": "none"})
@@ -226,30 +231,42 @@ def evaluate(cases, log_file, socks_log):
 
 # Many connections, short lives, sockets without a fixed target: is the program always found?
 # In the mode "only some apps" a connection whose program is not found would go out past Tor.
+# "unknown": a last rule takes what has no program (process_path_regex "." turned around) to a way of its own, or refuses it.
+def udp_exit(pause):
+    return lambda ip: ["-udpexit", ip, str(UDP_PORT), str(pause)]
+
+
 STRESS = [
-    ("many", "3000 short connections of one program, 60 at a time", "tcp", 1, lambda ip: ["-many", ip, "8001", "3000", "60"]),
-    ("starts", "400 starts of a program, one connection each, 25 at a time", "tcp", 400, lambda ip: [ip, "8001"]),
-    ("tcpexit", "200 starts, one request, program ends without waiting", "tcp", 200, lambda ip: ["-tcpexit", ip, "8001"]),
-    ("udp4", "UDP from 100 sockets without a fixed target (IPv4)", "udp", 1, lambda ip: ["-udpopen", "udp4", ip, str(UDP_PORT), "100"]),
-    ("udpdual", "UDP from 100 sockets without a fixed target (IPv6 socket, IPv4 target)", "udp", 1, lambda ip: ["-udpopen", "udp", ip, str(UDP_PORT), "100"]),
-    ("udpexit", "200 starts, one datagram, program ends at once", "udp", 200, lambda ip: ["-udpexit", ip, str(UDP_PORT)]),
+    ("udp4", "UDP from 100 sockets without a fixed target (IPv4)", "udp", 1, lambda ip: ["-udpopen", "udp4", ip, str(UDP_PORT), "100"], "mark"),
+    ("udpdual", "UDP from 100 sockets without a fixed target (IPv6 socket, IPv4 target)", "udp", 1, lambda ip: ["-udpopen", "udp", ip, str(UDP_PORT), "100"], "mark"),
+    ("udpexit0", "100 starts, one datagram, program ends at once", "udp", 100, udp_exit(0), "mark"),
+    ("udpexit10", "the same, program ends after 10 ms", "udp", 100, udp_exit(10), "mark"),
+    ("udpexit50", "the same, program ends after 50 ms", "udp", 100, udp_exit(50), "mark"),
+    ("udpexit250", "the same, program ends after 250 ms", "udp", 100, udp_exit(250), "mark"),
+    ("udpexitno", "100 starts, program ends at once, connections without a program are refused", "udp", 100, udp_exit(0), "refuse"),
+    ("udpclose", "One program, 100 datagrams, each socket closed at once, the program goes on", "udp", 1, lambda ip: ["-udpclose", ip, str(UDP_PORT), "100"], "mark"),
+    ("tcpexit", "200 starts, one request, program ends without waiting", "tcp", 200, lambda ip: ["-tcpexit", ip, "8001"], "mark"),
+    ("starts", "400 starts of a program, one connection each, 25 at a time", "tcp", 400, lambda ip: [ip, "8001"], "mark"),
+    ("many", "3000 short connections of one program, 60 at a time", "tcp", 1, lambda ip: ["-many", ip, "8001", "3000", "60"], "mark"),
 ]
 
 
-def stress_cases(cases, install):
-    """Adds the cases to the config; the numbers come from tally()."""
+def stress_cases(install, foreign=None):
+    """Adds the cases to the config; the numbers come from tally(). foreign: a case whose program the core cannot see."""
     made = []
-    for ident, title, kind, starts, arguments in STRESS:
+    for ident, title, kind, starts, arguments, unknown in STRESS + ([foreign] if foreign else []):
         path = str(install(ident))
-        case = {"id": "s-" + ident, "title": title, "ip": NET + str(101 + len(made)), "path": path, "ports": {"exact": 8001}, "udp": kind == "udp", "kind": kind, "starts": starts, "arguments": arguments}
+        case = {"id": "s-" + ident, "title": title, "ip": NET + str(101 + len(made)), "path": path, "ports": {"exact": 8001}, "udp": kind == "udp", "kind": kind, "starts": starts,
+                "arguments": arguments, "unknown": unknown}
         made.append(case)
     return made
 
 
-def run_stress(made, prefix):
+def run_stress(made, prefix, foreign=None, note=print):
     import subprocess
     for case in made:
-        command, left, lock = [*prefix, case["path"], *case["arguments"](case["ip"])], [case["starts"]], threading.Lock()
+        start = foreign if case["id"] == "s-foreign" else [*prefix, case["path"]]
+        command, left, lock, began = [*start, *case["arguments"](case["ip"])], [case["starts"]], threading.Lock(), time.time()
 
         def worker():
             while True:
@@ -257,12 +274,16 @@ def run_stress(made, prefix):
                     if not left[0]:
                         return
                     left[0] -= 1
-                subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60, check=False)
+                try:
+                    subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60, check=False)
+                except subprocess.TimeoutExpired:
+                    pass
 
         rows = [threading.Thread(target=worker) for _ in range(min(25, case["starts"]))]
         [row.start() for row in rows]
         [row.join() for row in rows]
         time.sleep(1)
+        note("stress", case["id"], f"{time.time() - began:.1f} s")
 
 
 def tally(made, log_file, socks_log):
@@ -275,12 +296,12 @@ def tally(made, log_file, socks_log):
     for case in made:
         seen = logins.get((case["kind"], case["ip"]), [])
         mine = [c for c in connections.values() if c["to"] and c["to"][0] == case["ip"]]
-        right = sum(login.startswith(case["id"]) for login in seen)
+        right, unknown = sum(login.startswith(case["id"]) for login in seen), sum(login == "unknown" for login in seen)
         errors = sorted({re.sub(r" for .*|\(.*?\)", "", c["error"]) for c in mine if c["error"]})
-        rows.append({"title": case["title"], "way": len(seen), "right": right, "wrong": len(seen) - right,
+        rows.append({"title": case["title"], "way": len(seen), "right": right, "unknown": unknown, "past": len(seen) - right - unknown, "refused": sum("reject" in " ".join(c["match"]) for c in mine),
                      "in log": len(mine), "not found in log": sum(c["path"] is None for c in mine), "errors": errors})
-    lines = ["### Is the program found every time?", "", "| Case | Reached the way out | By the rule of the program | Past the rule | Log: connections without a program |", "|---|---|---|---|---|"]
-    lines += [f"| {r['title']} | {r['way']} | {r['right']} | {r['wrong']}{' !!' if r['wrong'] else ''} | {r['not found in log']} of {r['in log']} {'; '.join(r['errors'])} |" for r in rows]
+    lines = ["### Is the program found every time?", "", "| Case | Reached a way out | By the rule of the program | Not found, by the rule for connections without a program | Past both | Refused | Log: connections without a program |", "|---|---|---|---|---|---|---|"]
+    lines += [f"| {r['title']} | {r['way']} | {r['right']} | {r['unknown']} | {r['past']} | {r['refused']} | {r['not found in log']} of {r['in log']} {'; '.join(r['errors'])} |" for r in rows]
     return rows, "\n".join(lines) + "\n"
 
 

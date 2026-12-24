@@ -323,7 +323,8 @@ def part_a():
     case("six", "IPv6 connection", six, None, f"^{APPS}/Six/", listed="own program")
     cases[-1]["ip"] = common.NET6 + "15"
     starts.append(("six", direct(six)(cases[-1]["ip"])))
-    stress = common.stress_cases(cases, lambda ident: install("stress-" + ident, "Stress"))
+    stress = common.stress_cases(lambda ident: install("stress-" + ident, "Stress"),
+                                 ("foreign", "Container: 50 starts, one connection each", "tcp", 50, lambda ip: [ip, "8001"], "mark"))
 
     log, socks = "/tmp/e5/a.log", OUT / "socks-a.jsonl"
     config = common.build_config(cases + stress, ("127.0.0.1", 9250), {"stack": "gvisor", "strict_route": True}, log)
@@ -366,7 +367,7 @@ def part_a():
         if process:
             end(process)
     began = time.time()
-    common.run_stress(stress, ns("lab"))
+    common.run_stress(stress, ns("lab"), ns("box", stress[-1]["path"]), say)
     say(f"stress done after {time.time() - began:.0f} s")
     end(fake)
     run("flatpak", "kill", "org.mozilla.firefox")
@@ -486,7 +487,7 @@ def main():
         full = ["again", "plain", "close", "renew", "forms", "pinned", "stable", "age", "many"]
         plans = [("a", "Part B, Linux: one Tor as it comes (Conflux on)", {"steps": full}),
                  ("b", "Part B, Linux: the same with ConfluxEnabled 0", {"steps": ["again", "close", "renew", "stable", "pinned", "age"]}),
-                 ("c", "Part B, Linux: 100 logins at once on a fresh Tor", {"steps": ["crowd"], "crowd": 100, "wait": 60, "title": "100 at once"}),
+                 ("c", "Part B, Linux: 100 logins at once on a fresh Tor", {"steps": ["crowd", "live"], "crowd": 100, "wait": 60, "title": "100 at once"}),
                  ("d", "Part B, Linux: 100 logins, two per second, on a fresh Tor", {"steps": ["crowd"], "crowd": 100, "gap": 0.5, "wait": 200, "title": "100, two per second"}),
                  ("e", "Part B, Linux: 100 logins at once on a fresh Tor with MaxClientCircuitsPending 128", {"steps": ["crowd"], "crowd": 100, "wait": 130, "title": "100 at once, 128 pending"})]
         for letter, heading, more in plans:

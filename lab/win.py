@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tarfile
@@ -291,21 +292,10 @@ def part_a():
     shutil.copy(WORK / "labprog.exe", renamed)
     case("afterwards", "The same program, started again after the update", renamed, own(renamed), renamed.parent, listed="path on the disk", wrong=str(moved))
 
-    six = install("Six App", "Six App.exe")
-    case("six", "IPv6 connection", six, None, six.parent, listed="path on the disk")
-    cases[-1]["ip"] = common.NET6 + "15"
-    starts.append(("six", own(six)(cases[-1]["ip"])))
-    stress = common.stress_cases(cases, lambda ident: install("Stress App", f"Stress {ident}.exe"))
-
     log, socks = str(WORK / "a.log"), OUT / "socks-a.jsonl"
-    config = common.build_config(cases + stress, ("127.0.0.1", 9250), {"stack": "mixed", "strict_route": False, "route_address": [common.NET + "0/24", common.NET6 + "/32"]}, log)
+    config = four(common.build_config(cases, ("127.0.0.1", 9250), {"stack": "mixed", "strict_route": False, "route_address": [common.NET + "0/24"]}, log))
     fake = subprocess.Popen([sys.executable, str(LAB / "common.py"), "fakesocks", "127.0.0.1", "9250", str(socks)], stdout=subprocess.DEVNULL, stderr=open(OUT / "fakesocks.err", "w"))
-    try:
-        core = start_tunnel(config, log, "a", 290)
-    except RuntimeError as error:
-        say("with IPv6:", str(error)[-300:])
-        config["inbounds"][0].update(address=["172.19.0.1/30"], route_address=[common.NET + "0/24"])
-        core = start_tunnel(config, log, "a", 290)
+    core = start_tunnel(config, log, "a", 170)
     began, jobs = time.time(), {}
     for ident, command in starts:
         jobs[ident] = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=open(WORK / f"out-{ident}.txt", "wb"), stderr=subprocess.STDOUT)
@@ -317,9 +307,6 @@ def part_a():
     for job in [*jobs.values(), waiting]:
         if job.poll() is None:
             tree(job.pid)
-    began = time.time()
-    common.run_stress(stress, [])
-    say(f"stress done after {time.time() - began:.0f} s")
     core.kill()
     core.wait()
     fake.kill()
@@ -333,10 +320,78 @@ def part_a():
             row["seen_paths"] = sorted({re.sub(r" for [\d.:]+", "", p) for p in row["seen_paths"]})
     (OUT / "result-a.json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
     SECTIONS.append(common.table(rows, f"Part A, Windows ({must('cmd.exe', '/c', 'ver')}, sing-box 1.14.9, tunnel for 203.0.113.0/24 only)"))
-    numbers, text = common.tally(stress, log, socks)
-    (OUT / "result-stress.json").write_text(json.dumps(numbers, indent=1), encoding="utf-8")
-    SECTIONS.append(text)
-    (OUT / "log-stress.txt").write_text("".join(common.lab_lines(log, [c["ip"] for c in stress], 60000)[-3000:]), encoding="utf-8")
+
+
+def four(config):
+    """The same without IPv6 on the adapter."""
+    config["inbounds"][0]["address"] = ["172.19.0.1/30"]
+    return config
+
+
+# ------------------------------------------------------------------ two parts that run on machines of their own
+
+def pulse(stop):
+    """Does this machine itself still reach the internet? One line for every change."""
+    last = None
+    addresses = [a[4][0] for a in socket.getaddrinfo("github.com", 443, socket.AF_INET)]
+    while not stop.is_set():
+        try:
+            socket.create_connection((addresses[0], 443), 3).close()
+            direct = "connects"
+        except OSError as error:
+            direct = type(error).__name__
+        try:
+            socket.getaddrinfo(f"{os.urandom(3).hex()}.github.com", 443)
+            names = "answer"
+        except socket.gaierror as error:
+            names = "answer" if error.errno in (11001, 11004) else str(error.errno)
+        if (now := (direct, names)) != last:
+            say("pulse: github.com by address", direct, "| names", names)
+            last = now
+        stop.wait(1)
+
+
+def alone(part):
+    """IPv6 (six) or many connections (stress), each with the tunnel on a machine of its own: run 3 lost the machine there."""
+    log, socks = str(WORK / f"{part}.log"), OUT / f"socks-{part}.jsonl"
+    fake = subprocess.Popen([sys.executable, str(LAB / "common.py"), "fakesocks", "127.0.0.1", "9250", str(socks)], stdout=subprocess.DEVNULL, stderr=open(OUT / "fakesocks.err", "w"))
+    stop = threading.Event()
+    threading.Thread(target=pulse, args=(stop,), daemon=True).start()
+    time.sleep(3)
+    if part == "six":
+        cases = []
+        for ident, title, ip in (("six", "IPv6 connection", common.NET6 + "15"), ("both", "IPv4 connection beside it", common.NET + "16")):
+            path = install("Six App", f"Six {ident}.exe")
+            cases.append({"id": ident, "title": title, "ip": ip, "path": str(path), "folder": pattern(path.parent), "wrong": r"C:\Windows\explorer.exe", "listed": "path on the disk"})
+        config = common.build_config(cases, ("127.0.0.1", 9250), {"stack": "mixed", "strict_route": False, "route_address": [common.NET + "0/24", common.NET6 + "/32"]}, log)
+        core = start_tunnel(config, log, part, 40)
+        say("adapters:", run("powershell", "-NoProfile", "-Command", "Get-NetIPInterface | Format-Table -HideTableHeaders ifIndex,InterfaceAlias,AddressFamily,InterfaceMetric,ConnectionState | Out-String -Width 120", limit=30)[1])
+        jobs = [subprocess.Popen([c["path"], c["ip"], "8001-8008"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for c in cases]
+        for job in jobs:
+            try:
+                job.wait(20)
+            except subprocess.TimeoutExpired:
+                tree(job.pid)
+        core.kill()
+        core.wait()
+        rows = common.evaluate(cases, log, socks)
+        (OUT / "result-six.json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
+        (OUT / "log-six.txt").write_text("".join(common.lab_lines(log, [c["ip"] for c in cases])), encoding="utf-8")
+        SECTIONS.append(common.table(rows, "Windows, IPv6 in the tunnel"))
+    else:
+        cases = common.stress_cases(lambda ident: install("Stress App", f"Stress {ident}.exe"))
+        config = four(common.build_config(cases, ("127.0.0.1", 9250), {"stack": "mixed", "strict_route": False, "route_address": [common.NET + "0/24"]}, log))
+        core = start_tunnel(config, log, part, 420)
+        common.run_stress(cases, [], None, say)
+        core.kill()
+        core.wait()
+        numbers, text = common.tally(cases, log, socks)
+        (OUT / "result-stress.json").write_text(json.dumps(numbers, indent=1), encoding="utf-8")
+        (OUT / "log-stress.txt").write_text("".join(common.lab_lines(log, [c["ip"] for c in cases], 60000)[-3000:]), encoding="utf-8")
+        SECTIONS.append(text)
+    time.sleep(5)
+    stop.set()
+    fake.kill()
 
 
 # ------------------------------------------------------------------ part B
@@ -417,6 +472,19 @@ def write_result():
 
 def main():
     WORK.mkdir()
+    part = os.environ.get("LAB_PART", "main")
+    if part != "main":
+        jobs = [threading.Thread(target=guarded, args=(name, job)) for name, job in (("singbox", get_singbox), ("program", lambda: build("windows", WORK / "labprog.exe")))]
+        [t.start() for t in jobs]
+        [t.join() for t in jobs]
+        try:
+            alone(part)
+        except Exception:
+            traceback.print_exc()
+            SECTIONS.append(f"Part {part} stopped: " + traceback.format_exc()[-800:])
+            run("taskkill", "/F", "/IM", "sing-box.exe")
+        write_result()
+        return say("all done")
     jobs = {name: threading.Thread(target=guarded, args=(name, job), daemon=True) for name, job in (("tor", get_tor), ("singbox", get_singbox), ("programs", programs))}
     [t.start() for t in jobs.values()]
     jobs["tor"].join(250)

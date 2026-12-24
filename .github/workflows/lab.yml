@@ -36,17 +36,23 @@ jobs:
           path: out
           retention-days: 14
   windows:
+    name: windows (${{ matrix.part }})
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 40
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [main, six, stress]
     steps:
       - uses: actions/checkout@v4
         continue-on-error: true
       - name: Run the experiment
         continue-on-error: true
-        timeout-minutes: 45
+        timeout-minutes: 30
         env:
           ONIONHOP_DISPOSABLE_MACHINE: "1"
+          LAB_PART: ${{ matrix.part }}
         run: powershell -NoProfile -ExecutionPolicy Bypass -File lab/run.ps1
       - name: Result
         if: always()
@@ -57,6 +63,6 @@ jobs:
         if: always()
         continue-on-error: true
         with:
-          name: lab-windows
+          name: lab-windows-${{ matrix.part }}
           path: out
           retention-days: 14

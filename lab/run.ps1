@@ -10,7 +10,7 @@ New-Item -ItemType Directory -Force out | Out-Null
 $env:PYTHONUTF8 = '1'
 $python = (Get-Command python.exe).Source
 $job = Start-Process -FilePath $python -ArgumentList 'lab\win.py' -NoNewWindow -PassThru -RedirectStandardOutput out\run.log -RedirectStandardError out\run.err
-if (-not $job.WaitForExit(1500 * 1000)) {
+if (-not $job.WaitForExit(1200 * 1000)) {
     Add-Content out\run.log 'win.py took too long and was stopped'
     & taskkill.exe /F /T /PID $job.Id | Out-Null
 }
