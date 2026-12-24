@@ -4243,11 +4243,11 @@ public sealed class OnionHopClient : IDisposable
     }
 
     /// <summary>
-    /// An HTTP client whose requests go through the connected Tor SOCKS port, for the app's own lookups
-    /// of sites that are blocked locally (Onionoo for the country and relay lists). Null while not
-    /// connected. The caller disposes it.
+    /// An HTTP client whose requests go through the connected Tor SOCKS port, for the app's own lookups:
+    /// sites that are blocked locally (Onionoo for the country and relay lists), and the update check,
+    /// which must never go direct. Null while not connected. The caller disposes it.
     /// </summary>
-    public HttpClient? CreateTorHttpClient(TimeSpan timeout)
+    public HttpClient? CreateTorHttpClient(TimeSpan timeout, bool followRedirects = true)
     {
         var socksPort = _activeSocksPort;
         if (!_isConnected || _isDisconnecting || socksPort <= 0)
@@ -4255,7 +4255,7 @@ public sealed class OnionHopClient : IDisposable
             return null;
         }
 
-        return Socks5HttpClient.Create("127.0.0.1", socksPort, timeout);
+        return Socks5HttpClient.Create("127.0.0.1", socksPort, timeout, followRedirects);
     }
 
     /// <summary>

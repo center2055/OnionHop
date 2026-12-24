@@ -389,6 +389,10 @@
   <x:String x:Key="Home.DetailKillSwitch">Die Verbindung ist unerwartet abgebrochen. Damit nichts ohne Tor rausgeht, ist der gesamte Internetverkehr blockiert. Gib das Internet frei, um deine normale Verbindung zu nutzen, oder verbinde dich neu.</x:String>
   <x:String x:Key="Home.RestoreInternet">Internet freigeben</x:String>
   <x:String x:Key="Home.LatestActivity">Zuletzt</x:String>
+  <x:String x:Key="Home.NewVersionTitle">OnionHop {0} ist da</x:String>
+  <x:String x:Key="Home.NewVersionBody">Du hast Version {0}. Die Download-Seite öffnet sich in deinem Browser.</x:String>
+  <x:String x:Key="Home.NewVersionOpen">Download-Seite öffnen</x:String>
+  <x:String x:Key="Home.NewVersionHide">Diese Version ausblenden</x:String>
   <x:String x:Key="Home.ViewLogs">Protokolle anzeigen</x:String>
   <x:String x:Key="Home.ConnectionSection">Verbindung</x:String>
   <x:String x:Key="Home.MoreSettings">Weitere Einstellungen</x:String>
@@ -415,7 +419,7 @@
   <x:String x:Key="Settings.AutoConnectHint">Startet die App bereits bereit zum Verbinden.</x:String>
   <x:String x:Key="Settings.AutoStartHint">Steuert, ob OnionHop mit der Desktop-Sitzung startet.</x:String>
   <x:String x:Key="Settings.MinimizeToTrayHint">Beim Schließen bleibt OnionHop im Tray bzw. in der Menüleiste aktiv.</x:String>
-  <x:String x:Key="Settings.AutoUpdateHint">Prüft GitHub-Release-Metadaten und zeigt neuere Builds an.</x:String>
+  <x:String x:Key="Settings.AutoUpdateHint">Solange du verbunden bist, fragt OnionHop einmal am Tag über Tor bei GitHub nach und zeigt dir auf der Startseite, wenn es eine neue Version gibt. Es installiert nichts von selbst. Wenn du dich nicht verbinden kannst, zeigt auch die Seite „Über“ neue Versionen, fragt GitHub dann aber direkt.</x:String>
   <x:String x:Key="Settings.DiscordStatusHint">Optionale Rich Presence. Es werden keine Verkehrs- oder Inhaltsdaten geteilt.</x:String>
   <x:String x:Key="Settings.AppearanceModeHint">Der Systemeinstellung folgen oder immer hell bzw. dunkel verwenden.</x:String>
   <x:String x:Key="Settings.AccentColor">Akzentfarbe</x:String>
@@ -560,11 +564,6 @@
   <x:String x:Key="Status.ProtectionOffDetail">Der Datenverkehr nutzt aktuell den normalen Netzwerkpfad.</x:String>
   <x:String x:Key="Status.EngineClassicDetail">Die klassische Runtime ist heute aktiv.</x:String>
   <x:String x:Key="Status.EngineAutomaticDetail">Automatisch löst aktuell auf die klassische Runtime auf.</x:String>
-  <x:String x:Key="Status.UpdateChecksOff">Update-Prüfung deaktiviert</x:String>
-  <x:String x:Key="Status.UpdateChecking">Prüfe auf Updates</x:String>
-  <x:String x:Key="Status.UpdateUnknown">Update-Status nicht verfügbar</x:String>
-  <x:String x:Key="Status.UpdateAvailable">Update verfügbar: {0}</x:String>
-  <x:String x:Key="Status.UpdateCurrent">Aktuell</x:String>
   <!-- Routing rules and other strings that were English-only in every translation -->
   <x:String x:Key="Home.IpGeoCaveat">Das angezeigte Land wird aus dieser IP geschätzt und kann von deinem gewählten Austrittsland abweichen. Tor leitet trotzdem über das gewählte Austrittsland.</x:String>
   <x:String x:Key="Logs.TabBridges">Aktuelle Bridge</x:String>

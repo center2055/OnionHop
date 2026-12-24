@@ -121,4 +121,24 @@ public sealed class UserSettingsTests
         Assert.NotNull(deserialized);
         Assert.True(deserialized.PersistentAdminHelperEnabled);
     }
+
+    [Fact]
+    public void The_update_notice_survives_a_restart()
+    {
+        var original = new UserSettings
+        {
+            UpdateCheckDefaultsVersion = 1,
+            LatestReleaseTag = "v3.14",
+            HiddenReleaseTag = "v3.13",
+            LastUpdateCheckUtc = new DateTimeOffset(2027, 1, 10, 12, 0, 0, TimeSpan.Zero)
+        };
+
+        var loaded = JsonSerializer.Deserialize<UserSettings>(JsonSerializer.Serialize(original, SaveOptions), LoadOptions);
+
+        Assert.NotNull(loaded);
+        Assert.Equal(1, loaded.UpdateCheckDefaultsVersion);
+        Assert.Equal("v3.14", loaded.LatestReleaseTag);
+        Assert.Equal("v3.13", loaded.HiddenReleaseTag);
+        Assert.Equal(original.LastUpdateCheckUtc, loaded.LastUpdateCheckUtc);
+    }
 }

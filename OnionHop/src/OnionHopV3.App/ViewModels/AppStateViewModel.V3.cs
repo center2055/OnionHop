@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -7,6 +8,7 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using OnionHopV3.App.Services;
 using OnionHopV3.Core;
 using OnionHopV3.Core.Models;
@@ -35,7 +37,10 @@ public sealed partial class AppStateViewModel
     public const string UpdateChannelStable = "stable";
     public const string UpdateChannelPreview = "preview";
 
-    private readonly UpdateService _updateService = new();
+    private static readonly ReleaseTag? RunningRelease = ReleaseTag.TryParse("v" + ReadSemanticVersion());
+
+    private DateTimeOffset? _lastUpdateCheckUtc;
+    private int _updateCheckSerial;
 
     public ObservableCollection<LocalizedOption> AccentColorOptions { get; } = [];
     public ObservableCollection<LocalizedOption> TextScaleOptions { get; } = [];
@@ -51,16 +56,21 @@ public sealed partial class AppStateViewModel
     [ObservableProperty] private LocalizedOption? _selectedTorEngineOption;
     [ObservableProperty] private string _selectedRelayRefreshInterval = RelayRefreshTwelveHours;
     [ObservableProperty] private LocalizedOption? _selectedRelayRefreshIntervalOption;
-    [ObservableProperty] private string _selectedUpdateChannel = UpdateChannelStable;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsUpdateAvailable), nameof(ShowUpdateNotice), nameof(UpdateNoticeTitle))]
+    private string _selectedUpdateChannel = UpdateChannelStable;
     [ObservableProperty] private LocalizedOption? _selectedUpdateChannelOption;
     [ObservableProperty] private bool _clearSessionDataOnDisconnect;
     [ObservableProperty] private bool _dnsLeakProtectionEnabled = true;
     [ObservableProperty] private bool _clipboardProtectionEnabled;
     [ObservableProperty] private bool _persistentAdminHelperEnabled;
     [ObservableProperty] private bool _blockUdpTraffic = true;
-    [ObservableProperty] private string _updateStatusText = "Checking updates";
-    [ObservableProperty] private string _updateStatusTone = "neutral";
-    [ObservableProperty] private string _latestAvailableVersion = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsUpdateAvailable), nameof(ShowUpdateNotice), nameof(UpdateNoticeTitle))]
+    private string? _latestReleaseTag;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowUpdateNotice))]
+    private string? _hiddenReleaseTag;
     [ObservableProperty] private long _sessionBytesReceived;
     [ObservableProperty] private long _sessionBytesSent;
     [ObservableProperty] private int _sessionCircuitCount;
@@ -152,6 +162,15 @@ public sealed partial class AppStateViewModel
     };
 
     public string StatusBarVersionText => $"v{FormatVersion(GetCurrentAppVersion())}";
+
+    private bool WantsPreviews => SelectedUpdateChannel == UpdateChannelPreview;
+    private ReleaseTag? NewerRelease => UpdateService.FindNewer(LatestReleaseTag, RunningRelease, WantsPreviews);
+
+    public bool IsUpdateAvailable => NewerRelease != null;
+    public bool ShowUpdateNotice => AutoUpdate && NewerRelease is { } newer && newer.Tag != HiddenReleaseTag;
+    public string UpdateNoticeTitle => string.Format(CultureInfo.CurrentCulture, LocalizationService.Get("Home.NewVersionTitle"), NewerRelease?.Number);
+    public string UpdateNoticeBody => string.Format(CultureInfo.CurrentCulture, LocalizationService.Get("Home.NewVersionBody"), RunningRelease?.Number);
+
     public string TorEngineSelectionHint => SelectedTorEngineMode switch
     {
         TorEngineArti => LocalizationService.Get("Settings.TorEnginePreviewHint"),
@@ -316,9 +335,7 @@ public sealed partial class AppStateViewModel
 
         _ = Task.Run(async () =>
         {
-            await Task.Delay(TimeSpan.FromSeconds(4)).ConfigureAwait(false);
-            await CheckForUpdatesAsync().ConfigureAwait(false);
-            await Task.Delay(TimeSpan.FromSeconds(8)).ConfigureAwait(false);
+            await Task.Delay(TimeSpan.FromSeconds(12)).ConfigureAwait(false);
             await RefreshBridgeDataIfStaleAsync().ConfigureAwait(false);
         });
     }
@@ -382,52 +399,67 @@ public sealed partial class AppStateViewModel
         await completion.Task.ConfigureAwait(false);
     }
 
-    private async Task CheckForUpdatesAsync()
+    /// <summary>
+    /// Asks GitHub for the newest version, only through Tor and only while connected. The first look comes half a
+    /// minute after connecting, because Tor is busy right then and Smart Connect may still move on to another
+    /// strategy. After that it looks once an hour whether the last answer is a day old. No answer is not an error:
+    /// the next look tries again. Runs on the UI thread, only the request itself does not.
+    /// </summary>
+    private async Task CheckForUpdatesWhileConnectedAsync()
     {
-        if (!AutoUpdate)
-        {
-            UpdateStatusText = LocalizationService.Get("Status.UpdateChecksOff");
-            UpdateStatusTone = "neutral";
-            return;
-        }
+        var serial = ++_updateCheckSerial;
+        await Task.Delay(TimeSpan.FromSeconds(30));
 
+        while (AutoUpdate && IsConnected && serial == _updateCheckSerial)
+        {
+            if (UpdateService.IsCheckDue(_lastUpdateCheckUtc, DateTimeOffset.UtcNow))
+            {
+                var newest = await FindNewestReleaseThroughTorAsync();
+                if (serial != _updateCheckSerial)
+                {
+                    return;
+                }
+
+                if (newest != null)
+                {
+                    _lastUpdateCheckUtc = DateTimeOffset.UtcNow;
+                    LatestReleaseTag = newest.Tag;
+                    ScheduleSave();
+                }
+            }
+
+            await Task.Delay(TimeSpan.FromHours(1));
+        }
+    }
+
+    private async Task<ReleaseTag?> FindNewestReleaseThroughTorAsync()
+    {
         try
         {
-            UpdateStatusText = LocalizationService.Get("Status.UpdateChecking");
-            UpdateStatusTone = "info";
-
-            var latest = SelectedUpdateChannel == UpdateChannelPreview
-                ? await _updateService.GetLatestReleaseFromListAsync(UpdatePreviewApiUrl, includePrereleases: true).ConfigureAwait(false)
-                : await _updateService.GetLatestReleaseAsync(UpdateApiUrl).ConfigureAwait(false);
-            if (latest?.Version == null)
-            {
-                UpdateStatusText = LocalizationService.Get("Status.UpdateUnknown");
-                UpdateStatusTone = "warning";
-                return;
-            }
-
-            var current = GetCurrentAppVersion();
-            if (IsVersionNewer(latest.Version, current))
-            {
-                LatestAvailableVersion = $"v{FormatVersion(latest.Version)}";
-                UpdateStatusText = string.Format(
-                    CultureInfo.CurrentCulture,
-                    LocalizationService.Get("Status.UpdateAvailable"),
-                    LatestAvailableVersion);
-                UpdateStatusTone = "warning";
-                return;
-            }
-
-            LatestAvailableVersion = $"v{FormatVersion(current)}";
-            UpdateStatusText = LocalizationService.Get("Status.UpdateCurrent");
-            UpdateStatusTone = "success";
+            using var client = _client.CreateTorHttpClient(TimeSpan.FromSeconds(60), followRedirects: false);
+            return client == null ? null : await UpdateService.FindNewestAsync(client, WantsPreviews);
         }
         catch
         {
-            UpdateStatusText = LocalizationService.Get("Status.UpdateUnknown");
-            UpdateStatusTone = "warning";
+            return null;
         }
     }
+
+    /// <summary>The About page has loaded the list of releases, so the notice learns from it too.</summary>
+    public void NoteReleases(IEnumerable<(string? Tag, bool Prerelease)> releases)
+    {
+        var tags = releases.Where(release => WantsPreviews || !release.Prerelease).Select(release => release.Tag);
+        if (UpdateService.Newest(tags, WantsPreviews) is { } newest)
+        {
+            LatestReleaseTag = newest.Tag;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenUpdatePage() => OpenLaunchPage(NewerRelease?.PageUrl);
+
+    [RelayCommand]
+    private void HideUpdateNotice() => HiddenReleaseTag = LatestReleaseTag;
 
     private void UpdateSessionTrafficTotals(long bytesReceived, long bytesSent)
     {
@@ -441,6 +473,7 @@ public sealed partial class AppStateViewModel
         {
             SessionCircuitCount++;
             StartCountryStatsRefreshThroughTor();
+            _ = CheckForUpdatesWhileConnectedAsync();
         }
 
         if (previouslyConnected && !update.IsConnected && ClearSessionDataOnDisconnect)
@@ -479,6 +512,8 @@ public sealed partial class AppStateViewModel
         SelectedTorEngineMode = TorEngineAutomatic;
         SelectedRelayRefreshInterval = RelayRefreshTwelveHours;
         SelectedUpdateChannel = UpdateChannelStable;
+        HiddenReleaseTag = null;
+        _lastUpdateCheckUtc = null;
         ClearSessionDataOnDisconnect = false;
         DnsLeakProtectionEnabled = true;
         ClipboardProtectionEnabled = false;
@@ -517,9 +552,12 @@ public sealed partial class AppStateViewModel
                 OnPropertyChanged(nameof(StatusBarEngineDetailText));
                 OnPropertyChanged(nameof(TorEngineSelectionHint));
                 break;
-            case nameof(AutoUpdate):
             case nameof(SelectedUpdateChannel):
-                _ = Task.Run(CheckForUpdatesAsync);
+                _lastUpdateCheckUtc = null; // The last answer was for the other channel.
+                _ = CheckForUpdatesWhileConnectedAsync();
+                break;
+            case nameof(AutoUpdate):
+                _ = CheckForUpdatesWhileConnectedAsync();
                 break;
         }
     }
@@ -531,6 +569,9 @@ public sealed partial class AppStateViewModel
         SelectedTorEngineMode = NormalizeTorEngineMode(settings.TorEngineMode);
         SelectedRelayRefreshInterval = NormalizeRelayRefreshInterval(settings.RelayRefreshInterval);
         SelectedUpdateChannel = NormalizeUpdateChannel(settings.UpdateChannel);
+        LatestReleaseTag = settings.LatestReleaseTag;
+        HiddenReleaseTag = settings.HiddenReleaseTag;
+        _lastUpdateCheckUtc = settings.LastUpdateCheckUtc;
         ClearSessionDataOnDisconnect = settings.ClearSessionDataOnDisconnect;
         DnsLeakProtectionEnabled = settings.DnsLeakProtectionEnabled ?? true;
         ClipboardProtectionEnabled = settings.ClipboardProtectionEnabled;
@@ -549,6 +590,10 @@ public sealed partial class AppStateViewModel
         settings.TorEngineMode = SelectedTorEngineMode;
         settings.RelayRefreshInterval = SelectedRelayRefreshInterval;
         settings.UpdateChannel = SelectedUpdateChannel;
+        settings.UpdateCheckDefaultsVersion = CurrentUpdateCheckDefaultsVersion;
+        settings.LatestReleaseTag = LatestReleaseTag;
+        settings.HiddenReleaseTag = HiddenReleaseTag;
+        settings.LastUpdateCheckUtc = _lastUpdateCheckUtc;
         settings.ClearSessionDataOnDisconnect = ClearSessionDataOnDisconnect;
         settings.DnsLeakProtectionEnabled = DnsLeakProtectionEnabled;
         settings.ClipboardProtectionEnabled = ClipboardProtectionEnabled;
@@ -570,6 +615,8 @@ public sealed partial class AppStateViewModel
         OnPropertyChanged(nameof(TorEngineSelectionHint));
         OnPropertyChanged(nameof(ProtectionStatusText));
         OnPropertyChanged(nameof(ProtectionStatusDetail));
+        OnPropertyChanged(nameof(UpdateNoticeTitle));
+        OnPropertyChanged(nameof(UpdateNoticeBody));
     }
 
     private void RefreshAccentOptions()

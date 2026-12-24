@@ -389,6 +389,10 @@
   <x:String x:Key="Home.DetailKillSwitch">اتصال به‌طور غیرمنتظره قطع شد، پس همهٔ ترافیک اینترنت مسدود شده تا بدون Tor خارج نشود. برای استفاده از اتصال عادی خود اینترنت را بازگردانید، یا دوباره وصل شوید.</x:String>
   <x:String x:Key="Home.RestoreInternet">بازگرداندن اینترنت</x:String>
   <x:String x:Key="Home.LatestActivity">آخرین</x:String>
+  <x:String x:Key="Home.NewVersionTitle">OnionHop {0} منتشر شد</x:String>
+  <x:String x:Key="Home.NewVersionBody">نسخه شما {0} است. صفحه دانلود در مرورگر شما باز می‌شود.</x:String>
+  <x:String x:Key="Home.NewVersionOpen">باز کردن صفحه دانلود</x:String>
+  <x:String x:Key="Home.NewVersionHide">پنهان کردن این نسخه</x:String>
   <x:String x:Key="Home.ViewLogs">مشاهده گزارش‌ها</x:String>
   <x:String x:Key="Home.ConnectionSection">اتصال</x:String>
   <x:String x:Key="Home.MoreSettings">تنظیمات بیشتر</x:String>
@@ -415,7 +419,7 @@
   <x:String x:Key="Settings.AutoConnectHint">برنامه را آماده اتصال بدون کلیک اضافی راه‌اندازی می‌کند.</x:String>
   <x:String x:Key="Settings.AutoStartHint">کنترل می‌کند که آیا OnionHop همراه با جلسه دسکتاپ شما راه‌اندازی شود.</x:String>
   <x:String x:Key="Settings.MinimizeToTrayHint">بستن پنجره OnionHop را در سینی/نوار منو زنده نگه می‌دارد.</x:String>
-  <x:String x:Key="Settings.AutoUpdateHint">ابرداده‌های انتشار GitHub را بررسی می‌کند و ساخت‌های جدیدتر را نشان می‌دهد.</x:String>
+  <x:String x:Key="Settings.AutoUpdateHint">تا وقتی متصل هستید، OnionHop روزی یک بار از طریق Tor از GitHub می‌پرسد و اگر نسخه جدیدی باشد در صفحه «خانه» به شما می‌گوید. خودش چیزی نصب نمی‌کند. اگر نمی‌توانید متصل شوید، صفحه «درباره» هم نسخه‌های جدید را نشان می‌دهد، ولی در این حالت مستقیم از GitHub می‌پرسد.</x:String>
   <x:String x:Key="Settings.DiscordStatusHint">حضور غنی اختیاری. هیچ ترافیک یا محتوای مرور اشتراک‌گذاری نمی‌شود.</x:String>
   <x:String x:Key="Settings.AppearanceModeHint">از تنظیم سیستم پیروی کن، یا همیشه روشن یا تیره باشد.</x:String>
   <x:String x:Key="Settings.AccentColor">رنگ تاکیدی</x:String>
@@ -560,11 +564,6 @@
   <x:String x:Key="Status.ProtectionOffDetail">ترافیک در حال حاضر از مسیر شبکه معمولی شما استفاده می‌کند.</x:String>
   <x:String x:Key="Status.EngineClassicDetail">محیط اجرای کلاسیک امروز فعال است.</x:String>
   <x:String x:Key="Status.EngineAutomaticDetail">حالت خودکار در حال حاضر به محیط اجرای کلاسیک تبدیل می‌شود.</x:String>
-  <x:String x:Key="Status.UpdateChecksOff">بررسی بروزرسانی غیرفعال است</x:String>
-  <x:String x:Key="Status.UpdateChecking">در حال بررسی بروزرسانی‌ها</x:String>
-  <x:String x:Key="Status.UpdateUnknown">وضعیت بروزرسانی در دسترس نیست</x:String>
-  <x:String x:Key="Status.UpdateAvailable">بروزرسانی در دسترس است: {0}</x:String>
-  <x:String x:Key="Status.UpdateCurrent">به‌روز است</x:String>
   <!-- Routing rules and other strings that were English-only in every translation -->
   <x:String x:Key="Home.IpGeoCaveat">کشور نمایش داده شده از روی این IP تخمین زده می‌شود و ممکن است با خروجی انتخابی شما فرق کند. Tor همچنان از کشور خروجی‌ای که انتخاب کرده‌اید عبور می‌کند.</x:String>
   <x:String x:Key="Logs.TabBridges">پل فعلی</x:String>

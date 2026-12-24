@@ -418,6 +418,10 @@
   <x:String x:Key="Home.DetailKillSwitch">The connection dropped unexpectedly, so all internet traffic is blocked to keep it from leaving without Tor. Restore internet to use your normal connection, or connect again.</x:String>
   <x:String x:Key="Home.RestoreInternet">Restore internet</x:String>
   <x:String x:Key="Home.LatestActivity">Latest</x:String>
+  <x:String x:Key="Home.NewVersionTitle">OnionHop {0} is out</x:String>
+  <x:String x:Key="Home.NewVersionBody">You have version {0}. The download page opens in your browser.</x:String>
+  <x:String x:Key="Home.NewVersionOpen">Open download page</x:String>
+  <x:String x:Key="Home.NewVersionHide">Hide this version</x:String>
   <x:String x:Key="Home.ViewLogs">View logs</x:String>
   <x:String x:Key="Home.ConnectionSection">Connection</x:String>
   <x:String x:Key="Home.MoreSettings">More settings</x:String>
@@ -444,7 +448,7 @@
   <x:String x:Key="Settings.AutoConnectHint">Start the app ready to connect without extra clicks.</x:String>
   <x:String x:Key="Settings.AutoStartHint">Control whether OnionHop launches with your desktop session.</x:String>
   <x:String x:Key="Settings.MinimizeToTrayHint">Closing the window keeps OnionHop alive in the tray/menu bar.</x:String>
-  <x:String x:Key="Settings.AutoUpdateHint">Checks GitHub release metadata and surfaces newer builds.</x:String>
+  <x:String x:Key="Settings.AutoUpdateHint">While you are connected, OnionHop asks GitHub through Tor once a day and tells you on Home when there is a new version. It installs nothing by itself. If you cannot connect, the About page shows new versions too, but it then asks GitHub directly.</x:String>
   <x:String x:Key="Settings.DiscordStatusHint">Optional rich presence. No traffic or browsing content is shared.</x:String>
   <x:String x:Key="Settings.AppearanceModeHint">Follow your system setting, or always use light or dark.</x:String>
   <x:String x:Key="Settings.AccentColor">Accent color</x:String>
@@ -589,9 +593,4 @@
   <x:String x:Key="Status.ProtectionOffDetail">Traffic is currently using your normal network path.</x:String>
   <x:String x:Key="Status.EngineClassicDetail">Classic runtime is active today.</x:String>
   <x:String x:Key="Status.EngineAutomaticDetail">Automatic currently resolves to the classic runtime.</x:String>
-  <x:String x:Key="Status.UpdateChecksOff">Update checks disabled</x:String>
-  <x:String x:Key="Status.UpdateChecking">Checking for updates</x:String>
-  <x:String x:Key="Status.UpdateUnknown">Update status unavailable</x:String>
-  <x:String x:Key="Status.UpdateAvailable">Update available: {0}</x:String>
-  <x:String x:Key="Status.UpdateCurrent">Up to date</x:String>
 </ResourceDictionary>

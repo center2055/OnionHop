@@ -207,6 +207,34 @@
         </StackPanel>
       </Border>
 
+      <!-- ===== A newer version is out. Below the status card, so its buttons never move ===== -->
+      <Border Classes="CardSecondary"
+              Padding="16,10,8,10"
+              IsVisible="{Binding State.ShowUpdateNotice}">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+          <icons:MaterialIcon Kind="{x:Static mi:MaterialIconKind.ArrowUpCircleOutline}"
+                              Width="22" Height="22"
+                              Foreground="{DynamicResource AccentPrimaryBrush}"
+                              VerticalAlignment="Center" />
+          <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="{Binding State.UpdateNoticeTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding State.UpdateNoticeBody}" Classes="Caption" TextWrapping="Wrap" />
+          </StackPanel>
+          <Button Grid.Column="2"
+                  Classes="ActionSecondary"
+                  Command="{Binding State.OpenUpdatePageCommand}"
+                  Content="{DynamicResource Home.NewVersionOpen}"
+                  VerticalAlignment="Center" />
+          <Button Grid.Column="3"
+                  Classes="IconButton ActionGhost"
+                  Command="{Binding State.HideUpdateNoticeCommand}"
+                  ToolTip.Tip="{DynamicResource Home.NewVersionHide}"
+                  VerticalAlignment="Center">
+            <icons:MaterialIcon Kind="{x:Static mi:MaterialIconKind.Close}" Width="16" Height="16" />
+          </Button>
+        </Grid>
+      </Border>
+
       <!-- ===== Latest activity: what is happening, without a trip to the Logs page ===== -->
       <Border Classes="CardSecondary"
               Padding="16,8,8,8"

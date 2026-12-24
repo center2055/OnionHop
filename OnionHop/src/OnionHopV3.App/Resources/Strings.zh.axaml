@@ -389,6 +389,10 @@
   <x:String x:Key="Home.DetailKillSwitch">连接意外中断，因此所有网络流量已被拦截，以免在不经过 Tor 的情况下发出。恢复网络即可使用常规连接，也可以重新连接。</x:String>
   <x:String x:Key="Home.RestoreInternet">恢复网络</x:String>
   <x:String x:Key="Home.LatestActivity">最新</x:String>
+  <x:String x:Key="Home.NewVersionTitle">OnionHop {0} 已发布</x:String>
+  <x:String x:Key="Home.NewVersionBody">你当前的版本是 {0}。下载页面会在浏览器中打开。</x:String>
+  <x:String x:Key="Home.NewVersionOpen">打开下载页面</x:String>
+  <x:String x:Key="Home.NewVersionHide">隐藏此版本</x:String>
   <x:String x:Key="Home.ViewLogs">查看日志</x:String>
   <x:String x:Key="Home.ConnectionSection">连接</x:String>
   <x:String x:Key="Home.MoreSettings">更多设置</x:String>
@@ -415,7 +419,7 @@
   <x:String x:Key="Settings.AutoConnectHint">启动应用后即可连接，无需额外点击。</x:String>
   <x:String x:Key="Settings.AutoStartHint">控制 OnionHop 是否随桌面会话一起启动。</x:String>
   <x:String x:Key="Settings.MinimizeToTrayHint">关闭窗口后，OnionHop 仍在托盘/菜单栏中保持运行。</x:String>
-  <x:String x:Key="Settings.AutoUpdateHint">检查 GitHub 发布元数据并提示更新的版本。</x:String>
+  <x:String x:Key="Settings.AutoUpdateHint">连接期间，OnionHop 每天通过 Tor 向 GitHub 查询一次，有新版本时会在主页提示。它不会自动安装任何内容。无法连接时，“关于”页面也会显示新版本，但此时会直接访问 GitHub。</x:String>
   <x:String x:Key="Settings.DiscordStatusHint">可选的丰富状态。不会共享任何流量或浏览内容。</x:String>
   <x:String x:Key="Settings.AppearanceModeHint">跟随系统设置，或始终使用浅色或深色主题。</x:String>
   <x:String x:Key="Settings.AccentColor">强调色</x:String>
@@ -560,11 +564,6 @@
   <x:String x:Key="Status.ProtectionOffDetail">流量当前正在使用你的常规网络路径。</x:String>
   <x:String x:Key="Status.EngineClassicDetail">经典运行时今天处于激活状态。</x:String>
   <x:String x:Key="Status.EngineAutomaticDetail">“自动”当前解析为经典运行时。</x:String>
-  <x:String x:Key="Status.UpdateChecksOff">更新检查已禁用</x:String>
-  <x:String x:Key="Status.UpdateChecking">正在检查更新</x:String>
-  <x:String x:Key="Status.UpdateUnknown">更新状态不可用</x:String>
-  <x:String x:Key="Status.UpdateAvailable">有可用更新：{0}</x:String>
-  <x:String x:Key="Status.UpdateCurrent">已是最新</x:String>
   <!-- Routing rules and other strings that were English-only in every translation -->
   <x:String x:Key="Home.IpGeoCaveat">显示的国家/地区是根据此 IP 估算的，可能与你选择的出口不同。Tor 仍会通过你选择的出口国家/地区路由。</x:String>
   <x:String x:Key="Logs.TabBridges">当前网桥</x:String>
