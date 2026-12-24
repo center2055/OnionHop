@@ -175,6 +175,8 @@ public sealed class OnionHopClient : IDisposable
     private readonly List<TcpRelay> _lanShareRelays = [];
     private int? _activeDnsPort;
     private string? _activeDnsBindAddress;
+    // Whether a bridge of this session is found by its name, see ShouldRouteAllDnsNow.
+    private bool _bridgesNeedLookups;
     private string _activeTorEngine = OnionHopConnectOptions.TorEngineClassic;
     private string _activeVpnCoreMode = OnionHopConnectOptions.TunCoreSingBox;
     private bool _macNetworkExtensionActive;
@@ -1132,6 +1134,7 @@ public sealed class OnionHopClient : IDisposable
             FailedOutsideTor = true;
             _activeOptions = resolvedOptions;
 
+            var allDnsOverTor = false;
             if (resolvedOptions.OnionDnsProxyEnabled)
             {
                 if (ShouldManageOnionDnsInsideMacTun(resolvedOptions))
@@ -1154,8 +1157,10 @@ public sealed class OnionHopClient : IDisposable
                     // traffic is always direct there -> full DNS-over-Tor must NOT be applied (otherwise
                     // every app's name resolution is pinned to Tor while its traffic stays direct, which
                     // is exactly the "network stops working for all programs" regression we are fixing).
+                    //
+                    // And not with bridges that are found by a name, see ShouldRouteAllDnsNow.
                     var systemProxyActive = UsesSystemProxyScope(resolvedOptions) && resolvedOptions.ApplySystemProxyOnConnect;
-                    var routeAllDns = ShouldRouteAllSystemDnsOverTor(resolvedOptions, IsTunMode(resolvedOptions));
+                    var routeAllDns = ShouldRouteAllDnsNow(resolvedOptions);
                     if (resolvedOptions.FullDnsOverTor && !routeAllDns && !IsTunMode(resolvedOptions) && !systemProxyActive)
                     {
                         RaiseLog("DNS leak protection is on but the system proxy is off, so system-wide DNS-over-Tor is not applied (it would break name resolution while traffic is direct). Turn the system proxy ON to route DNS through Tor too.");
@@ -1172,13 +1177,16 @@ public sealed class OnionHopClient : IDisposable
                                 : $"DNS-over-Tor could not be enabled by the privileged helper: {reason}");
                         }
 
+                        allDnsOverTor = routeAllDns;
                         RaiseLog(routeAllDns
                             ? $"Full DNS-over-Tor leak protection enabled (helper-managed, nameserver={_activeDnsBindAddress})."
                             : $".onion DNS proxying enabled (helper-managed, nameserver={_activeDnsBindAddress}).");
                     }
                     else
                     {
-                        _onionDnsProxyService.Enable(_activeDnsBindAddress!, routeAllDns, RaiseLog);
+                        // Linux and macOS only have the rule for .onion.
+                        allDnsOverTor = _onionDnsProxyService.Enable(_activeDnsBindAddress!, routeAllDns, RaiseLog)
+                                        && routeAllDns && OperatingSystem.IsWindows();
                     }
                 }
             }
@@ -1288,13 +1296,13 @@ public sealed class OnionHopClient : IDisposable
                     "Privacy notice (Proxy Mode): the system proxy only routes proxy-aware app traffic through Tor. " +
                     "WebRTC, QUIC/HTTP3 (UDP), and apps that ignore the system proxy can still expose your real IP " +
                     "and are a common reason some geo-blocked or sanctioned sites fail to load. " +
-                    (resolvedOptions.FullDnsOverTor
-                        && UsesSystemProxyScope(resolvedOptions)
-                        && resolvedOptions.ApplySystemProxyOnConnect
+                    (allDnsOverTor
                         ? "DNS is forced through Tor (DNS leak protection). "
-                        : resolvedOptions.FullDnsOverTor
-                            ? "System DNS is left direct in this mode, so only apps pointed at the SOCKS port get Tor DNS (full DNS-over-Tor needs the system proxy ON). "
-                            : "DNS may leak (DNS leak protection is off). ") +
+                        : !resolvedOptions.FullDnsOverTor
+                            ? "DNS may leak (DNS leak protection is off). "
+                            : UsesSystemProxyScope(resolvedOptions) && resolvedOptions.ApplySystemProxyOnConnect
+                                ? "DNS may leak (names that apps do not send through the proxy are looked up on your network). "
+                                : "System DNS is left direct in this mode, so only apps pointed at the SOCKS port get Tor DNS (full DNS-over-Tor needs the system proxy ON). ") +
                     "For leak-free routing (no WebRTC/DNS/IP leaks), use TUN/VPN Mode (Admin), or disable WebRTC in your browser " +
                     "(Firefox: media.peerconnection.enabled=false; Chromium: a WebRTC-leak-prevent extension).");
             }
@@ -1888,7 +1896,7 @@ public sealed class OnionHopClient : IDisposable
             return;
         }
 
-        var routeAllDns = options.FullDnsOverTor && !IsTunMode(options);
+        var routeAllDns = ShouldRouteAllDnsNow(options with { ApplySystemProxyOnConnect = true });
         try
         {
             if (OperatingSystem.IsWindows() && !PlatformHelper.IsAdministrator())
@@ -3722,6 +3730,7 @@ public sealed class OnionHopClient : IDisposable
 
         IReadOnlyList<string>? bridgeLines = null;
         List<string>? normalizedPlugins = null;
+        _bridgesNeedLookups = options.UseTorBridges;
         if (options.UseTorBridges)
         {
             bridgeLines = await _bridgeManager.GetBridgeLinesAsync(options, _ptConfig, RaiseLog, token).ConfigureAwait(false);
@@ -3742,6 +3751,7 @@ public sealed class OnionHopClient : IDisposable
             bridgeLines = await FilterReachableBridgesAsync(bridgeLines, token).ConfigureAwait(false);
 
             bridgeLines = LimitBridgeLinesForLaunch(bridgeLines, RaiseLog);
+            _bridgesNeedLookups = TorBridgeManager.BridgesNeedLookups(bridgeLines);
             BridgesApplied?.Invoke(this, bridgeLines);
 
             // dnstt bridges aren't pluggable transports: spin up a local dnstt-client forwarder for
@@ -5419,6 +5429,28 @@ public sealed class OnionHopClient : IDisposable
             && !isTunMode
             && UsesSystemProxyScope(options)
             && options.ApplySystemProxyOnConnect;
+    }
+
+    /// <summary>
+    /// <see cref="ShouldRouteAllSystemDnsOverTor"/> for the running session. A bridge that is found by its
+    /// name must not depend on it: once it has to connect again, the lookup would go to the Tor that waits
+    /// for this bridge, and no program would find a name any more. The lines Tor got decide, not the
+    /// chosen type: a list of the user's own can have anything in it.
+    /// </summary>
+    private bool ShouldRouteAllDnsNow(OnionHopConnectOptions options)
+    {
+        if (!ShouldRouteAllSystemDnsOverTor(options, IsTunMode(options)))
+        {
+            return false;
+        }
+
+        if (_bridgesNeedLookups)
+        {
+            RaiseLog("DNS leak protection: the bridges of this connection are found by their names, so only .onion lookups go to Tor and all others to your network's DNS. " +
+                     "Apps that send host names through OnionHop's proxy still have them resolved by Tor.");
+        }
+
+        return !_bridgesNeedLookups;
     }
 
     /// <summary>

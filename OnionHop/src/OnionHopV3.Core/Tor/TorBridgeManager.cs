@@ -259,6 +259,18 @@ internal sealed class TorBridgeManager
         return !NonProbeableTransports.Contains(bridgeType.Trim());
     }
 
+    private static readonly Regex DialedAtItsAddressRegex = new(
+        @"^\s*(?:Bridge\s+)?(?:obfs4\s+)?(?:\d{1,3}(?:\.\d{1,3}){3}|\[[0-9A-Fa-f:]+\]):\d{1,5}(?:\s|$)",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Whether one of these bridges is found by a name. Tor and obfs4 connect to the address in the line;
+    /// the other transports look up a web server, a broker or a resolver first. Anything else counts as one
+    /// of those.
+    /// </summary>
+    internal static bool BridgesNeedLookups(IEnumerable<string> bridgeLines) =>
+        bridgeLines.Any(line => !DialedAtItsAddressRegex.IsMatch(line));
+
     public void ReportRuntimeBridgeFailure(string bridgeType, string endpoint, Action<string>? log = null)
     {
         var safeBridgeType = NormalizeBridgeTypeKey(bridgeType);
