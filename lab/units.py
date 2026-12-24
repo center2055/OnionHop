@@ -1,5 +1,5 @@
 """Single questions about the rules, without Tor. Every one has a counter test with the rule switched off."""
-import json, os, re, signal, threading, time
+import json, os, re, signal, subprocess, threading, time
 import way
 from lib import *
 
@@ -137,6 +137,8 @@ def dhcp(m, tunnel=""):
 @step
 def neighbours(m):
     res = {}
+    # the announcements of the router would teach the kernel its address without a question
+    m.root(["nft", "-f", "-"], inp="table inet quiet { chain i { type filter hook input priority 0; icmpv6 type { nd-router-advert, nd-neighbor-solicit } drop; }; }\n")
     for nd in (True, False):
         m.block(nft_block(home=False, nd=nd))
         m.root("ip -6 neigh flush dev eth0; ip -4 neigh flush dev eth0")
@@ -145,6 +147,7 @@ def neighbours(m):
         m.probe("udp", MARK4, 7112 + nd, who=GID, n=2)
         time.sleep(2)
         res[nd] = seen(m, t0, 7110 + nd), seen(m, t0, 7112 + nd)
+    m.root("nft delete table inet quiet")
     row(G, "IPv6 needs neighbour questions, home network not allowed", "tunnel program reaches IPv6", f"{res[True][0]} packets", res[True][0] > 0)
     row(G, "neighbour rule switched off", "IPv6 dead, IPv4 (ARP) not", f"IPv6 {res[False][0]}, IPv4 {res[False][1]}", res[False][0] == 0 and res[False][1] > 0, "counter")
     m.block(nft_block(home=False))
@@ -215,6 +218,29 @@ def other_rules(m):
     row(G, "iptables with ACCEPT", "opens it", res["ACCEPT"], res["ACCEPT"] > 0, "counter")
 
 
+@step
+def with_ufw(m):
+    """The firewall program of Ubuntu beside the block."""
+    m.release()
+    on = m.root("ufw --force enable; ufw status | head -1", timeout=60)
+    active = "Status: active" in on.stdout
+    for kind in ("nft", "iptables"):
+        f = way.Fire(m, kind)
+        f.on()
+        got = {}
+        for word, cmd in (("ufw reload", "ufw reload"), ("a new rule", "ufw allow 22/tcp"), ("ufw disable", "ufw disable"), ("ufw enable", "ufw --force enable")):
+            m.root(cmd, timeout=60)
+            t0 = time.time()
+            m.probe("udp", MARK4, 7153)
+            got[word] = f"{'block there' if f.read_back() else 'block GONE'}, {seen(m, t0, 7153)} packets out"
+        before = m.root("ufw status").stdout
+        f.off()
+        row(G, f"block by {kind} beside ufw", "written down", f"{got}, ufw active: {active} {scrub(on.stderr)[-100:]}, unchanged after release: {before == m.root('ufw status').stdout}",
+            active and (kind == "iptables" or not any("GONE" in v for v in got.values())), "fact" if kind == "iptables" else "case")
+    m.root("ufw --force reset; nft flush ruleset", timeout=60)
+    m.block(nft_block())
+
+
 FAST = """
 import socket, time, sys
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -268,6 +294,34 @@ def flushed(m):
     n = seen(m, t0, 7150)
     row(G, "somebody runs 'nft flush ruleset'", "written down: is the block gone?", f"{n} packets get out; nft monitor told it: {bool(told)} after {dt:.2f} s", True, "fact")
     mon.kill()
+    # the helper listens and sets the block again
+    m.block(nft_block())
+    p = subprocess.Popen(m.enter(["nft", "monitor"]), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    children.append(p)
+    again = []
+
+    def watch():
+        for line in p.stdout:
+            if "delete table inet onionhop_block" in line:
+                m.block(nft_block(delete_first=False))
+                again.append(time.time())
+    threading.Thread(target=watch, daemon=True).start()
+    out, gaps = {}, []
+    th = threading.Thread(target=lambda: out.update(n=m.user(["python3", "-c", FAST, "7152", "5"]).stdout.strip()))
+    t1 = time.time()
+    th.start()
+    for _ in range(5):
+        time.sleep(0.8)
+        k, a = len(again), time.time()
+        m.root("nft flush ruleset")
+        if wait_for(lambda: len(again) > k, 3, 0.002):
+            gaps.append(round(1000 * (again[-1] - a)))
+    th.join()
+    p.kill()
+    n = seen(m, t1, 7152)
+    row(G, "helper listens to 'nft monitor' and sets the block again, 5 times emptied by somebody else", "5 times back, below half a second", f"back after {gaps} ms, {n} of {out.get('n')} packets of a fast sender got out", len(gaps) == 5 and max(gaps) < 500)
+    row(G, "read back after that", "true", way.Fire(m, "nft").read_back(), way.Fire(m, "nft").read_back())
+    m.release()
     row(G, "read back notices the missing block", "false", way.Fire(m, "nft").read_back(), not way.Fire(m, "nft").read_back(), "counter")
     # a table with an owner: others cannot empty it, but it lives only as long as the program that made it (or longer with 'persist')
     for flags in ("owner", "owner, persist"):
@@ -512,7 +566,7 @@ def run(n):
     m.bg(["python3", f"{HERE}/fakesocks.py", m.path("socks.log")], user=True, log="socks.out")
     sh("cp /usr/bin/python3 /opt/lab/direct-python; chmod 755 /opt/lab/direct-python")
     try:
-        for f in (number, basics, loopback, home, dhcp, neighbours, old_connections, rewritten, other_rules, replace, flushed,
+        for f in (number, basics, loopback, home, dhcp, neighbours, old_connections, rewritten, other_rules, with_ufw, replace, flushed,
                   tunnel_alone):
             f(m)
         dhcp(m, " with the tunnel up")

@@ -31,9 +31,13 @@ def docker_case(n):
     nets = [d("network", "create", x).returncode for x in ("one", "two")]
     sub = [d("network", "inspect", x, "-f", "{{(index .IPAM.Config 0).Subnet}}").stdout.strip() for x in ("bridge", "one", "two")]
     row(g, "address ranges Docker takes", "written down", f"Docker {ver}: default {sub[0]}, next {sub[1]}, {sub[2]}", True, "fact")
-    loop = ("while :; do echo x | nc -u -w1 %s 7020 & wget -T 1 -q -O /dev/null http://%s:7021/ & nslookup c.marker.test >/dev/null 2>&1 & "
-            "sleep 1; done" % (MARK4, MARK4))
-    d("run", "-d", "--name", "sender", "busybox:stable", "sh", "-c", loop)
+    once = f"echo x | nc -u -w1 {MARK4} 7020 & wget -T 1 -q -O /dev/null http://{MARK4}:7021/ & nslookup c.marker.test >/dev/null 2>&1 & wait"
+    d("run", "-d", "--name", "sender", "busybox:stable", "sleep", "10000")
+
+    def sending():
+        while d("exec", "sender", "sh", "-c", once).returncode == 0:
+            time.sleep(0.3)
+    threading.Thread(target=sending, daemon=True).start()
     d("run", "-d", "--name", "web", "--network", "one", "-p", "8088:80", "busybox:stable", "sh", "-c",
       "mkdir -p /www; echo inside > /www/index.html; httpd -f -p 80 -h /www")
     d("run", "-d", "--name", "friend", "--network", "one", "busybox:stable", "sleep", "10000")
@@ -229,7 +233,7 @@ def distro(image):
         for dst in (MARK4, MARK6):
             pre = ["setpriv", "--reuid=labuser", "--regid=labuser", "--init-groups"] if who == "user" else ["setpriv", f"--regid={GID}", "--clear-groups"]
             sh(ns + pre + ["python3", f"{HERE}/probe.py", "udp", dst, "7300", "2", "1", "-", "-", "0", "x"])
-        time.sleep(0.6)
+        time.sleep(1)
         rec = [r for r in read_pcap(f"{W}/docker0.pcap", set()) if r.t >= t0 and r.dport == 7300]
         if not any(r.src == addr[1] for r in rec):
             said = sh(ns + pre + ["python3", f"{HERE}/probe.py", "udp", MARK6, "7300", "2", "1", "-", "-", "0", "x"]).stdout.strip()
@@ -283,7 +287,7 @@ def distro(image):
 def distros():
     mac = open("/sys/class/net/docker0/address").read().strip()
     sh("ip -6 addr add 2001:db8:d::1/64 dev docker0 nodad")
-    bg(["tcpdump", "-i", "docker0", "-n", "-U", "-s", "200", "-Z", "root", "-w", f"{W}/docker0.pcap"])
+    bg(["tcpdump", "-i", "docker0", "-n", "-U", "--immediate-mode", "-s", "200", "-Z", "root", "-w", f"{W}/docker0.pcap"])
     ts = [threading.Thread(target=guarded, args=("distribution " + i, distro, i)) for i in DISTROS]
     [t.start() for t in ts]
     [t.join() for t in ts]
