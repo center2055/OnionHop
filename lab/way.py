@@ -131,8 +131,11 @@ def run(n, kind, fire_kind, stub=False, uid=False, nudge=False):
                 if good:
                     break
             row(g, "a real page through the tunnel as a normal user", "IsTor:true", f"{text} in {took} s", good)
-            p = m.user(["curl", "-sSL", "-m", "40", "-o", "/dev/null", "-w", "%{http_code} %{size_download}", "https://www.torproject.org/"], timeout=50)
-            row(g, "a second page (www.torproject.org)", "200", p.stdout, p.stdout.startswith("200"))
+            for tries in (1, 2, 3):
+                p = m.user(["curl", "-sSL", "-m", "25", "-o", "/dev/null", "-w", "%{http_code} %{size_download}", "https://www.torproject.org/"], timeout=35)
+                if p.stdout.startswith("200"):
+                    break
+            row(g, "a second page (www.torproject.org), at most 3 tries", "200", f"{p.stdout}, tries: {tries}", p.stdout.startswith("200"))
         if kind == "snowflake":
             socks = [l for l in m.root("ss -Huanp").stdout.splitlines() if "lyrebird" in l]
             wide = sum(l.split()[3].startswith(("0.0.0.0:", "*:", "[::]:")) for l in socks)
