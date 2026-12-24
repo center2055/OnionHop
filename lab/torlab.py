@@ -473,8 +473,11 @@ def run_main(lab, plain_port, keep_port, steps, settings):
         counts = {login: load.bytes for login, load in loads.items()}
         for login in others:
             loads[login].fast = True
-        time.sleep(15)
-        alive = [login for login in others if loads[login].complete or loads[login].error is None and loads[login].bytes - counts[login] > 1_000_000]
+        time.sleep(10)
+        # A broken one ends with an error as soon as the rest is read, see the victim. So: no error, and still growing long after that.
+        later = {login: load.bytes for login, load in loads.items()}
+        time.sleep(5)
+        alive = [login for login in others if loads[login].complete or loads[login].error is None and loads[login].bytes > later[login]]
         for load in loads.values():
             load.stop = True
         lab.row("Close one login: its circuits", "closed, its download breaks",
