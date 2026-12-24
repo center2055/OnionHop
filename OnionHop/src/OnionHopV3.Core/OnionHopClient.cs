@@ -1876,6 +1876,7 @@ public sealed class OnionHopClient : IDisposable
     /// </summary>
     public bool CanToggleSystemProxy =>
         _isConnected &&
+        !_isDisconnecting &&
         IsTorRuntimeRunning &&
         _activeOptions is { } options &&
         !IsTunMode(options) &&
@@ -1888,7 +1889,7 @@ public sealed class OnionHopClient : IDisposable
     /// </summary>
     public bool SetSystemProxyEnabled(bool enable)
     {
-        if (_activeOptions is not { } options || !_isConnected || !IsTorRuntimeRunning)
+        if (_activeOptions is not { } options || !_isConnected || _isDisconnecting || !IsTorRuntimeRunning)
         {
             return false;
         }

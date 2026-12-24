@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
 using System.Runtime.InteropServices;
+using OnionHopV3.Core;
 using OnionHopV3.Core.Platform;
 using OnionHopV3.Core.Platform.Windows;
+using OnionHopV3.Core.Services;
 using Xunit;
 
 namespace OnionHopV3.Tests.Core;
@@ -118,6 +122,35 @@ public sealed class SystemProxyCleanupTests
         client.Dispose();
 
         Assert.Equal(["proxy restored"], events);
+    }
+
+    // Tor may take seconds to stop, and a click in between left the proxy on without a Tor behind it.
+    [Fact]
+    public void The_proxy_cannot_be_switched_on_again_while_disconnecting()
+    {
+        var events = new List<string>();
+        using var client = FakeAdminHelper.CreateConnectedClient(new(), []);
+        FakeAdminHelper.Set(client, "_proxyService", new FakeProxy(events));
+        // Any program that runs for a while will do as Tor here.
+        using var tor = Process.Start(new ProcessStartInfo(
+            OperatingSystem.IsWindows() ? "ping" : "sleep", OperatingSystem.IsWindows() ? "-n 60 127.0.0.1" : "60")
+            { CreateNoWindow = true, RedirectStandardOutput = true })!;
+        try
+        {
+            var torService = typeof(OnionHopClient).GetField("_torService", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(client)!;
+            typeof(TorService).GetField("_process", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(torService, tor);
+            Assert.True(client.CanToggleSystemProxy);
+
+            FakeAdminHelper.Set(client, "_isDisconnecting", true);
+            Assert.False(client.CanToggleSystemProxy);
+            Assert.False(client.SetSystemProxyEnabled(true));
+            Assert.Empty(events);
+        }
+        finally
+        {
+            tor.Kill();
+            tor.WaitForExit();
+        }
     }
 
     // Without Cancel the runtime ends the process as soon as the handler is back.
