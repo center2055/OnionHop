@@ -4,6 +4,7 @@ function Invoke-Phases {
         'a' { Phase-Baseline; Add-IcmpRule; Phase-Whole; Phase-Counter; Phase-Sites; Phase-Some }
         'b' { Phase-DnsChange; Phase-Stop; Phase-BrowserStop; Phase-Epoch; Phase-SecondAdapter; Phase-NetworkChange }
         'c' { Phase-Real }
+        'e' { Phase-Gateway }
         'd' { Phase-NotThere; Phase-Stall; Phase-Refusal; Phase-Onion; Phase-Stacks }
     }
 }
@@ -481,58 +482,73 @@ function Phase-Onion {
     Stop-Tunnel $t 'ctrlc'
 }
 
-# Many refused connections. It has a capture of its own that also writes down what Windows throws away and why.
-function Phase-Flood {
-    Say '--- many refused connections'
-    $script:Flood = @()
-    & pktmon filter remove 2>&1 | Out-Null
-    & pktmon filter add -t TCP -p 80 2>&1 | Out-Null
+# Windows watches the gateway of every route ("dead gateway detection"). When many connections through it do not
+# come up it takes the next route, and that is the real adapter. Does that happen to the gateway of the tunnel?
+function Phase-Gateway {
+    Say '--- does Windows leave the tunnel when connections fail'
     Start-FakeTor
-    $t = $null
-    foreach ($x in @(@('gvisor', 'whole', 'any'), @('again', '', 'any'), @('later', '', 'any'), @('v6', 'whole', '6'), @('fwoff', 'whole', 'any'), @('loose', 'whole-loose', 'any'), @('mixed', 'whole-mixed', 'any'), @('slow', 'whole', 'any'), @('none', '', 'any'))) {
-        if ($t -and ($x[1] -or $x[0] -eq 'none')) { Stop-Tunnel $t 'ctrlc'; $t = $null }
-        if ($x[1]) { $t = Start-Tunnel $x[1] 60 }
-        if ($x[0] -eq 'later') { Start-Sleep -Seconds 12 }
-        if ($x[0] -eq 'fwoff') { Set-NetFirewallProfile -All -Enabled False }
-        $id = "bf$($x[0])"; $K[$id] = New-Token $id
-        & pktmon start --capture --comp all --type all --pkt-size 80 --file-size 256 --file-name "$Lab\work\$id.etl" 2>&1 | Out-Null
-        $target = if ($x[0] -eq 'none') { '127.0.0.1|81' } else { "$($K[$id]).names.example|80" }
-        $how = if ($x[0] -eq 'slow') { '20|400' } else { '40|30' }
-        Invoke-Cases @((Case $id 'blocked' "series|$target|$how|timeout=4000|fam=$($x[2])")) 16
-        & pktmon stop 2>&1 | Out-Null
-        if ($x[0] -eq 'fwoff') { foreach ($f in $FirewallBefore) { Set-NetFirewallProfile -Name $f.Name -Enabled $f.Enabled } }
-        & pktmon etl2txt "$Lab\work\$id.etl" --out "$Lab\work\$id.txt" 2>&1 | Out-Null
-        $script:Flood += $x[0]
-        $script:R["${id}c"] = Read-Drops "$Lab\work\$id.txt"
-        if ($x[0] -eq 'gvisor' -and (Test-Path "$Lab\work\$id.txt")) {
-            # a few lines as an example, only of the fake addresses
-            $l = [IO.File]::ReadAllLines("$Lab\work\$id.txt"); $keep = @()
-            for ($n = 1; $n -lt $l.Count -and $keep.Count -lt 160; $n++) { if ($l[$n] -match '198\.18\.' -and $l[$n] -notmatch 'names') { $keep += $l[$n - 1]; $keep += $l[$n] } }
-            [IO.File]::WriteAllLines("$Out\logs\refused-example.txt", [string[]]$keep)
-        }
-    }
-    & pktmon filter remove 2>&1 | Out-Null
-}
-
-# How many SYN and RST packets of the fake addresses each part of Windows saw, and the reasons for thrown away ones.
-function Read-Drops([string]$file) {
-    if (-not (Test-Path $file)) { return 'no text' }
-    $drops = @{}; $syn = @{}; $rst = @{}; $prev = ''
-    foreach ($line in [IO.File]::ReadLines($file)) {
-        if ($line -match 'Flags \[([^\]]+)\]' -and $line -match '198\.18\.|fdfe:dcba:9800') {
-            $f = $Matches[1]
-            $component = if ($prev -match 'Component (\d+)') { $Matches[1] } else { '?' }
-            if ($prev -match 'DropReason ([^,]+),') {
-                $k = "$(if ($f -match 'R') { 'RST' } elseif ($f -match 'S') { 'SYN' } else { 'other' }) dropped: $($Matches[1])"
-                $drops[$k] = 1 + $drops[$k]
+    $script:Gateway = @()
+    [void](& $Apps.other loopadapter)
+    foreach ($v in @(
+            @('calm', 'whole', 'none', ''), @('blocked', 'whole', 'blocked', ''), @('few', 'whole', 'few', ''), @('blockedmixed', 'whole-mixed', 'blocked', ''),
+            @('gone', 'whole', 'gone', ''), @('gonemixed', 'whole-mixed', 'gone', ''), @('hang', 'whole', 'hang', ''), @('hangmixed', 'whole-mixed', 'hang', ''),
+            @('blockedoff', 'whole', 'blocked', 'off'), @('goneoff', 'whole', 'gone', 'off'), @('hangoff', 'whole', 'hang', 'off'), @('mixedoff', 'whole-mixed', 'blocked', 'off'),
+            @('blockedsplit', 'whole-split', 'blocked', ''), @('gonesplit', 'whole-split', 'gone', ''), @('hangsplit', 'whole-split', 'hang', ''),
+            @('onlink', 'whole', 'blocked', 'onlink'), @('goneonlink', 'whole', 'gone', 'onlink'), @('accept', 'whole-accept', 'blocked', ''), @('late', 'whole', 'blocked', 'late'),
+            @('six', 'whole', 'blocked6', 'six'), @('sixoff', 'whole', 'blocked6', 'sixoff'))) {
+        $n = $v[0]
+        if ($v[3] -like '*off') { Set-NetIPv4Protocol -DeadGatewayDetection Disabled; Set-NetIPv6Protocol -DeadGatewayDetection Disabled }
+        if ($v[3] -like 'six*') {
+            # a second way out for IPv6, because the network of this machine has none
+            $a = Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceDescription -like '*Loopback*' } | Select-Object -First 1
+            if ($a) {
+                New-NetIPAddress -InterfaceIndex $a.ifIndex -IPAddress 'fd00:e1::2' -PrefixLength 64 -ErrorAction SilentlyContinue | Out-Null
+                New-NetNeighbor -InterfaceIndex $a.ifIndex -IPAddress 'fd00:e1::1' -LinkLayerAddress '020000000001' -ErrorAction SilentlyContinue | Out-Null
+                New-NetRoute -InterfaceIndex $a.ifIndex -DestinationPrefix '::/0' -NextHop 'fd00:e1::1' -RouteMetric 500 -ErrorAction SilentlyContinue | Out-Null
+                Start-Sleep -Seconds 2
             }
-            elseif ($f -match 'R') { $rst[$component] = 1 + $rst[$component] }
-            elseif ($f -eq 'S') { $syn[$component] = 1 + $syn[$component] }
         }
-        $prev = $line
+        $t = Start-Tunnel $v[1] 110
+        if ($v[3] -eq 'onlink') {
+            # the same default route, but without a gateway in it
+            New-NetRoute -InterfaceAlias $t.iface -DestinationPrefix '0.0.0.0/0' -NextHop '0.0.0.0' -RouteMetric 0 -PolicyStore ActiveStore | Out-Null
+            Remove-NetRoute -InterfaceAlias $t.iface -DestinationPrefix '0.0.0.0/0' -NextHop '172.19.0.2' -Confirm:$false
+        }
+        $from = Epoch
+        $K["gs$n"] = New-Token "gs$n"; $name = "$($K["gs$n"]).names.example"
+        switch ($v[2]) {
+            'blocked' { Invoke-Cases @((Case "gs$n" 'blocked' "series|$name|80|40|30|fam=4|timeout=4000")) 14 }
+            'blocked6' { Invoke-Cases @((Case "gs$n" 'blocked' "series|$name|80|40|30|fam=6|timeout=4000")) 14 }
+            'few' { Invoke-Cases @((Case "gs$n" 'blocked' "series|$name|80|12|100|fam=4|timeout=4000")) 14 }
+            'gone' { Stop-FakeTor; Invoke-Cases @((Case "gs$n" 'tor' "series|$name|80|40|30|fam=4|timeout=4000")) 14; Start-FakeTor }
+            'hang' {
+                [IO.File]::WriteAllText("$Lab\work\tor.jsonl.hang", 'x')
+                Invoke-Cases @((Case "gs$n" 'tor' "series|$name|80|40|30|fam=4|timeout=8000")) 16
+                Remove-Item "$Lab\work\tor.jsonl.hang"; Stop-FakeTor; Start-FakeTor
+            }
+        }
+        if ($v[3] -eq 'late') { Set-NetIPv4Protocol -DeadGatewayDetection Disabled }
+        Start-Sleep -Milliseconds 500
+        Invoke-Cases @(
+            (Case "ga$n" 'tor' "tcp|$RangeIp|80|timeout=3000"), (Case "gb$n" 'tor' 'tcp|{t}.names.example|80|fam=4|timeout=3000'),
+            (Case "gd$n" 'direct' 'tcp|{t}.github.io|80|fam=4|timeout=3000'), (Case "ge$n" 'tor' 'tcp|{t}.names.example|80|fam=6|timeout=3000'),
+            (Case "gf$n" 'tor' 'flood|9.9.9.9|4444|2|timeout=300')) 9
+        $target = if ($v[3] -like 'six*') { '2606:4700:4700::1111' } else { $RangeIp }
+        $way = @(Find-NetRoute -RemoteIPAddress $target -ErrorAction SilentlyContinue | Where-Object { $_.NextHop } | Select-Object -First 1)
+        $script:R["gr$n"] = if ($way) { $(if ($way[0].InterfaceAlias -eq $t.iface) { 'tunnel' } else { 'NOT the tunnel' }) } else { 'none' }
+        $polls = @()
+        if ($n -in 'blocked', 'late') {
+            foreach ($i in 1..$(if ($n -eq 'late') { 3 } else { 12 })) {
+                $id = "gp$n$i"; $at = Epoch
+                Invoke-Cases @((Case $id 'tor' "tcp|$RangeIp|80|timeout=1500")) 4
+                $polls += , @($id, [Math]::Round($at - $from)); Start-Sleep -Seconds 3
+            }
+        }
+        $to = Epoch
+        Stop-Tunnel $t 'ctrlc'
+        if ($v[3] -like '*off' -or $v[3] -eq 'late') { Set-NetIPv4Protocol -DeadGatewayDetection Enabled; Set-NetIPv6Protocol -DeadGatewayDetection Enabled }
+        $script:Gateway += , @($n, $v[1], $v[2], $v[3], $from, $to, $polls)
     }
-    $s = @($syn.Values | Measure-Object -Maximum).Maximum; $r2 = @($rst.Values | Measure-Object -Maximum).Maximum
-    return "SYN $s, RST $r2" + $(foreach ($k in $drops.Keys) { "; $($drops[$k])x $k" })
 }
 
 function Phase-Stacks {

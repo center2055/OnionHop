@@ -11,7 +11,7 @@ DNS_THROUGH_TOR = "1.1.1.1"          # only ever reached through the SOCKS port,
 def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fake_ttl=1, engine_rule=True,
          https_rule=True, udp_no_drop=True, sniff_literal=True, epoch=0, home=True, icmp_resolve=True,
          direct_udp_resolve=False, route_address=None, socks_port=19050, stale_reject=True, leave_prematch="bypass",
-         nx_empty=True, proxy_port=None, short=True, stack="gvisor", dns_port=None):
+         nx_empty=True, proxy_port=None, short=True, stack="gvisor", dns_port=None, accept_blocked=False):
     a = dict(env["apps"])
     if not short:                    # only the long path of each program, without its 8.3 spelling
         a["tor"], a["blocked"] = a["tor"][:1], a["blocked"][:1]
@@ -31,6 +31,9 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
     if stale_reject:
         # fake addresses of an earlier start that a program still keeps
         rules.append({"ip_cidr": ["198.18.0.0/15"], "action": "reject"})
+    if accept_blocked:
+        # ends the first pass, so that the connection is taken first and closed afterwards
+        rules.append({"process_path": a["blocked"], "network": ["tcp"], "action": "bypass"})
     rules += [
         # 4. blocked programs
         dict({"process_path": a["blocked"]}, **refuse),
@@ -192,6 +195,8 @@ def main():
         "whole-proxy": plan(env, proxy_port=19081),
         "whole-mixed": plan(env, stack="mixed"),
         "whole-system": plan(env, stack="system"),
+        "whole-accept": plan(env, stack="mixed", accept_blocked=True),
+        "whole-split": plan(env, route_address=["0.0.0.0/1", "128.0.0.0/1", "::/1", "8000::/1"]),
         "sites": plan(env, sites=sites),
         "sites-inloop": plan(env, sites=sites, leave_prematch=None),
         "sites-sniff": plan(env, sites=sites, leave_prematch="sniff"),

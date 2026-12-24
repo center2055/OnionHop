@@ -91,7 +91,7 @@ function Report-Whole {
     foreach ($x in @(@('f1', '70 connections in a row of a blocked program, no_drop on', 'sing-box refuses every one', 'whole'), @('f2', 'counter test: the same with no_drop off', 'sing-box stops answering after 50', 'whole-drop'))) {
         $all = @($R[$x[0]].series); $slow = @($all | Where-Object { [int](($_ -split ':')[1] -replace 'ms', '') -gt 4500 }).Count
         $flood = @(Get-ChildItem "$Out\logs\*-$($x[3]).log" -ErrorAction SilentlyContinue | Select-String 'dropped due to flooding').Count
-        Row $g $x[1] $x[2] "$($all.Count) tries, $(@($all | Where-Object { $_ -notlike '*:no' }).Count) got through, sing-box threw away $flood; $slow programs waited longer than 4.5 s (see 'Many refused connections')" ($(if ($x[0] -eq 'f1') { $flood -eq 0 -and $all.Count -eq 70 -and @($all | Where-Object { $_ -notlike '*:no' }).Count -eq 0 } else { $flood -gt 0 }))
+        Row $g $x[1] $x[2] "$($all.Count) tries, $(@($all | Where-Object { $_ -notlike '*:no' }).Count) got through, sing-box threw away $flood; $slow programs waited longer than 4.5 s (see part e)" ($(if ($x[0] -eq 'f1') { $flood -eq 0 -and $all.Count -eq 70 -and @($all | Where-Object { $_ -notlike '*:no' }).Count -eq 0 } else { $flood -gt 0 }))
     }
     $ping = @($Capture.events | Where-Object { $_.proto -eq 'icmp' -and $_.src -eq $RealIp -and $_.dst -eq '9.9.9.9' })
     Row $g 'ping' 'refused, nothing on the wire' "$([regex]::Match("$($R.i0)", 'Reply from [^:]+: [^.]+|Request timed out').Value), $($ping.Count) echo packets on the wire" ($ping.Count -eq 0 -and "$($R.i0)" -notmatch 'time[=<]')
@@ -319,11 +319,26 @@ function Report-Questions {
         Row $g "${x}: speed through the tunnel to a port of this computer" 'fact' "$($R["sd$x"].mbit) Mbit/s" 'info'
         Row $g "${x}: Windows Firewall blocks all incoming connections" 'TCP still works' "Tor program: $(Txt $R["sf$x"]); direct program: $(Txt $R["sg$x"]); its UDP: $(Txt $R["sh$x"])" $(if ($x -eq 'gvisor') { (IsTor $R["sf$x"]) -and (IsNet $R["sg$x"]) } else { 'info' })
     }
-    $g = 'Many refused connections of a blocked program'
-    $what = @{ gvisor = '40 connections, one every 30 ms'; again = 'the same tunnel, again at once'; later = 'the same tunnel, again after 12 s'; v6 = 'the same over IPv6'; fwoff = 'Windows Firewall off'; loose = 'strict_route off'; mixed = 'network stack mixed'; slow = '20 connections, one every 400 ms'; none = 'no tunnel: 127.0.0.1, closed port' }
-    foreach ($x in $Flood) {
-        $ms = @($R["bf$x"].series | ForEach-Object { [int](($_ -split ':')[1] -replace 'ms', '') })
-        Row $g $what[$x] 'fact' "$($ms.Count) tries, $(@($ms | Where-Object { $_ -gt 3500 }).Count) without an answer in 4 s, the others $(($ms | Where-Object { $_ -le 3500 } | Measure-Object -Minimum -Maximum | ForEach-Object { "$($_.Minimum) to $($_.Maximum)" })) ms; $($R["bf${x}c"])" 'info'
+}
+
+function Report-Gateway {
+    $g = 'Does Windows leave the tunnel when connections fail (dead gateway detection)'
+    $why = @{ none = 'nothing happened before'; blocked = '40 connections of a blocked program refused'; few = '12 connections of a blocked program refused'
+        gone = 'Tor gone, 40 connections of a Tor program refused'; hang = 'Tor does not answer, 40 connections of a Tor program wait'; blocked6 = '40 IPv6 connections of a blocked program refused, a second IPv6 way exists' }
+    $cure = @{ '' = ''; off = ', dead gateway detection off'; onlink = ', default route without a gateway'; late = ', detection switched off only afterwards'; six = ''; sixoff = ', dead gateway detection off' }
+    foreach ($v in $Gateway) {
+        $n = $v[0]
+        $all = @($R["gs$n"].series | Where-Object { $_ }); $slow = @($all | Where-Object { [int](($_ -split ':')[1] -replace 'ms', '') -gt 3500 }).Count
+        $w = @($Capture.events | Where-Object { (Between $_ $v[4] ($v[5] + 1)) -and $_.src -notlike '172.19.*' -and $_.src -notlike 'fdfe:*' })
+        $fake = @($w | Where-Object { $_.dst -like '198.1[89].*' -or $_.dst -like 'fdfe:dcba:98*' }).Count
+        $bare = @($w | Where-Object { $_.dst -eq $RangeIp }).Count
+        $udp = @($w | Where-Object { $_.dst -eq '9.9.9.9' -and $_.proto -eq 'udp' }).Count
+        $six = @($w | Where-Object { $_.dst -like '2606:*' }).Count
+        $polls = @(foreach ($p in $v[6]) { "$($p[1]) s: $(if ($R[$p[0]].way) { $R[$p[0]].way } else { $R[$p[0]].err })" })
+        $seen = "Tor program, bare IPv4 address: $(if ($R["ga$n"].way) { "way $($R["ga$n"].way)" } else { $R["ga$n"].err }); by name over IPv4: $(if ($R["gb$n"].way) { $R["gb$n"].way } else { $R["gb$n"].err }); over IPv6: $(if ($R["ge$n"].way) { $R["ge$n"].way } else { $R["ge$n"].err }); direct program over IPv4: $(if ($R["gd$n"].way) { $R["gd$n"].way } else { $R["gd$n"].err }); Windows takes for the target: $($R["gr$n"]); past the tunnel: $fake packets to fake addresses, $bare to the bare IPv4 address, $udp UDP of a Tor program, $six IPv6; series: $($all.Count) tries, $slow over 3.5 s"
+        if ($polls.Count) { $seen += '; later (seconds after the start of the series): ' + ($polls -join ', ') }
+        $ok = (IsTor $R["ga$n"]) -and (IsTor $R["gb$n"]) -and (IsTor $R["ge$n"]) -and (IsNet $R["gd$n"]) -and ($fake + $bare + $udp + $six) -eq 0 -and $R["gr$n"] -eq 'tunnel'
+        Row $g "$($v[1]), $($why[$v[2]])$($cure[$v[3]])" 'everything stays in the tunnel' $seen ([bool]$ok)
     }
 }
 
@@ -333,6 +348,7 @@ function Write-Report {
         'b' { Report-Changes }
         'c' { Report-Real }
         'd' { Report-Questions }
+        'e' { Report-Gateway }
     }
     $left = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'OnionHopLab*' }).Count
     $fw = @(Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'sing-tun*' }).Count

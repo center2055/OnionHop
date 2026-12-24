@@ -130,21 +130,14 @@ finally {
     Get-DnsClientNrptRule -ErrorAction SilentlyContinue | Remove-DnsClientNrptRule -Force -ErrorAction SilentlyContinue
     if ($FirewallBefore) { foreach ($f in $FirewallBefore) { Set-NetFirewallProfile -Name $f.Name -Enabled $f.Enabled -ErrorAction SilentlyContinue } }
     if ($IfIndex) { Set-DnsClientServerAddress -InterfaceIndex $IfIndex -ResetServerAddresses -ErrorAction SilentlyContinue }
+    Set-NetIPv4Protocol -DeadGatewayDetection Enabled -ErrorAction SilentlyContinue; Set-NetIPv6Protocol -DeadGatewayDetection Enabled -ErrorAction SilentlyContinue
     & pktmon stop 2>&1 | Out-Null
-}
-
-if ($Part -eq 'd' -and $CaptureFrom) {
-    try { Phase-Flood } catch { Say "the refused connections stopped early: $($_.Exception.Message)" }
-    & pktmon stop 2>&1 | Out-Null
-    Get-Process -Name 'sing-box' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-    Stop-FakeTor
-    if ($FirewallBefore) { foreach ($f in $FirewallBefore) { Set-NetFirewallProfile -Name $f.Name -Enabled $f.Enabled -ErrorAction SilentlyContinue } }
 }
 
 try {
     Say 'reading the capture'
     & pktmon etl2pcap "$Lab\work\cap.etl" --out "$Lab\work\cap.pcapng" 2>&1 | Out-Host
-    [IO.File]::WriteAllText("$Lab\work\want.json", (@{ tokens = @($Tokens); addresses = @($CountryIp, $RangeIp, '192.53.103.108', '10.77.0.53') } | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+    [IO.File]::WriteAllText("$Lab\work\want.json", (@{ tokens = @($Tokens); addresses = @($CountryIp, $RangeIp, '192.53.103.108', '10.77.0.53', '9.9.9.9', '2606:4700:4700::1111') } | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
     & python "$Here\capture.py" "$Lab\work\cap.pcapng" "$Lab\work\want.json" "$Out\capture.json" 2>&1 | Out-Host
     $Capture = [IO.File]::ReadAllText("$Out\capture.json") | ConvertFrom-Json
     $TorLog = @(); if (Test-Path "$Lab\work\tor.jsonl") { $TorLog = @(Get-Content "$Lab\work\tor.jsonl" | ForEach-Object { $_ | ConvertFrom-Json }); Copy-Item "$Lab\work\tor.jsonl" $Out }

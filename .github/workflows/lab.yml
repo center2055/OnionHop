@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [a, b, c, d]
+        part: [a, b, c, d, e]
     runs-on: windows-2025
     timeout-minutes: 35
     continue-on-error: true
