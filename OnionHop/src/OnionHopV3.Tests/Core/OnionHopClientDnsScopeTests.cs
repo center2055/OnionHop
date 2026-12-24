@@ -99,6 +99,20 @@ public sealed class OnionHopClientDnsScopeTests
         Assert.Same(artiBehindProxy, OnionHopClient.WithoutUnansweredDns(artiBehindProxy, Assert.Fail));
     }
 
+    // Without the rule for all lookups, Chrome and Edge ask the provider for every website in this scope.
+    [Theory]
+    [InlineData(OnionHopConnectOptions.ProxyScopeSystemSocks, true, true, true)]
+    [InlineData(OnionHopConnectOptions.ProxyScopeSystemSocks, true, false, false)]
+    [InlineData(OnionHopConnectOptions.ProxyScopeSystemSocks, false, true, false)]
+    [InlineData(OnionHopConnectOptions.ProxyScopeSystem, true, true, false)]
+    public void The_log_warns_when_browsers_look_up_names_themselves(string scope, bool applyProxy, bool isWindows, bool warns)
+    {
+        var text = OnionHopClient.DescribeLookupsOfBrowsers(Options(scope, applyProxy, fullDns: true), isWindows);
+
+        Assert.Equal(warns, text.StartsWith("WARNING", StringComparison.Ordinal));
+        Assert.Equal(!warns, text.Contains("resolved by Tor", StringComparison.Ordinal));
+    }
+
     private const string Fingerprint = "A143C79FF77B4354E98907944F8B1966C30DBC58";
 
     // With the rule for all lookups, a transport that looks up its web server or resolver asks the Tor it

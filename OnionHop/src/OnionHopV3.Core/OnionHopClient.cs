@@ -5487,11 +5487,22 @@ public sealed class OnionHopClient : IDisposable
         if (_bridgesNeedLookups)
         {
             RaiseLog("DNS leak protection: the bridges of this connection are found by their names, so only .onion lookups go to Tor and all others to your network's DNS. " +
-                     "Apps that send host names through OnionHop's proxy still have them resolved by Tor.");
+                     DescribeLookupsOfBrowsers(options, OperatingSystem.IsWindows()));
         }
 
         return !_bridgesNeedLookups;
     }
+
+    /// <summary>
+    /// What is left of DNS leak protection in a session without the rule for all lookups. Chrome and Edge take
+    /// a SOCKS proxy in the Windows settings for SOCKS4, which is given addresses and no names. The HTTP proxy
+    /// of the other proxy behavior gets the names, and so do the SOCKS settings of macOS and Linux.
+    /// </summary>
+    internal static string DescribeLookupsOfBrowsers(OnionHopConnectOptions options, bool isWindows) =>
+        isWindows && UsesSocksOnlySystemProxyScope(options) && options.ApplySystemProxyOnConnect
+            ? "WARNING: with the proxy behavior \"System proxy (SOCKS browser/.onion)\", Chrome and Edge look up names themselves, so your provider sees which websites you open. " +
+              "Choose \"System proxy (all apps)\" in Settings to prevent that."
+            : "Apps that send host names through OnionHop's proxy still have them resolved by Tor.";
 
     /// <summary>
     /// Arti and ArtiHop answer no DNS queries, only classic Tor opens a port for them. A rule that sends
@@ -5510,7 +5521,7 @@ public sealed class OnionHopClient : IDisposable
         log(IsTunMode(options)
             ? "The tunnel sends DNS through Tor itself, so this session leaves the system's DNS settings alone."
             : $"DNS leak protection needs the Classic engine: {(isArtiHop ? "ArtiHop" : "Arti")} answers no DNS queries. This session leaves the system's DNS alone. " +
-              "Apps that send host names through OnionHop's proxy still have them resolved by Tor.");
+              DescribeLookupsOfBrowsers(options, OperatingSystem.IsWindows()));
         return options with { OnionDnsProxyEnabled = false, FullDnsOverTor = false };
     }
 
