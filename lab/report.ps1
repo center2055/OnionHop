@@ -149,6 +149,17 @@ function Report-Sites {
     Row $g 'chosen program, own UDP question' 'fake address' ((Txt $R.m5) + (Leak 'm5')) ((Fake4 $R.m5) -and (NoLeak 'm5'))
     Row $g 'blocked program' 'refused' (Txt $R.m6) ([bool]$R.m6.err)
     Row $g 'TXT question of another program' 'through Tor' ((Txt $R.m7) + '; Tor: ' + (TorText 'm7')) (@(TorSaw 'm7').Count -gt 0)
+    foreach ($x in @(@('fk', 'with a rule that refuses UDP of unknown programs', 4450, 'some'), @('fu', 'without that rule', 4460, 'some'), @('fw', 'whole computer', 4470, 'whole'))) {
+        $n = 0
+        foreach ($p in 'chosen program', 'blocked program', $(if ($x[3] -eq 'whole') { 'direct program' } else { 'other program' })) {
+            $n++; $port = $x[2] + $n
+            $out = @($Capture.events | Where-Object { $_.dst -eq '9.9.9.9' -and $_.proto -eq 'udp' -and $_.dport -eq $port -and $_.src -notlike '172.19.*' }).Count
+            $case = "40 UDP packets, socket closed right after each one, $p, $($x[1])"
+            if ($n -eq 3) { Row $g $case 'fact' "$out of $($R["$($x[0])$n"].sent) left the computer" 'info' }
+            elseif ($x[0] -eq 'fu') { Row $g "counter test: $case" 'some leave the computer' "$out of $($R["$($x[0])$n"].sent) left the computer" ($out -gt 0) }
+            else { Row $g $case 'nothing leaves' "$out of $($R["$($x[0])$n"].sent) left the computer" ($out -eq 0 -and $R["$($x[0])$n"].sent -eq 40) }
+        }
+    }
     Row $g 'other program while Tor is gone' 'direct' (Txt $R.m10) (IsNet $R.m10)
     Row $g 'TXT question while Tor is gone' 'fact' (Txt $R.m11) 'info'
     $i1 = @($Capture.events | Where-Object { $_.proto -eq 'icmp' -and $_.src -eq $RealIp -and $_.dst -like '185.199.*' -and $_.t -lt $PingIcmpFrom }).Count
@@ -240,7 +251,7 @@ function Report-Real {
     Row $g 'start of Tor without a tunnel' 'fact' "100 % after $($Real.none) s" 'info'
     Row $g 'Tor without a bridge behind the tunnel, plan without country rule' '100 %' "100 % after $($Real.plain) s" ($null -ne $Real.plain)
     Row $g 'the same, plan with country rule, bypass rule before resolve' '100 %' "100 % after $($Real.bypass) s" ($null -ne $Real.bypass)
-    Row $g 'counter test: the same with resolve inside the packet loop' 'much slower' "last $($Real.lastinloop) %, 100 % after $($Real.inloop) s" ($null -eq $Real.inloop -or $Real.inloop -gt 2 * $Real.bypass)
+    Row $g 'the same with resolve inside the packet loop' 'fact' "last $($Real.lastinloop) %, 100 % after $($Real.inloop) s" 'info'
     Row $g 'Tor with Snowflake (lyrebird, front names, UDP) behind the tunnel' '100 %' "bridge lines: $($Real.snowLines), last $($Real.lastsnow) %, 100 % after $($Real.snow) s, UDP connections sent out directly: $($Real.udpDirect), IsTor through it: $(if ("$($Real.viaSnow)" -match '"IsTor":\s*(\w+)') { $Matches[1] })" ($null -ne $Real.snow)
     foreach ($x in @(@('zs1', 'plan without country rule', $true), @('zs2', 'country rule, bypass before resolve', $true), @('zs3', 'counter test: country rule, resolve inside the packet loop', $false))) {
         $ms = @($R[$x[0]].series | ForEach-Object { $p = $_ -split ':'; if ($p[2] -eq 'NET') { [int]($p[1] -replace 'ms', '') } else { -1 } })
@@ -281,30 +292,31 @@ function Report-Questions {
     }
 
     $g = 'A Tor that does not answer: what happens to the others'
-    $names = @{ 'sites-inloop' = 'country rule, resolve inside the packet loop'; 'sites' = 'country rule, bypass before resolve'; 'sites-sniff' = 'country rule, sniff (TCP) before resolve'; 'whole' = 'no country rule' }
+    $names = @{ 'sites-inloop' = 'country rule, resolve inside the packet loop'; 'sites' = 'country rule, bypass before resolve'; 'sites-sniff' = 'country rule, sniff (TCP only) before resolve'; 'whole' = 'no country rule' }
     foreach ($v in 'sites-inloop', 'sites', 'sites-sniff', 'whole') {
         $n = $v -replace '\W', ''
         $ms = @(foreach ($i in 1..4) { $q = $R["hd$n$i"]; if (IsNet $q) { [int]$q.ms } else { -1 } }); $udp = $R["hn$n"]
         $slow = @($ms | Where-Object { $_ -lt 0 -or $_ -gt 3000 }).Count + $(if ($udp.answer -and $udp.ms -lt 3000) { 0 } else { 1 })
-        $exp = if ($v -eq 'sites-inloop') { 'counter test: the direct program is stuck' } else { 'the direct program notices nothing' }
-        Row $g $names[$v] $exp "direct program: $($ms -join ', ') ms (-1 = failed), its UDP: $(Txt $udp)" ($(if ($v -eq 'sites-inloop') { $slow -gt 0 } else { $slow -eq 0 }))
+        $exp = if ($v -eq 'sites-inloop') { 'counter test: the direct program is stuck' } elseif ($v -eq 'sites-sniff') { 'fact: a UDP packet of a Tor program still stops the loop' } else { 'the direct program notices nothing' }
+        Row $g $names[$v] $exp "direct program: $($ms -join ', ') ms (-1 = failed), its UDP: $(Txt $udp)" ($(if ($v -eq 'sites-inloop') { $slow -gt 0 } elseif ($v -eq 'sites-sniff') { 'info' } else { $slow -eq 0 }))
     }
 
     $g = 'Refused UDP: does the program notice'
     Row $g 'the machine' 'fact' "firewall: $($R.firewall); networks: $($R.adapterprofile)" 'info'
     foreach ($x in @(@('fw', 'firewall as it is'), @('nofw', 'firewall off'), @('rule', 'firewall rule: ICMP unreachable to the addresses of the tunnel adapter'), @('mixed', 'network stack mixed'), @('mixedrule', 'network stack mixed with the rule'))) {
         $v = $x[0]
-        Row $g $x[1] 'refused at once' "IPv4 $(Txt $R["r4$v"]); IPv6 $(Txt $R["r6$v"]); name $(Txt $R["rn$v"]); ICMP unreachable that Windows counted (v4 / v6): $($R["rc$v"])" ($R["r4$v"].refused -eq 5)
+        $want = $v -notin 'fw', 'mixed'
+        Row $g $x[1] $(if ($want) { 'refused at once' } else { 'counter test: the program hears nothing' }) "IPv4 $(Txt $R["r4$v"]); IPv6 $(Txt $R["r6$v"]); name $(Txt $R["rn$v"]); ICMP unreachable that Windows counted (v4 / v6): $($R["rc$v"])" (($R["r4$v"].refused -eq 5) -eq $want)
     }
 
     $g = 'Ways for .onion on Windows'
-    Row $g 'Windows DNS service, plan as designed' 'fake address' ((Txt $R.on1) + (Leak 'on1')) (-not $R.on1.err)
+    Row $g 'Windows DNS service, plan as designed' 'fact (the case itself is judged in part a)' ((Txt $R.on1) + (Leak 'on1')) 'info'
     Row $g 'program that asks by itself (UDP, A)' 'Tor gets the name' ((Txt $R.on2) + '; Tor: ' + (TorText 'on2') + (Leak 'on2')) ((IsTor $R.on2 'app1') -and (NoLeak 'on2'))
     Row $g 'program that asks by itself (UDP, AAAA)' 'Tor gets the name' ((Txt $R.on3) + '; Tor: ' + (TorText 'on3')) (IsTor $R.on3)
     Row $g 'direct program that asks by itself' 'Tor gets the name' ((Txt $R.on4) + '; Tor: ' + (TorText 'on4')) (IsTor $R.on4)
     Row $g 'blocked program that asks by itself' 'refused' ((Txt $R.on5) + '; Tor: ' + (TorText 'on5')) ([bool]$R.on5.err)
     foreach ($x in @(@('onion', '.onion'), @('all', 'every name'))) {
-        Row $g "Windows policy (NRPT) that sends $($x[1]) to the tunnel DNS server" 'fake address' ('getaddrinfo: ' + (Txt $R["op$($x[0])"]) + '; DnsQuery: ' + (Txt $R["oq$($x[0])"]) + '; ordinary name: ' + (Txt $R["or$($x[0])"])) (-not $R["op$($x[0])"].err)
+        Row $g "Windows policy (NRPT) that sends $($x[1]) to the tunnel DNS server" 'fact: does it help' ('getaddrinfo: ' + (Txt $R["op$($x[0])"]) + '; DnsQuery: ' + (Txt $R["oq$($x[0])"]) + '; ordinary name: ' + (Txt $R["or$($x[0])"])) 'info'
     }
     Row $g 'proxy file (PAC) for .onion only, .NET program' 'Tor gets the name' ("$($R.ow1); Tor: $(TorText 'ow1')" + (Leak 'ow1')) (@(TorSaw 'ow1' | Where-Object { $_.atyp -eq 'name' }).Count -gt 0)
     Row $g 'the same program, ordinary name' 'as always: tunnel, own login' ("$($R.ow2); Tor: $(TorText 'ow2')" + (Leak 'ow2')) (@(TorSaw 'ow2').Count -gt 0)

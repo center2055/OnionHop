@@ -12,7 +12,7 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
          https_rule=True, udp_no_drop=True, sniff_literal=True, epoch=0, home=True, icmp_resolve=True,
          direct_udp_resolve=False, route_address=None, socks_port=19050, stale_reject=True, leave_prematch="bypass",
          nx_empty=True, proxy_port=None, short=True, stack="gvisor", dns_port=None, accept_blocked=False,
-         one_route=False):
+         one_route=False, refuse_unknown=True):
     a = dict(env["apps"])
     if not short:                    # only the long path of each program, without its 8.3 spelling
         a["tor"], a["blocked"] = a["tor"][:1], a["blocked"][:1]
@@ -91,6 +91,10 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
     for match, outbound in programs:
         rules.append(dict(dict(match, network="udp"), **refuse))
         rules.append(dict(match, action="route", outbound=outbound))
+    if default == "direct" and refuse_unknown:
+        # A program that closes its socket right after sending is not found any more. Without this rule its packet
+        # would take the default way, and that is direct here.
+        rules.append(dict({"process_path_regex": ["."], "invert": True, "network": ["udp"]}, **refuse))
     # 11. everything else
     if default == "tor":
         rules.append(dict({"network": ["udp", "icmp"]}, **refuse))
@@ -209,6 +213,7 @@ def main():
         "sites-noresolve": plan(env, sites=sites, resolve=False, sniff_literal=False),
         "sites-blocked": plan(env, sites=sites_blocked),
         "some": plan(env, default="direct"),
+        "some-unknown": plan(env, default="direct", refuse_unknown=False),
         "some-noicmp": plan(env, default="direct", icmp_resolve=False),
         "lan-routed": plan(env, route_address=["0.0.0.0/1", "128.0.0.0/1", "::/1", "8000::/1"] + env["lanRoutes"]),
         "ttl600": plan(env, fake_ttl=None),

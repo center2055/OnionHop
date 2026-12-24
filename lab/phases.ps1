@@ -247,6 +247,14 @@ function Phase-Some {
     Invoke-Cases @((Case 'm10' 'other' 'tcp|{t}.github.io|80'), (Case 'm11' 'other' 'svc|{t}.names.example|TXT')) 20
     Start-FakeTor
     Stop-Tunnel $t 'ctrlc'
+    foreach ($x in @(@('fk', 'some', 4450), @('fu', 'some-unknown', 4460), @('fw', 'whole', 4470))) {
+        $t = Start-Tunnel $x[1] 40
+        $c = @(); $n = 0
+        foreach ($p in 'tor', 'blocked', $(if ($x[1] -eq 'whole') { 'direct' } else { 'other' })) { $n++; $c += (Case "$($x[0])$n" $p "fire|9.9.9.9|$($x[2] + $n)|40") }
+        Invoke-Cases $c 10
+        Start-Sleep -Milliseconds 500
+        Stop-Tunnel $t 'ctrlc'
+    }
     $t = Start-Tunnel 'some-noicmp' 30
     $K['m12'] = New-Token 'm12'
     $script:PingIcmpFrom = Epoch

@@ -120,6 +120,7 @@ static class Probe
             case "ntp": return Ntp(a[1], Opt(a, "fam", "any"), timeout);
             case "stun": return Stun(a[1], int.Parse(a[2]), timeout);
             case "flood": return Flood(a[1], int.Parse(a[2]), int.Parse(a[3]), timeout);
+            case "fire": return Fire(a[1], int.Parse(a[2]), int.Parse(a[3]));
             case "own": return Own(a[1], int.Parse(a[2]), Opt(a, "server", "8.8.8.8"), Opt(a, "type", "A"), timeout);
             case "series": return Series(a[1], int.Parse(a[2]), int.Parse(a[3]), int.Parse(a[4]), Opt(a, "fam", "any"), timeout);
             case "down": return Down(a[1], int.Parse(a[2]), timeout);
@@ -488,6 +489,18 @@ static class Probe
     }
 
     // Many short UDP tries one after the other: how many are refused at once, how many wait for nothing.
+    // Sends single packets and closes the socket at once, as simple programs do. The tunnel may look for the owner too late.
+    static string Fire(string ip, int port, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            using (var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp))
+                s.SendTo(new byte[] { (byte)'e', (byte)'1', (byte)i }, new IPEndPoint(IPAddress.Parse(ip), port));
+            Thread.Sleep(20);
+        }
+        return new Json().N("sent", count).ToString();
+    }
+
     static string Flood(string name, int port, int count, int timeout)
     {
         var ip = Dns.GetHostAddresses(name)[0];
