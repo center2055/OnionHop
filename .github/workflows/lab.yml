@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [main, six, stress, together, apps]
+        part: [main, main-2, main-3, six, stress, together, apps, loop-wsl-1, loop-wsl-2, loop-tunnel-1, loop-tunnel-2, loop-both-1, loop-both-2]
     steps:
       - uses: actions/checkout@v4
         continue-on-error: true

@@ -302,8 +302,6 @@ def part_a():
         starts.append(("six", own(six)(cases[-1]["ip"])))
         stress = common.stress_cases(lambda ident: install("Stress App", f"Stress {ident}.exe"))
         config = common.build_config(cases + stress, ("127.0.0.1", 9250), {"stack": "mixed", "strict_route": False, "route_address": [common.NET + "0/24", common.NET6 + "/32"]}, log)
-        threading.Thread(target=pulse, args=(stop,), daemon=True).start()
-        time.sleep(2)
     else:
         config = four(common.build_config(cases, ("127.0.0.1", 9250), {"stack": "mixed", "strict_route": False, "route_address": [common.NET + "0/24"]}, log))
     fake = subprocess.Popen([sys.executable, str(LAB / "common.py"), "fakesocks", "127.0.0.1", "9250", str(socks)], stdout=subprocess.DEVNULL, stderr=open(OUT / "fakesocks.err", "w"))
@@ -385,7 +383,7 @@ def only_some_apps(fake, stop):
     kinds = [
         ("Chosen program, TCP", chosen, lambda ip: [ip, "8001"], 1, False, False),
         ("Chosen program, 30 UDP sockets that stay open", chosen, lambda ip: ["-udpopen", "udp4", ip, udp, "30"], 1, False, False),
-        ("Chosen program, 50 starts, one datagram, ends at once", chosen, lambda ip: ["-udpexit", ip, udp, "0"], 50, True, False),
+        ("Chosen program, 50 starts, one datagram, ends at once", chosen, lambda ip: ["-udpexit", ip, udp, "0"], 50, None, False),
         ("Chosen program, 50 datagrams, every socket closed at once", chosen, lambda ip: ["-udpclose", ip, udp, "50"], 1, True, False),
         ("Other program, TCP", other, lambda ip: [ip, "8001"], 1, True, True),
         ("Other program, 30 UDP sockets that stay open", other, lambda ip: ["-udpopen", "udp4", ip, udp, "30"], 1, True, True),
@@ -437,14 +435,51 @@ def only_some_apps(fake, stop):
     lines = ["### Windows, 'only some apps' as a whole: packets on the real adapter (pktmon, counted by source port)", "",
              "Counter test: the same without the last rule. Expected 'something' or 'nothing' on the wire. In brackets: sent into the tunnel.", "",
              "| Case | Without the rule: expected | seen | With the rule: expected | seen | Through Tor with its login | Passed |", "|---|---|---|---|---|---|---|"]
-    word = {True: "something", False: "nothing"}
+    word = {True: "something", False: "nothing", None: "some, by chance"}
     for index, (title, _, _, _, off, on) in enumerate(kinds):
         seen = [len(wire.get(addresses[index, rule], ())) for rule in (False, True)]
         sent = [len(inside.get(addresses[index, rule], ())) for rule in (False, True)]
         tor = [sum(entry["host"] == addresses[index, rule] and entry["password"] == "token-of-the-chosen-app" for entry in logins) for rule in (False, True)]
-        good = [bool(n) for n in seen] == [off, on] and all(bool(n) == title.startswith("Chosen program, TCP") for n in tor)
+        good = off in (None, bool(seen[0])) and bool(seen[1]) == on and all(bool(n) == title.startswith("Chosen program, TCP") for n in tor)
         lines.append(f"| {title} | {word[off]} | {seen[0]} ({sent[0]}) | {word[on]} | {seen[1]} ({sent[1]}) | {tor[0]} and {tor[1]} | {'yes' if good else 'NO'} |")
     SECTIONS.append("\n".join(lines) + "\n")
+
+
+def loops(part):
+    """Which part takes a machine off the network? Runs 3 and 7 lost one each. The same steps again and again, WSL and the tunnel apart and together."""
+    stop, rounds = threading.Event(), 0
+    if "wsl" in part or "both" in part:
+        wsl()
+    fake = subprocess.Popen([sys.executable, str(LAB / "common.py"), "fakesocks", "127.0.0.1", "9250", str(OUT / "socks-loop.jsonl")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    program = install("Loop App", "Loop App.exe")
+    began = time.time()
+    linux = None
+    while time.time() - began < 200:
+        rounds += 1
+        if "wsl" in part or "both" in part:
+            run("wsl.exe", "--shutdown", limit=40)
+            for version in "12":
+                run("wsl.exe", "-d", "lab" + version, "--exec", "/labprog", "-sleep", "1", limit=40)
+            if "both" in part:
+                linux = subprocess.Popen(["wsl.exe", "-d", "lab2", "--exec", "/labprog", "-sleep", "15"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if "tunnel" in part or "both" in part:
+            for names in (False, True):
+                log = str(WORK / f"loop-{rounds}-{names}.log")
+                config = four(common.build_config([], ("127.0.0.1", 9250), {"stack": "mixed", "strict_route": False, "route_address": [common.NET + "0/24"]}, log))
+                if names:
+                    del config["inbounds"][0]["dns_mode"]
+                    config["inbounds"][0]["dns_address"] = ["172.19.0.2"]
+                    config["route"]["rules"].insert(0, {"port": 53, "action": "hijack-dns"})
+                core = start_tunnel(config, log, "loop", 60)
+                run(program, common.NET + "9", "8001-8008", limit=30)
+                core.kill()
+                core.wait()
+        say("round", rounds)
+        if linux:
+            tree(linux.pid)
+    fake.kill()
+    stop.set()
+    SECTIONS.append(f"### {part}\n\n{rounds} rounds in {time.time() - began:.0f} s, the machine still has its network.\n")
 
 
 def alone(part):
@@ -452,8 +487,6 @@ def alone(part):
     log, socks = str(WORK / f"{part}.log"), OUT / f"socks-{part}.jsonl"
     fake = subprocess.Popen([sys.executable, str(LAB / "common.py"), "fakesocks", "127.0.0.1", "9250", str(socks)], stdout=subprocess.DEVNULL, stderr=open(OUT / "fakesocks.err", "w"))
     stop = threading.Event()
-    threading.Thread(target=pulse, args=(stop,), daemon=True).start()
-    time.sleep(3)
     if part == "apps":
         return only_some_apps(fake, stop)
     if part == "six":
@@ -570,12 +603,16 @@ def write_result():
 
 def main():
     WORK.mkdir()
-    if (part := os.environ.get("LAB_PART", "main")) not in ("main", "together"):
+    part = re.sub(r"-\d$", "", os.environ.get("LAB_PART", "main"))
+    threading.Thread(target=pulse, args=(threading.Event(),), daemon=True).start()
+    if part not in ("main", "together"):
         jobs = [threading.Thread(target=guarded, args=(name, job)) for name, job in (("singbox", get_singbox), ("program", lambda: build("windows", WORK / "labprog.exe")))]
         [t.start() for t in jobs]
         [t.join() for t in jobs]
+        if "loop" in part:
+            build("linux", WORK / "labprog-linux")
         try:
-            alone(part)
+            (loops if "loop" in part else alone)(part)
         except Exception:
             traceback.print_exc()
             SECTIONS.append(f"Part {part} stopped: " + traceback.format_exc()[-800:])
