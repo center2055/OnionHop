@@ -80,13 +80,14 @@ for line in open(owner_file, encoding="utf-8"):
 
 
 def owner(time, kind, address, port):
-    """The program that had this address and port, or the port on all addresses, closest to this moment."""
+    """The program that had this address and port, or the port on all addresses, at this moment (give or take 0.3 s)."""
     for wanted in (address, "0.0.0.0", "::"):
-        found = owners.get((kind, wanted, port))
-        if found:
-            seen, name = min(found, key=lambda entry: abs(entry[0] - time))
-            if abs(seen - time) < 400:
-                return name
+        had = None
+        for seen, name in owners.get((kind, wanted, port), ()):   # "-" means that the port is free again
+            if seen <= time + 0.3 and (name != "-" or seen < time - 0.3):
+                had = name
+        if had and had != "-":
+            return had
     return "unknown"
 
 
@@ -128,6 +129,8 @@ for time, link, packet in blocks(open(capture, "rb").read()):
     if kind and source.startswith("172."):
         kind = None if source.startswith("172.19.") else kind + " (still inside the virtual switch)"
     size = len(payload) - (payload[12] >> 4) * 4 if protocol == "tcp" and len(payload) > 13 else len(payload)
+    if kind and "R" in flags and size == 0:
+        kind += " (empty reset)"
     packets.append((time, outgoing, protocol, port, to, destination, kind, source, f"{flags} {size} bytes of data" if protocol == "tcp" else flags))
 packets.sort(key=lambda p: p[0])
 flows = {}

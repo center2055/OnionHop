@@ -1,5 +1,5 @@
-"""Compares two lists of 'netsh wfp show filters': what came and what went. Keys and numbers are left out, because
-Windows gives its own firewall filters new ones every time a rule changes.
+"""Compares two lists of 'netsh wfp show filters': what came and what went. Keys, numbers and the
+provider's own data (a running number) are left out: Windows sets its firewall filters anew when an adapter comes.
 
 filters.py <before.xml> <after.xml>
 """
@@ -13,7 +13,7 @@ def read(path):
     found = collections.Counter()
     for item in ET.parse(path).getroot().iter("filters"):
         for entry in item.findall("item"):
-            for volatile in ("filterId", "effectiveWeight", "filterKey"):
+            for volatile in ("filterId", "effectiveWeight", "filterKey", "providerData"):
                 node = entry.find(volatile)
                 if node is not None:
                     entry.remove(node)

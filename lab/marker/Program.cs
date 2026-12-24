@@ -147,14 +147,14 @@ async Task Hold()
     await using var writer = new StreamWriter(log) { AutoFlush = true };
     var tcp = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
     var udp = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-    // This one says nothing for 16 seconds: opened before the block, first used behind it.
+    // This one says something only every 8 seconds: the block comes while it is quiet.
     var idle = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
     await tcp.ConnectAsync(server);
     await udp.ConnectAsync(server);
     await idle.ConnectAsync(server);
-    await Task.WhenAll(Use(tcp, "tcp", true), Use(udp, "udp", false), Use(idle, "idle", true, 16));
+    await Task.WhenAll(Use(tcp, "tcp", true, 250), Use(udp, "udp", false, 250), Use(idle, "idle", true, 8000));
 
-    async Task Use(Socket socket, string kind, bool prefix, int waitSeconds = 0)
+    async Task Use(Socket socket, string kind, bool prefix, int pause)
     {
         var received = 0;
         _ = Task.Run(async () =>
@@ -171,11 +171,10 @@ async Task Hold()
                 catch (SocketException e) { Say($"{kind} receive-error {e.SocketErrorCode}"); if (prefix) { return; } await Task.Delay(100); }
             }
         });
-        await Task.Delay(waitSeconds * 1000);
         var broken = false;
         for (var n = 0; DateTime.UtcNow < end; n++)
         {
-            var question = Question($"q{n}{kind}.{(waitSeconds > 0 ? "idle" : "hold")}.onionhop-marker.example");
+            var question = Question($"q{n}{kind}.{(pause > 1000 ? "idle" : "hold")}.onionhop-marker.example");
             if (prefix) { question = [(byte)(question.Length >> 8), (byte)question.Length, .. question]; }
             if (!broken)
             {
@@ -183,8 +182,8 @@ async Task Hold()
                 catch (SocketException e) { Say($"{kind} send-error {e.SocketErrorCode}"); broken = prefix; }
             }
 
-            await Task.Delay(250);
-            if (n % 4 == 3) { Say($"{kind} answers {Interlocked.Exchange(ref received, 0)}"); }
+            await Task.Delay(pause);
+            if (pause > 1000 || n % 4 == 3) { Say($"{kind} answers {Interlocked.Exchange(ref received, 0)}"); }
         }
     }
 
@@ -230,6 +229,7 @@ void Owners()
     var last = new Dictionary<(string, string, int), string>();
     while (DateTime.UtcNow < end)
     {
+        var now = new HashSet<(string, string, int)>();
         foreach (var (kind, address, port, pid) in Tables.Read())
         {
             if (!names.TryGetValue(pid, out var name))
@@ -238,11 +238,18 @@ void Owners()
                 names[pid] = name;
             }
 
+            now.Add((kind, address, port));
             if (!last.TryGetValue((kind, address, port), out var before) || before != name)
             {
                 last[(kind, address, port)] = name;
                 writer.WriteLine($"{Unix():F3} {kind} {address} {port} {name.Replace(' ', '_')}");
             }
+        }
+
+        foreach (var old in last.Keys.Where(key => !now.Contains(key)).ToList())
+        {
+            last.Remove(old);
+            writer.WriteLine($"{Unix():F3} {old.Item1} {old.Item2} {old.Item3} -");
         }
 
         Thread.Sleep(50);

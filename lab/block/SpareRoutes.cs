@@ -47,8 +47,11 @@ public static unsafe partial class SpareRoutes
             Check(ConvertInterfaceIndexToLuid((uint)index, (ulong*)(row + LuidAt)), 0, "find the loopback adapter");
             var family = (ushort)(v4 ? 2 : 23);
             *(ushort*)(row + PrefixAt) = family;   // SOCKADDR_INET: family, port, then the address at 4 (IPv4) or 8 (IPv6)
-            *(ushort*)(row + NextHopAt) = family;  // an empty next hop means "on this adapter"
             bytes.CopyTo(new Span<byte>(row + PrefixAt + (v4 ? 4 : 8), bytes.Length));
+            // A next hop, although the loopback adapter needs none: for a route without one Windows adds a broadcast route
+            // (127.255.255.255 and 255.255.255.255), and takes away its own ones of the same name when the route goes.
+            *(ushort*)(row + NextHopAt) = family;
+            (v4 ? IPAddress.Loopback : IPAddress.IPv6Loopback).GetAddressBytes().CopyTo(new Span<byte>(row + NextHopAt + (v4 ? 4 : 8), bytes.Length));
             row[PrefixLengthAt] = (byte)half.PrefixLength;
             *(uint*)(row + MetricAt) = 1;
             action(row, half);

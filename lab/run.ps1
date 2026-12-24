@@ -123,6 +123,33 @@ foreach ($way in $ways) {
     if ($firstPage[$way]) { Case "Tor $way after the new start" 'the same Tor carries a page again' $(if ($back) { "after $([int]($back - $again)) s" } else { 'not within 175 s' }) ([bool]$back) }
 }
 
+# ---------------------------------------------------------------- 5b. once more, but another program takes the number of the adapter, and Tor gets a push
+Phase 'tunnel program killed again, block on' 0 $true
+Stop-Process -Id $script:Tunnel.Id -Force
+[IO.File]::WriteAllText("$Lab\other.json", '{"inbounds":[{"type":"tun","interface_name":"OtherVpn","address":["172.20.0.1/30"],"auto_route":false,"stack":"gvisor"}],"outbounds":[{"type":"direct"}]}')
+Start-Sleep 2
+$otherVpn = Start-Process "$Core\sing-box.exe" "run -c $Lab\other.json -D $Lab\data" -WindowStyle Hidden -PassThru -RedirectStandardError "$Lab\logs\other.err"
+Start-Sleep 8
+Phase 'tunnel with another LUID, block still knows the old one'
+$again = Now
+$up = Start-Tunnel 'on' 'gvisor' 3
+$luidThird = Get-Luid 'OnionHop'
+Say "another adapter has $(Get-Luid 'OtherVpn'), ours now $luidThird"
+Start-Sleep 12
+$wrong = First-Page 'direct' $again
+Case 'COUNTER TEST: our adapter has another LUID, filters not renewed' 'nothing goes until the block is set again' "LUID $luidThird, page: $(if ($wrong) { 'came' } else { 'none in 12 s' })" ($luidThird -ne $luidFirst -and -not $wrong)
+Set-Block 'block renewed for the new LUID' "on $let --adapter OnionHop"
+$again = Now
+foreach ($way in $ways) { Say "$way`: $(Send-Tor $way @('SETCONF DisableNetwork=1', 'SETCONF DisableNetwork=0'))" }
+$limit = (Get-Date).AddSeconds(120)
+while ((Get-Date) -lt $limit -and ($ways | Where-Object { -not (First-Page $_ $again) })) { Start-Sleep 1 }
+foreach ($way in $ways) {
+    $back = First-Page $way $again
+    Case "Tor $way, network switched off and on" 'a page comes sooner than without the push' $(if ($back) { "after $([int]($back - $again)) s" } else { 'not within 120 s' }) ([bool]$back)
+}
+Stop-Process -Id $otherVpn.Id -Force -ErrorAction SilentlyContinue
+$ways | ForEach-Object { Show-TorLog $_ }
+
 # ---------------------------------------------------------------- 6. home network allowed, and back
 Set-Block 'home network allowed' "on $let --adapter OnionHop --local-network --never fc00::/16"
 Start-Sleep 7
@@ -162,7 +189,7 @@ Case 'Routes, DNS servers, adapters after off' 'the same as before' $(if ($diffe
 
 # ---------------------------------------------------------------- 8. counter tests: no strict_route, and the stack that adds a firewall rule
 Phase 'NO block, tunnel starts without strict_route'
-$up = Start-Tunnel 'off' 'mixed' 3
+$up = Start-Tunnel 'off' 'mixed' 4
 Phase 'NO block, tunnel without strict_route'
 Start-Sleep 7
 Phase 'end'
@@ -186,8 +213,8 @@ if ($capture) {
     $before = Counts $capture 'before'
     $missing = @($wanted | Where-Object { $before.Kinds -notcontains $_ })
     Case 'COUNTER TEST: before the block the capture sees every kind' 'all 20 kinds' "$($wanted.Count - $missing.Count) kinds$(if ($missing) { ', missing: ' + ($missing -join ', ') }); $($before.Text)" ($missing.Count -eq 0)
-    foreach ($phase in 'block without tunnel', '(changing) tunnel adapter let through', 'tunnel program starts', 'Tor starts, four ways', 'tunnel program killed, block on', 'tunnel program again, block on', 'home network closed again') {
-        $count = Counts $capture $phase
+    foreach ($phase in 'block without tunnel', '(changing) tunnel adapter let through', 'tunnel program starts', 'Tor starts, four ways', 'tunnel program killed, block on', 'tunnel program again, block on', 'tunnel program killed again, block on', 'tunnel with another LUID, block still knows the old one', 'block renewed for the new LUID', 'home network closed again') {
+        $count = Counts $capture $phase '.' 'empty reset'
         $late = @($count.Entry.'the last of them')
         Case "Marker outside: $phase" '0' "$($count.Text)$(if ($late) { "; between the change and the mark: $($late -join ', ')" })" ($count.Sum -eq 0)
     }
@@ -204,7 +231,7 @@ if ($capture) {
 }
 
 if ($capture) {
-    $strange = @($capture.phases | Where-Object { $_.name -match '^(block without|tunnel program|Tor starts|home network closed|\(changing\) tunnel)' } | ForEach-Object { $p = $_; $_.'one by one' | ForEach-Object { "$($p.name): $_" } })
+    $strange = @($capture.phases | Where-Object { $_.name -match '^(block without|block renewed|tunnel with another|tunnel program|Tor starts|home network closed|\(changing\) tunnel)' } | ForEach-Object { $p = $_; $_.'one by one' | ForEach-Object { "$($p.name): $_" } })
     $withData = @($strange | Where-Object { $_ -notmatch ' RA? 0 bytes of data ' })
     Case 'Packets of other programs outside while the block is on' 'none, apart from the bare reset when Windows ends an old connection' $(if ($strange) { $strange -join '; ' } else { 'none' }) ($withData.Count -eq 0)
 }
@@ -237,7 +264,7 @@ for ($i = 0; $i -lt $phaseTimes.Count - 1; $i++) {
 $seenByMarker | Set-Content "$Out\what-the-program-saw.txt" -Encoding UTF8
 $seenByMarker | Write-Host
 
-1..3 | ForEach-Object { Show-TunnelLog $_ }
+1..4 | ForEach-Object { Show-TunnelLog $_ }
 Write-Result 'E2 on Windows: block, tunnel program, Tor'
 $ways | ForEach-Object { $way = $_; Get-Content "$Lab\logs\page-$way.log" -ErrorAction SilentlyContinue | ForEach-Object { "$way $_" } } | Set-Content "$Out\pages.txt" -Encoding UTF8
 if (-not $dog.HasExited) { Stop-Process -Id $dog.Id -Force -ErrorAction SilentlyContinue; Say 'the watchdog had nothing to do' } else { Say "the watchdog ran: $(Get-Content "$Lab\logs\watchdog.log")" }

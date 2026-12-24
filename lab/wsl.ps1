@@ -41,6 +41,13 @@ function Remove-MachineRule([string]$name) {
 }
 $home4 = '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', '224.0.0.0/4'
 
+# Do the spare routes leave everything as it was?
+$routes = Get-NetworkState
+[void](Block "on $let --spare-routes"); $with = Get-NetworkState; [void](Block 'off')
+Say "spare routes set: $(@(Compare-Object $routes $with | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join '; ')"
+$difference = @(Compare-Object $routes (Get-NetworkState) | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" })
+Case 'Spare routes set and removed' 'routing table as before' $(if ($difference.Count) { $difference -join '; ' } else { 'the same' }) ($difference.Count -eq 0)
+
 $rulesBefore = @(Get-NetFirewallHyperVRule -PolicyStore ActiveStore).Count
 Save-Filters 'plain'
 Set-MachineRule 'virtual-machines-closed'
@@ -95,6 +102,8 @@ Remove-MachineRule 'home-network-closed'
 Try-Linux '(WSL 2 runs, no spare routes, then the kill)' 'WSL 2' 13 $kill 'WSL 2: tunnel killed, no spare routes'
 [void](Block 'off')
 Phase 'end'
+$rulesAfter = @(Get-NetFirewallHyperVRule -PolicyStore ActiveStore).Count
+Case 'Rules of the Hyper-V firewall' 'as many as before' "$rulesBefore before, $rulesAfter after" ($rulesBefore -eq $rulesAfter)
 [void](Run wsl.exe '--shutdown' 60)
 
 Stop-Process -Id $tor.Id, $owners.Id -Force -ErrorAction SilentlyContinue

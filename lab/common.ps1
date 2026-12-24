@@ -201,7 +201,7 @@ $Ports = @{ direct = 19051; obfs4 = 19052; webtunnel = 19053; snowflake = 19054 
 function Write-Torrc([string]$way) {
     $slash = $Lab -replace '\\', '/'
     New-Item -ItemType Directory -Force "$Lab\data\$way" | Out-Null
-    $lines = @('ClientOnly 1', "SocksPort 127.0.0.1:$($Ports[$way])", "DataDirectory $slash/data/$way", "GeoIPFile $slash/core/data/geoip", "GeoIPv6File $slash/core/data/geoip6", "Log notice file $slash/logs/tor-$way.log")
+    $lines = @('ClientOnly 1', "SocksPort 127.0.0.1:$($Ports[$way])", "ControlPort 127.0.0.1:$($Ports[$way] + 100)", "DataDirectory $slash/data/$way", "GeoIPFile $slash/core/data/geoip", "GeoIPv6File $slash/core/data/geoip6", "Log notice file $slash/logs/tor-$way.log")
     if ($way -ne 'direct') {
         $file = if ($way -eq 'snowflake') { 'builtin' } else { $way }
         $bridges = @(Get-Content "$Lab\get\$file.txt" | Where-Object { $_ -match "^$way " })
@@ -210,6 +210,25 @@ function Write-Torrc([string]$way) {
         $lines += $bridges | ForEach-Object { "Bridge $_" }
     }
     [IO.File]::WriteAllLines("$Lab\data\$way.torrc", $lines)
+}
+
+# LAB ONLY: the control port has no password here.
+function Send-Tor([string]$way, [string[]]$commands) {
+    try {
+        $client = New-Object Net.Sockets.TcpClient('127.0.0.1', ($Ports[$way] + 100))
+        $client.ReceiveTimeout = 5000
+        $reader = New-Object IO.StreamReader($client.GetStream()); $writer = New-Object IO.StreamWriter($client.GetStream()); $writer.NewLine = "`r`n"; $writer.AutoFlush = $true
+        $answers = foreach ($command in @('AUTHENTICATE ""') + $commands) { $writer.WriteLine($command); $reader.ReadLine() }
+        $client.Close()
+        return $answers -join ', '
+    } catch { return "control port: $($_.Exception.Message)" }
+}
+
+# What Tor says about its connections, without addresses and names of relays.
+function Show-TorLog([string]$way) {
+    Get-Content "$Lab\logs\tor-$way.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match '\[(notice|warn|err)\]' -and $_ -notmatch 'Path for|configuration file|Socks listener|Control listener|GEOIP|Bootstrapped [1-9]?\d%|ControlPort|new bridge' } | Select-Object -Last 14 | ForEach-Object {
+        Write-Host "  tor $way`: $(($_ -replace '^\w+ \d+ ', '' -replace '(\d{1,3}\.){3}\d{1,3}(:\d+)?', 'IP' -replace '\[[0-9a-fA-F:]{4,}\](:\d+)?', 'IP6' -replace '\$?[0-9A-F]{40}\S*', 'ID' -replace '"[^"]*"', '"..."' -replace '~\S+', '' -replace 'https?://\S+', 'URL'))"
+    }
 }
 
 # Percent and seconds since the start of this Tor, from its own log. The log itself has addresses and is not published.
