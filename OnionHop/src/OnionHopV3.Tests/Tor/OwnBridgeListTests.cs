@@ -11,7 +11,8 @@ using Xunit;
 namespace OnionHopV3.Tests.Tor;
 
 /// <summary>
-/// People pick "Custom list" on purpose: only the bridges in it may be used.
+/// People pick "Custom list" on purpose: only the bridges in it may be used, and since these are often
+/// private and the log gets posted, a line that is refused must not be written there.
 /// </summary>
 public sealed class OwnBridgeListTests
 {
@@ -80,5 +81,25 @@ public sealed class OwnBridgeListTests
         var (lines, _, _) = await Load($"1.2.3.4\n{own}");
 
         Assert.Equal(own, Assert.Single(lines));
+    }
+
+    [Theory]
+    [InlineData("203.0.113.15.443 " + Fingerprint)]
+    [InlineData("203.0.113.15:443" + Fingerprint + " cert=SECRETCERT iat-mode=0")]
+    [InlineData("203.0.113.15:99443 " + Fingerprint + " cert=SECRETCERT iat-mode=0")]
+    [InlineData("203.0.113.15:443:" + Fingerprint)]
+    [InlineData("obfs4203.0.113.15:443-" + Fingerprint + "-cert=SECRETCERT")]
+    [InlineData("203.0.113.15:4x3 " + Fingerprint + " url=https://hidden.test/SECRETPATH ver=0.0.3")]
+    public async Task A_refused_line_is_not_written_to_the_log(string line)
+    {
+        foreach (var bridgeType in new[] { "obfs4", "custom" })
+        {
+            var (_, _, log) = await Load(line, bridgeType);
+
+            foreach (var secret in new[] { "203.0.113.15", Fingerprint, "SECRETCERT", "hidden.test", "SECRETPATH" })
+            {
+                Assert.DoesNotContain(secret, log, StringComparison.OrdinalIgnoreCase);
+            }
+        }
     }
 }

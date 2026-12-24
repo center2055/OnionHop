@@ -4804,14 +4804,13 @@ public sealed class OnionHopClient : IDisposable
         }
     }
 
-    private void OnTorDataReceived(object? sender, DataReceivedEventArgs e)
+    private void OnTorDataReceived(object? sender, string line)
     {
-        if (string.IsNullOrWhiteSpace(e.Data))
+        if (string.IsNullOrWhiteSpace(line))
         {
             return;
         }
 
-        var line = e.Data;
         if (line.Contains("Bootstrapped", StringComparison.OrdinalIgnoreCase))
         {
             var percent = ExtractProgress(line);

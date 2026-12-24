@@ -2465,7 +2465,7 @@ internal sealed class TorBridgeManager
                 }
                 else
                 {
-                    log($"Ignoring invalid bridge line: {trimmed}");
+                    log(DescribeRefusedLine(trimmed));
                 }
                 continue;
             }
@@ -2520,6 +2520,25 @@ internal sealed class TorBridgeManager
         return null;
     }
 
+    // Its shape only ("*** *** cert=***"): with a typing error in it, any part of the line can sit
+    // anywhere, so not even the address is told apart the way TorService.RedactBridgeLine does it.
+    private static string DescribeRefusedLine(string line)
+    {
+        var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word =>
+        {
+            var name = word.Split('=')[0];
+            return !BridgeLineWords.Contains(name, StringComparer.OrdinalIgnoreCase) ? "***"
+                : word.Contains('=') ? $"{name}=***" : name;
+        });
+        return $"Ignoring invalid bridge line (what it holds stays out of the log): {string.Join(' ', words)}";
+    }
+
+    private static readonly string[] BridgeLineWords =
+    [
+        "vanilla", "obfs4", "webtunnel", "snowflake", "meek_lite", "meek", "conjure", "dnstt",
+        "cert", "iat-mode", "url", "ver", "front", "fronts", "sni", "ice", "fingerprint", "utls-imitate", "ampcache"
+    ];
+
     private static IReadOnlyList<string> NormalizeCustomBridgeLines(IReadOnlyList<string> lines, Action<string> log)
     {
         var updated = false;
@@ -2553,7 +2572,7 @@ internal sealed class TorBridgeManager
                 }
                 else
                 {
-                    log($"Ignoring invalid bridge line: {trimmed}");
+                    log(DescribeRefusedLine(trimmed));
                 }
                 continue;
             }
@@ -2563,7 +2582,7 @@ internal sealed class TorBridgeManager
                 var vanilla = NormalizeVanillaBridgeLine(trimmed);
                 if (!IsValidVanillaBridgeLine(vanilla))
                 {
-                    log($"Ignoring invalid bridge line: {trimmed}");
+                    log(DescribeRefusedLine(trimmed));
                     continue;
                 }
 

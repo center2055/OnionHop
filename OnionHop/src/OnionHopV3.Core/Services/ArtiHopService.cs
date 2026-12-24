@@ -531,6 +531,7 @@ internal sealed class ArtiHopService : IDisposable
             return;
         }
 
+        var line = TorLogHelper.RedactBridgeSecrets(e.Data);
         lock (_recentOutputLines)
         {
             if (_recentOutputLines.Count >= RecentOutputCapacity)
@@ -538,10 +539,10 @@ internal sealed class ArtiHopService : IDisposable
                 _recentOutputLines.Dequeue();
             }
 
-            _recentOutputLines.Enqueue(e.Data);
+            _recentOutputLines.Enqueue(line);
         }
 
-        OutputReceived?.Invoke(sender, e.Data);
+        OutputReceived?.Invoke(sender, line);
     }
 }
 

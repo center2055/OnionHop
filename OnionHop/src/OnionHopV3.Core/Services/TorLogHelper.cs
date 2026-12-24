@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace OnionHopV3.Core.Services;
 
@@ -84,6 +85,17 @@ internal static class TorLogHelper
         stage = text.Length == 0 ? null : text;
         return true;
     }
+
+    // The fingerprint, and the word of a bridge line that Tor or Arti could not read.
+    private static readonly Regex BridgeSecretRegex = new(
+        """(?<![0-9A-Fa-f])[0-9A-Fa-f]{40}(?![0-9A-Fa-f])|(?<=Bridge address ')[^']+|(?<=(?:Cannot parse|, found|, at) ")[^"]+""",
+        RegexOptions.Compiled);
+
+    /// <summary>
+    /// Tor and Arti name the bridge they have trouble with, fingerprint and all, and their output ends up
+    /// in logs people post. The address stays, as in the logged Tor arguments.
+    /// </summary>
+    internal static string RedactBridgeSecrets(string output) => BridgeSecretRegex.Replace(output, "***");
 
     internal static bool IsFatalTorBootstrapLine(string line)
     {
