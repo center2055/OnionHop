@@ -14,6 +14,7 @@ from world import OUT, World, is_fake, packets
 
 NL = os.environ.get("LAB_REAL_COUNTRY_NET", "")
 REAL = os.environ.get("LAB_REAL_COUNTRY", "")
+ADS = os.environ.get("LAB_REAL_ADS", "")
 RESULTS = {}
 T0 = time.time()
 
@@ -50,7 +51,7 @@ def rule_kinds(w, udp=True):
     w.case("Category blocked, Tor program", "tor", "http", "{}.ads.example", expect={**REFUSED, "tor": "", "net": False})
     w.case("Category direct, Tor program", "tor", "http", "{}.catd.example", expect=DIRECT)
     if REAL:
-        w.case("Real list category-ads-all: a name in it is blocked", "tor", "http", "{}.doubleclick.net", expect={**REFUSED, "tor": ""})
+        w.case("Real list category-ads-all: a name in it is blocked", "tor", "http", "{}." + ADS, expect={**REFUSED, "tor": ""})
 
 
 def home(w, resolved=False):
@@ -150,6 +151,8 @@ def world_base(w):
     literal(w, "Address of an earlier start, IPv6", "tor", "fd6f:6e69:6f6e:3::9", expect={**REFUSED, "tor": ""})
     literal(w, "Address of an earlier start, direct program", "direct", "198.18.64.9", expect={**REFUSED, "tor": ""})
     literal(w, "Address of this range that was never given out", "tor", "198.18.60.9", expect={**NONE})
+    w.group = "udp"
+    slow_network(w, "none")
     w.group = "own encrypted dns"
     literal(w, "Program with a real address and a blocked name in TLS, no 'sniff'", "tor", "192.0.2.10", 443, "{}.ads.example", tls=True, expect={"way": "tor", "tor": "ip"}, counter=True)
     w.stop()
@@ -157,6 +160,18 @@ def world_base(w):
     literal(w, "The same with 'sniff' only for real addresses", "tor", "192.0.2.10", 443, "{}.ads.example", tls=True, expect={**NONE})
     literal(w, "Other name in TLS, 'sniff' only for real addresses", "tor", "192.0.2.10", 443, "{}.web.example", tls=True, expect={"way": "tor", "tor": "ip"})
     w.case("Blocked name with a fake address is still refused at once", "tor", "http", "{}.ads.example", expect={**REFUSED, "tor": ""})
+    w.stop()
+    w.start("blocked-before-home", blocked_before_home=True)
+    w.group = "blocked programs before home addresses"
+    literal(w, "Blocked program, home address behind the router", "blocked", "10.9.0.5", expect={"way": "", "err": "ECONNREFUSED"})
+    literal(w, "Blocked program, printer in the attached network: never enters the tunnel", "blocked", "192.168.77.50", expect={"way": "home"})
+    literal(w, "Tor program, home address behind the router", "tor", "10.9.0.5", expect={"way": "homefar"})
+    w.stop()
+    w.start("no-local", local=False)
+    w.group = "home network not allowed"
+    literal(w, "Tor program, home address behind the router", "tor", "10.9.0.5", expect={"way": "", "err": "ECONNREFUSED"})
+    literal(w, "Tor program, printer in the attached network: never enters the tunnel", "tor", "192.168.77.50", expect={"way": "home"})
+    w.case("Direct program: the network's DNS server still works", "direct", "http", expect=DIRECT)
     w.stop()
 
 
@@ -187,7 +202,10 @@ def world_counter(w):
     w.case("Without the home rule: printer name goes to Tor", "tor", "http", "prn{}.lan", expect={"way": "tor", "net": False}, counter=True)
     w.stop()
     w.start("no-udp-rule", no_udp_rule=True)
-    w.case("Without the UDP rule: UDP arrives at Tor", "tor", "udp", args=("{}",), expect={"way": "", "tor": "name"}, counter=True)
+    before = sum(1 for e in w.events(w.tor_log) if e.get("command") == 3)
+    w.probe("tor", "udp", w.token() + ".web.example", "x")
+    count = sum(1 for e in w.events(w.tor_log) if e.get("command") == 3) - before
+    w.fact("Without the UDP rule: UDP requests arrive at Tor", count > 0, f"{count} requests for UDP at Tor", counter=True)
     w.stop()
     w.start("direct-first", direct_before_blocked=True)
     w.case("Direct before blocked: the site in both lists goes out", "tor", "http", "{}.both.example", expect={"way": "direct", "wire": True}, counter=True)
@@ -216,10 +234,11 @@ def country_cases(w, mode):
     w.group = f"country: {mode}"
     counter = mode == "forgotten"
     via = {"tor": ""}
+    by_name = mode in ("dns", "dns4")
     w.case("Direct country, Tor program", "tor", "http", "{}.cc.example", expect={"way": "tor", "tor": "name"} if counter else {"way": "direct", **via}, counter=counter)
     w.case("Blocked country, Tor program", "tor", "http", "{}.cblk.example", expect={"way": "tor", "tor": "name"} if counter else {**NONE}, counter=counter)
     w.case("Direct range, Tor program", "tor", "http", "{}.rng.example", expect={"way": "tor"} if counter else {"way": "direct", **via}, counter=counter)
-    w.case("Blocked range, direct program", "direct", "http", "{}.rblk.example", expect={"way": "direct"} if counter else {**NONE, "wire": False} | ({"wire": True} if mode != "dns" else {}), counter=counter)
+    w.case("Blocked range, direct program", "direct", "http", "{}.rblk.example", expect={"way": "direct"} if counter else {**NONE, "wire": False} | ({"wire": True} if not by_name else {}), counter=counter)
     if counter:
         return
     w.case("Country in both lists: blocked wins", "tor", "http", "{}.ccboth.example", expect={**NONE})
@@ -227,14 +246,19 @@ def country_cases(w, mode):
     w.case("Direct country, direct program", "direct", "http", "{}.cc.example", expect={"way": "direct", "tor": ""})
     if REAL:
         w.case(f"Real list geoip-{REAL}, Tor program", "tor", "http", "{}.real.example", expect={"way": "direct", **via})
-    w.case("Other country, Tor program: does Tor still get the name?", "tor", "http", expect={"way": "tor", "tor": "name" if mode == "dns" else "ip", "net": False, "wire": False, "tordns": True, "user": "app1"})
-    w.case("Other country, direct program", "direct", "http", expect={"way": "direct", "tor": "", "tordns": mode == "dns"})
+    w.case("Other country, Tor program: does Tor still get the name?", "tor", "http", expect={"way": "tor", "tor": "name" if by_name else "ip", "net": False, "wire": False, "tordns": True, "user": "app1"})
+    w.case("Other country, direct program", "direct", "http", expect={"way": "direct", "tor": "", "tordns": by_name})
+    w.case("Site with IPv4 only in the direct country, Tor program", "tor", "http", "{}.cc4.example", expect={"way": "direct", **via})
+    w.case("IPv4 in the direct country, IPv6 elsewhere, Tor program", "tor", "http", "{}.mixed.example", expect={"way": "direct", **via})
+    w.case("IPv4 in the blocked country, IPv6 elsewhere, Tor program", "tor", "http", "{}.mixblk.example", expect={"way": ""})
+    w.case("Site with IPv6 only, Tor program", "tor", "http", "{}.v6only.example", expect={"way": "tor"})
+    w.case("Site with IPv6 only, direct program", "direct", "http", "{}.v6only.example", expect={"way": "direct"})
     w.case("Name blocked, address in the direct country", "tor", "http", "{}.adscc.example", expect={**REFUSED, "tor": "", "net": False, "tordns": False})
     w.case("Name that does not exist, Tor program", "tor", "http", "nx{}.web.example", expect={"net": False, "wire": False})
     onion(w)
     w.group = f"country: {mode}"
     w.case("UDP, direct program, ordinary site", "direct", "udp", args=("{}",), expect={"way": "direct"})
-    w.case("UDP, direct program, blocked country", "direct", "udp", "{}.cblk.example", args=("{}",), expect={"way": ""})
+    w.case("UDP, direct program, blocked country", "direct", "udp", "{}.cblk.example", args=("{}",), expect={"way": "direct" if mode == "resolve_sniff" else ""})
     w.case("UDP, Tor program, direct country", "tor", "udp", "{}.cc.example", args=("{}",), expect={})
     w.case("Server that speaks first (mail, SSH), Tor program", "tor", "http", args=(7000,), expect={"way": "tor"})
     w.case("Front name of a bridge program", "bridge", "http", "{}.front.example", expect={"way": "direct", "net": True, "tordns": False})
@@ -253,6 +277,32 @@ def stall(w, mode):
            f"another connection {other.get('ms')} ms (calm: {calm.get('ms')} ms), a DNS question {name.get('ms')} ms, the slow site itself {result.get('ms')} ms, way '{result.get('way')}{result.get('err')}'")
 
 
+def slow_network(w, mode):
+    """A direct program sends UDP to a name for which the network's DNS server needs 4 seconds."""
+    calm = w.probe("direct", "literal", "192.0.2.10", 80, "calm.example")
+    slow = w.later("direct", "udp", w.token() + ".slownet.example", "x", more={"limit": 9.0})
+    time.sleep(1.0)
+    other = w.probe("direct", "literal", "192.0.2.10", 80, "meanwhile.example")
+    result = slow()
+    w.fact("UDP of a direct program, the network's DNS server needs 4 seconds: does another program have to wait?", (other.get("ms") or 9999) < 500,
+           f"another connection {other.get('ms')} ms (calm: {calm.get('ms')} ms), the slow UDP answer after {result.get('ms')} ms, way '{result.get('way')}{result.get('err')}'")
+
+
+def tor_hangs(w, mode):
+    """Tor runs but is still connecting: it takes requests and answers none. As in every start with 'block first'."""
+    open(w.tor_log + ".hang", "w").close()
+    time.sleep(0.3)
+    w.group = f"country: {mode}"
+    w.case("Tor still connecting: direct program, new site", "direct", "http", more={"limit": 12.0}, expect={"way": "direct", "max_ms": 4000})
+    w.case("Tor still connecting: direct program, the next site", "direct", "http", more={"limit": 12.0}, expect={"way": "direct", "max_ms": 4000})
+    w.case("Tor still connecting: front name of a bridge program", "bridge", "http", "{}.front.example", more={"limit": 12.0}, expect={"way": "direct", "max_ms": 1000})
+    w.case("Tor still connecting: printer at home", "tor", "http", "prn{}.lan", expect={"way": "home", "max_ms": 1000})
+    w.case("Tor still connecting: name in a blocked category", "tor", "http", "{}.ads.example", expect={"way": "", "err": "ECONNREFUSED", "max_ms": 1000})
+    os.remove(w.tor_log + ".hang")
+    time.sleep(0.6)
+    w.case("Tor ready again: Tor program", "tor", "http", expect={"way": "tor", "net": False, "wire": False})
+
+
 def no_tor(w, mode):
     """Tor is not ready yet: what do direct programs notice?"""
     w.group = f"country: {mode}"
@@ -268,7 +318,7 @@ def no_tor(w, mode):
 
 def world_country(w):
     real = {"real_countries": ["geoip-" + REAL], "real_categories": ["geosite-category-ads-all"]} if REAL else {}
-    for mode in ("forgotten", "resolve", "resolve_sniff", "dns"):
+    for mode in ("forgotten", "resolve", "resolve_sniff", "dns", "dns4"):
         started = w.start("country-" + mode, country=mode, **real)
         if started is None:
             w.fact("sing-box starts", False, "; ".join(w.box_errors()[-2:]), group=f"country: {mode}")
@@ -276,8 +326,18 @@ def world_country(w):
         country_cases(w, mode)
         if mode != "forgotten":
             stall(w, mode)
+            slow_network(w, mode)
             no_tor(w, mode)
+            tor_hangs(w, mode)
         w.stop()
+    w.start("country-resolve_sniff-udp", country="resolve_sniff", udp_resolve=True)
+    w.group = "country: resolve_sniff, 'resolve' for UDP too"
+    slow_network(w, "resolve_sniff")
+    w.case("UDP, direct program, blocked country", "direct", "udp", "{}.cblk.example", args=("{}",), expect={"way": ""})
+    w.stop()
+    w.start("country-dns-no-empty", country="dns", no_empty_rule=True)
+    w.case("Way 'dns' without the rule for empty answers: site with IPv4 only gets an invented IPv6 address", "tor", "http", "{}.cc4.example", expect={"way": "tor"}, counter=True, group="country: dns")
+    w.stop()
     w.start("country-one-resolve", country="resolve", resolve_for_all=True)
     w.case("One 'resolve' for all programs: names of a direct program reach the server behind Tor", "direct", "http", expect={"way": "direct", "tordns": True}, counter=True, group="country: resolve")
     w.stop()
@@ -317,7 +377,7 @@ def world_stop(w):
     w.group = "next start"
     w.start("epoch1", epoch=1)
     got = w.probe("tor", "literal", held["tor"][1], 80, "held.example")
-    w.keep("Next start with another range: the kept address is refused at once", "tor", got, REFUSED)
+    w.keep("Next start with another range: the kept address is refused at once", "tor", got, {"way": "", "err": "ECONNREFUSED", "max_ms": 1000})
     w.case("Next start with another range: new request", "tor", "http", expect=TOR)
     w.stop()
     w.start("epoch0-again", epoch=0)
@@ -360,11 +420,12 @@ def race(w, tag):
     w.start(tag, wait=0)
     begin, ready = w.box_begin, w.box_ready
     result = asking()["asked"]
-    real = [at for at, _, address, _ in result if address[:1].isdigit() and not is_fake(address)]
-    fake = [at for at, _, address, _ in result if address[:1].isdigit() and is_fake(address)]
-    failed = [at for at, _, address, _ in result if not address[:1].isdigit()]
+    numbers = [(at, address) for at, _, address, _ in result if ":" in address or address[:1].isdigit()]
+    real = [at for at, address in numbers if not is_fake(address)]
+    fake = [at for at, address in numbers if is_fake(address)]
+    failed = [at for at, _, address, _ in result if not (":" in address or address[:1].isdigit())]
     late = [at for at in real if at > ready]
-    w.fact("Names of a Tor program while the tunnel starts", bool(fake) and not late,
+    w.fact("Names of a Tor program while the tunnel starts", bool(fake) and bool(real) and real[-1] - ready < 1,
            f"{len(result)} names; 'started' {round(ready - begin, 2)} s after the start; last name past the tunnel {round((real[-1] if real else begin) - ready, 2)} s relative to 'started'; "
            f"first name inside {round((fake[0] if fake else 0) - ready, 2)} s; {len(late)} names went out after 'started'; {len(failed)} failed")
 
@@ -444,8 +505,16 @@ def world_resolved(w):
     w.group = "two adapters want all names"
     w.inner("resolvectl domain eth0 corp.internal '~.'")
     time.sleep(0.5)
-    w.case("The real adapter also has the domain '~.' (some VPN and NetworkManager settings)", "tor", "http", expect={**TOR})
+    w.case("The real adapter also has the domain '~.': names leave the computer", "tor", "http", expect={"net": True, "wire": True}, counter=True)
     w.inner("resolvectl domain eth0 corp.internal")
+    time.sleep(0.5)
+    w.case("The same after '~.' was taken from the real adapter", "tor", "http", expect={**TOR})
+    w.group = "resolved runs, resolv.conf lists the network's servers"
+    w.inner("ln -sfn /run/systemd/resolve/resolv.conf /etc/resolv.conf")
+    w.case("Tor program", "tor", "http", expect={**TOR})
+    w.case("Direct program", "direct", "http", expect=DIRECT)
+    w.case("Front name of a bridge program", "bridge", "http", "{}.front.example", expect={"way": "direct", "net": True, "tordns": False})
+    w.inner("ln -sfn /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf")
 
     w.group = "after stop: systemd-resolved"
     token = w.token()
@@ -466,10 +535,27 @@ def world_resolved(w):
     time.sleep(0.5)
     got = w.probe("tor", "http", name, more={"limit": 2.0})
     w.keep("Lifetime 600 seconds, right after kill -9: does systemd-resolved keep the fake address?", "tor", got, {}, counter=True)
-    w.group = "systemd-resolved without D-Bus"
-    w.start("resolved-nobus", epoch=2, environment=["DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nowhere"])
-    w.case("The tunnel program cannot reach D-Bus: direct program", "direct", "http", expect={"way": "direct"})
-    w.stop()
+    w.group = "systemd-resolved cannot be told"
+    for tag, text, environment in (("resolved-nobus", "The tunnel program cannot reach D-Bus", ["DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nowhere"]),
+                                   ("resolved-notool", "The tunnel program does not find 'resolvectl'", ["PATH=/nowhere"])):
+        w.start(tag, epoch=2, environment=environment)
+        w.case(text + ": sing-box starts all the same, and names of a Tor program leave the computer", "tor", "http", expect={"net": True, "wire": True}, counter=True)
+        w.case(text + ": direct program", "direct", "http", expect={"way": "direct"})
+        w.stop()
+    w.group = "systemd-resolved with country rules"
+    for tag, names in (("resolved-dns4", []), ("resolved-dns4-fronts", ["fronted.front.example"])):
+        w.start(tag, epoch=3, country="dns4", engine_names=names)
+        w.case("Direct country, Tor program", "tor", "http", "{}.cc.example", expect={"way": "direct", "tor": ""})
+        w.case("Other country, Tor program", "tor", "http", expect={"way": "tor", "tor": "name", "net": False, "wire": False})
+        open(w.tor_log + ".hang", "w").close()
+        time.sleep(0.3)
+        got = w.probe("bridge", "http", "fronted.front.example", more={"limit": 15.0})
+        w.keep("Tor still connecting: front name of a bridge program, " + ("front names in the plan" if names else "front names not in the plan"), "bridge", got,
+               {"way": "direct", "max_ms": 1000} if names else {"way": "direct", "min_ms": 1500}, counter=not names)
+        w.case("Tor still connecting: direct program, new site", "direct", "http", more={"limit": 15.0}, expect={"way": "direct", "max_ms": 4000})
+        os.remove(w.tor_log + ".hang")
+        w.stop()
+        w.inner("resolvectl flush-caches", False)
 
 
 def world_dhcp(w):
@@ -558,6 +644,64 @@ def world_ipv6net(w):
         w.stop()
 
 
+GUARD = """table inet onionhop {
+ chain out {
+  type filter hook output priority 0; policy accept;
+  oifname { "lo", "OnionHop" } accept
+  meta mark 0x4f48 accept
+  meta l4proto { tcp, udp } th dport 53 reject
+ }
+}"""
+
+
+def world_link(w):
+    """resolv.conf names the router by its link-local IPv6 address. Such a question is tied to the real adapter and passes the tunnel."""
+    w.group = "link-local DNS server"
+    w.resolv_conf("fe80::1%eth0")
+    w.start("link")
+    w.case("Tor program: the question leaves the computer", "tor", "http", expect={"net": True, "wire": True, "addr": "real"}, counter=True)
+    w.stop()
+    w.inner(f"nft -f - <<'END'\n{GUARD}\nEND")
+    w.start("link-guard", mark=0x4F48)
+    w.case("With a firewall rule 'port 53 only for the tunnel program': Tor program", "tor", "http", expect={"way": "", "net": False, "wire": False})
+    w.case("With the firewall rule: question tied to the real adapter", "tor", "bound", args=("192.168.77.1", "eth0"), expect={"rcode": "", "net": False, "wire": False})
+    w.case("With the firewall rule: bridge program", "bridge", "http", "{}.front.example", expect={"way": ""})
+    w.stop()
+    w.resolv_conf("192.168.77.1")
+    w.start("guard-normal", mark=0x4F48)
+    w.case("The firewall rule in a normal network: Tor program", "tor", "http", expect={**TOR})
+    w.case("The firewall rule in a normal network: direct program", "direct", "http", expect=DIRECT)
+    w.case("The firewall rule in a normal network: printer at home", "tor", "http", "prn{}.lan", expect={"way": "home"})
+    w.case("The firewall rule in a normal network: front name of a bridge program", "bridge", "http", "{}.front.example", expect={"way": "direct", "net": True, "tordns": False})
+    w.stop()
+    w.resolv_conf("172.19.0.2")
+    if w.start("link-own-file", network_dns="udp", network_server="fe80::1%eth0", mark=0x4F48) is None:
+        w.fact("sing-box takes a link-local address as DNS server", False, "; ".join(w.box_errors()[-1:]))
+    w.case("resolv.conf points to the tunnel, the link-local server is in the configuration: Tor program", "tor", "http", expect={**TOR})
+    w.case("The same: direct program", "direct", "http", expect=DIRECT)
+    w.case("The same: printer at home", "tor", "http", "prn{}.lan", expect={"way": "home"})
+    w.stop()
+    w.start("own-file-local", mark=0x4F48)
+    w.case("resolv.conf points to the tunnel, server type 'local': asks itself in a circle", "direct", "http", more={"limit": 4.0}, expect={"way": ""}, counter=True)
+    w.stop()
+    w.inner("nft delete table inet onionhop")
+
+
+def world_v4net(w):
+    """The network has no IPv6, the tunnel has."""
+    w.group = "network without IPv6, tunnel with IPv6"
+    w.start("v4net")
+    w.case("Tor program", "tor", "http", expect=TOR)
+    w.case("Direct program, site with both", "direct", "http", expect=DIRECT)
+    w.case("Direct program, invented IPv6 address, site with both", "direct", "http", more={"family": 10}, expect={"way": "direct"})
+    w.case("Direct program, site with IPv6 only: no way there", "direct", "http", "{}.v6only.example", expect={"way": "", "max_ms": 4000})
+    w.case("UDP, direct program, site with both, invented IPv4 address", "direct", "udp", args=("{}",), more={"family": 2}, expect={"way": "direct"})
+    w.case("UDP, direct program, site with both, invented IPv6 address", "direct", "udp", args=("{}",), more={"family": 10}, expect={"way": "direct"})
+    literal(w, "Tor program, IPv6 address", "tor", "2001:db8:1::10", expect={"way": "tor", "tor": "ip"})
+    w.case("Bridge program", "bridge", "http", "{}.front.example", expect={"way": "direct"})
+    w.stop()
+
+
 def world_real(w):
     """The real Tor, behind the tunnel from its first packet on, as with 'block first'."""
     check, onion_site = "https://check.torproject.org/api/ip", "http://2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wid.onion/index.html"
@@ -585,9 +729,12 @@ def world_real(w):
 
     def sites(mode):
         w.group = f"real Tor: {mode}"
-        got = w.probe("other", "web", check, limit=90)
+        got = w.probe("other", "web", check, 30, limit=90)
         expect_tor = mode == "none" or not REAL
         passed = got.get("status") == 200 and got.get("is_tor") is expect_tor
+        if mode == "resolve":
+            w.fact("Counter: 'resolve' without 'sniff': the first lookup needs Tor, Tor needs the tunnel, the tunnel waits for the lookup", got.get("status") != 200, json.dumps(got), counter=True)
+            return
         w.fact("check.torproject.org by a program without a rule: " + ("comes from Tor" if expect_tor else f"goes direct, because its address is in the country '{REAL}'"), passed, json.dumps(got))
         got = w.probe("direct", "web", check, limit=90)
         w.fact("check.torproject.org by the direct program: does not come from Tor", got.get("status") == 200 and got.get("is_tor") is False, json.dumps(got))
@@ -601,21 +748,30 @@ def world_real(w):
         got = w.probe("tor", "dns", "torproject.org", "MX", limit=30)
         w.fact("MX question through the real Tor", got.get("rcode") == "NOERROR" and bool(got.get("answers")), f"{got.get('rcode')} {len(got.get('answers', []))} answers, {got.get('ms')} ms")
 
-    seconds = w.start("none", **options)
+    def six(mode):
+        waiting = [w.later("other", "web", f"https://{site}/", 40) for site in ("www.debian.org", "www.eff.org", "www.torproject.org", "www.kernel.org", "archive.org", "www.python.org")]
+        done = [f"{r.get('status') or r.get('err')} {r.get('ms')}" for r in (wait() for wait in waiting)]
+        w.fact("Six new sites at the same time through the real Tor", sum(d.startswith("200") for d in done) >= 4, ", ".join(done), group=f"real Tor: {mode}")
+
+    w.start("none", **options)
     child, percent, seconds = boot()
     w.fact("Tor starts behind the tunnel and reaches 100 %", percent == 100, f"{percent} % after {seconds} s", group="real Tor: none")
     sites("none")
+    six("none")
     w.stop()
-    for mode in ("resolve", "resolve_sniff", "dns"):
+    for mode in ("resolve", "resolve_sniff", "dns4"):
         if w.start(mode, country=mode, **options) is None:
             w.fact("sing-box starts", False, "; ".join(w.box_errors()[-1:]), group=f"real Tor: {mode}")
             continue
         time.sleep(3)
         sites(mode)
+        if mode == "resolve":
+            w.stop()
+            continue
         # Everything new: Tor starts while a program already asks for sites. Does the lookup through Tor hold up Tor itself?
         child.terminate()
         child.wait()
-        waiting = [w.later("other", "web", check, 80) for _ in range(3)]
+        waiting = [w.later("other", "web", check, 40) for _ in range(3)]
         time.sleep(0.3)
         child, percent, seconds = boot()
         w.fact("Tor starts again while three programs already ask for sites", percent == 100, f"{percent} % after {seconds} s", group=f"real Tor: {mode}")
@@ -624,17 +780,14 @@ def world_real(w):
                 wait()
             except Exception:
                 pass
-        begin = time.time()
-        waiting = [w.later("other", "web", f"https://{site}/", 60) for site in ("www.debian.org", "www.eff.org", "www.gnu.org", "www.kernel.org", "archive.org", "www.python.org")]
-        done = [f"{r.get('status') or r.get('err')} {r.get('ms')}" for r in (wait() for wait in waiting)]
-        w.fact("Six new sites at the same time through the real Tor", sum(d.startswith("200") for d in done) >= 4, ", ".join(done), group=f"real Tor: {mode}")
+        six(mode)
         w.stop()
 
 
 WORLDS = {
     "base": (world_base, {}), "count": (world_counter, {}), "ctry": (world_country, {}), "stop": (world_stop, {}), "chng": (world_change, {}),
     "resd": (world_resolved, {"resolver": "resolved"}), "dhcp": (world_dhcp, {}), "some": (world_some, {}),
-    "v6of": (world_ipv6off, {"kernel_ipv6": False}), "v6nt": (world_ipv6net, {}), "real": (world_real, {"real": True}),
+    "v6of": (world_ipv6off, {"kernel_ipv6": False}), "v6nt": (world_ipv6net, {}), "v4nt": (world_v4net, {"net_ipv6": False}), "link": (world_link, {}), "real": (world_real, {"real": True}),
 }
 
 

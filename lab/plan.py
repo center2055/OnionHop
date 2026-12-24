@@ -61,8 +61,10 @@ def build(plan):
     if get("blocked_before_dns"):
         rules.append({"process_path": blocked_apps, **refuse})
     rules.append({"port": 53, "action": "hijack-dns"})
-    rules.append({"ip_is_private": True, "outbound": "direct"})
-    if blocked_apps:
+    if blocked_apps and get("blocked_before_home"):
+        rules.append({"process_path": blocked_apps, **refuse})
+    rules.append({"ip_is_private": True, **({"outbound": "direct"} if get("local", True) else refuse)})
+    if blocked_apps and not get("blocked_before_home"):
         rules.append({"process_path": blocked_apps, **refuse})
     onion = {"domain_suffix": [".onion"]}
     if not get("no_onion_rule"):
@@ -89,7 +91,8 @@ def build(plan):
         if country == "resolve_sniff":
             # Ends the check of the first packet, so that the lookup below does not hold up the whole tunnel.
             rules.append({"network": ["tcp"], "action": "sniff", "sniffer": ["bittorrent"], "timeout": get("sniff_timeout", "1ms")})
-        rules.append({**is_direct, "action": "resolve", "server": "network"})
+        by_network = both(is_direct, {"network": ["tcp"]}) if country == "resolve_sniff" and not get("udp_resolve") else is_direct
+        rules.append({**by_network, "action": "resolve", "server": "network"})
         rules.append({**(not_direct if whole else is_tor), "action": "resolve", "server": "tor-dns"} if not get("resolve_for_all")
                      else {"action": "resolve", "server": "tor-dns"})
     if country != "none":
@@ -111,6 +114,9 @@ def build(plan):
     names = []
     if not get("no_engine_rule"):
         names.append({"process_path": ENGINE, "server": "network"})
+    if get("engine_names"):
+        # Front names of the bridges. Needed where the system asks for all programs, so that the program is not known.
+        names.append({"domain": get("engine_names"), "server": "network"})
     if blocked_apps:
         names.append({"process_path": blocked_apps, "action": "reject", "no_drop": True})
     if not get("no_home_rule"):
@@ -124,16 +130,25 @@ def build(plan):
         names.append({**onion, "action": "predefined", "rcode": "NXDOMAIN"})
     if not get("no_https_rule"):
         names.append({"query_type": ["HTTPS", "SVCB"], "action": "predefined", "rcode": "NOERROR"})
-    if country == "dns":
+    if country in ("dns", "dns4"):
         # The country is decided when the name is asked: listed countries and ranges get their real address, all others a fake one.
         lists = use("lab-yy", "lab-both", "lab-xx", *get("real_countries", []))
         if not get("no_names_first"):
             # A site that is decided by its name must keep its fake address, else the name is lost for the rules above.
             names.append({**address, "domain_suffix": ["siteb.example", "both.example", "sited.example"], **fake})
             names.append({**address, "rule_set": use("lab-ads", "lab-catd"), **fake})
-        names.append({**address, "action": "evaluate", "server": "tor-dns", "timeout": get("evaluate_timeout", "5s")})
-        names.append({**address, "match_response": True, "rule_set": lists, "action": "respond"})
-        names.append({**address, "match_response": True, "ip_cidr": ["45.10.20.0/24", "45.10.30.0/24", "2001:db8:10::/47"], "action": "respond"})
+        if country == "dns4":
+            # Only the IPv4 address decides, so that one name cannot go two ways.
+            names.append({"query_type": ["AAAA"], "action": "predefined", "rcode": "NOERROR"})
+            asked = {"query_type": ["A"]}
+        else:
+            asked = address
+        names.append({**asked, "action": "evaluate", "server": "tor-dns", "timeout": get("evaluate_timeout", "3s")})
+        names.append({**asked, "match_response": True, "rule_set": lists, "action": "respond"})
+        names.append({**asked, "match_response": True, "ip_cidr": ["45.10.20.0/24", "45.10.30.0/24", "2001:db8:10::/47"], "action": "respond"})
+        names.append({**asked, "match_response": True, "response_rcode": "NXDOMAIN", "action": "respond"})
+        if country == "dns" and not get("no_empty_rule"):
+            names.append({**asked, "match_response": True, "ip_accept_any": True, "invert": True, "action": "respond"})
     names.append({**address, **fake})
 
     outbounds = [
@@ -149,8 +164,8 @@ def build(plan):
         fake_server["inet6_range"] = fake6(get("epoch", 0))
     network = {"type": get("network_dns", "local"), "tag": "network"}
     if network["type"] == "udp":
-        network["server"] = "192.168.77.1"                        # as 3.x: read once, before the start
-    route = {"auto_detect_interface": True, "default_domain_resolver": "network", "find_process": True, "rules": rules, "final": "tor" if whole else "direct"}
+        network["server"] = get("network_server", "192.168.77.1")  # as 3.x: read once, before the start
+    route = {"auto_detect_interface": True, **({"default_mark": get("mark")} if get("mark") else {}), "default_domain_resolver": "network", "find_process": True, "rules": rules, "final": "tor" if whole else "direct"}
     if sets:
         route["rule_set"] = list(sets.values())
     return {
@@ -172,6 +187,6 @@ def build(plan):
 
 if __name__ == "__main__":
     import json
-    for mode in ("none", "resolve", "resolve_sniff", "dns"):
+    for mode in ("none", "resolve", "resolve_sniff", "dns", "dns4"):
         json.dumps(build({"country": mode}))
     print("ok")

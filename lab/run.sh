@@ -91,7 +91,7 @@ done
 sudo cp "$DL"/lists/*.srs /opt/lab/lists/
 mkdir -p "$OUT/lists"; cp "$DL"/lists/* "$OUT/lists/"
 
-LAB_REAL_COUNTRY=""; LAB_REAL_COUNTRY_NET=""
+LAB_REAL_COUNTRY=""; LAB_REAL_COUNTRY_NET=""; LAB_REAL_ADS=""
 if [ "$(head -c 3 "$DL/geoip-$COUNTRY.srs" 2>/dev/null)" = SRS ] && [ "$(head -c 3 "$DL/geosite-category-ads-all.srs" 2>/dev/null)" = SRS ]; then
   sudo cp "$DL"/*.srs /opt/lab/lists/
   "$BOX" rule-set decompile "$DL/geoip-$COUNTRY.srs" -o "$DL/country.json"
@@ -104,6 +104,16 @@ print(str(big[0].network_address).rsplit(".", 1)[0] + ".")
 PY
 )"
   [ -n "$LAB_REAL_COUNTRY_NET" ] && LAB_REAL_COUNTRY="$COUNTRY"
+  "$BOX" rule-set decompile "$DL/geosite-category-ads-all.srs" -o "$DL/ads.json"
+  LAB_REAL_ADS="$(python3 -I - "$DL/ads.json" <<'PY'
+import json, sys
+names = []
+for rule in json.load(open(sys.argv[1]))["rules"]:
+    found = rule.get("domain_suffix", [])
+    names += [found] if isinstance(found, str) else found
+print(sorted((n.lstrip(".") for n in names if n.count(".") >= 1), key=len)[0])
+PY
+)"
 fi
 echo "real country list: ${LAB_REAL_COUNTRY:-none}, test net inside it: ${LAB_REAL_COUNTRY_NET}0/24"
 
@@ -114,7 +124,7 @@ echo "real country list: ${LAB_REAL_COUNTRY:-none}, test net inside it: ${LAB_RE
 } > "$OUT/versions.txt"
 cat "$OUT/versions.txt"
 
-sudo -E env LAB_OUT="$OUT" LAB_REAL_COUNTRY="$LAB_REAL_COUNTRY" LAB_REAL_COUNTRY_NET="$LAB_REAL_COUNTRY_NET" PYTHONDONTWRITEBYTECODE=1 \
+sudo -E env LAB_OUT="$OUT" LAB_REAL_COUNTRY="$LAB_REAL_COUNTRY" LAB_REAL_COUNTRY_NET="$LAB_REAL_COUNTRY_NET" LAB_REAL_ADS="$LAB_REAL_ADS" PYTHONDONTWRITEBYTECODE=1 \
   timeout --kill-after=20 1300 python3 /opt/lab/lab.py $LAB_WORLDS
 echo "lab.py ended with $?"
 sudo chown -R "$(id -u):$(id -g)" "$OUT" 2>/dev/null

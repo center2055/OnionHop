@@ -15,6 +15,10 @@ CLASSES = {
     "adscc": ("203.0.113.", "2001:db8:cc::"),  # category: blocked, and its address lies in the direct country
     "catd": ("192.0.2.", "2001:db8:1::"),      # category: direct
     "slow": ("192.0.2.", "2001:db8:1::"),      # the DNS server behind Tor needs 4 seconds
+    "slownet": ("192.0.2.", "2001:db8:1::"),   # the network's DNS server needs 4 seconds
+    "cc4": ("203.0.113.", None),               # country: direct, only IPv4
+    "mixed": ("203.0.113.", "2001:db8:1::"),   # IPv4 in the direct country, IPv6 elsewhere
+    "mixblk": ("198.51.100.", "2001:db8:1::"), # IPv4 in the blocked country, IPv6 elsewhere
     "cc": ("203.0.113.", "2001:db8:cc::"),     # country: direct
     "cblk": ("198.51.100.", "2001:db8:bb::"),  # country: blocked
     "ccboth": ("203.0.112.", "2001:db8:cb::"), # in a direct and in a blocked country list

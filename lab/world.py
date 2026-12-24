@@ -114,7 +114,7 @@ class World:
             self.start_resolved()
         else:
             self.resolv_conf("192.168.77.1")
-        self.background(["ip", "netns", "exec", f"{n}-pc", "tcpdump", "-i", "eth0", "-n", "-U", "-s", "0", "-w", self.pcap], f"{self.out}/tcpdump.txt")
+        self.background(["ip", "netns", "exec", f"{n}-pc", "tcpdump", "-i", "eth0", "-n", "-U", "--immediate-mode", "-s", "0", "-w", self.pcap], f"{self.out}/tcpdump.txt")
         if not self.real:
             self.start_tor()
         time.sleep(1)
@@ -221,7 +221,7 @@ class World:
     def later(self, program, op, *args, more=None, **extra):
         """The same in the background. The result comes from the returned function."""
         child = subprocess.Popen(self.command(program, op, args, more, **extra), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=self.env)
-        return lambda: json.loads(child.communicate(timeout=60)[0] or "{}")
+        return lambda: json.loads(child.communicate(timeout=100)[0] or "{}")
 
     def token(self, letter="q"):
         self.number += 1
@@ -252,7 +252,9 @@ class World:
 
     def judge(self):
         """Puts what the programs saw next to what the servers and the capture saw."""
-        time.sleep(0.5)
+        if any(c.get("token") for c in self.cases):
+            self.case("Planted leak at the end: the capture still works", "tor", "bound", args=("192.168.77.1", "eth0"), expect={"wire": True}, counter=True, group="capture")
+        time.sleep(1.5)
         home, inet, tor = self.events(self.home_log), self.events(self.inet_log), self.events(self.tor_log)
         wire = open(self.pcap, "rb").read().lower() if os.path.exists(self.pcap) else b""
         out = []

@@ -5,6 +5,7 @@
   tor   <log> <port>      a SOCKS server in the place of Tor: writes down names and logins, lets nothing out
 """
 import json
+import os
 import socket
 import struct
 import sys
@@ -65,7 +66,7 @@ def dns_answer(data, pool, how, peer):
                 return out.recv(4096)
             except OSError:
                 continue
-    if pool == "tor" and ".slow." in name + ".":
+    if (pool == "tor" and ".slow." in name) or (pool != "tor" and ".slownet." in name):
         time.sleep(4)
     rcode, records = zone.lookup(name, qtype, pool)
     return dnsmini.reply(data, records, rcode)
@@ -213,6 +214,8 @@ def udp_echo(family):
 
 def socks(conn):
     try:
+        while os.path.exists(sys.argv[2] + ".hang"):  # a Tor that is still connecting takes requests and does not answer
+            time.sleep(0.1)
         conn.settimeout(30)
         _, count = receive(conn, 2)
         methods = receive(conn, count)
