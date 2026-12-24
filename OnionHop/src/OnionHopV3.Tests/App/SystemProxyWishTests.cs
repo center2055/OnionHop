@@ -34,9 +34,12 @@ public sealed class SystemProxyWishTests
     }
 
     [Fact]
-    public void Settings_without_the_value_mean_on()
+    public void A_new_installation_and_settings_without_the_value_mean_on()
     {
+        // Without a settings file nothing is loaded, and the first save wrote the initial "off" down for good.
         var wish = new SystemProxyWish();
+        Assert.True(wish.Wanted);
+
         wish.Load(new UserSettings());
         Assert.True(wish.Wanted);
     }

@@ -9,7 +9,8 @@ namespace OnionHopV3.App.ViewModels;
 /// </summary>
 internal sealed class SystemProxyWish
 {
-    public bool Wanted { get; set; }
+    /// <summary>On unless the user switched it off, also where there is no settings file yet.</summary>
+    public bool Wanted { get; set; } = true;
 
     /// <summary>What the switch on Home shows: the real state while connected, otherwise what the next connect does.</summary>
     public bool Shown(bool connected, bool applied) => connected ? applied : Wanted;

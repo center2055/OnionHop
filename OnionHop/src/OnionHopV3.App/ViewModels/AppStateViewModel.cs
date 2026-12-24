@@ -2084,7 +2084,7 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
     // Both are synced from the client in ApplyClientStatus and are NOT persisted settings.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SystemProxyButtonText))]
-    private bool _systemProxyEnabled;
+    private bool _systemProxyEnabled = true; // As SystemProxyWish.Wanted: without a settings file nothing is loaded.
     [ObservableProperty] private bool _canToggleSystemProxy;
 
     public string SystemProxyButtonText => SystemProxyEnabled
@@ -2361,6 +2361,8 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
             CustomDohHost = string.Empty;
             CustomDohPath = "/dns-query";
             ProxyScopeMode = ProxyScopeSystem;
+            _systemProxyWish.Wanted = true;
+            SyncSystemProxySwitch();
             PreferredSocksPort = OnionHopConnectOptions.DefaultSocksPort.ToString();
             PreferredHttpPort = OnionHopConnectOptions.DefaultHttpPort.ToString();
             AllowLanProxyAccess = false;
