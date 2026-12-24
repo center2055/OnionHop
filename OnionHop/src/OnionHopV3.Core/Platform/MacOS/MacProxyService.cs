@@ -9,8 +9,17 @@ namespace OnionHopV3.Core.Platform.MacOS;
 
 internal sealed class MacProxyService : IProxyService
 {
+    private readonly Func<string, (bool Success, string Output)> _networkSetup;
     private readonly List<ServiceSnapshot> _snapshots = [];
     private bool _applied;
+
+    public MacProxyService()
+        : this(RunNetworkSetupCommand)
+    {
+    }
+
+    /// <summary>Tests pass their own stand-in for networksetup.</summary>
+    internal MacProxyService(Func<string, (bool Success, string Output)> networkSetup) => _networkSetup = networkSetup;
 
     public bool IsApplied => _applied;
 
@@ -27,11 +36,6 @@ internal sealed class MacProxyService : IProxyService
 
     public void ApplyTorProxy(int socksPort, int? httpPort, Action<string> log)
     {
-        if (!OperatingSystem.IsMacOS())
-        {
-            return;
-        }
-
         if (MacSwiftHelper.TryRun(BuildSwiftProxyArgs("proxy apply", socksPort, httpPort), log))
         {
             _applied = true;
@@ -48,11 +52,16 @@ internal sealed class MacProxyService : IProxyService
         _snapshots.Clear();
         foreach (var service in services)
         {
-            _snapshots.Add(new ServiceSnapshot(
-                service,
-                ReadProxyState("-getsocksfirewallproxy", service),
-                ReadProxyState("-getwebproxy", service),
-                ReadProxyState("-getsecurewebproxy", service)));
+            var socks = ReadProxyState("-getsocksfirewallproxy", service);
+            // Our own Tor has this port now, so where it is already set, an earlier session left it behind when it
+            // crashed or the user logged out while connected. Restoring that would leave a dead proxy.
+            _snapshots.Add(IsOurs(socks, socksPort)
+                ? new ServiceSnapshot(service, default, default, default)
+                : new ServiceSnapshot(
+                    service,
+                    socks,
+                    ReadProxyState("-getwebproxy", service),
+                    ReadProxyState("-getsecurewebproxy", service)));
         }
 
         var hadErrors = false;
@@ -75,8 +84,13 @@ internal sealed class MacProxyService : IProxyService
             }
         }
 
-        _applied = true;
-        if (hadErrors)
+        // Without the right to change them, as in a standard account, nothing was set, and Home must not say it was.
+        _applied = !hadErrors || services.Any(service => IsOurs(ReadProxyState("-getsocksfirewallproxy", service), socksPort));
+        if (!_applied)
+        {
+            log($"System proxy NOT set: macOS refused the change, which usually needs an administrator account. Programs go out directly unless you set the proxy in them: socks=127.0.0.1:{socksPort}");
+        }
+        else if (hadErrors)
         {
             log("Proxy setup on macOS reported command errors. Check permissions or install/use the macOS helper.");
         }
@@ -92,7 +106,7 @@ internal sealed class MacProxyService : IProxyService
 
     public void RestorePreviousProxy(Action<string> log)
     {
-        if (!OperatingSystem.IsMacOS() || !_applied)
+        if (!_applied)
         {
             return;
         }
@@ -132,7 +146,7 @@ internal sealed class MacProxyService : IProxyService
         return $"{command} --socks-port {socksPort}";
     }
 
-    private static bool RestoreProxyState(string serviceName, ProxyState state, string kind)
+    private bool RestoreProxyState(string serviceName, ProxyState state, string kind)
     {
         var ok = true;
         var escapedService = EscapeArg(serviceName);
@@ -180,7 +194,7 @@ internal sealed class MacProxyService : IProxyService
         return ok;
     }
 
-    private static List<string> GetNetworkServices()
+    private List<string> GetNetworkServices()
     {
         var output = RunNetworkSetup("-listallnetworkservices");
         if (string.IsNullOrWhiteSpace(output))
@@ -197,7 +211,7 @@ internal sealed class MacProxyService : IProxyService
             .ToList();
     }
 
-    private static ProxyState ReadProxyState(string command, string serviceName)
+    private ProxyState ReadProxyState(string command, string serviceName)
     {
         var output = RunNetworkSetup($"{command} \"{EscapeArg(serviceName)}\"");
         if (string.IsNullOrWhiteSpace(output))
@@ -237,15 +251,18 @@ internal sealed class MacProxyService : IProxyService
         return null;
     }
 
-    private static bool TryRunNetworkSetup(string args)
+    private bool TryRunNetworkSetup(string args)
     {
-        return RunNetworkSetupCommand(args).Success;
+        return _networkSetup(args).Success;
     }
 
-    private static string RunNetworkSetup(string args)
+    private string RunNetworkSetup(string args)
     {
-        return RunNetworkSetupCommand(args).Output;
+        return _networkSetup(args).Output;
     }
+
+    private static bool IsOurs(ProxyState socks, int socksPort) =>
+        socks is { Enabled: true, Server: "127.0.0.1" } && socks.Port == socksPort;
 
     private static (bool Success, string Output) RunNetworkSetupCommand(string args)
     {

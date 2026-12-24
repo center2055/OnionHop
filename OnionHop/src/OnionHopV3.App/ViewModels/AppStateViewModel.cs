@@ -2142,6 +2142,8 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
             _systemProxyWish.Wanted = !_systemProxyWish.Wanted;
         }
 
+        // The click has already moved the switch. Going through the wish moves it back where nothing could be set.
+        SystemProxyEnabled = _systemProxyWish.Wanted;
         SyncSystemProxySwitch();
         SaveSettings();
         CanToggleSystemProxy = ComputeCanToggleSystemProxy();
