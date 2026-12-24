@@ -129,11 +129,11 @@ class World:
         return done.stdout + (done.stderr if not check else "")
 
     def resolv_conf(self, server, how="rename", search="corp.internal"):
-        text = f"search {search}\\nnameserver {server}\\n"
+        text = f"search {search}\nnameserver {server}\n"
         if how == "rename":
-            self.inner(f"printf '{text}' > /etc/resolv.conf.new && mv /etc/resolv.conf.new /etc/resolv.conf")
+            self.inner(f"printf %s '{text}' > /etc/resolv.conf.new && mv /etc/resolv.conf.new /etc/resolv.conf")
         else:
-            self.inner(f"printf '{text}' > /etc/resolv.conf")
+            self.inner(f"printf %s '{text}' > /etc/resolv.conf")
 
     def start_resolved(self):
         self.inner("mkdir -p /run/dbus /run/systemd/resolve /etc/systemd/resolved.conf.d; chown systemd-resolve:systemd-resolve /run/systemd/resolve; "

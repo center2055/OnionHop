@@ -115,7 +115,7 @@ print(sorted((n.lstrip(".") for n in names if n.count(".") >= 1), key=len)[0])
 PY
 )"
 fi
-echo "real country list: ${LAB_REAL_COUNTRY:-none}, test net inside it: ${LAB_REAL_COUNTRY_NET}0/24"
+echo "real name list, a name of it has ${#LAB_REAL_ADS} letters; real country list: ${LAB_REAL_COUNTRY:-none}, test net inside it: ${LAB_REAL_COUNTRY_NET}0/24"
 
 {
   echo "- sing-box: $("$BOX" version | head -1)"

@@ -123,6 +123,34 @@ def dns(name, qtype, server="", how="udp", limit=6.0):
         return {"rcode": "", "err": error_name(ex), "answers": [], "ttl": None, "ms": ms(start)}
 
 
+def search(name, qtype):
+    """Asks the way mail programs do: the C library appends the search domain of the network when the plain name gives nothing."""
+    import ctypes
+    call = None
+    for library in ("libc.so.6", "libresolv.so.2"):
+        for symbol in ("res_search", "__res_search"):
+            call = call or getattr(ctypes.CDLL(library), symbol, None)
+    start = time.monotonic()
+    buffer = ctypes.create_string_buffer(4096)
+    size = call(name.encode(), 1, dnsmini.TYPES[qtype], buffer, 4096)
+    found = dnsmini.answers(buffer.raw[:size])[1] if size > 0 else []
+    return {"rcode": "NOERROR" if size > 0 else "NONE", "answers": [f"{k} {text}" for k, _, text in found], "ttl": None, "ms": ms(start)}
+
+
+def listen(port, seconds):
+    """A program that others in the home network connect to."""
+    server = socket.create_server(("0.0.0.0", port))
+    server.settimeout(seconds)
+    try:
+        conn, _ = server.accept()
+        conn.recv(1000)
+        conn.sendall(b"WAY=inbound\n")
+        conn.close()
+        return {"way": "inbound"}
+    except OSError as ex:
+        return {"way": "", "err": error_name(ex)}
+
+
 def udp(name, token, connected=True, count=1, limit=3.0, family=0):
     start = time.monotonic()
     try:
@@ -242,7 +270,7 @@ def web(url, limit=60):
 
 if __name__ == "__main__":
     call = json.loads(sys.argv[1])
-    function = {"http": http, "resolve": resolve, "dns": dns, "udp": udp, "ping": ping, "bound": bound, "stream": stream, "until": until, "web": web}.get(call["op"])
+    function = {"http": http, "resolve": resolve, "dns": dns, "udp": udp, "ping": ping, "bound": bound, "stream": stream, "until": until, "web": web, "search": search, "listen": listen}.get(call["op"])
     if call["op"] == "literal":
         address, port, name = call["args"][:3]
         first = hello(name) if call.get("tls") else None

@@ -8,6 +8,8 @@ ENGINE = ["/opt/onionhop/tor/faketor", "/opt/onionhop/tor/tor", "/opt/onionhop/t
 FAKE4_ALL, FAKE6_ALL = "198.18.0.0/15", "fd6f:6e69:6f6e::/48"
 TUN4, TUN6 = "172.19.0.1/30", "fdfe:dcba:9876::1/126"
 HOME_SUFFIXES = [".local", ".lan", ".home.arpa"]
+# At most one ordinary label in front of a home suffix, and any number of service labels such as _ipp._tcp.
+HOME_LABELS = r"^(_[^.]+\.)*([^_.][^.]*\.)?(_[^.]+\.)*"
 HOME_REVERSE = [".10.in-addr.arpa", ".168.192.in-addr.arpa", ".254.169.in-addr.arpa"] + [f".{n}.172.in-addr.arpa" for n in range(16, 32)] \
     + [".c.f.ip6.arpa", ".d.f.ip6.arpa", ".8.e.f.ip6.arpa"]
 
@@ -120,8 +122,14 @@ def build(plan):
     if blocked_apps:
         names.append({"process_path": blocked_apps, "action": "reject", "no_drop": True})
     if not get("no_home_rule"):
-        names.append({"domain_suffix": HOME_SUFFIXES + ["." + s for s in get("search", ["corp.internal"])], "server": "network"})
+        suffixes = HOME_SUFFIXES + ["." + s for s in get("search", ["corp.internal"])]
         names.append({"domain_regex": [r"^[^.]+$"], "server": "network"})
+        if get("home_deep"):
+            names.append({"domain_suffix": suffixes, "server": "network"})
+        else:
+            # The C library tries "www.site.com" + the search domain when a name gives nothing. That name must not leave.
+            names.append({"domain_regex": [HOME_LABELS + re.escape(s[1:]) + "$" for s in suffixes], "server": "network"})
+            names.append({"domain_suffix": suffixes, "action": "predefined", "rcode": "NXDOMAIN"})
         names.append({"domain_suffix": HOME_REVERSE, "server": "network"})
     address = {"query_type": ["A", "AAAA"]}
     fake = {"server": "fake"} if ttl is None else {"server": "fake", "rewrite_ttl": ttl}
@@ -143,10 +151,12 @@ def build(plan):
             asked = {"query_type": ["A"]}
         else:
             asked = address
-        names.append({**asked, "action": "evaluate", "server": "tor-dns", "timeout": get("evaluate_timeout", "3s")})
+        gate = {"clash_mode": "ready"} if get("gate") else {}
+        names.append({**asked, **gate, "action": "evaluate", "server": "tor-dns", "timeout": get("evaluate_timeout", "3s")})
         names.append({**asked, "match_response": True, "rule_set": lists, "action": "respond"})
         names.append({**asked, "match_response": True, "ip_cidr": ["45.10.20.0/24", "45.10.30.0/24", "2001:db8:10::/47"], "action": "respond"})
-        names.append({**asked, "match_response": True, "response_rcode": "NXDOMAIN", "action": "respond"})
+        if get("nx_respond"):
+            names.append({**asked, "match_response": True, "response_rcode": "NXDOMAIN", "action": "respond"})
         if country == "dns" and not get("no_empty_rule"):
             names.append({**asked, "match_response": True, "ip_accept_any": True, "invert": True, "action": "respond"})
     names.append({**address, **fake})
@@ -182,6 +192,7 @@ def build(plan):
         }],
         "outbounds": outbounds,
         "route": route,
+        **({"experimental": {"clash_api": {"external_controller": "127.0.0.1:19090", "secret": "lab", "default_mode": "waiting"}}} if get("gate") else {}),
     }
 
 
