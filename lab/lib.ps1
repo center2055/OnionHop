@@ -36,6 +36,10 @@ function Read-Program([string]$file, [string]$arguments, [int]$seconds = 60) {
     return (("$($o.Result) $($e.Result)") -replace '\s+', ' ').Trim()
 }
 
+# A Windows policy (NRPT): every name goes to the DNS server of the tunnel and to no other adapter.
+function Add-NamePolicy { Add-DnsClientNrptRule -Namespace '.' -NameServers '172.19.0.2'; & $script:Apps.other flush | Out-Null; Start-Sleep -Seconds 1 }
+function Remove-NamePolicy { Get-DnsClientNrptRule | Remove-DnsClientNrptRule -Force; & $script:Apps.other flush | Out-Null }
+
 function Get-ShortPath([string]$path) { return (New-Object -ComObject Scripting.FileSystemObject).GetFile($path).ShortPath }
 
 # All cases at the same time, one process per program. The answers go into $R.

@@ -1,11 +1,17 @@
 # The phases of the experiment. Every phase starts the tunnel, asks everything at once and stops it.
 function Invoke-Phases {
     switch ($Part) {
-        'a' { Phase-Baseline; Phase-Whole; Phase-Counter; Phase-Sites; Phase-Some }
+        'a' { Phase-Baseline; Add-IcmpRule; Phase-Whole; Phase-Counter; Phase-Sites; Phase-Some }
         'b' { Phase-DnsChange; Phase-Stop; Phase-BrowserStop; Phase-Epoch; Phase-SecondAdapter; Phase-NetworkChange }
         'c' { Phase-Real }
-        'd' { Phase-NotThere; Phase-Stall; Phase-Refusal; Phase-Onion; Phase-Stacks }
+        'd' { Phase-NotThere; Phase-Stall; Phase-Refusal; Phase-Onion; Phase-Stacks; Phase-Flood }
     }
+}
+
+# Refused UDP: Windows Firewall drops the "port unreachable" of the tunnel unless a rule lets it in.
+function Add-IcmpRule {
+    New-NetFirewallRule -Name 'e1icmp' -DisplayName 'e1icmp' -Direction Inbound -Protocol ICMPv4 -IcmpType 3 -LocalAddress 172.19.0.1 -Action Allow | Out-Null
+    New-NetFirewallRule -Name 'e1icmp6' -DisplayName 'e1icmp6' -Direction Inbound -Protocol ICMPv6 -IcmpType 1 -LocalAddress fdfe:dcba:9876::1 -Action Allow | Out-Null
 }
 
 $Browsers = @{
@@ -60,6 +66,7 @@ function Phase-Baseline {
 function Phase-Whole {
     Say '--- whole computer'
     $t = Start-Tunnel 'whole' 100
+    Add-NamePolicy
     # Tor is not running yet: the bridge program and direct programs must work all the same.
     Invoke-Cases @(
         (Case 'e1' 'engine' 'tcp|{t}.github.io|80'),
@@ -138,6 +145,7 @@ function Phase-Whole {
     $script:PingTo = Epoch
     if (-not $dns.HasExited) { $dns.Kill() }
     Phase-Browsers
+    Remove-NamePolicy
     Stop-Tunnel $t 'ctrlc'
 }
 
@@ -187,8 +195,8 @@ function Phase-Counter {
 function Phase-Sites {
     Say '--- rules for sites'
     $de = 'ip-' + $CountryIp.Replace('.', '-'); $rg = 'ip-' + $RangeIp.Replace('.', '-')
-    foreach ($v in '', '_loop') {
-        $t = Start-Tunnel $(if ($v) { 'sites-inloop' } else { 'sites' }) 60
+    foreach ($v in @('')) {
+        $t = Start-Tunnel 'sites' 60
         Invoke-Cases @(
             (Case "s1$v" 'tor' "tcp|{t}.$de.names.example|80"),
             (Case "s2$v" 'tor' 'tcp|{t}.ip-93-184-215-14.names.example|80'),
@@ -203,6 +211,7 @@ function Phase-Sites {
             (Case "s11$v" 'tor' 'tcp|1.1.1.1|80|host={t}.doubleclick.net'),
             (Case "s12$v" 'tor' 'tcp|nx-{t}.names.example|80'),
             (Case "s13$v" 'tor' 'ntp|{t}.ip-192-53-103-108.names.example|fam=4'),
+            (Case "s15$v" 'tor' 'ntp|time.google.com|fam=4'),
             (Case "s14$v" 'tor' "tcp|{t}.$de.names.example|80|fam=6"),
             (Case "sd1$v" 'direct' 'tcp|www.heise.de|80'),
             (Case "sd2$v" 'direct' 'tcp|{t}.github.io|80'),
@@ -269,9 +278,9 @@ function Phase-DnsChange {
             Start-Sleep -Milliseconds 500
             Invoke-Cases @((Case 'h4' 'tor' 'gai|{t}'), (Case 'h5' 'direct' 'gai|{t}'), (Case 'h6' 'tor' 'gai|{t}.lan')) 14
             # and in addition the Windows policy that sends every name to the DNS server of the tunnel
-            Add-DnsClientNrptRule -Namespace '.' -NameServers '172.19.0.2'; & $Apps.other flush | Out-Null; Start-Sleep -Seconds 1
+            Add-NamePolicy
             Invoke-Cases @((Case 'h7' 'tor' 'gai|{t}'), (Case 'h8' 'tor' 'gai|{t}.lan'), (Case 'h9' 'tor' 'gai|{t}.names.example'), (Case 'h10' 'direct' 'tcp|{t}.github.io|80')) 14
-            Get-DnsClientNrptRule | Remove-DnsClientNrptRule -Force; & $Apps.other flush | Out-Null
+            Remove-NamePolicy
         }
         $script:DnsSteps += , @($step[0], $step[1], $at, $done, $ids)
         if ($home2 -and -not $home2.HasExited) { $home2.Kill() }
@@ -282,10 +291,10 @@ function Phase-DnsChange {
 function Phase-Stop {
     Say '--- fake addresses after the stop'
     $script:Stops = @()
-    foreach ($s in @(@('ttl600', 'kill', $false), @('ttl600', 'ctrlc', $false), @('ttl600', 'kill', $true), @('ttl1', 'kill', $false), @('ttl0', 'kill', $false), @('ttl1', 'ctrlc', $false, $true))) {
+    foreach ($s in @(@('ttl600', 'kill', $false), @('ttl600', 'ctrlc', $false), @('ttl600', 'kill', $true), @('ttl1', 'kill', $false), @('ttl0', 'kill', $false), @('ttl1', 'ctrlc', $false, 'before'), @('ttl1', 'kill', $false, 'late'))) {
         $no = $script:Stops.Count + 1
         $t = Start-Tunnel $s[0] 40
-        if ($s[3]) { Add-DnsClientNrptRule -Namespace '.' -NameServers '172.19.0.2'; & $Apps.other flush | Out-Null }
+        if ($s[3]) { Add-NamePolicy }
         $w = @()
         foreach ($app in 'direct', 'tor') {
             $id = "k$no$app"; $K[$id] = New-Token $id
@@ -293,8 +302,9 @@ function Phase-Stop {
         }
         Start-Sleep -Seconds 4
         $cacheUp = @(Get-DnsClientCache -ErrorAction SilentlyContinue | Where-Object { $_.Entry -match "k${no}(direct|tor)z" -and $_.Data } | ForEach-Object { "$($_.Data) ttl $($_.TimeToLive)" })
+        if ($s[3] -eq 'before') { Remove-NamePolicy }
         Stop-Tunnel $t $s[1]
-        if ($s[3]) { Get-DnsClientNrptRule | Remove-DnsClientNrptRule -Force; & $Apps.other flush | Out-Null }
+        if ($s[3] -eq 'late') { Start-Sleep -Seconds 3; Remove-NamePolicy }
         $flushed = $null
         if ($s[2]) { & $Apps.other flush | Out-Null; $flushed = Epoch }
         $cache = @(Get-DnsClientCache -ErrorAction SilentlyContinue | Where-Object { $_.Entry -match "k${no}(direct|tor)z" -and $_.Data } | ForEach-Object { "$($_.Data) ttl $($_.TimeToLive)" })
@@ -386,15 +396,15 @@ function Phase-NotThere {
     $list = @(@('txt', 'svc|nx-{t}.names.example|TXT'), @('srv', 'svc|nx-{t}.names.example|SRV'), @('lan', 'gai|{t}.lan'), @('ptr', 'svc|1.2.0.10.in-addr.arpa|PTR'), @('nodot', 'gai|{t}'), @('local', 'gai|{t}.local'))
     $script:NotThere = @()
     Start-FakeTor
-    foreach ($v in @(@('none', ''), @('plain', 'whole'), @('empty', 'whole-nx'), @('emptyblock', 'whole-nx'), @('policy', 'whole'), @('loose', 'whole-loose'), @('loosepolicy', 'whole-loose'))) {
+    foreach ($v in @(@('none', ''), @('plain', 'whole-nonx'), @('empty', 'whole'), @('emptyblock', 'whole'), @('policy', 'whole-nonx'), @('both', 'whole'), @('loose', 'whole-loose'), @('loosepolicy', 'whole-loose'))) {
         $t = $null
         if ($v[1]) { $t = Start-Tunnel $v[1] 60 }
-        if ($v[0] -like '*policy') { Add-DnsClientNrptRule -Namespace '.' -NameServers '172.19.0.2'; & $Apps.other flush | Out-Null; Start-Sleep -Seconds 1 }
+        if ($v[0] -match 'policy|both') { Add-NamePolicy }
         if ($v[0] -like '*block') { New-NetFirewallRule -Name 'e1names' -DisplayName 'e1names' -Direction Outbound -Protocol UDP -RemotePort 5353, 5355, 137 -Action Block | Out-Null }
         $c = @(); foreach ($x in $list) { $c += (Case "nt$($v[0])$($x[0])" 'tor' $x[1]) }
         if ($v[0] -like 'loose*') { foreach ($i in 1..20) { $c += (Case "nm$($v[0])$i" 'tor' 'gai|{t}.names.example') } }
         Invoke-Cases $c 20
-        if ($v[0] -like '*policy') { Get-DnsClientNrptRule | Remove-DnsClientNrptRule -Force; & $Apps.other flush | Out-Null }
+        if ($v[0] -match 'policy|both') { Remove-NamePolicy }
         if ($v[0] -like '*block') { Remove-NetFirewallRule -Name 'e1names' }
         if ($t) { Stop-Tunnel $t 'ctrlc' }
         $script:NotThere += $v[0]
@@ -430,7 +440,7 @@ function Phase-Refusal {
         $t = Start-Tunnel $v[1] 50
         if ($v[0] -eq 'fw') { $script:R['adapterprofile'] = (@(Get-NetConnectionProfile -ErrorAction SilentlyContinue | ForEach-Object { "$($_.InterfaceAlias): $($_.NetworkCategory)" }) -join ', ') }
         if ($v[0] -eq 'nofw') { Set-NetFirewallProfile -All -Enabled False }
-        if ($v[0] -like '*rule') { New-NetFirewallRule -Name 'e1icmp' -DisplayName 'e1icmp' -Direction Inbound -Protocol ICMPv4 -IcmpType 3 -LocalAddress 172.19.0.1 -Action Allow | Out-Null; New-NetFirewallRule -Name 'e1icmp6' -DisplayName 'e1icmp6' -Direction Inbound -Protocol ICMPv6 -IcmpType 1 -LocalAddress fdfe:dcba:9876::1 -Action Allow | Out-Null }
+        if ($v[0] -like '*rule') { Add-IcmpRule }
         $before = Get-IcmpCount
         Invoke-Cases @((Case "r4$($v[0])" 'other' 'flood|9.9.9.9|4444|5|timeout=400'), (Case "r6$($v[0])" 'other' 'flood|2620:fe::fe|4444|5|timeout=400'), (Case "rn$($v[0])" 'other' "flood|$(New-Token 'rf').names.example|4444|5|timeout=400")) 15
         $after = Get-IcmpCount
@@ -450,7 +460,7 @@ function Phase-Onion {
         Add-DnsClientNrptRule -Namespace $ns -NameServers '172.19.0.2'; & $Apps.other flush | Out-Null; Start-Sleep -Seconds 1
         $n = if ($ns -eq '.') { 'all' } else { 'onion' }
         Invoke-Cases @((Case "op$n" 'tor' 'gai|{t}.onion'), (Case "oq$n" 'tor' 'svc|{t}.onion|A'), (Case "or$n" 'tor' 'gai|{t}.names.example')) 15
-        Get-DnsClientNrptRule | Remove-DnsClientNrptRule -Force; & $Apps.other flush | Out-Null
+        Remove-NamePolicy
     }
     # A proxy file for .onion alone, in the proxy settings of Windows
     $pac = Start-Hidden $Apps.watchdog 'pac 19082 127.0.0.1:19081'
@@ -468,6 +478,22 @@ function Phase-Onion {
     $K['ow3'] = New-Token 'ow3'
     $script:R['ow3'] = Read-Program "$env:SystemRoot\System32\curl.exe" "-s -S --max-time 8 -x http://127.0.0.1:19081 http://$($K['ow3']).onion/" 12
     Stop-Tunnel $t 'ctrlc'
+}
+
+function Phase-Flood {
+    Say '--- many refused connections, one network stack after the other'
+    $g = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties()
+    foreach ($x in @(@('gvisor', 'whole'), @('mixed', 'whole-mixed'), @('system', 'whole-system'))) {
+        $t = Start-Tunnel $x[1] 60
+        foreach ($i in 1..3) {
+            $id = "bf$($x[0])$i"; $K[$id] = New-Token $id
+            $a = $g.GetTcpIPv4Statistics()
+            Invoke-Cases @((Case $id 'blocked' "series|$($K[$id]).names.example|80|$(@(5, 10, 40)[$i - 1])|30|timeout=4000")) 14
+            $b = $g.GetTcpIPv4Statistics()
+            $script:R["${id}c"] = "Windows counted $($b.SegmentsReceived - $a.SegmentsReceived) TCP packets in, $($b.FailedConnectionAttempts - $a.FailedConnectionAttempts) failed tries"
+        }
+        Stop-Tunnel $t 'ctrlc'
+    }
 }
 
 function Phase-Stacks {

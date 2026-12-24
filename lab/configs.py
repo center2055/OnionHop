@@ -11,7 +11,7 @@ DNS_THROUGH_TOR = "1.1.1.1"          # only ever reached through the SOCKS port,
 def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fake_ttl=1, engine_rule=True,
          https_rule=True, udp_no_drop=True, sniff_literal=True, epoch=0, home=True, icmp_resolve=True,
          direct_udp_resolve=False, route_address=None, socks_port=19050, stale_reject=True, leave_prematch="bypass",
-         nx_empty=False, proxy_port=None, short=True, stack="gvisor", dns_port=None):
+         nx_empty=True, proxy_port=None, short=True, stack="gvisor", dns_port=None):
     a = dict(env["apps"])
     if not short:                    # only the long path of each program, without its 8.3 spelling
         a["tor"], a["blocked"] = a["tor"][:1], a["blocked"][:1]
@@ -38,7 +38,11 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
     if sniff_literal:
         # only for connections to a bare address: a name is known already when a fake address was used
         rules.append({"ip_cidr": ["0.0.0.0/0", "::/0"], "port": [80, 443], "action": "sniff", "timeout": "300ms"})
-    # 5. .onion
+    # one entry for each way of naming a Tor program: exact path, folder of an app, file name
+    programs = (({"process_path": a["tor"]}, "tor-app1"), ({"process_path_regex": a["folder"]}, "tor-app2"), ({"process_name": a["name"]}, "tor-app3"))
+    # 5. .onion, with the login of the program
+    for match, outbound in programs:
+        rules.append(dict(match, domain_suffix=[".onion"], network="tcp", action="route", outbound=outbound))
     rules.append({"domain_suffix": [".onion"], "network": "tcp", "action": "route", "outbound": "tor"})
     rules.append({"domain_suffix": [".onion"], "action": "reject"})
 
@@ -80,8 +84,7 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
         rules.append({"process_path": a["direct"], "network": "udp", "action": "resolve", "server": "network", "strategy": "ipv4_only"})
     rules.append({"process_path": a["direct"], "action": "route", "outbound": "direct"})
     # 10. per Tor program: UDP refused, then its own login
-    # one rule for each way of naming a program: exact path, folder of an app, file name
-    for match, outbound in (({"process_path": a["tor"]}, "tor-app1"), ({"process_path_regex": a["folder"]}, "tor-app2"), ({"process_name": a["name"]}, "tor-app3")):
+    for match, outbound in programs:
         rules.append(dict(dict(match, network="udp"), **refuse))
         rules.append(dict(match, action="route", outbound=outbound))
     # 11. everything else
@@ -180,16 +183,15 @@ def main():
     ]
     configs = {
         "whole": plan(env),
-        "whole-loose": plan(env, strict=False),
+        "whole-loose": plan(env, strict=False, nx_empty=False),
         "whole-noengine": plan(env, engine_rule=False),
         "whole-nohttps": plan(env, https_rule=False, sniff_literal=False, short=False),
         "whole-drop": plan(env, udp_no_drop=False),
         "whole-v4only": plan(env, ipv6=False),
-        "whole-nx": plan(env, nx_empty=True),
+        "whole-nonx": plan(env, nx_empty=False),
         "whole-proxy": plan(env, proxy_port=19081),
         "whole-mixed": plan(env, stack="mixed"),
         "whole-system": plan(env, stack="system"),
-        "whole-loose-nx": plan(env, strict=False, nx_empty=True),
         "sites": plan(env, sites=sites),
         "sites-inloop": plan(env, sites=sites, leave_prematch=None),
         "sites-sniff": plan(env, sites=sites, leave_prematch="sniff"),
@@ -202,7 +204,7 @@ def main():
         "ttl1": plan(env, fake_ttl=1),
         "ttl0": plan(env, fake_ttl=0),
         "epoch1": plan(env, epoch=1),
-        "real": plan(env, sites=[{"kind": "country", "value": "de", "path": "direct"}], socks_port=19150, proxy_port=19081, nx_empty=True),
+        "real": plan(env, sites=[{"kind": "country", "value": "de", "path": "direct"}], socks_port=19150, proxy_port=19081),
         "real-inloop": plan(env, sites=[{"kind": "country", "value": "de", "path": "direct"}], socks_port=19150, leave_prematch=None),
         "real-plain": plan(env, socks_port=19150),
         "real-second": plan(env, socks_port=19150, dns_port=19153),
