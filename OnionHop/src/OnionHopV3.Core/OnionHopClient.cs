@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -97,6 +98,7 @@ public sealed class OnionHopClient : IDisposable
     private readonly DependencyManager _deps = new();
     private readonly TorBridgeManager _bridgeManager;
     private readonly IProxyService _proxyService = PlatformHelper.CreateProxyService();
+    private readonly object _proxyRestoreLock = new();
     private readonly IDnsProxyService _onionDnsProxyService = PlatformHelper.CreateDnsProxyService();
     private readonly IKillSwitchService _killSwitchService = PlatformHelper.CreateKillSwitchService();
     private readonly HttpProxyBridgeService _httpProxyBridgeService;
@@ -175,6 +177,8 @@ public sealed class OnionHopClient : IDisposable
     private readonly List<TcpRelay> _lanShareRelays = [];
     private int? _activeDnsPort;
     private string? _activeDnsBindAddress;
+    // Whether a bridge of this session is found by its name, see ShouldRouteAllDnsNow.
+    private bool _bridgesNeedLookups;
     private string _activeTorEngine = OnionHopConnectOptions.TorEngineClassic;
     private string _activeVpnCoreMode = OnionHopConnectOptions.TunCoreSingBox;
     private bool _macNetworkExtensionActive;
@@ -1132,6 +1136,7 @@ public sealed class OnionHopClient : IDisposable
             FailedOutsideTor = true;
             _activeOptions = resolvedOptions;
 
+            var allDnsOverTor = false;
             if (resolvedOptions.OnionDnsProxyEnabled)
             {
                 if (ShouldManageOnionDnsInsideMacTun(resolvedOptions))
@@ -1154,8 +1159,10 @@ public sealed class OnionHopClient : IDisposable
                     // traffic is always direct there -> full DNS-over-Tor must NOT be applied (otherwise
                     // every app's name resolution is pinned to Tor while its traffic stays direct, which
                     // is exactly the "network stops working for all programs" regression we are fixing).
+                    //
+                    // And not with bridges that are found by a name, see ShouldRouteAllDnsNow.
                     var systemProxyActive = UsesSystemProxyScope(resolvedOptions) && resolvedOptions.ApplySystemProxyOnConnect;
-                    var routeAllDns = ShouldRouteAllSystemDnsOverTor(resolvedOptions, IsTunMode(resolvedOptions));
+                    var routeAllDns = ShouldRouteAllDnsNow(resolvedOptions);
                     if (resolvedOptions.FullDnsOverTor && !routeAllDns && !IsTunMode(resolvedOptions) && !systemProxyActive)
                     {
                         RaiseLog("DNS leak protection is on but the system proxy is off, so system-wide DNS-over-Tor is not applied (it would break name resolution while traffic is direct). Turn the system proxy ON to route DNS through Tor too.");
@@ -1172,13 +1179,16 @@ public sealed class OnionHopClient : IDisposable
                                 : $"DNS-over-Tor could not be enabled by the privileged helper: {reason}");
                         }
 
+                        allDnsOverTor = routeAllDns;
                         RaiseLog(routeAllDns
                             ? $"Full DNS-over-Tor leak protection enabled (helper-managed, nameserver={_activeDnsBindAddress})."
                             : $".onion DNS proxying enabled (helper-managed, nameserver={_activeDnsBindAddress}).");
                     }
                     else
                     {
-                        _onionDnsProxyService.Enable(_activeDnsBindAddress!, routeAllDns, RaiseLog);
+                        // Linux and macOS only have the rule for .onion.
+                        allDnsOverTor = _onionDnsProxyService.Enable(_activeDnsBindAddress!, routeAllDns, RaiseLog)
+                                        && routeAllDns && OperatingSystem.IsWindows();
                     }
                 }
             }
@@ -1288,13 +1298,13 @@ public sealed class OnionHopClient : IDisposable
                     "Privacy notice (Proxy Mode): the system proxy only routes proxy-aware app traffic through Tor. " +
                     "WebRTC, QUIC/HTTP3 (UDP), and apps that ignore the system proxy can still expose your real IP " +
                     "and are a common reason some geo-blocked or sanctioned sites fail to load. " +
-                    (resolvedOptions.FullDnsOverTor
-                        && UsesSystemProxyScope(resolvedOptions)
-                        && resolvedOptions.ApplySystemProxyOnConnect
+                    (allDnsOverTor
                         ? "DNS is forced through Tor (DNS leak protection). "
-                        : resolvedOptions.FullDnsOverTor
-                            ? "System DNS is left direct in this mode, so only apps pointed at the SOCKS port get Tor DNS (full DNS-over-Tor needs the system proxy ON). "
-                            : "DNS may leak (DNS leak protection is off). ") +
+                        : !resolvedOptions.FullDnsOverTor
+                            ? "DNS may leak (DNS leak protection is off). "
+                            : UsesSystemProxyScope(resolvedOptions) && resolvedOptions.ApplySystemProxyOnConnect
+                                ? "DNS may leak (names that apps do not send through the proxy are looked up on your network). "
+                                : "System DNS is left direct in this mode, so only apps pointed at the SOCKS port get Tor DNS (full DNS-over-Tor needs the system proxy ON). ") +
                     "For leak-free routing (no WebRTC/DNS/IP leaks), use TUN/VPN Mode (Admin), or disable WebRTC in your browser " +
                     "(Firefox: media.peerconnection.enabled=false; Chromium: a WebRTC-leak-prevent extension).");
             }
@@ -1540,8 +1550,11 @@ public sealed class OnionHopClient : IDisposable
             }
             else if (OperatingSystem.IsWindows())
             {
+                // A helper that hangs or has just crashed still counts as connected here. The first
+                // command finds out and drops it, and the second one then starts a new helper.
                 if (!await _adminHelper.EnsureConnectedAsync().ConfigureAwait(false)
-                    || !await _adminHelper.EnableKillSwitchAsync().ConfigureAwait(false))
+                    || !(await _adminHelper.EnableKillSwitchAsync().ConfigureAwait(false)
+                         || (!_adminHelper.IsConnected && await _adminHelper.EnableKillSwitchAsync().ConfigureAwait(false))))
                 {
                     _killSwitchHolding = false;
                     RaiseLog("Kill switch could not be enabled (admin helper unavailable).");
@@ -1736,6 +1749,13 @@ public sealed class OnionHopClient : IDisposable
         }
     }
 
+    // Shown on Home. The app has them in all its languages (RuntimeStatusResourceMap).
+    public const string DnsRuleLeftMessage =
+        "A DNS rule left by an earlier session keeps programs from finding websites. " +
+        "Press Connect and allow the Windows permission prompt, and OnionHop removes it.";
+    public const string DnsRuleRemovedMessage =
+        "Removed a DNS rule that an earlier session had left behind. Name lookups work again.";
+
     /// <summary>
     /// Removes the DNS rule of a session that ended in a crash or a power cut. As long as it is there,
     /// no program on this computer can look up a name, because the Tor it points to is gone. Without
@@ -1743,7 +1763,7 @@ public sealed class OnionHopClient : IDisposable
     /// </summary>
     public async Task RemoveLeftoverDnsRuleAsync(bool mayAskForPermission)
     {
-        if (_isConnected || !await Task.Run(_onionDnsProxyService.IsRuleLeftOver).ConfigureAwait(false))
+        if (_isConnected || _isConnecting || !await Task.Run(_onionDnsProxyService.IsRuleLeftOver).ConfigureAwait(false))
         {
             return;
         }
@@ -1760,11 +1780,31 @@ public sealed class OnionHopClient : IDisposable
         }
 
         _statusMessage = await Task.Run(_onionDnsProxyService.IsRuleLeftOver).ConfigureAwait(false)
-            ? "A DNS rule left by an earlier session keeps programs from finding websites. " +
-              "Press Connect and allow the Windows permission prompt, and OnionHop removes it."
-            : "Removed a DNS rule that an earlier session had left behind. Programs can find websites again.";
+            ? DnsRuleLeftMessage
+            : DnsRuleRemovedMessage;
         RaiseLog(_statusMessage);
         PublishStatus();
+    }
+
+    /// <summary>
+    /// Clears the system proxy of a session that ended in a crash or a power cut (Windows). As long as it is
+    /// set, no browser can open a website, because the Tor it points to is gone.
+    /// </summary>
+    public void ClearLeftoverSystemProxy()
+    {
+        try
+        {
+            if (!_isConnected && !_isConnecting &&
+                _proxyService.GetEnabledSystemProxy() is { } proxy &&
+                !WindowsProxyService.IsAlive(proxy, IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners()))
+            {
+                _proxyService.ClearStaleTorProxy(RaiseLog);
+            }
+        }
+        catch (Exception ex)
+        {
+            StartupLogger.Write($"Could not look for a leftover system proxy: {ex.Message}");
+        }
     }
 
     /// <summary>
@@ -1795,11 +1835,38 @@ public sealed class OnionHopClient : IDisposable
         try
         {
             var httpPort = UsesSocksOnlySystemProxyScope(options) ? null : _activeHttpPort;
-            _proxyService.ReapplyIfLost(_activeSocksPort, httpPort, RaiseLog);
+            lock (_proxyRestoreLock)
+            {
+                _proxyService.ReapplyIfLost(_activeSocksPort, httpPort, RaiseLog);
+            }
         }
         catch
         {
             // A watchdog must never be the thing that breaks a working session.
+        }
+    }
+
+    /// <summary>
+    /// Puts back the proxy setting from before the session. This comes first whenever a session or the app
+    /// ends: a system that shuts down kills the app after a few seconds, however far it got with stopping
+    /// Tor. Several threads may call it at once then.
+    /// </summary>
+    public void RestoreSystemProxy()
+    {
+        try
+        {
+            lock (_proxyRestoreLock)
+            {
+                if (_proxyService.IsApplied)
+                {
+                    _proxyService.RestorePreviousProxy(RaiseLog);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            StartupLogger.Write($"Failed to restore the system proxy: {ex.Message}");
+            RaiseLog($"Could not restore the system proxy: {ex.Message}");
         }
     }
 
@@ -1809,6 +1876,7 @@ public sealed class OnionHopClient : IDisposable
     /// </summary>
     public bool CanToggleSystemProxy =>
         _isConnected &&
+        !_isDisconnecting &&
         IsTorRuntimeRunning &&
         _activeOptions is { } options &&
         !IsTunMode(options) &&
@@ -1821,7 +1889,7 @@ public sealed class OnionHopClient : IDisposable
     /// </summary>
     public bool SetSystemProxyEnabled(bool enable)
     {
-        if (_activeOptions is not { } options || !_isConnected || !IsTorRuntimeRunning)
+        if (_activeOptions is not { } options || !_isConnected || _isDisconnecting || !IsTorRuntimeRunning)
         {
             return false;
         }
@@ -1879,7 +1947,7 @@ public sealed class OnionHopClient : IDisposable
             return;
         }
 
-        var routeAllDns = options.FullDnsOverTor && !IsTunMode(options);
+        var routeAllDns = ShouldRouteAllDnsNow(options with { ApplySystemProxyOnConnect = true });
         try
         {
             if (OperatingSystem.IsWindows() && !PlatformHelper.IsAdministrator())
@@ -2845,17 +2913,7 @@ public sealed class OnionHopClient : IDisposable
             StartupLogger.Write($"Dispose: failed to cancel VPN monitor: {ex.Message}");
         }
 
-        try
-        {
-            if (_proxyService.IsApplied)
-            {
-                _proxyService.RestorePreviousProxy(RaiseLog);
-            }
-        }
-        catch (Exception ex)
-        {
-            StartupLogger.Write($"Dispose: failed to restore proxy: {ex.Message}");
-        }
+        RestoreSystemProxy();
 
         try
         {
@@ -3220,6 +3278,7 @@ public sealed class OnionHopClient : IDisposable
             // same code from background threads, so running it off the UI thread is nothing new.
             await Task.Run(() =>
             {
+                RestoreSystemProxy();
                 _httpProxyBridgeService.Stop();
                 StopLanShareRelays();
                 _tunnelRestartCts?.Cancel();
@@ -3241,11 +3300,6 @@ public sealed class OnionHopClient : IDisposable
                     {
                         _ = Task.Run(async () => await _adminHelper.DisableKillSwitchIfAvailableAsync().ConfigureAwait(false));
                     }
-                }
-
-                if (_proxyService.IsApplied)
-                {
-                    _proxyService.RestorePreviousProxy(RaiseLog);
                 }
 
                 if (_activeOptions?.OnionDnsProxyEnabled == true)
@@ -3713,6 +3767,7 @@ public sealed class OnionHopClient : IDisposable
 
         IReadOnlyList<string>? bridgeLines = null;
         List<string>? normalizedPlugins = null;
+        _bridgesNeedLookups = options.UseTorBridges;
         if (options.UseTorBridges)
         {
             bridgeLines = await _bridgeManager.GetBridgeLinesAsync(options, _ptConfig, RaiseLog, token).ConfigureAwait(false);
@@ -3733,6 +3788,7 @@ public sealed class OnionHopClient : IDisposable
             bridgeLines = await FilterReachableBridgesAsync(bridgeLines, token).ConfigureAwait(false);
 
             bridgeLines = LimitBridgeLinesForLaunch(bridgeLines, RaiseLog);
+            _bridgesNeedLookups = TorBridgeManager.BridgesNeedLookups(bridgeLines);
             BridgesApplied?.Invoke(this, bridgeLines);
 
             // dnstt bridges aren't pluggable transports: spin up a local dnstt-client forwarder for
@@ -4763,6 +4819,12 @@ public sealed class OnionHopClient : IDisposable
                         continue;
                     }
 
+                    if (_activeOptions is { } active && !ReferenceEquals(active, options))
+                    {
+                        // Left over from an earlier session, which ended while its tunnel was restarted.
+                        return;
+                    }
+
                     var status = await _adminHelper.GetStatusAsync().ConfigureAwait(false);
                     if (token.IsCancellationRequested)
                     {
@@ -5404,6 +5466,28 @@ public sealed class OnionHopClient : IDisposable
             && !isTunMode
             && UsesSystemProxyScope(options)
             && options.ApplySystemProxyOnConnect;
+    }
+
+    /// <summary>
+    /// <see cref="ShouldRouteAllSystemDnsOverTor"/> for the running session. A bridge that is found by its
+    /// name must not depend on it: once it has to connect again, the lookup would go to the Tor that waits
+    /// for this bridge, and no program would find a name any more. The lines Tor got decide, not the
+    /// chosen type: a list of the user's own can have anything in it.
+    /// </summary>
+    private bool ShouldRouteAllDnsNow(OnionHopConnectOptions options)
+    {
+        if (!ShouldRouteAllSystemDnsOverTor(options, IsTunMode(options)))
+        {
+            return false;
+        }
+
+        if (_bridgesNeedLookups)
+        {
+            RaiseLog("DNS leak protection: the bridges of this connection are found by their names, so only .onion lookups go to Tor and all others to your network's DNS. " +
+                     "Apps that send host names through OnionHop's proxy still have them resolved by Tor.");
+        }
+
+        return !_bridgesNeedLookups;
     }
 
     /// <summary>

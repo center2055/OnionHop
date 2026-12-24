@@ -1,4 +1,5 @@
 using OnionHopV3.Core;
+using OnionHopV3.Core.Tor;
 using Xunit;
 
 namespace OnionHopV3.Tests.Core;
@@ -96,6 +97,69 @@ public sealed class OnionHopClientDnsScopeTests
 
         Assert.Same(classic, OnionHopClient.WithoutUnansweredDns(classic, Assert.Fail));
         Assert.Same(artiBehindProxy, OnionHopClient.WithoutUnansweredDns(artiBehindProxy, Assert.Fail));
+    }
+
+    private const string Fingerprint = "A143C79FF77B4354E98907944F8B1966C30DBC58";
+
+    // With the rule for all lookups, a transport that looks up its web server or resolver asks the Tor it
+    // is meant to connect.
+    [Theory]
+    [InlineData("obfs4 192.0.2.10:443 " + Fingerprint + " cert=abc iat-mode=0", false)]
+    [InlineData("Bridge obfs4 [2001:db8::10]:443 " + Fingerprint + " cert=abc iat-mode=0", false)]
+    [InlineData("192.0.2.10:9001 " + Fingerprint, false)]
+    [InlineData("192.0.2.10:9001", false)]
+    [InlineData("webtunnel 192.0.2.10:443 " + Fingerprint + " url=https://bridge.example/path ver=0.0.1", true)]
+    [InlineData("snowflake 192.0.2.3:80 " + Fingerprint + " url=https://broker.example/ fronts=front.example", true)]
+    [InlineData("meek_lite 192.0.2.18:80 url=https://front.example/", true)]
+    [InlineData("conjure 192.0.2.20:80 url=https://registration.example/api", true)]
+    [InlineData("dnstt 192.0.2.30:53 " + Fingerprint + " doh=https://resolver.example/dns-query", true)]
+    [InlineData("obfs4 bridge.example:443 " + Fingerprint + " cert=abc iat-mode=0", true)]
+    [InlineData("newtransport 192.0.2.40:443 " + Fingerprint, true)]
+    public void Only_bridges_dialed_at_their_address_need_no_lookup(string line, bool needsLookup)
+    {
+        Assert.Equal(needsLookup, TorBridgeManager.BridgesNeedLookups([line]));
+        // Tor may use any of them.
+        Assert.True(TorBridgeManager.BridgesNeedLookups([$"192.0.2.99:9001 {Fingerprint}", "snowflake 192.0.2.3:80", line]));
+    }
+
+    // "obfs4" and "custom" are what a list of one's own runs as, whatever is in it.
+    [Theory]
+    [InlineData("obfs4", "obfs4 192.0.2.10:443 " + Fingerprint + " cert=abc iat-mode=0", true)]
+    [InlineData("obfs4", "webtunnel 192.0.2.10:443 " + Fingerprint + " url=https://bridge.invalid/path ver=0.0.1", false)]
+    [InlineData("custom", "snowflake 192.0.2.3:80 " + Fingerprint + " fingerprint=" + Fingerprint + " url=https://broker.invalid/ ice=stun:stun.invalid:3478", false)]
+    [InlineData("custom", "192.0.2.10:9001 " + Fingerprint, true)]
+    public async Task The_bridges_in_use_decide_about_the_rule_not_the_chosen_type(string type, string ownList, bool allLookups)
+    {
+        if (!FakeAdminHelper.IsUsed)
+        {
+            return;
+        }
+
+        var helpers = new List<FakeAdminHelper>();
+        var options = Options(OnionHopConnectOptions.ProxyScopeSystem, applyProxy: false, fullDns: true) with
+        {
+            OnionDnsProxyEnabled = true,
+            UseTorBridges = true,
+            SelectedBridgeType = type,
+            BridgeSourceMode = OnionHopConnectOptions.BridgeSourceCustom,
+            CustomBridges = ownList
+        };
+        using var client = FakeAdminHelper.CreateConnectedClient(options, helpers);
+        var log = new List<string>();
+        client.Log += (_, line) => log.Add(line);
+
+        // Tor itself is not started: the attempt ends as soon as its bridges are known.
+        client.BridgesApplied += (_, _) => throw new OperationCanceledException();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => FakeAdminHelper.CallAsync(client, "StartTorAsync", options, CancellationToken.None));
+
+        // What happens when the system proxy is switched on during the session.
+        FakeAdminHelper.Set(client, "_activeDnsPort", 53);
+        FakeAdminHelper.Set(client, "_activeDnsBindAddress", "127.0.0.1");
+        await FakeAdminHelper.CallAsync(client, "ApplyOnionDnsProxyAsync");
+
+        Assert.Equal(allLookups, Assert.Single(helpers).LastDnsRuleIsForAll);
+        Assert.Equal(allLookups ? 0 : 1, log.Count(line => line.StartsWith("DNS leak protection:", StringComparison.Ordinal)));
+        helpers[0].Dispose();
     }
 
     [Fact]

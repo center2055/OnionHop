@@ -342,6 +342,8 @@
   <x:String x:Key="Status.CancelingConnect">Verbindungsaufbau wird abgebrochen...</x:String>
   <x:String x:Key="Status.DefaultsRestored">Standardeinstellungen wiederhergestellt.</x:String>
   <x:String x:Key="Status.CheckingComponents">Komponenten werden gepr&#252;ft...</x:String>
+  <x:String x:Key="Status.DnsRuleLeft">Eine DNS-Regel aus einer früheren Sitzung hindert Programme daran, Websites zu finden. Klicke auf Verbinden und erlaube die Windows-Abfrage, dann entfernt OnionHop sie.</x:String>
+  <x:String x:Key="Status.DnsRuleRemoved">Eine DNS-Regel aus einer früheren Sitzung wurde entfernt. Die Namensauflösung funktioniert wieder.</x:String>
 
   <!-- Tray -->
   <x:String x:Key="Tray.Tooltip">OnionHop V3</x:String>

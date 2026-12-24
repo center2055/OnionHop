@@ -573,7 +573,10 @@ public sealed partial class AppStateViewModel
         HiddenReleaseTag = settings.HiddenReleaseTag;
         _lastUpdateCheckUtc = settings.LastUpdateCheckUtc;
         ClearSessionDataOnDisconnect = settings.ClearSessionDataOnDisconnect;
-        DnsLeakProtectionEnabled = settings.DnsLeakProtectionEnabled ?? true;
+        // With the system proxy off, its rule for all lookups never came into effect. Whoever gets the proxy
+        // switched on once (SystemProxyWish) does not get that rule with it: the computer's other programs
+        // and names in the home network could stop working.
+        DnsLeakProtectionEnabled = !_systemProxyWish.WasSwitchedOn && (settings.DnsLeakProtectionEnabled ?? true);
         ClipboardProtectionEnabled = settings.ClipboardProtectionEnabled;
         PersistentAdminHelperEnabled = settings.PersistentAdminHelperEnabled;
         SnowflakeProxyAutoStart = settings.SnowflakeProxyAutoStart;

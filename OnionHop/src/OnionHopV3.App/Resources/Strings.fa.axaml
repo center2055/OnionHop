@@ -342,6 +342,8 @@
   <x:String x:Key="Status.CancelingConnect">در حال لغو تلاش اتصال...</x:String>
   <x:String x:Key="Status.DefaultsRestored">تنظیمات پیش‌فرض بازگردانده شد.</x:String>
   <x:String x:Key="Status.CheckingComponents">در حال بررسی اجزا...</x:String>
+  <x:String x:Key="Status.DnsRuleLeft">یک قانون DNS که از جلسه قبلی باقی مانده نمی‌گذارد برنامه‌ها سایت‌ها را پیدا کنند. روی «اتصال» بزنید و درخواست مجوز Windows را بپذیرید تا OnionHop آن را حذف کند.</x:String>
+  <x:String x:Key="Status.DnsRuleRemoved">قانون DNS باقی‌مانده از جلسه قبلی حذف شد. جستجوی نام‌ها دوباره کار می‌کند.</x:String>
 
   <!-- Tray -->
   <x:String x:Key="Tray.Tooltip">OnionHop V3</x:String>

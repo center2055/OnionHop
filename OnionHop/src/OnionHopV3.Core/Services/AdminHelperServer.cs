@@ -25,7 +25,7 @@ public sealed class AdminHelperServer
     private readonly Queue<string> _vpnLogLines = new();
     private readonly IDnsProxyService _dnsProxyService;
     private readonly bool _persistentMode;
-    private bool _dnsRuleSet;
+    private bool _allDnsRuleSet;
     private bool _killSwitchEnabled;
     private bool _isStopping;
     private bool _shutdownRequested;
@@ -329,14 +329,14 @@ public sealed class AdminHelperServer
                 case "EnableOnionDnsProxy":
                 {
                     var payload = DeserializePayload<AdminHelperDnsProxyRequest>(request.Payload);
-                    _dnsRuleSet = true;
+                    _allDnsRuleSet = payload?.RouteAllDns == true;
                     var success = _dnsProxyService.Enable(payload?.NameServerAddress ?? "127.0.0.1", payload?.RouteAllDns ?? false, LogVpnHelperLine);
                     return success
                         ? Ok(request, null)
                         : Fail(request, "DNS-over-Tor could not be enabled.");
                 }
                 case "DisableOnionDnsProxy":
-                    _dnsRuleSet = false;
+                    _allDnsRuleSet = false;
                     _dnsProxyService.Disable(LogVpnHelperLine);
                     return Ok(request, null);
                 case "EnsurePersistentHelper":
@@ -528,12 +528,24 @@ public sealed class AdminHelperServer
     }
 
     // The rule sends every lookup on this computer to the app's Tor. When the app is gone, crashed or
-    // not, so is that Tor, and no program could find a name any more.
+    // not, so is that Tor, and no program could find a name any more. A rule for .onion only does no harm.
     private void RemoveDnsRuleIfSet()
     {
-        if (_dnsRuleSet)
+        if (!_allDnsRuleSet)
         {
-            _dnsRuleSet = false;
+            return;
+        }
+
+        _allDnsRuleSet = false;
+        // Windows ends that Tor together with the app, give it a moment. If a Tor still answers then,
+        // the app only gave up on this helper, and its session, or the next one, needs the rule.
+        for (var i = 0; i < 10 && !_dnsProxyService.IsRuleLeftOver(); i++)
+        {
+            Thread.Sleep(500);
+        }
+
+        if (_dnsProxyService.IsRuleLeftOver())
+        {
             _dnsProxyService.Disable(LogVpnHelperLine);
         }
     }

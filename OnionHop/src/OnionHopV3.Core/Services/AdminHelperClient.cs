@@ -733,7 +733,7 @@ internal sealed class AdminHelperClient : IDisposable
         if (_pendingAnswer != null)
         {
             // This one belongs to a poll that gave up. The helper answers in order, so it comes first.
-            await _pendingAnswer.WaitAsync(CommandTimeout(command)).ConfigureAwait(false);
+            await _pendingAnswer.WaitAsync(CommandTimeout("GetStatus")).ConfigureAwait(false);
             _pendingAnswer = null;
         }
 

@@ -36,6 +36,9 @@ internal sealed class FakeAdminHelper : IDisposable
 
     public VpnLaunchConfig? LastTunnel { get; private set; }
 
+    /// <summary>Whether the last DNS rule was for all lookups; null as long as there was none.</summary>
+    public bool? LastDnsRuleIsForAll { get; private set; }
+
     public string[] Commands
     {
         get { lock (_commands) { return [.. _commands]; } }
@@ -101,6 +104,12 @@ internal sealed class FakeAdminHelper : IDisposable
         typeof(OnionHopClient).GetMethod("StartAdminVpnMonitor", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(client, [options]);
 
+    public static Task TripKillSwitchAsync(OnionHopClient client) =>
+        CallAsync(client, "TripKillSwitchIfEnabledAsync", "Tor stopped unexpectedly");
+
+    public static Task CallAsync(OnionHopClient client, string method, params object[] args) =>
+        (Task)typeof(OnionHopClient).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(client, args)!;
+
     public static async Task<bool> WaitUntilAsync(Func<bool> condition)
     {
         for (var i = 0; i < 400 && !condition(); i++)
@@ -154,6 +163,9 @@ internal sealed class FakeAdminHelper : IDisposable
                 return null;
             case "StopVpn":
                 TunnelRunning = false;
+                return null;
+            case "EnableOnionDnsProxy":
+                LastDnsRuleIsForAll = ((JsonElement)request.Payload!).Deserialize<AdminHelperDnsProxyRequest>(AdminHelperProtocol.JsonOptions)!.RouteAllDns;
                 return null;
             default:
                 return null;

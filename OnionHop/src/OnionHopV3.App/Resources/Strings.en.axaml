@@ -371,6 +371,8 @@
   <x:String x:Key="Status.CancelingConnect">Canceling connection attempt...</x:String>
   <x:String x:Key="Status.DefaultsRestored">Default settings restored.</x:String>
   <x:String x:Key="Status.CheckingComponents">Checking components...</x:String>
+  <x:String x:Key="Status.DnsRuleLeft">A DNS rule left by an earlier session keeps programs from finding websites. Press Connect and allow the Windows permission prompt, and OnionHop removes it.</x:String>
+  <x:String x:Key="Status.DnsRuleRemoved">Removed a DNS rule that an earlier session had left behind. Name lookups work again.</x:String>
 
   <!-- Tray -->
   <x:String x:Key="Tray.Tooltip">OnionHop V3</x:String>

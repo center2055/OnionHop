@@ -1,0 +1,168 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using OnionHopV3.Core;
+using OnionHopV3.Core.Platform;
+using OnionHopV3.Core.Platform.Windows;
+using OnionHopV3.Core.Services;
+using Xunit;
+
+namespace OnionHopV3.Tests.Core;
+
+/// <summary>
+/// The system proxy must not outlive the Tor it points to: no browser opens a website then.
+/// </summary>
+public sealed class SystemProxyCleanupTests
+{
+    private sealed class FakeProxy(List<string> events) : IProxyService
+    {
+        public string? Enabled { get; set; }
+        public bool IsApplied { get; set; }
+
+        public void ApplyTorProxy(int socksPort, int? httpPort, Action<string> log)
+        {
+            events.Add("proxy set");
+            IsApplied = true;
+        }
+
+        public void RestorePreviousProxy(Action<string> log)
+        {
+            events.Add("proxy restored");
+            IsApplied = false;
+        }
+
+        public bool ClearStaleTorProxy(Action<string> log)
+        {
+            events.Add("leftover cleared");
+            return true;
+        }
+
+        public string? GetEnabledSystemProxy() => Enabled;
+        public bool ReapplyIfLost(int socksPort, int? httpPort, Action<string> log) => false;
+    }
+
+    [Theory]
+    [InlineData(9050, true)]
+    [InlineData(9080, true)]
+    [InlineData(80, false)]
+    [InlineData(90, false)]
+    [InlineData(19050, false)]
+    public void A_proxy_is_alive_when_one_of_its_ports_is_open(int openPort, bool alive)
+    {
+        Assert.Equal(alive, WindowsProxyService.IsAlive(
+            WindowsProxyService.BuildProxyValue(9050, 9080), [new IPEndPoint(IPAddress.Loopback, openPort)]));
+    }
+
+    [Fact]
+    public void A_leftover_proxy_is_cleared_at_the_start_unless_something_still_listens()
+    {
+        var events = new List<string>();
+        var proxy = new FakeProxy(events);
+        using var client = FakeAdminHelper.CreateConnectedClient(new(), []);
+        FakeAdminHelper.Set(client, "_proxyService", proxy);
+        FakeAdminHelper.Set(client, "_isConnected", false);
+
+        client.ClearLeftoverSystemProxy();
+        Assert.Empty(events);
+
+        var commandLineVersion = new TcpListener(IPAddress.Loopback, 0);
+        commandLineVersion.Start();
+        proxy.Enabled = WindowsProxyService.BuildProxyValue(((IPEndPoint)commandLineVersion.LocalEndpoint).Port, null);
+        client.ClearLeftoverSystemProxy();
+        Assert.Empty(events);
+
+        commandLineVersion.Stop();
+        FakeAdminHelper.Set(client, "_isConnecting", true);
+        client.ClearLeftoverSystemProxy();
+        Assert.Empty(events);
+
+        FakeAdminHelper.Set(client, "_isConnecting", false);
+        client.ClearLeftoverSystemProxy();
+        Assert.Equal(["leftover cleared"], events);
+    }
+
+    private sealed class FakeKillSwitch(List<string> events) : IKillSwitchService
+    {
+        public void EnableEmergencyBlock(Action<string> log) { }
+        public void DisableEmergencyBlock(Action<string> log) { }
+
+        public bool IsEmergencyBlockActive()
+        {
+            events.Add("firewall read");
+            return false;
+        }
+    }
+
+    // A shutdown of the system does not wait for the slow parts of a disconnect.
+    [Fact]
+    public async Task A_disconnect_restores_the_proxy_before_everything_else()
+    {
+        var events = new List<string>();
+        using var client = FakeAdminHelper.CreateConnectedClient(new(), []);
+        FakeAdminHelper.Set(client, "_proxyService", new FakeProxy(events) { IsApplied = true });
+        FakeAdminHelper.Set(client, "_killSwitchService", new FakeKillSwitch(events));
+
+        await FakeAdminHelper.CallAsync(client, "DisconnectCoreAsync", true);
+
+        Assert.Equal(["proxy restored", "firewall read"], events);
+    }
+
+    [Fact]
+    public void The_proxy_is_restored_only_once()
+    {
+        var events = new List<string>();
+        var client = FakeAdminHelper.CreateConnectedClient(new(), []);
+        FakeAdminHelper.Set(client, "_proxyService", new FakeProxy(events) { IsApplied = true });
+
+        client.RestoreSystemProxy();
+        client.Dispose();
+
+        Assert.Equal(["proxy restored"], events);
+    }
+
+    // Tor may take seconds to stop, and a click in between left the proxy on without a Tor behind it.
+    [Fact]
+    public void The_proxy_cannot_be_switched_on_again_while_disconnecting()
+    {
+        var events = new List<string>();
+        using var client = FakeAdminHelper.CreateConnectedClient(new(), []);
+        FakeAdminHelper.Set(client, "_proxyService", new FakeProxy(events));
+        // Any program that runs for a while will do as Tor here.
+        using var tor = Process.Start(new ProcessStartInfo(
+            OperatingSystem.IsWindows() ? "ping" : "sleep", OperatingSystem.IsWindows() ? "-n 60 127.0.0.1" : "60")
+            { CreateNoWindow = true, RedirectStandardOutput = true })!;
+        try
+        {
+            var torService = typeof(OnionHopClient).GetField("_torService", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(client)!;
+            typeof(TorService).GetField("_process", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(torService, tor);
+            Assert.True(client.CanToggleSystemProxy);
+
+            FakeAdminHelper.Set(client, "_isDisconnecting", true);
+            Assert.False(client.CanToggleSystemProxy);
+            Assert.False(client.SetSystemProxyEnabled(true));
+            Assert.Empty(events);
+        }
+        finally
+        {
+            tor.Kill();
+            tor.WaitForExit();
+        }
+    }
+
+    // Without Cancel the runtime ends the process as soon as the handler is back.
+    [Fact]
+    public void A_stop_signal_restores_the_proxy_and_then_quits()
+    {
+        var events = new List<string>();
+        var context = new PosixSignalContext(PosixSignal.SIGTERM);
+
+        OnionHopV3.App.App.OnStopSignal(context, () => events.Add("proxy restored"), () => events.Add("quit"));
+
+        Assert.True(context.Cancel);
+        Assert.Equal(["proxy restored", "quit"], events);
+    }
+}

@@ -14,11 +14,17 @@ internal sealed class SystemProxyWish
     /// <summary>On unless the user switched it off, also where there is no settings file yet.</summary>
     public bool Wanted { get; set; } = true;
 
+    /// <summary>Whether these settings had an old "off" that was switched on just now.</summary>
+    public bool WasSwitchedOn { get; private set; }
+
     /// <summary>What the switch on Home shows: the real state while connected, otherwise what the next connect does.</summary>
     public bool Shown(bool connected, bool applied) => connected ? applied : Wanted;
 
-    public void Load(UserSettings settings) =>
+    public void Load(UserSettings settings)
+    {
         Wanted = Resolve(settings.SystemProxyEnabledByDefault, settings.SystemProxyDefaultsVersion);
+        WasSwitchedOn = Wanted && settings.SystemProxyEnabledByDefault == false;
+    }
 
     public void Save(UserSettings settings)
     {
