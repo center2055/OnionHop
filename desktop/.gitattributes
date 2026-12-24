@@ -1,4 +1,7 @@
 * text=auto
 *.sh text eol=lf
+# Texts of several lines inside the code are the same on every system.
+*.cs text eol=lf
 *.srs binary
 tests/**/data/** -text
+data/** text eol=lf

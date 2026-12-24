@@ -1,0 +1,101 @@
+using System.Diagnostics;
+
+namespace OnionHop.App.Tests;
+
+public sealed class OldHelperCallTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("onionhop-start-").FullName;
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Windows can hold a program file for a moment after it has ended. The folder is in the temp folder.
+        }
+    }
+
+    [Theory]
+    [InlineData("--helper-daemon")]
+    [InlineData("--helper", "--pipe", "OnionHop.AdminHelper.0123456789abcdef")]
+    [InlineData("--pipe", "x")]
+    [InlineData("--minimized", "--HELPER")]
+    public void The_arguments_of_the_old_helper_are_recognized(params string[] args) => Assert.True(OldHelperCall.IsOne(args));
+
+    [Theory]
+    [InlineData]
+    [InlineData("--minimized")]
+    [InlineData("--shutdown-existing")]
+    [InlineData("--help")]
+    [InlineData("helper")]
+    [InlineData("--helpers")]
+    public void Every_other_start_is_a_normal_one(params string[] args) => Assert.False(OldHelperCall.IsOne(args));
+
+    /// <summary>
+    /// The task of 3.x runs at every logon with administrator rights. The program is started without the files of
+    /// Avalonia, so it fails here as soon as it touches a window before it looks at the arguments.
+    /// </summary>
+    [Theory]
+    [InlineData("--helper")]
+    [InlineData("--helper-daemon")]
+    [InlineData("--pipe x")]
+    public async Task The_program_ends_at_once_and_without_a_window(string arguments)
+    {
+        CopyProgramWithoutAvalonia();
+        var times = new List<TimeSpan>();
+        for (var i = 0; i < 3; i++)
+        {
+            var clock = Stopwatch.StartNew();
+            Assert.Equal((0, ""), await RunAsync(arguments));
+            times.Add(clock.Elapsed);
+        }
+
+        // The fastest one counts: a virus scanner reads new files at their first start.
+        Assert.True(times.Min() < TimeSpan.FromSeconds(1), $"It took {times.Min().TotalSeconds:0.0} seconds.");
+    }
+
+    [Fact]
+    public async Task A_normal_start_does_not_end_like_that()
+    {
+        CopyProgramWithoutAvalonia();
+
+        Assert.NotEqual(0, (await RunAsync("--minimized")).ExitCode);
+    }
+
+    private void CopyProgramWithoutAvalonia()
+    {
+        // Without the .deps.json .NET takes the files it finds and does not miss the others before they are used.
+        var files = Directory.EnumerateFiles(AppContext.BaseDirectory, "OnionHop*").Where(path => !path.EndsWith(".deps.json", StringComparison.Ordinal));
+        foreach (var file in files)
+        {
+            File.Copy(file, Path.Combine(_folder, Path.GetFileName(file)));
+        }
+    }
+
+    private async Task<(int ExitCode, string Error)> RunAsync(string arguments)
+    {
+        var program = Path.Combine(_folder, OperatingSystem.IsWindows() ? "OnionHopV3.exe" : "OnionHopV3");
+        var start = new ProcessStartInfo(program, arguments) { UseShellExecute = false, RedirectStandardError = true };
+        // Without this a missing .NET is a message box that nobody sees.
+        start.Environment["DOTNET_DISABLE_GUI_ERRORS"] = "1";
+        using var process = Process.Start(start)!;
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(20));
+        try
+        {
+            var error = await process.StandardError.ReadToEndAsync(limit.Token);
+            await process.WaitForExitAsync(limit.Token);
+            return (process.ExitCode, error);
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill();
+            }
+        }
+    }
+}

@@ -1,0 +1,89 @@
+using System.Text.RegularExpressions;
+
+namespace OnionHop.Tests.Guards;
+
+/// <summary>
+/// Only the helper asks the system for changes that need an administrator. So there is one place to check for
+/// security, and "Only my browser" can never ask for a password (#84).
+/// </summary>
+public sealed partial class SystemChangeGuard
+{
+    /// <summary>A line here is an exception from the rule above. Say why it cannot be done by the helper.</summary>
+    private static readonly IReadOnlyDictionary<string, string> AllowedPlaces = new Dictionary<string, string>
+    {
+        ["src/OnionHop.Helper/"] = "The one program that runs as administrator or root.",
+        ["tests/OnionHop.Tests/Guards/"] = "Holds the words themselves and never runs them.",
+    };
+
+    [Fact]
+    public void Only_the_helper_changes_the_system() => Found.Nothing(SourceTree.ReadAll().SelectMany(Find));
+
+    [Fact]
+    public void Every_exception_has_a_reason_and_a_place()
+    {
+        var files = SourceTree.ReadAll();
+
+        Assert.All(AllowedPlaces, place =>
+        {
+            Assert.EndsWith(".", place.Value);
+            Assert.True(files.Any(file => file.Path.StartsWith(place.Key, StringComparison.Ordinal)), $"{place.Key} does not exist.");
+        });
+    }
+
+    [Theory]
+    [InlineData("""start.Verb = "runas";""")]
+    [InlineData("""Run("pkexec", helper);""")]
+    [InlineData("""Run("/usr/bin/sudo", "-n", helper);""")]
+    [InlineData("""Run("osascript", $"do shell script \"{command}\" with administrator privileges");""")]
+    [InlineData("""Run("netsh.exe", "advfirewall reset");""")]
+    [InlineData("""Run("sc", "stop", "x");""")]
+    [InlineData("""Run("cmd", "/c sc.exe delete x");""")]
+    [InlineData("""Run("cmd", "/c sc delete x");""")]
+    [InlineData("""Run("schtasks", "/create");""")]
+    [InlineData("""var script = "New-NetFirewallRule -DisplayName x";""")]
+    [InlineData("""var script = "Register-ScheduledTask -TaskName x";""")]
+    [InlineData("""var script = "Add-DnsClientNrptRule -Namespace .";""")]
+    [InlineData("""Run("nft", "-f", file);""")]
+    [InlineData("""Run("ip6tables", "-F");""")]
+    [InlineData("""Run("pfctl", "-d");""")]
+    [InlineData("""Run("networksetup", "-setwebproxy");""")]
+    public void A_wrong_call_is_found(string line)
+    {
+        Assert.Single(Find(new SourceFile("src/OnionHop.Core/A.cs", line)));
+        Assert.Single(Find(new SourceFile("packaging/a.sh", line)));
+        Assert.Single(Find(new SourceFile("packaging/linux/AppRun", line)));
+        Assert.Empty(Find(new SourceFile("src/OnionHop.Helper/A.cs", line)));
+    }
+
+    [Theory]
+    [InlineData("a.cs", "// sudo is never used here")]
+    [InlineData("a.cs", "var sc = \"The way to use schoolboys\";")]
+    [InlineData("a.cs", "var script = \"Get-NetFirewallProfile | Select-Object Name\";")]
+    [InlineData("a.sh", "# sudo is never used here")]
+    [InlineData("a.md", "sudo apt install onionhop")]
+    public void A_mere_mention_is_left_alone(string path, string line) => Assert.Empty(Find(new SourceFile(path, line)));
+
+    private static IEnumerable<string> Find(SourceFile file)
+    {
+        if (AllowedPlaces.Keys.Any(place => file.Path.StartsWith(place, StringComparison.Ordinal)))
+        {
+            return [];
+        }
+
+        // In C# a command always stands in a text. Scripts and build files can have any name, so only files that
+        // nobody runs are left out.
+        var commands = file.EndsWith(".cs") ? CSharpText.Read(file.Text).Strings
+            : file.EndsWith(".md", ".json", ".txt") ? ""
+            : ScriptComment().Replace(file.Text, "");
+        return SystemChange().Matches(commands)
+            .GroupBy(match => CSharpText.LineAt(commands, match.Index), match => match.Value)
+            .Select(line => $"{file.Path}:{line.Key} uses {line.First()}");
+    }
+
+    // The commands of PowerShell that only read begin with Get.
+    [GeneratedRegex(@"\b(runas|pkexec|sudo|administrator privileges|netsh|schtasks|nft|ip6?tables|pfctl|networksetup|(?!Get-)\w+-(NetFirewall|ScheduledTask|DnsClient)\w*)\b|""sc""|\bsc(\.exe|\s+(create|config|start|stop|delete|sdset|failure))\b", RegexOptions.IgnoreCase)]
+    private static partial Regex SystemChange();
+
+    [GeneratedRegex(@"^[ \t]*[#;][^\r\n]*", RegexOptions.Multiline)]
+    private static partial Regex ScriptComment();
+}

@@ -1,0 +1,73 @@
+name: Desktop V4
+
+# Builds and tests the new desktop program in desktop/. OnionHop 3 in OnionHop/ has its own workflows.
+#
+# GitHub sends a mail for every failed run. Work in progress is allowed to be red, so outside of master a red job does
+# not fail the run: look at its summary, it says RED and names the tests. macOS runs only when it is started by hand,
+# and never fails a run. GitHub offers that button only once this file is on master.
+on:
+  push:
+    branches: [v4, master]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ github.ref != 'refs/heads/master' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: desktop/global.json
+
+      # The limit stands at the step, so that a test that hangs makes the job red like any other failed test.
+      - name: Build and test
+        shell: bash
+        timeout-minutes: 20
+        run: bash desktop/ci/build-and-test.sh
+
+      # The script cannot say it itself if the time limit has ended it, or if an earlier step has failed.
+      - name: Mark the summary as red
+        if: failure()
+        shell: bash
+        run: echo "## RED on ${{ matrix.os }}" >> "$GITHUB_STEP_SUMMARY"
+
+  macos:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-15-intel
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: desktop/global.json
+
+      - name: Build and test
+        shell: bash
+        timeout-minutes: 30
+        run: bash desktop/ci/build-and-test.sh
+
+      - name: Mark the summary as red
+        if: failure()
+        shell: bash
+        run: echo "## RED on macOS" >> "$GITHUB_STEP_SUMMARY"
