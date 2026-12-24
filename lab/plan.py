@@ -14,6 +14,11 @@ HOME_REVERSE = [".10.in-addr.arpa", ".168.192.in-addr.arpa", ".254.169.in-addr.a
     + [".c.f.ip6.arpa", ".d.f.ip6.arpa", ".8.e.f.ip6.arpa"]
 
 
+MARK = 0x4F48
+# What the experiment recommends. Everything else in this file that can be switched exists for the comparison.
+RECOMMENDED = {"country": "dns4", "gate": True, "mark": MARK, "blocked_before_home": True, "engine_names": ["fronted.front.example"], "log": "debug"}
+
+
 def fake4(epoch):
     """Eight ranges of 16,384 addresses inside 198.18.0.0/15, which nobody uses on the internet."""
     return f"198.{18 + (epoch >> 2 & 1)}.{(epoch & 3) * 64}.0/18"

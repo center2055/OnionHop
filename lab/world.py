@@ -234,7 +234,10 @@ class World:
         got = self.probe(program, op, name, *[a.replace("{}", token) if isinstance(a, str) else a for a in args], more=more, **extra)
         return self.keep(title, program, got, expect or {}, token, counter, group, name)
 
+    skip = ()  # what is not looked at in this part, such as the question to the server behind Tor in every lookup of way 'dns4'
+
     def keep(self, title, program, got, expect, token="", counter=False, group="", name=""):
+        expect = {k: v for k, v in expect.items() if k not in self.skip}
         self.cases.append({"title": title, "program": program, "got": got, "expect": expect, "token": token, "counter": counter, "group": group or self.group, "name": name, "tag": getattr(self, "tag", "")})
         return got
 
