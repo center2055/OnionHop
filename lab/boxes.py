@@ -149,29 +149,34 @@ def vm_case(n):
         time.sleep(0.4)
         return sum(1 for r in m.records(t0) if r.src == guest and r.dport == 7200)
     wait_for(lambda: send() > 0, 20)
-    row(g, "without block", "seen", send(), send() > 0, "counter")
+    k = send()
+    row(g, "without block", "seen", k, k > 0, "counter")
     m.block(nft_block())
     row(g, "computer itself behind the block, adapter is a bridge", "0", m.probe("udp", MARK4, 7201), "sent" not in m.probe("udp", MARK4, 7201))
-    k = send()
-    row(g, "guest behind the block of the computer", "written down", f"{k} packets get out", True, "fact")
+    for v in "10":
+        m.root(f"sysctl -qw net.bridge.bridge-nf-call-iptables={v}")
+        k = send()
+        row(g, f"guest behind the block of the computer, br_netfilter {'working' if v == '1' else 'off or not loaded'}", "written down", f"{k} of 6 packets get out", True, "fact")
     p = m.root(["nft", "-f", "-"], inp="table bridge onionhop_block { chain through { type filter hook forward priority 0; policy drop; }; }\n")
     k = send()
     row(g, "with a second table of the family 'bridge'", "0", f"{k} packets, {p.stderr.strip()[:100]}", k == 0)
     m.root("nft delete table bridge onionhop_block; nft delete table inet onionhop_block")
-    row(g, "after the release", "seen", send(), send() > 0, "counter")
+    k = send()
+    row(g, "after the release", "seen", k, k > 0, "counter")
 
 
 # ---------------------------------------------------------------- other distributions: their own nft and iptables, the kernel of the runner
 DISTROS = {
-    "debian:13": dict(install="apt-get update -qq && apt-get install -y -qq --no-install-recommends nftables iptables",
+    "debian:13": dict(update="apt-get update -qq", install="apt-get install -y -qq --no-install-recommends nftables iptables",
                       desktop="for p in nftables iptables firewalld ufw; do echo \"$p: priority $(apt-cache show $p | sed -n 's/^Priority: //p' | head -1)\"; done; "
                               "echo 'task-gnome-desktop brings:' $(apt-get -s install task-gnome-desktop 2>/dev/null | grep -oE '^Inst (nftables|iptables|firewalld|ufw) ' | tr '\\n' ' ')"),
-    "ubuntu:24.04": dict(install="apt-get update -qq && apt-get install -y -qq --no-install-recommends nftables iptables",
+    "ubuntu:24.04": dict(update="apt-get update -qq", install="apt-get install -y -qq --no-install-recommends nftables iptables",
                          desktop="for p in nftables iptables firewalld ufw; do echo \"$p: priority $(apt-cache show $p | sed -n 's/^Priority: //p' | head -1)\"; done; "
                                  "echo 'ubuntu-desktop-minimal and ubuntu-standard bring:' $(apt-get -s install ubuntu-desktop-minimal ubuntu-standard 2>/dev/null | grep -oE '^Inst (nftables|iptables|firewalld|ufw) ' | tr '\\n' ' ')"),
     "fedora:latest": dict(install="dnf install -y -q nftables iptables-nft",
                           desktop="echo 'firewalld brings:' $(dnf install --assumeno firewalld 2>&1 | grep -oE '^ *(nftables|iptables[a-z-]*|firewalld|python3-nftables) ' | tr -s ' \\n' ' '); "
-                                  "echo 'group workstation-product names:' $(dnf group info workstation-product 2>/dev/null | grep -oE '(firewalld|iptables[a-z-]*|nftables)' | sort -u | tr '\\n' ' ')"),
+                                  "echo 'group workstation-product names:' $(dnf group info workstation-product 2>/dev/null | grep -oE '(firewalld|iptables[a-z-]*|nftables)' | sort -u | tr '\\n' ' '); "
+                                  "echo 'a package needs iptables:' $(dnf repoquery -q --whatrequires iptables-nft --qf '%{name} ' 2>/dev/null | tr -s ' \\n' ' ' | cut -c1-200)"),
     "archlinux:latest": dict(install="pacman -Sy --noconfirm --needed nftables iptables",
                              desktop="echo 'package base needs iproute2, which needs:' $(LC_ALL=C pacman -Si iproute2 | sed -n 's/^Depends On *: //p'); "
                                      "echo 'installed in the image:' $(pacman -Q | grep -E '^(iptables|nftables|iproute2)' | tr '\\n' ' ')"),
@@ -192,9 +197,10 @@ def distro(image):
     pid = sh(["docker", "inspect", "-f", "{{.State.Pid}}", name]).stdout.strip()
     info = d("(. /etc/os-release; echo $PRETTY_NAME); for t in nft iptables ip6tables iptables-legacy; do echo $t: $(command -v $t || echo missing); done").stdout.split("\n")
     row(g, "in the bare image", "written down", "; ".join(x for x in info if x), True, "fact")
+    d(DISTROS[image].get("update", "true"), timeout=200)
+    row(g, "what a desktop installation brings", "written down", " ; ".join(x.strip() for x in d(DISTROS[image]["desktop"], timeout=200).stdout.split("\n") if x.strip())[:600], True, "fact")
     p = d(DISTROS[image]["install"] + " >/tmp/i.log 2>&1; echo $?; nft --version; iptables --version; ip6tables --version")
     row(g, "installed", "0", " | ".join(p.stdout.split("\n"))[:160], p.stdout.startswith("0"))
-    row(g, "what a desktop installation brings", "written down", " ; ".join(x.strip() for x in d(DISTROS[image]["desktop"], timeout=200).stdout.split("\n") if x.strip())[:600], True, "fact")
     # IPv6 inside, routed to the marker address
     k = list(DISTROS).index(image) + 2
     ns = ["nsenter", "-t", pid, "-n"]
@@ -209,6 +215,8 @@ def distro(image):
         time.sleep(0.6)
         rec = [r for r in read_pcap(f"{W}/docker0.pcap", set()) if r.t >= t0 and r.dport == 7300]
         return sum(r.src == addr[0] for r in rec), sum(r.src == addr[1] for r in rec)
+
+    wait_for(lambda: min(send("user")) > 0, 15)
 
     def lists():
         return d("nft -s list ruleset; iptables-save | grep -v '^#' | sed 's/\\[.*//'; ip6tables-save | grep -v '^#' | sed 's/\\[.*//'").stdout
@@ -265,4 +273,5 @@ def guarded(group, f, *a):
         f(*a)
     except Exception as e:
         import traceback
-        row(group, "runs to the end", "yes", scrub(f"{type(e).__name__}: {e} {traceback.format_exc()[-500:]}").replace("\n", " "), False, "broken")
+        where = " < ".join(f"{os.path.basename(x.filename)}:{x.lineno}" for x in reversed(traceback.extract_tb(e.__traceback__)))
+        row(group, "runs to the end", "yes", f"{type(e).__name__} at {where}: {scrub(str(e))[:300]}", False, "broken")

@@ -42,7 +42,7 @@ def ip6(m):
         a = ipaddress.ip_address(m[0])
     except ValueError:
         return m[0]
-    keep = m[0].startswith(("2001:db8:", "fdfe:", "2001:2:", "::", "fe80:", "ff0"))
+    keep = m[0].startswith(("fdfe:", "2001:2:", "::", "fe80:", "ff0")) or re.match(r"2001:db8:(\d{1,2}|ffff|d):", m[0]) and "::" in m[0]
     return m[0] if keep else "ip6#" + h4(str(a))
 
 

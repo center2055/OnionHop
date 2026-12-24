@@ -123,10 +123,10 @@ def dhcp(m, tunnel=""):
         m.block(nft_block(home=False))
         renew(m)
         t0 = time.time()
-        m.root(["python3", "-c", "import socket\ns=socket.socket(socket.AF_INET6,socket.SOCK_DGRAM)\ns.bind(('::',546))\n"
+        p = m.root(["python3", "-c", "import socket\ns=socket.socket(socket.AF_INET6,socket.SOCK_DGRAM)\ns.bind(('::',546))\n"
                 "s.sendto(b'\\x0b\\0\\0\\1',('ff02::1:2',547,0,socket.if_nametoindex('eth0')))"])
         n = m.count(t0, lambda r: r.dport == 547)
-        row(G, "DHCP for IPv6, question to all servers", "goes out", n, n > 0)
+        row(G, "DHCP for IPv6, question to all servers", "goes out", f"{n} {p.stderr.strip()[-120:]}", n > 0)
 
 
 @step
@@ -150,8 +150,10 @@ def neighbours(m):
 def old_connections(m):
     """3.13 lets go on what was connected before."""
     res = {}
+    # connection tracking only works where some rule asks for it, as ufw, firewalld and Docker do
+    m.root(["nft", "-f", "-"], inp="table inet tracked { chain i { type filter hook input priority 0; ct state established accept; }; }\n")
     for est in (False, True):
-        m.root("nft delete table inet onionhop_block 2>/dev/null; conntrack -F 2>/dev/null; true")
+        m.root("nft delete table inet onionhop_block 2>/dev/null; true")
         p = m.bg(["python3", "-c", "import socket,time\ns=socket.create_connection(('%s',7005))\nwhile 1:\n s.send(b'x'*10); time.sleep(.05)" % MARK4], user=True)
         time.sleep(1)
         m.block(nft_block(established=est, refuse=True))
@@ -160,7 +162,7 @@ def old_connections(m):
         time.sleep(1.5)
         res[est] = seen(m, t0, 7005, 6)
         p.kill()
-        sh(["pkill", "-f", "MARK_NONE"])
+    m.root("nft delete table inet tracked")
     row(G, "a connection from before the block", "cut", f"{res[False]} packets", res[False] == 0)
     row(G, "with the 3.13 rule 'established is allowed'", "it goes on outside", f"{res[True]} packets", res[True] > 0, "counter")
 
@@ -195,10 +197,11 @@ def other_rules(m):
     row(G, "nft: a port somebody else has closed stays closed, also for the tunnel program", "0, another port goes", f"{a}, {b}", a == 0 and b > 0)
     m.root("iptables -A OUTPUT -p udp --dport 7132:7133 -j DROP")
     for ok, port in (("RETURN", 7132), ("ACCEPT", 7133)):
-        m.root(["iptables-restore", "--noflush", "-w", "5"], inp=ipt_block(ok=ok))
+        p = m.root(["iptables-restore", "--noflush", "-w", "5"], inp=ipt_block(ok=ok))
         t0 = time.time()
-        m.probe("udp", MARK4, port, who=GID)
+        said = m.probe("udp", MARK4, port, who=GID)
         res[ok] = seen(m, t0, port)
+        open(f"{way.OUTDIR}/iptables-{ok}.txt", "w").write(f"{p.returncode} {p.stderr}\n{said}\n" + m.root("iptables -L OUTPUT -v -n; iptables -L ONIONHOP_BLOCK -v -n; nft list ruleset").stdout)
         m.root(["iptables-restore", "--noflush", "-w", "5"], inp=ipt_release())
     m.root("iptables -D OUTPUT -p udp --dport 7132:7133 -j DROP")
     row(G, "iptables with RETURN: a port somebody else has closed stays closed", "0", res["RETURN"], res["RETURN"] == 0)
@@ -248,11 +251,11 @@ def flushed(m):
     """Another program empties all rules, as 'systemctl restart nftables' does."""
     m.block(nft_block())
     log = m.path("monitor.log")
-    mon = m.bg(["stdbuf", "-oL", "nft", "monitor", "destroy", "tables"], log="monitor.log")
+    mon = m.bg(["stdbuf", "-oL", "nft", "monitor"], log="monitor.log")
     time.sleep(0.7)
     t0 = time.time()
     m.root("nft flush ruleset")
-    told = wait_for(lambda: "onionhop_block" in open(log).read(), 3, 0.01)
+    told = wait_for(lambda: "delete table inet onionhop_block" in open(log).read(), 3, 0.01)
     dt = time.time() - t0
     m.probe("udp", MARK4, 7150)
     n = seen(m, t0, 7150)
@@ -326,12 +329,23 @@ def direct_program(m):
     m.root("tc qdisc add dev eth0 root tbf rate 4mbit burst 16kb latency 2s")
     try:
         size = 1500000
-        m.user(["/opt/lab/direct-python", f"{HERE}/orphan.py", "tunnel", str(size), "-", "0"])
-        m.root(["python3", f"{HERE}/orphan.py", "raw-gid", str(size), "eth0", "0"], gid=GID)
-        m.block(nft_block(allow="mark"))
-        m.root(["python3", f"{HERE}/orphan.py", "raw-mark", str(size), "eth0", str(MARK)])
-        m.block(nft_block(allow="gid+ct"))
-        m.root(["python3", f"{HERE}/orphan.py", "raw-gid-ct", str(size), "eth0", "0"], gid=GID)
+        for i in "12":
+            m.user(["/opt/lab/direct-python", f"{HERE}/orphan.py", "tunnel" + i, str(size), "-", "0"])
+            m.block(nft_block(allow="gid"))
+            m.root(["python3", f"{HERE}/orphan.py", "raw-gid" + i, str(size), "eth0", "0"], gid=GID)
+            time.sleep(4)
+            m.block(nft_block(allow="mark"))
+            m.root(["python3", f"{HERE}/orphan.py", "raw-mark" + i, str(size), "eth0", str(MARK)])
+            time.sleep(4)
+            c = m.root("nft list chain inet onionhop_block out; nft list chain inet onionhop_block refuse").stdout
+            open(f"{way.OUTDIR}/slow-line-mark.txt", "a").write(c)
+            m.block(nft_block(allow="gid+ct"))
+            m.root(["python3", f"{HERE}/orphan.py", "raw-gid-ct" + i, str(size), "eth0", "0"], gid=GID)
+            time.sleep(4)
+            m.release()
+            m.root(["python3", f"{HERE}/orphan.py", "no-block" + i, str(size), "eth0", "0"], gid=GID)
+            time.sleep(4)
+            m.block(nft_block())
 
         def got():
             try:
@@ -339,12 +353,15 @@ def direct_program(m):
             except FileNotFoundError:
                 return {}
             return {x["tag"]: (x["bytes"], x["end"]) for x in d}
-        wait_for(lambda: len(got()) >= 4, 45, 0.5)
+        wait_for(lambda: len(got()) >= 10, 45, 0.5)
         r = got()
-        row(G, "direct program sends 1.5 MB over a slow line and closes at once (through the tunnel program)", size, r.get("tunnel"), (r.get("tunnel") or [0])[0] == size)
-        row(G, "the same socket behaviour in the tunnel program itself, rule by group", "written down", r.get("raw-gid"), True, "fact")
-        row(G, "the same with a firewall mark", size, r.get("raw-mark"), (r.get("raw-mark") or [0])[0] == size, "fact")
-        row(G, "the same with the group rule plus a mark on the connection", size, r.get("raw-gid-ct"), (r.get("raw-gid-ct") or [0])[0] == size, "fact")
+        both = lambda k: (r.get(k + "1"), r.get(k + "2"))
+        full = lambda k: all((x or [0])[0] == size for x in both(k))
+        row(G, "direct program sends 1.5 MB over a slow line and closes at once (through the tunnel program)", f"2 x {size}", both("tunnel"), full("tunnel"))
+        row(G, "a socket closed at once with data waiting, no block", f"2 x {size}", both("no-block"), full("no-block"), "counter")
+        row(G, "the same behind the block, rule by group", "written down", both("raw-gid"), True, "fact")
+        row(G, "the same, rule by firewall mark", "written down", both("raw-mark"), True, "fact")
+        row(G, "the same, rule by group plus a mark on the connection", f"2 x {size}", both("raw-gid-ct"), full("raw-gid-ct"))
     finally:
         m.root("tc qdisc del dev eth0 root")
         m.block(nft_block())
@@ -419,6 +436,8 @@ def empty_start(m):
     b = m.snapshot()
     d = {k: sorted(set(a[k].splitlines()) ^ set(b[k].splitlines())) for k in a if a[k] != b[k]}
     row(G, "iptables block on a machine without any rules, after the release", "written down", f"blocked: {n == 0}; difference: {d or 'none'}", n == 0, "fact")
+    m.root("for c in iptables ip6tables; do $c -X OUTPUT; $c -X FORWARD; done")
+    row(G, "the empty chains taken away with 'iptables -X OUTPUT' and 'FORWARD'", "written down", m.root("nft list ruleset").stdout.replace("\n", " ") or "nothing left", True, "fact")
 
 
 def run(n):

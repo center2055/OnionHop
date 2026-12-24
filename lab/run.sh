@@ -80,7 +80,9 @@ wait $BR; echo "bridges: exit $?" | tee -a "$OUT/setup.txt"
 LD_LIBRARY_PATH=/opt/lab/tor /opt/lab/tor/tor --version 2>&1 | head -1 | tee -a "$OUT/setup.txt"
 
 sudo useradd --create-home --shell /bin/bash labuser 2>/dev/null
+# the normal user must be able to read the test programs
+sudo mkdir -p /opt/lab/code && sudo cp "$LAB"/*.py /opt/lab/code/ && sudo chmod -R a+rX /opt/lab/code
 # the limit of the step is 45 minutes, this one is far below it
-sudo ONIONHOP_DISPOSABLE_MACHINE=1 timeout -k 20 1500 python3 "$LAB/e2.py" "$OUT" "$@" 2>&1 | tee "$OUT/progress.txt"
+sudo ONIONHOP_DISPOSABLE_MACHINE=1 timeout -k 20 1500 python3 /opt/lab/code/e2.py "$OUT" "$@" 2>&1 | tee "$OUT/progress.txt"
 sudo chown -R "$(id -u)" "$OUT"
 exit 0

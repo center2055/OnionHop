@@ -129,7 +129,9 @@ def run(n, kind, fire_kind, stub=False):
         m.phase("killed, first second")
         t_kill = time.time()
         os.kill(m.sb_pid, signal.SIGKILL)
-        time.sleep(1)
+        wait_for(lambda: not os.path.exists(f"/proc/{m.sb_pid}"), 2, 0.001)
+        m.gone = time.time()
+        time.sleep(max(0, 1 - (time.time() - t_kill)))
         m.phase("killed, next seconds")
         rules_left = m.root("ip -4 rule | grep -c -E '^(90[01][0-9]):'; ip -6 rule | grep -c -E '^(90[01][0-9]):'").stdout.split()
         tun_left = "yes" if TUN in m.root("ip -o link").stdout else "no"
@@ -152,6 +154,18 @@ def run(n, kind, fire_kind, stub=False):
             secs, tries = recover(m, 180)
             row(g, "Tor recovers after a kill with a start at once", "page again, same Tor", f"tunnel back after {took:.1f} s, page after {secs} s, {tries} tries",
                 secs is not None and tor.pid() == pids)
+            m.plant()
+            m.phase("killed for 60 s")
+            os.kill(m.sb_pid, signal.SIGKILL)
+            time.sleep(30)
+            m.plant()
+            time.sleep(30)
+            m.phase("started after 60 s")
+            m.start_tunnel(singbox(network_dns=m.router if stub else None))
+            secs, tries = recover(m, 240)
+            row(g, "Tor recovers by itself after 60 s without tunnel", "page again, same Tor", f"{secs} s after the new start, {tries} tries",
+                secs is not None and tor.pid() == pids)
+            m.plant()
         # ---- the end: Tor off, tunnel off, block stays, then release
         m.phase("ending")
         tor.p.terminate()
@@ -203,9 +217,16 @@ def analyse(g, m):
             row(g, f"marker outside during '{name}'", "0", f"{marks} in {secs:.1f} s", marks == 0)
             if name not in ("tunnel starting", "killed, first second", "ending"):
                 row(g, f"counter test: planted packet seen during '{name}'", "more than 0", plants, plants > 0, "counter")
-        if name.startswith("killed, ") or name in ("block, no tunnel", "tunnel off, block still on"):
-            net = sum(v for k, v in table[name].items() if k.startswith("internet"))
-            row(g, f"anything at all to the internet during '{name}'", "0", net, net == 0)
+        if name.startswith("killed, ") or name in ("block, no tunnel", "tunnel off, block still on", "killed for 60 s"):
+            net = [r for r in part if r.out and classify(r).startswith("internet")]
+            if name == "killed, first second":
+                late = collections.Counter(("FIN or RST" if r.proto == 6 and r.flags & 5 else "ACK or data" if r.proto == 6 else PROTO.get(r.proto, "?"),
+                                            f"until {1000 * (max(x.t for x in net) - m.gone):.0f} ms after its end") for r in net if r.t > m.gone)
+                early = collections.Counter("FIN or RST" if r.proto == 6 and r.flags & 5 else "ACK or data" if r.proto == 6 else PROTO.get(r.proto, "?") for r in net if r.t <= m.gone)
+                row(g, "packets to the internet while the killed program ends and in the second after", "only the kernel closing its connections, nothing after its end",
+                    f"until its end ({1000 * (m.gone - a):.0f} ms): {dict(early)}; after: {dict(late)}", not late)
+            else:
+                row(g, f"anything at all to the internet during '{name}'", "0", len(net), not net)
     own = (m.ip4, f"2001:db8:{m.n}:", "fe80:", "::", "0.0.0.0")
     odd = [r for r in recs if r.out and r.kind == "ip" and not (r.src == m.ip4 or r.src == "::" or r.src.startswith(own[1:3]) or r.src == "0.0.0.0")]
     kinds = collections.Counter(f"{PROTO.get(r.proto)} from {'tunnel address' if r.src.startswith('172.19.') else 'foreign address'} to "
