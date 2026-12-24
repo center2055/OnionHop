@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -24,7 +25,11 @@ public sealed class CircumventionSettings
     public const string MapUrl = "https://bridges.torproject.org/moat/circumvention/map";
 
     /// <summary>When the bundled snapshot was taken.</summary>
-    public const string BundledSnapshotDate = "2026-10-14";
+    public const string BundledSnapshotDate = "2026-12-24";
+
+    private static readonly DateTime BundledSnapshotUtc = DateTime.ParseExact(
+        BundledSnapshotDate, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+        DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
 
     private const string BundledResourceName = "OnionHopV3.Core.Resources.circumvention-map.json";
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromDays(1);
@@ -200,7 +205,7 @@ public sealed class CircumventionSettings
         try
         {
             var cache = new FileInfo(CachePath);
-            if (!cache.Exists)
+            if (!cache.Exists || IsOlderThanBundle(cache.LastWriteTimeUtc))
             {
                 return null;
             }
@@ -213,6 +218,9 @@ public sealed class CircumventionSettings
             return null;
         }
     }
+
+    /// <summary>A copy saved before the bundled snapshot was taken is the older of the two.</summary>
+    internal static bool IsOlderThanBundle(DateTime savedUtc) => savedUtc < BundledSnapshotUtc;
 
     internal static CircumventionSettings LoadBundled()
     {

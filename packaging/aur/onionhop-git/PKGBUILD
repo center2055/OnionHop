@@ -25,7 +25,7 @@ sha256sums=('SKIP')
 pkgver() {
   cd "$srcdir/OnionHop"
   printf "%s.r%s.g%s" \
-    "$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || echo 3.7.5)" \
+    "$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null | sed 's/^v//' || echo 3.7.5)" \
     "$(git rev-list --count HEAD)" \
     "$(git rev-parse --short HEAD)"
 }

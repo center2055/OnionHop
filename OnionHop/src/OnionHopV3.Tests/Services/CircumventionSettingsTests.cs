@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using OnionHopV3.Core.Services;
 using Xunit;
@@ -48,5 +49,17 @@ public sealed class CircumventionSettingsTests
         Assert.Contains(chinaSnowflake.BridgeLines, line => line.Contains("sqsqueue="));
         var turkmenistanSnowflake = bundled.ForCountry("tm").Single(t => t.Transport == "snowflake");
         Assert.All(turkmenistanSnowflake.BridgeLines, line => Assert.Contains("ampcache=", line));
+    }
+
+    // After an update the bundled map can be newer than the copy an older version had downloaded.
+    [Theory]
+    [InlineData(-1, true)]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    public void A_saved_copy_from_before_the_bundled_snapshot_is_not_used(int daysAfterSnapshot, bool older)
+    {
+        var snapshot = DateTime.SpecifyKind(DateTime.Parse(CircumventionSettings.BundledSnapshotDate), DateTimeKind.Utc);
+
+        Assert.Equal(older, CircumventionSettings.IsOlderThanBundle(snapshot.AddDays(daysAfterSnapshot)));
     }
 }
