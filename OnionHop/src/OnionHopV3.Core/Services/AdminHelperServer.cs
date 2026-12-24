@@ -257,6 +257,9 @@ public sealed class AdminHelperServer
                     await writer.FlushAsync().ConfigureAwait(false);
                 }
 
+                // Tor has ended with the app, and a tunnel without it lets nothing through.
+                _isStopping = true;
+                _vpnService.Stop();
                 RemoveDnsRuleIfSet();
             }
         }
