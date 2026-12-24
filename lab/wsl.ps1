@@ -117,7 +117,7 @@ if ($capture) {
             @('WSL 1: no block', 'COUNTER TEST: marker seen, internet reached', $true, $true),
             @('WSL 2: no block', 'COUNTER TEST: marker seen, internet reached', $true, $true),
             @('WSL 2: filters only', 'COUNTER TEST: the filters alone do not hold WSL 2', $true, $true),
-            @('WSL 2: filters and Hyper-V rule', '0, no internet', $false, $false),
+            @('WSL 2: filters and Hyper-V rule', 'SECOND WAY, instead of the spare routes: 0, no internet', $false, $false),
             @('WSL 1: filters and spare routes', '0, no internet', $false, $false),
             @('WSL 2: filters and spare routes', '0, no internet', $false, $false),
             @('WSL 2: filters, spare routes, home rule', '0, no internet, no home network', $false, $false),

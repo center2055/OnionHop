@@ -3,6 +3,7 @@
 //   marker send --log <file> --seconds <n> --own4 <address of the real adapter> [--own6 <address>] --dns <server> --router <address>
 //   marker hold --log <file> --seconds <n>       connections that are open before the block and stay in use
 //   marker page --log <file> --seconds <n>       a normal program that knows nothing of a proxy asks Tor's own check page
+//   marker socks --log <file> --seconds <n> --port <n>   asks the same page through a SOCKS port, a new try every second
 //   marker reach --to <address> --port <n>       one connection, says how it went
 //   marker owners --log <file> --seconds <n>     which program owns which port (needs administrator rights)
 //
@@ -26,6 +27,7 @@ switch (args[0])
     case "hold": await Hold(); break;
     case "owners": Owners(); break;
     case "page": await Page(); break;
+    case "socks": await Socks(); break;
     case "reach": await Reach(); break;
 }
 
@@ -188,6 +190,25 @@ async Task Hold()
     }
 
     void Say(string text) { lock (writer) { writer.WriteLine($"{Unix():F3} {text}"); } }
+}
+
+async Task Socks()
+{
+    var writer = TextWriter.Synchronized(new StreamWriter(log) { AutoFlush = true });
+    while (DateTime.UtcNow < end)
+    {
+        _ = Task.Run(async () =>
+        {
+            using var handler = new SocketsHttpHandler { Proxy = new WebProxy($"socks5://127.0.0.1:{options["port"]}"), UseProxy = true };
+            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(12) };
+            var from = Unix();
+            var result = "failed";
+            try { if ((await client.GetStringAsync("https://check.torproject.org/api/ip")).Contains("\"IsTor\":true", StringComparison.Ordinal)) { result = "tor"; } }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
+            writer.WriteLine($"{from:F3} {Unix():F3} {result}");
+        });
+        await Task.Delay(1000);
+    }
 }
 
 async Task Reach()

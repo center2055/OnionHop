@@ -11,6 +11,7 @@ namespace OnionHop.Lab.Block;
 /// Two halves of the internet on the loopback adapter win against the default route of the real adapter, whatever its
 /// metric is, and lose against the quarters that the tunnel program sets (its "route_address"). The tunnel program itself
 /// binds to the real adapter and does not see them. Like the filters they are gone after a restart of Windows.
+/// Do not give them a next hop: with 127.0.0.1 as next hop both test machines stayed cut off for good (run 5).
 /// </summary>
 public static unsafe partial class SpareRoutes
 {
