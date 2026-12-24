@@ -132,7 +132,7 @@ sudo tar -xzf OnionHopCLI-<version>-linux-arm.tar.gz -C /opt/onionhop
 /opt/onionhop/OnionHopV3.Cli connect --proxy-scope local --lan-interface wlan0
 ```
 
-- `connect` keeps running until it is stopped. Ctrl+C, SIGTERM (systemd, Docker, `kill`) and SIGHUP (a closed SSH session) all disconnect cleanly and stop Tor.
+- `connect` keeps running until it is stopped. Ctrl+C, SIGTERM (systemd, Docker, `kill`) and SIGHUP (a closed SSH session) all disconnect cleanly and stop Tor. On Windows so does closing the console window.
 - `--proxy-scope local` leaves the system proxy alone, which a headless box does not have.
 - `--lan-interface <name|ip>` shares the SOCKS and HTTP proxy on that one interface (here `wlan0`, a router's LAN side) as well as on 127.0.0.1. `--lan on` shares it on every interface instead, and lists their addresses; on a router that includes the internet-facing side, so prefer `--lan-interface` there or block the ports on that side. Anyone who can reach the shared ports can use them.
 - Smart Connect remembers what worked and what failed on your network, so the next connect skips the routes that keep failing. `--bridge-type obfs4` makes it try obfs4 first; `plan` shows the order it will use, and each attempt reports how long it took.
