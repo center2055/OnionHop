@@ -1,0 +1,64 @@
+using System.Collections.Immutable;
+using OnionHop.Core.Bridges;
+using OnionHop.Core.Connecting;
+
+namespace OnionHop.Core.Engines;
+
+/// <summary>A program that speaks Tor.</summary>
+public interface ITorEngine
+{
+    TorEngineKind Kind { get; }
+
+    EngineCapabilities Can { get; }
+
+    /// <summary>
+    /// Starts the program and comes back as soon as it can be asked, long before it is connected. Whoever cancels gets no
+    /// session, and nothing of it is left running.
+    /// </summary>
+    /// <exception cref="ReasonException">It did not start.</exception>
+    Task<ITorSession> StartAsync(EngineStart start, CancellationToken cancel);
+}
+
+/// <summary>What an engine can do. The page greys out the rest and says why.</summary>
+[Flags]
+public enum EngineCapabilities
+{
+    None = 0,
+    Bridges = 1,
+    UpstreamProxy = 2,
+    ExitCountry = 4,
+    PinnedRelays = 8,
+    Route = 16,
+    NewRoute = 32,
+    AppRoutes = 64,
+    OnionServices = 128,
+}
+
+/// <summary>One start. The ports are fixed from outside, because they have to stay the same when the engine starts again.</summary>
+public sealed record EngineStart(
+    int SocksPort,
+    ImmutableArray<BridgeLine> Bridges,
+    RouteChoice Route,
+    UpstreamProxy? UpstreamProxy,
+    LanShare? Share,
+    TorOptions Options);
+
+/// <summary>One running engine. To dispose it is to end the program; that takes a limited time and is done only when it is gone.</summary>
+public interface ITorSession : IAsyncDisposable
+{
+    /// <summary>All reports from the start on, for one reader. Ends when the engine ends.</summary>
+    IAsyncEnumerable<BootstrapProgress> Progress { get; }
+
+    /// <summary>Done when the engine is gone, with the reason that its last words give. Never fails.</summary>
+    Task<Reason> Exited { get; }
+
+    /// <summary>Takes another exit while connected. Null: it does.</summary>
+    Task<Reason?> ChangeExitAsync(RelayPin? wanted, CancellationToken cancel);
+}
+
+/// <summary>
+/// How far the engine is, counted as Tor does. An engine that counts in another way translates, because a try that gets
+/// stuck takes its reason from this number (#89). The problem is what the engine complains about right now, such as a wrong
+/// clock. It only counts if the try ends there, because Tor complains about single bridges all the time (#44).
+/// </summary>
+public sealed record BootstrapProgress(int Percent, Reason? Problem = null);

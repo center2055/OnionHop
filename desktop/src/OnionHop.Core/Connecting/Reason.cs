@@ -1,0 +1,38 @@
+using System.Collections.Immutable;
+
+namespace OnionHop.Core.Connecting;
+
+/// <summary>
+/// Why something did not work. The detail is English, already cleaned, and only for the log and the report. People read a
+/// sentence that belongs to the code.
+/// </summary>
+public sealed record Reason(ReasonCode Code, string? Detail = null)
+{
+    public override string ToString() => Detail is null ? $"{Code}" : $"{Code} ({Detail})";
+}
+
+/// <summary>Carries a reason out of a step that has a result to return when it goes well.</summary>
+public sealed class ReasonException(Reason reason) : Exception(reason.ToString())
+{
+    public Reason Reason { get; } = reason;
+}
+
+/// <summary>What Home shows when it did not work.</summary>
+public sealed record FailureReport(Reason Main, RouteStop BrokeAt, ImmutableArray<NextStep> NextSteps)
+{
+    public static FailureReport Of(Reason main)
+    {
+        var row = ReasonTable.Of(main.Code);
+        return new FailureReport(main, row.BreaksAt ?? throw new ArgumentException($"{main.Code} is not a failure."), row.NextSteps);
+    }
+}
+
+/// <summary>The stops of the line on Home.</summary>
+public enum RouteStop
+{
+    ThisComputer,
+    FirstHop,
+    Middle,
+    Exit,
+    Internet,
+}

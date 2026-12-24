@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="OnionHop.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../OnionHop.Tunnel/OnionHop.Tunnel.csproj" />
   </ItemGroup>
 </Project>
