@@ -55,9 +55,10 @@ jobs:
       - name: Keep this computer's name and addresses out of the log
         shell: pwsh
         run: |
+          # An interface without an address, as macOS has some, gives an empty entry.
           $addresses = [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
             ForEach-Object { $_.GetIPProperties().UnicastAddresses.Address } |
-            Where-Object { -not [Net.IPAddress]::IsLoopback($_) } |
+            Where-Object { $_ -and -not [Net.IPAddress]::IsLoopback($_) } |
             ForEach-Object { $_.ToString() -replace '%.*' }
           @([Net.Dns]::GetHostName()) + @($addresses) | Sort-Object -Unique | ForEach-Object { "::add-mask::$_" }
 
