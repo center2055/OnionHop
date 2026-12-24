@@ -178,6 +178,8 @@ public sealed class OnionHopClient : IDisposable
 
     // How often the monitor asks the administrator helper about the tunnel. Shorter in tests.
     internal TimeSpan AdminVpnMonitorInterval { get; set; } = TimeSpan.FromSeconds(3);
+    // One late answer (30 seconds) can be a computer that was busy. After the second, the helper hangs.
+    private const int MaxMissedHelperAnswers = 2;
     private CancellationTokenSource? _adminVpnMonitorCts;
     private readonly object _bridgeFailureLock = new();
     private readonly Queue<DateTimeOffset> _recentTorProxyFailures = new();
@@ -4686,22 +4688,48 @@ public sealed class OnionHopClient : IDisposable
 
         _ = Task.Run(async () =>
         {
+            var missedAnswers = 0;
             while (!token.IsCancellationRequested)
             {
                 try
                 {
                     await Task.Delay(AdminVpnMonitorInterval, token).ConfigureAwait(false);
+                    if (_isConnecting)
+                    {
+                        // Nothing can be torn down yet. The connect is through in a moment, or fails
+                        // and stops this monitor.
+                        continue;
+                    }
+
                     var status = await _adminHelper.GetStatusAsync().ConfigureAwait(false);
+                    if (token.IsCancellationRequested)
+                    {
+                        // The tunnel was stopped on purpose meanwhile.
+                        return;
+                    }
+
                     if (status == null)
                     {
+                        if (_adminHelper.IsConnected && ++missedAnswers < MaxMissedHelperAnswers)
+                        {
+                            RaiseLog("The administrator helper is slow to answer. Waiting for it.");
+                            continue;
+                        }
+
                         RaiseLog("VPN helper unavailable. Disconnecting...");
                         _connectionStatus = "VPN stopped";
                         _statusMessage = "VPN helper unavailable. Disconnecting...";
                         PublishStatus();
-                        await DisconnectAsync().ConfigureAwait(false);
+
+                        // The tunnel ends with its helper, or runs on with nobody watching it. Only a new
+                        // helper can raise the block, which brings up another permission prompt.
+                        _adminHelper.DropConnection();
+                        await TripKillSwitchIfEnabledAsync("the administrator helper stopped").ConfigureAwait(false);
+                        await DisconnectAsync(force: true).ConfigureAwait(false);
                         return;
                     }
 
+                    missedAnswers = 0;
                     var logLines = await _adminHelper.DrainLogsAsync().ConfigureAwait(false);
                     foreach (var logLine in logLines)
                     {
@@ -4737,7 +4765,7 @@ public sealed class OnionHopClient : IDisposable
                     await DisconnectAsync(force: true).ConfigureAwait(false);
                     return;
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
                 {
                     return;
                 }

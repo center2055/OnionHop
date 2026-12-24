@@ -79,6 +79,24 @@ internal sealed class FakeAdminHelper : IDisposable
 
     public static void Set(OnionHopClient client, string field, object value) => Field(field).SetValue(client, value);
 
+    /// <summary>A firewall that blocks as soon as one of the helpers was told to.</summary>
+    public static void UseFakeFirewall(OnionHopClient client, List<FakeAdminHelper> helpers) =>
+        Set(client, "_killSwitchService", new FakeKillSwitch(helpers));
+
+    private sealed class FakeKillSwitch(List<FakeAdminHelper> helpers) : IKillSwitchService
+    {
+        public void EnableEmergencyBlock(Action<string> log) { }
+        public void DisableEmergencyBlock(Action<string> log) { }
+
+        public bool IsEmergencyBlockActive()
+        {
+            lock (helpers)
+            {
+                return helpers.Any(helper => helper.Count("EnableKillSwitch") > 0);
+            }
+        }
+    }
+
     public static void StartMonitor(OnionHopClient client, OnionHopConnectOptions options) =>
         typeof(OnionHopClient).GetMethod("StartAdminVpnMonitor", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(client, [options]);

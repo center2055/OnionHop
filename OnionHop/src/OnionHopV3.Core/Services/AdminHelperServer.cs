@@ -506,7 +506,12 @@ public sealed class AdminHelperServer
     {
         _isStopping = true;
         _vpnService.Stop();
-        DisableKillSwitchEmergencyBlock();
+        if (_killSwitchEnabled)
+        {
+            // Only a block this helper raised. A helper that hung gets here late, and the one that
+            // replaced it may have raised the block that is up now.
+            DisableKillSwitchEmergencyBlock();
+        }
     }
 
     private void OnVpnOutput(object? sender, DataReceivedEventArgs e)

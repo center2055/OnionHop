@@ -30,6 +30,8 @@ internal sealed class AdminHelperClient : IDisposable
     private string? _lastFailure;
     private StreamReader? _reader;
     private StreamWriter? _writer;
+    // The answer being waited for. It stays set when a status poll gave up on it, see SendCoreWithoutLockAsync.
+    private Task<string?>? _pendingAnswer;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly SemaphoreSlim _connectLock = new(1, 1);
     private AdminHelperConnectionKind _connectionKind;
@@ -43,6 +45,9 @@ internal sealed class AdminHelperClient : IDisposable
     // Tests answer the pipe with a stand-in. With this set, no real helper is contacted or started, so
     // no permission prompt can appear.
     internal Func<string, bool>? StartHelperForTests { get; set; }
+
+    /// <summary><see cref="CommandTimeoutFor"/>, shorter in tests.</summary>
+    internal Func<string, TimeSpan> CommandTimeout { get; set; } = CommandTimeoutFor;
 
     public bool IsConnected => _pipe?.IsConnected == true;
 
@@ -326,6 +331,9 @@ internal sealed class AdminHelperClient : IDisposable
         var response = await SendIfConnectedAsync("GetStatus", null).ConfigureAwait(false);
         return ParseStatusResponse(response);
     }
+
+    /// <summary>Gives up on a helper that no longer answers, so the next command starts a new one.</summary>
+    public void DropConnection() => ResetPipe();
 
     public async Task<IReadOnlyList<string>> DrainLogsAsync()
     {
@@ -677,13 +685,20 @@ internal sealed class AdminHelperClient : IDisposable
 
             return response;
         }
+        catch (TimeoutException) when (_pendingAnswer != null && command is ("GetStatus" or "DrainLogs"))
+        {
+            // A poll changes nothing, so there is nothing to undo. Dropping the connection for one slow
+            // answer would end a tunnel that works; the caller decides how long it waits.
+            StartupLogger.Write($"AdminHelperClient.SendCoreAsync: no answer to {command} yet.");
+            return null;
+        }
         catch (TimeoutException ex)
         {
             // The helper may still finish the command. Dropping the connection makes it undo what it
             // did once it notices (AdminHelperServer.Cleanup on a broken pipe), so a tunnel that
             // comes up after the app gave up does not stay behind.
             StartupLogger.Write("AdminHelperClient.SendCoreAsync timed out.", ex);
-            _lastFailure = $"The administrator helper did not answer within {CommandTimeoutFor(command).TotalSeconds:0} seconds.";
+            _lastFailure = $"The administrator helper did not answer within {CommandTimeout(command).TotalSeconds:0} seconds.";
             ResetPipe();
             return null;
         }
@@ -715,13 +730,22 @@ internal sealed class AdminHelperClient : IDisposable
             Payload = payload
         };
 
+        if (_pendingAnswer != null)
+        {
+            // This one belongs to a poll that gave up. The helper answers in order, so it comes first.
+            await _pendingAnswer.WaitAsync(CommandTimeout(command)).ConfigureAwait(false);
+            _pendingAnswer = null;
+        }
+
         var json = JsonSerializer.Serialize(request, AdminHelperProtocol.JsonOptions);
         StartupLogger.Write($"SendCoreAsync: Sending JSON ({json.Length} chars)...");
         await _writer.WriteLineAsync(json).WaitAsync(DefaultCommandTimeout).ConfigureAwait(false);
         await _writer.FlushAsync().WaitAsync(DefaultCommandTimeout).ConfigureAwait(false);
         StartupLogger.Write("SendCoreAsync: Waiting for response...");
 
-        var responseLine = await _reader.ReadLineAsync().WaitAsync(CommandTimeoutFor(command)).ConfigureAwait(false);
+        _pendingAnswer = _reader.ReadLineAsync();
+        var responseLine = await _pendingAnswer.WaitAsync(CommandTimeout(command)).ConfigureAwait(false);
+        _pendingAnswer = null;
         if (string.IsNullOrWhiteSpace(responseLine))
         {
             StartupLogger.Write("SendCoreAsync: Empty response received");
@@ -1000,6 +1024,7 @@ internal sealed class AdminHelperClient : IDisposable
         _writer = null;
         _reader = null;
         _pipe = null;
+        _pendingAnswer = null;
         _connectionKind = AdminHelperConnectionKind.None;
     }
 }
