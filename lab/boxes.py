@@ -90,6 +90,17 @@ def docker_case(n):
     row(g, "block and tunnel: container outside", "0", t, k == 0)
     hosts = sorted({f"{a[1]}:{a[2]}" for a in asked})
     row(g, "block and tunnel: container's TCP", "arrives at the port of Tor", hosts[:4], any("7021" in h for h in hosts))
+    # what a container sees when it asks for a name
+    dumps = [m.bg(["tcpdump", "-i", i, "-n", "-l", "-c", "40", "-Z", "root", "port", "53", "and", "not", "greater", "400"], log=f"names-{i}.txt") for i in ("docker0", TUN, "eth0")]
+    time.sleep(1)
+    said = ""
+    for c in ("sender", "friend"):
+        x = d("exec", c, "sh", "-c", "cat /etc/resolv.conf; nslookup page.test 2>&1; nslookup -type=a page.test 2>&1; wget -T 5 -O - http://page.test/ 2>&1")
+        said += f"== {c}\n{x.stdout}{x.stderr}\n"
+    [q.kill() for q in dumps]
+    log = re.sub(r"\x1b\[[0-9;]*m", "", open(m.path("sing-box.log"), errors="replace").read())
+    open(f"{way.OUTDIR}/docker-names.txt", "w").write(scrub(said + "".join(f"== {i}\n" + open(m.path(f"names-{i}.txt"), errors="replace").read()[:5000] for i in ("docker0", TUN, "eth0"))
+        + "== tunnel program\n" + "\n".join([l for l in log.splitlines() if "page.test" in l or ":53" in l][-60:])))
     p = d("exec", "sender", "wget", "-T", "5", "-q", "-O", "-", "http://page.test/")
     row(g, "block and tunnel: a page by name from a container", "through!", (p.stdout + p.stderr).strip()[-90:], "through!" in p.stdout)
     p = d("exec", "friend", "wget", "-T", "5", "-q", "-O", "-", "http://page.test/")
@@ -103,6 +114,7 @@ def docker_case(n):
     d("run", "-d", "--name", "late", "-p", "8089:80", "busybox:stable", "sh", "-c", "mkdir -p /www; echo inside > /www/index.html; httpd -f -p 80 -h /www")
     late = "inside" in m.user(["curl", "-s", "-m", "3", "http://127.0.0.1:8089/"]).stdout
     d("rm", "-f", "late")
+    m.block(nft_block(tun4="10.213.77.0/30"))
     m.start_tunnel(singbox(address="10.213.77.1/30"))
     row(g, "tunnel with another address (10.213.77.1/30)", "container in 172.19 reachable", reach(), reach()["container in 172.19 from the computer"] == "yes")
     m.stop_tunnel()
@@ -204,7 +216,7 @@ def distro(image):
     # IPv6 inside, routed to the marker address
     k = list(DISTROS).index(image) + 2
     ns = ["nsenter", "-t", pid, "-n"]
-    sh(ns + ["bash", "-c", f"sysctl -qw net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.eth0.disable_ipv6=0; ip -6 addr add 2001:db8:d::{k}/64 dev eth0 nodad; ip -6 route add default via 2001:db8:d::1"])
+    sh(ns + ["bash", "-c", f"sysctl -qw net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.eth0.disable_ipv6=0; ip -6 addr add 2001:db8:d::{k}/64 dev eth0 nodad; ip -6 route add default via 2001:db8:d::1; ip -6 neigh replace 2001:db8:d::1 lladdr {open('/sys/class/net/docker0/address').read().strip()} dev eth0 nud permanent"])
     addr = [sh(["docker", "inspect", "-f", "{{.NetworkSettings.Networks.bridge.IPAddress}}", name]).stdout.strip(), f"2001:db8:d::{k}"]
 
     def send(who):

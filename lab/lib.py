@@ -3,6 +3,7 @@ import collections, hashlib, ipaddress, json, os, re, signal, socket, struct, su
 
 GID = 77110            # not in /etc/group; between 65536 and 99999, which systemd lists as unused
 MARK = 0x4F48
+ENGINE_UID = 77111     # variant: Tor runs under a user number of its own
 MARK4, MARK6 = "198.51.100.77", "2001:db8:ffff::77"
 W = "/tmp/lab"
 SB = "/opt/lab/sing-box"
@@ -148,6 +149,14 @@ def read_pcap(path, host_macs):
                 name = qname(q[(q[12] >> 4) * 4 + 2:])
         elif proto in (1, 58) and q:
             dp = q[0]                           # the ICMP type
+            inner = q[8:]
+            if proto == 1 and dp in (3, 11) and len(inner) > 28 and inner[9] == 17:
+                inner = inner[(inner[0] & 15) * 4:]
+                if 53 in struct.unpack("!HH", inner[:4]):
+                    name = qname(inner[8:])     # an error message carries the question it is about
+            elif proto == 58 and dp in (1, 3) and len(inner) > 48 and inner[6] == 17:
+                if 53 in struct.unpack("!HH", inner[40:44]):
+                    name = qname(inner[48:])
         out.append(Rec(t, outgoing, "ip", src, dst, proto, sp, dp, name, fl, wl))
     return out
 
@@ -197,6 +206,7 @@ class Machine:
         self.veth, self.pcap = f"lab{n}", f"{self.dir}/outside.pcap"
         self.phases = []
         self.sb_pid = 0
+        self.who = f"labu{n}"       # one user per machine: the tunnel program looks through all programs of a user
 
     def path(self, name):
         return f"{self.dir}/{name}"
@@ -221,7 +231,7 @@ class Machine:
         self.tcpdump = bg(["tcpdump", "-i", v, "-n", "-U", "-s", "220", "-Z", "root", "-w", self.pcap], self.path("tcpdump.log"))
         bg(["dnsmasq", "-k", "--conf-file=/dev/null", "--user=root", f"--interface={v}", "--except-interface=lo",
             "--bind-interfaces", f"--dhcp-range=10.77.{n}.10,10.77.{n}.40,255.255.255.0,2m",
-            f"--dhcp-range=2001:db8:{n}::,ra-only", "--enable-ra", f"--dhcp-option=3,{self.router}",
+            f"--dhcp-range=2001:db8:{n}::,ra-only", "--enable-ra", f"--ra-param={v},10,1800", f"--dhcp-option=3,{self.router}",
             f"--dhcp-option=6,{self.router}", f"--address=/marker.test/{MARK4}", f"--address=/printer.lan/{self.printer}",
             "--no-hosts", "--dhcp-authoritative", "--log-dhcp", f"--dhcp-leasefile={self.path('leases')}",
             f"--log-facility={self.path('dnsmasq.log')}", f"--pid-file={self.path('dnsmasq.pid')}",
@@ -256,7 +266,7 @@ class Machine:
     def enter(self, cmd, user=False, gid=None):
         a = ["nsenter", "-t", str(self.pid), "-n", "-m"]
         if user:
-            a += ["setpriv", "--reuid=labuser", "--regid=labuser", "--init-groups"]
+            a += ["setpriv", f"--reuid={self.who}", f"--regid={self.who}", "--init-groups"]
         elif gid is not None:
             a += ["setpriv", f"--regid={gid}", "--clear-groups"]
         return a + (["bash", "-c", cmd] if isinstance(cmd, str) else cmd)
@@ -333,11 +343,24 @@ class Machine:
         pidfile = self.path("sing-box.pid")
         if os.path.exists(pidfile):
             os.remove(pidfile)
-        self.bg(f"{SB} run -c {path} >> {self.path(log)} 2>&1 & echo $! > {pidfile}; wait", gid=gid)
+        self.helper = self.bg(f"{SB} run -c {path} >> {self.path(log)} 2>&1 & echo $! > {pidfile}; wait", gid=gid)
         wait_for(lambda: os.path.exists(pidfile) and open(pidfile).read().strip(), 5, 0.02)
         self.sb_pid = int(open(pidfile).read())
         up = wait_for(lambda: "2022" in self.root("ip -4 rule").stdout and "UP" in self.root(f"ip -o link show {TUN}").stdout, 15, 0.05)
         return (time.time() - t) if up else None
+
+    def kill9(self):
+        """Kills the tunnel program and returns the moment at which it was really gone."""
+        os.kill(self.sb_pid, signal.SIGKILL)
+        wait_for(lambda: not os.path.exists(f"/proc/{self.sb_pid}"), 3, 0.001)
+        return time.time()
+
+    def cpu(self):
+        try:
+            f = open(f"/proc/{self.sb_pid}/stat").read().rsplit(")", 1)[1].split()
+            return (int(f[11]) + int(f[12])) / os.sysconf("SC_CLK_TCK")
+        except OSError:
+            return 0
 
     def stop_tunnel(self, sig=signal.SIGTERM, wait=8):
         try:
@@ -349,10 +372,11 @@ class Machine:
 # ---------------------------------------------------------------- the block, as the helper would write it
 HOME4 = "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 224.0.0.0/24, 239.255.0.0/16, 255.255.255.255"
 HOME6 = "fc00::/7, fe80::/10, ff02::/16, ff05::/16"
+TUN4, TUN6 = "172.19.0.0/30", "fdfe:dcba:9876::/126"
 
 
 def nft_block(home=True, dhcp=True, nd=True, lo=True, dns=True, through=True, established=False, refuse=True,
-              priority=100, allow="gid", flags="", delete_first=True, more_home6=""):
+              priority=100, allow="gid", flags="", delete_first=True, more_home6="", tun4=TUN4, engine_uid=0):
     t = "inet onionhop_block"
     s = []
     if delete_first:
@@ -378,7 +402,11 @@ def nft_block(home=True, dhcp=True, nd=True, lo=True, dns=True, through=True, es
         s += [f"    meta mark {MARK:#x} counter accept"]
     elif allow == "gid+ct":
         s += [f"    meta skgid {GID} ct mark set {MARK:#x} counter accept", f"    ct mark {MARK:#x} counter accept"]
+    if engine_uid:
+        s += [f"    meta skuid {engine_uid} counter accept"]
     s += [f'    oifname "{TUN}" counter accept']
+    if tun4:        # answers and leftovers with the address of the tunnel have no business on the real adapter
+        s += [f"    ip saddr {tun4} counter drop", f"    ip6 saddr {TUN6} counter drop"]
     if dhcp:
         s += ["    udp sport 68 udp dport 67 counter accept", "    udp sport 546 udp dport 547 counter accept"]
     if nd:
@@ -399,12 +427,13 @@ def nft_block(home=True, dhcp=True, nd=True, lo=True, dns=True, through=True, es
     return "\n".join(s)
 
 
-def ipt_block(v6=False, home=True, ok="RETURN", through=True):
+def ipt_block(v6=False, home=True, ok="RETURN", through=True, tun4=TUN4):
     """For iptables-restore --noflush: one step per family. RETURN and not ACCEPT, so later rules of others still count."""
     c, f = "ONIONHOP_BLOCK", "ONIONHOP_FWD"
     adm = "icmp6-adm-prohibited" if v6 else "icmp-admin-prohibited"
     s = ["*filter", f":{c} - [0:0]"] + ([f":{f} - [0:0]"] if through else [])
-    s += [f"-A {c} -o lo -j {ok}", f"-A {c} -m owner --gid-owner {GID} -j {ok}", f"-A {c} -o {TUN} -j {ok}"]
+    s += [f"-A {c} -o lo -j {ok}", f"-A {c} -m owner --gid-owner {GID} -j {ok}", f"-A {c} -o {TUN} -j {ok}",
+          f"-A {c} -s {TUN6 if v6 else tun4} -j DROP"]
     if v6:
         s += [f"-A {c} -p udp -m udp --sport 546 --dport 547 -j {ok}"]
         s += [f"-A {c} -p ipv6-icmp -m icmp6 --icmpv6-type {t} -j {ok}" for t in (133, 135, 136, 143)]
@@ -429,12 +458,26 @@ def ipt_release():
 
 
 # ---------------------------------------------------------------- the config of the tunnel program
-def singbox(engine=(TOR, LYRE), socks=9050, network_dns=None, home=True, direct=(), mark=None, strict=True, v6=True,
-            address="172.19.0.1/30", level="debug"):
+def singbox(engine=(TOR, LYRE), how="tcp", names=(), socks=9050, network_dns=None, home=True, direct=(), mark=None, strict=True,
+            v6=True, address="172.19.0.1/30", level="debug"):
+    """how: 'plan'    as in the plan: everything of Tor's programs goes out, their questions too
+            'tcp'     only their TCP goes out; names only by the list of names in the bridge lines (direct, obfs4, WebTunnel)
+            'tcp+udp' the same plus UDP of the bridge program to ports from 1024 on (Snowflake)
+            'uid'     Tor has a user number of its own, the kernel keeps it out of the tunnel"""
     network = {"type": "local", "tag": "network"} if network_dns is None else \
               {"type": "udp", "tag": "network", "server": network_dns}
-    rules = [{"process_path": list(engine), "outbound": "direct"},
-             {"port": 53, "action": "hijack-dns"}]
+    engine = list(engine)
+    hijack = {"port": 53, "action": "hijack-dns"}
+    if how == "plan":
+        rules = [{"process_path": engine, "outbound": "direct"}, hijack]
+        dns_rules = [{"process_path": engine + list(direct), "server": "network"}]
+    else:
+        rules = [hijack]
+        if how != "uid":
+            rules += [{"process_path": engine, "network": "tcp", "outbound": "direct"}]
+        if how == "tcp+udp":
+            rules += [{"process_path": [LYRE] if LYRE in engine else engine, "network": "udp", "port_range": ["1024:65535"], "outbound": "direct"}]
+        dns_rules = [{"domain": list(names), "server": "network"}] if names else []
     if home:
         rules += [{"ip_is_private": True, "outbound": "direct"}]
     if direct:
@@ -443,21 +486,21 @@ def singbox(engine=(TOR, LYRE), socks=9050, network_dns=None, home=True, direct=
     route = {"auto_detect_interface": True, "default_domain_resolver": "network", "rules": rules, "final": "tor"}
     if mark:
         route["default_mark"] = mark
-    dns_rules = [{"process_path": list(engine) + list(direct), "server": "network"},
-                 {"domain_suffix": [".lan", ".local", "home.arpa"], "server": "network"}]
-    # a bridge program that asks through systemd-resolved shows up as a question of that service,
-    # so it gets a fake address first; the direct outbound asks the network's DNS server then
-    dns_rules += [{"query_type": ["HTTPS", "SVCB"], "action": "predefined", "rcode": "NOERROR"},
+    dns_rules += [{"domain_suffix": [".lan", ".local", "home.arpa"], "server": "network"},
+                  {"query_type": ["HTTPS", "SVCB"], "action": "predefined", "rcode": "NOERROR"},
                   {"query_type": ["A", "AAAA"], "server": "fake", "rewrite_ttl": 1}]
+    tun = {"type": "tun", "tag": "tun-in", "interface_name": TUN,
+           "address": [address] + (["fdfe:dcba:9876::1/126"] if v6 else []),
+           "auto_route": True, "strict_route": strict, "stack": "gvisor"}
+    if how == "uid":
+        tun["exclude_uid"] = [ENGINE_UID]
     return {
         "log": {"level": level, "timestamp": True},
         "dns": {"servers": [network,
                             {"type": "fakeip", "tag": "fake", "inet4_range": "198.18.0.0/16", "inet6_range": "2001:2::/64"},
                             {"type": "tcp", "tag": "through-tor", "server": "1.1.1.1", "detour": "tor"}],
                 "rules": dns_rules, "final": "through-tor"},
-        "inbounds": [{"type": "tun", "tag": "tun-in", "interface_name": TUN,
-                      "address": [address] + (["fdfe:dcba:9876::1/126"] if v6 else []),
-                      "auto_route": True, "strict_route": strict, "stack": "gvisor"}],
+        "inbounds": [tun],
         "outbounds": [{"type": "socks", "tag": "tor", "server": "127.0.0.1", "server_port": socks, "version": "5"},
                       {"type": "direct", "tag": "direct"}],
         "route": route}
@@ -474,22 +517,45 @@ def bridges(kind, count=12):
     return lines("webtunnel")[:count]
 
 
+def bridge_names(kind):
+    """The host names that the chosen bridge lines need. Only these are ever asked at the DNS server of the network."""
+    out = set()
+    for line in bridges(kind) if kind != "direct" else []:
+        for v in re.findall(r"\b(?:url|fronts?|ice|ampcache|sqsqueue)=(\S+)", line):
+            for one in v.split(","):
+                host = re.sub(r"^(?:https?://|stuns?:|turns?:)", "", one).split("/")[0].split(":")[0]
+                if re.search(r"[a-zA-Z]", host) and "." in host:
+                    out.add(host.lower())
+    return sorted(out)
+
+
 class TorRun:
-    def __init__(self, m, kind, socks=9050, tag="tor"):
+    def __init__(self, m, kind, socks=9050, tag="tor", uid=None):
         self.m, self.kind = m, kind
         d = m.path(tag)
         os.makedirs(d, exist_ok=True)
-        sh(["chown", "labuser", d]); os.chmod(d, 0o700)
-        rc = [f"DataDirectory {d}/data", f"SocksPort 127.0.0.1:{socks}", f"Log notice file {d}/log", "ClientOnly 1",
+        owner = str(uid or m.who)
+        sh(["chown", owner, d]); os.chmod(d, 0o700)
+        rc = [] if socks else ["ControlPort 127.0.0.1:9051"]
+        rc += [f"DataDirectory {d}/data", f"SocksPort 127.0.0.1:{socks}" if socks else "SocksPort 0", f"Log notice file {d}/log", "ClientOnly 1",
               "AvoidDiskWrites 1"]
         if kind != "direct":
             rc += ["UseBridges 1", f"ClientTransportPlugin obfs4,webtunnel,snowflake exec {LYRE}"]
             rc += ["Bridge " + b for b in bridges(kind)]
         self.log = f"{d}/log"
         open(f"{d}/torrc", "w").write("\n".join(rc) + "\n")
-        sh(["chown", "labuser", f"{d}/torrc"])
+        sh(["chown", owner, f"{d}/torrc"])
         self.t0 = time.time()
-        self.p = m.bg(["env", "LD_LIBRARY_PATH=/opt/lab/tor", TOR, "-f", f"{d}/torrc"], log=f"{tag}.out", user=True)
+        cmd = ["env", "LD_LIBRARY_PATH=/opt/lab/tor", TOR, "-f", f"{d}/torrc"]
+        if uid:
+            cmd = ["setpriv", f"--reuid={uid}", f"--regid={uid}", "--clear-groups"] + cmd
+        self.p = m.bg(cmd, log=f"{tag}.out", user=not uid)
+
+    def open_socks(self, port=9050):
+        """Opens the door for programs only now."""
+        return self.m.root(["python3", "-c", "import socket\ns=socket.create_connection(('127.0.0.1',9051),5)\n"
+                            f"s.sendall(b'AUTHENTICATE\\r\\nSETCONF SocksPort=\"127.0.0.1:{port}\"\\r\\nQUIT\\r\\n')\n"
+                            "s.settimeout(3)\nd=b''\nwhile True:\n x=s.recv(999)\n if not x: break\n d+=x\nprint(d.decode().replace(chr(13)+chr(10),' / '))"]).stdout.strip()
 
     def percent(self):
         try:

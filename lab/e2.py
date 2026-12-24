@@ -21,12 +21,21 @@ jobs = [
     ("m5", way.run, 5, "webtunnel", "iptables", True),
     ("m6", way.run, 6, "snowflake", "iptables-legacy", True),
     ("m7", way.run, 7, "obfs4", "iptables"),
+    ("m12", way.run, 12, "snowflake", "nft", True, True),
     ("m8", way.control, 8),
     ("m9", units.run, 9),
     ("m10", boxes.docker_case, 10),
     ("m11", boxes.vm_case, 11),
     ("distros", boxes.distros),
+    # second wave, after the ways: here the load of the machine is the question
+    ("w1", way.storm, 21, "quiet"),
+    ("w2", way.storm, 22, "early"),
+    ("w3", way.storm, 23, "late"),
+    ("w4", way.storm, 24, "uid"),
 ]
+for j in jobs:
+    if len(j) > 2:
+        sh(["useradd", "--no-create-home", "--shell", "/bin/bash", f"labu{j[2]}"])
 
 
 def write():
@@ -48,23 +57,27 @@ def write():
 
 
 threads = []
-for j in jobs:
-    if only and j[0] not in only:
-        continue
-    t = threading.Thread(target=boxes.guarded, args=(j[0], *j[1:]), daemon=True)
-    t.start()
-    threads.append((j[0], t))
 end = START + 1200
-while any(t.is_alive() for _, t in threads) and time.time() < end:
-    time.sleep(2)
-    write()
+for wave in (False, True):
+    for j in jobs:
+        if j[0].startswith("w") != wave or only and j[0] not in only:
+            continue
+        t = threading.Thread(target=boxes.guarded, args=(j[0], *j[1:]), daemon=True)
+        t.start()
+        threads.append((j[0], t))
+    while any(t.is_alive() for _, t in threads) and time.time() < end:
+        time.sleep(2)
+        write()
 for name, t in threads:
     if t.is_alive():
         row(name, "ends in time", "yes", "still running after 20 minutes", False, "broken")
 write()
-for d in ("nft-block.nft", "iptables-block.txt", "ip6tables-block.txt", "sing-box.json"):
+NAMES = ["name.from.the.bridge.line"]
+for d in ("nft-block.nft", "iptables-block.txt", "ip6tables-block.txt", "iptables-release.txt", "sing-box.json", "sing-box-snowflake.json", "sing-box-own-user.json"):
     text = {"nft-block.nft": nft_block(), "iptables-block.txt": ipt_block(), "ip6tables-block.txt": ipt_block(True),
-            "sing-box.json": json.dumps(singbox(), indent=1)}[d]
+            "iptables-release.txt": ipt_release(), "sing-box.json": json.dumps(singbox(names=NAMES), indent=1),
+            "sing-box-snowflake.json": json.dumps(singbox(how="tcp+udp", names=NAMES), indent=1),
+            "sing-box-own-user.json": json.dumps(singbox(how="uid", engine=(), names=NAMES), indent=1)}[d]
     open(f"{out}/{d}", "w").write(text)
 for p in children:
     try:

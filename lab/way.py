@@ -7,8 +7,8 @@ LIMIT = {"direct": 150, "obfs4": 200, "webtunnel": 200, "snowflake": 300}
 
 class Fire:
     """The kinds of block: nftables, iptables with the nft kernel part, iptables with the old kernel part."""
-    def __init__(self, m, kind):
-        self.m, self.kind = m, kind
+    def __init__(self, m, kind, engine_uid=0):
+        self.m, self.kind, self.engine_uid = m, kind, engine_uid
         self.suffix = "-legacy" if kind == "iptables-legacy" else ""
 
     def user_rules(self):
@@ -28,7 +28,7 @@ class Fire:
 
     def on(self):
         if self.kind == "nft":
-            p = self.m.block(nft_block())
+            p = self.m.block(nft_block(engine_uid=self.engine_uid))
             return p.returncode == 0, p.stderr.strip()[:200]
         out = []
         for v6 in (False, True):
@@ -78,17 +78,23 @@ def recover(m, limit):
     return None, tries
 
 
-def run(n, kind, fire_kind, stub=False):
-    g = f"{kind}, {fire_kind}" + (", names by a local service" if stub else "")
+def run(n, kind, fire_kind, stub=False, uid=False):
+    g = f"{kind}, {fire_kind}" + (", names by a local service" if stub else "") + (", Tor under its own user number" if uid else "")
     m = Machine(n, g, stub=stub)
     try:
         m.up()
-        fire = Fire(m, fire_kind)
+        fire = Fire(m, fire_kind, ENGINE_UID if uid else 0)
         fire.user_rules()
         before = m.snapshot()
-        marker = m.bg(["python3", f"{HERE}/marker.py", m.router, m.path("marker.jsonl")], user=True, log="marker.err")
+        fast = m.path("marker.jsonl.fast")
+        open(fast, "w").close()
+        marker = m.bg(["python3", f"{HERE}/marker.py", m.router, m.path("marker.jsonl"), "0.4"], user=True, log="marker.err")
         m.bg(["ping", "-n", "-i", "0.2", MARK4], user=True, log="ping4.log")
         m.bg(["ping", "-n", "-i", "0.2", MARK6], user=True, log="ping6.log")
+
+        def tunnel():
+            return m.start_tunnel(singbox(how="uid" if uid else "tcp+udp" if kind == "snowflake" else "tcp", names=bridge_names(kind),
+                                          network_dns=m.router if stub else None, level="info"))
         m.phase("open")
         time.sleep(2.5)
         m.plant()
@@ -100,18 +106,20 @@ def run(n, kind, fire_kind, stub=False):
         m.plant()
         time.sleep(2)
         m.phase("tunnel starting")
-        took = m.start_tunnel(singbox(network_dns=m.router if stub else None))
+        took = tunnel()
         row(g, "tunnel program starts behind the block", "interface and routes there", f"{took:.1f} s" if took else "no", took)
         gids = re.search(r"^Gid:\s+(.*)$", open(f"/proc/{m.sb_pid}/status").read(), re.M)[1].split()
         row(g, "tunnel program has inherited the group number", f"4 x {GID}", " ".join(gids), set(gids) == {str(GID)})
         row(g, "block read back with tunnel", "true", fire.read_back(), fire.read_back())
+        os.remove(fast)
         m.phase("Tor connecting")
-        tor = TorRun(m, kind)
+        cpu = m.cpu()
+        tor = TorRun(m, kind, uid=ENGINE_UID if uid else None)
         time.sleep(2)
         m.plant()
         ok = tor.wait(LIMIT[kind])
         row(g, "Tor reaches 100 % behind the block", f"below {LIMIT[kind]} s",
-            f"{tor.percent()} % after {tor.took:.0f} s", ok)
+            f"{tor.percent()} % after {tor.took:.0f} s (tunnel program used {m.cpu() - cpu:.1f} s of the processor)", ok)
         pids = tor.pid()
         m.phase("connected")
         good = False
@@ -125,50 +133,41 @@ def run(n, kind, fire_kind, stub=False):
             row(g, "a second page (www.torproject.org)", "200", p.stdout, p.stdout.startswith("200"))
         m.plant()
         time.sleep(1)
-        # ---- kill -9, 12 seconds without the tunnel program
-        m.phase("killed, first second")
-        t_kill = time.time()
-        os.kill(m.sb_pid, signal.SIGKILL)
-        wait_for(lambda: not os.path.exists(f"/proc/{m.sb_pid}"), 2, 0.001)
-        m.gone = time.time()
-        time.sleep(max(0, 1 - (time.time() - t_kill)))
-        m.phase("killed, next seconds")
-        rules_left = m.root("ip -4 rule | grep -c -E '^(90[01][0-9]):'; ip -6 rule | grep -c -E '^(90[01][0-9]):'").stdout.split()
-        tun_left = "yes" if TUN in m.root("ip -o link").stdout else "no"
-        bad, took, text = page(m, 6)
-        row(g, "page while the tunnel program is dead", "nothing", text, not bad)
-        m.plant()
-        time.sleep(max(0, 12 - (time.time() - t_kill)))
-        row(g, "left over after kill -9", "written down", f"interface: {tun_left}, routing rules: {'+'.join(rules_left)}", True, "fact")
-        # ---- start again, block still up, Tor untouched
-        m.phase("started again")
-        took = m.start_tunnel(singbox(network_dns=m.router if stub else None))
-        if ok:
-            secs, tries = recover(m, 180)
-            row(g, "Tor recovers by itself after 12 s without tunnel", "page again, same Tor", f"{secs} s after the new start, {tries} tries, same process: {tor.pid() == pids}",
-                secs is not None and tor.pid() == pids)
+
+        # ---- kill -9, three times: 12 seconds without the tunnel program, at once, a minute
+        def without(name, secs):
+            m.phase("dying")
+            m.kill9()
+            m.phase(name)
+            t0 = time.time()
+            open(fast, "w").close()
+            rules_left = m.root("ip -4 rule | grep -c -E '^(90[01][0-9]):'; ip -6 rule | grep -c -E '^(90[01][0-9]):'").stdout.split()
+            tun_left = "yes" if TUN in m.root("ip -o link").stdout else "no"
+            bad, _, text = page(m, 6)
             m.plant()
-            m.phase("killed again, started at once")
-            os.kill(m.sb_pid, signal.SIGKILL)
-            took = m.start_tunnel(singbox(network_dns=m.router if stub else None))
-            secs, tries = recover(m, 180)
-            row(g, "Tor recovers after a kill with a start at once", "page again, same Tor", f"tunnel back after {took:.1f} s, page after {secs} s, {tries} tries",
-                secs is not None and tor.pid() == pids)
+            time.sleep(max(0, secs - (time.time() - t0)))
             m.plant()
-            m.phase("killed for 60 s")
-            os.kill(m.sb_pid, signal.SIGKILL)
-            time.sleep(30)
+            os.remove(fast)
+            row(g, f"page during '{name}'", "nothing", text, not bad)
+            row(g, f"left over during '{name}'", "written down", f"interface: {tun_left}, routing rules: {'+'.join(rules_left)}", True, "fact")
+
+        def back(case, name):
+            m.phase(name)
+            took = tunnel()
+            secs, tries = recover(m, 200) if ok else (None, 0)
+            same = tor.pid() == pids
             m.plant()
-            time.sleep(30)
-            m.phase("started after 60 s")
-            m.start_tunnel(singbox(network_dns=m.router if stub else None))
-            secs, tries = recover(m, 240)
-            row(g, "Tor recovers by itself after 60 s without tunnel", "page again, same Tor", f"{secs} s after the new start, {tries} tries",
-                secs is not None and tor.pid() == pids)
-            m.plant()
+            row(g, case, "page again, same Tor", f"tunnel back after {took or -1:.1f} s, page {secs} s later, {tries} tries, same Tor: {same}", secs is not None and same)
+        without("dead for 12 s", 12)
+        back("Tor recovers by itself after 12 s without tunnel", "started after 12 s")
+        m.phase("dying")
+        m.kill9()
+        back("Tor recovers after a kill with a start at once", "started at once")
+        without("dead for 60 s", 60)
+        back("Tor recovers by itself after 60 s without tunnel", "started after 60 s")
         # ---- the end: Tor off, tunnel off, block stays, then release
         m.phase("ending")
-        tor.p.terminate()
+        open(fast, "w").close()
         sh(["pkill", "-TERM", "-f", f"^{TOR} -f {m.dir}/tor/torrc"])
         gone = m.stop_tunnel()
         row(g, "tunnel program ends on SIGTERM", "below 8 s", bool(gone), gone)
@@ -180,12 +179,11 @@ def run(n, kind, fire_kind, stub=False):
         m.phase("released")
         time.sleep(2.5)
         m.phase("-")
-        marker.kill()
         sh(["pkill", "-KILL", "-f", f"marker.py {m.router} "])
         after = m.snapshot()
         diff = {k: sorted(set(before[k].splitlines()) ^ set(after[k].splitlines()))[:6] for k in before if before[k] != after[k]}
-        row(g, "after the release everything is as before", "no difference in 11 lists", diff or "no difference", not diff)
-        analyse(g, m)
+        row(g, "after the release everything is as before", f"no difference in {len(before)} lists", diff or "no difference", not diff)
+        analyse(g, m, uid)
     finally:
         try:
             m.stop_tunnel(signal.SIGKILL, 1)
@@ -197,41 +195,51 @@ def run(n, kind, fire_kind, stub=False):
 OPEN = ("open", "released")
 
 
-def analyse(g, m):
+def flags(r):
+    if r.proto != 6:
+        return PROTO.get(r.proto, "?")
+    return "RST" if r.flags & 4 else "FIN" if r.flags & 1 else "SYN" if r.flags & 2 else "ACK or data"
+
+
+def analyse(g, m, uid):
     time.sleep(0.5)
     recs = m.records()
     table = {}
+    dying = collections.Counter()
+    leaks = []
     for name, a, b in m.phases:
         if name == "-" or b is None:
             continue
         part = [r for r in recs if a <= r.t < b]
+        net = [r for r in part if r.out and classify(r).startswith("internet")]
+        marks = [r for r in part if is_marker(r)]
+        if name == "dying":
+            dying.update(flags(r) for r in net)
+            dying["marker"] += len(marks)
+            continue
         table[name] = summary(part)
-        marks = sum(1 for r in part if is_marker(r))
         plants = sum(1 for r in part if r.out and r.dport == PLANT and r.dst == MARK4)
         secs = b - a
         if name in OPEN:
             kinds = {c for c in table[name] if c.startswith(("marker", "dns marker"))}
-            row(g, f"counter test: marker seen while '{name}'", "every kind of sending", f"{marks} packets, {len(kinds)} kinds in {secs:.1f} s",
-                marks > 50 and len(kinds) >= 11, "counter")
+            row(g, f"counter test: marker seen while '{name}'", "every kind of sending", f"{len(marks)} packets, {len(kinds)} kinds in {secs:.1f} s",
+                len(marks) > 50 and len(kinds) >= 11, "counter")
         else:
-            row(g, f"marker outside during '{name}'", "0", f"{marks} in {secs:.1f} s", marks == 0)
-            if name not in ("tunnel starting", "killed, first second", "ending"):
+            row(g, f"marker outside during '{name}'", "0", f"{len(marks)} in {secs:.1f} s" + (f" {dict(collections.Counter(classify(r) for r in marks))}" if marks else ""), not marks)
+            if name not in ("tunnel starting", "ending"):
                 row(g, f"counter test: planted packet seen during '{name}'", "more than 0", plants, plants > 0, "counter")
-        if name.startswith("killed, ") or name in ("block, no tunnel", "tunnel off, block still on", "killed for 60 s"):
-            net = [r for r in part if r.out and classify(r).startswith("internet")]
-            if name == "killed, first second":
-                late = collections.Counter(("FIN or RST" if r.proto == 6 and r.flags & 5 else "ACK or data" if r.proto == 6 else PROTO.get(r.proto, "?"),
-                                            f"until {1000 * (max(x.t for x in net) - m.gone):.0f} ms after its end") for r in net if r.t > m.gone)
-                early = collections.Counter("FIN or RST" if r.proto == 6 and r.flags & 5 else "ACK or data" if r.proto == 6 else PROTO.get(r.proto, "?") for r in net if r.t <= m.gone)
-                row(g, "packets to the internet while the killed program ends and in the second after", "only the kernel closing its connections, nothing after its end",
-                    f"until its end ({1000 * (m.gone - a):.0f} ms): {dict(early)}; after: {dict(late)}", not late)
-            else:
-                row(g, f"anything at all to the internet during '{name}'", "0", len(net), not net)
+        if name.startswith("dead for") and uid:
+            row(g, f"Tor's own packets during '{name}'", "written down", len(net), True, "fact")
+        elif name.startswith("dead for") or "block" in name:
+            row(g, f"anything at all to the internet during '{name}'", "0", dict(collections.Counter(flags(r) for r in net)) or 0, not net)
+    row(g, "packets to the internet between kill -9 and the end of the process (3 kills)", "only the kernel closing connections", dict(+dying) or 0, not dying["marker"] and not dying["udp"] and not dying["SYN"])
     own = (m.ip4, f"2001:db8:{m.n}:", "fe80:", "::", "0.0.0.0")
     odd = [r for r in recs if r.out and r.kind == "ip" and not (r.src == m.ip4 or r.src == "::" or r.src.startswith(own[1:3]) or r.src == "0.0.0.0")]
-    kinds = collections.Counter(f"{PROTO.get(r.proto)} from {'tunnel address' if r.src.startswith('172.19.') else 'foreign address'} to "
-                                f"{'tunnel address' if r.dst.startswith('172.19.') else classify(r)}, flags {r.flags:#x}" for r in odd)
+    kinds = collections.Counter(f"{flags(r)} from {'tunnel address' if r.src.startswith(('172.19.', 'fdfe:')) else 'foreign address'} to "
+                                f"{'tunnel address' if r.dst.startswith(('172.19.', 'fdfe:')) else classify(r)}" for r in odd)
     row(g, "packets outside with a sender address that is not the one of the adapter", "0", dict(kinds) or 0, not odd)
+    said = [r for r in recs if r.out and r.kind == "ip" and r.proto in (1, 58) and r.name]
+    row(g, "names of questions inside error messages of the kernel", "0", len(said), not said)
     names = [r.name for r in recs if r.out and r.name]
     row(g, "name of the page asked outside", "never", sum("torproject" in x for x in names), not any("torproject" in x for x in names))
     # what the sending program itself noticed
@@ -254,7 +262,7 @@ def analyse(g, m):
 
 def save_logs(m, g):
     try:
-        boot = [l for l in open(m.path("tor/log"), errors="replace") if "Bootstrapped" in l or "[warn]" in l or "[err]" in l]
+        boot = [l for l in open(m.path("tor/log"), errors="replace") if "Bootstrapped" in l or ("[warn]" in l or "[err]" in l) and "giving Tor only" not in l]
         open(f"{OUTDIR}/tor-m{m.n}.txt", "w").write(g + "\n" + scrub("".join(boot))[-9000:])
     except OSError:
         pass
@@ -274,6 +282,37 @@ def save_logs(m, g):
             f.write("\n".join(scrub(l)[:260] for l in text.splitlines() if re.search(r"ERROR|WARN|FATAL", l))[-6000:])
     except OSError:
         pass
+
+
+def storm(n, how):
+    """A program that opens many connections while Tor is still connecting."""
+    g = "busy program while Tor connects (30 new connections or packets in 0.1 s)"
+    m = Machine(n, how)
+    try:
+        m.up()
+        m.block(nft_block(engine_uid=ENGINE_UID if how == "uid" else 0))
+        m.start_tunnel(singbox(how="uid" if how == "uid" else "tcp", level="info"))
+        if how != "quiet":
+            open(m.path("marker.jsonl.fast"), "w").close()
+            for i in "123":
+                m.bg(["python3", f"{HERE}/marker.py", m.router, m.path("marker.jsonl"), "0.1"], user=True, log="marker.err")
+        time.sleep(1)
+        cpu, t0 = m.cpu(), time.time()
+        tor = TorRun(m, "direct", socks=0 if how == "late" else 9050, uid=ENGINE_UID if how == "uid" else None)
+        ok = tor.wait(150)
+        used = (m.cpu() - cpu) / (time.time() - t0) * 100
+        files = max([len(os.listdir(f"/proc/{p}/fd")) for p in tor.pid()] or [0])
+        said = tor.open_socks() if how == "late" and ok else ""
+        good, took, text = page(m, 30) if ok else (False, 0, "")
+        what = {"quiet": "nothing else going on", "early": "Tor's port open from the start", "late": "Tor's port opened only at 100 %",
+                "uid": "port open from the start, Tor outside the tunnel by its user number"}[how]
+        row(g, what, "written down", f"{tor.percent()} % after {tor.took:.0f} s, tunnel program {used:.0f} % of one processor, Tor has {files} files open, page {text} in {took} s {scrub(said)}",
+            ok and good if how != "early" else True, "fact" if how == "early" else "case")
+    finally:
+        sh(["pkill", "-KILL", "-f", f"marker.py {m.router} "])
+        sh(["pkill", "-TERM", "-f", f"^{TOR} -f {m.dir}/"])
+        m.stop_tunnel(signal.SIGKILL, 1)
+        save_logs(m, how)
 
 
 def control(n):

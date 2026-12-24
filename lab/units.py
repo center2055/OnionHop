@@ -170,13 +170,15 @@ def old_connections(m):
 @step
 def rewritten(m):
     """A rule of somebody else that sends a home address somewhere else (NAT on the way out)."""
-    m.root(["nft", "-f", "-"], inp=f"table ip othernat {{ chain o {{ type nat hook output priority -100; ip daddr {m.printer} udp dport 7120-7121 dnat to {MARK4}; }}; }}\n")
+    p = m.root(["nft", "-f", "-"], inp=f"table ip othernat {{ chain o {{ type nat hook output priority -100; ip daddr {m.printer} udp dport 7120-7121 dnat to {MARK4}; }}; }}\n")
     res = {}
     for prio, port in ((100, 7120), (-200, 7121)):
-        m.block(nft_block(priority=prio))
+        q = m.block(nft_block(priority=prio))
         t0 = time.time()
-        m.probe("udp", m.printer, port)
+        said = m.probe("udp", m.printer, port)
         res[prio] = m.count(t0, lambda r: r.dst == MARK4 and r.dport == port)
+    open(f"{way.OUTDIR}/rewritten.txt", "w").write(f"{p.returncode} {p.stderr}\n{q.returncode} {q.stderr}\n{said}\n" + m.root("nft list ruleset; ip route").stdout
+                                                   + "\n".join(str(r[1:]) for r in m.records(t0) if r.dport == port))
     m.root("nft delete table ip othernat")
     row(G, "address rewritten by another program, block at priority 100", "0", res[100], res[100] == 0)
     row(G, "the same with the block before the rewriting (-200)", "gets out", res[-200], res[-200] > 0, "counter")
@@ -310,15 +312,27 @@ def tunnel_alone(m):
             row(G, "tunnel without the block: programs that bind to the adapter", "they get past the tunnel", text, n[0] == 0 and min(n[1:]) > 0, "counter")
     got = m.user(["curl", "-sS", "-m", "10", "http://page.test/"])
     row(G, "a page by name goes to the SOCKS port of Tor", "through!", (got.stdout + got.stderr).strip()[-100:], "through!" in got.stdout)
-    r = m.probe("udp", MARK4, 7161, n=2)
+    r = m.probe("udp", MARK4, 7161, n=2, data="wait")
     r2 = m.probe("tcp", MARK4, 7002, n=2)
-    row(G, "what a program notices in the tunnel", "UDP refused", f"UDP: {r}; TCP that Tor cannot reach: {r2}", "sent" not in r.split(",")[-1] or "ECONN" in r, "fact")
+    row(G, "what a program notices in the tunnel", "UDP refused at once", f"UDP: {r}; TCP that Tor cannot reach: {r2}", "ECONNREFUSED" in r, "fact")
     d = m.user(["curl", "-sS", "-m", "5", "http://printer.lan:8080/"])
     row(G, "a name at home with tunnel and block", "hello", (d.stdout + d.stderr).strip()[-80:], "hello" in d.stdout)
     t0 = time.time()
     dns = m.probe("udp", m.router, 53, data="dns:v.marker.test", n=1)
     n = m.count(t0, lambda r: "v.marker.test" in r.name)
     row(G, "a question to the router with the tunnel up", "answered by the tunnel, 0 outside", f"{dns}, {n} outside", "answer" in dns and n == 0)
+    # a program that asks and does not wait: the kernel answers the late answer with an error message to the "router"
+    res = {}
+    for word, own in (("held", TUN4), ("free", "")):
+        m.block(nft_block(tun4=own))
+        t0 = time.time()
+        for i in range(20):
+            m.user(["python3", "-c", "import socket\ns=socket.socket(2,2)\ns.sendto(bytes.fromhex('123401000001000000000000')"
+                    f"+bytes([{len(word) + 1}])+b'{word}x'+bytes([6])+b'marker'+bytes([4])+b'test'+bytes([0,0,1,0,1]),('{m.router}',53))"])
+        res[word] = m.count(t0, lambda r: r.proto == 1 and word in r.name)
+    m.block(nft_block())
+    row(G, "error messages of the kernel with the name of the question, sender = address of the tunnel, held back by address", "0", res["held"], res["held"] == 0)
+    row(G, "the same without the rule for the address of the tunnel", "they go to the router", res["free"], res["free"] > 0, "counter")
 
 
 @step
@@ -365,6 +379,53 @@ def direct_program(m):
     finally:
         m.root("tc qdisc del dev eth0 root")
         m.block(nft_block())
+
+
+@step
+def wrong_owner(m):
+    """The tunnel program finds out by the port of the sender which program sent a packet. What if that socket is closed already?"""
+    os.makedirs("/opt/lab/race", exist_ok=True)
+    holder = "/opt/lab/race/holder"
+    sh(f"cp /usr/bin/python3 {holder}; chmod -R a+rX /opt/lab/race")
+    m.stop_tunnel()
+    for how, uid, words in (("plan", 0, "rules of the plan (everything of Tor's programs goes out)"),
+                            ("tcp", 0, "only TCP of Tor's programs, names by a list"),
+                            ("tcp+udp", 0, "the same plus UDP from port 1024 on (Snowflake)"),
+                            ("uid", ENGINE_UID, "Tor's programs by a user number of their own")):
+        m.block(nft_block(engine_uid=uid))
+        m.start_tunnel(singbox(engine=[holder], how=how, names=["bridge.example"]))
+        log = m.path("holder.log")
+        open(log, "w").close()
+        h = m.bg((["setpriv", f"--reuid={uid}", f"--regid={uid}", "--clear-groups"] if uid else []) + [holder, f"{HERE}/owner.py", "hold"], user=not uid, log="holder.log")
+        ready = wait_for(lambda: "ready" in open(log).read(), 10)
+        t0 = time.time()
+        m.user(["python3", f"{HERE}/owner.py", "send", m.router])
+        time.sleep(0.5)
+        rec = [r for r in m.records(t0) if r.out and r.proto == 17]
+        n = {w: (sum(r.dport == p for r in rec), sum(r.dport == 53 and w in r.name for r in rec)) for w, p in (("gone", 7301), ("open", 7302))}
+        h.kill()
+        sh(["pkill", "-KILL", "-f", f"^{holder} "])
+        m.stop_tunnel()
+        text = f"socket closed at once: {n['gone'][0]} datagrams and {n['gone'][1]} questions; socket kept open: {n['open'][0]} and {n['open'][1]} (of 300 each)"
+        if not ready:
+            text = "holder did not start: " + open(log).read()[-200:]
+        row(G, f"packets of a stranger that go out because Tor's program has the same port: {words}", "0", text,
+            ready and (sum(n["gone"]) > 0 if how == "plan" else n["gone"][1] == 0 if how == "tcp+udp" else sum(n["gone"]) + sum(n["open"]) == 0),
+            "counter" if how == "plan" else "case")
+    m.block(nft_block())
+    m.start_tunnel(singbox())
+
+
+@step
+def helper_dies(m):
+    os.kill(m.helper.pid, signal.SIGKILL)
+    time.sleep(1)
+    alive = os.path.exists(f"/proc/{m.sb_pid}")
+    t0 = time.time()
+    r = m.probe("udp", MARK4, 7170, dev="eth0")
+    p = m.user(["curl", "-sS", "-m", "10", "http://page.test/"]).stdout.strip()
+    row(G, "the helper is killed with -9", "block stays", f"tunnel program goes on: {alive}, page: {p or 'none'}, program bound to the adapter: {seen(m, t0, 7170)} outside ({r}), read back: {way.Fire(m, 'nft').read_back()}",
+        seen(m, t0, 7170) == 0 and way.Fire(m, "nft").read_back())
 
 
 @step
@@ -450,7 +511,7 @@ def run(n):
                   tunnel_alone):
             f(m)
         dhcp(m, " with the tunnel up")
-        for f in (direct_program, leftovers, by_mark, without_ipv6, empty_start):
+        for f in (direct_program, wrong_owner, helper_dies, leftovers, by_mark, without_ipv6, empty_start):
             f(m)
     finally:
         way.save_logs(m, "rules")

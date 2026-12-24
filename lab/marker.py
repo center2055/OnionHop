@@ -1,6 +1,6 @@
 """The second program: sends to the marker address all the time, in every way a normal program can."""
-import errno, fcntl, json, select, socket, struct, sys, time
-router, logfile = sys.argv[1:3]
+import errno, fcntl, json, os, select, socket, struct, sys, time
+router, logfile, slow = sys.argv[1], sys.argv[2], float(sys.argv[3])
 M4, M6 = "198.51.100.77", "2001:db8:ffff::77"
 log = open(logfile, "a", buffering=1)
 
@@ -86,7 +86,7 @@ while True:
         except OSError as e:
             note("old", errno.errorcode.get(e.errno, str(e.errno)), time.time())
             old = None
-    end = time.time() + 0.1
+    end = time.time() + (0.1 if os.path.exists(logfile + ".fast") else slow)
     while time.time() < end:
         ready = select.select([], list(pending), [], max(0, end - time.time()))[1] if pending else (time.sleep(max(0, end - time.time())) or [])
         for s in ready:

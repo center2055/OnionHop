@@ -34,6 +34,8 @@ for i in range(n):
         elif proto == "udp":
             time.sleep(0.05)
             s.send(payload)
+            if data == "wait":
+                s.recv(100)
             seen.append("sent")
         else:
             seen.append("connected")
