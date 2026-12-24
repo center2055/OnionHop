@@ -145,7 +145,14 @@ internal static class TorLogHelper
     internal static IReadOnlyList<string> ParseProcessNames(string? text)
         => ParseProcessNames(text, OperatingSystem.IsWindows());
 
-    internal static IReadOnlyList<string> ParseProcessNames(string? text, bool isWindows)
+    // Program names may hold spaces ("Google Chrome"), so one only ends a name after ".exe".
+    private static readonly Regex ProcessNameSeparators = new(
+        """[,;\t]+|(?<=\.exe"?)\s+""",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <param name="torApps">Given when reading the bypass list: a word of a name in it ("Firefox" in
+    /// "Firefox Nightly") must not send one of these around Tor.</param>
+    internal static IReadOnlyList<string> ParseProcessNames(string? text, bool isWindows, IReadOnlyList<string>? torApps = null)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -168,7 +175,10 @@ internal static class TorLogHelper
                 continue;
             }
 
-            foreach (var token in line.Split(new[] { ',', ';', '\t', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            // The text boxes of older versions also took "steam discord", and those lists are still saved.
+            // They look the same as a name with a space, so read the words as names too.
+            foreach (var entry in ProcessNameSeparators.Split(line))
+            foreach (var token in entry.Split(' ', StringSplitOptions.RemoveEmptyEntries).Prepend(entry))
             {
                 var name = token.Trim().Trim('"');
                 if (string.IsNullOrWhiteSpace(name))
@@ -197,6 +207,11 @@ internal static class TorLogHelper
                 if (isWindows && !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 {
                     name += ".exe";
+                }
+
+                if (token.Length < entry.Length && torApps?.Contains(name, StringComparer.OrdinalIgnoreCase) == true)
+                {
+                    continue;
                 }
 
                 results.Add(name);

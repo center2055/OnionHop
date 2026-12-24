@@ -56,8 +56,7 @@ public sealed class HybridDnsLeakTests
     {
         var dns = Dns(Build(hybrid: true, torApps: new[] { "firefox.exe" }));
 
-        var rule = dns.GetProperty("rules").EnumerateArray().Single(r =>
-            r.GetProperty("process_name").EnumerateArray().Any(p => p.GetString() == "firefox.exe"));
+        var rule = dns.GetProperty("rules").EnumerateArray().Single(r => r.IsForApp(@"C:\Apps\firefox.exe"));
 
         Assert.Equal("remote-tor", rule.GetProperty("server").GetString());
         Assert.Equal("tor", Server(dns, "remote-tor").GetProperty("detour").GetString());
@@ -92,10 +91,8 @@ public sealed class HybridDnsLeakTests
         var dns = Dns(Build(hybrid: true, torApps: new[] { "firefox.exe" }, bypassApps: new[] { "slack.exe" }));
 
         var rules = dns.GetProperty("rules").EnumerateArray().ToArray();
-        var bypassIndex = Array.FindIndex(rules, r =>
-            r.GetProperty("process_name").EnumerateArray().Any(p => p.GetString() == "slack.exe"));
-        var torIndex = Array.FindIndex(rules, r =>
-            r.GetProperty("process_name").EnumerateArray().Any(p => p.GetString() == "firefox.exe"));
+        var bypassIndex = Array.FindIndex(rules, r => r.IsForApp(@"C:\Apps\slack.exe"));
+        var torIndex = Array.FindIndex(rules, r => r.IsForApp(@"C:\Apps\firefox.exe"));
 
         Assert.True(bypassIndex >= 0, "the bypassed app should have a dns rule");
         Assert.Equal("remote", rules[bypassIndex].GetProperty("server").GetString());

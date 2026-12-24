@@ -4369,7 +4369,7 @@ public sealed class OnionHopClient : IDisposable
             DohServerPort = doh.Port,
             DohPath = doh.Path,
             TorAppProcessNames = torOnly ? Array.Empty<string>() : ResolveHybridTorApps(options),
-            BypassAppProcessNames = torOnly ? Array.Empty<string>() : ParseProcessNames(options.HybridBypassApps),
+            BypassAppProcessNames = torOnly ? Array.Empty<string>() : TorLogHelper.ParseProcessNames(options.HybridBypassApps, OperatingSystem.IsWindows(), ResolveHybridTorApps(options)),
             BypassRoutingEntries = WithUpstreamProxyBypass(torOnly ? Array.Empty<string>() : ParseRoutingRules(options.BypassRoutingRules), options),
             BlockRoutingEntries = ParseRoutingRules(options.BlockRoutingRules),
             BypassCountryCodes = torOnly ? Array.Empty<string>() : ParseRoutingRules(options.BypassCountries),

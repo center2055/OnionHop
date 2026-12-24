@@ -171,6 +171,40 @@ public sealed class TorLogHelperTests
     }
 
     [Theory]
+    [InlineData("Google Chrome", false, "Google Chrome")]
+    [InlineData("Epic Games Launcher.exe", true, "Epic Games Launcher.exe")]
+    [InlineData("Epic Games Launcher", true, "Epic Games Launcher.exe")]
+    [InlineData("firefox.exe, Battle.net Launcher.exe; steam.exe", true, "Battle.net Launcher.exe")]
+    [InlineData("\"C:\\Program Files\\Epic Games\\Epic Games Launcher.exe\"", true, "Epic Games Launcher.exe")]
+    [InlineData("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", false, "Google Chrome")]
+    public void ParseProcessNames_KeepsNamesWithSpacesWhole(string text, bool isWindows, string expected)
+    {
+        Assert.Contains(expected, TorLogHelper.ParseProcessNames(text, isWindows));
+    }
+
+    [Theory]
+    [InlineData("chrome.exe firefox.exe", true, "chrome.exe", "firefox.exe")]
+    [InlineData("steam discord", true, "steam.exe", "discord.exe")]
+    [InlineData("/usr/bin/steam /usr/bin/discord", false, "steam", "discord")]
+    public void ParseProcessNames_StillReadsListsWithSpacesBetweenTheNames(string text, bool isWindows, params string[] expected)
+    {
+        // The free text boxes of older versions took them, and those lists are still in people's settings.
+        var names = TorLogHelper.ParseProcessNames(text, isWindows);
+
+        Assert.All(expected, name => Assert.Contains(name, names));
+    }
+
+    [Fact]
+    public void ParseProcessNames_DoesNotLetAWordOfABypassedNameSendATorAppDirect()
+    {
+        string[] torApps = ["firefox.exe", "chrome.exe"];
+
+        Assert.DoesNotContain("Firefox.exe", TorLogHelper.ParseProcessNames("Firefox Nightly.exe", true, torApps), StringComparer.OrdinalIgnoreCase);
+        // Named itself, it was meant: the bypass list wins over the browsers that go through Tor by default.
+        Assert.Equal(["Firefox.exe", "chrome.exe"], TorLogHelper.ParseProcessNames("Firefox.exe chrome.exe", true, torApps));
+    }
+
+    [Theory]
     [InlineData(9050, 9050)]
     [InlineData(0, 9050)]
     [InlineData(-1, 9050)]
