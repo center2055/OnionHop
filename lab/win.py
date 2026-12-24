@@ -1,0 +1,410 @@
+"""Experiment E5 on Windows: which program does sing-box see, and a short try of the own way. GitHub's machine only.
+
+The tunnel only takes the documentation range 203.0.113.0/24 (part A) and the fake addresses (part B), so the
+programs of the runner never enter it. A second process ends the tunnel program after a fixed time in any case."""
+import collections
+import ctypes
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import threading
+import time
+import traceback
+import winreg
+from pathlib import Path
+
+if os.environ.get("ONIONHOP_DISPOSABLE_MACHINE") != "1":
+    sys.exit(0)
+if sys.argv[1:2] == ["watchdog"]:
+    time.sleep(int(sys.argv[2]))
+    subprocess.run(["taskkill", "/F", "/FI", "IMAGENAME eq sing-box.exe", "/PID", sys.argv[3]], capture_output=True, check=False)
+    sys.exit(0)
+sys.path.insert(0, str(Path(__file__).parent))
+import common  # noqa: E402
+
+LAB, OUT, WORK, APPS = Path(__file__).parent.resolve(), Path("out").resolve(), Path(r"C:\e5"), Path(r"C:\Lab Programs")
+SYSTEM = Path(r"C:\Windows\System32")
+BUNDLE = "tor-expert-bundle-windows-x86_64-16.0.4.tar.gz"
+SING = "sing-box-1.14.9-windows-amd64.zip"
+SING_SHA = "51fe912f6b357aca1863a747e9e521603c922fdc1557eecbef5f1271186c76f1"
+SECTIONS, START = [], time.time()
+
+
+def say(*words):
+    print(f"{time.time() - START:6.1f}", *words, flush=True)
+
+
+def run(*command, limit=120, **options):
+    try:
+        done = subprocess.run([str(c) for c in command], capture_output=True, timeout=limit, check=False, stdin=subprocess.DEVNULL, **options)
+        raw = done.stdout + done.stderr
+        return done.returncode, (raw.decode("utf-16-le", "replace") if raw[1:2] == b"\0" else raw.decode(errors="replace")).strip()
+    except subprocess.TimeoutExpired:
+        return -1, "timeout"
+
+
+def must(*command, **options):
+    code, text = run(*command, **options)
+    if code:
+        raise RuntimeError(f"{' '.join(map(str, command))[:160]} -> {code}: {text[-500:]}")
+    return text
+
+
+def sha(path):
+    import hashlib
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def fetch(url, target, wanted=None):
+    must(SYSTEM / "curl.exe", "-fsSL", "--retry", "4", "--retry-all-errors", "--connect-timeout", "20", "-o", target, url, limit=240)
+    if wanted and sha(target) != wanted:
+        raise RuntimeError(f"wrong SHA-256 of {target}")
+    return target
+
+
+# ------------------------------------------------------------------ preparation
+
+def get_tor():
+    folder = WORK / "tor"
+    folder.mkdir()
+    for base in ("https://dist.torproject.org/torbrowser/16.0.4/", "https://archive.torproject.org/tor-package-archive/torbrowser/16.0.4/"):
+        try:
+            sums = fetch(base + "sha256sums-signed-build.txt", folder / "sums.txt")
+            fetch(base + BUNDLE, folder / BUNDLE)
+            break
+        except RuntimeError as error:
+            say(error)
+    if sha(folder / BUNDLE) != next(line.split()[0] for line in sums.read_text().splitlines() if line.endswith(BUNDLE)):
+        raise RuntimeError("wrong SHA-256 of the Tor bundle")
+    must(SYSTEM / "tar.exe", "-xf", folder / BUNDLE, "-C", folder)
+
+
+def get_singbox():
+    fetch(f"https://github.com/SagerNet/sing-box/releases/download/v1.14.9/{SING}", WORK / SING, SING_SHA)
+    must(SYSTEM / "tar.exe", "-xf", WORK / SING, "-C", WORK, "--strip-components=1")
+
+
+def build(system, target):
+    must("go", "build", "-trimpath", "-o", target, ".", cwd=LAB / "prog", env={**os.environ, "CGO_ENABLED": "0", "GOOS": system, "GOARCH": "amd64"}, limit=300)
+
+
+def package():
+    say("package:", must("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", LAB / "package.ps1", WORK / "labprog.exe", WORK, limit=200)[-300:])
+
+
+def wsl():
+    """Two very small Linux systems made of nothing but the test program."""
+    image = WORK / "rootfs.tar"
+    with tarfile.open(image, "w") as tar:
+        for name in ("bin", "etc", "root", "tmp", "proc", "sys", "dev", "mnt", "run", "usr", "var"):
+            entry = tarfile.TarInfo(name)
+            entry.type, entry.mode = tarfile.DIRTYPE, 0o755
+            tar.addfile(entry)
+        for name, data, mode in (("etc/passwd", b"root:x:0:0:root:/root:/labprog\n", 0o644), ("etc/group", b"root:x:0:\n", 0o644),
+                                 ("labprog", (WORK / "labprog-linux").read_bytes(), 0o755)):
+            entry = tarfile.TarInfo(name)
+            entry.size, entry.mode = len(data), mode
+            tar.addfile(entry, io.BytesIO(data))
+    say("wsl:", run("wsl.exe", "--version", limit=30)[1].replace("\r", "").replace("\n", " | ")[:200])
+    for version in ("1", "2"):
+        say(f"wsl {version}:", run("wsl.exe", "--import", "lab" + version, WORK / ("wsl" + version), image, "--version", version, limit=90))
+        say(f"wsl {version} starts:", run("wsl.exe", "-d", "lab" + version, "--exec", "/labprog", "-sleep", "1", limit=60))
+
+
+def programs():
+    build("windows", WORK / "labprog.exe")
+    build("linux", WORK / "labprog-linux")
+    both = [threading.Thread(target=guarded, args=(name, job)) for name, job in (("package", package), ("wsl", wsl))]
+    [t.start() for t in both]
+    [t.join() for t in both]
+
+
+FAILED = {}
+
+
+def guarded(name, job):
+    began = time.time()
+    try:
+        job()
+        say(f"{name}: ready after {time.time() - began:.0f} s")
+    except Exception as error:
+        FAILED[name] = str(error)[-500:]
+        say(f"{name}: FAILED: {error}")
+
+
+# ------------------------------------------------------------------ tunnel
+
+def start_tunnel(config, log, name, most):
+    path = OUT / f"config-{name}.json"
+    path.write_text(json.dumps(config, indent=1))
+    say("check:", run(WORK / "sing-box.exe", "check", "-c", path))
+    process = subprocess.Popen([WORK / "sing-box.exe", "run", "--disable-color", "-c", str(path)], stdout=subprocess.DEVNULL, stderr=open(OUT / f"singbox-{name}.err", "w"))
+    subprocess.Popen([sys.executable, __file__, "watchdog", str(most), str(process.pid)], creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP, close_fds=True)
+    for _ in range(80):
+        time.sleep(0.5)
+        if Path(log).exists() and "sing-box started" in Path(log).read_text(errors="replace"):
+            time.sleep(2)
+            return process
+        if process.poll() is not None:
+            break
+    process.kill()
+    raise RuntimeError("the tunnel did not start: " + (OUT / f"singbox-{name}.err").read_text()[-600:])
+
+
+def tree(pid):
+    subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, check=False)
+
+
+def install(folder, name):
+    target = APPS / folder / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(WORK / "labprog.exe", target)
+    return target
+
+
+def app_path(name):
+    """Where Windows itself says an installed program is (App Paths)."""
+    for root in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+        try:
+            return winreg.QueryValue(root, r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths" + "\\" + name).strip('"')
+        except OSError:
+            pass
+    return None
+
+
+def pattern(path):
+    return "(?i)^" + re.escape(str(path)) + r"\\"
+
+
+def part_a():
+    cases, starts = [], []
+
+    def case(ident, title, path, command=None, folder=None, **more):
+        ip = common.NET + str(11 + len(cases))
+        cases.append({"id": ident, "title": title, "ip": ip, "path": str(path), "folder": pattern(folder) if folder and not str(folder).startswith("(?i)") else folder,
+                      "wrong": r"C:\Windows\explorer.exe", **more})
+        if command:
+            starts.append((ident, command(ip)))
+        return ip
+
+    own = lambda program: lambda ip: [str(program), ip, "8001-8008"]
+    for ident, title, name in (("chrome", "Google Chrome", "chrome.exe"), ("edge", "Microsoft Edge", "msedge.exe")):
+        found = app_path(name)
+        case(ident, title, found, lambda ip: [found, "--headless=new", "--no-first-run", "--disable-gpu", f"--user-data-dir={WORK}\\profile-{ident}", "--timeout=12000", "--dump-dom", f"http://{ip}:8001/"],
+             Path(found).parent, listed="App Paths in the registry")
+    firefox = app_path("firefox.exe")
+    (WORK / "ff").mkdir()
+    case("firefox", "Mozilla Firefox", firefox, lambda ip: [firefox, "-headless", "-no-remote", "-profile", str(WORK / "ff"), "-screenshot", str(WORK / "ff.png"), f"http://{ip}:8001/"],
+         Path(firefox).parent, listed="App Paths in the registry")
+
+    if (WORK / "package.json").exists():
+        store = json.loads((WORK / "package.json").read_text(encoding="utf-8-sig"))
+        name, publisher = store["family"].rsplit("_", 1)
+        case("store", "Store package (MSIX) after an update, started by its short name", store["1.1.0.0"] + r"\Store Program.exe", lambda ip: [store["alias"], ip, "8001-8008"],
+             "(?i)" + r"^C:\\Program Files\\WindowsApps\\" + re.escape(name) + r"_[^\\]+_" + re.escape(publisher) + r"\\",
+             listed="Get-AppxPackage InstallLocation; folder rule = package name and publisher without the version; the counter rule names the path of the version before",
+             wrong=[store["1.0.0.0"] + r"\Store Program.exe", store["alias"]])
+    code, winget = run("powershell", "-NoProfile", "-Command", "(Get-AppxPackage Microsoft.DesktopAppInstaller).InstallLocation", limit=60)
+    if winget:
+        def ask_winget(ip):
+            script = "; ".join(f"winget source add --name lab{p} --arg https://{ip}:{p} --type Microsoft.Rest --accept-source-agreements --disable-interactivity" for p in common.PORTS.values())
+            return ["powershell", "-NoProfile", "-Command", script]
+        case("winget", "A program of Microsoft's store (winget)", winget + r"\winget.exe", ask_winget,
+             "(?i)" + r"^C:\\Program Files\\WindowsApps\\Microsoft\.DesktopAppInstaller_[^\\]+_8wekyb3d8bbwe\\", listed="Get-AppxPackage InstallLocation")
+    else:
+        say("no winget on this machine:", code)
+
+    blank = install("Big Name App", "Big Name App.exe")
+    case("blank", "Name with blanks and capital letters, TCP", blank, own(blank), blank.parent, listed="path on the disk")
+    udp = install("Datagram App", "Datagram App.exe")
+    case("udp", "The same with UDP as well", udp, lambda ip: ["cmd.exe", "/c", "start", "/b", "", str(udp), "-udp", ip, str(common.UDP_PORT), "&", str(udp), ip, "8001-8008"], udp.parent, listed="path on the disk", udp=True)
+    other = install("Case App", "Case App.exe")
+    case("othercase", "Started with a path in other upper and lower case", other, own(common.swap(str(other))), other.parent, listed="path on the disk, not the one it was started with")
+    short = install("Short Name Folder", "Short Name App.exe")
+    buffer = ctypes.create_unicode_buffer(600)
+    ctypes.windll.kernel32.GetShortPathNameW(str(short), buffer, 600)
+    say("short path differs:", buffer.value != str(short))
+    case("short", "Started with its short path (8.3)" + ("" if buffer.value != str(short) else ", but this disk has none"), short, own(buffer.value or short), short.parent, listed="path on the disk; the counter rule names the short path",
+         wrong=buffer.value if buffer.value != str(short) else r"C:\Windows\explorer.exe")
+    real = install(r"Junction App\2.0", "Junction App.exe")
+    run("cmd.exe", "/c", "mklink", "/J", str(APPS / "Junction App" / "current"), str(real.parent))
+    case("junction", "Started through a folder link (as Scoop does)", real, own(APPS / "Junction App" / "current" / real.name), APPS / "Junction App", listed="real folder; the counter rule names the link",
+         wrong=str(APPS / "Junction App" / "current" / real.name))
+    target = install("Link App", "Link App.exe")
+    os.symlink(target, WORK / "link-app.exe")
+    case("symlink", "Started through a file link (as winget does)", target, own(WORK / "link-app.exe"), target.parent, listed="real file; the counter rule names the link", wrong=str(WORK / "link-app.exe"))
+    child, launcher = install(r"Launcher App\app-1.2.3", "Real App.exe"), install("Launcher App", "Launcher.exe")
+    case("helper", "Started through a helper (launcher)", child, lambda ip: [str(launcher), "-spawn", str(child), ip, "8001-8008"], launcher.parent, listed="the program that opens the connection; the counter rule names the launcher", wrong=str(launcher))
+    system = install("System App", "System App.exe")
+    case("system", "Program running as SYSTEM", system, lambda ip: ["cmd.exe", "/c", "schtasks", "/create", "/f", "/tn", "e5lab", "/sc", "once", "/st", "00:00", "/ru", "SYSTEM", "/tr", f'"{system}" {ip} 8001-8008', "&", "schtasks", "/run", "/tn", "e5lab"],
+         system.parent, listed="path on the disk")
+    case("service", "Service in svchost (background transfer, BITS)", SYSTEM / "svchost.exe", lambda ip: ["powershell", "-NoProfile", "-Command",
+         f"foreach ($p in 8001..8008) {{ Start-BitsTransfer -Asynchronous -Priority Foreground -Source http://{ip}:$p/file -Destination {WORK}\\bits$p }}; Start-Sleep 25; Get-BitsTransfer | Remove-BitsTransfer"],
+         SYSTEM, listed="shared by all services of this kind")
+    case("files", "Windows file sharing (kernel)", ":System", lambda ip: ["cmd.exe", "/c", "dir", rf"\\{ip}\lab"], None, listed="name that sing-box gives process 4", ports={"exact": 445})
+    case("python", "Python script", sys.executable, lambda ip: [sys.executable, str(LAB / "labpy.py"), ip, "8001-8008"], Path(sys.executable).parent, listed="interpreter", wrong=str(LAB / "labpy.py"))
+    run(sys.executable, "-m", "venv", "--without-pip", WORK / "venv")
+    inner = WORK / r"venv\Scripts\python.exe"
+    case("venv", "Python script in a venv", Path(sys.base_prefix) / "python.exe", lambda ip: [str(inner), str(LAB / "labpy.py"), ip, "8001-8008"], Path(sys.base_prefix), listed="the counter rule names the python.exe of the venv", wrong=str(inner))
+    java = Path(os.environ.get("JAVA_HOME_17_X64", "")) / r"bin\java.exe"
+    case("java", "Java program", java, lambda ip: [str(java), str(LAB / "LabJava.java"), ip, "8001-8008"], java.parent.parent, listed="the Java runtime")
+    if "wsl" not in FAILED:
+        case("wsl1", "Program in WSL 1", WORK / r"wsl1\rootfs\labprog", lambda ip: ["wsl.exe", "-d", "lab1", "--exec", "/labprog", ip, "8001-8008"], WORK / "wsl1", listed="file of the Linux system on the Windows disk", wrong=str(SYSTEM / "wsl.exe"))
+        case("wsl2", "Program in WSL 2", SYSTEM / "wsl.exe", lambda ip: ["wsl.exe", "-d", "lab2", "--exec", "/labprog", ip, "8001-8008"], SYSTEM, listed="wsl.exe", seen="(no program)", want={k: False for k in common.PORTS})
+    renamed = install("Update App", "Update App.exe")
+    waiting = subprocess.Popen([str(renamed), "-stdin"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True)
+    moved = renamed.with_name("old_Update App.exe")
+    case("renamed", "Renamed while running, new file in its place (as Chrome's update does)", renamed, None, renamed.parent, listed="path before the update", seen=str(moved),
+         want={"exact": False, "regex": False, "name": False, "old": False})
+    ip_renamed = cases[-1]["ip"]
+    time.sleep(1)
+    os.rename(renamed, moved)
+    shutil.copy(WORK / "labprog.exe", renamed)
+    case("afterwards", "The same program, started again after the update", renamed, own(renamed), renamed.parent, listed="path on the disk", wrong=str(moved))
+
+    log, socks = str(WORK / "a.log"), OUT / "socks-a.jsonl"
+    config = common.build_config(cases, ("127.0.0.1", 9250), {"stack": "mixed", "strict_route": False, "route_address": [common.NET + "0/24"]}, log)
+    fake = subprocess.Popen([sys.executable, str(LAB / "common.py"), "fakesocks", "127.0.0.1", "9250", str(socks)], stdout=subprocess.DEVNULL, stderr=open(OUT / "fakesocks.err", "w"))
+    core = start_tunnel(config, log, "a", 170)
+    began, jobs = time.time(), {}
+    for ident, command in starts:
+        jobs[ident] = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=open(WORK / f"out-{ident}.txt", "wb"), stderr=subprocess.STDOUT)
+    waiting.stdin.write(f"{ip_renamed} 8001-8008\n")
+    waiting.stdin.flush()
+    while time.time() - began < 90 and any(job.poll() is None for job in jobs.values()):
+        time.sleep(0.5)
+    say(f"programs done after {time.time() - began:.0f} s, still running: {[i for i, job in jobs.items() if job.poll() is None]}")
+    for job in [*jobs.values(), waiting]:
+        if job.poll() is None:
+            tree(job.pid)
+    core.kill()
+    core.wait()
+    fake.kill()
+    for ident in jobs:
+        say(f"output of {ident}:", (WORK / f"out-{ident}.txt").read_bytes().decode(errors="replace").replace("\0", "").strip()[-300:].replace("\r", "").replace("\n", " | "))
+    (OUT / "log-a.txt").write_text("".join(common.lab_lines(log, [c["ip"] for c in cases])), encoding="utf-8")
+    rows = common.evaluate(cases, log, socks)
+    for row in rows:
+        if row["expected_seen"] == "(no program)":
+            row["path_ok"] = all(p.startswith("(no program") for p in row["seen_paths"])
+    (OUT / "result-a.json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
+    SECTIONS.append(common.table(rows, f"Part A, Windows ({must('cmd.exe', '/c', 'ver')}, sing-box 1.14.9, tunnel for 203.0.113.0/24 only)"))
+
+
+# ------------------------------------------------------------------ part B
+
+def start_tor():
+    folder, data = WORK / "tor", WORK / "tor-data"
+    data.mkdir()
+    (WORK / "torrc").write_text(f"""DataDirectory {data}
+SocksPort 127.0.0.1:9150
+SocksPort 127.0.0.1:9152 NoIsolateSOCKSAuth
+SocksPort 127.0.0.1:9153 KeepAliveIsolateSOCKSAuth
+ControlPort 127.0.0.1:9151
+CookieAuthentication 1
+GeoIPFile {folder}\\data\\geoip
+GeoIPv6File {folder}\\data\\geoip6
+""")
+    return subprocess.Popen([folder / r"tor\tor.exe", "-f", WORK / "torrc"], stdout=open(WORK / "tor.log", "w"), stderr=subprocess.STDOUT)
+
+
+def torlab(mode, heading, out, limit, **more):
+    options = {"control": 9151, "cookie": str(WORK / r"tor-data\control_auth_cookie"), "host": "127.0.0.1", "socks": 9150, "plain": 9152, "keep": 9153, "short": True,
+               "heading": heading, "out": str(OUT / out), **more}
+    path = WORK / f"{out}.options.json"
+    path.write_text(json.dumps(options))
+    try:
+        subprocess.run([sys.executable, str(LAB / "torlab.py"), mode, str(path)], timeout=limit, check=False, stdout=open(OUT / f"{out}.log", "w"), stderr=subprocess.STDOUT)
+    except subprocess.TimeoutExpired:
+        say(out, "took too long")
+    done = OUT / f"{out}.md"
+    return done.read_text(encoding="utf-8") if done.exists() else f"### {heading}\n\nNo result, see {out}.log.\n"
+
+
+def end_to_end():
+    site, url = "check.torproject.org", "https://check.torproject.org/api/ip"
+    program = install("Own Way App", "Own Way App.exe")
+    apps = [{"id": "chrome", "path": app_path("chrome.exe"), "args": ["--headless=new", "--no-first-run", "--disable-gpu", f"--user-data-dir={WORK}\\way-chrome", "--timeout=60000", "--dump-dom", url]},
+            {"id": "edge", "path": app_path("msedge.exe"), "args": ["--headless=new", "--no-first-run", "--disable-gpu", f"--user-data-dir={WORK}\\way-edge", "--timeout=60000", "--dump-dom", url]},
+            {"id": "firefox", "path": app_path("firefox.exe"), "args": ["-headless", "-no-remote", "-profile", str(WORK / "ff-way"), "-screenshot", str(WORK / "ff-way.png"), url]},
+            {"id": "own", "path": str(program), "args": ["-get", url]}]
+    (WORK / "ff-way").mkdir()
+    for app in apps:
+        app["token"] = os.urandom(12).hex()
+    log = str(WORK / "b.log")
+    way = {"type": "socks", "server": "127.0.0.1", "server_port": 9150, "version": "5", "network": "tcp"}
+    config = {
+        "log": {"level": "debug", "output": log, "timestamp": True},
+        "dns": {"servers": [{"type": "fakeip", "tag": "fake", "inet4_range": "198.18.0.0/15"}, {"type": "local", "tag": "network"}],
+                "rules": [{"domain": [site], "query_type": ["A"], "server": "fake"}, {"domain": [site], "action": "predefined"}], "final": "network"},
+        "inbounds": [{"type": "tun", "tag": "tun-in", "address": ["172.19.0.1/30"], "auto_route": True, "strict_route": False, "stack": "mixed",
+                      "dns_address": ["172.19.0.2"], "route_address": ["198.18.0.0/15"]}],
+        "outbounds": [{"type": "direct", "tag": "direct"}, {**way, "tag": "tor"}] + [{**way, "tag": "tor-" + a["id"], "username": "<torS0X>0", "password": a["token"]} for a in apps],
+        "route": {"auto_detect_interface": True, "default_domain_resolver": "network", "find_process": True,
+                  "rules": [{"port": 53, "action": "hijack-dns"}] + [rule for a in apps for rule in (
+                      {"process_path": [a["path"]], "ip_cidr": ["198.18.0.0/15"], "network": "udp", "action": "reject"}, {"process_path": [a["path"]], "domain": [site], "outbound": "tor-" + a["id"]})]
+                  + [{"domain": [site], "outbound": "tor"}],
+                  "final": "direct"},
+    }
+    core = start_tunnel(config, log, "e2e", 200)
+    during = run("powershell", "-NoProfile", "-Command", "(Resolve-DnsName github.com -Type A).IPAddress; '--'; (Resolve-DnsName check.torproject.org -Type A).IPAddress", limit=40)[1].split("--")
+    run("nslookup.exe", site, "172.19.0.2", limit=20)
+    text = torlab("apps", "Part B, Windows: four programs through the tunnel to the same Tor", "result-b-e2e", 150,
+                  plan={"apps": apps, "prefix": [], "kill": ["taskkill", "/F", "/T", "/PID"], "limit": 70, "pages": False})
+    core.kill()
+    core.wait()
+    asked = collections.Counter((common.base(c["path"]) if c["path"] else "(no program)") for c in common.read_log(log).values() if c["to"] and c["to"][1] == 53)
+    text += f"\nPrograms that sent the name questions into the tunnel: {dict(asked)}\n\nWhile the tunnel was up: github.com got {'a real' if during[0].strip() and '198.18.' not in during[0] else 'NO real'} address, "
+    text += f"check.torproject.org got {'a fake' if '198.18.' in during[-1] else 'NO fake'} one.\n"
+    ways = [re.sub(r"^\S+ \S+ \S+ ", "", line) for line in Path(log).read_text(encoding="utf-8", errors="replace").splitlines()
+            if "outbound/socks" in line or re.search(r"process path: .*\\(chrome|msedge|firefox|Own Way App|nslookup|svchost)\.exe", line)]
+    (OUT / "log-e2e.txt").write_text("\n".join(ways[:400]), encoding="utf-8")
+    SECTIONS.append(text)
+
+
+def write_result():
+    (OUT / "result.md").write_text("# E5, Windows job\n\n" + "\n\n".join(SECTIONS), encoding="utf-8")
+
+
+def main():
+    WORK.mkdir()
+    jobs = {name: threading.Thread(target=guarded, args=(name, job), daemon=True) for name, job in (("tor", get_tor), ("singbox", get_singbox), ("programs", programs))}
+    [t.start() for t in jobs.values()]
+    jobs["tor"].join(250)
+    tor, answer = None, {}
+    if "tor" not in FAILED:
+        tor = start_tor()
+        part_b = threading.Thread(target=lambda: answer.update(text=torlab("main", "Part B, Windows: one Tor, many logins", "result-b", 420)), daemon=True)
+        part_b.start()
+    jobs["singbox"].join(200)
+    jobs["programs"].join(420)
+    if FAILED:
+        SECTIONS.append("Preparation failed: " + json.dumps(FAILED) + "\n")
+    try:
+        part_a()
+    except Exception:
+        traceback.print_exc()
+        SECTIONS.append("Part A stopped: " + traceback.format_exc()[-800:])
+        run("taskkill", "/F", "/IM", "sing-box.exe")
+    write_result()
+    if tor:
+        part_b.join(430)
+        SECTIONS.append(answer.get("text", "Part B did not end in time."))
+        write_result()
+        try:
+            end_to_end()
+        except Exception:
+            traceback.print_exc()
+            SECTIONS.append("End to end stopped: " + traceback.format_exc()[-800:])
+            run("taskkill", "/F", "/IM", "sing-box.exe")
+        tor.kill()
+    write_result()
+    say("all done")
+
+
+main()

@@ -1,0 +1,137 @@
+// The test program of experiment E5. It is copied under many names; sing-box has to tell the copies apart.
+//
+//	labprog HOST PORTS          one connection per port (8001-8008,8010), prints which way each one took
+//	labprog -udp HOST PORT      one datagram
+//	labprog -stdin              reads "HOST PORTS" line by line and does the first form for each line
+//	labprog -spawn EXE ARGS...  starts another program with the arguments and waits for it (helper process)
+//	labprog -get URL            fetches a page with the names and routes of the system
+//	labprog -slow URL SECONDS   reads a big file slowly and says when the connection breaks
+//	labprog -sleep SECONDS      does nothing
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+func ports(list string) (result []string) {
+	for _, part := range strings.Split(list, ",") {
+		first, last, isRange := strings.Cut(part, "-")
+		if !isRange {
+			result = append(result, first)
+			continue
+		}
+		from, _ := strconv.Atoi(first)
+		to, _ := strconv.Atoi(last)
+		for port := from; port <= to; port++ {
+			result = append(result, strconv.Itoa(port))
+		}
+	}
+	return
+}
+
+func ask(host, port string) string {
+	conn, err := net.DialTimeout("tcp", net.JoinHostPort(host, port), 15*time.Second)
+	if err != nil {
+		return "error " + err.Error()
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(15 * time.Second))
+	fmt.Fprintf(conn, "GET /cli HTTP/1.0\r\nHost: %s\r\n\r\n", host)
+	answer, _ := io.ReadAll(io.LimitReader(conn, 4096))
+	_, way, found := strings.Cut(string(answer), "WAY=")
+	if !found {
+		return "no answer"
+	}
+	way, _, _ = strings.Cut(way, ";")
+	return way
+}
+
+func round(host, list string) {
+	var wait sync.WaitGroup
+	for _, port := range ports(list) {
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			fmt.Println(host, port, ask(host, port))
+		}()
+	}
+	wait.Wait()
+}
+
+func main() {
+	args := os.Args[1:]
+	if len(args) == 0 {
+		os.Exit(2)
+	}
+	switch args[0] {
+	case "-stdin":
+		lines := bufio.NewScanner(os.Stdin)
+		for lines.Scan() {
+			if words := strings.Fields(lines.Text()); len(words) == 2 {
+				round(words[0], words[1])
+				fmt.Println("done", words[0])
+			}
+		}
+	case "-spawn":
+		child := exec.Command(args[1], args[2:]...)
+		child.Stdout, child.Stderr = os.Stdout, os.Stderr
+		if err := child.Run(); err != nil {
+			fmt.Println("error", err)
+		}
+	case "-udp":
+		conn, err := net.Dial("udp", net.JoinHostPort(args[1], args[2]))
+		if err != nil {
+			fmt.Println("error", err)
+			return
+		}
+		conn.Write([]byte("hello"))
+		conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+		buffer := make([]byte, 100)
+		n, err := conn.Read(buffer)
+		fmt.Println("udp", string(buffer[:n]), err)
+	case "-get":
+		began := time.Now()
+		client := http.Client{Timeout: 100 * time.Second}
+		answer, err := client.Get(args[1])
+		if err != nil {
+			fmt.Println("error", err)
+			return
+		}
+		body, _ := io.ReadAll(io.LimitReader(answer.Body, 4096))
+		fmt.Printf("got %d after %.1f s: %s\n", answer.StatusCode, time.Since(began).Seconds(), body)
+	case "-slow":
+		limit, _ := strconv.Atoi(args[2])
+		answer, err := http.Get(args[1])
+		if err != nil {
+			fmt.Println("error", err)
+			return
+		}
+		began, total, buffer := time.Now(), 0, make([]byte, 8192)
+		fmt.Printf("open %d\n", began.UnixMilli())
+		for time.Since(began) < time.Duration(limit)*time.Second {
+			n, err := answer.Body.Read(buffer)
+			total += n
+			if err != nil {
+				fmt.Printf("broken %d bytes=%d %v\n", time.Now().UnixMilli(), total, err)
+				return
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+		fmt.Printf("alive %d bytes=%d\n", time.Now().UnixMilli(), total)
+	case "-sleep":
+		seconds, _ := strconv.Atoi(args[1])
+		time.Sleep(time.Duration(seconds) * time.Second)
+	default:
+		round(args[0], args[1])
+	}
+}

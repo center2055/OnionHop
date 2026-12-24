@@ -1,0 +1,277 @@
+"""Shared by both systems: the recording SOCKS server, the sing-box config of part A and the evaluation."""
+import json
+import os
+import re
+import socket
+import struct
+import sys
+import threading
+import time
+
+# One port per kind of rule. Every test program has its own address in the documentation range, so a
+# connection can be told apart by its target even if sing-box recognises the program wrongly.
+PORTS = {"exact": 8001, "regex": 8002, "name": 8003, "folder": 8004, "old": 8005, "wrong": 8006, "case": 8007, "none": 8008}
+UDP_PORT = 8009
+NET = "203.0.113."
+TITLES = {
+    "exact": "process_path", "regex": "process_path_regex, whole path", "name": "process_name", "folder": "folder rule",
+    "old": "pattern of 3.13, other upper and lower case", "wrong": "counter: rules of another program",
+    "case": "counter: path and name in other upper and lower case", "none": "counter: no rule", "udp": "UDP, process_path",
+}
+
+
+# ---------------------------------------------------------------- recording SOCKS server
+
+def receive(conn, count):
+    data = b""
+    while len(data) < count:
+        part = conn.recv(count - len(data))
+        if not part:
+            raise ConnectionError("closed")
+        data += part
+    return data
+
+
+def read_target(read):
+    kind = read(1)[0]
+    if kind == 1:
+        host = socket.inet_ntoa(read(4))
+    elif kind == 3:
+        host = read(read(1)[0]).decode(errors="replace")
+    else:
+        host = socket.inet_ntop(socket.AF_INET6, read(16))
+    return host, struct.unpack("!H", read(2))[0]
+
+
+class FakeTor:
+    """Answers every request itself and writes down the login and the target. Nothing leaves the computer."""
+
+    def __init__(self, host, port, log):
+        self.host, self.log, self.lock = host, open(log, "a", encoding="utf-8"), threading.Lock()
+        self.listener = socket.create_server((host, port), backlog=512)
+
+    def note(self, **entry):
+        with self.lock:
+            self.log.write(json.dumps({"t": round(time.time(), 3), **entry}) + "\n")
+            self.log.flush()
+
+    def run(self):
+        while True:
+            conn, _ = self.listener.accept()
+            threading.Thread(target=self.serve, args=(conn,), daemon=True).start()
+
+    def serve(self, conn):
+        try:
+            with conn:
+                conn.settimeout(30)
+                methods = receive(conn, receive(conn, 2)[1])
+                user = password = ""
+                if 2 in methods:
+                    conn.sendall(b"\x05\x02")
+                    user = receive(conn, receive(conn, 2)[1]).decode()
+                    password = receive(conn, receive(conn, 1)[0]).decode()
+                    conn.sendall(b"\x01\x00")
+                else:
+                    conn.sendall(b"\x05\x00")
+                command = receive(conn, 3)[1]
+                host, port = read_target(lambda n: receive(conn, n))
+                if command == 3:
+                    return self.udp(conn, user)
+                self.note(kind="tcp", login=user, password=password, host=host, port=port)
+                conn.sendall(b"\x05\x00\x00\x01\x00\x00\x00\x00\x00\x00")
+                request = conn.recv(4096)
+                if not request.startswith(b"GET"):
+                    return None
+                path = request.split(b" ")[1]
+                if path in (b"/", b""):
+                    images = "".join(f'<img src="http://{host}:{p}/i{p}.gif">' for p in PORTS.values() if p != port)
+                    body, kind = f"<html><body>WAY={user};{images}</body></html>".encode(), "text/html"
+                else:
+                    body, kind = f"WAY={user};".encode(), "text/plain"
+                conn.sendall(f"HTTP/1.1 200 OK\r\nContent-Type: {kind}\r\nContent-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode() + body)
+        except (OSError, ConnectionError, IndexError):
+            pass
+
+    def udp(self, conn, user):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as relay:
+            relay.bind((self.host, 0))
+            relay.settimeout(10)
+            conn.sendall(b"\x05\x00\x00\x01" + socket.inet_aton(self.host) + struct.pack("!H", relay.getsockname()[1]))
+            data, sender = relay.recvfrom(4096)
+            rest = [data[3:]]
+
+            def read(count):
+                part, rest[0] = rest[0][:count], rest[0][count:]
+                return part
+
+            host, port = read_target(read)
+            self.note(kind="udp", login=user, host=host, port=port)
+            header = data[:len(data) - len(rest[0])]
+            relay.sendto(header + f"WAY={user};".encode(), sender)
+            time.sleep(1)
+
+
+# ---------------------------------------------------------------- the sing-box config of part A
+
+def listed(value):
+    return [] if value is None else value if isinstance(value, list) else [value]
+
+
+def base(path):
+    return re.split(r"[\\/]", path)[-1]
+
+
+def swap(text):
+    return text.swapcase()
+
+
+def old_pattern(name):
+    """The pattern of 3.13 (VpnConfigBuilder.BuildAppPathPatterns)."""
+    return rf"(?i)(^|[\\/]){re.escape(name)}($|\.app/)"
+
+
+def build_config(cases, socks, tun, log_file):
+    """A case: id, title, ip, path (what the rule names), name, folder (pattern), wrong (paths of other programs)."""
+    rules, outbounds = [], []
+
+    def add(case, kind, port, network, *conditions):
+        login = f"{case['id']}~{kind}"
+        outbounds.append({"type": "socks", "tag": login, "server": socks[0], "server_port": socks[1], "version": "5",
+                          "username": login, "password": "lab"})
+        for condition in conditions:
+            rules.append({"ip_cidr": [case["ip"] + "/32"], "port": [port], "network": [network], **condition, "outbound": login})
+
+    for case in cases:
+        ports = case.get("ports", PORTS)
+        path, name = case["path"], case.get("name", base(case["path"]))
+        conditions = {
+            "exact": [{"process_path": [path]}],
+            "regex": [{"process_path_regex": ["^" + re.escape(path) + "$"]}],
+            "name": [{"process_name": [name]}],
+            "folder": [{"process_path_regex": [case["folder"]]}] if case.get("folder") else [],
+            "old": [{"process_path_regex": [old_pattern(swap(name))]}],
+            "wrong": [c for other in listed(case.get("wrong")) for c in ({"process_path": [other]},)]
+                     + [{"process_name": ["another-" + name]}, {"process_path_regex": [old_pattern("another-" + name)]}],
+            "case": [{"process_path": [swap(path)]}, {"process_name": [swap(name)]}],
+        }
+        for kind, port in ports.items():
+            if conditions.get(kind):
+                add(case, kind, port, "tcp", *conditions[kind])
+        if case.get("udp"):
+            add(case, "udp", UDP_PORT, "udp", {"process_path": [path]})
+    outbounds.append({"type": "socks", "tag": "none", "server": socks[0], "server_port": socks[1], "version": "5",
+                      "username": "none", "password": "lab"})
+    outbounds.append({"type": "direct", "tag": "direct"})
+    # Whatever is not a test address goes out directly: on the Windows runner that keeps its own connection alive.
+    rules.append({"ip_cidr": [NET + "0/24"], "outbound": "none"})
+    return {
+        "log": {"level": "trace", "output": log_file, "timestamp": True},
+        "dns": {"servers": [{"type": "local", "tag": "network"}]},
+        "inbounds": [{"type": "tun", "tag": "tun-in", "address": ["172.19.0.1/30"], "auto_route": True, "dns_mode": "disabled", **tun}],
+        "outbounds": outbounds,
+        "route": {"auto_detect_interface": True, "default_domain_resolver": "network", "find_process": True, "rules": rules, "final": "direct"},
+    }
+
+
+# ---------------------------------------------------------------- evaluation of part A
+
+def read_log(log_file):
+    """Per connection: target, the program sing-box saw, the user, and the rule that matched."""
+    connections = {}
+    with open(log_file, encoding="utf-8", errors="replace") as lines:
+        for line in lines:
+            found = re.search(r"\[(\d+) [^\]]*\] (.*)", line.rstrip())
+            if not found:
+                continue
+            entry, text = connections.setdefault(found[1], {"to": None, "path": None, "user": None, "error": None, "match": [], "net": "tcp"}), found[2]
+            if target := re.search(r"inbound (packet )?connection to (\S+?):(\d+)$", text):
+                entry["to"], entry["net"] = (target[2], int(target[3])), "udp" if target[1] else "tcp"
+            elif program := re.search(r"found process path: (.*?)(?:, user(?: id)?: (\S+))?$", text):
+                entry["path"], entry["user"] = program[1], program[2]
+            elif failed := re.search(r"failed to search process: (.*)", text):
+                entry["error"] = failed[1]
+            elif text.startswith("router: match["):
+                entry["match"].append(text[8:])
+    return connections
+
+
+def evaluate(cases, log_file, socks_log):
+    connections = read_log(log_file)
+    logins = {}
+    if os.path.exists(socks_log):
+        with open(socks_log, encoding="utf-8") as lines:
+            for line in lines:
+                entry = json.loads(line)
+                logins.setdefault((entry["kind"], entry["host"], entry["port"]), []).append(entry["login"])
+    rows = []
+    for case in cases:
+        mine = [c for c in connections.values() if c["to"] and c["to"][0] == case["ip"]]
+        paths = sorted({c["path"] or f"(no program: {c['error']})" for c in mine if c["path"] or c["error"]})
+        want = {kind: kind in ("exact", "regex", "name", "folder", "old", "udp") for kind in PORTS} | {"udp": True} | case.get("want", {})
+        checks = {}
+        ports = dict(case.get("ports", PORTS))
+        if not case.get("folder"):
+            ports.pop("folder", None)
+        for kind, port in ports.items():
+            seen = logins.get(("tcp", case["ip"], port), [])
+            checks[kind] = check(case, kind, want[kind], seen)
+        if case.get("udp"):
+            checks["udp"] = check(case, "udp", want["udp"], logins.get(("udp", case["ip"], UDP_PORT), []))
+        rows.append({"id": case["id"], "title": case["title"], "listed": case.get("listed", ""), "rule_path": case["path"],
+                     "seen_paths": paths, "users": len({c["user"] for c in mine if c["user"]}), "connections": len(mine),
+                     "expected_seen": case.get("seen", case["path"]), "path_ok": bool(paths) and paths == listed(case.get("seen", case["path"])),
+                     "checks": checks})
+    return rows
+
+
+def check(case, kind, expected, seen):
+    hit = f"{case['id']}~{kind}"
+    if not seen:
+        return {"expected": expected, "seen": "no connection", "ok": False}
+    ways = sorted(set(seen))
+    matched = ways == [hit]
+    if not matched and ways != ["none"]:
+        return {"expected": expected, "seen": "mixed " + ",".join(ways), "ok": False}
+    return {"expected": expected, "seen": matched, "ok": matched == expected}
+
+
+def table(rows, heading):
+    kinds = ["exact", "regex", "name", "folder", "old", "wrong", "case", "none", "udp"]
+    words = {True: "yes", False: "no"}
+    lines = [f"### {heading}", "",
+             "Each cell: did the rule match. A cell with !! is not what was expected.", "",
+             "| Program | Path in sing-box's log | as expected | " + " | ".join(TITLES[k] for k in kinds) + " |",
+             "|---|---|---|" + "---|" * len(kinds)]
+    for row in rows:
+        cells = []
+        for kind in kinds:
+            result = row["checks"].get(kind)
+            cells.append("" if result is None else words.get(result["seen"], result["seen"]) + ("" if result["ok"] else " !!"))
+        seen = "<br>".join(f"`{p}`" for p in row["seen_paths"]) or "nothing seen"
+        lines.append(f"| {row['title']} | {seen} | {'yes' if row['path_ok'] else 'no !!'} | " + " | ".join(cells) + " |")
+    bad = [f"{row['id']}: " + ", ".join(k for k, v in row["checks"].items() if not v["ok"]) + ("" if row["path_ok"] else " path")
+           for row in rows if not row["path_ok"] or any(not v["ok"] for v in row["checks"].values())]
+    lines += ["", f"{len(rows) - len(bad)} of {len(rows)} programs exactly as expected." + (" Not: " + "; ".join(bad) if bad else ""), ""]
+    lines += ["| Program | Path the rule was made from | Where that path comes from |", "|---|---|---|"]
+    lines += [f"| {row['title']} | `{row['rule_path']}` | {row['listed']} |" for row in rows]
+    return "\n".join(lines) + "\n"
+
+
+def lab_lines(log_file, ips, limit=4000):
+    """Only the log lines of the test connections, so that nothing about the machine itself gets into the artifact."""
+    wanted, kept = set(), []
+    with open(log_file, encoding="utf-8", errors="replace") as lines:
+        all_lines = lines.readlines()
+    for line in all_lines:
+        found = re.search(r"\[(\d+) [^\]]*\]", line)
+        if found and any(re.search(re.escape(ip) + r"\b", line) for ip in ips):
+            wanted.add(found[1])
+    for line in all_lines:
+        found = re.search(r"\[(\d+) [^\]]*\]", line)
+        if found and found[1] in wanted:
+            kept.append(line)
+    return kept[:limit]
+
+
+if __name__ == "__main__" and sys.argv[1] == "fakesocks":
+    FakeTor(sys.argv[2], int(sys.argv[3]), sys.argv[4]).run()
