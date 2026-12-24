@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using OnionHopV3.Core.Platform;
 using OnionHopV3.Core.Platform.Windows;
 using Xunit;
@@ -78,5 +79,57 @@ public sealed class SystemProxyCleanupTests
         FakeAdminHelper.Set(client, "_isConnecting", false);
         client.ClearLeftoverSystemProxy();
         Assert.Equal(["leftover cleared"], events);
+    }
+
+    private sealed class FakeKillSwitch(List<string> events) : IKillSwitchService
+    {
+        public void EnableEmergencyBlock(Action<string> log) { }
+        public void DisableEmergencyBlock(Action<string> log) { }
+
+        public bool IsEmergencyBlockActive()
+        {
+            events.Add("firewall read");
+            return false;
+        }
+    }
+
+    // A shutdown of the system does not wait for the slow parts of a disconnect.
+    [Fact]
+    public async Task A_disconnect_restores_the_proxy_before_everything_else()
+    {
+        var events = new List<string>();
+        using var client = FakeAdminHelper.CreateConnectedClient(new(), []);
+        FakeAdminHelper.Set(client, "_proxyService", new FakeProxy(events) { IsApplied = true });
+        FakeAdminHelper.Set(client, "_killSwitchService", new FakeKillSwitch(events));
+
+        await FakeAdminHelper.CallAsync(client, "DisconnectCoreAsync", true);
+
+        Assert.Equal(["proxy restored", "firewall read"], events);
+    }
+
+    [Fact]
+    public void The_proxy_is_restored_only_once()
+    {
+        var events = new List<string>();
+        var client = FakeAdminHelper.CreateConnectedClient(new(), []);
+        FakeAdminHelper.Set(client, "_proxyService", new FakeProxy(events) { IsApplied = true });
+
+        client.RestoreSystemProxy();
+        client.Dispose();
+
+        Assert.Equal(["proxy restored"], events);
+    }
+
+    // Without Cancel the runtime ends the process as soon as the handler is back.
+    [Fact]
+    public void A_stop_signal_restores_the_proxy_and_then_quits()
+    {
+        var events = new List<string>();
+        var context = new PosixSignalContext(PosixSignal.SIGTERM);
+
+        OnionHopV3.App.App.OnStopSignal(context, () => events.Add("proxy restored"), () => events.Add("quit"));
+
+        Assert.True(context.Cancel);
+        Assert.Equal(["proxy restored", "quit"], events);
     }
 }

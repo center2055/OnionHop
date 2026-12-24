@@ -98,6 +98,7 @@ public sealed class OnionHopClient : IDisposable
     private readonly DependencyManager _deps = new();
     private readonly TorBridgeManager _bridgeManager;
     private readonly IProxyService _proxyService = PlatformHelper.CreateProxyService();
+    private readonly object _proxyRestoreLock = new();
     private readonly IDnsProxyService _onionDnsProxyService = PlatformHelper.CreateDnsProxyService();
     private readonly IKillSwitchService _killSwitchService = PlatformHelper.CreateKillSwitchService();
     private readonly HttpProxyBridgeService _httpProxyBridgeService;
@@ -1834,11 +1835,38 @@ public sealed class OnionHopClient : IDisposable
         try
         {
             var httpPort = UsesSocksOnlySystemProxyScope(options) ? null : _activeHttpPort;
-            _proxyService.ReapplyIfLost(_activeSocksPort, httpPort, RaiseLog);
+            lock (_proxyRestoreLock)
+            {
+                _proxyService.ReapplyIfLost(_activeSocksPort, httpPort, RaiseLog);
+            }
         }
         catch
         {
             // A watchdog must never be the thing that breaks a working session.
+        }
+    }
+
+    /// <summary>
+    /// Puts back the proxy setting from before the session. This comes first whenever a session or the app
+    /// ends: a system that shuts down kills the app after a few seconds, however far it got with stopping
+    /// Tor. Several threads may call it at once then.
+    /// </summary>
+    public void RestoreSystemProxy()
+    {
+        try
+        {
+            lock (_proxyRestoreLock)
+            {
+                if (_proxyService.IsApplied)
+                {
+                    _proxyService.RestorePreviousProxy(RaiseLog);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            StartupLogger.Write($"Failed to restore the system proxy: {ex.Message}");
+            RaiseLog($"Could not restore the system proxy: {ex.Message}");
         }
     }
 
@@ -2884,17 +2912,7 @@ public sealed class OnionHopClient : IDisposable
             StartupLogger.Write($"Dispose: failed to cancel VPN monitor: {ex.Message}");
         }
 
-        try
-        {
-            if (_proxyService.IsApplied)
-            {
-                _proxyService.RestorePreviousProxy(RaiseLog);
-            }
-        }
-        catch (Exception ex)
-        {
-            StartupLogger.Write($"Dispose: failed to restore proxy: {ex.Message}");
-        }
+        RestoreSystemProxy();
 
         try
         {
@@ -3259,6 +3277,7 @@ public sealed class OnionHopClient : IDisposable
             // same code from background threads, so running it off the UI thread is nothing new.
             await Task.Run(() =>
             {
+                RestoreSystemProxy();
                 _httpProxyBridgeService.Stop();
                 StopLanShareRelays();
                 _tunnelRestartCts?.Cancel();
@@ -3280,11 +3299,6 @@ public sealed class OnionHopClient : IDisposable
                     {
                         _ = Task.Run(async () => await _adminHelper.DisableKillSwitchIfAvailableAsync().ConfigureAwait(false));
                     }
-                }
-
-                if (_proxyService.IsApplied)
-                {
-                    _proxyService.RestorePreviousProxy(RaiseLog);
                 }
 
                 if (_activeOptions?.OnionDnsProxyEnabled == true)

@@ -1600,6 +1600,8 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         return Task.CompletedTask;
     }
 
+    public void RestoreSystemProxy() => _client.RestoreSystemProxy();
+
     public void Dispose()
     {
         if (_disposed)
