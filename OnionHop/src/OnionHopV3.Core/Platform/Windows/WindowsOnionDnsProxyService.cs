@@ -22,12 +22,13 @@ internal sealed class WindowsOnionDnsProxyService : IDnsProxyService
         "Unregister-ScheduledTask -TaskName 'OnionHop DNS Cleanup' -Confirm:$false; exit 0";
 
     /// <summary>
-    /// What the task runs. If something answers at the address of the rule, another user is connected with
+    /// Ends the rule of a session: of the one that used <paramref name="nameServer"/>, or, for the task, of
+    /// one that is over. If something answers at another address of the rule, another user is connected with
     /// OnionHop, or OnionHop was quicker than the task, and the rule is in use (see IsOwnDeadRule).
     /// </summary>
-    internal const string CleanupScript =
+    internal static string CleanupScript(string? nameServer = null) =>
         "$ErrorActionPreference='SilentlyContinue'; $own = " + OwnRules + "; " +
-        "if (Get-NetUDPEndpoint -LocalPort 53 | Where-Object { $own.NameServers -contains $_.LocalAddress }) { exit 0 }; " +
+        "if (Get-NetUDPEndpoint -LocalPort 53 | Where-Object { $_.LocalAddress -ne '" + nameServer + "' -and $own.NameServers -contains $_.LocalAddress }) { exit 0 }; " +
         RemoveRuleScript;
 
     /// <summary>
@@ -39,10 +40,12 @@ internal sealed class WindowsOnionDnsProxyService : IDnsProxyService
     internal static readonly string RegisterCleanupTaskScript =
         "$ErrorActionPreference='Stop'; Register-ScheduledTask -TaskName 'OnionHop DNS Cleanup' -Force " +
         @"-Action (New-ScheduledTaskAction -Execute '%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe' " +
-        "-Argument '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"" + CleanupScript.Replace("'", "''") + "\"') " +
+        "-Argument '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"" + CleanupScript().Replace("'", "''") + "\"') " +
         "-Trigger (New-ScheduledTaskTrigger -AtStartup), (New-ScheduledTaskTrigger -AtLogOn) " +
         "-Principal (New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest) " +
         "-Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries) | Out-Null";
+
+    private string? _nameServer;
 
     public bool Enable(string nameServerAddress, bool routeAllDns, Action<string> log)
     {
@@ -62,6 +65,7 @@ internal sealed class WindowsOnionDnsProxyService : IDnsProxyService
             var safeNameServer = string.IsNullOrWhiteSpace(nameServerAddress)
                 ? "127.0.0.1"
                 : nameServerAddress.Trim();
+            _nameServer = safeNameServer;
             RemoveRule(log);
 
             // Always keep .onion pointed at the Tor resolver.
@@ -131,7 +135,8 @@ internal sealed class WindowsOnionDnsProxyService : IDnsProxyService
 
         try
         {
-            RemoveRule(log);
+            ExecutePowerShell(CleanupScript(_nameServer));
+            log(".onion DNS proxying rule cleared.");
         }
         catch (Exception ex)
         {

@@ -119,6 +119,19 @@ public sealed class WindowsDnsRuleTests : IDisposable
         AssertRemovedAndNamesWork("The task at the start of Windows");
     }
 
+    [LabFact("windows")]
+    public void The_rule_of_another_user_who_is_connected_stays_when_a_session_ends()
+    {
+        Assert.True(_service.Enable("127.0.0.78", routeAllDns: true, _log.Add), "OnionHop could not set the rule: " + string.Join(" ", _log));
+        using var torOfTheOther = new NameServer();
+        Assert.True(new WindowsOnionDnsProxyService().Enable(TorAddress, routeAllDns: true, _log.Add), "The second OnionHop could not set the rule: " + string.Join(" ", _log));
+
+        _service.Disable(_log.Add);
+
+        Assert.True(Namespaces(OwnComment) == ". .onion", "The session that ended removed the rule of the one that is still connected.");
+        Assert.True(StartupTasks().Length == 1, "The session that ended removed the task that clears the rule of the other one after a power cut.");
+    }
+
     private static void RunStartupTask(string task) =>
         Assert.True(LabComputer.Run("schtasks", "/Run", "/TN", task).ExitCode == 0, $"Windows could not run the task '{task}'.");
 

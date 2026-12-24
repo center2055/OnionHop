@@ -100,6 +100,9 @@ public sealed class OnionHopClient : IDisposable
     private readonly IProxyService _proxyService = PlatformHelper.CreateProxyService();
     private readonly object _proxyRestoreLock = new();
     private readonly IDnsProxyService _onionDnsProxyService = PlatformHelper.CreateDnsProxyService();
+    // This client may have set a DNS rule and not taken it back. The rule is there for the whole computer,
+    // so one that another OnionHop set, which may be connected, is not ours to remove.
+    private volatile bool _dnsRuleMayBeSet;
     private readonly IKillSwitchService _killSwitchService = PlatformHelper.CreateKillSwitchService();
     private readonly HttpProxyBridgeService _httpProxyBridgeService;
     private readonly TorNodeDatabaseService _nodeDatabaseService = new();
@@ -1168,6 +1171,7 @@ public sealed class OnionHopClient : IDisposable
                         RaiseLog("DNS leak protection is on but the system proxy is off, so system-wide DNS-over-Tor is not applied (it would break name resolution while traffic is direct). Turn the system proxy ON to route DNS through Tor too.");
                     }
 
+                    _dnsRuleMayBeSet = true;
                     if (OperatingSystem.IsWindows() && !PlatformHelper.IsAdministrator())
                     {
                         var enabled = await _adminHelper.EnableOnionDnsProxyAsync(_activeDnsBindAddress!, routeAllDns).ConfigureAwait(false);
@@ -1924,7 +1928,7 @@ public sealed class OnionHopClient : IDisposable
                 // Critical: also lift the system-wide DNS-over-Tor rule. Otherwise DNS stays pinned to
                 // Tor's resolver while traffic goes direct (or via a separate VPN), which breaks name
                 // resolution entirely ("no site loads"). DNS follows the proxy state.
-                _ = DisableOnionDnsProxyAsync();
+                _ = RemoveDnsRuleAsync();
                 RaiseLog("System proxy disabled while Tor stays connected: system traffic and DNS now go direct. " +
                          $"Apps pointed at SOCKS 127.0.0.1:{_activeSocksPort} (or HTTP {_activeHttpPort?.ToString() ?? "off"}) still use Tor.");
             }
@@ -1951,6 +1955,7 @@ public sealed class OnionHopClient : IDisposable
         }
 
         var routeAllDns = ShouldRouteAllDnsNow(options with { ApplySystemProxyOnConnect = true });
+        _dnsRuleMayBeSet = true;
         try
         {
             if (OperatingSystem.IsWindows() && !PlatformHelper.IsAdministrator())
@@ -1968,18 +1973,22 @@ public sealed class OnionHopClient : IDisposable
         }
     }
 
-    private async Task DisableOnionDnsProxyAsync()
+    private async Task RemoveDnsRuleAsync()
     {
-        if (_activeOptions?.OnionDnsProxyEnabled != true)
+        if (!_dnsRuleMayBeSet)
         {
             return;
         }
 
+        _dnsRuleMayBeSet = false;
         try
         {
             if (OperatingSystem.IsWindows() && !PlatformHelper.IsAdministrator())
             {
-                await _adminHelper.DisableOnionDnsProxyIfAvailableAsync().ConfigureAwait(false);
+                if (!await _adminHelper.DisableOnionDnsProxyIfAvailableAsync().ConfigureAwait(false))
+                {
+                    _dnsRuleMayBeSet = true;
+                }
             }
             else
             {
@@ -2918,21 +2927,7 @@ public sealed class OnionHopClient : IDisposable
 
         RestoreSystemProxy();
 
-        try
-        {
-            if (OperatingSystem.IsWindows() && !WindowsAdmin.IsAdministrator())
-            {
-                _ = Task.Run(async () => await _adminHelper.DisableOnionDnsProxyIfAvailableAsync().ConfigureAwait(false));
-            }
-            else
-            {
-                _onionDnsProxyService.Disable(RaiseLog);
-            }
-        }
-        catch (Exception ex)
-        {
-            StartupLogger.Write($"Dispose: failed to disable DNS proxy: {ex.Message}");
-        }
+        _ = RemoveDnsRuleAsync();
 
         try
         {
@@ -3305,18 +3300,7 @@ public sealed class OnionHopClient : IDisposable
                     }
                 }
 
-                if (_activeOptions?.OnionDnsProxyEnabled == true)
-                {
-                    if (OperatingSystem.IsWindows() && !WindowsAdmin.IsAdministrator())
-                    {
-                        _ = Task.Run(async () => await _adminHelper.DisableOnionDnsProxyIfAvailableAsync().ConfigureAwait(false));
-                    }
-                    else
-                    {
-                        _onionDnsProxyService.Disable(RaiseLog);
-                    }
-                }
-
+                _ = RemoveDnsRuleAsync();
                 StopTorProcess();
             }).ConfigureAwait(false);
 

@@ -153,6 +153,27 @@ public sealed class LeftoverDnsRuleTests
         Assert.Empty(helpers);
     }
 
+    // The app was connected, and "status" of the command line in an administrator console took its rule away.
+    [Fact]
+    public async Task A_client_that_set_no_rule_removes_none_when_it_ends()
+    {
+        var helpers = new List<FakeAdminHelper>();
+        var client = FakeAdminHelper.CreateConnectedClient(new OnionHopConnectOptions(), helpers);
+        FakeAdminHelper.Set(client, "_isConnected", false);
+        var ruleOfTheApp = new FakeDnsRule { TorAnswers = true };
+        ruleOfTheApp.Enable("127.0.0.1", routeAllDns: true, _ => { });
+        FakeAdminHelper.Set(client, "_onionDnsProxyService", ruleOfTheApp);
+        if (FakeAdminHelper.IsUsed)
+        {
+            Assert.True(await FakeAdminHelper.HelperOf(client).EnsureConnectedAsync());
+        }
+
+        client.Dispose();
+
+        Assert.True(ruleOfTheApp.IsSet);
+        Assert.All(helpers, helper => Assert.DoesNotContain("DisableOnionDnsProxy", helper.Commands));
+    }
+
     [Fact]
     public void The_messages_are_there_in_every_language()
     {
