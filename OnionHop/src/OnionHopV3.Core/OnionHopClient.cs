@@ -1739,6 +1739,13 @@ public sealed class OnionHopClient : IDisposable
         }
     }
 
+    // Shown on Home. The app has them in all its languages (RuntimeStatusResourceMap).
+    public const string DnsRuleLeftMessage =
+        "A DNS rule left by an earlier session keeps programs from finding websites. " +
+        "Press Connect and allow the Windows permission prompt, and OnionHop removes it.";
+    public const string DnsRuleRemovedMessage =
+        "Removed a DNS rule that an earlier session had left behind. Name lookups work again.";
+
     /// <summary>
     /// Removes the DNS rule of a session that ended in a crash or a power cut. As long as it is there,
     /// no program on this computer can look up a name, because the Tor it points to is gone. Without
@@ -1746,7 +1753,7 @@ public sealed class OnionHopClient : IDisposable
     /// </summary>
     public async Task RemoveLeftoverDnsRuleAsync(bool mayAskForPermission)
     {
-        if (_isConnected || !await Task.Run(_onionDnsProxyService.IsRuleLeftOver).ConfigureAwait(false))
+        if (_isConnected || _isConnecting || !await Task.Run(_onionDnsProxyService.IsRuleLeftOver).ConfigureAwait(false))
         {
             return;
         }
@@ -1763,9 +1770,8 @@ public sealed class OnionHopClient : IDisposable
         }
 
         _statusMessage = await Task.Run(_onionDnsProxyService.IsRuleLeftOver).ConfigureAwait(false)
-            ? "A DNS rule left by an earlier session keeps programs from finding websites. " +
-              "Press Connect and allow the Windows permission prompt, and OnionHop removes it."
-            : "Removed a DNS rule that an earlier session had left behind. Programs can find websites again.";
+            ? DnsRuleLeftMessage
+            : DnsRuleRemovedMessage;
         RaiseLog(_statusMessage);
         PublishStatus();
     }

@@ -342,6 +342,8 @@
   <x:String x:Key="Status.CancelingConnect">Отмена попытки подключения...</x:String>
   <x:String x:Key="Status.DefaultsRestored">Настройки по умолчанию восстановлены.</x:String>
   <x:String x:Key="Status.CheckingComponents">Проверка компонентов...</x:String>
+  <x:String x:Key="Status.DnsRuleLeft">Правило DNS, оставшееся от прошлого сеанса, не даёт программам находить сайты. Нажмите «Подключить» и разрешите запрос Windows, тогда OnionHop удалит его.</x:String>
+  <x:String x:Key="Status.DnsRuleRemoved">Правило DNS, оставшееся от прошлого сеанса, удалено. Имена сайтов снова определяются.</x:String>
 
   <!-- Tray -->
   <x:String x:Key="Tray.Tooltip">OnionHop V3</x:String>

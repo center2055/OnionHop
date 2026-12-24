@@ -342,6 +342,8 @@
   <x:String x:Key="Status.CancelingConnect">正在取消连接尝试...</x:String>
   <x:String x:Key="Status.DefaultsRestored">已恢复默认设置。</x:String>
   <x:String x:Key="Status.CheckingComponents">正在检查组件...</x:String>
+  <x:String x:Key="Status.DnsRuleLeft">先前会话留下的一条 DNS 规则使程序无法找到网站。请点击“连接”并允许 Windows 的权限提示，OnionHop 会将其删除。</x:String>
+  <x:String x:Key="Status.DnsRuleRemoved">已删除先前会话留下的 DNS 规则。域名解析已恢复正常。</x:String>
 
   <!-- Tray -->
   <x:String x:Key="Tray.Tooltip">OnionHop V3</x:String>

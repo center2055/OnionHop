@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.IO.Pipes;
 using System.Net;
 using System.Text.Json;
+using System.Xml.Linq;
 using OnionHopV3.Core;
 using OnionHopV3.Core.Platform;
 using OnionHopV3.Core.Platform.Windows;
@@ -38,10 +40,44 @@ public sealed class LeftoverDnsRuleTests
     {
         private volatile bool _set;
 
-        public bool Enable(string nameServerAddress, bool routeAllDns, Action<string> log) => _set = true;
+        /// <summary>While reset, Enable does not come back, like PowerShell on a stalled computer.</summary>
+        public volatile ManualResetEventSlim MayEnable = new(initialState: true);
+        public readonly ManualResetEventSlim IsEnabling = new();
+        public volatile bool TorAnswers;
+
+        public bool IsSet => _set && helperRemovedIt?.Invoke() != true;
+
+        public bool Enable(string nameServerAddress, bool routeAllDns, Action<string> log)
+        {
+            var mayEnable = MayEnable;
+            IsEnabling.Set();
+            mayEnable.Wait();
+            return _set = true;
+        }
+
         public void Disable(Action<string> log) => _set = false;
-        public bool IsRuleLeftOver() => _set && helperRemovedIt?.Invoke() != true;
+        public bool IsRuleLeftOver() => IsSet && !TorAnswers;
     }
+
+    private static async Task<(NamedPipeServerStream App, Task Helper)> StartHelperAsync(IDnsProxyService dns)
+    {
+        var pipeName = $"onionhop-test-{Guid.NewGuid():N}";
+        var app = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        var helper = Task.Run(() => new AdminHelperServer(persistentMode: false, dns).RunAsync(["--helper", "--pipe", pipeName]));
+        await app.WaitForConnectionAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        return (app, helper);
+    }
+
+    private static async Task SendAllDnsToTorAsync(NamedPipeServerStream app)
+    {
+        var command = JsonSerializer.Serialize(
+            new HelperRequest { Command = "EnableOnionDnsProxy", Payload = new AdminHelperDnsProxyRequest { RouteAllDns = true } },
+            AdminHelperProtocol.JsonOptions);
+        await app.WriteAsync(AdminHelperProtocol.PipeTextEncoding.GetBytes(command + "\n"));
+    }
+
+    private static async Task WaitForAnswerAsync(NamedPipeServerStream app) =>
+        Assert.True(await app.ReadAsync(new byte[1024]).AsTask().WaitAsync(TimeSpan.FromSeconds(10)) > 0);
 
     [Fact]
     public async Task The_helper_takes_its_rule_back_when_the_app_is_gone()
@@ -52,22 +88,84 @@ public sealed class LeftoverDnsRuleTests
         }
 
         var dns = new FakeDnsRule();
-        var pipeName = $"onionhop-test-{Guid.NewGuid():N}";
-        Task helper;
-        await using (var app = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous))
+        var (app, helper) = await StartHelperAsync(dns);
+        await using (app)
         {
-            helper = new AdminHelperServer(persistentMode: false, dns).RunAsync(["--helper", "--pipe", pipeName]);
-            await app.WaitForConnectionAsync().WaitAsync(TimeSpan.FromSeconds(10));
-            var command = JsonSerializer.Serialize(
-                new HelperRequest { Command = "EnableOnionDnsProxy", Payload = new AdminHelperDnsProxyRequest { RouteAllDns = true } },
-                AdminHelperProtocol.JsonOptions);
-            await app.WriteAsync(AdminHelperProtocol.PipeTextEncoding.GetBytes(command + "\n"));
-            Assert.True(await app.ReadAsync(new byte[1024]).AsTask().WaitAsync(TimeSpan.FromSeconds(10)) > 0);
-            Assert.True(dns.IsRuleLeftOver());
+            await SendAllDnsToTorAsync(app);
+            await WaitForAnswerAsync(app);
+            Assert.True(dns.IsSet);
         }
 
         await helper.WaitAsync(TimeSpan.FromSeconds(10));
-        Assert.False(dns.IsRuleLeftOver());
+        Assert.False(dns.IsSet);
+    }
+
+    // The app gave up on a helper that was still busy setting the rule, and started another one. The
+    // first one then took away the rule of the session that was running by now.
+    [Fact]
+    public async Task A_helper_that_ends_late_leaves_the_rule_of_the_running_session()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var dns = new FakeDnsRule();
+        var firstMayEnable = dns.MayEnable;
+        firstMayEnable.Reset();
+        var (firstApp, first) = await StartHelperAsync(dns);
+        await SendAllDnsToTorAsync(firstApp);
+        Assert.True(await Task.Run(() => dns.IsEnabling.Wait(TimeSpan.FromSeconds(10))));
+        await firstApp.DisposeAsync();
+
+        dns.MayEnable = new(initialState: true);
+        dns.TorAnswers = true;
+        var (secondApp, second) = await StartHelperAsync(dns);
+        await SendAllDnsToTorAsync(secondApp);
+        await WaitForAnswerAsync(secondApp);
+
+        firstMayEnable.Set();
+        await first.WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.True(dns.IsSet, "All lookups go past Tor in a session with DNS leak protection.");
+
+        dns.TorAnswers = false;
+        await secondApp.DisposeAsync();
+        await second.WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.False(dns.IsSet);
+    }
+
+    [Fact]
+    public async Task A_connect_that_is_running_keeps_its_rule()
+    {
+        if (!FakeAdminHelper.IsUsed)
+        {
+            return;
+        }
+
+        var helpers = new List<FakeAdminHelper>();
+        using var client = CreateClientWithLeftoverRule(helpers);
+        FakeAdminHelper.Set(client, "_isConnecting", true);
+
+        await client.RemoveLeftoverDnsRuleAsync(mayAskForPermission: true);
+
+        Assert.Empty(helpers);
+    }
+
+    [Fact]
+    public void The_messages_are_there_in_every_language()
+    {
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        string? Text(string file, string key) => XDocument.Load(file).Root!.Elements()
+            .SingleOrDefault(e => (string?)e.Attribute(x + "Key") == key)?.Value;
+
+        var files = Directory.GetFiles(Resources.LocalizationIntegrityTests.ResourcesDirectory(), "Strings.*.axaml");
+        Assert.Equal(8, files.Length);
+        Assert.All(files, file => Assert.False(string.IsNullOrWhiteSpace(Text(file, "Status.DnsRuleLeft"))));
+        Assert.All(files, file => Assert.False(string.IsNullOrWhiteSpace(Text(file, "Status.DnsRuleRemoved"))));
+
+        var english = files.Single(file => file.EndsWith("Strings.en.axaml", StringComparison.Ordinal));
+        Assert.Equal(OnionHopClient.DnsRuleLeftMessage, Text(english, "Status.DnsRuleLeft"));
+        Assert.Equal(OnionHopClient.DnsRuleRemovedMessage, Text(english, "Status.DnsRuleRemoved"));
     }
 
     [Fact]
@@ -83,11 +181,12 @@ public sealed class LeftoverDnsRuleTests
 
         await client.RemoveLeftoverDnsRuleAsync(mayAskForPermission: false);
         Assert.Empty(helpers);
-        Assert.Contains("Press Connect", client.CurrentStatus.StatusMessage);
+        Assert.Equal(OnionHopClient.DnsRuleLeftMessage, client.CurrentStatus.StatusMessage);
 
         await client.RemoveLeftoverDnsRuleAsync(mayAskForPermission: true);
         Assert.Contains("DisableOnionDnsProxy", Assert.Single(helpers).Commands);
-        Assert.Contains("Programs can find websites again", client.CurrentStatus.StatusMessage);
+        // Not "programs find websites again": on a blocked network they still may not.
+        Assert.Equal("Removed a DNS rule that an earlier session had left behind. Name lookups work again.", client.CurrentStatus.StatusMessage);
         helpers[0].Dispose();
     }
 

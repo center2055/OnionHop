@@ -96,7 +96,9 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         ["Default settings restored."] = "Status.DefaultsRestored",
         ["Standardeinstellungen wiederhergestellt."] = "Status.DefaultsRestored",
         ["Checking components..."] = "Status.CheckingComponents",
-        ["Komponenten werden geprüft..."] = "Status.CheckingComponents"
+        ["Komponenten werden geprüft..."] = "Status.CheckingComponents",
+        [OnionHopClient.DnsRuleLeftMessage] = "Status.DnsRuleLeft",
+        [OnionHopClient.DnsRuleRemovedMessage] = "Status.DnsRuleRemoved"
     };
 
     private static readonly HashSet<string> SettingsProperties = new(StringComparer.Ordinal)

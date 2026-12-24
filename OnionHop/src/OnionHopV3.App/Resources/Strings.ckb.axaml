@@ -342,6 +342,8 @@
   <x:String x:Key="Status.CancelingConnect">هەوڵی پەیوەندیکردن هەڵوەشێنرێتەوە...</x:String>
   <x:String x:Key="Status.DefaultsRestored">ڕێکخستنە پێشوەختەکان گەڕاوەتەوە.</x:String>
   <x:String x:Key="Status.CheckingComponents">بپشکنینی پێکهاتەکان...</x:String>
+  <x:String x:Key="Status.DnsRuleLeft">ڕێسایەکی DNS کە لە دانیشتنێکی پێشووەوە ماوەتەوە ناهێڵێت بەرنامەکان ماڵپەڕەکان بدۆزنەوە. کرتە لە «پەیوەندی کردن» بکە و ڕێگە بە داواکاریی مۆڵەتی Windows بدە، ئینجا OnionHop لای دەبات.</x:String>
+  <x:String x:Key="Status.DnsRuleRemoved">ڕێسایەکی DNS کە لە دانیشتنێکی پێشووەوە مابووەوە لابرا. گەڕانی ناوەکان دووبارە کار دەکات.</x:String>
 
   <!-- Tray -->
   <x:String x:Key="Tray.Tooltip">OnionHop V3</x:String>

@@ -342,6 +342,8 @@
   <x:String x:Key="Status.CancelingConnect">باغلانتی جاهدی لغو ائدیلیر...</x:String>
   <x:String x:Key="Status.DefaultsRestored">ده‌فالت آیارلار برپا ائدیلدی.</x:String>
   <x:String x:Key="Status.CheckingComponents">کومپونئنت‌لر یوخلانیلیر...</x:String>
+  <x:String x:Key="Status.DnsRuleLeft">اؤنجه‌کی سئانسدان قالان بیر DNS قایداسی پروقراملارین سایتلاری تاپماسینا مانع اولور. «باغلان»ی باسین و Windows ایجازه سوروغونو قبول ائدین، OnionHop اونو سیله‌جک.</x:String>
+  <x:String x:Key="Status.DnsRuleRemoved">اؤنجه‌کی سئانسدان قالان DNS قایداسی سیلیندی. آد آختاریشی یئنه ایشله‌ییر.</x:String>
 
   <!-- Tray -->
   <x:String x:Key="Tray.Tooltip">OnionHop V3</x:String>
