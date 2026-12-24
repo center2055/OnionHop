@@ -34,7 +34,7 @@ def h4(text):
     return hashlib.sha256(text.encode()).hexdigest()[:4]
 
 
-KEEP_IP = re.compile(r"^(10\.77\.|198\.51\.100\.|172\.1[6-9]\.|172\.2\d\.|127\.|198\.18\.|0\.0\.0\.0|1\.1\.1\.1)")
+KEEP_IP = re.compile(r"^(10\.77\.|198\.51\.100\.|172\.1[6-9]\.|172\.2\d\.|127\.|198\.1[89]\.|0\.0\.0\.0|1\.1\.1\.1)")
 KEEP_NAME = re.compile(r"(marker\.test|check\.torproject\.org|printer\.lan|page\.test|\.go|\.json|\.lan)$")
 
 
@@ -254,12 +254,15 @@ class Machine:
             raise RuntimeError(f"machine {n}: no address by DHCP")
         if not ok6:
             say(f"machine {n}: no IPv6 address")
+        self.bg(["stdbuf", "-oL", "ip", "-6", "-ts", "monitor", "route", "address"], log="route6.log")
+        ll = re.search(r"inet6 (fe80\S+)/64", sh(f"ip -6 -o addr show dev {v} scope link").stdout)[1]
+        self.root(f"ip -6 route add default via {ll} dev eth0 metric 2000")
         self.ip4 = re.search(r"inet (10\.77\.\d+\.\d+)", self.root("ip -4 -o addr show dev eth0").stdout)[1]
         if self.stub:
             # stands for systemd-resolved: programs ask 127.0.0.53, that service asks the DNS address of the tunnel
             self.root("echo 'nameserver 127.0.0.53' > /run/systemd/resolve/stub-resolv.conf")
             self.bg(["dnsmasq", "-k", "--conf-file=/dev/null", "--user=nobody", "--listen-address=127.0.0.53", "--bind-interfaces",
-                     "--no-resolv", "--no-hosts", "--cache-size=0", "--server=172.19.0.2", f"--pid-file={self.path('stub.pid')}"],
+                     "--no-resolv", "--no-hosts", "--cache-size=0", "--server=198.19.0.2", f"--pid-file={self.path('stub.pid')}"],
                     log="stub.log")
         return self
 
@@ -372,11 +375,11 @@ class Machine:
 # ---------------------------------------------------------------- the block, as the helper would write it
 HOME4 = "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 224.0.0.0/24, 239.255.0.0/16, 255.255.255.255"
 HOME6 = "fc00::/7, fe80::/10, ff02::/16, ff05::/16"
-TUN4, TUN6 = "172.19.0.0/30", "fdfe:dcba:9876::/126"
+TUN4, TUN6 = "198.19.0.0/30", "fdfe:dcba:9876::/126"
 
 
 def nft_block(home=True, dhcp=True, nd=True, lo=True, dns=True, through=True, established=False, refuse=True,
-              priority=100, allow="gid", flags="", delete_first=True, more_home6="", tun4=TUN4, engine_uid=0):
+              priority=100, allow="gid", flags="", delete_first=True, more_home6="", tun4=TUN4, engine_uid=0, late=True):
     t = "inet onionhop_block"
     s = []
     if delete_first:
@@ -396,6 +399,9 @@ def nft_block(home=True, dhcp=True, nd=True, lo=True, dns=True, through=True, es
         s += ['    oifname "lo" counter accept']
     if established:
         s += ["    ct state established,related counter accept"]
+    s += [f'    oifname "{TUN}" counter accept']
+    if tun4:        # answers and leftovers with the address of the tunnel have no business on the real adapter
+        s += [f"    ip saddr {tun4} counter drop", f"    ip6 saddr {TUN6} counter drop"]
     if allow == "gid":
         s += [f"    meta skgid {GID} counter accept"]
     elif allow == "mark":
@@ -404,13 +410,13 @@ def nft_block(home=True, dhcp=True, nd=True, lo=True, dns=True, through=True, es
         s += [f"    meta skgid {GID} ct mark set {MARK:#x} counter accept", f"    ct mark {MARK:#x} counter accept"]
     if engine_uid:
         s += [f"    meta skuid {engine_uid} counter accept"]
-    s += [f'    oifname "{TUN}" counter accept']
-    if tun4:        # answers and leftovers with the address of the tunnel have no business on the real adapter
-        s += [f"    ip saddr {tun4} counter drop", f"    ip6 saddr {TUN6} counter drop"]
     if dhcp:
         s += ["    udp sport 68 udp dport 67 counter accept", "    udp sport 546 udp dport 547 counter accept"]
     if nd:
         s += ["    icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert, mld2-listener-report } counter accept"]
+    if late:        # "nobody listens here" for a late answer carries the name that was asked
+        s += ["    icmp type destination-unreachable icmp code port-unreachable counter drop",
+              "    icmpv6 type destination-unreachable icmpv6 code port-unreachable counter drop"]
     if home:
         if dns:
             s += ["    meta l4proto { tcp, udp } th dport { 53, 853 } jump refuse"]
@@ -419,6 +425,9 @@ def nft_block(home=True, dhcp=True, nd=True, lo=True, dns=True, through=True, es
     if through:
         s += ["  chain through {", f"    type filter hook forward priority {priority}; policy drop;",
               f'    oifname "{TUN}" counter accept', f'    iifname "{TUN}" counter accept']
+        if late:
+            s += ["    icmp type destination-unreachable icmp code port-unreachable counter drop",
+              "    icmpv6 type destination-unreachable icmpv6 code port-unreachable counter drop"]
         if home:
             s += ["    meta l4proto { tcp, udp } th dport { 53, 853 } jump refuse",
                   "    ip daddr @home4 counter accept", "    ip6 daddr @home6 counter accept"]
@@ -432,8 +441,8 @@ def ipt_block(v6=False, home=True, ok="RETURN", through=True, tun4=TUN4):
     c, f = "ONIONHOP_BLOCK", "ONIONHOP_FWD"
     adm = "icmp6-adm-prohibited" if v6 else "icmp-admin-prohibited"
     s = ["*filter", f":{c} - [0:0]"] + ([f":{f} - [0:0]"] if through else [])
-    s += [f"-A {c} -o lo -j {ok}", f"-A {c} -m owner --gid-owner {GID} -j {ok}", f"-A {c} -o {TUN} -j {ok}",
-          f"-A {c} -s {TUN6 if v6 else tun4} -j DROP"]
+    s += [f"-A {c} -o lo -j {ok}", f"-A {c} -o {TUN} -j {ok}", f"-A {c} -s {TUN6 if v6 else tun4} -j DROP",
+          f"-A {c} -m owner --gid-owner {GID} -j {ok}"]
     if v6:
         s += [f"-A {c} -p udp -m udp --sport 546 --dport 547 -j {ok}"]
         s += [f"-A {c} -p ipv6-icmp -m icmp6 --icmpv6-type {t} -j {ok}" for t in (133, 135, 136, 143)]
@@ -443,6 +452,8 @@ def ipt_block(v6=False, home=True, ok="RETURN", through=True, tun4=TUN4):
         s += [f"-A {f} -o {TUN} -j {ok}", f"-A {f} -i {TUN} -j {ok}"]
     nets = (HOME6 if v6 else HOME4).split(", ")
     for chain in [c] + ([f] if through else []):
+        s += [f"-A {chain} -p ipv6-icmp -m icmp6 --icmpv6-type port-unreachable -j DROP" if v6 else
+              f"-A {chain} -p icmp -m icmp --icmp-type port-unreachable -j DROP"]
         if home:
             for p in ("tcp", "udp"):
                 s += [f"-A {chain} -p {p} -m multiport --dports 53,853 -j REJECT --reject-with {'tcp-reset' if p == 'tcp' else adm}"]
@@ -459,7 +470,7 @@ def ipt_release():
 
 # ---------------------------------------------------------------- the config of the tunnel program
 def singbox(engine=(TOR, LYRE), how="tcp", names=(), socks=9050, network_dns=None, home=True, direct=(), mark=None, strict=True,
-            v6=True, address="172.19.0.1/30", level="debug"):
+            v6=True, address="198.19.0.1/30", level="debug"):
     """how: 'plan'    as in the plan: everything of Tor's programs goes out, their questions too
             'tcp'     only their TCP goes out; names only by the list of names in the bridge lines (direct, obfs4, WebTunnel)
             'tcp+udp' the same plus UDP of the bridge program to ports from 1024 on (Snowflake)
@@ -536,7 +547,7 @@ class TorRun:
         os.makedirs(d, exist_ok=True)
         owner = str(uid or m.who)
         sh(["chown", owner, d]); os.chmod(d, 0o700)
-        rc = [] if socks else ["ControlPort 127.0.0.1:9051"]
+        rc = ["ControlPort 127.0.0.1:9051"] if tag == "tor" else []
         rc += [f"DataDirectory {d}/data", f"SocksPort 127.0.0.1:{socks}" if socks else "SocksPort 0", f"Log notice file {d}/log", "ClientOnly 1",
               "AvoidDiskWrites 1"]
         if kind != "direct":
@@ -551,11 +562,20 @@ class TorRun:
             cmd = ["setpriv", f"--reuid={uid}", f"--regid={uid}", "--clear-groups"] + cmd
         self.p = m.bg(cmd, log=f"{tag}.out", user=not uid)
 
+    def control(self, *lines):
+        text = "\r\n".join(("AUTHENTICATE",) + lines + ("QUIT", ""))
+        return self.m.root(["python3", "-c", "import socket,sys\ns=socket.create_connection(('127.0.0.1',9051),5)\ns.sendall(sys.argv[1].encode())\n"
+                            "s.settimeout(3)\nd=b''\nwhile True:\n x=s.recv(999)\n if not x: break\n d+=x\nprint(d.decode().replace(chr(13)+chr(10),' / '))", text]).stdout.strip()
+
     def open_socks(self, port=9050):
         """Opens the door for programs only now."""
-        return self.m.root(["python3", "-c", "import socket\ns=socket.create_connection(('127.0.0.1',9051),5)\n"
-                            f"s.sendall(b'AUTHENTICATE\\r\\nSETCONF SocksPort=\"127.0.0.1:{port}\"\\r\\nQUIT\\r\\n')\n"
-                            "s.settimeout(3)\nd=b''\nwhile True:\n x=s.recv(999)\n if not x: break\n d+=x\nprint(d.decode().replace(chr(13)+chr(10),' / '))"]).stdout.strip()
+        return self.control(f'SETCONF SocksPort="127.0.0.1:{port}"')
+
+    def nudge(self):
+        """Tells Tor to close all connections and to begin again."""
+        a = self.control("SETCONF DisableNetwork=1")
+        time.sleep(0.5)
+        return a + self.control("SETCONF DisableNetwork=0")
 
     def percent(self):
         try:

@@ -90,6 +90,11 @@ def home(m):
     t0 = time.time()
     r = m.probe("udp", m.router, 53, n=1, data="dns:u.marker.test")
     row(G, "port 53 rule switched off", "the question gets out", r, "answer" in r, "counter")
+    # a home device by a public IPv6 address of the same network
+    a = m.probe("tcp", m.router6, 8080, n=1, data="GET / HTTP/1.0\r\n\r\n")
+    m.block(nft_block(more_home6=f", 2001:db8:{m.n}::/64"))
+    b = m.probe("tcp", m.router6, 8080, n=1, data="GET / HTTP/1.0\r\n\r\n")
+    row(G, "home device by its public IPv6 address", "refused with the fixed list, answers with the prefix of the adapter in the list", f"{a} / {b}", "ECONN" in a and "answer" in b)
     m.block(nft_block(home=False))
     t0 = time.time()
     r = m.probe("tcp", m.printer, 8080, n=1, data="GET / HTTP/1.0\r\n\r\n")
@@ -324,12 +329,12 @@ def tunnel_alone(m):
     # a program that asks and does not wait: the kernel answers the late answer with an error message to the "router"
     res = {}
     for word, own in (("held", TUN4), ("free", "")):
-        m.block(nft_block(tun4=own))
+        m.block(nft_block(tun4=own, late=bool(own)))
         t0 = time.time()
         for i in range(20):
             m.user(["python3", "-c", "import socket\ns=socket.socket(2,2)\ns.sendto(bytes.fromhex('123401000001000000000000')"
                     f"+bytes([{len(word) + 1}])+b'{word}x'+bytes([6])+b'marker'+bytes([4])+b'test'+bytes([0,0,1,0,1]),('{m.router}',53))"])
-        res[word] = m.count(t0, lambda r: r.proto == 1 and word in r.name)
+        res[word] = m.count(t0, lambda r: r.proto == 1 and word in r.name, 1)
     m.block(nft_block())
     row(G, "error messages of the kernel with the name of the question, sender = address of the tunnel, held back by address", "0", res["held"], res["held"] == 0)
     row(G, "the same without the rule for the address of the tunnel", "they go to the router", res["free"], res["free"] > 0, "counter")

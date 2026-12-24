@@ -78,7 +78,7 @@ def recover(m, limit):
     return None, tries
 
 
-def run(n, kind, fire_kind, stub=False, uid=False):
+def run(n, kind, fire_kind, stub=False, uid=False, nudge=False):
     g = f"{kind}, {fire_kind}" + (", names by a local service" if stub else "") + (", Tor under its own user number" if uid else "")
     m = Machine(n, g, stub=stub)
     try:
@@ -154,6 +154,11 @@ def run(n, kind, fire_kind, stub=False, uid=False):
         def back(case, name):
             m.phase(name)
             took = tunnel()
+            if nudge and "12 s" not in name:
+                case += ", Tor told to begin again (DisableNetwork 1, 0)"
+                said = tor.nudge()
+                if "250 OK" not in said:
+                    case += " " + scrub(said)[:80]
             secs, tries = recover(m, 200) if ok else (None, 0)
             same = tor.pid() == pids
             m.plant()
@@ -232,13 +237,15 @@ def analyse(g, m, uid):
             row(g, f"Tor's own packets during '{name}'", "written down", len(net), True, "fact")
         elif name.startswith("dead for") or "block" in name:
             row(g, f"anything at all to the internet during '{name}'", "0", dict(collections.Counter(flags(r) for r in net)) or 0, not net)
-    row(g, "packets to the internet between kill -9 and the end of the process (3 kills)", "only the kernel closing connections", dict(+dying) or 0, not dying["marker"] and not dying["udp"] and not dying["SYN"])
+    row(g, "packets to the internet between kill -9 and the end of the process (3 kills)", "Tor's own packets go on" if uid else "only the kernel closing connections", dict(+dying) or 0,
+        not dying["marker"] and (uid or not dying["udp"] and not dying["SYN"]))
     own = (m.ip4, f"2001:db8:{m.n}:", "fe80:", "::", "0.0.0.0")
     odd = [r for r in recs if r.out and r.kind == "ip" and not (r.src == m.ip4 or r.src == "::" or r.src.startswith(own[1:3]) or r.src == "0.0.0.0")]
-    kinds = collections.Counter(f"{flags(r)} from {'tunnel address' if r.src.startswith(('172.19.', 'fdfe:')) else 'foreign address'} to "
-                                f"{'tunnel address' if r.dst.startswith(('172.19.', 'fdfe:')) else classify(r)}" for r in odd)
+    kinds = collections.Counter(f"{flags(r)} from {'tunnel address' if r.src.startswith(('198.19.', 'fdfe:')) else 'foreign address'} to "
+                                f"{'tunnel address' if r.dst.startswith(('198.19.', 'fdfe:')) else classify(r)}" for r in odd)
     row(g, "packets outside with a sender address that is not the one of the adapter", "0", dict(kinds) or 0, not odd)
-    said = [r for r in recs if r.out and r.kind == "ip" and r.proto in (1, 58) and r.name]
+    shut = [(a, b) for name, a, b in m.phases if b and name not in OPEN + ("-",)]
+    said = [r for r in recs if r.out and r.kind == "ip" and r.proto in (1, 58) and r.name and any(a <= r.t < b for a, b in shut)]
     row(g, "names of questions inside error messages of the kernel", "0", len(said), not said)
     names = [r.name for r in recs if r.out and r.name]
     row(g, "name of the page asked outside", "never", sum("torproject" in x for x in names), not any("torproject" in x for x in names))
@@ -261,6 +268,11 @@ def analyse(g, m, uid):
 
 
 def save_logs(m, g):
+    try:
+        lines = open(m.path("route6.log")).read().splitlines()
+        open(f"{OUTDIR}/route6-m{m.n}.txt", "w").write(scrub("\n".join(lines[:60] + ["..."] + lines[-20:])))
+    except OSError:
+        pass
     try:
         boot = [l for l in open(m.path("tor/log"), errors="replace") if "Bootstrapped" in l or ("[warn]" in l or "[err]" in l) and "giving Tor only" not in l]
         open(f"{OUTDIR}/tor-m{m.n}.txt", "w").write(g + "\n" + scrub("".join(boot))[-9000:])

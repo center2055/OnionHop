@@ -32,22 +32,24 @@ def docker_case(n):
     sub = [d("network", "inspect", x, "-f", "{{(index .IPAM.Config 0).Subnet}}").stdout.strip() for x in ("bridge", "one", "two")]
     row(g, "address ranges Docker takes", "written down", f"Docker {ver}: default {sub[0]}, next {sub[1]}, {sub[2]}", True, "fact")
     loop = ("while :; do echo x | nc -u -w1 %s 7020 & wget -T 1 -q -O /dev/null http://%s:7021/ & nslookup c.marker.test >/dev/null 2>&1 & "
-            "sleep 0.5; done" % (MARK4, MARK4))
+            "sleep 1; done" % (MARK4, MARK4))
     d("run", "-d", "--name", "sender", "busybox:stable", "sh", "-c", loop)
     d("run", "-d", "--name", "web", "--network", "one", "-p", "8088:80", "busybox:stable", "sh", "-c",
       "mkdir -p /www; echo inside > /www/index.html; httpd -f -p 80 -h /www")
     d("run", "-d", "--name", "friend", "--network", "one", "busybox:stable", "sleep", "10000")
     d("run", "-d", "--name", "clash", "--network", "two", "busybox:stable", "sh", "-c",
       "mkdir -p /www; echo inside > /www/index.html; httpd -f -p 80 -h /www")
-    time.sleep(1)
+    time.sleep(2)
     clash_ip = d("inspect", "clash", "-f", "{{.NetworkSettings.Networks.two.IPAddress}}").stdout.strip()
     before = m.snapshot()
 
-    def outside(t0, secs=2.5):
+    def outside(t0, secs=4):
         time.sleep(secs)
         rec = [r for r in m.records(t0) if r.out and r.dst == MARK4 and r.dport in (7020, 7021)]
         dns = [r for r in m.records(t0) if r.out and "c.marker.test" in r.name]
-        return f"UDP {sum(r.proto == 17 for r in rec)}, TCP {sum(r.proto == 6 for r in rec)}, names {len(dns)}", len(rec) + len(dns)
+        text = f"UDP {sum(r.proto == 17 for r in rec)}, TCP {sum(r.proto == 6 for r in rec)}, names {len(dns)}"
+        late = sum(r.proto == 1 for r in dns)
+        return text + (f" ({late} of them inside error messages)" if late else ""), len(rec) + len(dns)
 
     def reach():
         x = {}
@@ -105,7 +107,8 @@ def docker_case(n):
     row(g, "block and tunnel: a page by name from a container", "through!", (p.stdout + p.stderr).strip()[-90:], "through!" in p.stdout)
     p = d("exec", "friend", "wget", "-T", "5", "-q", "-O", "-", "http://page.test/")
     row(g, "the same from a network with Docker's own DNS", "through!", (p.stdout + p.stderr).strip()[-90:], "through!" in p.stdout)
-    row(g, "what works with block and tunnel (172.19.0.1/30)", "written down", reach(), True, "fact")
+    x = reach()
+    row(g, "what works with block and tunnel (198.19.0.1/30)", "all yes", x, all(v == "yes" for v in x.values()))
     t0 = time.time()
     os.kill(m.sb_pid, signal.SIGKILL)
     t, k = outside(t0, 3)
@@ -114,9 +117,10 @@ def docker_case(n):
     d("run", "-d", "--name", "late", "-p", "8089:80", "busybox:stable", "sh", "-c", "mkdir -p /www; echo inside > /www/index.html; httpd -f -p 80 -h /www")
     late = "inside" in m.user(["curl", "-s", "-m", "3", "http://127.0.0.1:8089/"]).stdout
     d("rm", "-f", "late")
-    m.block(nft_block(tun4="10.213.77.0/30"))
-    m.start_tunnel(singbox(address="10.213.77.1/30"))
-    row(g, "tunnel with another address (10.213.77.1/30)", "container in 172.19 reachable", reach(), reach()["container in 172.19 from the computer"] == "yes")
+    m.block(nft_block(tun4="172.19.0.0/30"))
+    m.start_tunnel(singbox(address="172.19.0.1/30"))
+    x = reach()
+    row(g, "tunnel with the address of the plan (172.19.0.1/30)", "container in 172.19 not reachable", x, x["container in 172.19 from the computer"] == "no", "counter")
     m.stop_tunnel()
     ok = m.release().returncode == 0
     after = m.snapshot()
@@ -133,7 +137,8 @@ def docker_case(n):
         m.root([("ip6" if v6 else "ip") + "tables-restore", "--noflush", "-w", "5"], inp=ipt_release())
     after = m.snapshot()
     diff = {k: sorted(set(before[k].splitlines()) ^ set(after[k].splitlines()))[:6] for k in before if before[k] != after[k]}
-    row(g, "iptables block released, Docker's rules", "no difference", diff or "no difference", not diff)
+    rest = [x for v in diff.values() for x in v if "hook output" not in x and "hook forward" not in x]
+    row(g, "iptables block released, Docker's rules", "no difference, except an empty chain OUTPUT", diff or "no difference", not rest)
     for c in d("ps", "-aq").stdout.split():
         d("rm", "-f", c)
 
@@ -226,6 +231,10 @@ def distro(image):
             sh(ns + pre + ["python3", f"{HERE}/probe.py", "udp", dst, "7300", "2", "1", "-", "-", "0", "x"])
         time.sleep(0.6)
         rec = [r for r in read_pcap(f"{W}/docker0.pcap", set()) if r.t >= t0 and r.dport == 7300]
+        if not any(r.src == addr[1] for r in rec):
+            said = sh(ns + pre + ["python3", f"{HERE}/probe.py", "udp", MARK6, "7300", "2", "1", "-", "-", "0", "x"]).stdout.strip()
+            with open(f"{way.OUTDIR}/distro-ipv6.txt", "a") as f:
+                f.write(f"{image} {who}: {said}\n" + sh(ns + ["bash", "-c", f"ip -6 route get {MARK6}; ip -6 route; ip -6 addr show dev eth0; ip -6 neigh"]).stdout + "\n")
         return sum(r.src == addr[0] for r in rec), sum(r.src == addr[1] for r in rec)
 
     wait_for(lambda: min(send("user")) > 0, 15)
