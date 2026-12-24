@@ -1,14 +1,39 @@
 # The phases of the experiment. Every phase starts the tunnel, asks everything at once and stops it.
 function Invoke-Phases {
-    Phase-Baseline
-    Phase-Whole
-    Phase-Counter
-    Phase-Sites
-    Phase-Some
-    Phase-DnsChange
-    Phase-Stop
-    Phase-Epoch
-    Phase-Real
+    switch ($Part) {
+        'a' { Phase-Baseline; Phase-Whole; Phase-Counter; Phase-Sites; Phase-Some }
+        'b' { Phase-DnsChange; Phase-Stop; Phase-BrowserStop; Phase-Epoch; Phase-SecondAdapter; Phase-NetworkChange }
+        'c' { Phase-Real }
+        'd' { Phase-NotThere; Phase-Stall; Phase-Refusal; Phase-Onion; Phase-Warm }
+    }
+}
+
+$Browsers = @{
+    chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", '--headless=new --disable-gpu --no-first-run --no-default-browser-check --disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable --user-data-dir="{d}" {u}')
+    edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", '--headless=new --disable-gpu --no-first-run --no-default-browser-check --disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable --user-data-dir="{d}" {u}')
+    firefox = @("$env:ProgramFiles\Mozilla Firefox\firefox.exe", '-headless -no-remote -profile "{d}" {u}')
+}
+# Starts every browser on an address of its own. {t} is its made-up name.
+function Start-Browsers([string]$prefix, [string]$url) {
+    $run = @()
+    foreach ($b in $Browsers.Keys) {
+        $id = "$prefix$b"
+        $K[$id] = New-Token $id
+        $script:R[$id] = [bool](Test-Path $Browsers[$b][0])
+        if (-not $script:R[$id]) { continue }
+        $d = "$Lab\work\$id"; New-Item -ItemType Directory -Force $d | Out-Null
+        $run += Start-Hidden $Browsers[$b][0] $Browsers[$b][1].Replace('{d}', $d).Replace('{u}', $url.Replace('{t}', $K[$id]))
+    }
+    return $run
+}
+function Stop-Browsers($run) { foreach ($p in $run) { [void](Read-Program "$env:SystemRoot\System32\taskkill.exe" "/F /T /PID $($p.Id)" 10) } }
+function Wait-TorSaw([string[]]$ids, [int]$times, [int]$seconds) {
+    $end = [DateTime]::UtcNow.AddSeconds($seconds)
+    while ([DateTime]::UtcNow -lt $end) {
+        $text = Read-Shared "$Lab\work\tor.jsonl"
+        if (@($ids | Where-Object { [regex]::Matches($text, $K[$_]).Count -lt $times }).Count -eq 0) { return }
+        Start-Sleep -Milliseconds 500
+    }
 }
 
 function Phase-Baseline {
@@ -26,7 +51,9 @@ function Phase-Baseline {
         (Case 'n10' 'direct' 'gai|{t}.local'),
         (Case 'n11' 'direct' 'svc|{t}.github.io|HTTPS'),
         (Case 'n12' 'direct' 'ntp|time.google.com|fam=6'),
-        (Case 'n13' 'direct' 'ntp|ptbtime1.ptb.de|fam=4')
+        (Case 'n13' 'direct' 'ntp|ptbtime1.ptb.de|fam=4'),
+        (Case 'n14' 'direct' 'flood|127.0.0.1|4445|3|timeout=300'),
+        (Case 'n15' 'direct' 'tcp|127.0.0.1|4446')
     ) 15
 }
 
@@ -58,6 +85,7 @@ function Phase-Whole {
         (Case 't11' 'tor' 'udpdns|8.8.8.8|{t}.names.example|TXT'),
         (Case 't12' 'tor' 'tcp|{t}.onion|80'),
         (Case 't13' 'tor' 'svc|{t}.onion|AAAA'),
+        (Case 't26' 'tor' 'own|{t}.onion|80'),
         (Case 't14' 'tor' 'tcp|{t}.names.example|80|fam=6'),
         (Case 't15' 'tor' 'tcp|2606:4700:4700::1111|80'),
         (Case 't16' 'tor' "tcp|$RangeIp|80"),
@@ -84,22 +112,23 @@ function Phase-Whole {
         (Case 'b3' 'blocked' "tcp|$NetDns|80"),
         (Case 'b4' 'blocked' 'ntp|time.google.com|fam=4'),
         (Case 'b5' 'blocked' 'tcp|{t}.github.io|80|fam=6'),
+        (Case 'd10' 'direct' "udpdns|$NetDns|{t}.github.io|A|timeout=3000"),
         (Case 'o1' 'other' 'tcp|{t}.names.example|80'),
         (Case 'o2' 'other' 'ntp|time.google.com|fam=4'),
-        (Case 'f1' 'other' 'flood|flood1.names.example|4444|70|timeout=300')
+        (Case 'a1' 'folder' 'tcp|{t}.names.example|80'),
+        (Case 'a2' 'named' 'tcp|{t}.names.example|80'),
+        (Case 'a3' 'folder' 'ntp|time.google.com|fam=4'),
+        (Case 'bs1' 'blockedshort' 'tcp|{t}.names.example|80'),
+        (Case 'p2' 'torshort' 'tcp|{t}.names.example|80'), (Case 'p2i' 'torshort' 'image')
     )
     $dns = Start-Hidden $Apps.other "dnsserver 127.0.0.1 53 $RealIp `"$Lab\work\home1.jsonl`""
     Invoke-Cases $cases 25
-    # the same program started with other upper and lower case, and through its short name
-    foreach ($v in @(@('p1', $Apps.tor.ToUpperInvariant().Replace([string][char]0xDC, [string][char]0xFC)), @('p2', (New-Object -ComObject Scripting.FileSystemObject).GetFile($Apps.tor).ShortPath))) {
-        $Apps[$v[0]] = $v[1]
-        Invoke-Cases @((Case $v[0] $v[0] 'tcp|{t}.names.example|80'), (Case "$($v[0])i" $v[0] 'image')) 8
-    }
-    $script:R['pshort'] = "$($Apps.p2)"
+    $Apps['p1'] = $Apps.tor.ToUpperInvariant().Replace([string][char]0xDC, [string][char]0xFC)
+    Invoke-Cases @((Case 'p1' 'p1' 'tcp|{t}.names.example|80'), (Case 'p1i' 'p1' 'image')) 8
     $script:PingFrom = Epoch
     $K['i1'] = New-Token 'i1'
-    & "$env:SystemRoot\System32\PING.EXE" -n 2 -w 800 9.9.9.9 | Out-Null; $script:R['i0'] = $LASTEXITCODE
-    $script:R['i1'] = (& "$env:SystemRoot\System32\PING.EXE" -n 1 -w 800 "$($K['i1']).names.example" | Out-String)
+    $script:R['i0'] = Read-Program "$env:SystemRoot\System32\PING.EXE" '-n 2 -w 800 9.9.9.9' 10
+    $script:R['i1'] = Read-Program "$env:SystemRoot\System32\PING.EXE" "-n 1 -w 800 $($K['i1']).names.example" 15
     $script:PingTo = Epoch
     if (-not $dns.HasExited) { $dns.Kill() }
     Phase-Browsers
@@ -107,24 +136,9 @@ function Phase-Whole {
 }
 
 function Phase-Browsers {
-    $list = @{
-        chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", '--headless=new --disable-gpu --no-first-run --no-default-browser-check --user-data-dir="{d}" {u}')
-        edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", '--headless=new --disable-gpu --no-first-run --no-default-browser-check --user-data-dir="{d}" {u}')
-        firefox = @("$env:ProgramFiles\Mozilla Firefox\firefox.exe", '-headless -no-remote -profile "{d}" {u}')
-    }
-    $run = @()
-    foreach ($b in $list.Keys) {
-        foreach ($kind in 'names.example', 'onion') {
-            $id = "w$b$($kind.Substring(0, 1))"
-            $K[$id] = New-Token $id
-            $script:R[$id] = [bool](Test-Path $list[$b][0])
-            if (-not $script:R[$id]) { continue }
-            $d = "$Lab\work\$id"; New-Item -ItemType Directory -Force $d | Out-Null
-            $run += Start-Hidden $list[$b][0] $list[$b][1].Replace('{d}', $d).Replace('{u}', "http://$($K[$id]).$kind/")
-        }
-    }
-    Start-Sleep -Seconds 14
-    foreach ($p in $run) { & "$env:SystemRoot\System32\taskkill.exe" /F /T /PID $p.Id 2>&1 | Out-Null }
+    $run = Start-Browsers 'w' 'http://{t}.names.example/'
+    Wait-TorSaw @('wchrome', 'wedge', 'wfirefox') 1 35
+    Stop-Browsers $run
 }
 
 function Phase-Counter {
@@ -143,12 +157,16 @@ function Phase-Counter {
     Stop-Tunnel $t 'ctrlc'
 
     $t = Start-Tunnel 'whole-nohttps' 40
-    Invoke-Cases @((Case 'c2' 'tor' 'svc|{t}.names.example|HTTPS'), (Case 'c2b' 'tor' 'udpdns|8.8.8.8|{t}.names.example|HTTPS')) 10
+    Invoke-Cases @((Case 'c2' 'tor' 'svc|{t}.names.example|HTTPS'), (Case 'c2b' 'tor' 'udpdns|8.8.8.8|{t}.names.example|HTTPS'),
+        (Case 'c3' 'torshort' 'tcp|{t}.names.example|80'), (Case 'c4' 'blockedshort' 'tcp|{t}.names.example|80')) 10
     Stop-Tunnel $t 'ctrlc'
 
-    $t = Start-Tunnel 'whole-drop' 50
-    Invoke-Cases @((Case 'f2' 'other' 'flood|flood2.names.example|4444|70|timeout=300')) 25
-    Stop-Tunnel $t 'ctrlc'
+    foreach ($x in @(@('f1', 'whole'), @('f2', 'whole-drop'))) {
+        $t = Start-Tunnel $x[1] 50
+        $K[$x[0]] = New-Token $x[0]
+        Invoke-Cases @((Case $x[0] 'blocked' "series|$($K[$x[0]]).names.example|80|70|30|timeout=6000")) 25
+        Stop-Tunnel $t 'ctrlc'
+    }
 
     $t = Start-Tunnel 'whole-v4only' 40
     Invoke-Cases @((Case 'v1' 'tor' 'tcp|2606:4700:4700::1111|80'), (Case 'v2' 'tor' 'gai|{t}.names.example'), (Case 'v3' 'tor' 'svc|{t}.names.example|AAAA'), (Case 'v4' 'direct' 'tcp|{t}.github.io|80')) 10
@@ -162,29 +180,31 @@ function Phase-Counter {
 function Phase-Sites {
     Say '--- rules for sites'
     $de = 'ip-' + $CountryIp.Replace('.', '-'); $rg = 'ip-' + $RangeIp.Replace('.', '-')
-    $t = Start-Tunnel 'sites' 60
-    Invoke-Cases @(
-        (Case 's1' 'tor' "tcp|{t}.$de.names.example|80"),
-        (Case 's2' 'tor' 'tcp|{t}.ip-93-184-215-14.names.example|80'),
-        (Case 's3' 'tor' "tcp|{t}.$rg.names.example|80"),
-        (Case 's4' 'tor' "tcp|$CountryIp|80"),
-        (Case 's5' 'tor' 'tcp|{t}.doubleclick.net|80'),
-        (Case 's6' 'direct' 'tcp|{t}.doubleclick.net|80'),
-        (Case 's7' 'tor' 'tcp|{t}.github.io|80'),
-        (Case 's8' 'tor' 'tcp|{t}.both.example|80'),
-        (Case 's9' 'tor' 'tcp|{t}.ip-203-0-113-9.names.example|80'),
-        (Case 's10' 'tor' 'tcp|{t}.onion|80'),
-        (Case 's11' 'tor' 'tcp|1.1.1.1|80|host={t}.doubleclick.net'),
-        (Case 's12' 'tor' 'tcp|nx-{t}.names.example|80'),
-        (Case 's13' 'tor' 'ntp|{t}.ip-192-53-103-108.names.example|fam=4'),
-        (Case 's14' 'tor' "tcp|{t}.$de.names.example|80|fam=6"),
-        (Case 'sd1' 'direct' 'tcp|www.heise.de|80'),
-        (Case 'sd2' 'direct' 'tcp|{t}.github.io|80'),
-        (Case 'sd3' 'direct' 'ntp|time.google.com|fam=4'),
-        (Case 'sd4' 'direct' 'ntp|time.google.com|fam=6'),
-        (Case 'so1' 'other' "tcp|{t}.$de.names.example|80")
-    ) 15
-    Stop-Tunnel $t 'ctrlc'
+    foreach ($v in '', '_loop') {
+        $t = Start-Tunnel $(if ($v) { 'sites-inloop' } else { 'sites' }) 60
+        Invoke-Cases @(
+            (Case "s1$v" 'tor' "tcp|{t}.$de.names.example|80"),
+            (Case "s2$v" 'tor' 'tcp|{t}.ip-93-184-215-14.names.example|80'),
+            (Case "s3$v" 'tor' "tcp|{t}.$rg.names.example|80"),
+            (Case "s4$v" 'tor' "tcp|$CountryIp|80"),
+            (Case "s5$v" 'tor' 'tcp|{t}.doubleclick.net|80'),
+            (Case "s6$v" 'direct' 'tcp|{t}.doubleclick.net|80'),
+            (Case "s7$v" 'tor' 'tcp|{t}.github.io|80'),
+            (Case "s8$v" 'tor' 'tcp|{t}.both.example|80'),
+            (Case "s9$v" 'tor' 'tcp|{t}.ip-203-0-113-9.names.example|80'),
+            (Case "s10$v" 'tor' 'own|{t}.onion|80'),
+            (Case "s11$v" 'tor' 'tcp|1.1.1.1|80|host={t}.doubleclick.net'),
+            (Case "s12$v" 'tor' 'tcp|nx-{t}.names.example|80'),
+            (Case "s13$v" 'tor' 'ntp|{t}.ip-192-53-103-108.names.example|fam=4'),
+            (Case "s14$v" 'tor' "tcp|{t}.$de.names.example|80|fam=6"),
+            (Case "sd1$v" 'direct' 'tcp|www.heise.de|80'),
+            (Case "sd2$v" 'direct' 'tcp|{t}.github.io|80'),
+            (Case "sd3$v" 'direct' 'ntp|time.google.com|fam=4'),
+            (Case "sd4$v" 'direct' 'ntp|time.google.com|fam=6'),
+            (Case "so1$v" 'other' "tcp|{t}.$de.names.example|80")
+        ) 15
+        Stop-Tunnel $t 'ctrlc'
+    }
     $t = Start-Tunnel 'sites-noresolve' 40
     Invoke-Cases @(
         (Case 'x1' 'tor' "tcp|{t}.$de.names.example|80"), (Case 'x2' 'tor' "tcp|{t}.$rg.names.example|80"),
@@ -205,7 +225,7 @@ function Phase-Some {
         (Case 'm7' 'other' 'svc|{t}.names.example|TXT'), (Case 'm8' 'other' 'ntp|time.google.com|fam=6')
     ) 12
     $K['m9'] = New-Token 'm9'
-    $script:R['m9'] = (& "$env:SystemRoot\System32\PING.EXE" -n 2 -w 700 "$($K['m9']).github.io" | Out-String)
+    $script:R['m9'] = Read-Program "$env:SystemRoot\System32\PING.EXE" "-n 2 -w 700 $($K['m9']).github.io" 15
     Stop-FakeTor
     Invoke-Cases @((Case 'm10' 'other' 'tcp|{t}.github.io|80'), (Case 'm11' 'other' 'svc|{t}.names.example|TXT')) 20
     Start-FakeTor
@@ -213,13 +233,14 @@ function Phase-Some {
     $t = Start-Tunnel 'some-icmp' 30
     $K['m12'] = New-Token 'm12'
     $script:PingIcmpFrom = Epoch
-    $script:R['m12'] = (& "$env:SystemRoot\System32\PING.EXE" -n 2 -w 700 "$($K['m12']).github.io" | Out-String)
+    $script:R['m12'] = Read-Program "$env:SystemRoot\System32\PING.EXE" "-n 2 -w 700 $($K['m12']).github.io" 15
     $script:PingIcmpTo = Epoch
     Stop-Tunnel $t 'ctrlc'
 }
 
 function Phase-DnsChange {
     Say '--- another DNS server while the tunnel is up'
+    Start-FakeTor
     $t = Start-Tunnel 'whole' 120
     $script:DnsSteps = @()
     foreach ($step in @(@('google', '8.8.8.8'), @('back', $null), @('own', '127.0.0.1'), @('back2', $null))) {
@@ -235,7 +256,12 @@ function Phase-DnsChange {
             Invoke-Cases @((Case $id 'direct' 'tcp|{t}.github.io|80|timeout=2500')) 6
             if ($s.ElapsedMilliseconds -lt 700) { Start-Sleep -Milliseconds (700 - $s.ElapsedMilliseconds) }
         }
-        if ($step[0] -eq 'own') { Invoke-Cases @((Case 'h1' 'tor' 'gai|{t}.lan'), (Case 'h2' 'tor' 'gai|{t}'), (Case 'h3' 'tor' 'udpdns|8.8.8.8|{t}|A')) 10 }
+        if ($step[0] -eq 'own') { Invoke-Cases @((Case 'h1' 'tor' 'gai|{t}.lan'), (Case 'h2' 'tor' 'gai|{t}'), (Case 'h3' 'tor' 'udpdns|8.8.8.8|{t}|A')) 14
+            # the tunnel's own adapter gets the search domain of the network
+            Set-DnsClient -InterfaceAlias $t.iface -ConnectionSpecificSuffix 'lan'
+            Start-Sleep -Milliseconds 500
+            Invoke-Cases @((Case 'h4' 'tor' 'gai|{t}'), (Case 'h5' 'direct' 'gai|{t}'), (Case 'h6' 'tor' 'gai|{t}.lan')) 14
+        }
         $script:DnsSteps += , @($step[0], $step[1], $at, $done, $ids)
         if ($home2 -and -not $home2.HasExited) { $home2.Kill() }
     }
@@ -254,12 +280,28 @@ function Phase-Stop {
             $w += Start-Hidden $Apps[$app] "watch $($K[$id]).github.io 80 20 `"$Lab\work\$id.jsonl`""
         }
         Start-Sleep -Seconds 4
+        $cacheUp = @(Get-DnsClientCache -ErrorAction SilentlyContinue | Where-Object { $_.Entry -match "k${no}(direct|tor)z" -and $_.Data } | ForEach-Object { "$($_.Data) ttl $($_.TimeToLive)" })
         Stop-Tunnel $t $s[1]
         $flushed = $null
         if ($s[2]) { & $Apps.other flush | Out-Null; $flushed = Epoch }
         $cache = @(Get-DnsClientCache -ErrorAction SilentlyContinue | Where-Object { $_.Entry -match "k${no}(direct|tor)z" -and $_.Data } | ForEach-Object { "$($_.Data) ttl $($_.TimeToLive)" })
         foreach ($p in $w) { if (-not $p.WaitForExit(22000)) { $p.Kill() } }
-        $script:Stops += , @($s, $t, $cache, $flushed, $no)
+        $script:Stops += , @($s, $t, $cache, $flushed, $no, $cacheUp)
+    }
+}
+
+function Phase-BrowserStop {
+    Say '--- browsers with an open page while the tunnel is stopped'
+    Start-FakeTor
+    $script:BrowserStops = @()
+    foreach ($how in 'ctrlc', 'kill') {
+        $t = Start-Tunnel 'whole' 80
+        $run = Start-Browsers "v$how" 'http://{t}.github.io/hold'
+        Wait-TorSaw @("v${how}chrome", "v${how}edge", "v${how}firefox") 4 40
+        Stop-Tunnel $t $how
+        Start-Sleep -Seconds 20
+        Stop-Browsers $run
+        $script:BrowserStops += , @($how, $t)
     }
 }
 
@@ -279,59 +321,242 @@ function Phase-Epoch {
     }
 }
 
+function Phase-SecondAdapter {
+    Say '--- a second network adapter'
+    Start-FakeTor
+    $script:R['adapter'] = & $Apps.other loopadapter
+    Start-Sleep -Seconds 2
+    $a = Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceDescription -like '*Loopback*' } | Select-Object -First 1
+    $script:SecondSteps = @()
+    if (-not $a) { Say "no second adapter: $($R['adapter'])"; return }
+    New-NetIPAddress -InterfaceIndex $a.ifIndex -IPAddress 10.77.0.2 -PrefixLength 24 | Out-Null
+    Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ServerAddresses 10.77.0.53
+    Set-NetIPInterface -InterfaceIndex $a.ifIndex -AddressFamily IPv4 -InterfaceMetric 2000
+    Start-Sleep -Seconds 1
+    $t = Start-Tunnel 'whole' 110
+    foreach ($step in 'no gateway', 'gateway, worse metric', 'adapter gone again') {
+        if ($step -like 'gateway*') { New-NetRoute -InterfaceIndex $a.ifIndex -DestinationPrefix '0.0.0.0/0' -NextHop 10.77.0.1 -RouteMetric 500 | Out-Null; Start-Sleep -Seconds 7 }
+        if ($step -like 'adapter*') { Disable-NetAdapter -Name $a.Name -Confirm:$false; Start-Sleep -Seconds 7 }
+        $n = $script:SecondSteps.Count; $ids = @()
+        foreach ($i in 1..5) { $id = "u$n$i"; $ids += $id; Invoke-Cases @((Case $id 'direct' 'tcp|{t}.github.io|80|timeout=9000'), (Case "${id}t" 'tor' 'tcp|{t}.names.example|80')) 14 }
+        $script:SecondSteps += , @($step, $ids)
+    }
+    Stop-Tunnel $t 'ctrlc'
+}
+
+function Phase-NetworkChange {
+    Say '--- the network goes away and comes back'
+    Start-FakeTor
+    $t = Start-Tunnel 'whole' 100
+    $name = (Get-NetAdapter -InterfaceIndex $IfIndex).Name
+    [IO.File]::WriteAllText("$Lab\work\renew.cmd", "ping -n 3 127.0.0.1 >nul`r`nipconfig /release `"$name`"`r`nping -n 6 127.0.0.1 >nul`r`nipconfig /renew `"$name`"`r`n")
+    $script:NetFrom = Epoch
+    $p = Start-Hidden "$env:SystemRoot\System32\cmd.exe" "/c `"$Lab\work\renew.cmd`"" "$Lab\work"
+    $script:NetIds = @(); $script:NetBack = $null; $script:NetGone = $null
+    $end = (Epoch) + 45
+    while ((Epoch) -lt $end) {
+        $has = @(Get-NetIPAddress -InterfaceIndex $IfIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -eq $RealIp -and $_.AddressState -eq 'Preferred' }).Count -gt 0
+        if (-not $has -and -not $script:NetGone) { $script:NetGone = Epoch }
+        if ($has -and $script:NetGone -and -not $script:NetBack) { $script:NetBack = Epoch; $end = (Epoch) + 14 }
+        $id = "j$($script:NetIds.Count)"; $script:NetIds += $id
+        Invoke-Cases @((Case $id 'direct' 'tcp|{t}.github.io|80|timeout=2000'), (Case "${id}t" 'tor' 'tcp|{t}.names.example|80|timeout=2000')) 5
+        Start-Sleep -Milliseconds 300
+    }
+    if (-not $p.HasExited) { [void]$p.WaitForExit(20000) }
+    Stop-Tunnel $t 'ctrlc'
+}
+
+# ---- questions that came up in the first run -----------------------------------------------------
+function Phase-NotThere {
+    Say '--- names and records that do not exist'
+    $list = @(@('txt', 'svc|nx-{t}.names.example|TXT'), @('srv', 'svc|nx-{t}.names.example|SRV'), @('lan', 'gai|{t}.lan'), @('ptr', 'svc|1.2.0.10.in-addr.arpa|PTR'), @('nodot', 'gai|{t}'))
+    $script:NotThere = @()
+    Start-FakeTor
+    foreach ($v in @(@('none', ''), @('plain', 'whole'), @('empty', 'whole-nx'), @('policy', 'whole'), @('loose', 'whole-loose'), @('loosepolicy', 'whole-loose'))) {
+        $t = $null
+        if ($v[1]) { $t = Start-Tunnel $v[1] 60 }
+        if ($v[0] -like '*policy') { Add-DnsClientNrptRule -Namespace '.' -NameServers '172.19.0.2'; & $Apps.other flush | Out-Null; Start-Sleep -Seconds 1 }
+        $c = @(); foreach ($x in $list) { $c += (Case "nt$($v[0])$($x[0])" 'tor' $x[1]) }
+        if ($v[0] -like 'loose*') { foreach ($i in 1..20) { $c += (Case "nm$($v[0])$i" 'tor' 'gai|{t}.names.example') } }
+        Invoke-Cases $c 20
+        if ($v[0] -like '*policy') { Get-DnsClientNrptRule | Remove-DnsClientNrptRule -Force; & $Apps.other flush | Out-Null }
+        if ($t) { Stop-Tunnel $t 'ctrlc' }
+        $script:NotThere += $v[0]
+    }
+}
+
+function Phase-Stall {
+    Say '--- a Tor that does not answer: what happens to the direct programs'
+    Start-FakeTor
+    foreach ($v in 'sites-inloop', 'sites', 'sites-sniff', 'whole') {
+        $t = Start-Tunnel $v 60
+        $n = $v -replace '\W', ''
+        [IO.File]::WriteAllText("$Lab\work\tor.jsonl.hang", 'x')
+        $c = @()
+        foreach ($i in 1..4) { $c += (Case "ha$n$i" 'tor' 'tcp|{t}.names.example|80|timeout=5000') }
+        $c += (Case "hu$n" 'tor' 'ntp|{t}.names.example|timeout=2000')
+        foreach ($i in 1..4) { $c += (Case "hd$n$i" 'direct' "wait|$($i * 700)|tcp|{t}.github.io|80|timeout=20000") }
+        $c += (Case "hn$n" 'direct' 'wait|1000|ntp|time.google.com|fam=4|timeout=9000')
+        Invoke-Cases $c 42
+        Remove-Item "$Lab\work\tor.jsonl.hang"
+        Stop-Tunnel $t 'ctrlc'
+    }
+}
+
+function Get-IcmpCount { $g = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties(); return @($g.GetIcmpV4Statistics().DestinationUnreachableMessagesReceived, $g.GetIcmpV6Statistics().DestinationUnreachableMessagesReceived) }
+function Phase-Refusal {
+    Say '--- refused UDP: does the program notice'
+    $script:FirewallBefore = @(Get-NetFirewallProfile | Select-Object Name, Enabled)
+    $script:R['firewall'] = @($FirewallBefore | ForEach-Object { "$($_.Name) $($_.Enabled)" }) -join ', '
+    $script:R['adapterprofile'] = 'unknown'
+    Start-FakeTor
+    foreach ($v in @(@('fw', 'whole'), @('nofw', 'whole'), @('rule', 'whole'), @('gvisor', 'whole-gvisor'), @('loose', 'whole-loose'))) {
+        $t = Start-Tunnel $v[1] 50
+        if ($v[0] -eq 'fw') { $script:R['adapterprofile'] = (@(Get-NetConnectionProfile -ErrorAction SilentlyContinue | ForEach-Object { "$($_.InterfaceAlias): $($_.NetworkCategory)" }) -join ', ') }
+        if ($v[0] -eq 'nofw') { Set-NetFirewallProfile -All -Enabled False }
+        if ($v[0] -eq 'rule') { New-NetFirewallRule -Name 'e1icmp' -DisplayName 'e1icmp' -Direction Inbound -Protocol ICMPv4 -IcmpType 3 -Action Allow | Out-Null; New-NetFirewallRule -Name 'e1icmp6' -DisplayName 'e1icmp6' -Direction Inbound -Protocol ICMPv6 -IcmpType 1 -Action Allow | Out-Null }
+        $before = Get-IcmpCount
+        Invoke-Cases @((Case "r4$($v[0])" 'other' 'flood|9.9.9.9|4444|5|timeout=400'), (Case "r6$($v[0])" 'other' 'flood|2620:fe::fe|4444|5|timeout=400'), (Case "rn$($v[0])" 'other' "flood|$(New-Token 'rf').names.example|4444|5|timeout=400")) 15
+        $after = Get-IcmpCount
+        $script:R["rc$($v[0])"] = "$($after[0] - $before[0]) / $($after[1] - $before[1])"
+        if ($v[0] -eq 'nofw') { foreach ($f in $FirewallBefore) { Set-NetFirewallProfile -Name $f.Name -Enabled $f.Enabled } }
+        if ($v[0] -eq 'rule') { Remove-NetFirewallRule -Name 'e1icmp', 'e1icmp6' }
+        Stop-Tunnel $t 'ctrlc'
+    }
+}
+
+function Phase-Onion {
+    Say '--- ways for .onion on Windows'
+    Start-FakeTor
+    $t = Start-Tunnel 'whole-proxy' 150
+    Invoke-Cases @((Case 'on1' 'tor' 'gai|{t}.onion'), (Case 'on2' 'tor' 'own|{t}.onion|80'), (Case 'on3' 'tor' 'own|{t}.onion|80|type=AAAA'), (Case 'on4' 'direct' 'own|{t}.onion|80'), (Case 'on5' 'blocked' 'own|{t}.onion|80')) 12
+    foreach ($ns in '.onion', '.') {
+        Add-DnsClientNrptRule -Namespace $ns -NameServers '172.19.0.2'; & $Apps.other flush | Out-Null; Start-Sleep -Seconds 1
+        $n = if ($ns -eq '.') { 'all' } else { 'onion' }
+        Invoke-Cases @((Case "op$n" 'tor' 'gai|{t}.onion'), (Case "oq$n" 'tor' 'svc|{t}.onion|A'), (Case "or$n" 'tor' 'gai|{t}.names.example')) 15
+        Get-DnsClientNrptRule | Remove-DnsClientNrptRule -Force; & $Apps.other flush | Out-Null
+    }
+    # A proxy file for .onion alone, in the proxy settings of Windows
+    $pac = Start-Hidden $Apps.watchdog 'pac 19082 127.0.0.1:19081'
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
+    Set-ItemProperty $key AutoConfigURL 'http://127.0.0.1:19082/onion.pac'
+    foreach ($id in 'ow1', 'ow2') { $K[$id] = New-Token $id }
+    foreach ($x in @(@('ow1', 'onion'), @('ow2', 'names.example'))) {
+        try { $w = New-Object Net.WebClient; $script:R[$x[0]] = "$($w.DownloadString("http://$($K[$x[0]]).$($x[1])/")) X-Login $($w.ResponseHeaders['X-Login'])" } catch { $script:R[$x[0]] = $_.Exception.Message }
+    }
+    $run = Start-Browsers 'x' 'http://{t}.onion/'
+    Wait-TorSaw @('xchrome', 'xedge', 'xfirefox') 1 35
+    Stop-Browsers $run
+    Remove-ItemProperty $key AutoConfigURL
+    if (-not $pac.HasExited) { $pac.Kill() }
+    $K['ow3'] = New-Token 'ow3'
+    $script:R['ow3'] = Read-Program "$env:SystemRoot\System32\curl.exe" "-s -S --max-time 8 -x http://127.0.0.1:19081 http://$($K['ow3']).onion/" 12
+    Stop-Tunnel $t 'ctrlc'
+}
+
+function Phase-Warm {
+    Say '--- the first seconds of a tunnel'
+    Start-FakeTor
+    foreach ($i in 1..3) {
+        $K["wt$i"] = New-Token "wt$i"; $K["wd$i"] = New-Token "wd$i"
+        $t = Start-Tunnel 'whole' 30
+        Invoke-Cases @((Case "wt$i" 'tor' "series|$($K["wt$i"]).names.example|80|20|100|timeout=5000"), (Case "wd$i" 'direct' "series|$($K["wd$i"]).github.io|80|20|100|timeout=5000")) 12
+        Stop-Tunnel $t 'ctrlc'
+    }
+}
+
+function Start-Tor([string]$kind) {
+    $d = "$Lab\work\tor-$kind"; New-Item -ItemType Directory -Force $d | Out-Null
+    $port = if ($kind -eq 'snow') { 19151 } else { 19150 }
+    $rc = @("SocksPort 127.0.0.1:$port", "DataDirectory $d", "GeoIPFile $Lab\tor\data\geoip", "GeoIPv6File $Lab\tor\data\geoip6", "Log notice file $d\notice.log")
+    if ($kind -eq 'snow') {
+        $pt = [IO.File]::ReadAllText("$Lab\tor\tor\pluggable_transports\pt_config.json") | ConvertFrom-Json
+        $rc += 'UseBridges 1'; $rc += 'ClientTransportPlugin snowflake exec pluggable_transports\lyrebird.exe'
+        $rc += @($pt.bridges.snowflake | ForEach-Object { "Bridge $_" })
+        $script:Real.snowLines = @($pt.bridges.snowflake).Count
+    }
+    if ($kind -eq 'second') { $rc += 'DNSPort 127.0.0.1:19153', 'AutomapHostsOnResolve 1', 'AutomapHostsSuffixes .', 'VirtualAddrNetworkIPv4 100.64.0.0/10' }
+    [IO.File]::WriteAllLines("$d\torrc", [string[]]$rc)
+    $script:Real["at$kind"] = Epoch
+    $script:Real["p$kind"] = Start-Hidden $TorExe "-f `"$d\torrc`"" (Split-Path $TorExe)
+}
+function Wait-Tor([string]$kind, [int]$seconds) {
+    while ((Epoch) - $Real["at$kind"] -lt $seconds) {
+        if ((Read-Shared "$Lab\work\tor-$kind\notice.log") -match 'Bootstrapped 100%') { $script:Real[$kind] = [Math]::Round((Epoch) - $Real["at$kind"], 1); break }
+        Start-Sleep -Milliseconds 250
+    }
+    $script:Real["last$kind"] = @([regex]::Matches((Read-Shared "$Lab\work\tor-$kind\notice.log"), 'Bootstrapped (\d+)%') | ForEach-Object { $_.Groups[1].Value })[-1]
+}
+function Stop-Tor([string]$kind) { $p = $Real["p$kind"]; if ($p -and -not $p.HasExited) { [void](Read-Program "$env:SystemRoot\System32\taskkill.exe" "/F /T /PID $($p.Id)" 10) } }
+# A direct program that opens a page every second while Tor is starting.
+function Start-Series([string]$id) {
+    $K[$id] = New-Token $id
+    [IO.File]::WriteAllLines("$Lab\work\$id.in", [string[]]@("$id|series|$($K[$id]).github.io|80|20|1000|timeout=12000"))
+    return Start-Hidden $Apps.direct "batch `"$Lab\work\$id.in`" `"$Lab\work\$id.out`""
+}
+function Read-Series($p, [string]$id) {
+    if (-not $p.WaitForExit(40000)) { $p.Kill() }
+    if (Test-Path "$Lab\work\$id.out") { $o = [IO.File]::ReadAllText("$Lab\work\$id.out") | ConvertFrom-Json; $script:R[$id] = $o.r }
+}
+function Get-Times { return (@(foreach ($n in 'www.example.com', 'www.iana.org', 'www.debian.org', 'www.kernel.org') { $r = Ask 'tor' "tcp|$n|80|timeout=20000"; "$($r.ms)" + $(if ($r.err) { ' ' + $r.err }) }) -join ', ') }
+
 function Phase-Real {
     Say '--- the real Tor'
     $script:Real = @{}
-    foreach ($kind in 'plain', 'snow') {
-        $d = "$Lab\work\tor-$kind"; New-Item -ItemType Directory -Force $d | Out-Null
-        $port = if ($kind -eq 'plain') { 19150 } else { 19151 }
-        $rc = @("SocksPort 127.0.0.1:$port", "DataDirectory $d", "GeoIPFile $Lab\tor\data\geoip", "GeoIPv6File $Lab\tor\data\geoip6", "Log notice file $d\notice.log")
-        if ($kind -eq 'snow') {
-            $pt = [IO.File]::ReadAllText("$Lab\tor\tor\pluggable_transports\pt_config.json") | ConvertFrom-Json
-            $rc += 'UseBridges 1'; $rc += 'ClientTransportPlugin snowflake exec pluggable_transports\lyrebird.exe'
-            $rc += @($pt.bridges.snowflake | ForEach-Object { "Bridge $_" })
-            $script:Real.snowLines = @($pt.bridges.snowflake).Count
-        }
-        [IO.File]::WriteAllLines("$d\torrc", [string[]]$rc)
-    }
-    # The order with the block: the tunnel first, Tor after it.
-    $t = Start-Tunnel 'real' 170 $false
-    $start = Epoch
-    $torP = Start-Hidden $TorExe "-f `"$Lab\work\tor-plain\torrc`"" (Split-Path $TorExe)
-    $torS = Start-Hidden $TorExe "-f `"$Lab\work\tor-snow\torrc`"" (Split-Path $TorExe)
-    $full = @{}
-    while ((Epoch) - $start -lt 100 -and $full.Count -lt 1) {
-        Start-Sleep -Milliseconds 500
-        if ((Read-Shared "$Lab\work\tor-plain\notice.log") -match 'Bootstrapped 100%') { $full.plain = (Epoch) - $start }
-    }
-    $script:Real.plain = $full.plain
     $curl = "$env:SystemRoot\System32\curl.exe"
-    $script:Real.viaTor = (& $curl -s -S --max-time 40 https://check.torproject.org/api/ip 2>&1 | Out-String).Trim()
-    $script:Real.direct = (& "$Lab\curl\DirectCurl.exe" -s -S --max-time 20 https://check.torproject.org/api/ip 2>&1 | Out-String).Trim()
-    $script:Real.curlOnion = (& $curl -s -S --max-time 10 http://2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wid.onion/ 2>&1 | Out-String).Trim()
-    Invoke-Cases @(
-        (Case 'z1' 'tor' 'tcp|2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wid.onion|80|timeout=25000'),
-        (Case 'z2' 'tor' 'svc|torproject.org|TXT'),
-        (Case 'z3' 'tor' 'tcp|www.heise.de|80|timeout=20000'),
-        (Case 'z4' 'tor' 'tcp|{t}.github.io|80|timeout=20000')
-    ) 35
-    $time = @(); foreach ($n in 'www.example.com', 'www.iana.org', 'www.debian.org', 'www.kernel.org') { $r = Ask 'tor' "tcp|$n|80|timeout=20000"; $time += [string]$r.ms + $(if ($r.err) { ' ' + $r.err }) }
-    $script:Real.msResolve = $time
-    while ((Epoch) - $start -lt 110) {
-        if ((Read-Shared "$Lab\work\tor-snow\notice.log") -match 'Bootstrapped 100%') { $script:Real.snow = (Epoch) - $start; break }
-        Start-Sleep -Milliseconds 500
-    }
-    $script:Real.snowLast = @([regex]::Matches((Read-Shared "$Lab\work\tor-snow\notice.log"), 'Bootstrapped (\d+)%') | ForEach-Object { $_.Groups[1].Value })[-1]
+    $onion = '2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wid.onion'
+    Start-Tor 'none'; Wait-Tor 'none' 60; Stop-Tor 'none'
+
+    # The order with the block: the tunnel first, Tor after it.
+    $t = Start-Tunnel 'real-plain' 170 $false
+    $s = Start-Series 'zs1'
+    Start-Tor 'plain'; Start-Tor 'snow'
+    Wait-Tor 'plain' 90
+    Read-Series $s 'zs1'
+    $script:Real.timesPlain = Get-Times
+    Wait-Tor 'snow' 130
+    if ($Real.snow) { $script:Real.viaSnow = Read-Program $curl '-s -S --max-time 30 -x socks5h://127.0.0.1:19151 https://check.torproject.org/api/ip' 35 }
     $log = Read-Shared $t.log
-    $script:Real.heise = @([regex]::Matches($log, 'outbound/(\w+)\[([\w-]+)\]: outbound connection to (www\.heise\.de|193\.99\.144\.8\d)') | ForEach-Object { $_.Groups[2].Value + ' ' + $_.Groups[3].Value } | Select-Object -Unique)
+    $script:Real.lyrebird = @([regex]::Matches($log, 'found process path: \S*lyrebird\.exe')).Count
     $script:Real.udpDirect = [regex]::Matches($log, 'outbound/direct\[direct\]: outbound packet connection').Count
     Stop-Tunnel $t 'ctrlc'
-    $t = Start-Tunnel 'real-plain' 60 $false
-    Start-Sleep -Seconds 2
-    $time = @(); foreach ($n in 'www.example.com', 'www.iana.org', 'www.debian.org', 'www.kernel.org') { $r = Ask 'tor' "tcp|$n|80|timeout=20000"; $time += [string]$r.ms + $(if ($r.err) { ' ' + $r.err }) }
-    $script:Real.msPlain = $time
+    Stop-Tor 'plain'; Stop-Tor 'snow'
+
+    $t = Start-Tunnel 'real' 170 $false
+    $s = Start-Series 'zs2'
+    Start-Tor 'bypass'; Wait-Tor 'bypass' 80
+    $script:Real.viaTor = Read-Program $curl '-s -S --max-time 40 https://check.torproject.org/api/ip' 45
+    $script:Real.direct = Read-Program "$Lab\curl\DirectCurl.exe" '-s -S --max-time 20 https://check.torproject.org/api/ip' 25
+    $script:Real.curlOnion = Read-Program $curl "-s -S --max-time 10 http://$onion/" 15
+    $script:Real.proxyOnion = Read-Program $curl "-s -S -o NUL -w %{http_code} --max-time 40 -x http://127.0.0.1:19081 http://$onion/" 45
+    Read-Series $s 'zs2'
+    Invoke-Cases @(
+        (Case 'z1' 'tor' "own|$onion|80|timeout=30000"),
+        (Case 'z2' 'tor' 'svc|torproject.org|TXT'),
+        (Case 'z3' 'tor' 'tcp|www.heise.de|80|timeout=20000'),
+        (Case 'z4' 'tor' 'tcp|{t}.github.io|80|timeout=20000'),
+        (Case 'z5' 'tor' 'svc|_xmpp-client._tcp.torproject.org|SRV')
+    ) 35
+    $script:Real.timesBypass = Get-Times
+    $log = Read-Shared $t.log
+    $script:Real.heise = @([regex]::Matches($log, 'outbound/(\w+)\[([\w-]+)\]: outbound connection to (www\.heise\.de|193\.99\.144\.8\d)') | ForEach-Object { $_.Groups[2].Value + ' ' + $_.Groups[3].Value } | Select-Object -Unique)
     Stop-Tunnel $t 'ctrlc'
-    foreach ($p in $torP, $torS) { if ($p -and -not $p.HasExited) { & "$env:SystemRoot\System32\taskkill.exe" /F /T /PID $p.Id 2>&1 | Out-Null } }
+    Stop-Tor 'bypass'
+
+    $t = Start-Tunnel 'real-inloop' 120 $false
+    $s = Start-Series 'zs3'
+    Start-Tor 'inloop'; Wait-Tor 'inloop' 80
+    Read-Series $s 'zs3'
+    $script:Real.timesInloop = Get-Times
+    Stop-Tunnel $t 'ctrlc'
+    Stop-Tor 'inloop'
+
+    # second plan: the addresses come from Tor's own DNSPort
+    $t = Start-Tunnel 'real-second' 100 $false
+    Start-Tor 'second'; Wait-Tor 'second' 60
+    Invoke-Cases @((Case 'zz1' 'tor' 'tcp|www.example.com|80|timeout=15000'), (Case 'zz2' 'direct' 'tcp|{t}.github.io|80|timeout=8000'), (Case 'zz3' 'tor' "gai|$onion"), (Case 'zz4' 'tor' "own|$onion|80|timeout=30000"), (Case 'zz5' 'direct' 'ntp|time.google.com|fam=4')) 35
+    Stop-Tunnel $t 'ctrlc'
+    Stop-Tor 'second'
 }
 
 function Read-Shared([string]$file) {

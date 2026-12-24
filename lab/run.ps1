@@ -1,5 +1,6 @@
 # Experiment E1 on Windows: names and rules inside the tunnel. Runs only on a throwaway machine.
 # The outcome is out/result.md. It never ends with an error code: a failed case is a result.
+param([string]$Part = 'a')
 if ($env:ONIONHOP_DISPOSABLE_MACHINE -ne '1') { Write-Host 'This is not a throwaway machine. Nothing was done.'; exit 0 }
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
@@ -34,7 +35,8 @@ try {
     & $csc /nologo /platform:x64 /optimize+ "/out:$Lab\probe.exe" "$Here\probe.cs" | Out-Host
     $u = [string][char]0xFC
     $places = @{
-        tor = "$Lab\Tor App $u\TorApp.exe"; direct = "$Lab\direct\DirectApp.exe"; blocked = "$Lab\blocked\BlockedApp.exe"
+        tor = "$Lab\Tor App $u\TorApp.exe"; direct = "$Lab\direct\DirectApp.exe"; blocked = "$Lab\Blocked App\BlockedApp.exe"
+        folder = "$Lab\Folder App\bin\HelperInside.exe"; named = "$Lab\elsewhere\NamedApp.exe"
         other = "$Lab\other\OtherApp.exe"; engine = "$Lab\engine\pluggable_transports\lyrebird-lab.exe"
         faketor = "$Lab\engine\faketor.exe"; watchdog = "$Lab\tools\watchdog.exe"
     }
@@ -68,7 +70,7 @@ try {
     $IfIndex = $route.ifIndex
     $ipInfo = Get-NetIPAddress -InterfaceIndex $IfIndex -AddressFamily IPv4 | Select-Object -First 1
     $RealIp = $ipInfo.IPAddress
-    $NetDns = @(Get-DnsClientServerAddress -InterfaceIndex $IfIndex -AddressFamily IPv4).ServerAddresses[0]
+    $NetDns = @((Get-DnsClientServerAddress -InterfaceIndex $IfIndex -AddressFamily IPv4).ServerAddresses)[0]
     $Suffix = (Get-DnsClient -InterfaceIndex $IfIndex).ConnectionSpecificSuffix
     $ownRoute = @(Get-NetRoute -InterfaceIndex $IfIndex -AddressFamily IPv4 | Where-Object { $_.DestinationPrefix -eq "$NetDns/32" }).Count -gt 0
     $adapters = Get-NetAdapter | ForEach-Object { "$($_.Name) [$($_.InterfaceDescription)] $($_.Status)" }
@@ -91,8 +93,10 @@ try {
     function Dot([uint32]$n) { return ((24, 16, 8, 0 | ForEach-Object { [Math]::Floor($n / [Math]::Pow(2, $_)) % 256 }) -join '.') }
     $lan = @("$(Dot $base)/$($bits + 1)", "$(Dot $half)/$($bits + 1)", "$NetDns/32")
     $CountryIp = '193.99.144.80'; $RangeIp = '1.0.0.1'
+    $Apps['torshort'] = Get-ShortPath $Apps.tor; $Apps['blockedshort'] = Get-ShortPath $Apps.blocked
     $envFile = @{
-        apps = @{ tor = $Apps.tor; direct = @($Apps.direct, "$Lab\curl\DirectCurl.exe"); blocked = $Apps.blocked }
+        apps = @{ tor = @($Apps.tor, $Apps.torshort); direct = @($Apps.direct, "$Lab\curl\DirectCurl.exe"); blocked = @($Apps.blocked, $Apps.blockedshort)
+            folder = @('(?i)^' + [regex]::Escape("$Lab\Folder App\")); name = @('NamedApp.exe') }
         engine = @($Apps.engine, $Apps.faketor, $TorExe, $Lyrebird); runner = $runner; srs = "$Lab\srs"; suffix = $Suffix
         countryIp = $CountryIp; rangeIp = $RangeIp; lanRoutes = $lan
     }
@@ -119,9 +123,12 @@ try {
 catch { Say "STOPPED: $($_.Exception.Message) at $($_.InvocationInfo.PositionMessage)"; [void]$Notes.Add("the script stopped early: $($_.Exception.Message)") }
 finally {
     Say 'cleaning up'
+    $CaptureTo = Epoch
     Get-Process -Name 'sing-box' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Stop-FakeTor
     Get-Process -Name 'tor', 'lyrebird' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Lab\*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+    Get-DnsClientNrptRule -ErrorAction SilentlyContinue | Remove-DnsClientNrptRule -Force -ErrorAction SilentlyContinue
+    if ($FirewallBefore) { foreach ($f in $FirewallBefore) { Set-NetFirewallProfile -Name $f.Name -Enabled $f.Enabled -ErrorAction SilentlyContinue } }
     if ($IfIndex) { Set-DnsClientServerAddress -InterfaceIndex $IfIndex -ResetServerAddresses -ErrorAction SilentlyContinue }
     & pktmon stop 2>&1 | Out-Null
 }
@@ -129,7 +136,7 @@ finally {
 try {
     Say 'reading the capture'
     & pktmon etl2pcap "$Lab\work\cap.etl" --out "$Lab\work\cap.pcapng" 2>&1 | Out-Host
-    [IO.File]::WriteAllText("$Lab\work\want.json", (@{ tokens = @($Tokens); addresses = @($CountryIp, $RangeIp, '192.53.103.108') } | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+    [IO.File]::WriteAllText("$Lab\work\want.json", (@{ tokens = @($Tokens); addresses = @($CountryIp, $RangeIp, '192.53.103.108', '10.77.0.53') } | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
     & python "$Here\capture.py" "$Lab\work\cap.pcapng" "$Lab\work\want.json" "$Out\capture.json" 2>&1 | Out-Host
     $Capture = [IO.File]::ReadAllText("$Out\capture.json") | ConvertFrom-Json
     $TorLog = @(); if (Test-Path "$Lab\work\tor.jsonl") { $TorLog = @(Get-Content "$Lab\work\tor.jsonl" | ForEach-Object { $_ | ConvertFrom-Json }); Copy-Item "$Lab\work\tor.jsonl" $Out }

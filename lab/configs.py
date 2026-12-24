@@ -10,12 +10,16 @@ DNS_THROUGH_TOR = "1.1.1.1"          # only ever reached through the SOCKS port,
 
 def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fake_ttl=1, engine_rule=True,
          https_rule=True, udp_no_drop=True, sniff_literal=True, epoch=0, home=True, icmp_resolve=False,
-         direct_udp_resolve=False, route_address=None, socks_port=19050, stale_reject=True):
-    a = env["apps"]
+         direct_udp_resolve=False, route_address=None, socks_port=19050, stale_reject=True, leave_prematch="bypass",
+         nx_empty=False, proxy_port=None, short=True, stack="mixed", dns_port=None):
+    a = dict(env["apps"])
+    if not short:                    # only the long path of each program, without its 8.3 spelling
+        a["tor"], a["blocked"] = a["tor"][:1], a["blocked"][:1]
     engine = env["engine"] + env["runner"] if engine_rule else env["runner"]
     fake4 = "198.18.%d.0/18" % 0 if epoch == 0 else "198.%d.%d.0/18" % (18 + (epoch * 64) // 256, (epoch * 64) % 256)
     fake6 = "fdfe:dcba:98%02x::/64" % epoch
 
+    refuse = {"action": "reject", "no_drop": True} if udp_no_drop else {"action": "reject"}
     rules = [
         # 1. Tor, bridge programs, OnionHop itself (here also the programs of the test machine), by full path
         {"process_path": engine, "action": "route", "outbound": "direct"},
@@ -29,7 +33,7 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
         rules.append({"ip_cidr": ["198.18.0.0/15"], "action": "reject"})
     rules += [
         # 4. blocked programs
-        {"process_path": [a["blocked"]], "action": "reject"},
+        dict({"process_path": a["blocked"]}, **refuse),
     ]
     if sniff_literal:
         # only for connections to a bare address: a name is known already when a fake address was used
@@ -60,6 +64,12 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
     rules += site_rules(("domain", "category"), "blocked") + site_rules(("domain", "category"), "direct")
     # 7. only with a country or range rule: look the name up
     by_address = any(s["kind"] in ("country", "range") for s in sites)
+    if by_address and resolve and leave_prematch == "bypass":
+        # The first pass over the rules runs inside the one loop that carries every packet of the tunnel. A resolve
+        # there stops all programs until the answer is in. This rule ends the first pass before the lookup.
+        rules.append({"network": ["tcp", "udp"], "action": "bypass"})
+    if by_address and resolve and leave_prematch == "sniff":
+        rules.append({"network": ["tcp"], "action": "sniff", "timeout": "50ms"})
     if by_address and resolve:
         rules.append({"process_path": a["direct"], "action": "resolve", "server": "network"})
         rules.append({"process_path": a["direct"], "invert": True, "action": "resolve", "server": "through-tor"})
@@ -70,25 +80,37 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
         rules.append({"process_path": a["direct"], "network": "udp", "action": "resolve", "server": "network", "strategy": "ipv4_only"})
     rules.append({"process_path": a["direct"], "action": "route", "outbound": "direct"})
     # 10. per Tor program: UDP refused, then its own login
-    refuse = {"action": "reject", "no_drop": True} if udp_no_drop else {"action": "reject"}
-    rules.append(dict({"process_path": [a["tor"]], "network": "udp"}, **refuse))
-    rules.append({"process_path": [a["tor"]], "action": "route", "outbound": "tor-app1"})
+    # one rule for each way of naming a program: exact path, folder of an app, file name
+    for match, outbound in (({"process_path": a["tor"]}, "tor-app1"), ({"process_path_regex": a["folder"]}, "tor-app2"), ({"process_name": a["name"]}, "tor-app3")):
+        rules.append(dict(dict(match, network="udp"), **refuse))
+        rules.append(dict(match, action="route", outbound=outbound))
     # 11. everything else
     if default == "tor":
         rules.append(dict({"network": ["udp", "icmp"]}, **refuse))
     elif icmp_resolve:
         rules.append({"network": ["icmp"], "action": "resolve", "server": "network"})
 
+    def ask(match, server):
+        """Asks this server. nx_empty turns "this name does not exist" into an empty answer."""
+        if not nx_empty:
+            return [dict(match, action="route", server=server)] if match else []
+        return [dict(match, action="evaluate", server=server),
+                dict(match, match_response=True, response_rcode="NXDOMAIN", action="predefined", rcode="NOERROR"),
+                dict(match, action="respond")]
+
     dns_rules = []
     if home:
-        dns_rules.append({"domain_suffix": [".local", ".lan", "home.arpa"] + ([env["suffix"]] if env["suffix"] else []), "action": "route", "server": "network"})
-        dns_rules.append({"domain_regex": ["^[^.]+$"], "action": "route", "server": "network"})
+        dns_rules += ask({"domain_suffix": [".local", ".lan", "home.arpa"] + ([env["suffix"]] if env["suffix"] else [])}, "network")
+        dns_rules += ask({"domain_regex": ["^[^.]+$"]}, "network")
     if https_rule:
         dns_rules.append({"query_type": ["HTTPS", "SVCB"], "action": "predefined", "rcode": "NOERROR"})
     fake_rule = {"query_type": ["A", "AAAA"], "action": "route", "server": "fake"}
     if fake_ttl is not None:
         fake_rule["rewrite_ttl"] = fake_ttl
+    if dns_port:
+        fake_rule = {"query_type": ["A", "AAAA"], "action": "route", "server": "tor-dnsport"}
     dns_rules.append(fake_rule)
+    dns_rules += ask({}, "through-tor")
 
     fake = {"type": "fakeip", "tag": "fake", "inet4_range": fake4}
     if ipv6:
@@ -96,7 +118,7 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
     tun = {
         "type": "tun", "tag": "tun-in", "interface_name": "@IFACE@",
         "address": ["172.19.0.1/30"] + (["fdfe:dcba:9876::1/126"] if ipv6 else []),
-        "auto_route": True, "strict_route": strict, "stack": "mixed",
+        "auto_route": True, "strict_route": strict, "stack": stack,
     }
     if route_address:
         tun["route_address"] = route_address
@@ -108,21 +130,29 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
     }
     if sets:
         route["rule_set"] = list(sets.values())
+    inbounds = [tun]
+    if proxy_port:                   # for .onion names from programs that use the proxy settings of Windows
+        inbounds.append({"type": "mixed", "tag": "onion-in", "listen": "127.0.0.1", "listen_port": proxy_port})
+    servers = [
+        fake,
+        {"type": "tcp", "tag": "through-tor", "server": DNS_THROUGH_TOR, "server_port": 53, "detour": "tor"},
+        {"type": "local", "tag": "network"},
+    ]
+    if dns_port:                     # second plan: Tor itself hands out the addresses (AutomapHostsOnResolve)
+        servers.append({"type": "udp", "tag": "tor-dnsport", "server": "127.0.0.1", "server_port": dns_port})
     return {
         "log": {"level": "debug", "timestamp": True, "output": "@LOG@"},
         "dns": {
-            "servers": [
-                fake,
-                {"type": "tcp", "tag": "through-tor", "server": DNS_THROUGH_TOR, "server_port": 53, "detour": "tor"},
-                {"type": "local", "tag": "network"},
-            ],
+            "servers": servers,
             "rules": dns_rules,
             "final": "through-tor",
         },
-        "inbounds": [tun],
+        "inbounds": inbounds,
         "outbounds": [
             {"type": "socks", "tag": "tor", "server": "127.0.0.1", "server_port": socks_port, "version": "5", "username": "rest", "password": "x"},
             {"type": "socks", "tag": "tor-app1", "server": "127.0.0.1", "server_port": socks_port, "version": "5", "username": "app1", "password": "x"},
+            {"type": "socks", "tag": "tor-app2", "server": "127.0.0.1", "server_port": socks_port, "version": "5", "username": "app2", "password": "x"},
+            {"type": "socks", "tag": "tor-app3", "server": "127.0.0.1", "server_port": socks_port, "version": "5", "username": "app3", "password": "x"},
             {"type": "direct", "tag": "direct"},
         ],
         "route": route,
@@ -152,10 +182,16 @@ def main():
         "whole": plan(env),
         "whole-loose": plan(env, strict=False),
         "whole-noengine": plan(env, engine_rule=False),
-        "whole-nohttps": plan(env, https_rule=False, sniff_literal=False),
+        "whole-nohttps": plan(env, https_rule=False, sniff_literal=False, short=False),
         "whole-drop": plan(env, udp_no_drop=False),
         "whole-v4only": plan(env, ipv6=False),
+        "whole-nx": plan(env, nx_empty=True),
+        "whole-proxy": plan(env, proxy_port=19081),
+        "whole-gvisor": plan(env, stack="gvisor"),
+        "whole-loose-nx": plan(env, strict=False, nx_empty=True),
         "sites": plan(env, sites=sites),
+        "sites-inloop": plan(env, sites=sites, leave_prematch=None),
+        "sites-sniff": plan(env, sites=sites, leave_prematch="sniff"),
         "sites-noresolve": plan(env, sites=sites, resolve=False, sniff_literal=False),
         "sites-blocked": plan(env, sites=sites_blocked),
         "some": plan(env, default="direct"),
@@ -165,8 +201,10 @@ def main():
         "ttl1": plan(env, fake_ttl=1),
         "ttl0": plan(env, fake_ttl=0),
         "epoch1": plan(env, epoch=1),
-        "real": plan(env, sites=[{"kind": "country", "value": "de", "path": "direct"}], socks_port=19150),
+        "real": plan(env, sites=[{"kind": "country", "value": "de", "path": "direct"}], socks_port=19150, proxy_port=19081, nx_empty=True),
+        "real-inloop": plan(env, sites=[{"kind": "country", "value": "de", "path": "direct"}], socks_port=19150, leave_prematch=None),
         "real-plain": plan(env, socks_port=19150),
+        "real-second": plan(env, socks_port=19150, dns_port=19153),
     }
     for name, config in configs.items():
         with open(sys.argv[2] + "/" + name + ".json", "w", encoding="utf-8") as f:

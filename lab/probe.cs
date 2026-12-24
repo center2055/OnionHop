@@ -64,6 +64,8 @@ static class Probe
                 case "watchdog": return Watchdog(int.Parse(a[1]), int.Parse(a[2]), a[3]);
                 case "ctrlc": return CtrlC(int.Parse(a[1]));
                 case "flush": Console.WriteLine(DnsFlushResolverCache()); return 0;
+                case "pac": return Pac(int.Parse(a[1]), a[2]);
+                case "loopadapter": Console.WriteLine(LoopAdapter.Add()); return 0;
                 default: Console.WriteLine(One(a)); return 0;
             }
         }
@@ -118,9 +120,68 @@ static class Probe
             case "ntp": return Ntp(a[1], Opt(a, "fam", "any"), timeout);
             case "stun": return Stun(a[1], int.Parse(a[2]), timeout);
             case "flood": return Flood(a[1], int.Parse(a[2]), int.Parse(a[3]), timeout);
+            case "own": return Own(a[1], int.Parse(a[2]), Opt(a, "server", "8.8.8.8"), Opt(a, "type", "A"), timeout);
+            case "series": return Series(a[1], int.Parse(a[2]), int.Parse(a[3]), int.Parse(a[4]), timeout);
+            case "wait": Thread.Sleep(int.Parse(a[1])); return One(Rest(a));
             case "image": return new Json().S("image", OwnImage()).ToString();
         }
         return "{\"err\":\"unknown command\"}";
+    }
+
+    static string[] Rest(string[] a) { var r = new string[a.Length - 2]; Array.Copy(a, 2, r, 0, r.Length); return r; }
+
+    // Asks the DNS server itself, past the Windows DNS service, and then connects to the address it was given.
+    static string Own(string name, int port, string server, string type, int timeout)
+    {
+        var j = new Json().N("t", Now());
+        var ip = IPAddress.Parse(server);
+        IPAddress to = null;
+        using (var s = new Socket(ip.AddressFamily, SocketType.Dgram, ProtocolType.Udp))
+        {
+            s.ReceiveTimeout = timeout;
+            try
+            {
+                s.Connect(ip, 53);
+                s.Send(Question(name, type));
+                var d = new byte[4096];
+                var n = s.Receive(d);
+                var i = SkipName(d, 12) + 4;
+                if (((d[6] << 8) | d[7]) > 0)
+                {
+                    i = SkipName(d, i) + 8;
+                    var l = (d[i] << 8) | d[i + 1];
+                    if (l == 4 || l == 16) { var b = new byte[l]; Array.Copy(d, i + 2, b, 0, l); to = new IPAddress(b); }
+                }
+            }
+            catch (SocketException e) { return j.S("err", "own question " + e.SocketErrorCode).ToString(); }
+        }
+        if (to == null) return j.S("err", "own question without an address").ToString();
+        j.L("res", new[] { to.ToString() }).S("addr", to.ToString());
+        return ToAddress(j, to, port, null, "probe.invalid", "/", timeout).ToString();
+    }
+
+    // One connection every few milliseconds: from which moment on does the tunnel carry them at once?
+    static string Series(string name, int port, int count, int gap, int timeout)
+    {
+        var w = Stopwatch.StartNew();
+        var lines = new string[count];
+        var threads = new List<Thread>();
+        for (var i = 0; i < count; i++)
+        {
+            var n = i;
+            var at = w.ElapsedMilliseconds;
+            var t = new Thread(delegate()
+            {
+                var r = Tcp("n" + n + "-" + name, port, "any", null, "probe.invalid", timeout).ToString();
+                lines[n] = at + "ms:" + (w.ElapsedMilliseconds - at) + "ms:" + (r.Contains("\"way\":\"TOR\"") ? "TOR" : r.Contains("\"way\":\"NET\"") ? "NET" : "no");
+            });
+            t.IsBackground = true;
+            threads.Add(t);
+            t.Start();
+            Thread.Sleep(gap);
+        }
+        foreach (var t in threads) t.Join(timeout + 2000);
+        return new Json().L("series", lines).ToString();
     }
 
     // ---- names through the Windows DNS service -------------------------------------------------
@@ -412,6 +473,7 @@ static class Probe
     {
         var ip = Dns.GetHostAddresses(name)[0];
         int refused = 0, silent = 0, first = -1;
+        var kind = "";
         var w = Stopwatch.StartNew();
         for (var i = 0; i < count; i++)
         {
@@ -422,11 +484,11 @@ static class Probe
                 catch (SocketException e)
                 {
                     if (e.SocketErrorCode == SocketError.TimedOut) { silent++; if (first < 0) first = i + 1; }
-                    else refused++;
+                    else { refused++; kind = e.SocketErrorCode.ToString(); }
                 }
             }
         }
-        return new Json().N("refused", refused).N("silent", silent).N("firstSilent", first).N("ms", w.ElapsedMilliseconds).ToString();
+        return new Json().S("addr", ip.ToString()).S("kind", kind).N("refused", refused).N("silent", silent).N("firstSilent", first).N("ms", w.ElapsedMilliseconds).ToString();
     }
 
     // ---- before and after the stop: which address does a program get, and what answers there? ----
@@ -462,6 +524,47 @@ static class Probe
             }
         }
         return 0;
+    }
+
+    // Serves a proxy file that sends only .onion names to the proxy port.
+    static int Pac(int port, string proxy)
+    {
+        var l = new TcpListener(IPAddress.Loopback, port);
+        l.Start(50);
+        var body = "function FindProxyForURL(url, host) { if (shExpMatch(host, \"*.onion\")) return \"PROXY " + proxy + "\"; return \"DIRECT\"; }";
+        var answer = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/x-ns-proxy-autoconfig\r\nConnection: close\r\nContent-Length: " + body.Length + "\r\n\r\n" + body);
+        while (true)
+        {
+            var s = l.AcceptSocket();
+            try { s.ReceiveTimeout = 3000; s.Receive(new byte[4096]); s.Send(answer); s.Shutdown(SocketShutdown.Send); s.Receive(new byte[100]); } catch (SocketException) { }
+            s.Close();
+        }
+    }
+
+    // A second network adapter for the test: the loopback adapter that comes with Windows (netloop.inf).
+    static class LoopAdapter
+    {
+        [StructLayout(LayoutKind.Sequential)] struct DevInfo { public int Size; public Guid Class; public uint Inst; public IntPtr Reserved; }
+        [DllImport("setupapi.dll", SetLastError = true)] static extern IntPtr SetupDiCreateDeviceInfoList(ref Guid cls, IntPtr hwnd);
+        [DllImport("setupapi.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool SetupDiCreateDeviceInfoW(IntPtr set, string name, ref Guid cls, string text, IntPtr hwnd, uint flags, ref DevInfo d);
+        [DllImport("setupapi.dll", SetLastError = true)] static extern bool SetupDiSetDeviceRegistryPropertyW(IntPtr set, ref DevInfo d, uint prop, byte[] value, uint size);
+        [DllImport("setupapi.dll", SetLastError = true)] static extern bool SetupDiCallClassInstaller(uint what, IntPtr set, ref DevInfo d);
+        [DllImport("newdev.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool UpdateDriverForPlugAndPlayDevicesW(IntPtr hwnd, string id, string inf, uint flags, out bool reboot);
+
+        public static string Add()
+        {
+            var cls = new Guid("4d36e972-e325-11ce-bfc1-08002be10318");
+            var set = SetupDiCreateDeviceInfoList(ref cls, IntPtr.Zero);
+            var d = new DevInfo();
+            d.Size = Marshal.SizeOf(typeof(DevInfo));
+            if (!SetupDiCreateDeviceInfoW(set, "NET", ref cls, null, IntPtr.Zero, 1, ref d)) return "create " + Marshal.GetLastWin32Error();
+            var id = Encoding.Unicode.GetBytes("*msloop\0\0");
+            if (!SetupDiSetDeviceRegistryPropertyW(set, ref d, 1, id, (uint)id.Length)) return "id " + Marshal.GetLastWin32Error();
+            if (!SetupDiCallClassInstaller(0x19, set, ref d)) return "register " + Marshal.GetLastWin32Error();
+            bool reboot;
+            if (!UpdateDriverForPlugAndPlayDevicesW(IntPtr.Zero, "*msloop", Environment.GetEnvironmentVariable("SystemRoot") + "\\INF\\netloop.inf", 0, out reboot)) return "driver " + Marshal.GetLastWin32Error();
+            return "ok";
+        }
     }
 
     static int Watchdog(int pid, int seconds, string log)
@@ -500,11 +603,13 @@ static class Probe
     static class FakeTor
     {
         static StreamWriter _log;
+        static string _hang;
         static void Log(Json j) { lock (_log) _log.WriteLine(j.ToString()); }
 
         public static int Run(int port, string log)
         {
             _log = new StreamWriter(log, true) { AutoFlush = true };
+            _hang = log + ".hang";        // while this file exists every request stays open, as with a Tor that is not ready
             var l = new TcpListener(IPAddress.Loopback, port);
             l.Start(200);
             Log(new Json().N("t", Now()).S("kind", "start"));
@@ -541,6 +646,7 @@ static class Probe
             var p = Exactly(s, 2);
             var port = (p[0] << 8) | p[1];
             Log(new Json().N("t", Now()).S("kind", "connect").N("cmd", r[1]).S("atyp", kind).S("host", host).N("port", port).S("login", login));
+            if (File.Exists(_hang)) { Thread.Sleep(60000); return; }
             if (r[1] != 1) { s.Send(new byte[] { 5, 7, 0, 1, 0, 0, 0, 0, 0, 0 }); return; }
             s.Send(new byte[] { 5, 0, 0, 1, 0, 0, 0, 0, 0, 0 });
             if (port == 53) { DnsLoop(s); return; }

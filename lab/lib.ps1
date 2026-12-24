@@ -26,6 +26,18 @@ function Start-Hidden([string]$file, [string]$arguments, [string]$folder = $scri
     return [System.Diagnostics.Process]::Start($i)
 }
 
+# What a program writes, without PowerShell turning its error text into error records.
+function Read-Program([string]$file, [string]$arguments, [int]$seconds = 60) {
+    $i = New-Object System.Diagnostics.ProcessStartInfo $file, $arguments
+    $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.RedirectStandardOutput = $true; $i.RedirectStandardError = $true
+    $p = [System.Diagnostics.Process]::Start($i)
+    $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
+    if (-not $p.WaitForExit($seconds * 1000)) { try { $p.Kill() } catch { } }
+    return (("$($o.Result) $($e.Result)") -replace '\s+', ' ').Trim()
+}
+
+function Get-ShortPath([string]$path) { return (New-Object -ComObject Scripting.FileSystemObject).GetFile($path).ShortPath }
+
 # All cases at the same time, one process per program. The answers go into $R.
 function Invoke-Cases($cases, [int]$seconds = 30) {
     $running = @()
@@ -52,6 +64,8 @@ function Ask([string]$app, [string]$arguments) {
 }
 
 function Start-FakeTor {
+    if ($script:FakeTor -and -not $script:FakeTor.HasExited) { return }
+    Remove-Item "$Lab\work\tor.jsonl.hang" -ErrorAction SilentlyContinue
     $script:FakeTor = Start-Hidden $script:Apps['faketor'] "faketor 19050 `"$Lab\work\tor.jsonl`""
     Start-Sleep -Milliseconds 400
 }
@@ -128,6 +142,7 @@ function WireText([string]$id) {
     if ($l.Count) { return $l -join '; ' } else { return 'nothing' }
 }
 function Short([string]$ip) {
+    if ($ip -eq '10.77.0.53') { return 'DNS server of the second adapter' }
     if ($ip -eq $NetDns) { return 'network DNS server' }
     if ($ip -eq $RealIp) { return 'this machine' }
     return $ip
@@ -135,6 +150,8 @@ function Short([string]$ip) {
 function Txt($r) {
     if ($null -eq $r) { return 'no result' }
     $p = @()
+    if ($r.series) { $p += (@($r.series) -join ' ') }
+    if ($null -ne $r.refused) { $p += "to $($r.addr): refused $($r.refused) ($($r.kind)), silent $($r.silent)" }
     if ($r.res) { $p += 'got ' + (@($r.res | Select-Object -First 3) -join ', ') }
     if ($null -ne $r.status -and $r.status -is [string]) { $p += "way $($r.way)"; $p += $r.status; if ($r.login) { $p += "login $($r.login)" }; if ($r.torName) { $p += 'Tor was asked for ' + ($r.torName -replace 'z[0-9a-f]{7}', '') } }
     elseif ($null -ne $r.status) { $p += "status $($r.status)" }

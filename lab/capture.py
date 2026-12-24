@@ -99,7 +99,7 @@ def main():
     addresses = {ipaddress.ip_address(a) for a in want["addresses"]}
     fake = [ipaddress.ip_network("198.18.0.0/15"), ipaddress.ip_network("fdfe:dcba:9800::/40")]
     tunnel = [ipaddress.ip_network("172.19.0.0/30"), ipaddress.ip_network("fdfe:dcba:9876::/126")]
-    events, seen, count, first, last, inside = [], set(), {}, None, None, 0
+    events, seen, count, first, last, inside, icmp = [], set(), {}, None, None, 0, []
     for link, t, raw in blocks(sys.argv[1]):
         p = packet(link, raw)
         if p is None:
@@ -107,6 +107,8 @@ def main():
         src, dst, proto, sp, dp, content, flags = p
         if any(src in n or dst in n for n in tunnel if n.version == src.version):
             inside += 1        # a packet on the tunnel's own adapter, not on the real one
+            if proto in ("icmp", "icmp6") and len(icmp) < 400:
+                icmp.append({"t": round(t, 3), "src": str(src), "dst": str(dst), "type": content[0] if content else None, "code": content[1] if len(content) > 1 else None})
             continue
         first, last = first or t, t
         key = "%s/%s" % (proto, DNS_PORTS.get(dp) or DNS_PORTS.get(sp) or "other")
@@ -133,7 +135,7 @@ def main():
         seen.add(same)
         events.append(e)
     with open(sys.argv[3], "w", encoding="utf-8") as f:
-        json.dump({"first": first, "last": last, "insideTunnelAdapter": inside, "packets": count, "events": events}, f)
+        json.dump({"first": first, "last": last, "insideTunnelAdapter": inside, "tunnelIcmp": icmp, "packets": count, "events": events}, f)
 
 
 main()
