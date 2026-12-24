@@ -27,6 +27,11 @@ public sealed class SmartConnectAdvisorTests
         Assert.True(strategy.Options.UseTorBridges);
         Assert.Equal(OnionHopConnectOptions.BridgeSourceCustom, strategy.Options.BridgeSourceMode);
         Assert.Equal(options.CustomBridges, strategy.Options.CustomBridges);
+        Assert.Equal("obfs4", strategy.Options.SelectedBridgeType);
+
+        // "Automatic" would start the same list once per type.
+        var automatic = await advisor.BuildPlanAsync(options with { SelectedBridgeType = "automatic" }, null, System.Threading.CancellationToken.None);
+        Assert.Equal("obfs4", Assert.Single(automatic.Strategies).Options.SelectedBridgeType);
     }
 
     [Fact]

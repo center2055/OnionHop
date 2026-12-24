@@ -113,6 +113,10 @@ public sealed class OnionHopClient : IDisposable
     private readonly object _directIpLock = new();
     private DirectIpState _directIp = DirectIpState.Unknown;
 
+    // The last own address any lookup found, however old. It cannot prove that the tunnel works, but a
+    // connection that leaves with it did not go through Tor.
+    private volatile string? _lastOwnIp;
+
     // Set from just before a tunnel starts until the teardown is through. What a direct lookup sees
     // in between can be the Tor exit, so it must not be recorded as this computer's own address. The
     // counter catches a tunnel that starts while a lookup is running.
@@ -2085,7 +2089,7 @@ public sealed class OnionHopClient : IDisposable
             }
 
             var baseline = DirectIp.Ip;
-            var verdict = TunnelCheckVerdict(baseline, seen);
+            var verdict = TunnelCheckVerdict(baseline, _lastOwnIp, seen);
 
             // A bypass rule (site, IP range, country or category) sends some destinations direct on
             // purpose, and the lookup service can be one of them: a country rule for the US covers
@@ -2114,7 +2118,7 @@ public sealed class OnionHopClient : IDisposable
                         "Tunnel check inconclusive: the test connection went out directly, but your routing rules send some " +
                         "destinations direct on purpose and the test service may be one of them.",
                     _ => baseline == null
-                        ? "Tunnel check skipped: OnionHop had not seen this computer's own IP before connecting, so there is nothing to compare against."
+                        ? "Tunnel check skipped: OnionHop had not seen this computer's own IP shortly before connecting, so there is nothing to compare against."
                         : "Tunnel check could not complete (the lookup failed). It will retry."
                 });
                 if (verdict == TunnelCheckState.Unverifiable && !explainedByRules && baseline != null)
@@ -2142,6 +2146,14 @@ public sealed class OnionHopClient : IDisposable
     /// compare fairly - no baseline, a failed lookup, or an IPv4 baseline against an IPv6 answer - is
     /// reported as unverifiable rather than guessed, so the warning never fires on a technicality.
     /// </summary>
+    internal static TunnelCheckState TunnelCheckVerdict(string? baselineIp, string? lastOwnIp, string? seenIp)
+    {
+        var verdict = TunnelCheckVerdict(baselineIp, seenIp);
+        return verdict == TunnelCheckState.Unverifiable && TunnelCheckVerdict(lastOwnIp, seenIp) == TunnelCheckState.Leaking
+            ? TunnelCheckState.Leaking
+            : verdict;
+    }
+
     internal static TunnelCheckState TunnelCheckVerdict(string? baselineIp, string? seenIp)
     {
         if (!IPAddress.TryParse(baselineIp?.Trim(), out var baseline)
@@ -2383,9 +2395,15 @@ public sealed class OnionHopClient : IDisposable
         var ip = await IpLookupService.TryFetchDirectIpAsync(log, token).ConfigureAwait(false);
         lock (_directIpLock)
         {
-            _directIp = Volatile.Read(ref _tunnelSerial) == tunnelSerial
-                ? _directIp.Finished(network, ip, DateTime.UtcNow)
-                : _directIp.Abandoned(network);
+            if (Volatile.Read(ref _tunnelSerial) == tunnelSerial)
+            {
+                _directIp = _directIp.Finished(network, ip, DateTime.UtcNow);
+                _lastOwnIp = ip ?? _lastOwnIp;
+            }
+            else
+            {
+                _directIp = _directIp.Abandoned(network);
+            }
         }
 
         return ip;
@@ -2393,8 +2411,8 @@ public sealed class OnionHopClient : IDisposable
 
     /// <summary>
     /// Makes sure the tunnel check compares against an address from now, not from hours ago. Nothing
-    /// waits for the lookup: when it is not done before the tunnel starts, the check has nothing to
-    /// compare with and claims nothing.
+    /// waits for the lookup: when it is not done before the tunnel starts, the check cannot confirm the
+    /// tunnel. It still notices a leak by the last address it knows.
     /// </summary>
     private void RenewTunnelCheckBaseline(OnionHopConnectOptions options)
     {

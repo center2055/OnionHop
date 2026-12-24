@@ -111,7 +111,16 @@ public sealed class SmartConnectAdvisor
             var customStrategy = new Strategy(
                 Name: "custom",
                 Reason: "Custom bridge list from your settings.",
-                Options: baseOptions with { UseTorBridges = true, UseCensoredMode = true });
+                Options: baseOptions with
+                {
+                    UseTorBridges = true,
+                    UseCensoredMode = true,
+                    // Their own lines say which transport they need. "Automatic" would only start the same
+                    // list up to three times.
+                    SelectedBridgeType = OnionHopClient.IsAutomaticBridgeType(baseOptions.SelectedBridgeType)
+                        ? "obfs4"
+                        : baseOptions.SelectedBridgeType
+                });
             return new Plan(
                 PublicIp: null,
                 CountryCode: null,
@@ -670,9 +679,10 @@ public sealed class SmartConnectAdvisor
     /// <summary>
     /// Splits off the attempt with the bridge type the user picked, which goes first whatever the plan
     /// says. It runs with their own options (bridge source, SNI hosts, AMP) and Smart Connect's
-    /// per-attempt budget. The plan's own attempt at that transport is dropped so it is not tried
-    /// twice; Tor's bridge lines for the country are taken over from it, unless the user set something
-    /// they would override. The rest is the fallback. Nothing picked: the plan as it is.
+    /// per-attempt budget, and takes over Tor's bridge lines for the country from the plan's own attempt
+    /// at that transport, unless the user set something they would override. The plan's own attempt is
+    /// dropped when it would only repeat the first one; with other bridges or fronts it stays, because
+    /// it can work where theirs do not. The rest is the fallback. Nothing picked: the plan as it is.
     /// </summary>
     public static (Strategy? Chosen, IReadOnlyList<Strategy> Fallback) TakeChosenBridge(
         IReadOnlyList<Strategy> plan,
@@ -705,7 +715,13 @@ public sealed class SmartConnectAdvisor
                 SmartConnectAttemptTimeoutSeconds = BridgeAttemptTimeoutSeconds
             });
 
-        return (chosen, plan.Where(strategy => !IsChosen(strategy)).ToList());
+        // SNI hosts only change the transports that go through a front, such as snowflake.
+        var sameBridges = usesCountryLines ||
+            (string.Equals(options.BridgeSourceMode, OnionHopConnectOptions.BridgeSourceAuto, StringComparison.Ordinal) &&
+             plan.FirstOrDefault(IsChosen)?.Options.CountryBridgeLines == null &&
+             (string.IsNullOrWhiteSpace(options.CustomSniHosts) || OnionHopClient.BridgeTypeHasProbeableEndpoint(bridgeType)));
+
+        return (chosen, sameBridges ? plan.Where(strategy => !IsChosen(strategy)).ToList() : plan);
     }
 
     /// <summary>

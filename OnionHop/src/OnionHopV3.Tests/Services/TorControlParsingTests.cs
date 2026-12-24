@@ -58,6 +58,7 @@ public class TorControlParsingTests
     [Theory]
     [InlineData("Exit Fast Running Valid", "Usable")]
     [InlineData("Fast Running Valid", "NotAnExit")]
+    [InlineData("BadExit Exit Fast Running Valid", "NotAnExit")]
     public void A_pinned_exit_in_the_relay_list_is_judged_by_its_flags(string flags, string expected)
     {
         Assert.Equal(expected, TorService.ParsePinnedExitState(ValidList, ListedReply(flags), Now)?.ToString());

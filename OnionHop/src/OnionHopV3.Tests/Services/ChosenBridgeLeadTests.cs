@@ -151,6 +151,23 @@ public sealed class ChosenBridgeLeadTests
             Assert.Null(chosen.Options.CountryBridgeLines);
             Assert.Equal("cn", chosen.Options.CensorshipCountryCode);
         });
+
+        // Their own way may fail there, so Tor's lines stay in the plan behind it.
+        Assert.All(own, options => Assert.Contains(
+            SmartConnectAdvisor.TakeChosenBridge(ChinaPlan(), options).Fallback,
+            strategy => strategy.Name == "bridge:snowflake" && strategy.Options.CountryBridgeLines != null));
+    }
+
+    [Fact]
+    public void The_plans_own_attempt_stays_only_where_it_uses_other_bridges_or_fronts()
+    {
+        bool Stays(OnionHopConnectOptions options, string name) => SmartConnectAdvisor
+            .TakeChosenBridge(IranPlan, options).Fallback.Any(strategy => strategy.Name == name);
+
+        Assert.True(Stays(Picked("snowflake") with { CustomSniHosts = "front.example" }, "bridge:snowflake"));
+        Assert.True(Stays(Picked("obfs4") with { BridgeSourceMode = OnionHopConnectOptions.BridgeSourceCollectorOnly }, "bridge:obfs4"));
+        Assert.False(Stays(Picked("obfs4") with { CustomSniHosts = "front.example" }, "bridge:obfs4"));
+        Assert.False(Stays(Picked("snowflake"), "bridge:snowflake"));
     }
 
     [Fact]

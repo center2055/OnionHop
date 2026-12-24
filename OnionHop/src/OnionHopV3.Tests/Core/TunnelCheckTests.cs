@@ -42,6 +42,15 @@ public sealed class TunnelCheckTests
         Assert.Equal(TunnelCheckState.Unverifiable, TunnelCheckVerdict(baseline, seen));
     }
 
+    [Theory]
+    [InlineData("192.0.2.10", TunnelCheckState.Leaking)]
+    [InlineData("198.51.100.7", TunnelCheckState.Unverifiable)]
+    [InlineData(null, TunnelCheckState.Unverifiable)]
+    public void An_old_own_address_can_show_a_leak_but_never_confirm_the_tunnel(string? seen, TunnelCheckState expected)
+    {
+        Assert.Equal(expected, TunnelCheckVerdict(baselineIp: null, lastOwnIp: "192.0.2.10", seen));
+    }
+
     [Fact]
     public void An_ipv4_baseline_is_not_compared_with_an_ipv6_answer()
     {

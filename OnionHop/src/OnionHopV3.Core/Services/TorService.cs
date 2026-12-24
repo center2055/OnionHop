@@ -574,7 +574,11 @@ internal sealed class TorService : IDisposable
             var line = rawLine.Trim();
             if (line.StartsWith("s ", StringComparison.Ordinal))
             {
-                return Array.IndexOf(line.Split(' '), "Exit") >= 0 ? PinnedExitState.Usable : PinnedExitState.NotAnExit;
+                // Tor never leaves through a relay with the BadExit flag, even if it has the Exit flag too.
+                var flags = line.Split(' ');
+                return Array.IndexOf(flags, "Exit") >= 0 && Array.IndexOf(flags, "BadExit") < 0
+                    ? PinnedExitState.Usable
+                    : PinnedExitState.NotAnExit;
             }
         }
 
