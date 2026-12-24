@@ -152,12 +152,16 @@ function Report-Sites {
     foreach ($x in @(@('fk', 'with a rule that refuses UDP of unknown programs', 4450, 'some'), @('fu', 'without that rule', 4460, 'some'), @('fw', 'whole computer', 4470, 'whole'))) {
         $n = 0
         foreach ($p in 'chosen program', 'blocked program', $(if ($x[3] -eq 'whole') { 'direct program' } else { 'other program' })) {
-            $n++; $port = $x[2] + $n
-            $out = @($Capture.events | Where-Object { $_.dst -eq '9.9.9.9' -and $_.proto -eq 'udp' -and $_.dport -eq $port -and $_.src -notlike '172.19.*' }).Count
-            $case = "40 UDP packets, socket closed right after each one, $p, $($x[1])"
-            if ($n -eq 3) { Row $g $case 'fact' "$out of $($R["$($x[0])$n"].sent) left the computer" 'info' }
-            elseif ($x[0] -eq 'fu') { Row $g "counter test: $case" 'some leave the computer' "$out of $($R["$($x[0])$n"].sent) left the computer" ($out -gt 0) }
-            else { Row $g $case 'nothing leaves' "$out of $($R["$($x[0])$n"].sent) left the computer" ($out -eq 0 -and $R["$($x[0])$n"].sent -eq 40) }
+            $n++
+            foreach ($hold in $false, $true) {
+                $port = $x[2] + $n + $(if ($hold) { 5 } else { 0 }); $id = "$($x[0])$(if ($hold) { 'h' })$n"
+                $out = @($Capture.events | Where-Object { $_.dst -eq '9.9.9.9' -and $_.proto -eq 'udp' -and $_.dport -eq $port -and $_.src -notlike '172.19.*' }).Count
+                $case = "40 UDP packets, socket closed $(if ($hold) { '10 ms after' } else { 'right after' }) each one, $p, $($x[1])"
+                $seen = "$out of $($R[$id].sent) left the computer"
+                if ($n -eq 3) { Row $g $case $(if ($hold) { 'they leave' } else { 'fact' }) $seen $(if ($hold) { $out -eq 40 } else { 'info' }) }
+                elseif ($x[0] -eq 'fu' -and -not $hold) { Row $g "counter test: $case" 'some leave the computer' $seen ($out -gt 0) }
+                else { Row $g $case 'nothing leaves' $seen ($out -eq 0 -and $R[$id].sent -eq 40) }
+            }
         }
     }
     Row $g 'other program while Tor is gone' 'direct' (Txt $R.m10) (IsNet $R.m10)
@@ -225,6 +229,8 @@ function Report-Changes {
     $x = Txt $R.qhttl1; $names = @($K.Keys | Where-Object { $_ -like 'qttl1*' -and $R.qhttl1.torName -and $R.qhttl1.torName.Contains($K[$_]) })
     Row $g 'same range: where does the old address lead' 'the name of another program' ($x + $(if ($names.Count) { " = a name asked by another program" })) ($names.Count -gt 0)
     Row $g 'other range at the next start' 'refused' (Txt $R.qhepoch1) ([bool]$R.qhepoch1.err)
+    $six = @($Capture.events | Where-Object { $_.dst -and $_.dst -eq $R.qiepoch1.ask }).Count
+    Row $g 'the same with the old fake IPv6 address' 'refused, nothing on the wire' "$(Txt $R.qiepoch1); $six packets on the wire; with the same range: $(Txt $R.qittl1)" ($R.qiepoch1.err -like '*Refused*' -and $six -eq 0)
 
     $g = 'Second network adapter with a DNS server of its own'
     Row $g 'loopback adapter of Windows added' 'ok' "$($R.adapter)" ("$($R.adapter)" -eq 'ok')

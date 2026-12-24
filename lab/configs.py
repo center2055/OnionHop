@@ -26,19 +26,16 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
         {"process_path": engine, "action": "route", "outbound": "direct"},
         # 2. DNS questions into the tunnel's own DNS part
         {"port": 53, "action": "hijack-dns"},
-        # 3. home network
-        {"ip_is_private": True, "action": "route", "outbound": "direct"},
     ]
     if stale_reject:
         # fake addresses of an earlier start that a program still keeps
-        rules.append({"ip_cidr": ["198.18.0.0/15"], "action": "reject"})
+        rules.append(dict({"ip_cidr": ["198.18.0.0/15", "fdfe:dcba:9800::/40"]}, **refuse))
     if accept_blocked:
         # ends the first pass, so that the connection is taken first and closed afterwards
         rules.append({"process_path": a["blocked"], "network": ["tcp"], "action": "bypass"})
-    rules += [
-        # 4. blocked programs
-        dict({"process_path": a["blocked"]}, **refuse),
-    ]
+    # blocked programs, before the home network, so that they do not reach that either
+    rules.append(dict({"process_path": a["blocked"]}, **refuse))
+    rules.append({"ip_is_private": True, "action": "route", "outbound": "direct"})
     if sniff_literal:
         # only for connections to a bare address: a name is known already when a fake address was used
         rules.append({"ip_cidr": ["0.0.0.0/0", "::/0"], "port": [80, 443], "action": "sniff", "timeout": "300ms"})
@@ -94,7 +91,9 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
     if default == "direct" and refuse_unknown:
         # A program that closes its socket right after sending is not found any more. Without this rule its packet
         # would take the default way, and that is direct here.
-        rules.append(dict({"process_path_regex": ["."], "invert": True, "network": ["udp"]}, **refuse))
+        # "invert" turns a whole rule around, so "UDP and no known program" needs a rule made of two.
+        rules.append(dict({"type": "logical", "mode": "and", "rules": [
+            {"network": ["udp"]}, {"process_path_regex": ["."], "invert": True}]}, **refuse))
     # 11. everything else
     if default == "tor":
         rules.append(dict({"network": ["udp", "icmp"]}, **refuse))

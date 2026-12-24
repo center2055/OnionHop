@@ -250,7 +250,7 @@ function Phase-Some {
     foreach ($x in @(@('fk', 'some', 4450), @('fu', 'some-unknown', 4460), @('fw', 'whole', 4470))) {
         $t = Start-Tunnel $x[1] 40
         $c = @(); $n = 0
-        foreach ($p in 'tor', 'blocked', $(if ($x[1] -eq 'whole') { 'direct' } else { 'other' })) { $n++; $c += (Case "$($x[0])$n" $p "fire|9.9.9.9|$($x[2] + $n)|40") }
+        foreach ($p in 'tor', 'blocked', $(if ($x[1] -eq 'whole') { 'direct' } else { 'other' })) { $n++; $c += (Case "$($x[0])$n" $p "fire|9.9.9.9|$($x[2] + $n)|40"); $c += (Case "$($x[0])h$n" $p "fire|9.9.9.9|$($x[2] + $n + 5)|40|hold=10") }
         Invoke-Cases $c 10
         Start-Sleep -Milliseconds 500
         Stop-Tunnel $t 'ctrlc'
@@ -345,11 +345,12 @@ function Phase-Epoch {
     Stop-Tunnel $t 'ctrlc'
     $old = @($R['q1'].res | Where-Object { $_ -like '198.*' })[0]
     $script:R['qold'] = $old
+    $old6 = @($R['q1'].res | Where-Object { $_ -like 'fdfe:*' })[0]
     foreach ($c in 'ttl1', 'epoch1') {
         $t = Start-Tunnel $c 30
         $many = @(); foreach ($i in 1..30) { $many += (Case "q$c$i" 'other' 'gai|{t}.names.example') }
         Invoke-Cases $many 8
-        if ($old) { Invoke-Cases @((Case "qh$c" 'tor' "tcp|$old|80")) 8 }
+        if ($old) { Invoke-Cases @((Case "qh$c" 'tor' "tcp|$old|80"), (Case "qi$c" 'tor' "tcp|$old6|80")) 8 }
         Stop-Tunnel $t 'ctrlc'
     }
 }
