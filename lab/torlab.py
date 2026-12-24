@@ -326,6 +326,7 @@ class Tor:
         self.cwd = cwd or tor_dir
         self.log = []
         self.ctl = None
+        self.login_time = None
         self.t_start = self.t_done = None
         self.proc = None
         ALL.append(self)
@@ -378,7 +379,9 @@ class Tor:
         except OSError:                      # Tor opened the port and then ended, for example over its DataDirectory
             return None
         if auth:
-            code, lines = self.ctl.cmd(f'AUTHENTICATE "{self.password}"')
+            t = time.time()                  # the port is open before Tor has read its GeoIP files, so this can take long
+            code, lines = self.ctl.cmd(f'AUTHENTICATE "{self.password}"', 90)
+            self.login_time = time.time() - t
             if code != "250":
                 say(f"{self.name}: control login failed {code} {lines}")
                 return None

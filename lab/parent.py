@@ -49,7 +49,7 @@ def main():
         if m:
             ctl = Control(int(m.group(1)))
             break
-    answer["login"] = ctl.cmd(f'AUTHENTICATE "{password}"')[0] if ctl else "no control port"
+    answer["login"] = ctl.cmd(f'AUTHENTICATE "{password}"', 90)[0] if ctl else "no control port"
     if ctl and job["take_ownership"]:
         answer["take"] = ctl.cmd("TAKEOWNERSHIP")[0]
     if ctl:

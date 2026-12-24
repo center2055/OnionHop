@@ -495,7 +495,7 @@ def case_data_dirs():
         ascii_short = bool(s) and s.isascii()
         one(f"Cyrillic and Chinese letters, short 8.3 path ({'exists' if ascii_short else 'none'})", other + " c", "DataDirectory " + quoted(s or p("none")), ansi, True, "works where the disk has short names")
         os.makedirs(p(other + " d"))
-        one("Cyrillic and Chinese letters, relative path from a work folder there", other + " d", "DataDirectory .", ansi, False, "does not work: Tor turns it into a full path in the code page", cwd=p(other + " d"), counter=True)
+        one("Cyrillic and Chinese letters, relative path from a work folder there", other + " d", "DataDirectory .", ansi, True, "works", cwd=p(other + " d"))
         os.makedirs(p(other + " e"))
         r = subprocess.run(["cmd", "/c", "mklink", "/J", os.path.join(WORK, "junction"), p(other + " e")], capture_output=True)
         one(f"Cyrillic and Chinese letters, through a junction with a plain name (made: {r.returncode == 0})", other + " e", "DataDirectory " + quoted(os.path.join(WORK, "junction")), ansi, True, "works")
@@ -503,6 +503,8 @@ def case_data_dirs():
         one("Cyrillic and Chinese letters, quoted, UTF-8", other + " a", "DataDirectory " + quoted(p(other + " a")), utf, True, "works")
         os.makedirs(p(other + " d"), mode=0o700)
         one("Relative path from a work folder there", other + " d", "DataDirectory .", utf, True, "works", cwd=p(other + " d"))
+    if WIN:
+        case_all_relative(g)
     # geoip next to tor in a folder with such letters, given as a relative path
     for k in ("umlaut", "other"):
         t = Tor("geoip-" + k, TORDIRS[k], new_data_dir(ROOTS["plain"], "data-geoip-" + k, False), [])
@@ -510,6 +512,36 @@ def case_data_dirs():
         v = c.info("ip-to-country/8.8.8.8") if c else None
         row(g, f"'GeoIPFile geoip' (relative), Tor's folder with {'German' if k == 'umlaut' else 'Cyrillic and Chinese'} letters", "country of 8.8.8.8 is us", f"{v}", v == "us")
         t.stop()
+
+
+def case_all_relative(g):
+    """Windows, letters outside the code page: work folder = data folder, every path relative, nothing but ASCII in the text."""
+    for trap in (False, True):
+        d = new_data_dir(ROOTS["other"], "Daten Лук 洋葱" + (" 2" if trap else ""), True)
+        if trap:                             # another program with the same relative path below the work folder
+            os.makedirs(os.path.join(d, "pluggable_transports"))
+            shutil.copy2(os.path.join(os.environ["SystemRoot"], "System32", "whoami.exe"), os.path.join(d, LYREBIRD))
+        lines = pick("obfs4", 10, "rel" + str(trap))
+        USED.extend(lines)
+        geo = [f"{k} " + quoted(os.path.relpath(os.path.join(TORDIRS["other"], n), d)) for k, n in (("GeoIPFile", "geoip"), ("GeoIPv6File", "geoip6"))]
+        t = Tor("all-relative" + ("-trap" if trap else ""), TORDIRS["other"], None, [f"ClientTransportPlugin obfs4 exec {LYREBIRD}", *geo, "ControlPortWriteToFile port.txt", *bridge_conf(lines)],
+                data_line="DataDirectory .", cwd=d, geoip=False)
+        c = t.control(30)
+        if not c:
+            row(g, "Everything relative", "", f"Tor did not start {t.warnings()}", False)
+            continue
+        t.network_on()
+        done = t.wait_done(110)
+        country = c.info("ip-to-country/8.8.8.8")
+        there = sorted(n for n in os.listdir(d) if n in ("state", "lock", "port.txt", "cached-certs"))
+        kids = [n for _, n in children(t.proc.pid)]
+        save_tor(t)
+        t.stop()
+        row(g, "Another program lies at the same relative path below the work folder" if trap else
+            "Tor's folder and data folder with Cyrillic and Chinese letters: work folder = data folder, 'DataDirectory .', GeoIP files as ..\\ paths, program relative to Tor's folder",
+            "Tor's own lyrebird wins" if trap else "100 %, the text for Tor has only ASCII letters",
+            f"text is ASCII: {t.config.isascii()}, 100 % after {done and round(done)} s, 8.8.8.8 is {country}, files in the data folder: {there}, child programs {kids}",
+            bool(done) and country == "us" and t.config.isascii() and "port.txt" in there)
 
 
 # ---------------------------------------------------------------- D: transports
@@ -956,6 +988,7 @@ MODES = {
     "the way of 3.13 (SETCONF ExitNodes, SETCONF StrictNodes, NEWNYM)": [],
     "ConfluxEnabled 0 from the start": ["ConfluxEnabled 0"],
     "ConfluxEnabled=0 in the same SETCONF": [],
+    "ConfluxEnabled=0 in the same SETCONF, RESETCONF ConfluxEnabled 4 s later": [],
     "SETCONF, and every built circuit with another country is closed at its event": [],
 }
 
@@ -1000,7 +1033,7 @@ def case_exit_race(rounds=14):
                 time.sleep(0.005)
         if "event" in mode:
             threading.Thread(target=guard, daemon=True).start()
-        right, wrong, none, late = 0, 0, 0, []
+        right, wrong, none, late, pairs = 0, 0, 0, [], []
         for i in range(rounds):
             cc = ("de", "nl", "us", "fr")[i % 4]
             want[0] = cc
@@ -1026,10 +1059,15 @@ def case_exit_race(rounds=14):
                     wrong += 1
                     late.append(w)
             time.sleep(0.3)
+            if "RESETCONF" in mode:
+                time.sleep(0.5)
+                c.cmd("RESETCONF ConfluxEnabled")
+                time.sleep(2.5)              # paired circuits get built again before the next change
+                pairs.append(len(re.findall(r"PURPOSE=CONFLUX_LINKED", c.info("circuit-status") or "")))
         stop[0] = True
         save_tor(t)
         t.stop()
-        seen = f"{rounds} changes, 5 requests each (0, 0.5, 1, 2 and 3 s after the change): right {right}, wrong {wrong}, no connection {none}; wrong ones came at {sorted(late)} s" + (f"; circuits closed {closed[0]}" if "event" in mode else "")
+        seen = f"{rounds} changes, 5 requests each (0, 0.5, 1, 2 and 3 s after the change): right {right}, wrong {wrong}, no connection {none}; wrong ones came at {sorted(late)} s" + (f"; circuits closed {closed[0]}" if "event" in mode else "") + (f"; paired circuits open before the next change: {pairs}" if pairs else "")
         RACE[mode] = (right, wrong, none)
         row(g, mode, "wrong ones happen" if mode in ("SETCONF alone",) else "no wrong country", seen, (wrong > 0) if mode == "SETCONF alone" else (wrong == 0 and right > 0), mode == "SETCONF alone")
     for n, (mode, extra) in enumerate(MODES.items()):
@@ -1103,6 +1141,14 @@ def case_conjure(raw):
     addr = line.split()[1]
     url, fronts = re.search(r"url=(\S+)", line).group(1), re.search(r"fronts=(\S+)", line).group(1)
     row(g, "The CDN fronts of Tor's current line", "answer", f"HTTP {[quiet(lambda f=f: front_status(url, [f])[0]) for f in fronts.split(',')]}", None)
+    def bridge_direct():
+        h, p = addr.rsplit(":", 1)
+        with socket.create_connection((h.strip("[]"), int(p)), 10) as s:
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+            with ctx.wrap_socket(s) as t:
+                return "open, speaks " + str(t.version())
+    row(g, "The bridge behind Tor's current line, asked directly at the address in the line (the station would connect there)", "open", str(quiet(bridge_direct)), None)
     nofp = f"conjure {addr}"
     old = re.search(r'"(conjure 192[^"]*)"', fetch(OLD_LINES).decode("utf-8-sig")).group(1)
     direct = "https://registration.refraction.network"      # the client puts /api/register-bidirectional behind it
@@ -1143,8 +1189,12 @@ def case_conjure(raw):
                         with socket.create_connection((ip, int(port)), 8) as s:
                             s.settimeout(8)
                             s.sendall(os.urandom(64))
-                            return "answers " + repr(re.sub(rb"[^ -~]", b".", s.recv(12)))
-                    row(g, f"{name}, round {i}: a phantom address that took a connection, tried again without any registration", "a station stays silent, a living computer answers", f"port {port}: {quiet(plain)}", None)
+                            try:
+                                x = s.recv(12)
+                            except OSError as e:
+                                return f"takes the connection, then {type(e).__name__}"
+                            return "takes the connection and answers " + repr(re.sub(rb"[^ -~]", b".", x))
+                    row(g, f"{name}, round {i}: a phantom address that took a connection, tried again without any registration", "a station stays silent, a living computer answers", f"port {port}: {quiet(plain)} (if this only says 'timed out', no connection came about)", None)
                 kinds = {}
                 for l in text.splitlines():
                     s = re.sub(r"^\S+ \S+ |\[[^\]]*\] ?", "", SECRETS.scrub(l))
@@ -1249,10 +1299,15 @@ def main():
     quick = [guarded(case_stdin), guarded(case_reload), guarded(case_control)]
     for th in first:
         th.join(200)
-    work += [guarded(case_exit_race), guarded(case_streams), guarded(case_owner), guarded(case_multi), guarded(case_data_dirs), guarded(case_dotnet)]
+    work += [guarded(case_streams), guarded(case_owner), guarded(case_multi)]
     for th in quick:
         th.join(200)
-    work.append(guarded(case_paths))
+    more = [guarded(case_data_dirs), guarded(case_dotnet)]
+    for th in more + work[-3:]:              # not everything at once: 25 Tors that read GeoIP files block a small computer
+        th.join(300)
+    more.append(guarded(case_paths))
+    more[-1].join(300)
+    work += more + [guarded(case_exit_race)]
     for th in work + quick:
         th.join(max(1, LIMIT - (time.time() - START)))
     late = [th.name for th in work + quick + first if th.is_alive()]
@@ -1269,6 +1324,8 @@ def main():
     row(g, "Process list: control passwords and their hashes", "never seen", f"{len(secrets)} searched, found in {len(b)}", not b and bool(tors))
     row(g, "Counter test: one Tor started the way of 3.13 (bridge as argument)", "the same search finds it", f"found in {len(c)} command lines", bool(c), True)
     save_log("command-lines-of-tor", sorted({l for l in cl.seen if re.search(r"tor|lyrebird|conjure", l, re.I)})[:80])
+    slow = sorted((t.login_time for t in ALL if t.login_time is not None), reverse=True)
+    fact(f"The control port is open before Tor answers there: {len(slow)} logins, the slowest answers took {[round(x, 1) for x in slow[:3]]} s, the middle one {round(slow[len(slow) // 2], 1)} s (up to 20 Tors at the same time on this machine).")
     for kind, env_hit, files, logs in LEAKS:
         fact(f"{kind}: bridge data in the environment of Tor or lyrebird: {'not looked at' if env_hit is None else env_hit}; files in the DataDirectory with bridge data after use: {files}; lines of Tor's notice log with bridge data: {logs}")
     for t in ALL:
