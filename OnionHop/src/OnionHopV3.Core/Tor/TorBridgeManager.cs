@@ -2403,13 +2403,14 @@ internal sealed class TorBridgeManager
         return plugins.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    // Whether a bridge line is for the given bridge type. OnionHop calls meek_lite "meek".
+    // Whether a bridge line is for the given bridge type. OnionHop calls meek_lite "meek", and
+    // "meek-azure" in the settings.
     internal static bool IsLineForBridgeType(string line, string bridgeType)
     {
         var transport = ExtractBridgeTransport(line);
         return transport is not null &&
                (string.Equals(transport, bridgeType, StringComparison.OrdinalIgnoreCase) ||
-                (string.Equals(bridgeType, "meek", StringComparison.OrdinalIgnoreCase) &&
+                (bridgeType.Trim().ToLowerInvariant() is "meek" or "meek-azure" &&
                  string.Equals(transport, "meek_lite", StringComparison.OrdinalIgnoreCase)));
     }
 

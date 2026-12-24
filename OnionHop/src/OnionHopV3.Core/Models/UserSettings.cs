@@ -2,6 +2,9 @@ namespace OnionHopV3.Core.Models;
 
 public sealed class UserSettings
 {
+    /// <summary>What to save as <see cref="BridgeTypeDefaultsVersion"/> next to a bridge type set by this version.</summary>
+    public const int CurrentBridgeTypeDefaultsVersion = 1;
+
     public int UiSchemaVersion { get; set; }
     public bool AutoConnect { get; set; }
     public string? AutoStartMode { get; set; }
@@ -24,6 +27,10 @@ public sealed class UserSettings
     public bool UseTorBridges { get; set; }
     public bool UseCensoredMode { get; set; }
     public string? SelectedBridgeType { get; set; }
+    // 1 once the default of "automatic" has been applied. An "obfs4" saved before that was the old
+    // default for everyone, and Smart Connect ignored it; one saved afterwards is a choice. Whoever
+    // sets SelectedBridgeType sets this too; whoever only passes the settings on leaves it as it is.
+    public int? BridgeTypeDefaultsVersion { get; set; }
     public string? BridgeSourceMode { get; set; }
     public string? CustomBridges { get; set; }
     // One-time issue #70 migration marker: saved custom bridge lines used to override every bridge

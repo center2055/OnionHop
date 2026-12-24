@@ -60,6 +60,24 @@ public sealed class ConnectLogHintTests
         Assert.DoesNotContain("nothing connects", message);
     }
 
+    [Theory]
+    [InlineData("NotListed", "is offline or gone")]
+    [InlineData("NotAnExit", "is not an exit relay")]
+    public void A_pinned_exit_that_is_gone_says_what_to_do(string state, string reason)
+    {
+        var known = Enum.Parse<TorService.PinnedExitState>(state);
+
+        var strict = OnionHopClient.DescribeUnavailablePinnedExit("$ABCDEF0123456789ABCDEF0123456789ABCDEF01", known, strict: true);
+        Assert.Contains($"(ABCDEF01...) {reason}", strict);
+        Assert.Contains("Settings, Advanced", strict);
+        // Home's Latest activity line cuts off after 140 characters.
+        Assert.InRange($"Connect failed: {strict}".Length, 1, 140);
+
+        var fallback = OnionHopClient.DescribeUnavailablePinnedExit("ABCDEF0123456789ABCDEF0123456789ABCDEF01", known, strict: false);
+        Assert.Contains($"(ABCDEF01...) {reason}, so Tor uses another one", fallback);
+        Assert.DoesNotContain("Clear", fallback);
+    }
+
     [Fact]
     public void The_direct_ip_is_masked_like_the_other_log_lines()
     {

@@ -104,7 +104,7 @@
   <x:String x:Key="Home.BridgeDataLastUpdateUnknown">آخرین بروزرسانی داده‌های پل: هنوز بروزرسانی نشده.</x:String>
   <x:String x:Key="Home.BridgeDataLastUpdateValue">آخرین بروزرسانی داده‌های پل: {0}</x:String>
   <x:String x:Key="Home.SmartConnect">اتصال هوشمند (توصیه‌شده)</x:String>
-  <x:String x:Key="Home.SmartConnectHint">به‌طور خودکار بهترین استراتژی اتصال Tor را برای شبکه و پروفایل کشور شما انتخاب می‌کند. وقتی فعال است، تنظیمات پل/سانسور ممکن است نادیده گرفته شوند.</x:String>
+  <x:String x:Key="Home.SmartConnectHint">راهی برای اتصال به Tor پیدا می‌کند که در شبکه شما کار کند. اگر پل‌ها روشن باشند، اول نوعی که انتخاب کرده‌اید امتحان می‌شود و اگر کار نکند، انواع دیگر. خروجی انتخابی شما حفظ می‌شود.</x:String>
   <x:String x:Key="Home.Mode">حالت</x:String>
   <x:String x:Key="Home.ModeProxy">حالت Proxy</x:String>
   <x:String x:Key="Home.ModeTun">حالت TUN/VPN</x:String>

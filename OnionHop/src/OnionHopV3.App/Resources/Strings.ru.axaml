@@ -104,7 +104,7 @@
   <x:String x:Key="Home.BridgeDataLastUpdateUnknown">последнее обновление данных мостов: ещё не обновлялось.</x:String>
   <x:String x:Key="Home.BridgeDataLastUpdateValue">последнее обновление данных мостов: {0}</x:String>
   <x:String x:Key="Home.SmartConnect">Умное подключение (рекомендуется)</x:String>
-  <x:String x:Key="Home.SmartConnectHint">Автоматически выбирает лучшую стратегию подключения к Tor для вашей сети и профиля страны. При включении настройки мостов/обхода цензуры могут быть переопределены.</x:String>
+  <x:String x:Key="Home.SmartConnectHint">Находит способ подключиться к Tor, который работает в вашей сети. Если мосты включены, сначала пробуется выбранный вами тип, а если он не работает, то другие. Выбранный вами выход сохраняется.</x:String>
   <x:String x:Key="Home.Mode">Режим</x:String>
   <x:String x:Key="Home.ModeProxy">Режим прокси</x:String>
   <x:String x:Key="Home.ModeTun">Режим TUN/VPN</x:String>

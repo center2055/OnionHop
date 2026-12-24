@@ -420,7 +420,7 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty] private bool _useTorBridges;
     [ObservableProperty] private bool _useCensoredMode;
-    [ObservableProperty] private string _selectedBridgeType = "obfs4";
+    [ObservableProperty] private string _selectedBridgeType = BridgeTypeAutomatic;
     [ObservableProperty] private string _bridgeSourceMode = BridgeSourceAuto;
     [ObservableProperty] private string _customBridges = string.Empty;
     [ObservableProperty] private string _customSniHosts = string.Empty;
@@ -1808,11 +1808,26 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
                     _smartConnectSession.RecordAttempt(strategy, attemptClock.Elapsed, carriesTraffic);
                     if (carriesTraffic || isLastStrategy)
                     {
+                        // Last, so it is what Latest activity on Home shows. A warning that hardly
+                        // anything gets through matters more and stays there.
+                        if (carriesTraffic &&
+                            SmartConnectAdvisor.DescribeChosenBridgeFallback(baseOptions, strategy) is { } fallbackNote)
+                        {
+                            AppendLog(fallbackNote);
+                        }
+
                         break;
                     }
 
                     await _client.DisconnectAsync();
                     continue;
+                }
+
+                if (_client.PinnedExitUnavailable)
+                {
+                    // Another way into Tor does not bring the relay back, and this says nothing about
+                    // the network: stop here and leave Smart Connect's memory alone.
+                    return;
                 }
 
                 if (SmartConnectEnabled && !_connectCts.IsCancellationRequested)
@@ -2317,7 +2332,7 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
 
             UseTorBridges = false;
             UseCensoredMode = false;
-            SelectedBridgeType = "obfs4";
+            SelectedBridgeType = BridgeTypeAutomatic;
             BridgeSourceMode = BridgeSourceAuto;
             CustomBridges = string.Empty;
             CustomSniHosts = string.Empty;
@@ -2393,21 +2408,22 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
     {
         error = string.Empty;
 
-        if (!SmartConnectEnabled && IsManualExitNodeFingerprintSet && !ExitFingerprintRegex.IsMatch(ExitNodeFingerprint))
+        // Smart Connect passes pinned relays on to Tor too, so a broken one is caught either way.
+        if (IsManualExitNodeFingerprintSet && !ExitFingerprintRegex.IsMatch(ExitNodeFingerprint))
         {
-            error = "Manual exit fingerprint must be exactly 40 hexadecimal characters.";
+            error = "Manual exit fingerprint must be exactly 40 hexadecimal characters. Correct or clear it under Settings, Advanced.";
             return false;
         }
 
-        if (!SmartConnectEnabled && IsManualEntryNodeFingerprintSet && !ExitFingerprintRegex.IsMatch(EntryNodeFingerprint))
+        if (IsManualEntryNodeFingerprintSet && !ExitFingerprintRegex.IsMatch(EntryNodeFingerprint))
         {
-            error = "Manual guard fingerprint must be exactly 40 hexadecimal characters.";
+            error = "Manual guard fingerprint must be exactly 40 hexadecimal characters. Correct or clear it under Settings, Advanced.";
             return false;
         }
 
-        if (!SmartConnectEnabled && IsManualMiddleNodeFingerprintSet && !ExitFingerprintRegex.IsMatch(MiddleNodeFingerprint))
+        if (IsManualMiddleNodeFingerprintSet && !ExitFingerprintRegex.IsMatch(MiddleNodeFingerprint))
         {
-            error = "Manual middle fingerprint must be exactly 40 hexadecimal characters.";
+            error = "Manual middle fingerprint must be exactly 40 hexadecimal characters. Correct or clear it under Settings, Advanced.";
             return false;
         }
 
@@ -2797,6 +2813,10 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
             SelectedBridgeType = string.IsNullOrWhiteSpace(settings.SelectedBridgeType)
                 ? SelectedBridgeType
                 : settings.SelectedBridgeType!.Trim().ToLowerInvariant();
+            if (IsOldBridgeTypeDefault(settings.BridgeTypeDefaultsVersion, SmartConnectEnabled, SelectedBridgeType))
+            {
+                SelectedBridgeType = BridgeTypeAutomatic;
+            }
             BridgeSourceMode = NormalizeBridgeSourceMode(settings.BridgeSourceMode);
             CustomBridges = settings.CustomBridges ?? string.Empty;
 
@@ -3060,6 +3080,7 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
             UseTorBridges = UseTorBridges,
             UseCensoredMode = UseCensoredMode,
             SelectedBridgeType = SelectedBridgeType,
+            BridgeTypeDefaultsVersion = UserSettings.CurrentBridgeTypeDefaultsVersion,
             BridgeSourceMode = BridgeSourceMode,
             CustomBridges = CustomBridges,
             CustomBridgeSourceMigrated = _customBridgeSourceMigrated,
@@ -3683,6 +3704,18 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         linux
         && (savedDefaultsVersion ?? 0) < CurrentTunStackDefaultsVersion
         && string.Equals(stackMode, TunStackMixed, StringComparison.Ordinal);
+
+    /// <summary>
+    /// The bridge type's default became "automatic" when Smart Connect began to try the picked type
+    /// first. Settings saved before that carry "obfs4" for everyone, chosen or not, and with Smart
+    /// Connect on it did nothing. Such an "obfs4" is switched once, so these connects stay as they were.
+    /// With Smart Connect off the type did count, so there it stays. After that the saved settings carry
+    /// the new defaults version, and a saved "obfs4" is the user's choice.
+    /// </summary>
+    internal static bool IsOldBridgeTypeDefault(int? savedDefaultsVersion, bool smartConnect, string bridgeType) =>
+        smartConnect
+        && (savedDefaultsVersion ?? 0) < UserSettings.CurrentBridgeTypeDefaultsVersion
+        && string.Equals(bridgeType, "obfs4", StringComparison.Ordinal);
 
     /// <summary>The TUN stack setting's description: on Linux it is about firewalls (#97).</summary>
     public string TunStackHint => LocalizationService.Get(IsLinux ? "Settings.TunStackHintLinux" : "Settings.TunStackHint");

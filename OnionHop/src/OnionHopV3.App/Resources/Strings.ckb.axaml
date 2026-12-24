@@ -104,7 +104,7 @@
   <x:String x:Key="Home.BridgeDataLastUpdateUnknown">داتای بریج کۆتا جار نوێکراوەتەوە: هێشتا نوێنەکراوەتەوە.</x:String>
   <x:String x:Key="Home.BridgeDataLastUpdateValue">داتای بریج کۆتا جار نوێکراوەتەوە: {0}</x:String>
   <x:String x:Key="Home.SmartConnect">پەیوەندی زیرەک (پێشنیازکراو)</x:String>
-  <x:String x:Key="Home.SmartConnectHint">بە خۆکارانە باشترین ستراتیژی پەیوەندی بۆ Tor بۆ تۆڕ و پرۆفایلی وڵاتەکەت دیاریدەکات. کاتێک چالاکە، ڕێکخستنەکانی بریج/سانسور لەوانەیە بگۆڕدرێن.</x:String>
+  <x:String x:Key="Home.SmartConnectHint">ڕێگەیەک بۆ Tor دەدۆزێتەوە کە لە تۆڕەکەتدا کار بکات. ئەگەر بریجەکان چالاک بن، سەرەتا ئەو جۆرە تاقی دەکرێتەوە کە هەڵتبژاردووە، ئەگەر کاری نەکرد جۆرەکانی تر. ئەو دەرچوونەی هەڵتبژاردووە دەپارێزرێت.</x:String>
   <x:String x:Key="Home.Mode">دۆخ</x:String>
   <x:String x:Key="Home.ModeProxy">دۆخی پرۆکسی</x:String>
   <x:String x:Key="Home.ModeTun">دۆخی TUN/VPN</x:String>

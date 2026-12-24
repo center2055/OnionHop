@@ -176,6 +176,28 @@ public sealed class SmartConnectAdvisorTests
         Assert.All(strategies, s => Assert.Equal("cn", s.Options.CensorshipCountryCode));
     }
 
+    [Theory]
+    [InlineData(SmartConnectAdvisor.RiskLevel.Unknown)]
+    [InlineData(SmartConnectAdvisor.RiskLevel.Open)]
+    [InlineData(SmartConnectAdvisor.RiskLevel.Moderate)]
+    [InlineData(SmartConnectAdvisor.RiskLevel.Restricted)]
+    [InlineData(SmartConnectAdvisor.RiskLevel.Severe)]
+    public void The_pinned_exit_relay_is_kept_on_every_strategy(SmartConnectAdvisor.RiskLevel risk)
+    {
+        const string fingerprint = "ABCDEF0123456789ABCDEF0123456789ABCDEF01";
+        var options = new OnionHopConnectOptions { ExitNodeFingerprint = fingerprint, StrictManualExitNodeFingerprint = false };
+
+        var strategies = SmartConnectAdvisor.BuildStrategiesForRisk(options, risk, ["webtunnel", "snowflake"]);
+
+        Assert.Contains(strategies, s => s.Name == "direct");
+        Assert.Contains(strategies, s => s.Name == "bridge:webtunnel");
+        Assert.All(strategies, s =>
+        {
+            Assert.Equal(fingerprint, s.Options.ExitNodeFingerprint);
+            Assert.False(s.Options.StrictManualExitNodeFingerprint);
+        });
+    }
+
     [Fact]
     public void ComputeMeasurementRestrictionScore_IncreasesWithFailuresAndAnomalies()
     {

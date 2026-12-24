@@ -539,12 +539,6 @@ internal sealed class CliHost : IAsyncDisposable
                         WriteInfo($"Network: {plan.CountryCode}  risk={plan.Risk}  (score {plan.RestrictionScore:0.00})");
                     }
                 });
-
-            // An explicit --bridge-type goes first; Smart Connect's plan follows as the fallback.
-            if (request.BridgeTypeProvided)
-            {
-                strategies = SmartConnectAdvisor.LeadWithChosenBridge(strategies, baseOptions);
-            }
         }
         else
         {
@@ -591,6 +585,12 @@ internal sealed class CliHost : IAsyncDisposable
 
             spinner.Stop();
             snapshot = GetStatusSnapshot();
+            if (_client.PinnedExitUnavailable)
+            {
+                WriteWarning(snapshot.StatusMessage);
+                WriteInfo("Connect without --exit-fingerprint, or pass another relay.");
+                return false;
+            }
 
             // Connected is not the same as usable: on a network that throttles Tor, Tor can finish
             // bootstrapping while almost nothing gets through (#98). Check before remembering this
@@ -643,6 +643,12 @@ internal sealed class CliHost : IAsyncDisposable
                 var ipKnown = IPAddress.TryParse(snapshot.CurrentIp, out _);
                 WriteSuccess($"Connected via {strategy.Name} after {FormatSeconds(connectClock.Elapsed)}.  " +
                              $"IP {(ipKnown ? snapshot.CurrentIp : "still being looked up")}   SOCKS 127.0.0.1:{snapshot.SocksPort}");
+                if (request.SmartConnect &&
+                    SmartConnectAdvisor.DescribeChosenBridgeFallback(baseOptions, strategy) is { } fallbackNote)
+                {
+                    WriteWarning(fallbackNote);
+                }
+
                 if (!ipKnown)
                 {
                     // Printed by OnStatusUpdated once a later lookup finds it.
@@ -983,13 +989,8 @@ internal sealed class CliHost : IAsyncDisposable
         var baseOptions = BuildBaseOptions(request);
 
         // The order connect would use: the plan after the reachability check and what this network's
-        // memory says, with an explicit --bridge-type first.
+        // memory says, with the bridge type that was asked for first.
         var strategies = await _smartConnect.BuildStrategiesAsync(baseOptions, _ => { }, notice, notice, token);
-        if (request.BridgeTypeProvided)
-        {
-            strategies = SmartConnectAdvisor.LeadWithChosenBridge(strategies, baseOptions);
-        }
-
         var plan = _smartConnect.Plan;
         var risk = plan?.Risk ?? SmartConnectAdvisor.RiskLevel.Unknown;
         var score = plan?.RestrictionScore ?? 0;
@@ -1061,6 +1062,7 @@ internal sealed class CliHost : IAsyncDisposable
             s.SelectedConnectionMode = opts.SelectedConnectionMode;
             s.UseTorBridges = opts.UseTorBridges;
             s.SelectedBridgeType = opts.SelectedBridgeType;
+            s.BridgeTypeDefaultsVersion = UserSettings.CurrentBridgeTypeDefaultsVersion;
             s.BridgeSourceMode = opts.BridgeSourceMode;
             s.SelectedLocation = opts.SelectedLocation;
             s.SelectedEntryLocation = opts.SelectedEntryLocation;

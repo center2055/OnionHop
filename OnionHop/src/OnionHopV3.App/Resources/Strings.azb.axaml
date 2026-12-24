@@ -104,7 +104,7 @@
   <x:String x:Key="Home.BridgeDataLastUpdateUnknown">بریج مالوماتی سون یئنیله‌مه: هله یئنیله‌نمه‌ییب.</x:String>
   <x:String x:Key="Home.BridgeDataLastUpdateValue">بریج مالوماتی سون یئنیله‌مه: {0}</x:String>
   <x:String x:Key="Home.SmartConnect">آقیللی باغلانما (توصیه‌ اولونور)</x:String>
-  <x:String x:Key="Home.SmartConnectHint">شبکه‌نیز و اولکه پروفیلینیز اوچون ان ایی Tor باغلانتی ستراتژیسینی اوتوماتیک سئچیر. آچیق اولاندا بریج/سانسور آیارلاری اوزه لاشدیریله بیلر.</x:String>
+  <x:String x:Key="Home.SmartConnectHint">شبکه‌نیزده ایشله‌ین بیر Tor باغلانتی یولو تاپیر. بریجلر آچیق اولاندا اول سئچدیگینیز نوع یوخلانیر، ایشله‌مه‌سه باشقالاری. سئچدیگینیز چیخیش ساخلانیر.</x:String>
   <x:String x:Key="Home.Mode">مود</x:String>
   <x:String x:Key="Home.ModeProxy">Proxy مودو</x:String>
   <x:String x:Key="Home.ModeTun">TUN/VPN مودو</x:String>
