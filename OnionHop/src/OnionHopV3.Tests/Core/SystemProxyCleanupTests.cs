@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Threading;
 using OnionHopV3.Core;
 using OnionHopV3.Core.Platform;
 using OnionHopV3.Core.Platform.Windows;
@@ -70,7 +71,8 @@ public sealed class SystemProxyCleanupTests
     [Fact]
     public void Only_a_proxy_of_OnionHop_can_be_dead()
     {
-        Assert.True(WindowsProxyService.IsDeadOnionHopProxy(WindowsProxyService.BuildProxyValue(Lab.LabComputer.FreePort(), null)));
+        Assert.True(SoonTrue(() =>
+            WindowsProxyService.IsDeadOnionHopProxy(WindowsProxyService.BuildProxyValue(Lab.LabComputer.FreePort(), null))));
         Assert.False(WindowsProxyService.IsDeadOnionHopProxy($"proxy.example.com:{Lab.LabComputer.FreePort()}"));
         Assert.False(WindowsProxyService.IsDeadOnionHopProxy(null));
     }
@@ -95,7 +97,11 @@ public sealed class SystemProxyCleanupTests
         Assert.Empty(events);
 
         app.Stop();
-        clear.Invoke(client, null);
+        SoonTrue(() =>
+        {
+            clear.Invoke(client, null);
+            return events.Count > 0;
+        });
         Assert.Equal(["leftover cleared"], events);
     }
 
@@ -123,9 +129,17 @@ public sealed class SystemProxyCleanupTests
         Assert.Empty(events);
 
         FakeAdminHelper.Set(client, "_isConnecting", false);
-        client.ClearLeftoverSystemProxy();
+        SoonTrue(() =>
+        {
+            client.ClearLeftoverSystemProxy();
+            return events.Count > 0;
+        });
         Assert.Equal(["leftover cleared"], events);
     }
+
+    // On Linux a closed port can stay open for a moment, because a program that another test starts right then
+    // gets a copy of it.
+    private static bool SoonTrue(Func<bool> condition) => SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(5));
 
     private sealed class FakeKillSwitch(List<string> events) : IKillSwitchService
     {
