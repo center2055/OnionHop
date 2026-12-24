@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
@@ -244,6 +247,13 @@ internal sealed class WindowsProxyService : IProxyService
                    @"^http=127\.0\.0\.1:(\d{1,5});https=127\.0\.0\.1:\1;socks=127\.0\.0\.1:\d{1,5}$",
                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     }
+
+    /// <summary>
+    /// True when something listens on a port of this proxy: another OnionHop, the command line version
+    /// say, may be running and own it.
+    /// </summary>
+    internal static bool IsAlive(string proxy, IEnumerable<IPEndPoint> tcpListeners) =>
+        tcpListeners.Any(listener => System.Text.RegularExpressions.Regex.IsMatch(proxy, $@":{listener.Port}\b"));
 
     [DllImport("wininet.dll", SetLastError = true)]
     private static extern bool InternetSetOption(IntPtr hInternet, int dwOption, IntPtr lpBuffer, int dwBufferLength);

@@ -1530,6 +1530,8 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         {
             try
             {
+                _client.ClearLeftoverSystemProxy();
+
                 // A kill switch block survives an app restart on purpose. Find it first, so the Home
                 // page can offer to lift it rather than connecting just failing behind it.
                 await _client.DetectKillSwitchLeftOnAsync().ConfigureAwait(false);

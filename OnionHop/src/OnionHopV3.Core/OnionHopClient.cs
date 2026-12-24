@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -1782,6 +1783,27 @@ public sealed class OnionHopClient : IDisposable
             : DnsRuleRemovedMessage;
         RaiseLog(_statusMessage);
         PublishStatus();
+    }
+
+    /// <summary>
+    /// Clears the system proxy of a session that ended in a crash or a power cut (Windows). As long as it is
+    /// set, no browser can open a website, because the Tor it points to is gone.
+    /// </summary>
+    public void ClearLeftoverSystemProxy()
+    {
+        try
+        {
+            if (!_isConnected && !_isConnecting &&
+                _proxyService.GetEnabledSystemProxy() is { } proxy &&
+                !WindowsProxyService.IsAlive(proxy, IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners()))
+            {
+                _proxyService.ClearStaleTorProxy(RaiseLog);
+            }
+        }
+        catch (Exception ex)
+        {
+            StartupLogger.Write($"Could not look for a leftover system proxy: {ex.Message}");
+        }
     }
 
     /// <summary>
