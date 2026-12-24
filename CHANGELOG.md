@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v3.13 (2026-12-24)
 
 What changes when you update
 - **The system proxy is switched on once for everyone.** In Proxy Mode, browsers and other programs only use Tor when the system proxy is on. After a fresh install, and after any session in TUN mode or with "Local proxy only", it was saved as off without anyone choosing that: OnionHop said it was connected, but your programs went out without Tor. It is now on from the start, and a session in another mode no longer changes your choice. If you want it off, turn it off again after the update; it then stays off.
