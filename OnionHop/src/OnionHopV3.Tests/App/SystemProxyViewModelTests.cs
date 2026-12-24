@@ -12,6 +12,7 @@ namespace OnionHopV3.Tests.App;
 /// "System proxy" and "DNS leak protection" through the real view model: what the next connect does, and
 /// what is saved. The rule for all lookups never came into effect while the proxy was off.
 /// </summary>
+[Collection(OwnBridgesKeptTests.AppState)]
 public sealed class SystemProxyViewModelTests
 {
     private const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic;

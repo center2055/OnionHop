@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Pipes;
 using System.Net;
+using System.Runtime.Versioning;
 using System.Text.Json;
 using System.Xml.Linq;
 using OnionHopV3.Core;
@@ -59,6 +60,7 @@ public sealed class LeftoverDnsRuleTests
         public bool IsRuleLeftOver() => IsSet && !TorAnswers;
     }
 
+    [SupportedOSPlatform("windows")]
     private static async Task<(NamedPipeServerStream App, Task Helper)> StartHelperAsync(IDnsProxyService dns)
     {
         var pipeName = $"onionhop-test-{Guid.NewGuid():N}";

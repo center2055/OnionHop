@@ -99,9 +99,7 @@ public sealed class WindowsSystemProxyTests : IDisposable
     private static void StartOnionHop()
     {
         using var client = new OnionHopClient();
-        var clear = typeof(OnionHopClient).GetMethod("ClearLeftoverSystemProxy");
-        Assert.True(clear != null, "OnionHop does not look for the proxy of a crashed session when it starts.");
-        clear.Invoke(client, null);
+        client.ClearLeftoverSystemProxy();
     }
 
     private void Crash() => new WindowsProxyService().ApplyTorProxy(_torPort, HttpPort, _ => { });
