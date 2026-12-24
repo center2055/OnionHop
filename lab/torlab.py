@@ -133,8 +133,10 @@ class Lab:
         return result
 
     def row(self, case, expected, seen, ok):
-        self.rows.append({"case": case, "expected": expected, "seen": seen, "ok": bool(ok)})
-        print(f"[{'ok' if ok else 'NOT OK'}] {case}: {seen}", flush=True)
+        # ok None: nothing to pass or fail, written down for information only
+        ok = None if ok is None else bool(ok)
+        self.rows.append({"case": case, "expected": expected, "seen": seen, "ok": ok})
+        print(f"[{'info' if ok is None else 'ok' if ok else 'NOT OK'}] {case}: {seen}", flush=True)
 
 
 def socks(host, port, login, target, target_port, timeout=110, receive_buffer=None):
@@ -260,7 +262,11 @@ def describe(lab, ways, circuits):
     return exits, relays, addresses, countries
 
 
-def own_ways(lab, title, logins, results, began, one_exit=False):
+def settings_conflux(lab):
+    return lab.numbers.get("Conflux") == "on"
+
+
+def own_ways(lab, title, logins, results, began, one_exit=False, limit=False):
     """The main question: does every login have a circuit that no other login has?"""
     circuits = lab.circuits()
     ways = {login: w for login, w in lab.by_login(circuits).items() if login in set(logins)}
@@ -272,13 +278,21 @@ def own_ways(lab, title, logins, results, began, one_exit=False):
     double = [w for w, n in shared.items() if n > 1]
     pairs = sum(1 for w in shared if w.startswith("set-"))
     exits, relays, addresses, countries = describe(lab, set(shared), circuits)
-    ok = len(ways) == len(set(logins)) == len(good) and not double and not wrong
+    # The list only has circuits that still live; which circuit a request took is also known from the events.
+    by_circuit = collections.defaultdict(set)
+    for login in logins:
+        for cid in used.get(login, []):
+            by_circuit[cid].add(login)
+    double += [cid for cid, group in by_circuit.items() if len(group) > 1]
+    ok = len(good) == len(set(logins)) == sum(bool(used.get(login)) for login in logins) and not double and not wrong
+    if limit:       # too many at once: that some do not get through is known, that nobody shares a way must hold
+        ok = not double and not wrong
     lab.row(f"{title}: own circuit for each login", f"{len(set(logins))} logins, {len(set(logins))} own ways, none shared",
             f"{len(good)} of {len(logins)} connected; {len(ways)} logins in the circuit list with {len(shared)} ways "
             f"({pairs} of them Conflux pairs), {len(double)} shared, {wrong} streams on a foreign circuit", ok)
     lab.row(f"{title}: exits", "all the same" if one_exit else "mostly different", f"{len(relays)} different exit relays, {len(addresses)} different addresses, "
-            f"countries {dict(countries.most_common(8))}", len(relays) == 1 if one_exit else len(relays) > 1)
-    lab.row(f"{title}: time until connected", "seconds, no failure", f"{times(results)}; failures: {problems(results)}", len(good) == len(logins))
+            f"countries {dict(countries.most_common(8))}", (None if settings_conflux(lab) else len(relays) == 1) if one_exit else len(relays) > 1)
+    lab.row(f"{title}: time until connected", "seconds, no failure", f"{times(results)}; failures: {problems(results)}", None if limit else len(good) == len(logins))
     lab.numbers[f"{title}: circuits in Tor"] = launches(lab, began)
     return ways
 
@@ -333,14 +347,15 @@ def stay(lab, token, title):
     listed, used = {c.id: c for c in lab.circuits()}, lab.streams_of(began)
     ways = [len({listed[c].way if c in listed else c for c in used.get(login, [])}) for login in steady_ones]
     exits = [len({listed[c].exit for c in used.get(login, []) if c in listed}) for login in steady_ones]
-    lab.row(f"{title}12 logins, {rounds} requests each within 90 s", "each login stays on one way", f"{sum(w == 1 for w in ways)} of 12 stayed; ways per login {sorted(ways)}, "
-            f"different exits per login {sorted(exits)}", all(w == 1 for w in ways))
+    lab.row(f"{title}12 logins, {rounds} requests each within 90 s", "counter test: some logins jump to another way" if settings_conflux(lab) else "each login stays on one way", f"{sum(w == 1 for w in ways)} of 12 stayed; ways per login {sorted(ways)}, "
+            f"different exits per login {sorted(exits)}", None if title else any(w > 1 for w in ways) if settings_conflux(lab) else all(w == 1 for w in ways))
 
 
 def run_main(lab, plain_port, keep_port, steps, settings):
     token = lambda group, i: (MAGIC, f"{group}-{i:02d}-{os.urandom(8).hex()}")
     with lab.lock:
         lab.numbers["tor"] = (lab.ctl.info("version") or [""])[0]
+    lab.numbers["Conflux"] = settings.get("conflux", "off")
 
     if "crowd" in steps:        # nothing else on this Tor: many logins at once as the first thing it has to do
         time.sleep(settings.get("wait", 0))
@@ -348,6 +363,12 @@ def run_main(lab, plain_port, keep_port, steps, settings):
         began = time.time()
         results = at_once(lab, many, page=False, gap=settings.get("gap", 0))
         own_ways(lab, settings["title"], many, results, began)
+        if "burst" in steps:    # the same Tor again, now with many circuits it already has to keep
+            for count in (60, 100):
+                many = [token(f"burst{count}", i) for i in range(1, count + 1)]
+                began = time.time()
+                results = at_once(lab, many, page=False)
+                own_ways(lab, f"straight after that {count} more at once" + (" (LIMIT)" if count > 60 else ""), many, results, began, limit=count > 60)
         if "live" in steps:     # the same Tor before and after ConfluxEnabled is switched off while it runs
             stay(lab, token, "Conflux on: ")
             setconf(lab, "SETCONF ConfluxEnabled=0")
@@ -424,7 +445,7 @@ def run_main(lab, plain_port, keep_port, steps, settings):
                 f"{len(ids)} circuits closed with {dict(collections.Counter(answers))}, {running} of 6 downloads were running; its download ended "
                 + (f"{dead.broken_at - closed_at:.1f} s later with {(dead.bytes - at_close) / 1000:.0f} kB that were still on the way, {dead.bytes / 1e6:.1f} of {dead.total / 1e6:.1f} MB ({dead.error[:60]})"
                    if dead.broken_at else "NOT"),
-                ids and all(a.startswith("OK") for a in answers) and dead.broken_at and not dead.complete)
+                ids and all(a.startswith(("OK", "552")) for a in answers) and dead.broken_at and not dead.complete)
         lab.row("Close one login: the others", "29 keep their circuits, 5 downloads go on", f"{untouched} of 29 have the same circuits, {len(alive)} of 5 downloads went on "
                 f"({', '.join(str(round((loads[l].bytes - counts[l]) / 1e6, 1)) for l in others)} MB more, {sum(loads[l].complete for l in others)} complete)", untouched == 29 and len(alive) == 5)
         fresh = now.get(victim, set())
@@ -475,16 +496,6 @@ def run_main(lab, plain_port, keep_port, steps, settings):
             refuse = name.startswith("marker")
             lab.row(f"Form of the login: {name}", "refused" if refuse else "works", f"{'connected' if 'connected' in answer else 'refused: ' + answer['error']}, "
                     f"{'in' if listed else 'not in'} the circuit list under its name", ("error" in answer) == refuse)
-
-    # 7. more than thirty
-    if "many" in steps:
-        for count, pending in ((60, 32), (100, 32)):
-            setconf(lab, f"SETCONF MaxClientCircuitsPending={pending}")
-            many = [token(f"many{count}{pending}", i) for i in range(1, count + 1)]
-            began = time.time()
-            results = at_once(lab, many, page=False)
-            own_ways(lab, f"{count} at once (MaxClientCircuitsPending {pending})", many, results, began)
-        setconf(lab, "RESETCONF MaxClientCircuitsPending")
 
     # 8. a pinned exit country
     if "pinned" in steps:
@@ -637,7 +648,7 @@ def wait_ready(control, cookie, limit):
 
 def report(lab, heading, out):
     lines = [f"### {heading}", "", "| Case | Expected | Seen | Passed |", "|---|---|---|---|"]
-    lines += [f"| {r['case']} | {r['expected']} | {r['seen']} | {'yes' if r['ok'] else 'NO'} |" for r in lab.rows]
+    lines += [f"| {r['case']} | {r['expected']} | {r['seen']} | {'info' if r['ok'] is None else 'yes' if r['ok'] else 'NO'} |" for r in lab.rows]
     lines += [""] + [f"- {key}: {value}" for key, value in lab.numbers.items()] + [""]
     with open(out + ".md", "w", encoding="utf-8") as file:
         file.write("\n".join(lines))

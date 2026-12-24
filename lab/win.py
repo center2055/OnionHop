@@ -34,6 +34,7 @@ BUNDLE = "tor-expert-bundle-windows-x86_64-16.0.4.tar.gz"
 SING = "sing-box-1.14.9-windows-amd64.zip"
 SING_SHA = "51fe912f6b357aca1863a747e9e521603c922fdc1557eecbef5f1271186c76f1"
 SECTIONS, START = [], time.time()
+TOGETHER = os.environ.get("LAB_PART") == "together"
 
 
 def say(*words):
@@ -293,9 +294,20 @@ def part_a():
     case("afterwards", "The same program, started again after the update", renamed, own(renamed), renamed.parent, listed="path on the disk", wrong=str(moved))
 
     log, socks = str(WORK / "a.log"), OUT / "socks-a.jsonl"
-    config = four(common.build_config(cases, ("127.0.0.1", 9250), {"stack": "mixed", "strict_route": False, "route_address": [common.NET + "0/24"]}, log))
+    stress, stop = [], threading.Event()
+    if TOGETHER:        # everything at once, as in the run that lost its machine
+        six = install("Six App", "Six App.exe")
+        case("six", "IPv6 connection", six, None, six.parent, listed="path on the disk")
+        cases[-1]["ip"] = common.NET6 + "15"
+        starts.append(("six", own(six)(cases[-1]["ip"])))
+        stress = common.stress_cases(lambda ident: install("Stress App", f"Stress {ident}.exe"))
+        config = common.build_config(cases + stress, ("127.0.0.1", 9250), {"stack": "mixed", "strict_route": False, "route_address": [common.NET + "0/24", common.NET6 + "/32"]}, log)
+        threading.Thread(target=pulse, args=(stop,), daemon=True).start()
+        time.sleep(2)
+    else:
+        config = four(common.build_config(cases, ("127.0.0.1", 9250), {"stack": "mixed", "strict_route": False, "route_address": [common.NET + "0/24"]}, log))
     fake = subprocess.Popen([sys.executable, str(LAB / "common.py"), "fakesocks", "127.0.0.1", "9250", str(socks)], stdout=subprocess.DEVNULL, stderr=open(OUT / "fakesocks.err", "w"))
-    core = start_tunnel(config, log, "a", 170)
+    core = start_tunnel(config, log, "a", 290 if TOGETHER else 170)
     began, jobs = time.time(), {}
     for ident, command in starts:
         jobs[ident] = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=open(WORK / f"out-{ident}.txt", "wb"), stderr=subprocess.STDOUT)
@@ -307,9 +319,15 @@ def part_a():
     for job in [*jobs.values(), waiting]:
         if job.poll() is None:
             tree(job.pid)
+    if stress:
+        common.run_stress(stress, [], None, say)
     core.kill()
     core.wait()
     fake.kill()
+    if stress:
+        SECTIONS.append(common.tally(stress, log, socks)[1])
+        time.sleep(5)
+        stop.set()
     for ident in jobs:
         say(f"output of {ident}:", (WORK / f"out-{ident}.txt").read_bytes().decode(errors="replace").replace("\0", "").strip()[-300:].replace("\r", "").replace("\n", " | "))
     (OUT / "log-a.txt").write_text("".join(common.lab_lines(log, [c["ip"] for c in cases])), encoding="utf-8")
@@ -332,7 +350,7 @@ def four(config):
 
 def pulse(stop):
     """Does this machine itself still reach the internet? One line for every change."""
-    last = None
+    last, lost = None, 0
     addresses = [a[4][0] for a in socket.getaddrinfo("github.com", 443, socket.AF_INET)]
     while not stop.is_set():
         try:
@@ -348,6 +366,14 @@ def pulse(stop):
         if (now := (direct, names)) != last:
             say("pulse: github.com by address", direct, "| names", names)
             last = now
+        # A machine that lost its network cannot tell anybody. So first take the tunnel away, then renew the adapter, and write down which of both helped.
+        lost = 0 if direct == "connects" else lost + 1
+        if lost == 5:
+            say("no network:", run("route", "print", "-4")[1][-3000:])
+            say("ends the tunnel:", run("taskkill", "/F", "/IM", "sing-box.exe"))
+        elif lost == 15:
+            say("still no network:", run("powershell", "-NoProfile", "-Command", "Get-NetAdapter | Out-String; Get-NetIPAddress -AddressFamily IPv4 | Out-String")[1][-3000:])
+            say("restarts the adapter:", run("powershell", "-NoProfile", "-Command", "Get-NetAdapter -Physical | Restart-NetAdapter -Confirm:$false; ipconfig /renew"))
         stop.wait(1)
 
 
@@ -472,8 +498,7 @@ def write_result():
 
 def main():
     WORK.mkdir()
-    part = os.environ.get("LAB_PART", "main")
-    if part != "main":
+    if (part := os.environ.get("LAB_PART", "main")) not in ("main", "together"):
         jobs = [threading.Thread(target=guarded, args=(name, job)) for name, job in (("singbox", get_singbox), ("program", lambda: build("windows", WORK / "labprog.exe")))]
         [t.start() for t in jobs]
         [t.join() for t in jobs]

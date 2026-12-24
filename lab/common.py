@@ -354,5 +354,35 @@ def lab_lines(log_file, ips, limit=4000):
     return kept[:limit]
 
 
+def sniff(card, out):
+    """Counts what is on the wire of one network card, per target address and protocol."""
+    wire = socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, socket.htons(0x0800))
+    wire.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 8 << 20)
+    wire.bind((card, 0))
+    wire.settimeout(0.5)
+    counts, changed = {}, False
+    open(out, "w").write("{}")
+    while True:
+        try:
+            packet, origin = wire.recvfrom(2048)
+            if origin[2] == socket.PACKET_OUTGOING:
+                continue        # answers of the computer itself
+            head = (packet[0] & 15) * 4
+            fresh = packet[9] == 17 or packet[9] == 6 and packet[head + 13] & 0x12 == 0x02     # datagrams, and the first packet of a TCP connection
+            if fresh:
+                key = f"{socket.inet_ntoa(packet[16:20])} {'udp' if packet[9] == 17 else 'tcp'}"
+                counts[key] = counts.get(key, 0) + 1
+                changed = True
+                continue
+        except TimeoutError:
+            pass
+        if changed:
+            with open(out, "w") as file:
+                json.dump(counts, file)
+            changed = False
+
+
+if __name__ == "__main__" and sys.argv[1] == "sniff":
+    sniff(sys.argv[2], sys.argv[3])
 if __name__ == "__main__" and sys.argv[1] == "fakesocks":
     FakeTor(sys.argv[2], int(sys.argv[3]), sys.argv[4]).run()

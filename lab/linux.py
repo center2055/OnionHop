@@ -280,6 +280,9 @@ def part_a():
     case("java", "Java program", java, lambda ip: as_user("lab", java, LAB / "LabJava.java", ip, "8001-8008"), f"^{java.parent.parent}/", listed="the Java runtime, not the program")
     long = install("a-very-long-program-name-for-this-test", "Long")
     case("long", "Name longer than 15 letters", long, direct(long), f"^{APPS}/Long/", wrong=["/x/a-very-long-pro"], listed="own program; the counter rule also has the name cut to 15 letters", cut=True)
+    case("long15", "The same, rules from an old list that only has the first 15 letters", long, direct(long), None, wrong=[], listed="regex rule (?i)(^|[\\\\/])first15[^\\\\/]*$",
+         names=[long.name[:15]], regex=r"(?i)(^|[\\/])" + re.escape(long.name[:15]) + r"[^\\/]*$", paths=[str(long)[:-len(long.name) + 15]],
+         want={"exact": False, "name": False})
     blank = install("Big Name App", "Big Name")
     case("blank", "Name with blanks and capital letters, TCP and UDP", blank,
          lambda ip: as_user("lab", "sh", "-c", f'"$0" {ip} 8001-8008; "$0" -udp {ip} {common.UDP_PORT}', blank), f"^{APPS}/Big Name/", listed="own program", udp=True)
@@ -395,7 +398,7 @@ def part_a():
 
 # ------------------------------------------------------------------ part B
 
-TORS = {"a": (9150, ""), "b": (9160, "ConfluxEnabled 0\n"), "c": (9170, ""), "d": (9180, ""), "e": (9190, "MaxClientCircuitsPending 128\n")}
+TORS = {"a": (9150, ""), "b": (9160, "ConfluxEnabled 0\n"), "c": (9170, ""), "d": (9180, "ConfluxEnabled 0\n"), "e": (9190, "ConfluxEnabled 0\nMaxClientCircuitsPending 128\n")}
 
 
 def start_tor(letter):
@@ -469,6 +472,72 @@ def end_to_end():
     SECTIONS.append(text)
 
 
+def only_some_apps():
+    """'Only some apps' as a whole. What really leaves the computer, with and without the rule for datagrams without a program?"""
+    chosen, other = install("Chosen App", "Chosen"), install("Other App", "Other")
+    udp = str(common.UDP_PORT)
+    kinds = [
+        # name, who, command, on the wire without the rule, with the rule
+        ("Chosen program, TCP", ns("lab"), chosen, lambda ip: [ip, "8001"], 1, "tcp", False, False),
+        ("Chosen program, 30 UDP sockets that stay open", ns("lab"), chosen, lambda ip: ["-udpopen", "udp4", ip, udp, "30"], 1, "udp", False, False),
+        ("Chosen program, 50 starts, one datagram, ends at once", ns("lab"), chosen, lambda ip: ["-udpexit", ip, udp, "0"], 50, "udp", True, False),
+        ("Chosen program, 50 datagrams, every socket closed at once", ns("lab"), chosen, lambda ip: ["-udpclose", ip, udp, "50"], 1, "udp", True, False),
+        ("Other program, TCP", ns("lab"), other, lambda ip: [ip, "8001"], 1, "tcp", True, True),
+        ("Other program, 30 UDP sockets that stay open", ns("lab"), other, lambda ip: ["-udpopen", "udp4", ip, udp, "30"], 1, "udp", True, True),
+        ("Other program, 50 datagrams, every socket closed at once (LIMIT)", ns("lab"), other, lambda ip: ["-udpclose", ip, udp, "50"], 1, "udp", True, False),
+        ("Container, TCP", ns("box"), other, lambda ip: [ip, "8001"], 1, "tcp", True, True),
+        ("Container, 30 UDP sockets that stay open (LIMIT)", ns("box"), other, lambda ip: ["-udpopen", "udp4", ip, udp, "30"], 1, "udp", True, False),
+    ]
+    folder = [f"^{re.escape(str(chosen.parent))}/"]
+    # The computer itself answers for the test addresses, so nothing of this leaves the machine.
+    sudo("ip", "route", "add", "local", "203.0.113.0/24", "dev", "lo")
+    counts, socks = Path("/tmp/e5/wire.json"), OUT / "socks-apps.jsonl"
+    sniffer = subprocess.Popen(["sudo", "python3", str(LAB / "common.py"), "sniff", "lab0", str(counts)])
+    fake = subprocess.Popen(ns("lab", "sudo", "-u", ME, "python3", str(LAB / "common.py"), "fakesocks", "127.0.0.1", "9250", str(socks)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(2)
+    way = {"type": "socks", "server": "127.0.0.1", "server_port": 9250, "version": "5", "network": "tcp"}
+    addresses = {}
+    for number, rule in enumerate((False, True)):
+        config = {
+            "log": {"level": "debug", "output": f"/tmp/e5/apps-{number}.log", "timestamp": True},
+            "dns": {"servers": [{"type": "local", "tag": "network"}]},
+            "inbounds": [{"type": "tun", "tag": "tun-in", "address": ["172.19.0.1/30"], "auto_route": True, "strict_route": True, "dns_mode": "disabled", "stack": "gvisor"}],
+            "outbounds": [{**way, "tag": "tor-chosen", "username": "<torS0X>0", "password": "token-of-the-chosen-app"}, {"type": "direct", "tag": "direct"}],
+            "route": {"auto_detect_interface": True, "default_domain_resolver": "network", "find_process": True, "final": "direct", "rules": [
+                {"process_path_regex": folder, "network": "udp", "action": "reject"},
+                {"process_path_regex": folder, "outbound": "tor-chosen"}] + ([
+                    {"type": "logical", "mode": "and", "rules": [{"network": "udp"}, {"process_path_regex": ["."], "invert": True}], "action": "reject"}] if rule else [])},
+        }
+        start_tunnel(config, f"/tmp/e5/apps-{number}.log", "only-some-apps" if rule else "only-some-apps-without-rule")
+        jobs = []
+        for index, (title, prefix, program, arguments, starts, _, _, _) in enumerate(kinds):
+            ip = addresses[index, rule] = common.NET + str(131 + 20 * number + index)
+            jobs += [subprocess.Popen([*prefix, str(program), *arguments(ip)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for _ in range(starts)]
+        for job in jobs:
+            try:
+                job.wait(40)
+            except subprocess.TimeoutExpired:
+                end(job)
+        time.sleep(2)
+        stop_tunnel()
+    time.sleep(1)
+    end(sniffer)
+    end(fake)
+    sudo("ip", "route", "del", "local", "203.0.113.0/24", "dev", "lo")
+    wire = json.loads(counts.read_text())
+    logins = [json.loads(line) for line in socks.read_text().splitlines()]
+    lines = ["### Linux, 'only some apps' as a whole: packets on the wire (raw capture on the other end of the network card)", "",
+             "Counter test: the same without the last rule. Expected 'something' or 'nothing' on the wire.", "",
+             "| Case | Without the rule: expected | seen | With the rule: expected | seen | Through Tor with its login | Passed |", "|---|---|---|---|---|---|---|"]
+    word = {True: "something", False: "nothing"}
+    for index, (title, _, _, _, _, protocol, off, on) in enumerate(kinds):
+        seen = [wire.get(f"{addresses[index, rule]} {protocol}", 0) for rule in (False, True)]
+        tor = [sum(entry["host"] == addresses[index, rule] and entry["password"] == "token-of-the-chosen-app" for entry in logins) for rule in (False, True)]
+        good = [bool(n) for n in seen] == [off, on] and all(bool(n) == title.startswith("Chosen program, TCP") for n in tor)
+        lines.append(f"| {title} | {word[off]} | {seen[0]} | {word[on]} | {seen[1]} | {tor[0]} and {tor[1]} | {'yes' if good else 'NO'} |")
+    SECTIONS.append("\n".join(lines) + "\n")
+
+
 def write_result():
     (OUT / "result.md").write_text("# E5, Linux job\n\n" + "\n\n".join(SECTIONS))
 
@@ -484,11 +553,10 @@ def main():
     tors, answers, labs = {}, {}, []
     if "tor" not in failed:
         tors = {letter: start_tor(letter) for letter in TORS}
-        full = ["again", "plain", "close", "renew", "forms", "pinned", "stable", "age", "many"]
-        plans = [("a", "Part B, Linux: one Tor as it comes (Conflux on)", {"steps": full}),
-                 ("b", "Part B, Linux: the same with ConfluxEnabled 0", {"steps": ["again", "close", "renew", "stable", "pinned", "age"]}),
-                 ("c", "Part B, Linux: 100 logins at once on a fresh Tor", {"steps": ["crowd", "live"], "crowd": 100, "wait": 60, "title": "100 at once"}),
-                 ("d", "Part B, Linux: 100 logins, two per second, on a fresh Tor", {"steps": ["crowd"], "crowd": 100, "gap": 0.5, "wait": 200, "title": "100, two per second"}),
+        plans = [("a", "Part B, Linux: counter test, Tor as it comes (Conflux on)", {"steps": ["pinned", "stable"], "conflux": "on"}),
+                 ("b", "Part B, Linux: Tor with ConfluxEnabled 0", {"steps": ["again", "plain", "close", "renew", "forms", "pinned", "stable", "age"]}),
+                 ("c", "Part B, Linux: 100 logins at once on a fresh Tor", {"steps": ["crowd", "live"], "crowd": 100, "wait": 60, "title": "100 at once", "conflux": "on"}),
+                 ("d", "Part B, Linux: 100 logins, two per second, on a fresh Tor", {"steps": ["crowd", "burst"], "crowd": 100, "gap": 0.5, "wait": 150, "title": "100, two per second"}),
                  ("e", "Part B, Linux: 100 logins at once on a fresh Tor with MaxClientCircuitsPending 128", {"steps": ["crowd"], "crowd": 100, "wait": 130, "title": "100 at once, 128 pending"})]
         for letter, heading, more in plans:
             job = threading.Thread(target=lambda l=letter, h=heading, m=more: answers.update({l: torlab("main", h, "result-b-" + l, 700, letter=l, **m)}), daemon=True)
@@ -505,6 +573,13 @@ def main():
     except Exception:
         traceback.print_exc()
         SECTIONS.append("Part A stopped: " + traceback.format_exc()[-600:])
+        stop_tunnel()
+    write_result()
+    try:
+        only_some_apps()
+    except Exception:
+        traceback.print_exc()
+        SECTIONS.append("'Only some apps' stopped: " + traceback.format_exc()[-600:])
         stop_tunnel()
     write_result()
     for job in labs:

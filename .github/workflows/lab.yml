@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [main, six, stress]
+        part: [main, six, stress, together]
     steps:
       - uses: actions/checkout@v4
         continue-on-error: true

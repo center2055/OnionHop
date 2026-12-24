@@ -103,6 +103,10 @@ func main() {
 		began := time.Now()
 		client := http.Client{Timeout: 100 * time.Second}
 		answer, err := client.Get(args[1])
+		if err != nil { // the test page sometimes closes during the TLS start: one more try
+			fmt.Println("first try:", err)
+			answer, err = client.Get(args[1])
+		}
 		if err != nil {
 			fmt.Println("error", err)
 			return
