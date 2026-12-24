@@ -157,16 +157,16 @@ internal fun OwnBridgesContent(
 
     /** What cannot be used stays in the field, so that it can be corrected there. */
     fun add(text: String) {
-        val added = settings.withAddedBridges(text).ownBridgeLines().size - bridges.size
+        val added = settings.withAddedBridges(text).ownBridgeLines() - bridges.toSet()
         onChange { it.withAddedBridges(text) }
         val rejected = rejectedLines(text)
         draft = rejected.joinToString("\n") { it.text }
         showsProblems = rejected.isNotEmpty()
-        hasAdded = added > 0
+        hasAdded = added.isNotEmpty()
         // Without a choice all are in use, and the new ones belong to them.
-        if (added > 0 && settings.chosenBridges.isEmpty()) lostChoices = emptySet()
+        if (hasAdded && settings.chosenBridges.isEmpty()) lostChoices = emptySet()
         if (rejected.isEmpty()) focus.clearFocus() // The list needs the space of the keyboard.
-        if (added > 0 || rejected.isEmpty()) scope.launch { snackbar.showSnackbar(resources.addedMessage(added)) }
+        if (hasAdded || rejected.isEmpty()) scope.launch { snackbar.showSnackbar(resources.addedMessage(added)) }
     }
 
     fun paste() {
@@ -265,5 +265,8 @@ internal fun OwnBridgesContent(
 
 private fun Settings.bridgesInUse(): String = connectChoices().ownBridges.joinToString("\n") { it.raw }
 
-private fun Resources.addedMessage(count: Int): String =
-    if (count == 0) getString(R.string.own_bridges_known) else getQuantityString(R.plurals.own_bridges_added, count, count)
+private fun Resources.addedMessage(added: List<BridgeLine>): String {
+    if (added.isEmpty()) return getString(R.string.own_bridges_known)
+    val message = getQuantityString(R.plurals.own_bridges_added, added.size, added.size)
+    return if (added.all { it.transport.isPluggable }) message else "$message ${getString(R.string.own_bridges_vanilla)}"
+}

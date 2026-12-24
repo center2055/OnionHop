@@ -8,6 +8,8 @@
     <string name="bridge_webtunnel_hint">Выглядит как обычный просмотр сайтов.</string>
     <string name="bridge_obfs4_hint">Выглядит как случайные данные.</string>
     <string name="bridge_meek_hint">Медленно. Попробуйте, если больше ничего не работает.</string>
+    <string name="bridge_vanilla_hint">Помогает, если заблокированы только публичные узлы Tor. Ваш провайдер может видеть, что вы пользуетесь Tor.</string>
+    <string name="bridge_shows_tor">Не скрывает, что вы пользуетесь Tor</string>
     <string name="bridge_own">Ваши мосты</string>
     <string name="bridge_own_none">Пока нет. Нажмите, чтобы добавить.</string>
     <plurals name="bridge_own_count">
@@ -70,6 +72,7 @@
     </plurals>
     <string name="own_bridges_use">Использовать свои мосты</string>
     <string name="own_bridges_use_hint">Тогда OnionHop будет подключаться только через эти мосты.</string>
+    <string name="own_bridges_vanilla">Мосты Vanilla не скрывают, что вы пользуетесь Tor.</string>
     <plurals name="own_bridges_count">
         <item quantity="one">%d мост</item>
         <item quantity="few">%d моста</item>
@@ -110,7 +113,6 @@
 
     <string name="own_bridges_problem_not_a_bridge">Это не строка моста.</string>
     <string name="own_bridges_problem_unknown">OnionHop не знает такой тип моста.</string>
-    <string name="own_bridges_problem_plain">Этот мост не скрывает, что вы пользуетесь Tor.</string>
     <string name="own_bridges_problem_address">Адрес отсутствует или неверен.</string>
     <string name="own_bridges_problem_fingerprint">Идентификатор из 40 букв и цифр отсутствует или неполный.</string>
     <string name="own_bridges_problem_character">Есть символ, которого не должно быть в строке моста.</string>

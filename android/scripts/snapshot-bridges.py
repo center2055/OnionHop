@@ -26,8 +26,8 @@ MAX_LINES = 60
 MIN_LINES = 20
 MAX_ARGUMENT_BYTES = 510
 
-# Strict patterns for our own lists. `spread` is what no two lines may share: the network of an obfs4 bridge, and the
-# host of a webtunnel bridge, so that blocking one of them costs one line only.
+# Strict patterns for our own lists. `spread` is what no two lines may share: the host of a webtunnel bridge and the
+# network of the others, so that blocking one of them costs one line only.
 PATTERNS = {
     "obfs4": re.compile(
         r"obfs4 (?P<spread>\d{1,3}\.\d{1,3})\.\d{1,3}\.\d{1,3}:\d{1,5} [0-9A-Fa-f]{40}"
@@ -37,6 +37,7 @@ PATTERNS = {
         r"webtunnel \S+:\d{1,5} [0-9A-Fa-f]{40}(?: [a-z-]+=[!-~]+)*?"
         r" url=https://(?P<spread>[A-Za-z0-9.-]+)(?::\d+)?(?:/[!-~]*)?(?: [a-z-]+=[!-~]+)*"
     ),
+    "vanilla": re.compile(r"(?P<spread>\d{1,3}\.\d{1,3})\.\d{1,3}\.\d{1,3}:\d{1,5} [0-9A-Fa-f]{40}"),
 }
 
 

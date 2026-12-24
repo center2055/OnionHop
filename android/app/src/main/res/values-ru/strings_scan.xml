@@ -3,6 +3,7 @@
     <string name="scan_hint">Какие мосты отвечают в этой сети</string>
     <string name="scan_intro">OnionHop обращается к мостам напрямую, без Tor, и ваш провайдер может это видеть. Если мост ответил, это хороший знак, но работает ли он, видно только при подключении.</string>
     <string name="scan_all">Все</string>
+    <string name="scan_vanilla">Мосты Vanilla не скрывают, что вы пользуетесь Tor. Они помогают, если заблокированы только публичные узлы Tor. Если из-за Tor у вас могут быть неприятности, выберите другой тип.</string>
     <string name="scan_start">Начать</string>
     <string name="scan_stop">Остановить</string>
     <string name="scan_again">Искать снова</string>

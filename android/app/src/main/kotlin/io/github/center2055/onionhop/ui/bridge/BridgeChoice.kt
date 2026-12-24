@@ -14,6 +14,7 @@ enum class BridgeChoice(@StringRes val title: Int, @StringRes internal val hint:
     WEBTUNNEL(R.string.transport_webtunnel, R.string.bridge_webtunnel_hint, Transport.WEBTUNNEL),
     OBFS4(R.string.transport_obfs4, R.string.bridge_obfs4_hint, Transport.OBFS4),
     MEEK(R.string.transport_meek, R.string.bridge_meek_hint, Transport.MEEK),
+    VANILLA(R.string.transport_vanilla, R.string.bridge_vanilla_hint, Transport.VANILLA),
 
     /** Its hint says how many there are. */
     OWN(R.string.bridge_own, null, null),

@@ -4,6 +4,7 @@
     <string name="scan_hint">Zeigt, welche Brücken in diesem Netzwerk antworten</string>
     <string name="scan_intro">OnionHop kontaktiert die Brücken direkt, ohne Tor, und dein Internetanbieter kann das sehen. Eine Antwort ist ein gutes Zeichen, aber erst beim Verbinden zeigt sich, ob eine Brücke funktioniert.</string>
     <string name="scan_all">Alle</string>
+    <string name="scan_vanilla">Vanilla-Brücken verbergen nicht, dass du Tor nutzt. Sie helfen, wenn nur die öffentlichen Relays von Tor blockiert sind. Wenn Tor dir Ärger einbringen kann, nimm eine andere Art.</string>
     <string name="scan_start">Starten</string>
     <string name="scan_stop">Stoppen</string>
     <string name="scan_again">Erneut suchen</string>

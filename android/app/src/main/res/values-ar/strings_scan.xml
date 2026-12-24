@@ -3,6 +3,7 @@
     <string name="scan_hint">اعرف الجسور التي تستجيب على هذه الشبكة</string>
     <string name="scan_intro">يتواصل OnionHop مع الجسور مباشرة، دون Tor، ويمكن لمزوّد الإنترنت لديك أن يرى ذلك. الاستجابة علامة جيدة، لكن الاتصال وحده يبيّن هل يعمل الجسر.</string>
     <string name="scan_all">الكل</string>
+    <string name="scan_vanilla">جسور Vanilla لا تخفي أنك تستخدم Tor. تفيد إذا كانت مرحّلات Tor العامة وحدها محظورة. إذا كان استخدام Tor قد يسبب لك مشاكل، فاختر نوعًا آخر.</string>
     <string name="scan_start">بدء</string>
     <string name="scan_stop">إيقاف</string>
     <string name="scan_again">البحث من جديد</string>

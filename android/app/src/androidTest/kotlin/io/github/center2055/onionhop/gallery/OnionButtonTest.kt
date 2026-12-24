@@ -94,17 +94,15 @@ class OnionButtonTest {
         }
     }
 
-    /** Compose's own hasVisualOverflow compares with the width that was allowed, so it is true for every short word. */
-    private fun TextLayoutResult.isCut(): Boolean = multiParagraph.height > size.height + ROUNDING ||
-        (0 until lineCount).any { getLineRight(it) - getLineLeft(it) > size.width + ROUNDING }
-
     private fun TextLayoutResult.breaksInsideAWord(): Boolean = (0 until lineCount - 1).any { line ->
         val end = getLineEnd(line)
         val text = layoutInput.text
         !text[end - 1].isWhitespace() && !text[end].isWhitespace()
     }
-
-    private companion object {
-        const val ROUNDING = 1f
-    }
 }
+
+private const val ROUNDING = 1f
+
+/** Compose's own hasVisualOverflow compares with the width that was allowed, so it is true for every short word. */
+internal fun TextLayoutResult.isCut(): Boolean = multiParagraph.height > size.height + ROUNDING ||
+    (0 until lineCount).any { getLineRight(it) - getLineLeft(it) > size.width + ROUNDING }

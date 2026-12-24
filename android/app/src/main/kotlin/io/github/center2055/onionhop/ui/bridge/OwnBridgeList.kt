@@ -64,12 +64,14 @@ internal fun OwnBridgeList(
         return@LazyColumn
     }
     item {
+        val hint = stringResource(R.string.own_bridges_use_hint)
+        val hideTor = bridges.all { it.transport.isPluggable }
         SwitchRow(
             title = stringResource(R.string.own_bridges_use),
             checked = areUsed,
             onCheckedChange = onUse,
             position = RowPosition.Single,
-            hint = stringResource(R.string.own_bridges_use_hint),
+            hint = if (hideTor) hint else "$hint ${stringResource(R.string.own_bridges_vanilla)}",
         )
     }
     item { SectionHeader(pluralStringResource(R.plurals.own_bridges_count, bridges.size, bridges.size)) }
@@ -90,7 +92,7 @@ internal fun OwnBridgeList(
         val place = leftToRight(bridge.place)
         val position = RowPosition(above + index, above + bridges.size)
         val label = stringResource(bridge.transport.label)
-        val hint = checks.of(bridge)?.let { lastCheckText(it) }
+        val hint = bridgeHint(bridge, checks.of(bridge)?.let { lastCheckText(it) })
         val edit = @Composable {
             IconButton({ onEdit(bridge) }) {
                 Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.own_bridges_edit_one, place))
@@ -106,6 +108,13 @@ internal fun OwnBridgeList(
     item { Box(Modifier.padding(top = Spacing.m)) { check() } }
     item { SectionHeader(stringResource(R.string.own_bridges_add_more)) }
     item(INPUT) { Input(input) }
+}
+
+/** What stands below a [bridge]: how it [answered], and whether the provider can see Tor. */
+@Composable
+internal fun bridgeHint(bridge: BridgeLine, answered: String?): String? {
+    val warning = if (bridge.transport.isPluggable) null else stringResource(R.string.bridge_shows_tor)
+    return listOfNotNull(answered, warning).joinToString("\n").ifEmpty { null }
 }
 
 private const val INPUT = "input"

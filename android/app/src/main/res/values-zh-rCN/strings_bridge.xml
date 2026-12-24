@@ -8,6 +8,8 @@
     <string name="bridge_webtunnel_hint">看起来像普通的网页浏览。</string>
     <string name="bridge_obfs4_hint">看起来像随机数据。</string>
     <string name="bridge_meek_hint">速度慢。其他方式都不行时再试。</string>
+    <string name="bridge_vanilla_hint">适用于只有 Tor 公开中继被封锁的网络。网络运营商能看到你在使用 Tor。</string>
+    <string name="bridge_shows_tor">不会隐藏你在使用 Tor 的事实</string>
     <string name="bridge_own">你的网桥</string>
     <string name="bridge_own_none">还没有。点按即可添加。</string>
     <plurals name="bridge_own_count">
@@ -58,6 +60,7 @@
     </plurals>
     <string name="own_bridges_use">使用你的网桥</string>
     <string name="own_bridges_use_hint">开启后，OnionHop 只通过这些网桥连接。</string>
+    <string name="own_bridges_vanilla">Vanilla 网桥不会隐藏你在使用 Tor 的事实。</string>
     <plurals name="own_bridges_count">
         <item quantity="other">%d 个网桥</item>
     </plurals>
@@ -89,7 +92,6 @@
 
     <string name="own_bridges_problem_not_a_bridge">这不是网桥行。</string>
     <string name="own_bridges_problem_unknown">OnionHop 不认识这种网桥。</string>
-    <string name="own_bridges_problem_plain">这个网桥不会隐藏你在使用 Tor 的事实。</string>
     <string name="own_bridges_problem_address">地址缺失或有误。</string>
     <string name="own_bridges_problem_fingerprint">由 40 个字母和数字组成的 ID 缺失或不完整。</string>
     <string name="own_bridges_problem_character">其中有不应出现在网桥行里的字符。</string>

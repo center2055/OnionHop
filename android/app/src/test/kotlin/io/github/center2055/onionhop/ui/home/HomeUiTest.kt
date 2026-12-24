@@ -113,6 +113,8 @@ class HomeUiTest {
         )
         for ((percent, step) in expected) assertEquals("$percent", Words(step), ui(connecting(percent)).sentence)
         assertEquals(Words(R.string.home_step_starting, Part.Way(Transport.SNOWFLAKE)), ui(connecting(1)).sentence)
+        val vanilla = connecting(1).copy(transport = Transport.VANILLA)
+        assertEquals("nothing else starts", Words(R.string.home_step_starting_tor), ui(vanilla).sentence)
     }
 
     @Test

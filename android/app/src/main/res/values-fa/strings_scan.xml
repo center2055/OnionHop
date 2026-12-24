@@ -3,6 +3,7 @@
     <string name="scan_hint">ببینید کدام پل‌ها در این شبکه پاسخ می‌دهند</string>
     <string name="scan_intro">&#x200F;OnionHop مستقیم و بدون Tor با پل‌ها تماس می‌گیرد و ارائه‌دهنده اینترنت شما می‌تواند این را ببیند. پاسخ دادن نشانه خوبی است، اما فقط با وصل شدن معلوم می‌شود که پل کار می‌کند یا نه.</string>
     <string name="scan_all">همه</string>
+    <string name="scan_vanilla">پل‌های Vanilla پنهان نمی‌کنند که از Tor استفاده می‌کنید. وقتی به کار می‌آیند که فقط رله‌های عمومی Tor مسدود باشند. اگر استفاده از Tor ممکن است برایتان دردسر درست کند، نوع دیگری را انتخاب کنید.</string>
     <string name="scan_start">شروع</string>
     <string name="scan_stop">توقف</string>
     <string name="scan_again">جستجوی دوباره</string>

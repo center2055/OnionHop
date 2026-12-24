@@ -4,6 +4,7 @@
     <string name="scan_hint">Voir quels ponts répondent sur ce réseau</string>
     <string name="scan_intro">OnionHop contacte les ponts directement, sans Tor, et votre fournisseur d\'accès peut le voir. Une réponse est bon signe, mais seule la connexion montre si un pont fonctionne.</string>
     <string name="scan_all">Tous</string>
+    <string name="scan_vanilla">Les ponts Vanilla ne cachent pas que vous utilisez Tor. Ils aident si seuls les relais publics de Tor sont bloqués. Si utiliser Tor peut vous attirer des ennuis, choisissez un autre type.</string>
     <string name="scan_start">Démarrer</string>
     <string name="scan_stop">Arrêter</string>
     <string name="scan_again">Chercher à nouveau</string>

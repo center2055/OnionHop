@@ -112,10 +112,13 @@ internal class SmartConnector(
         else -> Ladder.forCountry(country, advice?.transports.orEmpty())
     }
 
-    /** As many attempts as it takes to try all bridges, with the types taking turns. */
+    /**
+     * As many attempts as it takes to try all bridges, with the types taking turns. Vanilla bridges come after all
+     * others, because they show the provider that Tor is used.
+     */
     private fun ownSteps(lines: List<BridgeLine>): List<Transport> = lines.map { it.transport }.distinct()
         .flatMap { transport -> List(BridgeSelector.attemptsForAll(transport, lines)) { round -> round to transport } }
-        .sortedBy { (round, _) -> round }
+        .sortedWith(compareBy({ (_, transport) -> !transport.isPluggable }, { (round, _) -> round }))
         .map { (_, transport) -> transport }
 
     private fun probe(sources: BridgeSources) = BridgeProbe(sources, BridgeSelector(Random.Default), servers)

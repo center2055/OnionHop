@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -178,16 +179,32 @@ class OwnBridgesContentTest {
         rule.runOnIdle { assertEquals(listOf("reconnect to 192.0.2.2"), asked) }
     }
 
+    private fun add(line: String) {
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasSetTextAction())
+        // Without the keyboard, which opens whenever it likes.
+        rule.onNode(hasSetTextAction()).performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(line)) }
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text(R.string.own_bridges_add)))
+        rule.onNodeWithText(text(R.string.own_bridges_add)).performClick()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun aVanillaBridgeSaysThatItDoesNotHideTor() {
+        show()
+        rule.onNodeWithText(text(R.string.own_bridges_use_hint)).assertIsDisplayed()
+        add("192.0.2.4:9001 0123456789ABCDEF0123456789ABCDEF01234567")
+        assertEquals(Transport.VANILLA, settings.ownBridgeLines().last().transport)
+        val use = "${text(R.string.own_bridges_use_hint)} ${text(R.string.own_bridges_vanilla)}"
+        rule.onNodeWithText(use).assertIsDisplayed()
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("192.0.2.4:9001", substring = true))
+        rule.onNodeWithText(text(R.string.bridge_shows_tor)).assertIsDisplayed()
+    }
+
     @Test
     fun addingABridgeShowsTheListAgain() {
         show()
         tap(2)
-        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasSetTextAction())
-        // Without the keyboard, which opens whenever it likes.
-        rule.onNode(hasSetTextAction()).performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(line(4))) }
-        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text(R.string.own_bridges_add)))
-        rule.onNodeWithText(text(R.string.own_bridges_add)).performClick()
-        rule.waitForIdle()
+        add(line(4))
         assertEquals(4, settings.ownBridgeLines().size)
         assertEquals("the new one is picked too", listOf("192.0.2.2", "192.0.2.4"), settings.chosenBridgeLines().map { it.host })
         row(2).assertIsOn()

@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -24,12 +25,13 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
+import io.github.center2055.onionhop.ui.theme.Spacing
 
 private val SidePadding = 12.dp
 
 /**
- * A few choices, of which exactly one is [selected]: buttons side by side, or below each other if the words of a
- * language or a large font need the space.
+ * A few choices, of which exactly one is [selected]: buttons side by side, an even number of them also in two lines, or
+ * rows below each other if the words of a language or a large font need the space.
  */
 @Composable
 fun <T> ChoiceButtons(
@@ -40,13 +42,23 @@ fun <T> ChoiceButtons(
     label: @Composable (T) -> String,
 ) = BoxWithConstraints {
     val labels = choices.map { label(it) }
-    val buttonWidth = (maxWidth - ButtonGroupDefaults.ConnectedSpaceBetween * (choices.size - 1)) / choices.size
+    val needed = widest(labels) + SidePadding * 2
+    val perLine = buttonsPerLine(choices.size) { count ->
+        needed <= (maxWidth - ButtonGroupDefaults.ConnectedSpaceBetween * (count - 1)) / count
+    }
     val onSelectIndex = { index: Int -> onSelect(choices[index]) }
-    if (widest(labels) + SidePadding * 2 <= buttonWidth) {
-        Buttons(labels, choices.indexOf(selected), onSelectIndex, enabled)
+    if (perLine != null) {
+        Buttons(labels, perLine, choices.indexOf(selected), onSelectIndex, enabled)
     } else {
         ChoiceRows(labels, choices.indexOf(selected), onSelectIndex, enabled)
     }
+}
+
+/** All [count] of them, or half of them if there are two or more in each line then. Null if neither [fits]. */
+internal fun buttonsPerLine(count: Int, fits: (Int) -> Boolean): Int? = when {
+    fits(count) -> count
+    count >= 4 && count % 2 == 0 && fits(count / 2) -> count / 2
+    else -> null
 }
 
 @Composable
@@ -58,29 +70,44 @@ private fun widest(labels: List<String>): Dp {
 }
 
 @Composable
-private fun Buttons(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, enabled: Boolean) = Row(
-    Modifier.selectableGroup(),
-    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+private fun Buttons(labels: List<String>, perLine: Int, selected: Int, onSelect: (Int) -> Unit, enabled: Boolean) =
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        labels.indices.chunked(perLine).forEach { line ->
+            Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                line.forEach { index ->
+                    val shapes = when (index) {
+                        line.first() -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        line.last() -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    }
+                    ChoiceButton(labels[index], index == selected, { onSelect(index) }, enabled, shapes, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+
+@Composable
+private fun ChoiceButton(
+    label: String,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    enabled: Boolean,
+    shapes: ToggleButtonShapes,
+    modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
-    labels.forEachIndexed { index, label ->
-        ToggleButton(
-            checked = index == selected,
-            onCheckedChange = {
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                onSelect(index)
-            },
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { role = Role.RadioButton },
-            enabled = enabled,
-            shapes = when (index) {
-                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                labels.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-            },
-            colors = ToggleButtonDefaults.colors(containerColor = OnionHopTheme.colors.card),
-            contentPadding = PaddingValues(horizontal = SidePadding),
-        ) { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
-    }
+    ToggleButton(
+        checked = selected,
+        onCheckedChange = {
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            onSelect()
+        },
+        modifier = modifier.heightIn(min = 48.dp).semantics { role = Role.RadioButton },
+        enabled = enabled,
+        shapes = shapes,
+        colors = ToggleButtonDefaults.colors(containerColor = OnionHopTheme.colors.card),
+        contentPadding = PaddingValues(horizontal = SidePadding),
+    ) { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
 }
 
 @Composable

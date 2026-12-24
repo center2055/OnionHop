@@ -5,6 +5,7 @@ import io.github.center2055.onionhop.core.Transport.DIRECT
 import io.github.center2055.onionhop.core.Transport.MEEK
 import io.github.center2055.onionhop.core.Transport.OBFS4
 import io.github.center2055.onionhop.core.Transport.SNOWFLAKE
+import io.github.center2055.onionhop.core.Transport.VANILLA
 import io.github.center2055.onionhop.core.Transport.WEBTUNNEL
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -29,9 +30,12 @@ data class Ladder(val risk: Risk, val steps: List<Step>) {
     /** Direct Tor is visible to the provider, so there it stays behind even the dead bridges. */
     private val directIsLast: Boolean get() = risk >= Risk.RESTRICTED
 
+    /** So are vanilla bridges. Among the user's own ones, those that hide Tor go first. */
+    private val vanillaIsLast: Boolean get() = transports.any { it.isPluggable }
+
     /** Whether [transport] may be tried before all others because it worked a moment ago, perhaps in another country. */
     fun mayStartWith(transport: Transport): Boolean =
-        transport in transports && !(transport == DIRECT && directIsLast)
+        transport in transports && !(transport == DIRECT && directIsLast) && !(transport == VANILLA && vanillaIsLast)
 
     /**
      * Moves transports without a single reachable server to the end. A missing transport was not measured and stays.
@@ -42,8 +46,12 @@ data class Ladder(val risk: Risk, val steps: List<Step>) {
     /** Moves transports that failed on this network a short while ago to the end. */
     fun sinkFailed(failed: Set<Transport>): Ladder = moveBack(failed)
 
-    /** Moves the transport that worked on this network to the front, if the ladder has it. */
+    /**
+     * Moves the transport that worked on this network to the front, if the ladder has it. Not vanilla bridges, or one
+     * success would keep those that hide Tor from being tried again.
+     */
     fun promote(winner: Transport?): Ladder {
+        if (winner == VANILLA && vanillaIsLast) return this
         val (first, rest) = steps.partition { it.transport == winner }
         return copy(steps = first + rest)
     }
@@ -62,13 +70,14 @@ data class Ladder(val risk: Risk, val steps: List<Step>) {
     companion object {
         /**
          * The ladder for [country], an upper-case ISO code or null. [torMapOrder] is what Tor's circumvention map
-         * lists for that country; empty if it does not list it.
+         * lists for that country; empty if it does not list it. Vanilla bridges are never in it: they
+         * show the provider that Tor is used, so only the user may choose them.
          */
         fun forCountry(country: String?, torMapOrder: List<Transport> = emptyList()): Ladder {
             val listedByTor = if (torMapOrder.isEmpty()) Risk.UNKNOWN else Risk.MODERATE
             val risk = maxOf(riskOf(country), listedByTor)
             val preferred = torMapOrder.ifEmpty { builtInOrder(country) }
-            val bridges = (preferred + fallbacks(risk)).distinct() - DIRECT
+            val bridges = (preferred + fallbacks(risk)).distinct().filter { it.isPluggable }
             return Ladder(
                 risk,
                 when (risk) {
@@ -95,7 +104,7 @@ data class Ladder(val risk: Risk, val steps: List<Step>) {
 
         private fun budget(transport: Transport, risk: Risk): Duration = when (transport) {
             DIRECT -> if (risk == Risk.UNKNOWN) DIRECT_BUDGET_UNKNOWN_COUNTRY else DIRECT_BUDGET
-            OBFS4, WEBTUNNEL -> 45.seconds
+            OBFS4, WEBTUNNEL, VANILLA -> 45.seconds
             MEEK -> 60.seconds
             SNOWFLAKE -> 90.seconds
         }

@@ -42,7 +42,7 @@ internal class BridgeScan(private val servers: ServerCheck) {
     }
 
     private suspend fun ask(bridge: BridgeLine): CheckedBridge = when (bridge.transport) {
-        Transport.OBFS4, Transport.DIRECT -> bridge.after(servers.connects(bridge.host, bridge.port))
+        Transport.OBFS4, Transport.VANILLA, Transport.DIRECT -> bridge.after(servers.connects(bridge.host, bridge.port))
         Transport.WEBTUNNEL -> bridge.after(servers.acceptsWebtunnel(bridge))
         Transport.SNOWFLAKE, Transport.MEEK -> CheckedBridge(bridge, answered = hasLivingFront(bridge))
     }

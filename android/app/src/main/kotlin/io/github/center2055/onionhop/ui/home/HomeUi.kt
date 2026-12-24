@@ -159,8 +159,8 @@ private fun name(transport: Transport): HomeText = Words(transport.label)
 
 private fun step(percent: Int, transport: Transport): HomeText = when (BootstrapStage.of(percent)) {
     BootstrapStage.STARTING, BootstrapStage.STARTING_BRIDGE_PROGRAM ->
-        if (transport == Transport.DIRECT) Words(R.string.home_step_starting_tor)
-        else Words(R.string.home_step_starting, Part.Way(transport))
+        if (transport.isPluggable) Words(R.string.home_step_starting, Part.Way(transport))
+        else Words(R.string.home_step_starting_tor)
     BootstrapStage.CONNECTING_TO_PROXY, BootstrapStage.CONNECTING -> Words(R.string.home_step_looking)
     BootstrapStage.REACHED, BootstrapStage.HANDSHAKE -> Words(R.string.home_step_found)
     BootstrapStage.SECURE_CONNECTION, BootstrapStage.LOADING_NETWORK_LIST -> Words(R.string.home_step_network)

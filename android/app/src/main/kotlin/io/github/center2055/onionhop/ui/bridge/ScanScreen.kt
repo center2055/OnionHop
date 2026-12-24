@@ -121,6 +121,7 @@ internal fun ScanContent(
             item(key = "kind") {
                 ChoiceButtons(ScanKind.entries, kind, { kind = it }, enabled = !scan.isRunning) { stringResource(it.label) }
             }
+            if (kind == ScanKind.VANILLA) item(key = "vanilla") { Intro(stringResource(R.string.scan_vanilla)) }
             item(key = "controls") {
                 ScanControls(scan, wanted.size, onStart = { onStart(kind, it) }, onStop, onSave = ::save)
             }

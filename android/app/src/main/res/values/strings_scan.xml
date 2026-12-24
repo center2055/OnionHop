@@ -5,6 +5,7 @@
     <string name="scan_intro">OnionHop contacts the bridges directly, without Tor, and your provider can see that. An answer is a good sign, but only connecting shows whether a bridge works.</string>
     <!-- All kinds of bridges -->
     <string name="scan_all">All</string>
+    <string name="scan_vanilla">Vanilla bridges do not hide that you use Tor. They help if only Tor\'s public relays are blocked. If using Tor can get you into trouble, choose another kind.</string>
     <string name="scan_start">Start</string>
     <string name="scan_stop">Stop</string>
     <string name="scan_again">Scan again</string>

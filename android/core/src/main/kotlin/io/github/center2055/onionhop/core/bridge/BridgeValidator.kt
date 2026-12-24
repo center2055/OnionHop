@@ -9,14 +9,11 @@ import java.net.URISyntaxException
 enum class BridgeProblem {
     NOT_A_BRIDGE,
     UNKNOWN_TRANSPORT,
-
-    /** A bridge without a transport. It is valid for Tor, but does not hide Tor from the provider. */
-    PLAIN_BRIDGE,
     ADDRESS,
     FINGERPRINT,
     FORBIDDEN_CHARACTER,
 
-    /** An argument that is not `key=value`, or a key that is there twice. */
+    /** An argument that is not `key=value`, a key that is there twice, or any argument of a vanilla bridge. */
     ARGUMENT,
 
     /** obfs4: `cert=` or `iat-mode=` is missing or damaged. */
@@ -66,7 +63,7 @@ object BridgeValidator {
         val parts = BridgeParser.split(text)
         val transport = Transport.entries.find { it != Transport.DIRECT && it.id == parts.transport }
             ?: return BridgeCheck.Invalid(problemWithoutTransport(parts))
-        val endpoint = parts.endpoint ?: return BridgeCheck.Invalid(BridgeProblem.ADDRESS, transport)
+        val endpoint = parts.endpoint ?: return withoutAddress(transport, parts.fingerprint)
         val args = parts.args.associate { it.substringBefore('=') to it.substringAfter('=') }
 
         val problem = problemInParts(transport, parts, args) ?: problemInArguments(transport, args)
@@ -74,9 +71,13 @@ object BridgeValidator {
         return BridgeCheck.Valid(bridgeLine(transport, endpoint, parts.fingerprint, args))
     }
 
+    /** Any text without the name of a transport counts as a vanilla bridge up to here. */
+    private fun withoutAddress(transport: Transport, fingerprint: String?): BridgeCheck =
+        if (transport == Transport.VANILLA && !isFingerprint(fingerprint)) BridgeCheck.Invalid(BridgeProblem.NOT_A_BRIDGE)
+        else BridgeCheck.Invalid(BridgeProblem.ADDRESS, transport)
+
     private fun problemWithoutTransport(parts: BridgeParts): BridgeProblem = when {
         parts.endpoint == null -> BridgeProblem.NOT_A_BRIDGE
-        parts.transport == BridgeParser.PLAIN -> BridgeProblem.PLAIN_BRIDGE
         !TRANSPORT_NAME.matches(parts.transport) -> BridgeProblem.FORBIDDEN_CHARACTER
         else -> BridgeProblem.UNKNOWN_TRANSPORT
     }
@@ -91,14 +92,17 @@ object BridgeValidator {
 
     /** Only the public meek bridge is published without a fingerprint. */
     private fun hasValidFingerprint(transport: Transport, fingerprint: String?): Boolean =
-        if (fingerprint == null) transport == Transport.MEEK
-        else fingerprint.length == FINGERPRINT_LENGTH && fingerprint.all(::isHexDigit)
+        if (fingerprint == null) transport == Transport.MEEK else isFingerprint(fingerprint)
+
+    private fun isFingerprint(text: String?): Boolean =
+        text != null && text.length == FINGERPRINT_LENGTH && text.all(::isHexDigit)
 
     private fun problemInArguments(transport: Transport, args: Map<String, String>): BridgeProblem? = when (transport) {
         Transport.OBFS4 -> BridgeProblem.CERT.unless(hasObfs4Keys(args))
         Transport.WEBTUNNEL -> BridgeProblem.URL.unless(isWebUrl(args["url"]))
         Transport.MEEK -> BridgeProblem.URL.unless(hasMeekTargets(args))
         Transport.SNOWFLAKE -> BridgeProblem.RENDEZVOUS.unless(hasOneRendezvous(args))
+        Transport.VANILLA -> BridgeProblem.ARGUMENT.unless(args.isEmpty())
         Transport.DIRECT -> BridgeProblem.UNKNOWN_TRANSPORT
     }
 
@@ -139,6 +143,7 @@ private val WEB_SCHEMES = setOf("https", "http")
 
 /** Writes the line in the one form that goes into the torrc. */
 internal fun bridgeLine(transport: Transport, endpoint: Endpoint, fingerprint: String?, args: Map<String, String>): BridgeLine {
-    val words = listOfNotNull(transport.id, endpoint.toString(), fingerprint) + args.map { (key, value) -> "$key=$value" }
+    val name = transport.id.takeIf { transport != Transport.VANILLA }
+    val words = listOfNotNull(name, endpoint.toString(), fingerprint) + args.map { (key, value) -> "$key=$value" }
     return BridgeLine(words.joinToString(" "), transport, endpoint.host, endpoint.port, fingerprint, args)
 }

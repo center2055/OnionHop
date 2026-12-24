@@ -9,6 +9,7 @@ import io.github.center2055.onionhop.core.bridge.BridgeProblem
 import io.github.center2055.onionhop.core.bridge.PastedLine
 import io.github.center2055.onionhop.core.bridge.checkPastedText
 import io.github.center2055.onionhop.core.bridge.readBridgeList
+import io.github.center2055.onionhop.core.bridge.without
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.chosenBridgeLines
 import io.github.center2055.onionhop.settings.ownBridgeLines
@@ -18,11 +19,10 @@ import java.net.URISyntaxException
 /** Adds the usable lines of [text] behind the others. Whoever adds bridges wants to use them, so they are picked too. */
 internal fun Settings.withAddedBridges(text: String): Settings {
     val before = ownBridgeLines()
-    val after = readBridgeList("$ownBridges\n$text")
-    if (after.size == before.size) return this
-    val added = (after - before.toSet()).map { it.raw }
-    return copy(useOwnBridges = true, chosenBridges = if (chosenBridges.isEmpty()) emptySet() else chosenBridges + added)
-        .withOwnBridges(after)
+    val added = readBridgeList(text).without(before)
+    if (added.isEmpty()) return this
+    val chosen = if (chosenBridges.isEmpty()) emptySet() else chosenBridges + added.map { it.raw }
+    return copy(useOwnBridges = true, chosenBridges = chosen).withOwnBridges(before + added)
 }
 
 /** Uses only [bridges] from now on, or if there are none all of them. */
@@ -86,7 +86,7 @@ private val PastedLine.problem: BridgeProblem? get() = (check as? BridgeCheck.In
 internal val BridgeLine.place: String
     get() = when (transport) {
         Transport.WEBTUNNEL, Transport.SNOWFLAKE, Transport.MEEK -> args["url"]?.let(::hostOf)
-        Transport.OBFS4, Transport.DIRECT -> null
+        Transport.OBFS4, Transport.VANILLA, Transport.DIRECT -> null
     } ?: if (':' in host) "[$host]:$port" else "$host:$port"
 
 private fun hostOf(url: String): String? = try {
@@ -100,7 +100,6 @@ internal val BridgeProblem.reason: Int
     get() = when (this) {
         BridgeProblem.NOT_A_BRIDGE -> R.string.own_bridges_problem_not_a_bridge
         BridgeProblem.UNKNOWN_TRANSPORT -> R.string.own_bridges_problem_unknown
-        BridgeProblem.PLAIN_BRIDGE -> R.string.own_bridges_problem_plain
         BridgeProblem.ADDRESS -> R.string.own_bridges_problem_address
         BridgeProblem.FINGERPRINT -> R.string.own_bridges_problem_fingerprint
         BridgeProblem.FORBIDDEN_CHARACTER -> R.string.own_bridges_problem_character

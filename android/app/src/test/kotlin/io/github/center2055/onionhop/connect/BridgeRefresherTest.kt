@@ -4,6 +4,7 @@ import io.github.center2055.onionhop.connect.RefreshState.NOT_CONNECTED
 import io.github.center2055.onionhop.connect.RefreshState.READY
 import io.github.center2055.onionhop.connect.RefreshState.RUNNING
 import io.github.center2055.onionhop.core.Transport.OBFS4
+import io.github.center2055.onionhop.core.Transport.VANILLA
 import io.github.center2055.onionhop.core.Transport.WEBTUNNEL
 import io.github.center2055.onionhop.core.map.Collector
 import io.github.center2055.onionhop.core.map.Moat
@@ -35,6 +36,7 @@ class BridgeRefresherTest {
         Moat.MAP_URL to mapJson("ir", webtunnel(1)),
         Collector.urls(OBFS4)[0] to newList.asText(),
         Collector.urls(WEBTUNNEL)[1] to (1..20).map(::webtunnel).asText(),
+        Collector.urls(VANILLA)[0] to (1..20).map(::vanilla).asText(),
         Moat.SETTINGS_URL to settingsJson(webtunnel(30)),
     )
 
@@ -65,7 +67,7 @@ class BridgeRefresherTest {
         connected(FakeWeb(answers))
         val known = store().load("IR")
         assertEquals(listOf(webtunnel(30), webtunnel(1)), known.country)
-        assertEquals(newList.toSet() + (1..20).map(::webtunnel), known.others.toSet())
+        assertEquals(newList.toSet() + (1..20).map(::webtunnel) + (1..20).map(::vanilla), known.others.toSet())
     }
 
     @Test

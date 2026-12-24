@@ -60,6 +60,20 @@ class TorrcWriterTest {
         )
     }
 
+    private val vanilla = bridge("192.0.2.7:9001 0123456789ABCDEF0123456789ABCDEF01234567", Transport.VANILLA)
+
+    @Test fun `vanilla bridges have no name and need no program`() {
+        val ipv6 = bridge("[2001:db8::1]:443 0123456789ABCDEF0123456789ABCDEF01234567", Transport.VANILLA)
+        val added = TorrcWriter.write(config.copy(bridges = listOf(vanilla, ipv6))).lines().drop(12)
+        assertEquals(listOf("UseBridges 1", "Bridge ${vanilla.raw}", "Bridge ${ipv6.raw}", ""), added)
+    }
+
+    @Test fun `one bridge with a transport is enough to need the program`() {
+        val added = TorrcWriter.write(config.copy(bridges = listOf(vanilla, obfs4))).lines().drop(12)
+        assertTrue(added[1].startsWith("ClientTransportPlugin obfs4,webtunnel,snowflake,meek_lite exec "))
+        assertEquals(listOf("Bridge ${vanilla.raw}", "Bridge ${obfs4.raw}", ""), added.drop(2))
+    }
+
     @Test fun `starts without network on request`() {
         assertTrue("DisableNetwork 1\n" in TorrcWriter.write(config.copy(networkEnabled = false)))
         assertFalse("DisableNetwork" in TorrcWriter.write(config))
@@ -76,6 +90,9 @@ class TorrcWriterTest {
         refused(config.copy(bridges = listOf(bridge("192.0.2.1:443"))))
         refused(config.copy(bridges = listOf(bridge("192.0.2.1:443", Transport.DIRECT))))
         refused(config.copy(bridges = listOf(bridge("", Transport.OBFS4))))
+        listOf(obfs4.raw, "vanilla ${vanilla.raw}", "192.0.2.1:443", "${vanilla.raw} cert=abc", "").forEach {
+            refused(config.copy(bridges = listOf(bridge(it, Transport.VANILLA))))
+        }
     }
 
     @Test fun `at most six bridges`() {

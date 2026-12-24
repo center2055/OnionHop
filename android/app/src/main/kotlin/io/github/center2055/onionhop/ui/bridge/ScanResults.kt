@@ -30,7 +30,10 @@ internal fun LazyListScope.scanResults(
             onCheckedChange = { onWant(bridge, it) },
             position = RowPosition(index, answers.size),
             label = stringResource(bridge.transport.label),
-            hint = millis?.let { stringResource(if (isSaved) R.string.scan_answer_saved else R.string.scan_answer, it) },
+            hint = bridgeHint(
+                bridge,
+                millis?.let { stringResource(if (isSaved) R.string.scan_answer_saved else R.string.scan_answer, it) },
+            ),
             enabled = !isSaved,
         )
     }

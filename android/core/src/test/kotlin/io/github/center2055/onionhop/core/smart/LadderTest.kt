@@ -5,6 +5,7 @@ import io.github.center2055.onionhop.core.Transport.DIRECT
 import io.github.center2055.onionhop.core.Transport.MEEK
 import io.github.center2055.onionhop.core.Transport.OBFS4
 import io.github.center2055.onionhop.core.Transport.SNOWFLAKE
+import io.github.center2055.onionhop.core.Transport.VANILLA
 import io.github.center2055.onionhop.core.Transport.WEBTUNNEL
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,6 +43,20 @@ class LadderTest {
         }
     }
 
+    /** They show the provider that Tor is used. Not even Tor's map or the memory may bring them in. */
+    @Test
+    fun `Automatic never contains vanilla bridges`() {
+        for (country in listOf(null, "DE", "TR", "EG", "RU", "MM", "CN", "IR", "TM")) {
+            for (map in listOf(emptyList(), listOf(VANILLA), listOf(VANILLA, OBFS4, DIRECT))) {
+                val ladder = Ladder.forCountry(country, map)
+                val reordered = ladder.promote(VANILLA).sinkFailed(Transport.entries.toSet() - VANILLA)
+                assertFalse("$country $map", VANILLA in ladder.transports + reordered.transports)
+                assertFalse("$country $map", ladder.mayStartWith(VANILLA))
+                assertEquals("$country $map", emptyList<Step>(), ladder.only(setOf(VANILLA)).steps)
+            }
+        }
+    }
+
     @Test
     fun `budgets`() {
         val severe = Ladder.forCountry("IR")
@@ -73,6 +88,7 @@ class LadderTest {
     fun `a transport chosen by the user stands alone`() {
         assertEquals(listOf(Step(OBFS4, 45.seconds)), Ladder.of(listOf(OBFS4)).steps)
         assertEquals(listOf(Step(DIRECT, 90.seconds)), Ladder.of(listOf(DIRECT)).steps)
+        assertEquals(listOf(Step(VANILLA, 45.seconds)), Ladder.of(listOf(VANILLA)).steps)
     }
 
     @Test
@@ -88,6 +104,15 @@ class LadderTest {
         assertFalse(Ladder.forCountry("IR").mayStartWith(DIRECT))
         assertTrue(Ladder.forCountry("RU").mayStartWith(OBFS4))
         assertFalse(Ladder.of(listOf(WEBTUNNEL)).mayStartWith(OBFS4))
+    }
+
+    @Test
+    fun `own vanilla bridges lead only if there are no others or those have just failed`() {
+        val mixed = Ladder.of(listOf(OBFS4, WEBTUNNEL, VANILLA))
+        assertFalse(mixed.mayStartWith(VANILLA))
+        assertEquals(mixed, mixed.promote(VANILLA))
+        assertEquals(listOf(VANILLA, OBFS4, WEBTUNNEL), mixed.sinkFailed(setOf(OBFS4, WEBTUNNEL)).transports)
+        assertTrue(Ladder.of(listOf(VANILLA)).mayStartWith(VANILLA))
     }
 
     @Test

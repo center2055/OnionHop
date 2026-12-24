@@ -12,6 +12,8 @@ fun obfs4(number: Int): BridgeLine = bridge("obfs4 1.$number.3.4:443 $FINGERPRIN
 fun webtunnel(number: Int): BridgeLine =
     bridge("webtunnel 192.0.2.$number:443 $FINGERPRINT url=https://web$number.example/x ver=0.0.3")
 
+fun vanilla(number: Int): BridgeLine = bridge("2.$number.3.4:9001 $FINGERPRINT")
+
 fun snowflake(vararg fronts: String): BridgeLine =
     bridge("snowflake 192.0.2.3:80 $FINGERPRINT url=https://broker.example/ fronts=${fronts.joinToString(",")}")
 

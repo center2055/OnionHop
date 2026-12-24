@@ -34,7 +34,8 @@ class GalleryTest {
         folder.deleteRecursively()
         assertTrue(folder.mkdirs())
         val pictures = Frame.All.flatMap { frame -> shots.map { frame to it } } +
-            Frame.Special.flatMap { frame -> shots.filter { it.isMain }.map { frame to it } }
+            Frame.Special.flatMap { frame -> shots.filter { it.isMain }.map { frame to it } } +
+            Frame.Narrow.map { frame -> frame to shots.single { it.name == "scan-vanilla" } }
 
         var current by mutableStateOf(pictures.first())
         lateinit var layer: GraphicsLayer

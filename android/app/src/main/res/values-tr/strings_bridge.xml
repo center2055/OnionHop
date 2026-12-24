@@ -8,6 +8,8 @@
     <string name="bridge_webtunnel_hint">Normal web gezintisi gibi görünür.</string>
     <string name="bridge_obfs4_hint">Rastgele veri gibi görünür.</string>
     <string name="bridge_meek_hint">Yavaş. Başka hiçbir şey işe yaramazsa deneyin.</string>
+    <string name="bridge_vanilla_hint">Yalnızca Tor\'un herkese açık aktarıcıları engellendiğinde işe yarar. İnternet sağlayıcınız Tor kullandığınızı görebilir.</string>
+    <string name="bridge_shows_tor">Tor kullandığınızı gizlemez</string>
     <string name="bridge_own">Köprüleriniz</string>
     <string name="bridge_own_none">Henüz yok. Eklemek için dokunun.</string>
     <plurals name="bridge_own_count">
@@ -62,6 +64,7 @@
     </plurals>
     <string name="own_bridges_use">Eklenen köprüleri kullan</string>
     <string name="own_bridges_use_hint">OnionHop o zaman yalnızca bu köprüler üzerinden bağlanır.</string>
+    <string name="own_bridges_vanilla">Vanilla köprüleri, Tor kullandığınızı gizlemez.</string>
     <plurals name="own_bridges_count">
         <item quantity="one">%d köprü</item>
         <item quantity="other">%d köprü</item>
@@ -96,7 +99,6 @@
 
     <string name="own_bridges_problem_not_a_bridge">Bu bir köprü satırı değil.</string>
     <string name="own_bridges_problem_unknown">OnionHop bu köprü türünü tanımıyor.</string>
-    <string name="own_bridges_problem_plain">Bu köprü, Tor kullandığınızı gizlemez.</string>
     <string name="own_bridges_problem_address">Adres eksik veya yanlış.</string>
     <string name="own_bridges_problem_fingerprint">40 harf ve rakamdan oluşan kimlik yok veya eksik.</string>
     <string name="own_bridges_problem_character">Köprü satırında olmaması gereken bir karakter var.</string>

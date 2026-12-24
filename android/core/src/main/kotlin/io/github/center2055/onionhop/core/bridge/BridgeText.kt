@@ -7,6 +7,7 @@ private const val COMMENT = '#'
 
 /** All characters that end a line in some program, including those of Unicode. */
 private val LINE_BREAK = Regex("[\\n-\\r\\u0085\\u2028\\u2029]")
+private val ARGUMENT_AT_START = Regex("^[A-Za-z0-9_-]+=")
 
 /** One line of pasted text, as the user sees it, and what became of it. */
 data class PastedLine(val text: String, val check: BridgeCheck)
@@ -16,7 +17,15 @@ fun checkPastedText(text: String): List<PastedLine> = text.split(LINE_BREAK)
     .map(::trimmed)
     .flatMap { line -> bracketedLines(line)?.map(::trimmed) ?: listOf(line) }
     .filter { it.isNotEmpty() && !it.startsWith(COMMENT) }
-    .map { PastedLine(it, BridgeValidator.check(it)) }
+    .let { lines -> lines.mapIndexed { index, line -> PastedLine(line, checkLine(line, lines.getOrNull(index + 1))) } }
+
+/** An e-mail may break a line before its arguments. What is left then looks like a vanilla bridge, but is none. */
+private fun checkLine(line: String, next: String?): BridgeCheck {
+    val check = BridgeValidator.check(line)
+    val isTorn = check is BridgeCheck.Valid && check.line.transport == Transport.VANILLA &&
+        next != null && ARGUMENT_AT_START.containsMatchIn(next)
+    return if (isTorn) BridgeCheck.Invalid(BridgeProblem.ARGUMENT, Transport.VANILLA) else check
+}
 
 private fun trimmed(line: String) = line.trim { it.isWhitespace() || it.category == CharCategory.FORMAT }
 

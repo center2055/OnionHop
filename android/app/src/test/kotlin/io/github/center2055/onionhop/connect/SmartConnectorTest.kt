@@ -7,6 +7,7 @@ import io.github.center2055.onionhop.core.Transport.DIRECT
 import io.github.center2055.onionhop.core.Transport.MEEK
 import io.github.center2055.onionhop.core.Transport.OBFS4
 import io.github.center2055.onionhop.core.Transport.SNOWFLAKE
+import io.github.center2055.onionhop.core.Transport.VANILLA
 import io.github.center2055.onionhop.core.Transport.WEBTUNNEL
 import io.github.center2055.onionhop.core.smart.TrafficResult
 import io.github.center2055.onionhop.core.tor.TorEvent
@@ -64,6 +65,7 @@ class SmartConnectorTest {
         "builtin.txt" to snowflake("front.example").raw,
         "obfs4.txt" to obfs4(1).raw,
         "webtunnel.txt" to webtunnel(1).raw,
+        "vanilla.txt" to (1..8).map(::vanilla).asText(),
     )
 
     @After
@@ -140,6 +142,32 @@ class SmartConnectorTest {
         assertFailed(FailReason.NOTHING_GOT_THROUGH, connector().connect(tryFirst = DIRECT))
         assertTrue(DIRECT !in engine.transports)
         assertTrue(engine.transports.containsAll(listOf(WEBTUNNEL, SNOWFLAKE, OBFS4)))
+    }
+
+    /** Neither as a step nor as the last resort, nor because it worked before, nor because Tor sends some. */
+    @Test
+    fun `Automatic never uses vanilla bridges`() = runTest {
+        bundled["map.json"] = mapJson("tr", vanilla(1), obfs4(1))
+        moat = answer(vanilla(50), obfs4(50))
+        for (country in listOf("DE", "TR", "RU", "CN", "IR", null)) {
+            phone.country = country
+            memory.memory = memory.memory.withSuccess(phone.networkKey(country), VANILLA, now())
+            engine = onlyWorks(VANILLA)
+            assertFailed(FailReason.NOTHING_GOT_THROUGH, connector().connect(tryFirst = VANILLA))
+            assertTrue("$country", engine.attempts.none { attempt -> attempt.bridges.any { it.transport == VANILLA } })
+            assertTrue("$country", engine.transports.size >= 3 && VANILLA !in engine.transports)
+        }
+        assertTrue("not even contacted", servers.asked.none { it.startsWith("2.") })
+    }
+
+    @Test
+    fun `vanilla bridges are used if the user has chosen them`() = runTest {
+        servers = FakeServers(alive = setOf(vanilla(3), vanilla(8)))
+        choices = ConnectChoices(VANILLA)
+        engine = onlyWorks(VANILLA)
+        assertTrue(connector().connect() is ConnectOutcome.Ready)
+        assertEquals(listOf(VANILLA), engine.transports)
+        assertEquals(setOf(vanilla(3), vanilla(8)), engine.attempts.single().bridges.toSet())
     }
 
     @Test
@@ -359,6 +387,17 @@ class SmartConnectorTest {
         assertEquals((own + webtunnel(1)).toSet(), engine.attempts.flatMap { it.bridges }.toSet())
         assertTrue(engine.attempts.all { it.bridges.size <= 6 })
         assertEquals("two kinds of bridges", 2, failed.attempts)
+    }
+
+    @Test
+    fun `own vanilla bridges come after those that hide Tor`() = runTest {
+        val own = listOf(vanilla(41), vanilla(42)) + (1..8).map(::obfs4) + webtunnel(1)
+        choices = ConnectChoices(ownBridges = own)
+        engine = onlyWorks()
+        memory.memory = memory.memory.withSuccess(phone.networkKey("DE"), VANILLA, now())
+        assertFailed(FailReason.NOTHING_GOT_THROUGH, connector().connect(tryFirst = VANILLA))
+        assertEquals(listOf(OBFS4, WEBTUNNEL, OBFS4, VANILLA), engine.transports)
+        assertEquals(setOf(vanilla(41), vanilla(42)), engine.attempts.last().bridges.toSet())
     }
 
     @Test

@@ -62,6 +62,12 @@ internal data class Frame(
             Short,
             Short.copy(name = "short-arabic", locale = Locale.forLanguageTag("ar")),
         )
+
+        /** The narrowest phones with the largest text, for what is hardest to fit in. */
+        val Narrow = listOf(
+            Frame("narrow-german", 320, 640, fontScale = 2f, locale = Locale.GERMAN),
+            Frame("narrow-russian", 320, 640, fontScale = 2f, locale = Locale.forLanguageTag("ru")),
+        )
     }
 }
 

@@ -3,6 +3,7 @@
     <string name="scan_hint">Bu ağda hangi köprülerin yanıt verdiğini görün</string>
     <string name="scan_intro">OnionHop köprülere Tor olmadan, doğrudan ulaşır ve internet sağlayıcınız bunu görebilir. Yanıt gelmesi iyi bir işarettir, ama bir köprünün çalışıp çalışmadığı ancak bağlanınca anlaşılır.</string>
     <string name="scan_all">Tümü</string>
+    <string name="scan_vanilla">Vanilla köprüleri, Tor kullandığınızı gizlemez. Yalnızca Tor\'un herkese açık aktarıcıları engellendiğinde işe yararlar. Tor kullanmak başınızı derde sokabilecekse başka bir tür seçin.</string>
     <string name="scan_start">Başlat</string>
     <string name="scan_stop">Durdur</string>
     <string name="scan_again">Yeniden ara</string>

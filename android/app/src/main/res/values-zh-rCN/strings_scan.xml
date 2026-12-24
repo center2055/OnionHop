@@ -3,6 +3,7 @@
     <string name="scan_hint">看看哪些网桥在这个网络上有响应</string>
     <string name="scan_intro">OnionHop 会直接联系这些网桥，不经过 Tor，网络运营商能看到这一点。有响应是好迹象，但只有连接后才知道网桥是否可用。</string>
     <string name="scan_all">全部</string>
+    <string name="scan_vanilla">Vanilla 网桥不会隐藏你在使用 Tor 的事实。它们适用于只有 Tor 公开中继被封锁的网络。如果使用 Tor 可能给你带来麻烦，请选择其他类型。</string>
     <string name="scan_start">开始</string>
     <string name="scan_stop">停止</string>
     <string name="scan_again">重新查找</string>
