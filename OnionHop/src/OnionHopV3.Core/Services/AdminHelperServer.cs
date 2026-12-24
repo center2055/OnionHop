@@ -23,16 +23,23 @@ public sealed class AdminHelperServer
     private readonly VpnService _vpnService;
     private readonly object _vpnLogLock = new();
     private readonly Queue<string> _vpnLogLines = new();
-    private readonly WindowsOnionDnsProxyService _dnsProxyService = new();
+    private readonly IDnsProxyService _dnsProxyService;
     private readonly bool _persistentMode;
+    private bool _dnsRuleSet;
     private bool _killSwitchEnabled;
     private bool _isStopping;
     private bool _shutdownRequested;
     private Mutex? _daemonMutex;
 
     public AdminHelperServer(bool persistentMode = false)
+        : this(persistentMode, new WindowsOnionDnsProxyService())
+    {
+    }
+
+    internal AdminHelperServer(bool persistentMode, IDnsProxyService dnsProxyService)
     {
         _persistentMode = persistentMode;
+        _dnsProxyService = dnsProxyService;
         _vpnService = new VpnService(LogVpnHelperLine);
         _vpnService.OutputReceived += OnVpnOutput;
         _vpnService.Exited += OnVpnExited;
@@ -92,7 +99,7 @@ public sealed class AdminHelperServer
         return AdminHelperProtocol.PipeName;
     }
 
-    private async Task RunAsync(string[] args)
+    internal async Task RunAsync(string[] args)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -249,6 +256,8 @@ public sealed class AdminHelperServer
                     await writer.WriteLineAsync(json).ConfigureAwait(false);
                     await writer.FlushAsync().ConfigureAwait(false);
                 }
+
+                RemoveDnsRuleIfSet();
             }
         }
         catch (Exception ex)
@@ -320,12 +329,14 @@ public sealed class AdminHelperServer
                 case "EnableOnionDnsProxy":
                 {
                     var payload = DeserializePayload<AdminHelperDnsProxyRequest>(request.Payload);
+                    _dnsRuleSet = true;
                     var success = _dnsProxyService.Enable(payload?.NameServerAddress ?? "127.0.0.1", payload?.RouteAllDns ?? false, LogVpnHelperLine);
                     return success
                         ? Ok(request, null)
                         : Fail(request, "DNS-over-Tor could not be enabled.");
                 }
                 case "DisableOnionDnsProxy":
+                    _dnsRuleSet = false;
                     _dnsProxyService.Disable(LogVpnHelperLine);
                     return Ok(request, null);
                 case "EnsurePersistentHelper":
@@ -506,7 +517,25 @@ public sealed class AdminHelperServer
     {
         _isStopping = true;
         _vpnService.Stop();
-        DisableKillSwitchEmergencyBlock();
+        if (_killSwitchEnabled)
+        {
+            // Only a block this helper raised. A helper that hung gets here late, and the one that
+            // replaced it may have raised the block that is up now.
+            DisableKillSwitchEmergencyBlock();
+        }
+
+        RemoveDnsRuleIfSet();
+    }
+
+    // The rule sends every lookup on this computer to the app's Tor. When the app is gone, crashed or
+    // not, so is that Tor, and no program could find a name any more.
+    private void RemoveDnsRuleIfSet()
+    {
+        if (_dnsRuleSet)
+        {
+            _dnsRuleSet = false;
+            _dnsProxyService.Disable(LogVpnHelperLine);
+        }
     }
 
     private void OnVpnOutput(object? sender, DataReceivedEventArgs e)

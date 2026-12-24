@@ -1526,6 +1526,7 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
                 // A kill switch block survives an app restart on purpose. Find it first, so the Home
                 // page can offer to lift it rather than connecting just failing behind it.
                 await _client.DetectKillSwitchLeftOnAsync().ConfigureAwait(false);
+                await _client.RemoveLeftoverDnsRuleAsync(mayAskForPermission: false).ConfigureAwait(false);
                 await Task.Delay(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
                 await _client.RefreshIpAsync(updateStatusMessage: false, CancellationToken.None).ConfigureAwait(false);
             }
@@ -1738,6 +1739,9 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
 
         try
         {
+            // Whatever this session uses, it is the moment the user expects a permission prompt.
+            await _client.RemoveLeftoverDnsRuleAsync(mayAskForPermission: true);
+
             UpdatePreparationStatus(
                 SmartConnectEnabled
                     ? "Smart Connect is analyzing the network and preparing the best route..."
@@ -1749,7 +1753,7 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
                 _connectCts.Token.ThrowIfCancellationRequested();
 
                 var strategy = strategies[index];
-                var attemptOptions = strategy.Options;
+                var attemptOptions = OnionHopClient.WithoutUnansweredDns(strategy.Options, index == 0 ? AppendLog : _ => { });
 
                 UpdatePreparationStatus(
                     SmartConnectEnabled

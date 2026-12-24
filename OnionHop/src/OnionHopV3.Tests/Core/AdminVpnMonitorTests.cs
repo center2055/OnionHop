@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.Net;
+using System.Net.Sockets;
+using OnionHopV3.Core;
+using Xunit;
+
+namespace OnionHopV3.Tests.Core;
+
+/// <summary>
+/// TUN mode on Windows without administrator rights: the elevated helper runs the tunnel, and the app
+/// asks it every few seconds whether the tunnel is still up.
+/// </summary>
+public sealed class AdminVpnMonitorTests : IDisposable
+{
+    private readonly List<FakeAdminHelper> _helpers = [];
+    private readonly TcpListener _torSocksPort = new(IPAddress.Loopback, 0);
+
+    public AdminVpnMonitorTests() => _torSocksPort.Start();
+
+    public void Dispose()
+    {
+        _helpers.ForEach(helper => helper.Dispose());
+        _torSocksPort.Stop();
+    }
+
+    // The restart ran on the token of the monitor that waited for it, and stopping the old tunnel
+    // cancels that token: no tunnel, nobody watching, and Home kept saying "Connected".
+    [Fact]
+    public async Task A_tunnel_that_Windows_refused_an_IPv6_address_comes_back_without_one()
+    {
+        if (!FakeAdminHelper.IsUsed)
+        {
+            return;
+        }
+
+        var options = new OnionHopConnectOptions { SelectedConnectionMode = OnionHopConnectOptions.ConnectionModeTun };
+        using var client = FakeAdminHelper.CreateConnectedClient(options, _helpers);
+        Assert.True(await FakeAdminHelper.HelperOf(client).EnsureConnectedAsync());
+        var helper = _helpers[0];
+        helper.TunnelRunning = false;
+        FakeAdminHelper.Set(client, "_activeSocksPort", ((IPEndPoint)_torSocksPort.LocalEndpoint).Port);
+        FakeAdminHelper.Set(client, "_sawTunIpv6AddressFailure", true);
+
+        FakeAdminHelper.StartMonitor(client, options);
+
+        Assert.True(await FakeAdminHelper.WaitUntilAsync(() => helper.LastTunnel != null), "The tunnel was not started again.");
+        Assert.True(helper.LastTunnel!.TunDisableIpv6);
+        var polls = helper.Count("GetStatus");
+        Assert.True(await FakeAdminHelper.WaitUntilAsync(() => helper.Count("GetStatus") > polls + 2), "Nobody watches the new tunnel.");
+        Assert.True(helper.TunnelRunning);
+        Assert.True(client.CurrentStatus.IsConnected);
+    }
+
+    // The end of the helper ends the tunnel, or leaves it without anybody watching it.
+    [Fact]
+    public async Task The_kill_switch_fires_when_the_helper_dies()
+    {
+        if (!FakeAdminHelper.IsUsed)
+        {
+            return;
+        }
+
+        using var client = await StartWatchedTunnelAsync();
+
+        _helpers[0].Dispose();
+
+        Assert.True(await FakeAdminHelper.WaitUntilAsync(() => !client.CurrentStatus.IsConnected), "The session goes on without a helper.");
+        Assert.True(client.IsKillSwitchHolding, "Traffic leaves on the real connection.");
+        Assert.Contains("EnableKillSwitch", _helpers[1].Commands);
+    }
+
+    [Fact]
+    public async Task One_late_answer_does_not_end_the_session()
+    {
+        if (!FakeAdminHelper.IsUsed)
+        {
+            return;
+        }
+
+        using var client = await StartWatchedTunnelAsync();
+        var helper = _helpers[0];
+
+        helper.MayAnswer.Reset();
+        await Task.Delay(700);
+        helper.MayAnswer.Set();
+
+        var polls = helper.Count("GetStatus");
+        Assert.True(await FakeAdminHelper.WaitUntilAsync(() => helper.Count("GetStatus") > polls + 2), "Nobody watches the tunnel any more.");
+        Assert.True(client.CurrentStatus.IsConnected);
+        Assert.False(client.IsKillSwitchHolding);
+    }
+
+    [Fact]
+    public async Task A_helper_that_stops_answering_counts_as_gone()
+    {
+        if (!FakeAdminHelper.IsUsed)
+        {
+            return;
+        }
+
+        using var client = await StartWatchedTunnelAsync();
+
+        _helpers[0].MayAnswer.Reset();
+
+        Assert.True(await FakeAdminHelper.WaitUntilAsync(() => !client.CurrentStatus.IsConnected), "A helper that hangs is waited for without end.");
+        Assert.True(client.IsKillSwitchHolding, "Traffic leaves on the real connection.");
+        Assert.Contains("EnableKillSwitch", _helpers[1].Commands);
+    }
+
+    // The tunnel starts shortly before the connect is through. A helper that died in between was
+    // noticed, but nothing could be ended yet, and the monitor did not look again.
+    [Fact]
+    public async Task A_helper_that_dies_before_the_connect_is_through_is_dealt_with_after_it()
+    {
+        if (!FakeAdminHelper.IsUsed)
+        {
+            return;
+        }
+
+        using var client = await StartWatchedTunnelAsync(stillConnecting: true);
+        _helpers[0].Dispose();
+        await Task.Delay(300);
+
+        FakeAdminHelper.Set(client, "_isConnected", true);
+        FakeAdminHelper.Set(client, "_isConnecting", false);
+
+        Assert.True(await FakeAdminHelper.WaitUntilAsync(() => !client.CurrentStatus.IsConnected), "Connected, but nobody watches the tunnel.");
+        Assert.True(client.IsKillSwitchHolding, "Traffic leaves on the real connection.");
+    }
+
+    private async Task<OnionHopClient> StartWatchedTunnelAsync(bool stillConnecting = false)
+    {
+        var options = new OnionHopConnectOptions
+        {
+            SelectedConnectionMode = OnionHopConnectOptions.ConnectionModeTun,
+            KillSwitchEnabled = true
+        };
+        var client = FakeAdminHelper.CreateConnectedClient(options, _helpers);
+        FakeAdminHelper.UseFakeFirewall(client, _helpers);
+        FakeAdminHelper.Set(client, "_isConnecting", stillConnecting);
+        FakeAdminHelper.Set(client, "_isConnected", !stillConnecting);
+        var link = FakeAdminHelper.HelperOf(client);
+        link.CommandTimeout = _ => TimeSpan.FromMilliseconds(500);
+        Assert.True(await link.EnsureConnectedAsync());
+        FakeAdminHelper.StartMonitor(client, options);
+        if (!stillConnecting)
+        {
+            Assert.True(await FakeAdminHelper.WaitUntilAsync(() => _helpers[0].Count("DrainLogs") > 0));
+        }
+
+        return client;
+    }
+}

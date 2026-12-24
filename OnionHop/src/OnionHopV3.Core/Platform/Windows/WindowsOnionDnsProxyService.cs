@@ -1,5 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
+using System.Net;
+using System.Net.NetworkInformation;
+using Microsoft.Win32;
+using OnionHopV3.Core.Services;
 
 namespace OnionHopV3.Core.Platform.Windows;
 
@@ -91,6 +97,52 @@ internal sealed class WindowsOnionDnsProxyService : IDnsProxyService
         {
             log($".onion DNS proxying cleanup failed: {ex.Message}");
         }
+    }
+
+    public bool IsRuleLeftOver()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        try
+        {
+            // Get-DnsClientNrptRule reads the same place. Reading needs no administrator rights.
+            using var rules = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig");
+            var listeners = IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners();
+            foreach (var id in rules?.GetSubKeyNames() ?? [])
+            {
+                using var rule = rules!.OpenSubKey(id);
+                if (rule != null && IsOwnDeadRule(Array.ConvertAll(rule.GetValueNames(), rule.GetValue), listeners))
+                {
+                    return true;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            StartupLogger.Write($"Could not look for a leftover DNS rule: {ex.Message}");
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// True for the catch-all rule of OnionHop when nothing answers at its address. If something does,
+    /// another OnionHop is connected (of another Windows user, say) and needs its rule.
+    /// </summary>
+    internal static bool IsOwnDeadRule(IEnumerable<object?> values, IEnumerable<IPEndPoint> udpListeners)
+    {
+        var texts = values.SelectMany(value => value switch
+        {
+            string text => [text],
+            string[] list => list,
+            _ => Array.Empty<string>()
+        }).ToList();
+        return texts.Contains(RuleComment)
+               && texts.Contains(".")
+               && !udpListeners.Any(listener => listener.Port == 53 && texts.Contains(listener.Address.ToString()));
     }
 
     private static void RemoveRule(Action<string> log)

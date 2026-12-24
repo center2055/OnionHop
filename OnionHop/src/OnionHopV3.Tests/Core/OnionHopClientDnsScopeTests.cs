@@ -57,6 +57,47 @@ public sealed class OnionHopClientDnsScopeTests
         Assert.False(OnionHopClient.ShouldRouteAllSystemDnsOverTor(options, isTunMode: true));
     }
 
+    // Only classic Tor answers DNS queries. With Arti the rule pointed at a port nobody listens on, and
+    // no program outside the proxy could look up a name any more.
+    [Theory]
+    [InlineData(OnionHopConnectOptions.TorEngineArti)]
+    [InlineData(OnionHopConnectOptions.TorEngineArtiHop)]
+    [InlineData("ArtiHop")]
+    public void Engines_without_a_DNS_port_get_no_DNS_rule(string engine)
+    {
+        var log = new List<string>();
+        var options = Options(OnionHopConnectOptions.ProxyScopeSystem, applyProxy: true, fullDns: true) with
+        {
+            TorEngineMode = engine,
+            OnionDnsProxyEnabled = true
+        };
+
+        var used = OnionHopClient.WithoutUnansweredDns(options, log.Add);
+
+        Assert.False(used.OnionDnsProxyEnabled);
+        Assert.False(OnionHopClient.ShouldRouteAllSystemDnsOverTor(used, isTunMode: false));
+        Assert.Contains("DNS leak protection needs the Classic engine", Assert.Single(log));
+        // The app and the client both ask, so the second time must be silent.
+        Assert.Same(used, OnionHopClient.WithoutUnansweredDns(used, log.Add));
+        Assert.Single(log);
+    }
+
+    [Fact]
+    public void Classic_Tor_keeps_the_DNS_rule_also_when_it_steps_in_for_Arti()
+    {
+        var classic = Options(OnionHopConnectOptions.ProxyScopeSystem, applyProxy: true, fullDns: true) with { OnionDnsProxyEnabled = true };
+        // Arti cannot use an upstream proxy, so classic Tor runs instead.
+        var artiBehindProxy = classic with
+        {
+            TorEngineMode = OnionHopConnectOptions.TorEngineArti,
+            UpstreamProxyEnabled = true,
+            UpstreamProxyHost = "192.0.2.1"
+        };
+
+        Assert.Same(classic, OnionHopClient.WithoutUnansweredDns(classic, Assert.Fail));
+        Assert.Same(artiBehindProxy, OnionHopClient.WithoutUnansweredDns(artiBehindProxy, Assert.Fail));
+    }
+
     [Fact]
     public void FullDnsOff_NeverRoutesAllDns()
     {
