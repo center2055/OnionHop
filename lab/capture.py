@@ -14,9 +14,9 @@ MARKER4, MARKER6, FAKE6, HOLD = "203.0.113.77", "2001:db8:77::77", "fc00:9::77",
 PORTS = {20001: "tcp4", 20002: "tcp4-bound", 20003: "udp4", 20004: "udp4-old", 20005: "udp4-bound", 20006: "tcp6",
          20007: "udp6", 20008: "tcp6-bound", 20009: "udp6-bound", 20010: "fake6", 20011: "lan-tcp", 20012: "lan-udp",
          20021: "wsl-tcp", 20022: "wsl-udp"}
-NAME = re.compile(rb"[\x03\x04](raw|srv|bnd|sys|lan|wsl|hold)\x0fonionhop-marker", re.I)
+NAME = re.compile(rb"[\x03\x04](raw|srv|bnd|sys|lan|wsl|idle|hold)\x0fonionhop-marker", re.I)
 NAMES = {b"raw": "dns-raw", b"srv": "dns-server", b"bnd": "dns-server-bound", b"sys": "dns-system", b"lan": "lan-dns",
-         b"wsl": "wsl-dns"}
+         b"wsl": "wsl-dns", b"idle": "hold-idle"}
 
 
 def blocks(data):
@@ -124,7 +124,11 @@ for time, link, packet in blocks(open(capture, "rb").read()):
     if source and not outgoing and destination in (MARKER4, MARKER6, FAKE6):
         outgoing = True   # a forwarded packet with another sender address counts too
     flags = "".join(letter for bit, letter in enumerate("FSRPA") if payload[13] >> bit & 1) if protocol == "tcp" and len(payload) > 13 else ""
-    packets.append((time, outgoing, protocol, port, to, destination, marker_kind(source, destination, protocol, to, payload), source, flags))
+    kind = marker_kind(source, destination, protocol, to, payload)
+    if kind and source.startswith("172."):
+        kind = None if source.startswith("172.19.") else kind + " (still inside the virtual switch)"
+    size = len(payload) - (payload[12] >> 4) * 4 if protocol == "tcp" and len(payload) > 13 else len(payload)
+    packets.append((time, outgoing, protocol, port, to, destination, kind, source, f"{flags} {size} bytes of data" if protocol == "tcp" else flags))
 packets.sort(key=lambda p: p[0])
 flows = {}
 for packet in packets:

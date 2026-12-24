@@ -1,6 +1,6 @@
 // The marker program for a Linux inside WSL or a virtual machine. Only the standard library, so nothing is downloaded.
 //
-//	marker <seconds> <documentation address> <dns server or ->
+//	marker <seconds> <documentation address> <dns server or -> [address in the home network]
 package main
 
 import (
@@ -53,6 +53,10 @@ func main() {
 		fmt.Println("interface", i.Name, addresses)
 	}
 	fmt.Println("dns server", server)
+	home := ""
+	if len(os.Args) > 4 {
+		home = os.Args[4]
+	}
 	var tcp, udpSent, names, pings, web int
 	end := time.Now().Add(time.Duration(seconds) * time.Second)
 	raw, rawError := syscall.Socket(syscall.AF_INET, syscall.SOCK_RAW, syscall.IPPROTO_ICMP)
@@ -63,6 +67,9 @@ func main() {
 			}
 		}()
 		tcp++
+		if home != "" {
+			udp(net.JoinHostPort(home, "20012"), []byte("ONIONHOP-MARKER-PACKET"))
+		}
 		if udp(net.JoinHostPort(target, "20022"), []byte("ONIONHOP-MARKER-PACKET")) {
 			udpSent++
 		}

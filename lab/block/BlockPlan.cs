@@ -13,7 +13,9 @@ namespace OnionHop.Lab.Block;
 /// <param name="LabPrograms">ONLY FOR THE EXPERIMENT: programs of the test machine that must keep their connection.</param>
 /// <param name="FilterForwarded">Also block what the computer forwards for others by normal routing (hotspot, Hyper-V without NAT).</param>
 /// <param name="NeverOutside">Ranges that only mean something inside the tunnel (fake addresses). Closed even if they look like the home network.</param>
-public sealed record BlockRequest(string Program, ulong TunnelLuid, bool AllowLocalNetwork, string[] LabPrograms, bool FilterForwarded, string[] NeverOutside);
+/// <param name="SpareRoutes">Routes to nowhere behind the tunnel, for virtual machines (see <see cref="SpareRoutes"/>).</param>
+public sealed record BlockRequest(string Program, ulong TunnelLuid, bool AllowLocalNetwork, string[] LabPrograms, bool FilterForwarded, string[] NeverOutside,
+    bool SpareRoutes);
 
 [JsonSerializable(typeof(BlockRequest))]
 internal sealed partial class BlockJson : JsonSerializerContext;

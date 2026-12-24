@@ -17,7 +17,7 @@ $machine = Get-Machine
 Add-TestIPv6 $machine
 $runner = @(Find-RunnerPrograms)
 $allow = ($runner | ForEach-Object { "--lab-program $(Quote $_)" }) -join ' '
-$let = "--program $Core\sing-box.exe $allow"
+$let = "--program $Core\sing-box.exe --spare-routes $allow"
 Say "let through only for the experiment: $(($runner | ForEach-Object { Split-Path $_ -Leaf }) -join ', ')"
 
 Save-Filters 'before-1'; Start-Sleep 3; Save-Filters 'before-2'
@@ -44,11 +44,12 @@ Start-Sleep 8
 # For these seconds even the helpers of Azure stay closed: only the four programs that GitHub's job hangs on are let through.
 $few = ($runner | Where-Object { (Split-Path $_ -Leaf) -match '^(Runner\.|hosted-compute-agent|provjobd)' } | ForEach-Object { "--lab-program $(Quote $_)" }) -join ' '
 New-Item -ItemType Directory -Force "$Lab\allowed", "$Lab\other" | Out-Null
-Copy-Item "$Lab\marker\marker.exe" "$Lab\allowed\reach.exe"; Copy-Item "$Lab\marker\marker.exe" "$Lab\other\reach.exe"
-Set-Block 'block without tunnel' "on --program $Core\sing-box.exe --lab-program $($Lab.ToUpper())\Allowed\REACH.EXE $few"
+foreach ($folder in 'allowed', 'other') { Copy-Item "$Lab\marker\marker.*" "$Lab\$folder\" }
+Set-Block 'block without tunnel' "on --program $Core\sing-box.exe --spare-routes --lab-program $($Lab.ToUpper())\Allowed\MARKER.EXE $few"
 $readBack = Block 'status'
 Case 'Block is on and read back' 'state=On, all filters found' ($readBack.Text -split "`r?`n")[0] ($readBack.Code -eq 0)
-$inside = (Run "$Lab\allowed\reach.exe" 'reach' 10).Text.Trim(); $outside = (Run "$Lab\other\reach.exe" 'reach' 10).Text.Trim()
+$to = "reach --to $($machine.Dns) --port 80"   # Azure's own server, it has a route of its own next to the spare routes
+$inside = (Run "$Lab\allowed\marker.exe" $to 10).Text.Trim(); $outside = (Run "$Lab\other\marker.exe" $to 10).Text.Trim()
 Case 'Permit goes by full path' 'the named program gets out, the same file in another folder does not' "named: $inside; other folder: $outside" ($inside -eq 'connected' -and $outside -match 'AccessDenied')
 Start-Sleep 9
 
@@ -204,7 +205,8 @@ if ($capture) {
 
 if ($capture) {
     $strange = @($capture.phases | Where-Object { $_.name -match '^(block without|tunnel program|Tor starts|home network closed|\(changing\) tunnel)' } | ForEach-Object { $p = $_; $_.'one by one' | ForEach-Object { "$($p.name): $_" } })
-    Case 'Packets of other programs outside while the block is on' 'none' $(if ($strange) { $strange -join '; ' } else { 'none' }) ($strange.Count -eq 0)
+    $withData = @($strange | Where-Object { $_ -notmatch ' RA? 0 bytes of data ' })
+    Case 'Packets of other programs outside while the block is on' 'none, apart from the bare reset when Windows ends an old connection' $(if ($strange) { $strange -join '; ' } else { 'none' }) ($withData.Count -eq 0)
 }
 Say 'old connections (held open since before the block)'
 

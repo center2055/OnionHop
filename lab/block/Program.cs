@@ -1,6 +1,6 @@
 // The traffic block of OnionHop for Windows, as a console program for experiment E2.
 //
-//   block on --program <path> [--adapter <name>] [--local-network] [--lab-program <path>]... [--no-forward-filter] [--never <range>]... [--stay]
+//   block on --program <path> [--adapter <name>] [--local-network] [--lab-program <path>]... [--no-forward-filter] [--never <range>]... [--spare-routes] [--stay]
 //   block off
 //   block status
 //   block watchdog --after <seconds>        (only for the experiment)
@@ -23,10 +23,9 @@ try
         {
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var request = ReadRequest(args[1..]);
-            using var engine = new FilterEngine();
-            engine.TurnOn(request);
+            TrafficBlock.TurnOn(request);
             Console.WriteLine($"set in {watch.ElapsedMilliseconds} ms at {DateTime.UtcNow:O}");
-            var code = Print(engine.Read());
+            var code = Print(TrafficBlock.Read());
             if (args.Contains("--stay"))
             {
                 Console.WriteLine("staying");
@@ -38,31 +37,26 @@ try
 
         case "off":
         {
-            using var engine = new FilterEngine();
-            engine.TurnOff();
+            TrafficBlock.TurnOff();
             Console.WriteLine($"removed at {DateTime.UtcNow:O}");
-            return Print(engine.Read()) == 3 ? 0 : 1;
+            return Print(TrafficBlock.Read()) == 3 ? 0 : 1;
         }
 
         case "status":
-        {
-            using var engine = new FilterEngine();
-            return Print(engine.Read());
-        }
+            return Print(TrafficBlock.Read());
 
         case "damage":
         {
             using var engine = new FilterEngine();
             engine.DeleteOneForTest();
-            return Print(engine.Read());
+            return Print(TrafficBlock.Read());
         }
 
         case "watchdog":
         {
             Thread.Sleep(TimeSpan.FromSeconds(int.Parse(args[2])));
-            using var engine = new FilterEngine();
-            var wasOn = engine.Read().State != BlockState.Off;
-            engine.TurnOff();
+            var wasOn = TrafficBlock.Read().State != BlockState.Off;
+            TrafficBlock.TurnOff();
             Console.WriteLine($"watchdog at {DateTime.UtcNow:O}: {(wasOn ? "REMOVED a block that was still on" : "nothing was left")}");
             return 0;
         }
@@ -84,6 +78,7 @@ static BlockRequest ReadRequest(string[] args)
     ulong luid = 0;
     var local = false;
     var forwarded = true;
+    var spare = false;
     var lab = new List<string>();
     var never = new List<string>();
     for (var i = 0; i < args.Length; i++)
@@ -97,6 +92,7 @@ static BlockRequest ReadRequest(string[] args)
                 break;
             case "--local-network": local = true; break;
             case "--lab-program": lab.Add(Path.GetFullPath(args[++i])); break;
+            case "--spare-routes": spare = true; break;
             case "--never": never.Add(args[++i]); break;
             case "--no-forward-filter": forwarded = false; break;
             case "--stay": break;
@@ -104,7 +100,7 @@ static BlockRequest ReadRequest(string[] args)
         }
     }
 
-    return new BlockRequest(program ?? throw new ArgumentException("--program is missing."), luid, local, [.. lab], forwarded, [.. never]);
+    return new BlockRequest(program ?? throw new ArgumentException("--program is missing."), luid, local, [.. lab], forwarded, [.. never], spare);
 }
 
 static int Print(BlockReport report)
@@ -112,7 +108,7 @@ static int Print(BlockReport report)
     Console.WriteLine($"state={report.State} filters={report.Found}/{report.Expected}");
     if (report.Request is { } request)
     {
-        Console.WriteLine($"program={request.Program} adapter=0x{request.TunnelLuid:x} local-network={request.AllowLocalNetwork} forward-filter={request.FilterForwarded} lab-programs={request.LabPrograms.Length}");
+        Console.WriteLine($"program={request.Program} adapter=0x{request.TunnelLuid:x} local-network={request.AllowLocalNetwork} forward-filter={request.FilterForwarded} spare-routes={request.SpareRoutes} lab-programs={request.LabPrograms.Length}");
     }
 
     foreach (var difference in report.Differences) { Console.WriteLine($"  {difference}"); }

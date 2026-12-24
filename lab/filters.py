@@ -32,3 +32,14 @@ for title, entries in (("new", came), ("gone", went)):
         names[name, layer] += number
     for (name, layer), number in names.most_common(12):
         print(f"  {title}: {number} x {name} ({layer})")
+
+# What exactly is different in a filter that has the same name and layer on both sides?
+old = {(name, layer): text for (name, layer, text) in went}
+shown = collections.Counter()
+for (name, layer, text) in came:
+    other = old.get((name, layer))
+    if other and other != text:
+        a, b = re.findall(r"<[^/][^>]*>[^<]*", other), re.findall(r"<[^/][^>]*>[^<]*", text)
+        shown[" | ".join(f"{x.strip()} -> {y.strip()}" for x, y in zip(a, b) if x != y)[:200] or f"{len(a)} parts -> {len(b)} parts"] += 1
+for text, number in shown.most_common(5):
+    print(f"  difference: {number} x {text}")

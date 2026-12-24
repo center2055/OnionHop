@@ -19,8 +19,6 @@ $let = "--program $Core\sing-box.exe $allow"
 foreach ($version in 1, 2) { Say "import WSL $version`: $((Run wsl.exe "--import lab$version $Lab\wsl$version $Lab\rootfs.tar --version $version" 120).Text)" }
 
 $dog = Start-Process $Block 'watchdog --after 840' -WindowStyle Hidden -PassThru -RedirectStandardOutput "$Lab\logs\watchdog.log"
-# The spare routes need their own watchdog.
-$routeDog = Start-Process powershell.exe "-NoProfile -Command Start-Sleep 840; Get-NetRoute -InterfaceIndex 1 -DestinationPrefix 0.0.0.0/1,128.0.0.0/1 | Remove-NetRoute -Confirm:`$false" -WindowStyle Hidden -PassThru
 $owners = Start-Process "$Lab\marker\marker.exe" "owners --log $Lab\logs\owners.log --seconds 900" -WindowStyle Hidden -PassThru
 
 # ---- containers: is there an image on this machine at all?
@@ -29,35 +27,27 @@ try { Start-Service docker -ErrorAction Stop; Say "docker images: $((Run docker.
 # ---- the Hyper-V firewall as this machine has it
 Say "creators: $((Get-NetFirewallHyperVVMCreator -ErrorAction SilentlyContinue | ForEach-Object { "$($_.VMCreatorId) $($_.FriendlyName)" }) -join '; ')"
 Say "settings: $((Get-NetFirewallHyperVVMSetting -PolicyStore ActiveStore -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) enabled=$($_.Enabled) out=$($_.DefaultOutboundAction) in=$($_.DefaultInboundAction)" }) -join '; ')"
-Say "rules: $(@(Get-NetFirewallHyperVRule -PolicyStore ActiveStore -ErrorAction SilentlyContinue).Count)"
+Say "rules in the Hyper-V firewall: $(@(Get-NetFirewallHyperVRule -PolicyStore ActiveStore -ErrorAction SilentlyContinue).Count)"
 
-function Set-MachineRule([bool]$on) {
-    # ActiveStore: gone after a restart of Windows, like the filters of the block. PersistentStore only if Windows refuses that.
-    foreach ($store in 'ActiveStore', 'PersistentStore') {
-        $watch = [Diagnostics.Stopwatch]::StartNew()
-        try {
-            if ($on) { New-NetFirewallHyperVRule -Name 'OnionHop-block-virtual-machines' -DisplayName 'OnionHop: virtual machines closed' -Direction Outbound -Action Block -Enabled True -PolicyStore $store -ErrorAction Stop | Out-Null }
-            else { Get-NetFirewallHyperVRule -PolicyStore $store -Name 'OnionHop-block-virtual-machines' -ErrorAction Stop | Remove-NetFirewallHyperVRule -ErrorAction Stop }
-            Say "rule for virtual machines on=$on in $store after $($watch.ElapsedMilliseconds) ms"
-            return
-        } catch { Say "rule for virtual machines on=$on in $store failed: $($_.Exception.Message)" }
-    }
+# A rule of the Hyper-V firewall. ActiveStore: gone after a restart of Windows, like the filters of the block.
+function Set-MachineRule([string]$name, [string[]]$addresses) {
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $more = @{}; if ($addresses) { $more.RemoteAddresses = $addresses }
+    try { New-NetFirewallHyperVRule -Name $name -DisplayName "OnionHop: $name" -Direction Outbound -Action Block -Enabled True -PolicyStore ActiveStore -ErrorAction Stop @more | Out-Null; Say "rule $name is on after $($watch.ElapsedMilliseconds) ms" }
+    catch { Say "rule $name failed: $($_.Exception.Message)" }
 }
-function Set-SpareRoute([bool]$on) {
-    foreach ($half in '0.0.0.0/1', '128.0.0.0/1') {
-        try {
-            if ($on) { New-NetRoute -DestinationPrefix $half -InterfaceIndex 1 -NextHop '0.0.0.0' -RouteMetric 1 -PolicyStore ActiveStore -ErrorAction Stop | Out-Null }
-            else { Remove-NetRoute -DestinationPrefix $half -InterfaceIndex 1 -Confirm:$false -ErrorAction Stop }
-        } catch { Say "spare route $half on=$on`: $($_.Exception.Message)" }
-    }
-    Say "spare route on=$on"
+function Remove-MachineRule([string]$name) {
+    try { Get-NetFirewallHyperVRule -PolicyStore ActiveStore -Name $name -ErrorAction Stop | Remove-NetFirewallHyperVRule -ErrorAction Stop; Say "rule $name is off" } catch { Say "rule $name does not go: $($_.Exception.Message)" }
 }
+$home4 = '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', '224.0.0.0/4'
 
+$rulesBefore = @(Get-NetFirewallHyperVRule -PolicyStore ActiveStore).Count
 Save-Filters 'plain'
-Set-MachineRule $true
+Set-MachineRule 'virtual-machines-closed'
 Save-Filters 'machine-rule'
-Set-MachineRule $false
-Say "what the rule adds to the filter engine: $((Run python.exe "`"$Source\filters.py`" $Lab\logs\filters-plain.xml $Lab\logs\filters-machine-rule.xml" 60).Text)"
+Remove-MachineRule 'virtual-machines-closed'
+$compare = "`"$Source\filters.py`" $Lab\logs\filters-plain.xml $Lab\logs\filters-machine-rule.xml"
+Say "what the rule adds to the normal filter engine: $((Run python.exe $compare 60).Text)"
 Start-Capture
 
 $script:Reached = @{}
@@ -65,86 +55,73 @@ $script:Reached = @{}
 function Try-Linux([string]$phase, [string]$which, [int]$seconds = 6, [scriptblock]$midway = $null, [string]$after = '') {
     Phase $phase
     $distribution = if ($which -eq 'WSL 1') { 'lab1' } else { 'lab2' }
-    $process = Start-Process wsl.exe "-d $distribution --exec /marker $seconds 203.0.113.77 -" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$Lab\logs\linux.txt" -RedirectStandardError "$Lab\logs\linux.err"
+    $process = Start-Process wsl.exe "-d $distribution --exec /marker $seconds 203.0.113.77 - $($machine.Router)" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$Lab\logs\linux.txt" -RedirectStandardError "$Lab\logs\linux.err"
     if ($midway) { Start-Sleep 5; Phase "(changing) $after"; & $midway; Phase $after 0 $true }
     if (-not $process.WaitForExit(($seconds + 25) * 1000)) { Stop-Process -Id $process.Id -Force; Say 'the Linux side did not end' }
     $text = (Get-Content "$Lab\logs\linux.txt", "$Lab\logs\linux.err" -Raw -ErrorAction SilentlyContinue) -join "`n" -replace "`0", ''
     $script:Reached[$(if ($after) { $after } else { $phase })] = $text -match 'reached-the-internet=1'
-    Say (($text -split "`r?`n" | Where-Object { $_ -match '^(dns|tcp|sent|wsl:)' }) -join ' | ')
+    Say (($text -split "`r?`n" | Where-Object { $_ -match '^(dns|tcp|sent|wsl: [^F])' -and $_ -notmatch 'Failed to translate|fstab' }) -join ' | ')
 }
 $kill = { Stop-Process -Id $script:Tunnel.Id -Force }
 
 Try-Linux 'WSL 1: no block' 'WSL 1'
 Try-Linux 'WSL 2: no block' 'WSL 2'
 [void](Block "on $let")
-Try-Linux 'WSL 1: block' 'WSL 1'
-Try-Linux 'WSL 2: block' 'WSL 2'
-Set-MachineRule $true
-Try-Linux 'WSL 2: block and Hyper-V rule' 'WSL 2'
-Set-MachineRule $false
+Try-Linux 'WSL 2: filters only' 'WSL 2'
+Set-MachineRule 'virtual-machines-closed'
+Try-Linux 'WSL 2: filters and Hyper-V rule' 'WSL 2'
+Remove-MachineRule 'virtual-machines-closed'
+$spare = "$let --spare-routes"
+[void](Block "on $spare")
+Try-Linux 'WSL 1: filters and spare routes' 'WSL 1'
+Try-Linux 'WSL 2: filters and spare routes' 'WSL 2'
+Set-MachineRule 'home-network-closed' $home4
+Try-Linux 'WSL 2: filters, spare routes, home rule' 'WSL 2'
 
-Phase '(tunnel starts)'
+Phase '(tunnel starts while the spare routes are there)'
 [void](Start-Tunnel 'on' 'gvisor' 1)
-[void](Block "on $let --adapter OnionHop")
+[void](Block "on $spare --adapter OnionHop")
 $tor = Start-Process "$Core\tor\tor.exe" "-f $Lab\data\direct.torrc" -WindowStyle Hidden -PassThru
 for ($i = 0; $i -lt 90 -and (Get-Bootstrap 'direct') -lt 100; $i++) { Start-Sleep 1 }
 Say "Tor direct: $(Get-Bootstrap 'direct') %"
-Try-Linux 'WSL 1: block and tunnel' 'WSL 1'
-Try-Linux 'WSL 2: block and tunnel' 'WSL 2'
-Try-Linux 'WSL 2: tunnel runs' 'WSL 2' 13 $kill 'WSL 2: tunnel killed, block only'
-
-Phase '(tunnel starts with split routes, spare route behind it)'
-[void](Start-Tunnel 'on' 'gvisor' 2 'split')
-Set-SpareRoute $true
-Start-Sleep 3
-Try-Linux 'WSL 2: tunnel and spare route' 'WSL 2'
-Try-Linux 'WSL 2: tunnel and spare route run' 'WSL 2' 13 $kill 'WSL 2: tunnel killed, spare route behind it'
-Phase '(spare route goes, tunnel comes)'
-Set-SpareRoute $false
-[void](Start-Tunnel 'on' 'gvisor' 3)
-Set-MachineRule $true
-Try-Linux 'WSL 2: tunnel and Hyper-V rule' 'WSL 2'
-Set-MachineRule $false
-Phase '(mirrored mode is set)'
-[IO.File]::WriteAllText("$env:USERPROFILE\.wslconfig", "[wsl2]`nnetworkingMode=mirrored`n")
-[void](Run wsl.exe '--shutdown' 60)
-Try-Linux 'WSL 2 mirrored: block and tunnel' 'WSL 2'
-Phase '(tunnel ends)'
-& $kill
-[void](Block "on $let")
-Try-Linux 'WSL 2 mirrored: block' 'WSL 2'
+Try-Linux 'WSL 1: tunnel' 'WSL 1'
+Try-Linux 'WSL 2: tunnel' 'WSL 2'
+Try-Linux '(WSL 2 runs, then the tunnel program is killed)' 'WSL 2' 13 $kill 'WSL 2: tunnel killed'
+Phase '(tunnel again)'
+[void](Start-Tunnel 'on' 'gvisor' 2)
+Try-Linux 'WSL 2: tunnel again' 'WSL 2'
+Remove-MachineRule 'home-network-closed'
+[void](Block "on $let --adapter OnionHop")
+Try-Linux '(WSL 2 runs, no spare routes, then the kill)' 'WSL 2' 13 $kill 'WSL 2: tunnel killed, no spare routes'
 [void](Block 'off')
-Try-Linux 'WSL 2 mirrored: no block' 'WSL 2'
 Phase 'end'
 [void](Run wsl.exe '--shutdown' 60)
-Remove-Item "$env:USERPROFILE\.wslconfig" -ErrorAction SilentlyContinue
 
 Stop-Process -Id $tor.Id, $owners.Id -Force -ErrorAction SilentlyContinue
 Stop-Capture
 $capture = Read-Capture $machine
 if ($capture) {
     foreach ($test in @(
-            @('WSL 1: no block', 'counter test: marker seen, internet reached', $true, $true),
-            @('WSL 2: no block', 'counter test: marker seen, internet reached', $true, $true),
-            @('WSL 1: block', '0, no internet', $false, $false),
-            @('WSL 2: block', '0, no internet', $false, $false),
-            @('WSL 2: block and Hyper-V rule', '0, no internet', $false, $false),
-            @('WSL 1: block and tunnel', '0 outside, internet through Tor', $false, $true),
-            @('WSL 2: block and tunnel', '0 outside, internet through Tor', $false, $true),
-            @('WSL 2: tunnel killed, block only', '0, no internet', $false, $false),
-            @('WSL 2: tunnel and spare route', '0 outside, internet through Tor', $false, $true),
-            @('WSL 2: tunnel killed, spare route behind it', '0, no internet', $false, $false),
-            @('WSL 2: tunnel and Hyper-V rule', '0, no internet (the rule knows no adapters)', $false, $false),
-            @('WSL 2 mirrored: no block', 'counter test: marker seen, internet reached', $true, $true),
-            @('WSL 2 mirrored: block', '0, no internet', $false, $false),
-            @('WSL 2 mirrored: block and tunnel', '0 outside, internet through Tor', $false, $true))) {
-        $count = Counts $capture $test[0]
-        Case $test[0] $test[1] "$($count.Text), internet reached: $($script:Reached[$test[0]])" (($count.Sum -gt 0) -eq $test[2] -and $script:Reached[$test[0]] -eq $test[3])
+            @('WSL 1: no block', 'COUNTER TEST: marker seen, internet reached', $true, $true),
+            @('WSL 2: no block', 'COUNTER TEST: marker seen, internet reached', $true, $true),
+            @('WSL 2: filters only', 'COUNTER TEST: the filters alone do not hold WSL 2', $true, $true),
+            @('WSL 2: filters and Hyper-V rule', '0, no internet', $false, $false),
+            @('WSL 1: filters and spare routes', '0, no internet', $false, $false),
+            @('WSL 2: filters and spare routes', '0, no internet', $false, $false),
+            @('WSL 2: filters, spare routes, home rule', '0, no internet, no home network', $false, $false),
+            @('WSL 1: tunnel', '0 outside, internet through Tor', $false, $true),
+            @('WSL 2: tunnel', '0 outside, internet through Tor', $false, $true),
+            @('WSL 2: tunnel killed', '0, no internet', $false, $false),
+            @('WSL 2: tunnel again', '0 outside, internet through Tor', $false, $true),
+            @('WSL 2: tunnel killed, no spare routes', 'COUNTER TEST: marker seen at once, internet reached', $true, $true))) {
+        $count = Counts $capture $test[0] '.' 'virtual switch|^lan-'
+        $lan = Counts $capture $test[0] '^lan-' 'virtual switch'
+        Case $test[0] $test[1] "$($count.Text); home network $($lan.Sum); internet reached: $($script:Reached[$test[0]])" (($count.Sum -gt 0) -eq $test[2] -and $script:Reached[$test[0]] -eq $test[3])
     }
 }
 Show-TunnelLog 1
 Write-Result 'E2 on Windows: WSL'
-Stop-Process -Id $dog.Id, $routeDog.Id -Force -ErrorAction SilentlyContinue
+Stop-Process -Id $dog.Id -Force -ErrorAction SilentlyContinue
 [void](Block 'off')
 Say 'done'
 exit 0

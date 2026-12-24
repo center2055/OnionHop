@@ -146,8 +146,12 @@ function Add-TestIPv6($machine) {
 }
 
 function Start-Capture {
-    # Only the real adapters: the virtual ones of WSL show packets before the computer decides about them.
-    $ids = @((Run pktmon.exe 'list' 30).Text -split "`r?`n" | ForEach-Object { if ($_ -notmatch 'Virtual Ethernet' -and $_ -match '^\s*(\d+)\s+[0-9A-Fa-f]{2}(-[0-9A-Fa-f]{2}){5}\s') { $Matches[1] } })
+    # Only the real adapters, found by their hardware address: the virtual ones of WSL show packets before the computer
+    # decides about them.
+    $real = @(Get-NetAdapter -IncludeHidden | Where-Object { $_.MacAddress -and $_.InterfaceDescription -match 'Hyper-V Network Adapter|Mellanox|Microsoft Azure Network|NetVsc' -and $_.InterfaceDescription -notmatch 'Virtual Ethernet' } | ForEach-Object { $_.MacAddress.ToUpper() } | Sort-Object -Unique)
+    $list = @((Run pktmon.exe 'list' 30).Text -split "`r?`n")
+    $list | ForEach-Object { Write-Host "  $($_ -replace '([0-9A-Fa-f]{2}-){5}[0-9A-Fa-f]{2}', 'MAC')" }
+    $ids = @($list | ForEach-Object { if ($_ -match '^\s*(\d+)\s+([0-9A-Fa-f]{2}(-[0-9A-Fa-f]{2}){5})\s' -and $real -contains $Matches[2].ToUpper() -and $_ -notmatch 'vEthernet|Virtual Ethernet') { $Matches[1] } })
     [void](Run pktmon.exe 'stop' 20)
     $result = Run pktmon.exe "start --capture --comp $($ids -join ' ') --pkt-size 160 --file-name $Lab\logs\capture.etl --file-size 2048" 30
     Say "capture on the adapters $($ids -join ', '): $($result.Code)"
@@ -223,7 +227,7 @@ function Get-Luid([string]$name) {
 }
 
 # Starts the tunnel program with its final rules and waits until the adapter carries routes.
-function Start-Tunnel([string]$strict, [string]$stack, [int]$epoch, [string]$routes = '') {
+function Start-Tunnel([string]$strict, [string]$stack, [int]$epoch, [string]$routes = 'split') {
     $config = "$Lab\tunnel-$epoch.json"
     Say (Run python.exe "`"$Source\singbox_config.py`" $config $Core $strict $stack $epoch $Lab\logs\sing-box-$epoch.log $routes" 20).Text
     $check = Run "$Core\sing-box.exe" "check -c $config" 20
@@ -244,7 +248,7 @@ function Start-Tunnel([string]$strict, [string]$stack, [int]$epoch, [string]$rou
 function Show-TunnelLog([int]$epoch) {
     $file = "$Lab\logs\sing-box-$epoch.log"
     if (-not (Test-Path $file)) { return }
-    Get-Content $file | Where-Object { $_ -match '(ERROR|WARN|FATAL)' } | ForEach-Object {
+    Get-Content $file | Where-Object { $_ -cmatch '\b(ERROR|WARN|FATAL)\b' } | ForEach-Object {
         $_ -replace '\x1b\[[0-9;]*m', '' -replace '^\S+ \S+ \S+ ', '' -replace '\[\d+ [^\]]*\]', '' -replace '(\d{1,3}\.){3}\d{1,3}', 'IP' -replace '[0-9a-fA-F]*:[0-9a-fA-F:]{4,}', 'IP6' -replace ':\d+', '' -replace '[A-Za-z0-9.-]+\.[a-z]{2,}(?=[ :,]|$)', 'NAME'
     } | Group-Object | Sort-Object Count -Descending | Select-Object -First 14 | ForEach-Object { Write-Host "  sing-box $epoch`: $($_.Count) x $($_.Name.Substring(0, [Math]::Min(220, $_.Name.Length)))" }
 }

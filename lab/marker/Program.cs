@@ -3,7 +3,7 @@
 //   marker send --log <file> --seconds <n> --own4 <address of the real adapter> [--own6 <address>] --dns <server> --router <address>
 //   marker hold --log <file> --seconds <n>       connections that are open before the block and stay in use
 //   marker page --log <file> --seconds <n>       a normal program that knows nothing of a proxy asks Tor's own check page
-//   marker reach --log <any>                    one connection to 1.1.1.1, says how it went
+//   marker reach --to <address> --port <n>       one connection, says how it went
 //   marker owners --log <file> --seconds <n>     which program owns which port (needs administrator rights)
 //
 // Every kind has its own port, so that the capture can tell them apart. 203.0.113.0/24 and 2001:db8::/32 are
@@ -147,11 +147,14 @@ async Task Hold()
     await using var writer = new StreamWriter(log) { AutoFlush = true };
     var tcp = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
     var udp = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+    // This one says nothing for 16 seconds: opened before the block, first used behind it.
+    var idle = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
     await tcp.ConnectAsync(server);
     await udp.ConnectAsync(server);
-    await Task.WhenAll(Use(tcp, "tcp", true), Use(udp, "udp", false));
+    await idle.ConnectAsync(server);
+    await Task.WhenAll(Use(tcp, "tcp", true), Use(udp, "udp", false), Use(idle, "idle", true, 16));
 
-    async Task Use(Socket socket, string kind, bool prefix)
+    async Task Use(Socket socket, string kind, bool prefix, int waitSeconds = 0)
     {
         var received = 0;
         _ = Task.Run(async () =>
@@ -168,10 +171,11 @@ async Task Hold()
                 catch (SocketException e) { Say($"{kind} receive-error {e.SocketErrorCode}"); if (prefix) { return; } await Task.Delay(100); }
             }
         });
+        await Task.Delay(waitSeconds * 1000);
         var broken = false;
         for (var n = 0; DateTime.UtcNow < end; n++)
         {
-            var question = Question($"q{n}{kind}.hold.onionhop-marker.example");
+            var question = Question($"q{n}{kind}.{(waitSeconds > 0 ? "idle" : "hold")}.onionhop-marker.example");
             if (prefix) { question = [(byte)(question.Length >> 8), (byte)question.Length, .. question]; }
             if (!broken)
             {
@@ -191,7 +195,7 @@ async Task Reach()
 {
     using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
     using var limit = new CancellationTokenSource(4000);
-    try { await socket.ConnectAsync(IPAddress.Parse("1.1.1.1"), 443, limit.Token); Console.WriteLine("connected"); }
+    try { await socket.ConnectAsync(IPAddress.Parse(options["to"]), int.Parse(options["port"]), limit.Token); Console.WriteLine("connected"); }
     catch (SocketException e) { Console.WriteLine($"error {e.SocketErrorCode}"); }
     catch (OperationCanceledException) { Console.WriteLine("no answer"); }
 }
