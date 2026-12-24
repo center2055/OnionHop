@@ -119,6 +119,33 @@ public sealed class SettingsServiceTests
         }
     }
 
+    [Theory]
+    [InlineData("{\"SystemProxyEnabledByDefault\":false}", null)]
+    [InlineData("{\"SystemProxyEnabledByDefault\":false,\"SystemProxyDefaultsVersion\":1}", 1)]
+    public void Changing_another_setting_passes_the_system_proxy_marker_on_as_it_was(string saved, int? expected)
+    {
+        // As above: the CLI must neither turn an old "off" into a choice nor lose the mark of a chosen one.
+        var dir = CreateTempDir();
+        try
+        {
+            var service = new SettingsService(dir);
+            File.WriteAllText(service.SettingsPath, saved);
+
+            var settings = service.Load();
+            Assert.NotNull(settings);
+            settings.ProxyScopeMode = OnionHopConnectOptions.ProxyScopeLocalOnly;
+            service.Save(settings);
+
+            var loaded = service.Load();
+            Assert.False(loaded?.SystemProxyEnabledByDefault);
+            Assert.Equal(expected, loaded?.SystemProxyDefaultsVersion);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
     [Fact]
     public void Load_returns_null_and_quarantines_a_corrupt_file()
     {

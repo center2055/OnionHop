@@ -9,13 +9,28 @@ namespace OnionHopV3.App.ViewModels;
 /// </summary>
 internal sealed class SystemProxyWish
 {
+    private const int CurrentDefaultsVersion = 1;
+
     /// <summary>On unless the user switched it off, also where there is no settings file yet.</summary>
     public bool Wanted { get; set; } = true;
 
     /// <summary>What the switch on Home shows: the real state while connected, otherwise what the next connect does.</summary>
     public bool Shown(bool connected, bool applied) => connected ? applied : Wanted;
 
-    public void Load(UserSettings settings) => Wanted = settings.SystemProxyEnabledByDefault ?? true;
+    public void Load(UserSettings settings) =>
+        Wanted = Resolve(settings.SystemProxyEnabledByDefault, settings.SystemProxyDefaultsVersion);
 
-    public void Save(UserSettings settings) => settings.SystemProxyEnabledByDefault = Wanted;
+    public void Save(UserSettings settings)
+    {
+        settings.SystemProxyEnabledByDefault = Wanted;
+        settings.SystemProxyDefaultsVersion = CurrentDefaultsVersion;
+    }
+
+    /// <summary>
+    /// Up to 3.12 nearly every settings file ended up with "off" without anybody having chosen it: new installations
+    /// started with it, and so did everyone after a session in TUN mode. Such an "off" is switched on once. After that
+    /// the saved settings carry the new defaults version, and an "off" is the user's choice and stays.
+    /// </summary>
+    internal static bool Resolve(bool? saved, int? savedDefaultsVersion) =>
+        saved != false || (savedDefaultsVersion ?? 0) < CurrentDefaultsVersion;
 }

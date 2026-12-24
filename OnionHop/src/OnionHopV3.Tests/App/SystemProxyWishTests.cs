@@ -43,4 +43,33 @@ public sealed class SystemProxyWishTests
         wish.Load(new UserSettings());
         Assert.True(wish.Wanted);
     }
+
+    [Theory]
+    [InlineData(false, null, true)]
+    [InlineData(false, 0, true)]
+    [InlineData(false, 1, false)]
+    // A later version's marker is still a marker.
+    [InlineData(false, 2, false)]
+    [InlineData(true, null, true)]
+    [InlineData(true, 1, true)]
+    [InlineData(null, null, true)]
+    [InlineData(null, 1, true)]
+    public void An_old_off_is_switched_on_once(bool? saved, int? defaultsVersion, bool expected) =>
+        Assert.Equal(expected, SystemProxyWish.Resolve(saved, defaultsVersion));
+
+    [Fact]
+    public void An_off_chosen_after_that_stays_off()
+    {
+        var wish = new SystemProxyWish();
+        wish.Load(new UserSettings { SystemProxyEnabledByDefault = false }); // As 3.12 saved it.
+        Assert.True(wish.Wanted);
+
+        wish.Wanted = false;
+        var saved = new UserSettings();
+        wish.Save(saved);
+
+        var next = new SystemProxyWish();
+        next.Load(saved);
+        Assert.False(next.Wanted);
+    }
 }
