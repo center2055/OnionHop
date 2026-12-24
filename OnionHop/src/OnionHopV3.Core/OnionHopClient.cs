@@ -1723,6 +1723,37 @@ public sealed class OnionHopClient : IDisposable
     }
 
     /// <summary>
+    /// Removes the DNS rule of a session that ended in a crash or a power cut. As long as it is there,
+    /// no program on this computer can look up a name, because the Tor it points to is gone. Without
+    /// <paramref name="mayAskForPermission"/> this only uses the administrator rights that are there.
+    /// </summary>
+    public async Task RemoveLeftoverDnsRuleAsync(bool mayAskForPermission)
+    {
+        if (_isConnected || !await Task.Run(_onionDnsProxyService.IsRuleLeftOver).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        if (!OperatingSystem.IsWindows() || PlatformHelper.IsAdministrator())
+        {
+            await Task.Run(() => _onionDnsProxyService.Disable(RaiseLog)).ConfigureAwait(false);
+        }
+        else
+        {
+            _ = mayAskForPermission
+                ? await _adminHelper.DisableOnionDnsProxyAsync().ConfigureAwait(false)
+                : await _adminHelper.DisableOnionDnsProxyIfAvailableAsync().ConfigureAwait(false);
+        }
+
+        _statusMessage = await Task.Run(_onionDnsProxyService.IsRuleLeftOver).ConfigureAwait(false)
+            ? "A DNS rule left by an earlier session keeps programs from finding websites. " +
+              "Press Connect and allow the Windows permission prompt, and OnionHop removes it."
+            : "Removed a DNS rule that an earlier session had left behind. Programs can find websites again.";
+        RaiseLog(_statusMessage);
+        PublishStatus();
+    }
+
+    /// <summary>
     /// True when the system proxy is currently pointed at Tor.
     /// </summary>
     public bool IsSystemProxyEnabled => _proxyService.IsApplied;
