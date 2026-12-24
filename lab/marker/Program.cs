@@ -2,6 +2,7 @@
 //
 //   marker send --log <file> --seconds <n> --own4 <address of the real adapter> [--own6 <address>] --dns <server> --router <address>
 //   marker hold --log <file> --seconds <n>       connections that are open before the block and stay in use
+//   marker page --log <file> --seconds <n>       a normal program that knows nothing of a proxy asks Tor's own check page
 //   marker owners --log <file> --seconds <n>     which program owns which port (needs administrator rights)
 //
 // Every kind has its own port, so that the capture can tell them apart. 203.0.113.0/24 and 2001:db8::/32 are
@@ -23,6 +24,7 @@ switch (args[0])
     case "send": await Send(); break;
     case "hold": await Hold(); break;
     case "owners": Owners(); break;
+    case "page": await Page(); break;
 }
 
 return 0;
@@ -179,6 +181,28 @@ async Task Hold()
     }
 
     void Say(string text) { lock (writer) { writer.WriteLine($"{Unix():F3} {text}"); } }
+}
+
+// A new connection each time. The page answers whether the request came out of Tor.
+async Task Page()
+{
+    await using var writer = new StreamWriter(log) { AutoFlush = true };
+    while (DateTime.UtcNow < end)
+    {
+        using var handler = new SocketsHttpHandler { UseProxy = false, PooledConnectionLifetime = TimeSpan.Zero, ConnectTimeout = TimeSpan.FromSeconds(15) };
+        using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
+        var from = Unix();
+        string result;
+        try
+        {
+            var text = await client.GetStringAsync("https://check.torproject.org/api/ip");
+            result = text.Contains("\"IsTor\":true", StringComparison.Ordinal) ? "tor" : "NOT-TOR";
+        }
+        catch (HttpRequestException e) { result = $"failed {(e.InnerException as SocketException)?.SocketErrorCode.ToString() ?? e.HttpRequestError.ToString()}"; }
+        catch (TaskCanceledException) { result = "failed timeout"; }
+        await writer.WriteLineAsync($"{from:F3} {Unix():F3} {result}");
+        await Task.Delay(result == "tor" ? 5000 : 1000);
+    }
 }
 
 // Every 200 ms: protocol, local port and program of every socket. Later this names the owner of each captured packet.

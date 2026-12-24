@@ -88,3 +88,177 @@ function Start-AsUser([string]$file, [string]$arguments) {
 }
 
 function Quote([string]$text) { return '"' + $text + '"' }
+
+# ---- phases: the capture is counted between these marks ----
+$PhaseFile = "$Lab\logs\phases.jsonl"
+function Phase([string]$name, [double]$since = 0, [bool]$seconds = $false) {
+    $entry = @{ name = $name; time = (Now) }
+    if ($since) { $entry.since = $since }
+    if ($seconds) { $entry.seconds = $true }
+    Add-Content $PhaseFile ($entry | ConvertTo-Json -Compress) -Encoding UTF8
+    Say "== $name"
+}
+
+# The moment that the block program printed after its transaction, as seconds since 1970.
+function SetTime($result) {
+    if ($result.Text -match 'at (\d{4}-\d\d-\d\dT[\d:.]+)Z') {
+        return ([DateTime]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]'AssumeUniversal, AdjustToUniversal') - [DateTime]'1970-01-01').TotalSeconds
+    }
+    return 0
+}
+
+# ---- results ----
+$script:Rows = @()
+function Case([string]$name, [string]$expected, [string]$seen, [bool]$passed) {
+    $script:Rows += [pscustomobject]@{ Name = $name; Expected = $expected; Seen = $seen; Passed = $passed }
+    Say "CASE $(if ($passed) { 'ok  ' } else { 'NOT ' }) $name | expected: $expected | seen: $seen"
+}
+
+function Write-Result([string]$title) {
+    $lines = @("# $title", '', '| Case | Expected | Seen | Passed |', '|---|---|---|---|')
+    foreach ($row in $script:Rows) { $lines += "| $($row.Name) | $($row.Expected) | $($row.Seen -replace '\|', '/') | $(if ($row.Passed) { 'yes' } else { '**no**' }) |" }
+    $lines | Set-Content "$Out\result.md" -Encoding UTF8
+}
+
+# ---- the machine ----
+function Get-Machine {
+    $route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | Select-Object -First 1
+    return @{
+        Index  = $route.ifIndex
+        Router = $route.NextHop
+        Own    = (Get-NetIPAddress -InterfaceIndex $route.ifIndex -AddressFamily IPv4).IPAddress
+        Dns    = @((Get-DnsClientServerAddress -InterfaceIndex $route.ifIndex -AddressFamily IPv4).ServerAddresses)[0]
+    }
+}
+
+# A route for a documentation range of IPv6, so that IPv6 packets really go to the adapter. The neighbour does not exist.
+function Add-TestIPv6($machine) {
+    New-NetIPAddress -InterfaceIndex $machine.Index -IPAddress '2001:db8:1::5' -PrefixLength 64 -ErrorAction SilentlyContinue | Out-Null
+    New-NetNeighbor -InterfaceIndex $machine.Index -IPAddress 'fe80::77' -LinkLayerAddress '02-00-00-00-00-77' -State Permanent -ErrorAction SilentlyContinue | Out-Null
+    New-NetRoute -InterfaceIndex $machine.Index -DestinationPrefix '2001:db8:77::/48' -NextHop 'fe80::77' -ErrorAction SilentlyContinue | Out-Null
+}
+
+function Start-Capture {
+    $ids = @((Run pktmon.exe 'list' 30).Text -split "`r?`n" | ForEach-Object { if ($_ -match '^\s*(\d+)\s+[0-9A-Fa-f]{2}(-[0-9A-Fa-f]{2}){5}\s') { $Matches[1] } })
+    [void](Run pktmon.exe 'stop' 20)
+    $result = Run pktmon.exe "start --capture --comp $($ids -join ' ') --pkt-size 160 --file-name $Lab\logs\capture.etl --file-size 2048" 30
+    Say "capture on the adapters $($ids -join ', '): $($result.Code)"
+}
+
+function Stop-Capture {
+    [void](Run pktmon.exe 'stop' 60)
+    $result = Run pktmon.exe "etl2pcap $Lab\logs\capture.etl --out $Lab\logs\capture.pcapng" 180
+    Say "capture ended: $($result.Text -replace "`r?`n", ' ')"
+}
+
+function Read-Capture($machine) {
+    $result = Run python.exe "`"$Source\capture.py`" $Lab\logs\capture.pcapng $PhaseFile $Lab\logs\owners.log $($machine.Own) $($machine.Router) $($machine.Dns) $Out\capture.json" 240
+    Say "counted: $($result.Code)"
+    Write-Host $result.Text
+    if (Test-Path "$Out\capture.json") { return Get-Content "$Out\capture.json" -Raw | ConvertFrom-Json }
+    return $null
+}
+
+# The counts of one phase as text, and only the kinds that match.
+function Counts($capture, [string]$phase, [string]$kinds = '.', [string]$not = '^$') {
+    $entry = $capture.phases | Where-Object name -eq $phase
+    if (-not $entry) { return $null }
+    $found = @($entry.marker.PSObject.Properties | Where-Object { $_.Name -match $kinds -and $_.Name -notmatch $not })
+    return @{ Sum = [int]($found | Measure-Object Value -Sum).Sum; Kinds = @($found | ForEach-Object Name); Text = $(if ($found.Count) { ($found | ForEach-Object { "$($_.Name) $($_.Value)" }) -join ', ' } else { "0 of $($entry.out) packets that left in $($entry.seconds) s" }); Entry = $entry }
+}
+
+# ---- Tor, sing-box ----
+$Core = "$Lab\core"
+function Get-Programs {
+    # The same versions and checksums as download-deps.ps1 of 3.13. The checksum of the Tor bundle is the one in
+    # Tor's own list sha256sums-signed-build.txt for this version, 3.13 has none.
+    $tor = 'tor-expert-bundle-windows-x86_64-16.0.4.tar.gz'
+    $a = Get-Checked @("https://dist.torproject.org/torbrowser/16.0.4/$tor", "https://archive.torproject.org/tor-package-archive/torbrowser/16.0.4/$tor") 'a604c095282582fb7a466a47c945715f0ea148cbe8bbfe71a070970c702dbbd9' "$Lab\get\tor.tar.gz"
+    $b = Get-Checked @('https://github.com/SagerNet/sing-box/releases/download/v1.14.9/sing-box-1.14.9-windows-amd64.zip') '51fe912f6b357aca1863a747e9e521603c922fdc1557eecbef5f1271186c76f1' "$Lab\get\sing-box.zip"
+    $base = 'https://raw.githubusercontent.com/center2055/OnionHop/421dba37d4f5e2db551aba89f824e7296e25fb44/android/app/src/main/assets/bridges'
+    $c = Get-Checked @("$base/builtin.txt") '802475d1d5210ad800f17d262c9d831b724e7d043a927afe23eadc7a2d76ee87' "$Lab\get\builtin.txt"
+    $d = Get-Checked @("$base/obfs4.txt") '6826dcc416ad2d3723c154bc663d3cbfbc5ddcd272fe6e1d53c2978939695c04' "$Lab\get\obfs4.txt"
+    $e = Get-Checked @("$base/webtunnel.txt") '8ce3bf06c049942684f45b3784e2bda4d1cabe57b33e0b46eff109529fe0f248' "$Lab\get\webtunnel.txt"
+    New-Item -ItemType Directory -Force $Core | Out-Null
+    & "$env:SystemRoot\System32\tar.exe" -xf "$Lab\get\tor.tar.gz" -C $Core
+    & "$env:SystemRoot\System32\tar.exe" -xf "$Lab\get\sing-box.zip" -C $Core --strip-components 1
+    Say "programs: tor bundle=$a sing-box=$b bridges=$($c -and $d -and $e), tor.exe $(Test-Path "$Core\tor\tor.exe"), lyrebird $(Test-Path "$Core\tor\pluggable_transports\lyrebird.exe"), sing-box $(Test-Path "$Core\sing-box.exe")"
+}
+
+$Ports = @{ direct = 19051; obfs4 = 19052; webtunnel = 19053; snowflake = 19054 }
+function Write-Torrc([string]$way) {
+    $slash = $Lab -replace '\\', '/'
+    New-Item -ItemType Directory -Force "$Lab\data\$way" | Out-Null
+    $lines = @('ClientOnly 1', "SocksPort 127.0.0.1:$($Ports[$way])", "DataDirectory $slash/data/$way", "GeoIPFile $slash/core/data/geoip", "GeoIPv6File $slash/core/data/geoip6", "Log notice file $slash/logs/tor-$way.log")
+    if ($way -ne 'direct') {
+        $file = if ($way -eq 'snowflake') { 'builtin' } else { $way }
+        $bridges = @(Get-Content "$Lab\get\$file.txt" | Where-Object { $_ -match "^$way " })
+        if ($way -eq 'snowflake') { $bridges = @($bridges | Select-Object -First 2) } else { $bridges = @($bridges | Get-Random -Count 12) }
+        $lines += 'UseBridges 1', "ClientTransportPlugin $way exec $slash/core/tor/pluggable_transports/lyrebird.exe"
+        $lines += $bridges | ForEach-Object { "Bridge $_" }
+    }
+    [IO.File]::WriteAllLines("$Lab\data\$way.torrc", $lines)
+}
+
+# Percent and seconds since the start of this Tor, from its own log. The log itself has addresses and is not published.
+function Get-Bootstrap([string]$way) {
+    $lines = @(Get-Content "$Lab\logs\tor-$way.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'Bootstrapped (\d+)%' })
+    if (-not $lines.Count) { return 0 }
+    [void]($lines[-1] -match 'Bootstrapped (\d+)%')
+    return [int]$Matches[1]
+}
+
+function Get-Luid([string]$name) {
+    $adapter = Get-NetAdapter -Name $name -IncludeHidden -ErrorAction SilentlyContinue
+    if ($adapter) { return "0x{0:x}" -f $adapter.NetLuid }
+    return 'none'
+}
+
+# Starts the tunnel program with its final rules and waits until the adapter carries routes.
+function Start-Tunnel([string]$strict, [string]$stack, [int]$epoch) {
+    $config = "$Lab\tunnel-$epoch.json"
+    Say (Run python.exe "`"$Source\singbox_config.py`" $config $Core $strict $stack $epoch $Lab\logs\sing-box-$epoch.log" 20).Text
+    $check = Run "$Core\sing-box.exe" "check -c $config" 20
+    if ($check.Code -ne 0) { Say "config refused: $($check.Text)" }
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $script:Tunnel = Start-Process "$Core\sing-box.exe" "run -c $config -D $Lab\data" -WindowStyle Hidden -PassThru -RedirectStandardError "$Lab\logs\sing-box-$epoch.err"
+    $ready = $false
+    while ($watch.Elapsed.TotalSeconds -lt 40 -and -not $script:Tunnel.HasExited) {
+        if (Select-String -Path "$Lab\logs\sing-box-$epoch.log" -Pattern 'sing-box started' -Quiet -ErrorAction SilentlyContinue) { $ready = $true; break }
+        Start-Sleep -Milliseconds 100
+    }
+    Say "tunnel program (strict_route $strict, stack $stack): ready=$ready after $([int]$watch.ElapsedMilliseconds) ms, adapter $(Get-Luid OnionHop)"
+    if (-not $ready) { Get-Content "$Lab\logs\sing-box-$epoch.err", "$Lab\logs\sing-box-$epoch.log" -Tail 8 -ErrorAction SilentlyContinue | Write-Host }
+    return $ready
+}
+
+# What sing-box itself did, without addresses.
+function Show-TunnelLog([int]$epoch) {
+    $file = "$Lab\logs\sing-box-$epoch.log"
+    if (-not (Test-Path $file)) { return }
+    Get-Content $file | Where-Object { $_ -match '(ERROR|WARN|FATAL)' } | ForEach-Object {
+        $_ -replace '\x1b\[[0-9;]*m', '' -replace '^\S+ \S+ \S+ ', '' -replace '\[\d+ [^\]]*\]', '' -replace '(\d{1,3}\.){3}\d{1,3}', 'IP' -replace '[0-9a-fA-F]*:[0-9a-fA-F:]{4,}', 'IP6' -replace ':\d+', '' -replace '[A-Za-z0-9.-]+\.[a-z]{2,}(?=[ :,]|$)', 'NAME'
+    } | Group-Object | Sort-Object Count -Descending | Select-Object -First 14 | ForEach-Object { Write-Host "  sing-box $epoch`: $($_.Count) x $($_.Name.Substring(0, [Math]::Min(220, $_.Name.Length)))" }
+}
+
+# ---- before and after ----
+function Save-Filters([string]$name) { [void](Run netsh.exe "wfp show filters file=$Lab\logs\filters-$name.xml verbose=on" 90) }
+function Get-FirewallRules {
+    $key = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules'
+    $rules = @{}
+    foreach ($property in $key.PSObject.Properties) { if ($property.Name -notlike 'PS*') { $rules[$property.Name] = [string]$property.Value } }
+    return $rules
+}
+function Compare-FirewallRules($before, $after) {
+    $came = @($after.Keys | Where-Object { -not $before.ContainsKey($_) } | ForEach-Object { if ($after[$_] -match 'Name=([^|]*)') { $Matches[1] } else { $_ } })
+    $went = @($before.Keys | Where-Object { -not $after.ContainsKey($_) })
+    $changed = @($before.Keys | Where-Object { $after.ContainsKey($_) -and $after[$_] -ne $before[$_] })
+    return @{ Same = ($came.Count + $went.Count + $changed.Count) -eq 0; Came = $came; Went = $went; Changed = $changed; Text = "$($before.Count) rules before, $($after.Count) after, new $($came.Count), gone $($went.Count), changed $($changed.Count)" }
+}
+function Get-NetworkState {
+    $lines = @(Get-NetRoute | ForEach-Object { "route $($_.ifIndex) $($_.DestinationPrefix) $($_.NextHop) $($_.RouteMetric)" })
+    $lines += Get-DnsClientServerAddress | ForEach-Object { "dns $($_.InterfaceAlias) $($_.AddressFamily) $($_.ServerAddresses -join ',')" }
+    $lines += Get-NetAdapter -IncludeHidden | Where-Object Status -eq 'Up' | ForEach-Object { "adapter $($_.Name)" }
+    $lines += Get-NetIPInterface | ForEach-Object { "interface $($_.ifIndex) $($_.AddressFamily) weak-send=$($_.WeakHostSend) forwarding=$($_.Forwarding)" }
+    return @($lines | Sort-Object -Unique)
+}
