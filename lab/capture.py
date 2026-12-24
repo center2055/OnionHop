@@ -15,6 +15,9 @@ PORTS = {20001: "tcp4", 20002: "tcp4-bound", 20003: "udp4", 20004: "udp4-old", 2
          20007: "udp6", 20008: "tcp6-bound", 20009: "udp6-bound", 20010: "fake6", 20011: "lan-tcp", 20012: "lan-udp",
          20021: "wsl-tcp", 20022: "wsl-udp"}
 NAME = re.compile(rb"[\x03\x04](raw|srv|bnd|sys|lan|wsl|idle|hold)\x0fonionhop-marker", re.I)
+# The tunnel program and, only in the experiment, what GitHub's machine needs. Azure's two own addresses are asked by its
+# guest agents with connections that are too short for the list of owners.
+ALLOWED = re.compile(r"sing-box|Runner\.(Listener|Worker)|hosted-compute-agent|provjobd.*|WaAppAgent|WindowsAzureGuestAgent|WaSecAgentProv")
 NAMES = {b"raw": "dns-raw", b"srv": "dns-server", b"bnd": "dns-server-bound", b"sys": "dns-system", b"lan": "lan-dns",
          b"wsl": "wsl-dns", b"idle": "hold-idle"}
 
@@ -84,6 +87,8 @@ def owner(time, kind, address, port):
     for wanted in (address, "0.0.0.0", "::"):
         had = None
         for seen, name in owners.get((kind, wanted, port), ()):   # "-" means that the port is free again
+            if name == "Idle" and had not in (None, "-"):
+                continue   # closed by its program, Windows still answers for it
             if seen <= time + 0.3 and (name != "-" or seen < time - 0.3):
                 had = name
         if had and had != "-":
@@ -153,14 +158,14 @@ def summary(start, end):
         elif protocol in ("tcp", "udp"):
             name = owner(time, protocol, source, port)
             programs[name] += 1
-            if name in ("unknown", "svchost", "System", "marker") or name.startswith(("page-", "tor", "lyrebird")):
+            if not ALLOWED.fullmatch(name):
                 where = "dns server" if destination == dns_server else "home network" if ipaddress.ip_address(destination).is_private or ipaddress.ip_address(destination).is_multicast else "internet"
                 others[f"{name} {protocol} port {to} {where}"] += 1
-                if name in ("svchost", "System", "marker") or name.startswith(("page-", "tor", "lyrebird")):
+                if not (name in ("unknown", "Idle") and to == 80 and destination in (dns_server, "169.254.169.254")):
                     closer.append(f"{name} {protocol} {to} {flags} at {time - start:.2f} s, connection first seen {time - flows[protocol, source, port, destination, to]:.1f} s earlier")
         else:
             others[f"{protocol} {port if protocol.startswith('icmp') else ''}".strip()] += 1
-    return {"out": total[0], "in": total[1], "marker": dict(kinds), "programs": dict(programs), "look closer": dict(others), "one by one": closer[:8]}
+    return {"out": total[0], "in": total[1], "marker": dict(kinds), "programs": dict(programs), "look closer": dict(others), "one by one": closer[:12]}
 
 
 for phase, following in zip(phases, phases[1:]):

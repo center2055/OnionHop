@@ -97,7 +97,7 @@ foreach ($way in $ways) {
     $firstPage[$way] = First-Page $way $startUnix
     Case "Tor $way behind the block" '100 %, then a page through the tunnel comes out of Tor' "$(Get-Bootstrap $way) %$(if ($full[$way]) { " after $($full[$way]) s" }), page $(if ($firstPage[$way]) { "after $([int]($firstPage[$way] - $startUnix)) s" } else { 'never' })" ([bool]($full[$way] -and $firstPage[$way]))
 }
-if ($full.Count -lt 4) { foreach ($way in $ways) { Get-Content "$Lab\logs\tor-$way.log" -Tail 60 | Where-Object { $_ -match 'warn|err' } | ForEach-Object { ($_ -replace '^.*?\[', '[' -replace '(\d{1,3}\.){3}\d{1,3}(:\d+)?', 'IP' -replace '\$?[0-9A-F]{40}\S*', 'ID' -replace '\[[0-9a-f:]{6,}\]\S*', 'IP6' -replace '"[^"]*"', '"..."') } | Group-Object | ForEach-Object { Write-Host "  tor $way`: $($_.Count) x $($_.Name)" } } }
+if ($full.Count -lt 4) { foreach ($way in $ways) { Say "$way`: $(@(Get-Content "$Lab\logs\tor-$way.log" | Where-Object { $_ -match '\[(warn|err)\]' }).Count) warnings in Tor's own log" } }
 
 # ---------------------------------------------------------------- 5. the tunnel program is killed, the block stays
 Phase 'tunnel program killed, block on' 0 $true
@@ -123,44 +123,37 @@ foreach ($way in $ways) {
     if ($firstPage[$way]) { Case "Tor $way after the new start" 'the same Tor carries a page again' $(if ($back) { "after $([int]($back - $again)) s" } else { 'not within 175 s' }) ([bool]$back) }
 }
 
-# ---------------------------------------------------------------- 5b. once more, but another program takes the number of the adapter, and Tor gets a push
+# ---------------------------------------------------------------- 5b. once more, but the adapter comes back under another number
 Phase 'tunnel program killed again, block on' 0 $true
 Stop-Process -Id $script:Tunnel.Id -Force
-[IO.File]::WriteAllText("$Lab\other.json", '{"inbounds":[{"type":"tun","interface_name":"OtherVpn","address":["172.20.0.1/30"],"auto_route":false,"stack":"gvisor"}],"outbounds":[{"type":"direct"}]}')
-Start-Sleep 2
-$otherVpn = Start-Process "$Core\sing-box.exe" "run -c $Lab\other.json -D $Lab\data" -WindowStyle Hidden -PassThru -RedirectStandardError "$Lab\logs\other.err"
-Start-Sleep 8
+Start-Sleep 10
 Phase 'tunnel with another LUID, block still knows the old one'
 $again = Now
-$up = Start-Tunnel 'on' 'gvisor' 3
-$luidThird = Get-Luid 'OnionHop'
-Say "another adapter has $(Get-Luid 'OtherVpn'), ours now $luidThird"
-Start-Sleep 12
+$up = Start-Tunnel 'on' 'gvisor' 3 'split' 'OnionHopTwo'
+$luidThird = Get-Luid 'OnionHopTwo'
+Start-Sleep 25
 $wrong = First-Page 'direct' $again
-Case 'COUNTER TEST: our adapter has another LUID, filters not renewed' 'nothing goes until the block is set again' "LUID $luidThird, page: $(if ($wrong) { 'came' } else { 'none in 12 s' })" ($luidThird -ne $luidFirst -and -not $wrong)
-Set-Block 'block renewed for the new LUID' "on $let --adapter OnionHop"
+Case 'COUNTER TEST: adapter with another LUID, filters not renewed' 'no page until the block is set again' "LUID $luidThird, page: $(if ($wrong) { 'came' } else { 'none in 25 s' })" ($luidThird -ne $luidFirst -and -not $wrong)
+Set-Block 'block renewed for the new LUID' "on $let --adapter OnionHopTwo"
 $again = Now
-foreach ($way in $ways) { Say "$way`: $(Send-Tor $way @('SETCONF DisableNetwork=1', 'SETCONF DisableNetwork=0'))" }
-$limit = (Get-Date).AddSeconds(120)
+$limit = (Get-Date).AddSeconds(150)
 while ((Get-Date) -lt $limit -and ($ways | Where-Object { -not (First-Page $_ $again) })) { Start-Sleep 1 }
 foreach ($way in $ways) {
     $back = First-Page $way $again
-    Case "Tor $way, network switched off and on" 'a page comes sooner than without the push' $(if ($back) { "after $([int]($back - $again)) s" } else { 'not within 120 s' }) ([bool]$back)
+    Case "Tor $way after 37 s without a way out" 'the same Tor carries a page again' $(if ($back) { "after $([int]($back - $again)) s" } else { 'not within 150 s' }) ([bool]$back)
 }
-Stop-Process -Id $otherVpn.Id -Force -ErrorAction SilentlyContinue
-$ways | ForEach-Object { Show-TorLog $_ }
 
 # ---------------------------------------------------------------- 6. home network allowed, and back
-Set-Block 'home network allowed' "on $let --adapter OnionHop --local-network --never fc00::/16"
+Set-Block 'home network allowed' "on $let --adapter OnionHopTwo --local-network --never fc00::/16"
 Start-Sleep 7
-Set-Block 'home network allowed, fake range not closed' "on $let --adapter OnionHop --local-network"
+Set-Block 'home network allowed, fake range not closed' "on $let --adapter OnionHopTwo --local-network"
 Start-Sleep 5
-Set-Block 'home network closed again' "on $let --adapter OnionHop"
+Set-Block 'home network closed again' "on $let --adapter OnionHopTwo"
 Start-Sleep 6
 Phase '(one filter is taken away)'
 $damaged = Block 'damage'
 Case 'COUNTER TEST: one filter taken away' 'status says Damaged and names it' ($damaged.Text -replace "`r?`n", '; ' -replace 'program=\S+ ', '') ($damaged.Code -eq 4 -and $damaged.Text -match 'missing: everything else \(ConnectV4\)')
-[void](Block "on $let --adapter OnionHop")
+[void](Block "on $let --adapter OnionHopTwo")
 $repaired = Block 'status'
 Case 'on again repairs it' 'state=On' ($repaired.Text -split "`r?`n")[0] ($repaired.Code -eq 0)
 

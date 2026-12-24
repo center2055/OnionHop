@@ -1,13 +1,13 @@
 """Writes the sing-box config of the experiment: the order of the rules is the one of section 7a of the plan.
 
-singbox_config.py <target> <folder of the programs> <strict: on|off> <stack> <epoch 0..7> <log file> [split]
+singbox_config.py <target> <folder of the programs> <strict: on|off> <stack> <epoch 0..7> <log file> <name of the adapter> [split]
 
 split: four routes instead of one default route, so that a spare route to nowhere can stand behind them.
 """
 import json
 import sys
 
-target, core, strict, stack, epoch, log = sys.argv[1:7]
+target, core, strict, stack, epoch, log, adapter = sys.argv[1:8]
 epoch = int(epoch)
 WAYS = {"direct": 19051, "obfs4": 19052, "webtunnel": 19053, "snowflake": 19054}
 
@@ -30,7 +30,7 @@ config = {
         "final": "through-tor",
     },
     "inbounds": [{
-        "type": "tun", "tag": "tun-in", "interface_name": "OnionHop",
+        "type": "tun", "tag": "tun-in", "interface_name": adapter,
         "address": ["172.19.0.1/30", "fdfe:dcba:9876::1/126"],
         "auto_route": True, "strict_route": strict == "on", "stack": stack,
     }],
@@ -60,7 +60,7 @@ config = {
         "final": "tor-direct",
     },
 }
-if sys.argv[7:] == ["split"]:
+if sys.argv[8:] == ["split"]:
     config["inbounds"][0]["route_address"] = ["0.0.0.0/2", "64.0.0.0/2", "128.0.0.0/2", "192.0.0.0/2",
                                               "::/2", "4000::/2", "8000::/2", "c000::/2"]
 with open(target, "w", encoding="utf-8") as file:

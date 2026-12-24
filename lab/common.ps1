@@ -210,7 +210,7 @@ $Ports = @{ direct = 19051; obfs4 = 19052; webtunnel = 19053; snowflake = 19054 
 function Write-Torrc([string]$way) {
     $slash = $Lab -replace '\\', '/'
     New-Item -ItemType Directory -Force "$Lab\data\$way" | Out-Null
-    $lines = @('ClientOnly 1', "SocksPort 127.0.0.1:$($Ports[$way])", "ControlPort 127.0.0.1:$($Ports[$way] + 100)", "DataDirectory $slash/data/$way", "GeoIPFile $slash/core/data/geoip", "GeoIPv6File $slash/core/data/geoip6", "Log notice file $slash/logs/tor-$way.log")
+    $lines = @('ClientOnly 1', "SocksPort 127.0.0.1:$($Ports[$way])", "DataDirectory $slash/data/$way", "GeoIPFile $slash/core/data/geoip", "GeoIPv6File $slash/core/data/geoip6", "Log notice file $slash/logs/tor-$way.log")
     if ($way -ne 'direct') {
         $file = if ($way -eq 'snowflake') { 'builtin' } else { $way }
         $bridges = @(Get-Content "$Lab\get\$file.txt" | Where-Object { $_ -match "^$way " })
@@ -219,25 +219,6 @@ function Write-Torrc([string]$way) {
         $lines += $bridges | ForEach-Object { "Bridge $_" }
     }
     [IO.File]::WriteAllLines("$Lab\data\$way.torrc", $lines)
-}
-
-# LAB ONLY: the control port has no password here.
-function Send-Tor([string]$way, [string[]]$commands) {
-    try {
-        $client = New-Object Net.Sockets.TcpClient('127.0.0.1', ($Ports[$way] + 100))
-        $client.ReceiveTimeout = 5000
-        $reader = New-Object IO.StreamReader($client.GetStream()); $writer = New-Object IO.StreamWriter($client.GetStream()); $writer.NewLine = "`r`n"; $writer.AutoFlush = $true
-        $answers = foreach ($command in @('AUTHENTICATE ""') + $commands) { $writer.WriteLine($command); $reader.ReadLine() }
-        $client.Close()
-        return $answers -join ', '
-    } catch { return "control port: $($_.Exception.Message)" }
-}
-
-# What Tor says about its connections, without addresses and names of relays.
-function Show-TorLog([string]$way) {
-    Get-Content "$Lab\logs\tor-$way.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match '\[(notice|warn|err)\]' -and $_ -notmatch 'Path for|configuration file|Socks listener|Control listener|GEOIP|Bootstrapped [1-9]?\d%|ControlPort|new bridge' } | Select-Object -Last 14 | ForEach-Object {
-        Write-Host "  tor $way`: $(($_ -replace '^\w+ \d+ ', '' -replace '(\d{1,3}\.){3}\d{1,3}(:\d+)?', 'IP' -replace '\[[0-9a-fA-F:]{4,}\](:\d+)?', 'IP6' -replace '\$?[0-9A-F]{40}\S*', 'ID' -replace '"[^"]*"', '"..."' -replace '~\S+', '' -replace 'https?://\S+', 'URL'))"
-    }
 }
 
 # Percent and seconds since the start of this Tor, from its own log. The log itself has addresses and is not published.
@@ -255,9 +236,9 @@ function Get-Luid([string]$name) {
 }
 
 # Starts the tunnel program with its final rules and waits until the adapter carries routes.
-function Start-Tunnel([string]$strict, [string]$stack, [int]$epoch, [string]$routes = 'split') {
+function Start-Tunnel([string]$strict, [string]$stack, [int]$epoch, [string]$routes = 'split', [string]$adapter = 'OnionHop') {
     $config = "$Lab\tunnel-$epoch.json"
-    Say (Run python.exe "`"$Source\singbox_config.py`" $config $Core $strict $stack $epoch $Lab\logs\sing-box-$epoch.log $routes" 20).Text
+    Say (Run python.exe "`"$Source\singbox_config.py`" $config $Core $strict $stack $epoch $Lab\logs\sing-box-$epoch.log $adapter $routes" 20).Text
     $check = Run "$Core\sing-box.exe" "check -c $config" 20
     if ($check.Code -ne 0) { Say "config refused: $($check.Text)" }
     $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -267,18 +248,21 @@ function Start-Tunnel([string]$strict, [string]$stack, [int]$epoch, [string]$rou
         if ((Test-Path "$Lab\logs\sing-box-$epoch.log") -and (Select-String -Path "$Lab\logs\sing-box-$epoch.log" -Pattern 'sing-box started' -Quiet)) { $ready = $true; break }
         Start-Sleep -Milliseconds 100
     }
-    Say "tunnel program (strict_route $strict, stack $stack): ready=$ready after $([int]$watch.ElapsedMilliseconds) ms, adapter $(Get-Luid OnionHop)"
+    Say "tunnel program (strict_route $strict, stack $stack): ready=$ready after $([int]$watch.ElapsedMilliseconds) ms, adapter $adapter $(Get-Luid $adapter)"
     if (-not $ready) { Get-Content "$Lab\logs\sing-box-$epoch.err", "$Lab\logs\sing-box-$epoch.log" -Tail 8 -ErrorAction SilentlyContinue | Write-Host }
     return $ready
 }
 
-# What sing-box itself did, without addresses.
+# How often sing-box reported which kind of error. The text itself has names and addresses in it and is not printed.
 function Show-TunnelLog([int]$epoch) {
     $file = "$Lab\logs\sing-box-$epoch.log"
     if (-not (Test-Path $file)) { return }
     Get-Content $file | Where-Object { $_ -cmatch '\b(ERROR|WARN|FATAL)\b' } | ForEach-Object {
-        $_ -replace '\x1b\[[0-9;]*m', '' -replace '^\S+ \S+ \S+ ', '' -replace '\[\d+ [^\]]*\]', '' -replace '(\d{1,3}\.){3}\d{1,3}', 'IP' -replace '[0-9a-fA-F]*:[0-9a-fA-F:]{4,}', 'IP6' -replace ':\d+', '' -replace '[A-Za-z0-9.-]+\.[a-z]{2,}(?=[ :,]|$)', 'NAME'
-    } | Group-Object | Sort-Object Count -Descending | Select-Object -First 14 | ForEach-Object { Write-Host "  sing-box $epoch`: $($_.Count) x $($_.Name.Substring(0, [Math]::Min(220, $_.Name.Length)))" }
+        $part = if ($_ -match '\b(dns|router|connection|inbound/\w+|outbound/\w+): ') { $Matches[1] } else { 'other' }
+        $kind = if ($_ -match 'deadline exceeded|timeout') { 'no answer in time' } elseif ($_ -match 'request rejected') { 'Tor has no way yet' } elseif ($_ -match 'refused') { 'refused' } elseif ($_ -match 'unreachable') { 'unreachable' } elseif ($_ -match 'closed|reset') { 'closed' } else { 'other' }
+        $question = if ($_ -match ' IN (\w+)') { " ($($Matches[1]) question)" } else { '' }
+        "$part`: $kind$question"
+    } | Group-Object | Sort-Object Count -Descending | ForEach-Object { Write-Host "  sing-box $epoch`: $($_.Count) x $($_.Name)" }
 }
 
 # ---- before and after ----
