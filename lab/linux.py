@@ -319,8 +319,14 @@ def part_a():
         case("r-" + ident, f"Replaced while running: {how}", program, None, f"^{APPS}/Replace-{ident}/", listed="path before the change",
              seen=str(program) + (".old" if aside else ""), want={"exact": False, "regex": False, "name": False, "old": False} if aside else {})
 
+    six = install("six-app", "Six")
+    case("six", "IPv6 connection", six, None, f"^{APPS}/Six/", listed="own program")
+    cases[-1]["ip"] = common.NET6 + "15"
+    starts.append(("six", direct(six)(cases[-1]["ip"])))
+    stress = common.stress_cases(cases, lambda ident: install("stress-" + ident, "Stress"))
+
     log, socks = "/tmp/e5/a.log", OUT / "socks-a.jsonl"
-    config = common.build_config(cases, ("127.0.0.1", 9250), {"stack": "gvisor", "strict_route": True}, log)
+    config = common.build_config(cases + stress, ("127.0.0.1", 9250), {"stack": "gvisor", "strict_route": True}, log)
     cut = next(c for c in cases if c.get("cut"))
     config["route"]["rules"].insert(0, {"ip_cidr": [cut["ip"] + "/32"], "port": [8006], "process_name": [long.name[:15]], "outbound": "long~wrong"})
     config["route"]["final"] = "none"
@@ -356,9 +362,13 @@ def part_a():
         time.sleep(0.5)
     late = [ident for ident, job in jobs.items() if job.poll() is None]
     say(f"programs done after {time.time() - began:.0f} s, still running: {late}")
-    for process in [*jobs.values(), *(p for _, p in waiting.values()), first, fake]:
+    for process in [*jobs.values(), *(p for _, p in waiting.values()), first]:
         if process:
             end(process)
+    began = time.time()
+    common.run_stress(stress, ns("lab"))
+    say(f"stress done after {time.time() - began:.0f} s")
+    end(fake)
     run("flatpak", "kill", "org.mozilla.firefox")
     sudo("pkill", "-f", "e5-snap-profile")
     stop_tunnel()
@@ -376,6 +386,10 @@ def part_a():
     text = common.table(rows, f"Part A, Linux ({release}, sing-box 1.14.9, tunnel in a network namespace)")
     text += "\nRead in /proc by the normal user: " + "; ".join(f"{k}: `{v}`" for k, v in views.items()) + "\n"
     SECTIONS.append(text)
+    numbers, text = common.tally(stress, log, socks)
+    (OUT / "result-stress.json").write_text(json.dumps(numbers, indent=1))
+    SECTIONS.append(text)
+    (OUT / "log-stress.txt").write_text("".join(common.lab_lines(log, [c["ip"] for c in stress], 60000)[-3000:]))
 
 
 # ------------------------------------------------------------------ part B
@@ -469,9 +483,9 @@ def main():
     tors, answers, labs = {}, {}, []
     if "tor" not in failed:
         tors = {letter: start_tor(letter) for letter in TORS}
-        full = ["again", "plain", "close", "renew", "forms", "pinned", "stable", "age"]
+        full = ["again", "plain", "close", "renew", "forms", "pinned", "stable", "age", "many"]
         plans = [("a", "Part B, Linux: one Tor as it comes (Conflux on)", {"steps": full}),
-                 ("b", "Part B, Linux: the same with ConfluxEnabled 0", {"steps": ["again", "close", "renew", "stable"]}),
+                 ("b", "Part B, Linux: the same with ConfluxEnabled 0", {"steps": ["again", "close", "renew", "stable", "pinned", "age"]}),
                  ("c", "Part B, Linux: 100 logins at once on a fresh Tor", {"steps": ["crowd"], "crowd": 100, "wait": 60, "title": "100 at once"}),
                  ("d", "Part B, Linux: 100 logins, two per second, on a fresh Tor", {"steps": ["crowd"], "crowd": 100, "gap": 0.5, "wait": 200, "title": "100, two per second"}),
                  ("e", "Part B, Linux: 100 logins at once on a fresh Tor with MaxClientCircuitsPending 128", {"steps": ["crowd"], "crowd": 100, "wait": 130, "title": "100 at once, 128 pending"})]

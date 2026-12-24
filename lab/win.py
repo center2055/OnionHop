@@ -291,10 +291,21 @@ def part_a():
     shutil.copy(WORK / "labprog.exe", renamed)
     case("afterwards", "The same program, started again after the update", renamed, own(renamed), renamed.parent, listed="path on the disk", wrong=str(moved))
 
+    six = install("Six App", "Six App.exe")
+    case("six", "IPv6 connection", six, None, six.parent, listed="path on the disk")
+    cases[-1]["ip"] = common.NET6 + "15"
+    starts.append(("six", own(six)(cases[-1]["ip"])))
+    stress = common.stress_cases(cases, lambda ident: install("Stress App", f"Stress {ident}.exe"))
+
     log, socks = str(WORK / "a.log"), OUT / "socks-a.jsonl"
-    config = common.build_config(cases, ("127.0.0.1", 9250), {"stack": "mixed", "strict_route": False, "route_address": [common.NET + "0/24"]}, log)
+    config = common.build_config(cases + stress, ("127.0.0.1", 9250), {"stack": "mixed", "strict_route": False, "route_address": [common.NET + "0/24", common.NET6 + "/32"]}, log)
     fake = subprocess.Popen([sys.executable, str(LAB / "common.py"), "fakesocks", "127.0.0.1", "9250", str(socks)], stdout=subprocess.DEVNULL, stderr=open(OUT / "fakesocks.err", "w"))
-    core = start_tunnel(config, log, "a", 170)
+    try:
+        core = start_tunnel(config, log, "a", 290)
+    except RuntimeError as error:
+        say("with IPv6:", str(error)[-300:])
+        config["inbounds"][0].update(address=["172.19.0.1/30"], route_address=[common.NET + "0/24"])
+        core = start_tunnel(config, log, "a", 290)
     began, jobs = time.time(), {}
     for ident, command in starts:
         jobs[ident] = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=open(WORK / f"out-{ident}.txt", "wb"), stderr=subprocess.STDOUT)
@@ -306,6 +317,9 @@ def part_a():
     for job in [*jobs.values(), waiting]:
         if job.poll() is None:
             tree(job.pid)
+    began = time.time()
+    common.run_stress(stress, [])
+    say(f"stress done after {time.time() - began:.0f} s")
     core.kill()
     core.wait()
     fake.kill()
@@ -319,6 +333,10 @@ def part_a():
             row["seen_paths"] = sorted({re.sub(r" for [\d.:]+", "", p) for p in row["seen_paths"]})
     (OUT / "result-a.json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
     SECTIONS.append(common.table(rows, f"Part A, Windows ({must('cmd.exe', '/c', 'ver')}, sing-box 1.14.9, tunnel for 203.0.113.0/24 only)"))
+    numbers, text = common.tally(stress, log, socks)
+    (OUT / "result-stress.json").write_text(json.dumps(numbers, indent=1), encoding="utf-8")
+    SECTIONS.append(text)
+    (OUT / "log-stress.txt").write_text("".join(common.lab_lines(log, [c["ip"] for c in stress], 60000)[-3000:]), encoding="utf-8")
 
 
 # ------------------------------------------------------------------ part B

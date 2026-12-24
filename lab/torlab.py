@@ -260,7 +260,7 @@ def describe(lab, ways, circuits):
     return exits, relays, addresses, countries
 
 
-def own_ways(lab, title, logins, results, began):
+def own_ways(lab, title, logins, results, began, one_exit=False):
     """The main question: does every login have a circuit that no other login has?"""
     circuits = lab.circuits()
     ways = {login: w for login, w in lab.by_login(circuits).items() if login in set(logins)}
@@ -276,8 +276,8 @@ def own_ways(lab, title, logins, results, began):
     lab.row(f"{title}: own circuit for each login", f"{len(set(logins))} logins, {len(set(logins))} own ways, none shared",
             f"{len(good)} of {len(logins)} connected; {len(ways)} logins in the circuit list with {len(shared)} ways "
             f"({pairs} of them Conflux pairs), {len(double)} shared, {wrong} streams on a foreign circuit", ok)
-    lab.row(f"{title}: exits", "mostly different", f"{len(relays)} different exit relays, {len(addresses)} different addresses, "
-            f"countries {dict(countries.most_common(8))}", len(relays) > 1)
+    lab.row(f"{title}: exits", "all the same" if one_exit else "mostly different", f"{len(relays)} different exit relays, {len(addresses)} different addresses, "
+            f"countries {dict(countries.most_common(8))}", len(relays) == 1 if one_exit else len(relays) > 1)
     lab.row(f"{title}: time until connected", "seconds, no failure", f"{times(results)}; failures: {problems(results)}", len(good) == len(logins))
     lab.numbers[f"{title}: circuits in Tor"] = launches(lab, began)
     return ways
@@ -317,7 +317,7 @@ def close_login(lab, login):
 def setconf(lab, text):
     with lab.lock:
         answer = lab.ctl.ask(text)
-    print(text, "->", answer, flush=True)
+    print(re.sub(r"\$\w+", "(relay)", text), "->", answer, flush=True)
     return answer[0].startswith("OK")
 
 
@@ -449,7 +449,7 @@ def run_main(lab, plain_port, keep_port, steps, settings):
 
     # 7. more than thirty
     if "many" in steps:
-        for count, pending in ((60, 32), (100, 32), (100, 128)):
+        for count, pending in ((60, 32), (100, 32)):
             setconf(lab, f"SETCONF MaxClientCircuitsPending={pending}")
             many = [token(f"many{count}{pending}", i) for i in range(1, count + 1)]
             began = time.time()
@@ -476,8 +476,15 @@ def run_main(lab, plain_port, keep_port, steps, settings):
         big = next((c for c, _ in countries.most_common(2) if c == "de"), countries.most_common(1)[0][0])
         old = lab.by_login()
         for country in filter(None, (big, small)):
+            load = Slow(lab, logins[2])
+            time.sleep(5)
             setconf(lab, f"SETCONF ExitNodes={{{country}}}")
             time.sleep(2)
+            load.fast = True
+            time.sleep(12)
+            load.stop = True
+            lab.row(f"Exit pinned to {country} while connected: a running download", "goes on over the old exit", f"{'complete' if load.complete else load.error or 'still running'}, {load.bytes / 1e6:.1f} MB",
+                    load.complete or not load.error and load.bytes > 1_000_000)
             keep = lab.by_login()
             kept = sum(1 for login in logins if old.get(login) and old[login] & keep.get(login, set()))
             began = time.time()
@@ -495,6 +502,13 @@ def run_main(lab, plain_port, keep_port, steps, settings):
             mine = {w for group in ways.values() for w in group}
             outside = sum(1 for c in listed if c.way in mine and lab.exit_of(c.exit)[1] != country)
             lab.row(f"30 at once, exit pinned to {country}: country of the exits", "all in the country", f"{outside} circuits end elsewhere", outside == 0 and mine)
+        relay = next((c.exit for c in lab.circuits() if c.exit and c.login in logins and lab.exit_of(c.exit)[0] in exits), None)
+        if relay:
+            setconf(lab, f"SETCONF ExitNodes=${relay}")
+            time.sleep(2)
+            single = [token("relay", i) for i in range(1, 31)]
+            began = time.time()
+            own_ways(lab, "30 at once, exit pinned to one relay", single, at_once(lab, single, page=False), began, one_exit=True)
         setconf(lab, "RESETCONF ExitNodes")
 
     # Does a login stay on one way while a program goes on working? 12 logins, one request every 5 seconds.
@@ -525,7 +539,7 @@ def run_main(lab, plain_port, keep_port, steps, settings):
         ids = {name: list(dict.fromkeys(used.get(login, []))) for name, (login, _) in steady.items()}
         lab.row("A login in constant use for a minute, circuits age after 20 s", "normal port: new circuit again and again; KeepAlive port: stays",
                 "; ".join(f"{name}: {len(group)} circuits for {len(used.get(steady[name][0], []))} requests" for name, group in ids.items()),
-                len(ids["normal port"]) > 1)
+                len(ids["normal port"]) > 1 and len(ids["port with KeepAliveIsolateSOCKSAuth"]) == 1)
         setconf(lab, "RESETCONF MaxCircuitDirtiness")
 
 

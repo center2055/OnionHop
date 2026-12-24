@@ -12,7 +12,7 @@ import time
 # connection can be told apart by its target even if sing-box recognises the program wrongly.
 PORTS = {"exact": 8001, "regex": 8002, "name": 8003, "folder": 8004, "old": 8005, "wrong": 8006, "case": 8007, "none": 8008}
 UDP_PORT = 8009
-NET = "203.0.113."
+NET, NET6 = "203.0.113.", "2001:db8::"
 TITLES = {
     "exact": "process_path", "regex": "process_path_regex, whole path", "name": "process_name", "folder": "folder rule",
     "old": "pattern of 3.13, other upper and lower case", "wrong": "counter: rules of another program",
@@ -139,7 +139,7 @@ def build_config(cases, socks, tun, log_file):
         outbounds.append({"type": "socks", "tag": login, "server": socks[0], "server_port": socks[1], "version": "5",
                           "username": login, "password": "lab"})
         for condition in conditions:
-            rules.append({"ip_cidr": [case["ip"] + "/32"], "port": [port], "network": [network], **condition, "outbound": login})
+            rules.append({"ip_cidr": [case["ip"] + ("/128" if ":" in case["ip"] else "/32")], "port": [port], "network": [network], **condition, "outbound": login})
 
     for case in cases:
         ports = case.get("ports", PORTS)
@@ -163,11 +163,11 @@ def build_config(cases, socks, tun, log_file):
                       "username": "none", "password": "lab"})
     outbounds.append({"type": "direct", "tag": "direct"})
     # Whatever is not a test address goes out directly: on the Windows runner that keeps its own connection alive.
-    rules.append({"ip_cidr": [NET + "0/24"], "outbound": "none"})
+    rules.append({"ip_cidr": [NET + "0/24", NET6 + "/32"], "outbound": "none"})
     return {
         "log": {"level": "trace", "output": log_file, "timestamp": True},
         "dns": {"servers": [{"type": "local", "tag": "network"}]},
-        "inbounds": [{"type": "tun", "tag": "tun-in", "address": ["172.19.0.1/30"], "auto_route": True, "dns_mode": "disabled", **tun}],
+        "inbounds": [{"type": "tun", "tag": "tun-in", "address": ["172.19.0.1/30", "fdfe:dcba:9876::1/126"], "auto_route": True, "dns_mode": "disabled", **tun}],
         "outbounds": outbounds,
         "route": {"auto_detect_interface": True, "default_domain_resolver": "network", "find_process": True, "rules": rules, "final": "direct"},
     }
@@ -185,7 +185,7 @@ def read_log(log_file):
                 continue
             entry, text = connections.setdefault(found[1], {"to": None, "path": None, "user": None, "error": None, "match": [], "net": "tcp"}), found[2]
             if target := re.search(r"inbound (packet )?connection to (\S+?):(\d+)$", text):
-                entry["to"], entry["net"] = (target[2], int(target[3])), "udp" if target[1] else "tcp"
+                entry["to"], entry["net"] = (target[2].strip("[]"), int(target[3])), "udp" if target[1] else "tcp"
             elif program := re.search(r"found process path: (.*?)(?:, user(?: id)?: (\S+))?$", text):
                 entry["path"], entry["user"] = program[1], program[2]
             elif failed := re.search(r"failed to search process: (.*)", text):
@@ -222,6 +222,66 @@ def evaluate(cases, log_file, socks_log):
                      "expected_seen": case.get("seen", case["path"]), "path_ok": bool(paths) and paths == listed(case.get("seen", case["path"])),
                      "checks": checks})
     return rows
+
+
+# Many connections, short lives, sockets without a fixed target: is the program always found?
+# In the mode "only some apps" a connection whose program is not found would go out past Tor.
+STRESS = [
+    ("many", "3000 short connections of one program, 60 at a time", "tcp", 1, lambda ip: ["-many", ip, "8001", "3000", "60"]),
+    ("starts", "400 starts of a program, one connection each, 25 at a time", "tcp", 400, lambda ip: [ip, "8001"]),
+    ("tcpexit", "200 starts, one request, program ends without waiting", "tcp", 200, lambda ip: ["-tcpexit", ip, "8001"]),
+    ("udp4", "UDP from 100 sockets without a fixed target (IPv4)", "udp", 1, lambda ip: ["-udpopen", "udp4", ip, str(UDP_PORT), "100"]),
+    ("udpdual", "UDP from 100 sockets without a fixed target (IPv6 socket, IPv4 target)", "udp", 1, lambda ip: ["-udpopen", "udp", ip, str(UDP_PORT), "100"]),
+    ("udpexit", "200 starts, one datagram, program ends at once", "udp", 200, lambda ip: ["-udpexit", ip, str(UDP_PORT)]),
+]
+
+
+def stress_cases(cases, install):
+    """Adds the cases to the config; the numbers come from tally()."""
+    made = []
+    for ident, title, kind, starts, arguments in STRESS:
+        path = str(install(ident))
+        case = {"id": "s-" + ident, "title": title, "ip": NET + str(101 + len(made)), "path": path, "ports": {"exact": 8001}, "udp": kind == "udp", "kind": kind, "starts": starts, "arguments": arguments}
+        made.append(case)
+    return made
+
+
+def run_stress(made, prefix):
+    import subprocess
+    for case in made:
+        command, left, lock = [*prefix, case["path"], *case["arguments"](case["ip"])], [case["starts"]], threading.Lock()
+
+        def worker():
+            while True:
+                with lock:
+                    if not left[0]:
+                        return
+                    left[0] -= 1
+                subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60, check=False)
+
+        rows = [threading.Thread(target=worker) for _ in range(min(25, case["starts"]))]
+        [row.start() for row in rows]
+        [row.join() for row in rows]
+        time.sleep(1)
+
+
+def tally(made, log_file, socks_log):
+    connections, logins = read_log(log_file), {}
+    with open(socks_log, encoding="utf-8") as lines:
+        for line in lines:
+            entry = json.loads(line)
+            logins.setdefault((entry["kind"], entry["host"]), []).append(entry["login"])
+    rows = []
+    for case in made:
+        seen = logins.get((case["kind"], case["ip"]), [])
+        mine = [c for c in connections.values() if c["to"] and c["to"][0] == case["ip"]]
+        right = sum(login.startswith(case["id"]) for login in seen)
+        errors = sorted({re.sub(r" for .*|\(.*?\)", "", c["error"]) for c in mine if c["error"]})
+        rows.append({"title": case["title"], "way": len(seen), "right": right, "wrong": len(seen) - right,
+                     "in log": len(mine), "not found in log": sum(c["path"] is None for c in mine), "errors": errors})
+    lines = ["### Is the program found every time?", "", "| Case | Reached the way out | By the rule of the program | Past the rule | Log: connections without a program |", "|---|---|---|---|---|"]
+    lines += [f"| {r['title']} | {r['way']} | {r['right']} | {r['wrong']}{' !!' if r['wrong'] else ''} | {r['not found in log']} of {r['in log']} {'; '.join(r['errors'])} |" for r in rows]
+    return rows, "\n".join(lines) + "\n"
 
 
 def check(case, kind, expected, seen):

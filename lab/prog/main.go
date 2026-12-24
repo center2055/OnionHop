@@ -134,6 +134,53 @@ func main() {
 			}
 		}
 		fmt.Printf("alive after %d s with %d of %d bytes\n", limit, total, answer.ContentLength)
+	case "-many": // HOST PORT COUNT PARALLEL: short connections, one after the other in several rows
+		count, _ := strconv.Atoi(args[3])
+		rows, _ := strconv.Atoi(args[4])
+		var wait sync.WaitGroup
+		for row := 0; row < rows; row++ {
+			wait.Add(1)
+			go func() {
+				defer wait.Done()
+				for i := row; i < count; i += rows {
+					ask(args[1], args[2])
+				}
+			}()
+		}
+		wait.Wait()
+	case "-udpopen": // udp4|udp|udp6 HOST PORT COUNT: datagrams from sockets that are not tied to one target
+		count, _ := strconv.Atoi(args[4])
+		target, _ := net.ResolveUDPAddr("udp", net.JoinHostPort(args[2], args[3]))
+		var wait sync.WaitGroup
+		for i := 0; i < count; i++ {
+			wait.Add(1)
+			time.Sleep(20 * time.Millisecond)
+			go func() {
+				defer wait.Done()
+				conn, err := net.ListenPacket(args[1], ":0")
+				if err != nil {
+					fmt.Println("error", err)
+					return
+				}
+				defer conn.Close()
+				if _, err = conn.WriteTo([]byte("hello"), target); err != nil {
+					fmt.Println("error", err)
+				}
+				conn.SetReadDeadline(time.Now().Add(4 * time.Second))
+				conn.ReadFrom(make([]byte, 100))
+			}()
+		}
+		wait.Wait()
+	case "-udpexit": // HOST PORT: one datagram, and the program is gone
+		if conn, err := net.Dial("udp", net.JoinHostPort(args[1], args[2])); err == nil {
+			conn.Write([]byte("hello"))
+		}
+		os.Exit(0)
+	case "-tcpexit": // HOST PORT: one request, and the program is gone without waiting for the answer
+		if conn, err := net.DialTimeout("tcp", net.JoinHostPort(args[1], args[2]), 10*time.Second); err == nil {
+			fmt.Fprintf(conn, "GET /cli HTTP/1.0\r\n\r\n")
+		}
+		os.Exit(0)
 	case "-sleep":
 		seconds, _ := strconv.Atoi(args[1])
 		time.Sleep(time.Duration(seconds) * time.Second)
