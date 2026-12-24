@@ -3037,6 +3037,10 @@ public sealed class OnionHopClient : IDisposable
 
     public void Dispose()
     {
+        // Tor and the tunnel are ended below. Without this, that counts as a crash, and the kill switch
+        // blocks the internet although nobody is left to lift the block.
+        _isDisconnecting = true;
+
         try
         {
             _adminVpnMonitorCts?.Cancel();

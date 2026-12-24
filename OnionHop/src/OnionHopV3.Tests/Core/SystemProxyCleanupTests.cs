@@ -24,6 +24,7 @@ public sealed class SystemProxyCleanupTests
         public bool IsApplied { get; set; }
         public bool CanBeSet { get; init; } = true;
         public Action WhilePuttingBack { get; init; } = () => { };
+        public Action WhileRestoring { get; init; } = () => { };
 
         public void ApplyTorProxy(int socksPort, int? httpPort, Action<string> log)
         {
@@ -35,6 +36,7 @@ public sealed class SystemProxyCleanupTests
         {
             events.Add("proxy restored");
             IsApplied = false;
+            WhileRestoring();
         }
 
         public bool ClearStaleTorProxy(Action<string> log)
@@ -135,6 +137,32 @@ public sealed class SystemProxyCleanupTests
             events.Add("firewall read");
             return false;
         }
+    }
+
+    // Closing OnionHop while connected ends Tor and the tunnel. The kill switch took that for a crash and
+    // blocked the internet, with nobody left to lift the block.
+    [Fact]
+    public async Task Closing_OnionHop_does_not_fire_the_kill_switch()
+    {
+        var client = FakeAdminHelper.CreateConnectedClient(
+            new() { SelectedConnectionMode = OnionHopConnectOptions.ConnectionModeTun, KillSwitchEnabled = true }, []);
+        var killSwitch = Task.CompletedTask;
+        var fired = false;
+        FakeAdminHelper.Set(client, "_killSwitchService", new FakeKillSwitch([]));
+        FakeAdminHelper.Set(client, "_proxyService", new FakeProxy([])
+        {
+            IsApplied = true,
+            WhileRestoring = () =>
+            {
+                killSwitch = FakeAdminHelper.TripKillSwitchAsync(client);
+                fired = client.IsKillSwitchHolding;
+            }
+        });
+
+        client.Dispose();
+        await killSwitch;
+
+        Assert.False(fired, "The kill switch blocks the internet while OnionHop closes.");
     }
 
     // A shutdown of the system does not wait for the slow parts of a disconnect.
