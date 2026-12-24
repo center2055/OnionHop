@@ -1,3 +1,4 @@
+using OnionHopV3.Core.Platform.Windows;
 using OnionHopV3.Core.Services;
 using Xunit;
 
@@ -24,5 +25,28 @@ public sealed class VpnServiceLeftoverTests
         Assert.False(VpnService.IsInFolder(Path.Combine(Path.GetTempPath(), "Other VPN", "sing-box.exe"), Folder));
         Assert.False(VpnService.IsInFolder(Path.Combine(Folder + " CLI", "vpn", "sing-box.exe"), Folder));
         Assert.False(VpnService.IsInFolder(null, Folder));
+    }
+
+    [Fact]
+    public void Only_a_core_whose_OnionHop_is_gone_is_a_leftover()
+    {
+        WindowsLeftoverTunnel.Entry[] processes =
+        [
+            new(100, 4, "OnionHopV3.exe"), new(101, 100, "sing-box.exe"),
+            new(110, 4, "OnionHopV3.Cli.exe"), new(111, 110, "xray.exe"),
+            new(120, 4, "OnionHopV2.exe"), new(121, 120, "sing-box.exe"),
+            new(131, 130, "sing-box.exe"),                          // its parent is gone
+            new(140, 4, "explorer.exe"), new(141, 140, "XRAY.exe"), // the id of its parent was used again
+            new(151, 150, "tor.exe"),
+        ];
+
+        Assert.Equal([131, 141], WindowsLeftoverTunnel.FindCores(processes));
+    }
+
+    [Fact]
+    public void Looking_for_leftovers_works_without_administrator_rights()
+    {
+        Assert.NotNull(WindowsLeftoverTunnel.FindCores());
+        Assert.False(WindowsLeftoverTunnel.HasAdapter("No adapter has this name"));
     }
 }

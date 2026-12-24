@@ -69,18 +69,19 @@ Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: no
 
 [UninstallRun]
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--shutdown-existing"; Flags: runhidden waituntilterminated; RunOnceId: "CloseOnionHop"
+; For one that hangs, and for its helper.
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM {#MyAppExeName}"; Flags: runhidden waituntilterminated; RunOnceId: "EndOnionHop"
 ; Tor-only mode blocks everything but OnionHop's Tor in Windows Firewall, also after OnionHop is gone.
-Filename: "{app}\{#MyAppExeName}"; Parameters: "--disable-tor-only-mode"; Flags: runhidden waituntilterminated; RunOnceId: "DisableTorOnlyMode"; Check: TorOnlyModeIsOn
+; No Check here: Setup would answer it while installing, when the mode is usually still off.
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--disable-tor-only-mode"; Flags: runhidden waituntilterminated; RunOnceId: "DisableTorOnlyMode"
 Filename: "powershell"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Get-ScheduledTask -TaskName 'OnionHop Persistent Admin Helper *' -ErrorAction SilentlyContinue | Stop-ScheduledTask -ErrorAction SilentlyContinue; Get-ScheduledTask -TaskName 'OnionHop Persistent Admin Helper *' -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false -ErrorAction SilentlyContinue"""; Flags: runhidden
 ; Last, when no OnionHop runs any more. What a crashed session can leave: the system proxy, the DNS rule and its task, a tunnel, the kill switch's block.
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--remove-leftovers"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveLeftovers"
 
 [Code]
-// Tor-only mode (#94) records what it changed here; without it there is nothing to undo.
-function TorOnlyModeIsOn(): Boolean;
-begin
-  Result := FileExists(ExpandConstant('{commonappdata}\OnionHop\tor-only-mode.json'));
-end;
+var
+  // OnionHop had to be ended by force, so its system proxy and DNS rule are still set.
+  endedByForce: Boolean;
 
 function FindExistingV3InstallDir(): string;
 var
@@ -181,7 +182,8 @@ begin
   if FileExists(existingExe) then
   begin
     Exec(existingExe, '--shutdown-existing', '', SW_HIDE, ewWaitUntilTerminated, resultCode);
-    for i := 0 to 16 do
+    // A disconnect takes a few seconds, and versions up to 3.12.2 do not wait for it themselves.
+    for i := 0 to 120 do
     begin
       if not CheckForMutexes('OnionHopV3.SingleInstance') then break;
       Sleep(250);
@@ -189,6 +191,7 @@ begin
 
     if CheckForMutexes('OnionHopV3.SingleInstance') then
     begin
+      endedByForce := True;
       Exec('taskkill', '/im {#MyAppExeName} /t /f', '', SW_HIDE, ewWaitUntilTerminated, resultCode);
       for i := 0 to 8 do
       begin
@@ -236,18 +239,20 @@ var
 begin
   Result := True;
   try
-    // Force-terminate any running OnionHop V3 process (including an elevated/wedged instance) before
-    // copying files. Setup runs elevated (PrivilegesRequired=admin), so it can kill an admin instance.
-    // Without this, a running app keeps its DLLs (e.g. Avalonia.Base.dll) locked and the install
-    // aborts or only partially updates, leaving stale files behind.
-    Exec('taskkill', '/F /IM {#MyAppExeName} /T', '', SW_HIDE, ewWaitUntilTerminated, resultCode);
-    Sleep(800);
-
+    // First ask it to close, so that it disconnects and puts the system proxy and the DNS back.
     existingV3Dir := FindExistingV3InstallDir();
     if existingV3Dir <> '' then
     begin
       StopExistingV3(existingV3Dir);
     end;
+
+    // Force-terminate any OnionHop V3 process that is left (a helper, a portable or wedged instance)
+    // before copying files. Setup runs elevated (PrivilegesRequired=admin), so it can kill an admin
+    // instance. Without this, a running app keeps its DLLs (e.g. Avalonia.Base.dll) locked and the
+    // install aborts or only partially updates, leaving stale files behind.
+    if CheckForMutexes('OnionHopV3.SingleInstance') then endedByForce := True;
+    Exec('taskkill', '/F /IM {#MyAppExeName} /T', '', SW_HIDE, ewWaitUntilTerminated, resultCode);
+    Sleep(800);
 
     existingV2Dir := FindExistingV2InstallDir();
     if existingV2Dir <> '' then
@@ -283,4 +288,12 @@ begin
   except
     // ignore
   end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  resultCode: Integer;
+begin
+  if (CurStep = ssPostInstall) and endedByForce then
+    Exec(ExpandConstant('{app}\{#MyAppExeName}'), '--repair-after-update', '', SW_HIDE, ewWaitUntilTerminated, resultCode);
 end;

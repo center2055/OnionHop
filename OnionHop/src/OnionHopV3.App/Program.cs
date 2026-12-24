@@ -40,11 +40,14 @@ sealed class Program
             return;
         }
 
-        // The uninstaller runs this elevated after it has closed OnionHop.
-        if (OperatingSystem.IsWindows() && Array.Exists(args, a => string.Equals(a, "--remove-leftovers", StringComparison.OrdinalIgnoreCase)))
+        // The uninstaller runs the first one, elevated, after it has closed OnionHop. The installer runs the
+        // second one if it had to end an OnionHop that did not close by itself.
+        var uninstall = Array.Exists(args, a => string.Equals(a, "--remove-leftovers", StringComparison.OrdinalIgnoreCase));
+        if (OperatingSystem.IsWindows() && (uninstall || Array.Exists(args, a => string.Equals(a, "--repair-after-update", StringComparison.OrdinalIgnoreCase))))
         {
             using var client = new OnionHopV3.Core.OnionHopClient();
-            client.RemoveLeftoversBeforeUninstall();
+            client.Log += (_, line) => OnionHopV3.Core.Services.StartupLogger.Write($"{args[0]}: {line}");
+            client.RemoveLeftovers(everything: uninstall);
             return;
         }
 
@@ -63,25 +66,17 @@ sealed class Program
         {
             var shutdown = Array.Exists(args, a => string.Equals(a, "--shutdown-existing", StringComparison.OrdinalIgnoreCase));
 
-            var sent = false;
-            try
-            {
-                // While a tunnel starts, the computer can be busy for a while. A message that is given up on
-                // too early leaves OnionHop running, or opens a second one.
-                sent = SingleInstanceIpc.TrySendAsync(shutdown ? "shutdown" : "show", shutdown ? 15_000 : 4_000).GetAwaiter().GetResult();
-            }
-            catch
-            {
-                sent = false;
-            }
-
             if (shutdown)
             {
-                var ended = sent && WaitUntilItEnded(instanceMutex);
+                var (sent, ended) = Tell("shutdown", instanceMutex, seconds: 15);
+                ended |= sent && WaitUntilItEnded(instanceMutex, TimeSpan.FromSeconds(30));
                 OnionHopV3.Core.Services.StartupLogger.Write($"--shutdown-existing: sent={sent}, ended={ended}");
+                instanceMutex.Dispose();
+                return;
             }
 
-            if (sent)
+            (var shown, isPrimary) = Tell("show", instanceMutex, seconds: 10);
+            if (shown)
             {
                 instanceMutex.Dispose();
                 return;
@@ -89,7 +84,10 @@ sealed class Program
 
             // IPC failed (e.g., stale/hung primary). Launch this instance as a fallback
             // instead of silently exiting so the app can still open.
-            instanceMutex.Dispose();
+            if (!isPrimary)
+            {
+                instanceMutex.Dispose();
+            }
         }
 
         if (Array.Exists(args, a => string.Equals(a, "--shutdown-existing", StringComparison.OrdinalIgnoreCase)))
@@ -124,12 +122,34 @@ sealed class Program
         }
     }
 
-    // The installer replaces or removes the files next, and a disconnect takes a few seconds.
-    private static bool WaitUntilItEnded(Mutex instanceMutex)
+    // Tries until the message arrives or the running OnionHop has ended: it can be too busy to answer while a
+    // tunnel starts, and no longer listens while it closes. A message that is given up on too early leaves it
+    // running, or opens a second one.
+    private static (bool Sent, bool Ended) Tell(string message, Mutex instanceMutex, int seconds)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        do
+        {
+            if (SingleInstanceIpc.TrySendAsync(message, timeoutMs: 1000).GetAwaiter().GetResult())
+            {
+                return (true, false);
+            }
+
+            if (WaitUntilItEnded(instanceMutex, TimeSpan.FromMilliseconds(250)))
+            {
+                return (false, true);
+            }
+        }
+        while (clock.Elapsed < TimeSpan.FromSeconds(seconds));
+
+        return (false, false);
+    }
+
+    private static bool WaitUntilItEnded(Mutex instanceMutex, TimeSpan time)
     {
         try
         {
-            return instanceMutex.WaitOne(TimeSpan.FromSeconds(30));
+            return instanceMutex.WaitOne(time);
         }
         catch (AbandonedMutexException)
         {
@@ -162,7 +182,7 @@ sealed class Program
         SingleInstanceIpc.StartServer(HandleSingleInstanceMessageAsync, _singleInstanceIpcCts.Token);
     }
 
-    private static void StopSingleInstanceIpcServer()
+    internal static void StopSingleInstanceIpcServer()
     {
         IpcMessageHandler = null;
         try { _singleInstanceIpcCts?.Cancel(); } catch { }

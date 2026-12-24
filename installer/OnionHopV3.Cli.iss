@@ -62,11 +62,6 @@ Source: "onionhop.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{group}\{#MyAppName}"; Filename: "{cmd}"; Parameters: "/K ""{app}\{#MyAppExeName}"""; WorkingDir: "{app}"
 Name: "{userdesktop}\{#MyAppName}"; Filename: "{cmd}"; Parameters: "/K ""{app}\{#MyAppExeName}"""; WorkingDir: "{app}"; Tasks: desktopicon
 
-[UninstallRun]
-; Tor-only mode blocks everything but OnionHop's Tor in Windows Firewall, also after OnionHop is gone.
-; This installer runs without administrator rights, so ask for them, and only when the mode is on.
-Filename: "{app}\{#MyAppExeName}"; Parameters: "tor-only off"; Flags: shellexec runhidden waituntilterminated; Verb: "runas"; RunOnceId: "DisableTorOnlyMode"; Check: TorOnlyModeIsOn
-
 [Code]
 // Tor-only mode (#94) records what it changed here; without it there is nothing to undo.
 function TorOnlyModeIsOn(): Boolean;
@@ -176,7 +171,15 @@ begin
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  resultCode: Integer;
 begin
+  // Tor-only mode blocks everything but OnionHop's Tor in Windows Firewall, also after OnionHop is gone.
+  // This uninstaller runs without administrator rights, so ask for them, and only when the mode is on. Not
+  // in [UninstallRun]: Setup answers a Check there while installing, when the mode is usually still off.
+  if (CurUninstallStep = usUninstall) and TorOnlyModeIsOn() then
+    ShellExec('runas', ExpandConstant('{app}\{#MyAppExeName}'), 'tor-only off', '', SW_HIDE, ewWaitUntilTerminated, resultCode);
+
   if CurUninstallStep = usPostUninstall then
     RemoveFromUserPath(ExpandConstant('{app}'));
 end;

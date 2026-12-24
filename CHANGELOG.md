@@ -24,7 +24,11 @@ No more broken internet after a crash or a shutdown
 - **The system proxy is put back first** when the computer shuts down or you log off. On Linux and macOS a logout or `kill` ended OnionHop without putting it back at all, and no website opened after that.
 - **A system proxy left by a crash or a power cut is cleared** when OnionHop starts (Windows) or at the next disconnect (Linux and macOS).
 - **A crash or a power cut no longer takes away your DNS (Windows).** With "DNS leak protection" in Proxy Mode, a rule sends all name lookups to Tor. It stayed behind, and no program could find a website until you connected and disconnected again. It is now removed when OnionHop ends for any reason, and after a power cut Windows removes it at the next start.
-- **A tunnel that keeps running without OnionHop no longer leaves you offline (Windows).** If the administrator helper crashed in TUN mode, its tunnel could run on and block everything, even after "Restore internet". OnionHop now ends it, or Home tells you to press Connect, which ends it.
+- **A tunnel that keeps running without OnionHop no longer leaves you offline (Windows).** If the administrator helper crashed in TUN mode, its tunnel could run on and block everything, even after "Restore internet". OnionHop now ends it, or Home tells you to press Connect, which ends it. The same happened when OnionHop itself ran as administrator and crashed. Its tunnel now ends with it. With the kill switch on, nothing gets out until you open OnionHop and restore the internet or connect.
+- **Uninstalling turns Tor-only mode off (Windows).** If you had switched it on after installing, the uninstaller left it on, and Windows Firewall kept blocking every program although OnionHop was gone. If this happened to you, install OnionHop again and turn Tor-only mode off under Settings, Privacy & Security, or just uninstall this version again.
+- **Uninstalling cleans up, too (Windows).** It closes OnionHop first, so the tunnel ends, and removes the system proxy, the DNS rule and the kill switch's block if a crash left them behind.
+- **An update disconnects properly first (Windows).** The installer ended OnionHop by force. The system proxy and the DNS rule stayed behind, and no website opened until you connected again.
+- **Opening OnionHop while it is busy or closing works (Windows).** It started a second OnionHop, or nothing happened.
 - **Closing the window of the command line version disconnects properly (Windows).**
 
 Connecting

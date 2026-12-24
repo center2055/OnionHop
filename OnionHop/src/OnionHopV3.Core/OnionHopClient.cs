@@ -1827,60 +1827,82 @@ public sealed class OnionHopClient : IDisposable
 
     /// <summary>
     /// Ends the tunnel of an OnionHop with administrator rights that crashed (Windows). Tor is gone by then,
-    /// so the whole computer is offline while it runs. Without these rights, the helper sees to this.
+    /// so the whole computer is offline while it runs. With <paramref name="killSwitch"/> the block of the
+    /// kill switch takes its place, so nothing gets out until the user restores the internet or connects.
     /// </summary>
-    public void EndTunnelLeftByCrash()
+    public void EndTunnelLeftByCrash(bool killSwitch)
     {
-        if (!OperatingSystem.IsWindows() || !PlatformHelper.IsAdministrator() || _isConnected || _isConnecting || IsAnotherOnionHopRunning())
+        if (!OperatingSystem.IsWindows() || _isConnected || _isConnecting)
         {
             return;
         }
 
-        _vpnService.StopLeftoverCoreOf(_baseDir);
-    }
+        if (!PlatformHelper.IsAdministrator())
+        {
+            if (WindowsLeftoverTunnel.FindCores().Count > 0 && WindowsLeftoverTunnel.HasAdapter(VpnService.TunInterfaceName))
+            {
+                // Connect ends it, with the permission of the user.
+                _tunnelLeft = true;
+                _statusMessage = TunnelLeftMessage;
+                RaiseLog(_statusMessage);
+                PublishStatus();
+            }
 
-    /// <summary>
-    /// For the uninstaller, which has administrator rights, once OnionHop is closed: removes everything that
-    /// a crashed session can leave in the settings of Windows. Nobody would be there to do it later.
-    /// </summary>
-    public void RemoveLeftoversBeforeUninstall()
-    {
-        if (!OperatingSystem.IsWindows() || !PlatformHelper.IsAdministrator() || IsAnotherOnionHopRunning())
+            return;
+        }
+
+        var cores = VpnService.FindLeftoverCores(_baseDir);
+        if (cores.Count == 0)
         {
             return;
         }
 
-        EndTunnelLeftByCrash();
-        ClearLeftoverSystemProxy();
-        _onionDnsProxyService.Disable(RaiseLog);
-        if (_killSwitchService.IsEmergencyBlockActive())
+        if (killSwitch)
         {
-            _killSwitchService.DisableEmergencyBlock(RaiseLog);
+            _killSwitchHolding = true;
+            _killSwitchService.EnableEmergencyBlock(RaiseLog);
+            _killSwitchHolding = _killSwitchService.IsEmergencyBlockActive();
         }
-    }
 
-    // The app, its helper or the command line version. They share the folder with the tunnel's program.
-    private static bool IsAnotherOnionHopRunning()
-    {
-        foreach (var process in new[] { "OnionHopV3", "OnionHopV3.Cli" }.SelectMany(Process.GetProcessesByName))
+        foreach (var core in cores)
         {
-            using (process)
+            using (core)
             {
                 try
                 {
-                    if (process.Id != Environment.ProcessId && !process.HasExited)
-                    {
-                        return true;
-                    }
+                    core.Kill(entireProcessTree: true);
+                    core.WaitForExit(3000);
+                    RaiseLog("Ended a tunnel that was left running by an earlier session.");
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // It has just ended.
+                    RaiseLog($"A tunnel left by an earlier session could not be ended: {ex.Message}");
                 }
             }
         }
 
-        return false;
+        PublishStatus();
+    }
+
+    /// <summary>
+    /// For the installer and the uninstaller, which have administrator rights, once OnionHop is closed:
+    /// removes what a crashed session can leave in the settings of Windows. With <paramref name="everything"/>
+    /// (an uninstall) also what is there on purpose, because nobody would be there to remove it later.
+    /// </summary>
+    public void RemoveLeftovers(bool everything)
+    {
+        if (!OperatingSystem.IsWindows() || !PlatformHelper.IsAdministrator())
+        {
+            return;
+        }
+
+        ClearLeftoverSystemProxy();
+        _onionDnsProxyService.Disable(RaiseLog);
+        if (everything)
+        {
+            EndTunnelLeftByCrash(killSwitch: false);
+            _killSwitchService.DisableEmergencyBlock(RaiseLog);
+        }
     }
 
     // The proxy of another OnionHop that is connected stays: without it, traffic would go out directly there.
@@ -4642,8 +4664,9 @@ public sealed class OnionHopClient : IDisposable
             TunDisableIpv6 = options.TunDisableIpv6 || _tunIpv6FallbackApplied,
             ManageOnionResolver = ShouldManageOnionDnsInsideMacTun(options),
             OnionDnsNameServer = _activeDnsBindAddress,
-            // With the kill switch on, a tunnel without Tor keeps blocking after a crash, until OnionHop is opened.
-            EndsWithOnionHop = OperatingSystem.IsWindows() && PlatformHelper.IsAdministrator() && !options.KillSwitchEnabled
+            // With the kill switch on, which does not exist with split tunneling, a tunnel without Tor keeps
+            // blocking after a crash. EndTunnelLeftByCrash then puts the real block in its place.
+            EndsWithOnionHop = OperatingSystem.IsWindows() && PlatformHelper.IsAdministrator() && (!options.KillSwitchEnabled || options.UseHybridRouting)
         };
     }
 

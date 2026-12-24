@@ -1,7 +1,8 @@
 name: Test the Windows app
 
 # Updates the last release to the newest build of "Build Windows release" on a throwaway runner and uses
-# it for real: Proxy Mode, TUN mode, split tunneling, a crash, a power cut, a normal exit, uninstall. Run
+# it for real: Proxy Mode, TUN mode, split tunneling, the kill switch, a crash, a power cut, an update while
+# connected, a normal exit, uninstalling while connected, after a crash and with Tor-only mode on. Run
 # it from the Actions tab before a release, or push to a ci/windows-app branch.
 on:
   workflow_dispatch:
@@ -21,7 +22,7 @@ permissions:
 jobs:
   test:
     runs-on: windows-latest
-    timeout-minutes: 50
+    timeout-minutes: 60
     steps:
       - name: Keep this computer's name and addresses out of the log
         shell: pwsh
@@ -58,10 +59,11 @@ jobs:
 
       - name: Use the app
         shell: pwsh
-        timeout-minutes: 40
+        timeout-minutes: 50
         run: |
           $new = Get-ChildItem new -Recurse -Filter OnionHop-Setup-v3.exe | Select-Object -First 1
-          .\.github\scripts\windows-app-test.ps1 -Setup $new.FullName -OldSetup (Resolve-Path old\OnionHop-Setup-v3.exe).Path -Report "$env:RUNNER_TEMP\report.txt"
+          $cli = Get-ChildItem new -Recurse -Filter OnionHop-CLI-Setup-*.exe | Select-Object -First 1
+          .\.github\scripts\windows-app-test.ps1 -Setup $new.FullName -CliSetup $cli.FullName -OldSetup (Resolve-Path old\OnionHop-Setup-v3.exe).Path -Report "$env:RUNNER_TEMP\report.txt"
 
       - name: Everything that was checked
         if: always()

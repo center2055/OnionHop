@@ -4,9 +4,10 @@
 #
 # In TUN mode the runner's own report to GitHub can get lost, so everything is also written to -Report.
 #
-# Usage: windows-app-test.ps1 -Setup <new installer> -OldSetup <installer of the last release> -Report <file>
+# Usage: windows-app-test.ps1 -Setup <new installer> -CliSetup <new CLI installer> -OldSetup <installer of the last release> -Report <file>
 param(
     [Parameter(Mandatory = $true)][string]$Setup,
+    [Parameter(Mandatory = $true)][string]$CliSetup,
     [Parameter(Mandatory = $true)][string]$OldSetup,
     [Parameter(Mandatory = $true)][string]$Report
 )
@@ -38,9 +39,10 @@ function Wait-Until([scriptblock]$check, [int]$seconds) {
     return [bool](& $check)
 }
 
+# The app, and Tor and the tunnel, which run from its data folder.
 function Our-Processes {
-    $folder = Split-Path $app
-    return @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($folder, [StringComparison]::OrdinalIgnoreCase) })
+    $folders = "$(Split-Path $app)\", (Join-Path $env:LOCALAPPDATA 'OnionHop\')
+    return @(Get-Process | Where-Object { $path = $_.Path; $path -and ($folders | Where-Object { $path.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }) })
 }
 
 # Every program that belongs to a tunnel or to Tor, wherever it was started from.
@@ -53,6 +55,13 @@ function Show-Programs([string]$when) {
 function Install([string]$file) {
     $process = Start-Process -FilePath $file -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
     if ($process.ExitCode -ne 0) { throw "$(Split-Path $file -Leaf) ended with $($process.ExitCode)" }
+}
+
+function Uninstall([string]$folder) {
+    $file = Get-ChildItem $folder -Filter 'unins*.exe' | Select-Object -First 1
+    Start-Process -FilePath $file.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+    # It finishes from a copy of itself, shortly after it returns.
+    return (Wait-Until { -not (Get-ChildItem $folder -Filter 'OnionHopV3*.exe' -ErrorAction SilentlyContinue) } 60)
 }
 
 function Start-App { Start-Process -FilePath $app -WorkingDirectory (Split-Path $app) }
@@ -108,7 +117,10 @@ Check (Quit-App) 'the last release ends when asked to'
 Check (Test-Path $settings) 'the last release saves its settings'
 Say "saved by the last release: system proxy '$(Setting 'SystemProxyEnabledByDefault')', DNS leak protection '$(Setting 'DnsLeakProtectionEnabled')'"
 Change-Settings @{ SystemProxyEnabledByDefault = $false; DnsLeakProtectionEnabled = $true; AutoConnect = $true }
+Start-App
+Check (Wait-Until { Get-Process tor -ErrorAction SilentlyContinue } 120) 'the last release connects'
 Install $Setup
+Check ((Our-Processes).Count -eq 0) 'the installer closes the last release'
 Start-App
 Check (Wait-Until { Proxy } 300) 'after the update OnionHop connects and sets the system proxy'
 Check ((Way-Of 'system proxy') -eq 'tor') 'a program that uses the system proxy goes through Tor'
@@ -138,6 +150,15 @@ Change-Settings @{ AutoConnect = $false }
 Start-App
 Check (Wait-Until { -not (Proxy) } 90) 'the next start clears the system proxy that was left' "('$(Proxy)')"
 Check (Quit-App) 'OnionHop ends when asked to'
+
+Say '== Update while connected'
+Change-Settings @{ AutoConnect = $true }
+Start-App
+Check (Wait-Until { (Proxy) -and (Rules) -match '(^| )\.( |$)' } 300) 'OnionHop connects'
+Install $Setup
+Check ((Our-Processes).Count -eq 0) 'the installer closes OnionHop'
+Check (-not (Proxy) -and -not (Rules) -and -not (Has-CleanupTask)) 'the system proxy and the DNS rule are gone after the update' "(proxy '$(Proxy)', rules '$(Rules)', task $(Has-CleanupTask))"
+Check (Names-Work) 'names are found after the update'
 
 Say '== Normal exit with DNS leak protection'
 Change-Settings @{ AutoConnect = $true }
@@ -194,18 +215,35 @@ Start-Sleep -Seconds 40
 Get-Process OnionHopV3 -ErrorAction SilentlyContinue | Stop-Process -Force
 Tunnel-Is-Gone 'after a crash of the app in TUN mode'
 
+# The kill switch does not exist with split tunneling, so a value that is still saved must not count.
 Change-Settings @{ KillSwitchEnabled = $true }
 Start-App
-Check (Wait-Until { (Way-Of $curl) -eq 'tor' } 300) 'OnionHop connects with the kill switch'
-Start-Sleep -Seconds 40
+Check (Wait-Until { (Way-Of $curl) -eq 'tor' } 300) 'OnionHop connects with split tunneling and a saved kill switch'
+Start-Sleep -Seconds 20
 Get-Process OnionHopV3 -ErrorAction SilentlyContinue | Stop-Process -Force
-Start-Sleep -Seconds 10
-Check ((Way-Of $curl) -eq 'nothing') 'with the kill switch, nothing gets out after a crash' "($(Way-Of $curl))"
+Tunnel-Is-Gone 'after a crash with split tunneling and a saved kill switch'
+
+Say '== Kill switch'
+function Has-Block { return [bool](Get-NetFirewallRule -DisplayName 'OnionHop KillSwitch Emergency Block' -ErrorAction SilentlyContinue) }
+Change-Settings @{ UseHybridRouting = $false }
+Start-App
+Check (Wait-Until { (Way-Of $curl) -eq 'tor' } 300) 'OnionHop connects with the kill switch'
+Start-Sleep -Seconds 20
+Get-Process OnionHopV3 -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Sleep -Seconds 5
+Check ((Way-Of $curl) -eq 'nothing') 'nothing gets out after a crash' "($(Way-Of $curl))"
 Change-Settings @{ AutoConnect = $false }
 Start-App
-Tunnel-Is-Gone 'when OnionHop is opened after that crash'
+Check (Wait-Until { Has-Block } 60) 'OnionHop puts the block of the kill switch in place when it is opened'
+Check (Wait-Until { -not (Get-Process sing-box -ErrorAction SilentlyContinue) } 30) 'and ends the tunnel that was left'
+Check ((Way-Of $curl) -eq 'nothing') 'still nothing gets out' "($(Way-Of $curl))"
 Check (Quit-App) 'OnionHop ends when asked to'
-Tunnel-Is-Gone 'after that'
+Change-Settings @{ AutoConnect = $true }
+Start-App
+Check (Wait-Until { (Way-Of $curl) -eq 'tor' } 300) 'connecting again lifts the block'
+Check (Quit-App) 'OnionHop ends when asked to'
+Check (-not (Has-Block)) 'no block is left'
+Tunnel-Is-Gone 'after the kill switch'
 
 Say '== Uninstall after a crash'
 Change-Settings @{ AutoConnect = $true; KillSwitchEnabled = $false; SelectedConnectionMode = 'Proxy Mode (Recommended)' }
@@ -213,20 +251,45 @@ Start-App
 Check (Wait-Until { (Proxy) -and (Rules) -match '(^| )\.( |$)' } 300) 'OnionHop connects in Proxy Mode again'
 Cut-Power
 Check ((Proxy) -and (Rules)) 'the system proxy and the DNS rule are left after the crash (or this test proves nothing)'
-$uninstaller = Get-ChildItem (Split-Path $app) -Filter 'unins*.exe' | Select-Object -First 1
-Start-Process -FilePath $uninstaller.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
-Check (Wait-Until { -not (Test-Path $app) } 60) 'the uninstaller removes the app'
+Check (Uninstall (Split-Path $app)) 'the uninstaller removes the app'
 Check (-not (Proxy) -and -not (Rules) -and -not (Has-CleanupTask)) 'nothing of OnionHop is left in the settings of Windows' "(proxy '$(Proxy)', rules '$(Rules)', task $(Has-CleanupTask))"
 Check (Names-Work) 'names are found after uninstalling'
 
-Say '== Uninstall while connected'
+Say '== Uninstall while connected in TUN mode'
 Install $Setup
+Change-Settings @{ SelectedConnectionMode = 'TUN/VPN Mode (Admin)'; UseHybridRouting = $true }
 Start-App
-Check (Wait-Until { (Proxy) -and (Rules) -match '(^| )\.( |$)' } 300) 'OnionHop connects after installing again'
-$uninstaller = Get-ChildItem (Split-Path $app) -Filter 'unins*.exe' | Select-Object -First 1
-Start-Process -FilePath $uninstaller.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
-Check (Wait-Until { -not (Test-Path $app) } 60) 'the uninstaller closes and removes the app'
+Check (Wait-Until { (Way-Of $curl) -eq 'tor' } 300) 'OnionHop connects after installing again'
+Check (Uninstall (Split-Path $app)) 'the uninstaller closes and removes the app'
+Check ((Our-Processes).Count -eq 0) 'Tor and the tunnel have ended'
+Tunnel-Is-Gone 'after uninstalling'
 Check (-not (Proxy) -and -not (Rules) -and -not (Has-CleanupTask)) 'nothing of OnionHop is left in the settings of Windows' "(proxy '$(Proxy)', rules '$(Rules)', task $(Has-CleanupTask))"
+
+Say '== Uninstall with Tor-only mode on'
+$cliFolder = Join-Path $env:LOCALAPPDATA 'Programs\OnionHop CLI'
+$cli = Join-Path $cliFolder 'OnionHopV3.Cli.exe'
+$runnerGroup = 'CI runner (test only)'
+function Outbound { return (Get-NetFirewallProfile -PolicyStore PersistentStore | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.DefaultOutboundAction)" }) -join ' ' }
+function Tor-Only-On {
+    & $cli tor-only on | Out-Null
+    # The mode turned off the exceptions of all other programs, and the runner's own is one of them.
+    foreach ($program in @(Get-Process Runner.Listener, Runner.Worker -ErrorAction SilentlyContinue | ForEach-Object Path | Sort-Object -Unique)) {
+        New-NetFirewallRule -Group $runnerGroup -DisplayName "CI runner: $(Split-Path $program -Leaf)" -Direction Outbound -Action Allow -Program $program | Out-Null
+    }
+    Check ((Outbound) -eq 'Domain=Block Private=Block Public=Block') 'Tor-only mode is on' "($(Outbound))"
+}
+$before = Outbound
+# In this order: the mode is off while they are installed, as for everyone who turns it on later.
+Install $Setup
+Install $CliSetup
+Tor-Only-On
+Check (Uninstall (Split-Path $app)) 'the uninstaller removes the app'
+Check ((Outbound) -eq $before) 'uninstalling the app turns Tor-only mode off' "($(Outbound))"
+Tor-Only-On
+Check (Uninstall $cliFolder) 'the uninstaller removes the command line version'
+Check ((Outbound) -eq $before) 'uninstalling the command line version turns Tor-only mode off' "($(Outbound))"
+Check ((Way-Of $curl) -eq 'direct') 'the internet works directly at the end'
+Get-NetFirewallRule -Group $runnerGroup -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 Show-Programs 'at the end'
 
 Say "$($script:failed) checks failed"

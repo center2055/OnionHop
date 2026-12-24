@@ -126,6 +126,8 @@ public partial class App : Application
             ApplyStartupMinimize(desktop, shell);
             StartBrowserExtensionBridgeAfterFirstFrame(shell);
 
+            // First: an OnionHop that is opened while this one closes would ask it to show its window.
+            desktop.Exit += (_, _) => Program.StopSingleInstanceIpcServer();
             desktop.Exit += (_, _) => shell.Dispose();
             desktop.Exit += (_, _) =>
             {

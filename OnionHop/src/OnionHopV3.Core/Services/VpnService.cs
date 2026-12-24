@@ -23,7 +23,7 @@ namespace OnionHopV3.Core.Services;
 
 internal sealed class VpnService : IDisposable
 {
-    private const string TunInterfaceName = "OnionHop";
+    internal const string TunInterfaceName = "OnionHop";
     private const string RouteHalfDefaultA = "0.0.0.0";
     private const string RouteHalfDefaultB = "128.0.0.0";
     private const string XrayPreferredTunAddress = "172.19.0.1";
@@ -341,35 +341,33 @@ internal sealed class VpnService : IDisposable
     }
 
     /// <summary>
-    /// Ends the cores in <paramref name="folder"/>, OnionHop's own, that ran on after the OnionHop that had
-    /// started them crashed. Those of other programs are left alone. Needs administrator rights.
+    /// The cores from <paramref name="folder"/>, OnionHop's own, that run on although the OnionHop that had
+    /// started them is gone. Needs administrator rights; those of other programs are not in the list.
     /// </summary>
-    public void StopLeftoverCoreOf(string folder)
+    internal static IReadOnlyList<Process> FindLeftoverCores(string folder)
     {
-        if (_process != null)
+        var found = new List<Process>();
+        foreach (var id in WindowsLeftoverTunnel.FindCores())
         {
-            return;
-        }
-
-        foreach (var process in new[] { "sing-box", "xray" }.SelectMany(Process.GetProcessesByName))
-        {
-            using (process)
+            Process? process = null;
+            try
             {
-                try
+                process = Process.GetProcessById(id);
+                if (IsInFolder(process.MainModule?.FileName, folder))
                 {
-                    if (IsInFolder(process.MainModule?.FileName, folder))
-                    {
-                        process.Kill(entireProcessTree: true);
-                        process.WaitForExit(3000);
-                        _log("Ended a tunnel that was left running by an earlier session.");
-                    }
-                }
-                catch
-                {
-                    // It has just ended, or it is not ours to look at.
+                    found.Add(process);
+                    continue;
                 }
             }
+            catch
+            {
+                // It has just ended, or it is not ours to look at.
+            }
+
+            process?.Dispose();
         }
+
+        return found;
     }
 
     internal static bool IsInFolder(string? file, string folder) =>
