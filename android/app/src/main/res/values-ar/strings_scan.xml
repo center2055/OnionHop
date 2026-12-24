@@ -21,6 +21,7 @@
     <string name="scan_sign_in">يبدو أن هذه الشبكة تطلب تسجيل الدخول أولاً. افعل ذلك في متصفحك ثم عد إلى هنا.</string>
     <string name="scan_network_changed">أوقف OnionHop الفحص لأن الشبكة تغيّرت.</string>
     <string name="scan_nothing">لم يستجب أي جسر. من المرجّح أن هذه الشبكة تحظر هذه الجسور أو الفحص. قد ينجح Snowflake رغم ذلك، والخيار التلقائي يجرّبه.</string>
+    <string name="scan_only_vanilla">لم يستجب أي جسر يخفي Tor. قد ينجح Snowflake رغم ذلك، والخيار التلقائي يجرّبه.</string>
     <string name="scan_automatic">استخدام الخيار التلقائي</string>
     <string name="scan_automatic_done">يستخدم OnionHop الآن الخيار التلقائي.</string>
     <plurals name="scan_answers">

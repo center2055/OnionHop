@@ -19,6 +19,7 @@
     <string name="scan_sign_in">Похоже, эта сеть сначала требует входа. Войдите через браузер и вернитесь сюда.</string>
     <string name="scan_network_changed">OnionHop остановил проверку, потому что сеть изменилась.</string>
     <string name="scan_nothing">Ни один мост не ответил. Скорее всего, эта сеть блокирует эти мосты или саму проверку. Snowflake может всё же сработать, и режим «Автоматически» его пробует.</string>
+    <string name="scan_only_vanilla">Ни один мост, скрывающий Tor, не ответил. Snowflake может всё же сработать, и режим «Автоматически» его пробует.</string>
     <string name="scan_automatic">Включить режим «Автоматически»</string>
     <string name="scan_automatic_done">Теперь OnionHop использует режим «Автоматически».</string>
     <plurals name="scan_answers">

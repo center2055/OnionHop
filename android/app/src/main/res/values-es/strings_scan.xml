@@ -18,6 +18,7 @@
     <string name="scan_sign_in">Parece que esta red pide iniciar sesión primero. Hazlo en tu navegador y vuelve aquí.</string>
     <string name="scan_network_changed">OnionHop detuvo la comprobación porque cambió la red.</string>
     <string name="scan_nothing">Ningún puente respondió. Es probable que esta red bloquee estos puentes o la comprobación. Puede que Snowflake sí funcione, y “Automático” lo prueba.</string>
+    <string name="scan_only_vanilla">No respondió ningún puente que oculte Tor. Puede que Snowflake sí funcione, y “Automático” lo prueba.</string>
     <string name="scan_automatic">Usar “Automático”</string>
     <string name="scan_automatic_done">OnionHop usa ahora “Automático”.</string>
     <plurals name="scan_answers">

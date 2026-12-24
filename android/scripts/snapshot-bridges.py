@@ -48,7 +48,7 @@ def download(name: str) -> str:
                 return response.read(MAX_DOWNLOAD_BYTES).decode("utf-8-sig")
         except OSError as error:
             print(f"{name}: a mirror failed ({type(error).__name__})", file=sys.stderr)
-    sys.exit(f"{name}: no mirror answered")
+    return ""
 
 
 def argument_bytes(line: str) -> int:
@@ -69,19 +69,22 @@ def usable_lines(text: str, pattern: re.Pattern[str]) -> list[str]:
 
 def main() -> None:
     today = datetime.datetime.now(datetime.timezone.utc).date()
-    snapshots = {}
+    kept = []
     for transport, pattern in PATTERNS.items():
         name = f"{transport}_tested.txt"
         lines = usable_lines(download(name), pattern)
-        if len(lines) < MIN_LINES:
-            sys.exit(f"{name}: only {len(lines)} usable lines, the snapshot was not changed")
-        snapshots[transport] = sorted(lines[:MAX_LINES])
-
-    for transport, lines in snapshots.items():
-        header = f"# {transport}_tested.txt of OnionHop-Bridges-Collector, {today}, made by snapshot-bridges.py\n"
         path = ASSETS / f"{transport}.txt"
-        path.write_text(header + "\n".join(lines) + "\n", encoding="utf-8", newline="\n")
-        print(f"{path.name}: {len(lines)} lines")
+        if len(lines) < MIN_LINES:
+            print(f"{name}: only {len(lines)} usable lines", file=sys.stderr)
+            kept.append(path.name)
+            continue
+        snapshot = sorted(lines[:MAX_LINES])
+        header = f"# {name} of OnionHop-Bridges-Collector, {today}, made by snapshot-bridges.py\n"
+        path.write_text(header + "\n".join(snapshot) + "\n", encoding="utf-8", newline="\n")
+        print(f"{path.name}: {len(snapshot)} lines")
+
+    if kept:
+        sys.exit(f"Not renewed, so the old one stays: {', '.join(kept)}")
 
 
 if __name__ == "__main__":

@@ -97,7 +97,7 @@
     <string name="home_next_internet">التحقق من الاتصال</string>
     <string name="home_next_internet_hint">يفتح إعدادات الإنترنت</string>
     <string name="home_next_automatic">دع OnionHop يختار</string>
-    <string name="home_next_automatic_hint">يجرّب كل طريقة قد تنجح هنا</string>
+    <string name="home_next_automatic_hint">يجرّب عدة طرق، واحدة تلو الأخرى</string>
     <string name="home_next_bridge">اختيار جسر آخر</string>
     <string name="home_next_bridge_hint">للشبكات التي تحظر Tor</string>
     <string name="home_next_own_bridge_hint">من قائمتك</string>

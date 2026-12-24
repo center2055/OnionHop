@@ -7,7 +7,11 @@ private const val COMMENT = '#'
 
 /** All characters that end a line in some program, including those of Unicode. */
 private val LINE_BREAK = Regex("[\\n-\\r\\u0085\\u2028\\u2029]")
-private val ARGUMENT_AT_START = Regex("^[A-Za-z0-9_-]+=")
+
+/** With room for the marks of a quoted e-mail. */
+private val ARGUMENT_AT_START = Regex("^[^A-Za-z0-9]*[A-Za-z0-9_-]+=")
+private val NAME_ALONE = Transport.entries.filter { it.isPluggable }.joinToString("|") { it.id }
+    .let { names -> Regex("[^a-z0-9]*(bridge[^a-z0-9]+)?($names)[^a-z0-9]*") }
 
 /** One line of pasted text, as the user sees it, and what became of it. */
 data class PastedLine(val text: String, val check: BridgeCheck)
@@ -17,13 +21,20 @@ fun checkPastedText(text: String): List<PastedLine> = text.split(LINE_BREAK)
     .map(::trimmed)
     .flatMap { line -> bracketedLines(line)?.map(::trimmed) ?: listOf(line) }
     .filter { it.isNotEmpty() && !it.startsWith(COMMENT) }
-    .let { lines -> lines.mapIndexed { index, line -> PastedLine(line, checkLine(line, lines.getOrNull(index + 1))) } }
+    .let { lines ->
+        lines.mapIndexed { index, line ->
+            PastedLine(line, checkLine(lines.getOrElse(index - 1) { "" }, line, lines.getOrElse(index + 1) { "" }))
+        }
+    }
 
-/** An e-mail may break a line before its arguments. What is left then looks like a vanilla bridge, but is none. */
-private fun checkLine(line: String, next: String?): BridgeCheck {
+/**
+ * An e-mail may break a line behind its name or before its arguments. What is left then looks like a vanilla bridge,
+ * but is none.
+ */
+private fun checkLine(previous: String, line: String, next: String): BridgeCheck {
     val check = BridgeValidator.check(line)
     val isTorn = check is BridgeCheck.Valid && check.line.transport == Transport.VANILLA &&
-        next != null && ARGUMENT_AT_START.containsMatchIn(next)
+        (NAME_ALONE.matches(previous.lowercase()) || ARGUMENT_AT_START.containsMatchIn(next))
     return if (isTorn) BridgeCheck.Invalid(BridgeProblem.ARGUMENT, Transport.VANILLA) else check
 }
 

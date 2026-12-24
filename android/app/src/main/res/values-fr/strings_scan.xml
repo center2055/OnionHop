@@ -19,6 +19,7 @@
     <string name="scan_sign_in">Ce réseau semble vous demander de vous identifier d\'abord. Faites-le dans votre navigateur, puis revenez ici.</string>
     <string name="scan_network_changed">OnionHop a arrêté la vérification, car le réseau a changé.</string>
     <string name="scan_nothing">Aucun pont n\'a répondu. Ce réseau bloque probablement ces ponts ou la vérification. Snowflake peut encore passer, et le mode Automatique l\'essaie.</string>
+    <string name="scan_only_vanilla">Aucun pont qui cache Tor n\'a répondu. Snowflake peut encore passer, et le mode Automatique l\'essaie.</string>
     <string name="scan_automatic">Utiliser le mode Automatique</string>
     <string name="scan_automatic_done">OnionHop utilise maintenant le mode Automatique.</string>
     <plurals name="scan_answers">

@@ -85,7 +85,7 @@
     <string name="home_next_internet">بررسی اتصال اینترنت</string>
     <string name="home_next_internet_hint">تنظیمات اینترنت را باز می‌کند</string>
     <string name="home_next_automatic">انتخاب با OnionHop</string>
-    <string name="home_next_automatic_hint">هر راهی را که شاید اینجا کار کند امتحان می‌کند</string>
+    <string name="home_next_automatic_hint">چند راه را یکی پس از دیگری امتحان می‌کند</string>
     <string name="home_next_bridge">انتخاب پل دیگر</string>
     <string name="home_next_bridge_hint">برای شبکه‌هایی که Tor را مسدود می‌کنند</string>
     <string name="home_next_own_bridge_hint">از فهرست خودتان</string>

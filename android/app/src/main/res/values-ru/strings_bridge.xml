@@ -9,7 +9,7 @@
     <string name="bridge_obfs4_hint">Выглядит как случайные данные.</string>
     <string name="bridge_meek_hint">Медленно. Попробуйте, если больше ничего не работает.</string>
     <string name="bridge_vanilla_hint">Помогает, если заблокированы только публичные узлы Tor. Ваш провайдер может видеть, что вы пользуетесь Tor.</string>
-    <string name="bridge_shows_tor">Не скрывает, что вы пользуетесь Tor</string>
+    <string name="bridge_shows_tor">Не скрывает Tor</string>
     <string name="bridge_own">Ваши мосты</string>
     <string name="bridge_own_none">Пока нет. Нажмите, чтобы добавить.</string>
     <plurals name="bridge_own_count">

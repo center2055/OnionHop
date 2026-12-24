@@ -39,12 +39,20 @@ class BridgeTextTest {
     @Test
     fun `what is left of a torn line is no vanilla bridge`() {
         val whole = vanilla("5.6.7.8:9001")
-        for (rest in listOf("cert=$CERT iat-mode=0", "url=https://a.example/x ver=0.0.3")) {
+        val ends = listOf("cert=$CERT iat-mode=0", "url=https://a.example/x ver=0.0.3")
+        for (rest in ends + ends.map { "> $it" } + ends.map { ">> \"$it" }) {
             val checks = checkPastedText("${vanilla("1.2.3.4:443")}\n\n$rest\n$whole").map { it.check }
             assertEquals(BridgeCheck.Invalid(BridgeProblem.ARGUMENT, Transport.VANILLA), checks.first())
             assertEquals(BridgeCheck.Valid(valid(whole)), checks.last())
         }
+        for (name in listOf("obfs4", "Bridge webtunnel", "> OBFS4:", "- bridge: snowflake")) {
+            val check = checkPastedText("$name\n$whole").last().check
+            assertEquals(name, BridgeCheck.Invalid(BridgeProblem.ARGUMENT, Transport.VANILLA), check)
+        }
         assertEquals("other text says nothing", 1, readBridgeList("$whole\nhttps://example.org/?page=2").size)
+        for (before in listOf("vanilla", "Bridges", "A relay without obfs4", obfs4("1.2.3.4:443"))) {
+            assertEquals(before, valid(whole), readBridgeList("$before\n$whole").last())
+        }
     }
 
     @Test

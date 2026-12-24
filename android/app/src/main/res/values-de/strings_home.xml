@@ -86,7 +86,7 @@
     <string name="home_next_internet">Verbindung prüfen</string>
     <string name="home_next_internet_hint">Öffnet die Interneteinstellungen</string>
     <string name="home_next_automatic">OnionHop wählen lassen</string>
-    <string name="home_next_automatic_hint">Probiert jeden Weg, der hier funktionieren kann</string>
+    <string name="home_next_automatic_hint">Probiert mehrere Wege nacheinander aus</string>
     <string name="home_next_bridge">Andere Brücke wählen</string>
     <string name="home_next_bridge_hint">Für Netzwerke, die Tor blockieren</string>
     <string name="home_next_own_bridge_hint">Aus deiner eigenen Liste</string>

@@ -102,7 +102,7 @@
     <string name="home_next_internet">Check your connection</string>
     <string name="home_next_internet_hint">Opens the internet settings</string>
     <string name="home_next_automatic">Let OnionHop choose</string>
-    <string name="home_next_automatic_hint">Tries every way that may work here</string>
+    <string name="home_next_automatic_hint">Tries several ways, one after the other</string>
     <string name="home_next_bridge">Choose another bridge</string>
     <string name="home_next_bridge_hint">For networks that block Tor</string>
     <string name="home_next_own_bridge_hint">From your own list</string>

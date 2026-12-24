@@ -8,8 +8,8 @@
     <string name="bridge_webtunnel_hint">Normal web gezintisi gibi görünür.</string>
     <string name="bridge_obfs4_hint">Rastgele veri gibi görünür.</string>
     <string name="bridge_meek_hint">Yavaş. Başka hiçbir şey işe yaramazsa deneyin.</string>
-    <string name="bridge_vanilla_hint">Yalnızca Tor\'un herkese açık aktarıcıları engellendiğinde işe yarar. İnternet sağlayıcınız Tor kullandığınızı görebilir.</string>
-    <string name="bridge_shows_tor">Tor kullandığınızı gizlemez</string>
+    <string name="bridge_vanilla_hint">Tor\'un yalnızca herkese açık aktarıcıları engellenmişse işe yarar. İnternet sağlayıcınız Tor kullandığınızı görebilir.</string>
+    <string name="bridge_shows_tor">Tor kullanımını gizlemez</string>
     <string name="bridge_own">Köprüleriniz</string>
     <string name="bridge_own_none">Henüz yok. Eklemek için dokunun.</string>
     <plurals name="bridge_own_count">

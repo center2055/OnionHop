@@ -18,6 +18,7 @@
     <string name="scan_sign_in">Dieses Netzwerk verlangt anscheinend zuerst eine Anmeldung. Melde dich im Browser an und komm dann zurück.</string>
     <string name="scan_network_changed">Prüfung gestoppt, weil sich das Netzwerk geändert hat.</string>
     <string name="scan_nothing">Keine Brücke hat geantwortet. Wahrscheinlich blockiert dieses Netzwerk diese Brücken oder die Prüfung. Snowflake kommt vielleicht trotzdem durch, und „Automatisch“ probiert es aus.</string>
+    <string name="scan_only_vanilla">Keine Brücke, die Tor verbirgt, hat geantwortet. Snowflake kommt vielleicht trotzdem durch, und „Automatisch“ probiert es aus.</string>
     <string name="scan_automatic">„Automatisch“ nutzen</string>
     <string name="scan_automatic_done">OnionHop nutzt jetzt „Automatisch“.</string>
     <plurals name="scan_answers">

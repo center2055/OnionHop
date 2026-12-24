@@ -30,12 +30,14 @@ data class Ladder(val risk: Risk, val steps: List<Step>) {
     /** Direct Tor is visible to the provider, so there it stays behind even the dead bridges. */
     private val directIsLast: Boolean get() = risk >= Risk.RESTRICTED
 
-    /** So are vanilla bridges. Among the user's own ones, those that hide Tor go first. */
+    /** So are vanilla bridges. Among the user's own ones, those that hide Tor go first, even if they failed before. */
     private val vanillaIsLast: Boolean get() = transports.any { it.isPluggable }
 
+    private fun staysLast(transport: Transport): Boolean =
+        transport == DIRECT && directIsLast || transport == VANILLA && vanillaIsLast
+
     /** Whether [transport] may be tried before all others because it worked a moment ago, perhaps in another country. */
-    fun mayStartWith(transport: Transport): Boolean =
-        transport in transports && !(transport == DIRECT && directIsLast) && !(transport == VANILLA && vanillaIsLast)
+    fun mayStartWith(transport: Transport): Boolean = transport in transports && !staysLast(transport)
 
     /**
      * Moves transports without a single reachable server to the end. A missing transport was not measured and stays.
@@ -61,10 +63,7 @@ data class Ladder(val risk: Risk, val steps: List<Step>) {
 
     private fun moveBack(transports: Set<Transport>): Ladder {
         val (back, front) = steps.partition { it.transport in transports }
-        val moved = front + back
-        if (!directIsLast) return copy(steps = moved)
-        val (direct, bridges) = moved.partition { it.transport == DIRECT }
-        return copy(steps = bridges + direct)
+        return copy(steps = (front + back).sortedBy { staysLast(it.transport) })
     }
 
     companion object {

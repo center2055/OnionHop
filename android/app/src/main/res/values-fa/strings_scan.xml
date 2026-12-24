@@ -17,6 +17,7 @@
     <string name="scan_sign_in">به نظر می‌رسد این شبکه می‌خواهد اول وارد شوید. این کار را در مرورگر انجام دهید و برگردید.</string>
     <string name="scan_network_changed">چون شبکه تغییر کرد، OnionHop بررسی را متوقف کرد.</string>
     <string name="scan_nothing">هیچ پلی پاسخ نداد. این شبکه احتمالاً این پل‌ها یا خود بررسی را مسدود می‌کند. شاید Snowflake هنوز کار کند و حالت خودکار آن را امتحان می‌کند.</string>
+    <string name="scan_only_vanilla">هیچ پلی که Tor را پنهان می‌کند پاسخ نداد. شاید Snowflake هنوز کار کند و حالت خودکار آن را امتحان می‌کند.</string>
     <string name="scan_automatic">استفاده از حالت خودکار</string>
     <string name="scan_automatic_done">&#x200F;OnionHop حالا از حالت خودکار استفاده می‌کند.</string>
     <plurals name="scan_answers">

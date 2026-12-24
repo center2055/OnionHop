@@ -117,6 +117,21 @@ class BridgeRefresherTest {
         }
     }
 
+    /** Automatic never uses it. */
+    @Test
+    fun `the vanilla list neither holds up the others nor counts as a renewal`() = runTest {
+        val web = FakeWeb(answers)
+        connected({ request, maxBytes ->
+            if (request.url.toString() in Collector.urls(VANILLA)) awaitCancellation() else web.fetch(request, maxBytes)
+        })
+        assertEquals(listOf(webtunnel(30), webtunnel(1)), store().load("IR").country)
+
+        folder.root.listFiles()?.forEach(File::delete)
+        connected(FakeWeb(answers.filterKeys { it == Moat.MAP_URL || it in Collector.urls(VANILLA) }))
+        assertEquals((1..20).map(::vanilla).toSet(), store().load("DE").others.toSet())
+        assertNull(store().renewedAtMillis)
+    }
+
     @Test
     fun `gives up on a slow route in time`() = runTest {
         val refresher = refresher()

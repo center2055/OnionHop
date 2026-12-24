@@ -400,6 +400,20 @@ class SmartConnectorTest {
         assertEquals(setOf(vanilla(41), vanilla(42)), engine.attempts.last().bridges.toSet())
     }
 
+    /** What failed is remembered for each kind of bridge, not for each bridge. */
+    @Test
+    fun `a new bridge that hides Tor goes before the vanilla one that worked`() = runTest {
+        choices = ConnectChoices(ownBridges = listOf(obfs4(1), vanilla(41)))
+        engine = onlyWorks(VANILLA)
+        assertTrue(connector().connect() is ConnectOutcome.Ready)
+        assertEquals(listOf(OBFS4, VANILLA), engine.transports)
+
+        choices = ConnectChoices(ownBridges = listOf(obfs4(1), vanilla(41), obfs4(2)))
+        engine = FakeTorEngine { it.transport == VANILLA || obfs4(2) in it.bridges }
+        assertTrue(connector().connect(tryFirst = VANILLA) is ConnectOutcome.Ready)
+        assertEquals(listOf(OBFS4), engine.transports)
+    }
+
     @Test
     fun `leaves out silent bridges of a chosen type`() = runTest {
         bundled["obfs4.txt"] = (1..8).map(::obfs4).asText()

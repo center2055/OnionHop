@@ -16,6 +16,7 @@
     <string name="scan_sign_in">这个网络似乎要求先登录。请在浏览器中登录，然后返回这里。</string>
     <string name="scan_network_changed">网络已变化，OnionHop 停止了检查。</string>
     <string name="scan_nothing">没有网桥响应。这个网络很可能封锁了这些网桥或这项检查。Snowflake 也许仍能连上，“自动”会尝试使用它。</string>
+    <string name="scan_only_vanilla">能隐藏 Tor 的网桥都没有响应。Snowflake 也许仍能连上，“自动”会尝试使用它。</string>
     <string name="scan_automatic">使用“自动”</string>
     <string name="scan_automatic_done">OnionHop 现在使用“自动”。</string>
     <plurals name="scan_answers">

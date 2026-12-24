@@ -83,12 +83,16 @@ import io.github.center2055.onionhop.vpn.TrafficReading
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicLong
 
-/** One picture. [prepare] can use the screen like a user before it is taken. [hasBar]: with the bar of the app. */
+/**
+ * One picture. [prepare] can use the screen like a user before it is taken. [hasBar]: with the bar of the app.
+ * [isTight]: the narrowest phones have hardly any room for it.
+ */
 internal class Shot(
     val name: String,
     val destination: Destination,
     val prepare: (ComposeTestRule) -> Unit = {},
     val hasBar: Boolean = true,
+    val isTight: Boolean = false,
     val content: @Composable () -> Unit,
 ) {
     val isMain get() = destination in Destination.Top + listOf(Destination.BRIDGE, Destination.SCAN, Destination.OWN_BRIDGES)
@@ -212,6 +216,10 @@ internal val shots: List<Shot> = listOf(
     Shot("own-bridges-several", Destination.OWN_BRIDGES) {
         OwnBridges(ownSettings.copy(chosenBridges = checkedBridges.take(2).map { it.bridge.raw }.toSet()), checked)
     },
+    // Scrolled to the vanilla bridge, as the one from the scan below.
+    Shot("own-bridges-vanilla", Destination.OWN_BRIDGES, prepare = { it.scrollTo(7) }, isTight = true) {
+        OwnBridges(ownSettings, checked)
+    },
     Shot("own-bridges-connecting", Destination.OWN_BRIDGES) {
         val attempt = ConnectionState.Connecting(
             Transport.OBFS4, attempt = 1, attempts = 1, Bootstrap(2, "conn_pt"), lastFailure = null, holdsTraffic = false,
@@ -223,9 +231,13 @@ internal val shots: List<Shot> = listOf(
         OwnBridges(ownSettings.copy(chosenBridges = setOf(checkedBridges[1].bridge.raw)), checked, failure)
     },
     Shot("scan-start", Destination.SCAN) { Scan(ScanState()) },
-    Shot("scan-vanilla", Destination.SCAN, prepare = ::chooseVanilla) { Scan(ScanState()) },
+    Shot("scan-vanilla", Destination.SCAN, prepare = ::chooseVanilla, isTight = true) { Scan(ScanState()) },
     Shot("scan-running", Destination.SCAN) { Scan(found.copy(phase = ScanPhase.RUNNING, results = found.results.drop(24))) },
     Shot("scan-results", Destination.SCAN) { Scan(found, KnownLists(System.currentTimeMillis(), RefreshState.READY)) },
+    Shot("scan-results-vanilla", Destination.SCAN, prepare = { it.scrollTo(5) }, isTight = true) { Scan(found) },
+    Shot("scan-only-vanilla", Destination.SCAN) {
+        Scan(ScanState(ScanPhase.DONE, SCANNED + 1, silent + CheckedBridge(vanilla(13), true, 62)))
+    },
     Shot("scan-lists", Destination.SCAN, prepare = ::scrollDown) {
         Scan(found, KnownLists(LONG_AGO, RefreshState.RUNNING), needsReconnect = true)
     },
@@ -269,7 +281,7 @@ private val GOOD_BRIDGE =
 /** Whatever [number] says, the address is one for examples. */
 private fun obfs4(number: Int) = bridge(GOOD_BRIDGE.replace("192.0.2.10", "192.0.2.$number"))
 
-private fun vanilla(number: Int) = bridge("192.0.2.$number:9001 0123456789ABCDEF0123456789ABCDEF01234567")
+internal fun vanilla(number: Int) = bridge("192.0.2.$number:9001 0123456789ABCDEF0123456789ABCDEF01234567")
 
 private fun webtunnel(name: String) =
     bridge("webtunnel [2001:db8::1]:443 0123456789ABCDEF0123456789ABCDEF01234567 url=https://$name/path ver=0.0.3")
@@ -332,14 +344,18 @@ private fun scrollDown(rule: ComposeTestRule) {
     rule.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
 }
 
+private fun ComposeTestRule.scrollTo(index: Int) {
+    onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollToIndex) { it(index) }
+}
+
 private fun chooseVanilla(rule: ComposeTestRule) {
-    rule.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollToIndex) { it(1) }
+    rule.scrollTo(1)
     rule.mainClock.advanceTimeByFrame()
     rule.onNode(hasTextInAnyFrame(R.string.transport_vanilla)).performSemanticsAction(SemanticsActions.OnClick)
 }
 
 private fun addDamagedBridge(rule: ComposeTestRule) {
-    rule.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollToIndex) { it(inputIndex(1)) }
+    rule.scrollTo(inputIndex(1))
     rule.mainClock.advanceTimeByFrame()
     rule.onNode(hasSetTextAction())
         .performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("obfs4 192.0.2.11 0123456789")) }

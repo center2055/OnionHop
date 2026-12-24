@@ -82,7 +82,7 @@
     <string name="home_next_internet">检查你的网络连接</string>
     <string name="home_next_internet_hint">打开网络设置</string>
     <string name="home_next_automatic">让 OnionHop 选择</string>
-    <string name="home_next_automatic_hint">尝试所有在这里可能有效的方式</string>
+    <string name="home_next_automatic_hint">依次尝试多种方式</string>
     <string name="home_next_bridge">选择其他网桥</string>
     <string name="home_next_bridge_hint">适用于封锁 Tor 的网络</string>
     <string name="home_next_own_bridge_hint">从你自己的列表中选择</string>

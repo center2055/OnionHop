@@ -125,7 +125,8 @@ internal fun ScanContent(
             item(key = "controls") {
                 ScanControls(scan, wanted.size, onStart = { onStart(kind, it) }, onStop, onSave = ::save)
             }
-            if (scan.foundNothing) {
+            if (scan.foundOnlyVanilla) item(key = "only vanilla") { Intro(stringResource(R.string.scan_only_vanilla)) }
+            if (scan.foundNothing || scan.foundOnlyVanilla) {
                 item(key = "other ways") {
                     OtherWays(
                         onUseAutomatic = if (settings.bridgeChoice == BridgeChoice.AUTOMATIC) null else ::useAutomatic,
@@ -172,7 +173,7 @@ private fun ScanControls(
     ScanStatus(scan, R.string.scan_nothing, Modifier.padding(horizontal = Spacing.l))
 }
 
-/** For networks on which no bridge answers. [onUseAutomatic] is null if that is in use already. */
+/** For networks on which no bridge that hides Tor answers. [onUseAutomatic] is null if that is in use already. */
 @Composable
 private fun OtherWays(onUseAutomatic: (() -> Unit)?, onAskTor: () -> Unit) =
     Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {

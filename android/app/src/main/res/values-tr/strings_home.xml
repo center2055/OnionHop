@@ -85,7 +85,7 @@
     <string name="home_next_internet">Bağlantıyı kontrol et</string>
     <string name="home_next_internet_hint">İnternet ayarlarını açar</string>
     <string name="home_next_automatic">Seçimi OnionHop\'a bırak</string>
-    <string name="home_next_automatic_hint">Burada işe yarayabilecek tüm yolları dener</string>
+    <string name="home_next_automatic_hint">Birkaç yolu sırayla dener</string>
     <string name="home_next_bridge">Başka bir köprü seç</string>
     <string name="home_next_bridge_hint">Tor\'u engelleyen ağlar için</string>
     <string name="home_next_own_bridge_hint">Kendi listenizden</string>

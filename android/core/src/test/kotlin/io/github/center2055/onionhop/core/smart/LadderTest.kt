@@ -107,11 +107,12 @@ class LadderTest {
     }
 
     @Test
-    fun `own vanilla bridges lead only if there are no others or those have just failed`() {
+    fun `own vanilla bridges lead only if there are no others`() {
         val mixed = Ladder.of(listOf(OBFS4, WEBTUNNEL, VANILLA))
         assertFalse(mixed.mayStartWith(VANILLA))
         assertEquals(mixed, mixed.promote(VANILLA))
-        assertEquals(listOf(VANILLA, OBFS4, WEBTUNNEL), mixed.sinkFailed(setOf(OBFS4, WEBTUNNEL)).transports)
+        assertEquals(listOf(WEBTUNNEL, OBFS4, VANILLA), mixed.sinkFailed(setOf(OBFS4)).transports)
+        assertEquals("not even if all others failed", mixed, mixed.sinkFailed(setOf(OBFS4, WEBTUNNEL)))
         assertTrue(Ladder.of(listOf(VANILLA)).mayStartWith(VANILLA))
     }
 

@@ -81,8 +81,9 @@ internal class BridgeRefresher(
         var lists = 0
         withTimeoutOrNull(TIME_LIMIT_MILLIS) {
             map = attempt("the map") { tor.get(Moat.MAP_URL).takeIf { CircumventionMap.parse(it) != null } }
-            Collector.TRANSPORTS.forEach { if (refreshList(tor, it)) lists++ }
+            Collector.TRANSPORTS.filter { it.isPluggable }.forEach { if (refreshList(tor, it)) lists++ }
             refreshCountry(tor, map)
+            refreshList(tor, Transport.VANILLA) // Last and not counted: Automatic never uses it.
         }
         // Last, because it marks the refresh as done. One that was cut short or got no list starts again.
         map?.takeIf { lists > 0 }?.let { store.saveMap(it) }

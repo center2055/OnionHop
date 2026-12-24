@@ -91,7 +91,7 @@
     <string name="home_next_internet">Проверить подключение</string>
     <string name="home_next_internet_hint">Откроются настройки интернета</string>
     <string name="home_next_automatic">Доверить выбор OnionHop</string>
-    <string name="home_next_automatic_hint">Испробует все способы, которые могут здесь сработать</string>
+    <string name="home_next_automatic_hint">Пробует несколько способов по очереди</string>
     <string name="home_next_bridge">Выбрать другой мост</string>
     <string name="home_next_bridge_hint">Для сетей, где Tor заблокирован</string>
     <string name="home_next_own_bridge_hint">Из вашего списка</string>

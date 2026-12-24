@@ -89,7 +89,7 @@
     <string name="home_next_internet">Vérifier votre connexion</string>
     <string name="home_next_internet_hint">Ouvre les paramètres Internet</string>
     <string name="home_next_automatic">Laisser OnionHop choisir</string>
-    <string name="home_next_automatic_hint">Essaie tout ce qui peut fonctionner ici</string>
+    <string name="home_next_automatic_hint">Essaie plusieurs moyens, l\'un après l\'autre</string>
     <string name="home_next_bridge">Choisir un autre pont</string>
     <string name="home_next_bridge_hint">Pour les réseaux qui bloquent Tor</string>
     <string name="home_next_own_bridge_hint">Dans votre propre liste</string>
