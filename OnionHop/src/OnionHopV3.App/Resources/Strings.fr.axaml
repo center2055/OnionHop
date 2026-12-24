@@ -104,7 +104,7 @@
   <x:String x:Key="Home.BridgeDataLastUpdateUnknown">dernière mise à jour des données de ponts : pas encore mises à jour.</x:String>
   <x:String x:Key="Home.BridgeDataLastUpdateValue">dernière mise à jour des données de ponts : {0}</x:String>
   <x:String x:Key="Home.SmartConnect">Connexion intelligente (recommandé)</x:String>
-  <x:String x:Key="Home.SmartConnectHint">Choisit automatiquement la meilleure stratégie de connexion Tor pour votre réseau et votre profil de pays. Lorsqu'elle est activée, les paramètres de ponts/censure peuvent être remplacés.</x:String>
+  <x:String x:Key="Home.SmartConnectHint">Trouve un accès à Tor qui fonctionne sur votre réseau. Si les ponts sont activés, le type choisi est essayé en premier, puis d'autres s'il ne fonctionne pas. La sortie choisie est conservée.</x:String>
   <x:String x:Key="Home.Mode">Mode</x:String>
   <x:String x:Key="Home.ModeProxy">Mode proxy</x:String>
   <x:String x:Key="Home.ModeTun">Mode TUN/VPN</x:String>

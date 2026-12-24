@@ -7,9 +7,10 @@ using System.Threading.Tasks;
 namespace OnionHopV3.Core.Services;
 
 /// <summary>
-/// What a Smart Connect connect does around the advisor's plan. It orders the attempts: in a censored
-/// network a quick check of which transports answer at all, then what failed on this network recently
-/// goes last and what worked here before goes first. And it remembers how each attempt went. The app
+/// What a Smart Connect connect does around the advisor's plan. It orders the attempts: the bridge type
+/// the user picked goes first; for the rest, in a censored network a quick check of which transports
+/// answer at all, then what failed on this network recently goes last and what worked here before goes
+/// first. And it remembers how each attempt went. The app
 /// and the CLI both connect through one of these; the CLI used to take the bare plan and remember
 /// nothing, so it retried the same failing transports on every connect (#89).
 /// </summary>
@@ -60,6 +61,18 @@ public sealed class SmartConnectSession
         _networkKey = null;
         Plan = null;
 
+        var chosenType = SmartConnectAdvisor.GetChosenBridgeType(baseOptions);
+        if (chosenType != null)
+        {
+            notice($"Smart Connect: starting with the bridge type you chose ({chosenType}).");
+        }
+        else if (baseOptions.UseTorBridges &&
+                 string.Equals(baseOptions.SelectedBridgeType?.Trim(), "custom", StringComparison.OrdinalIgnoreCase) &&
+                 !string.Equals(baseOptions.BridgeSourceMode, OnionHopConnectOptions.BridgeSourceCustom, StringComparison.Ordinal))
+        {
+            notice("Note: your own bridges are only used when Bridge source is set to \"Custom list\" in Settings.");
+        }
+
         try
         {
             var plan = await _advisor.BuildPlanAsync(baseOptions, log, token).ConfigureAwait(false);
@@ -67,7 +80,9 @@ public sealed class SmartConnectSession
             planned?.Invoke(plan);
             if (plan.Strategies.Count > 0)
             {
-                var strategies = plan.Strategies;
+                // The bridge type the user picked goes first and is not up for ordering: only the
+                // rest, the fallback, is sorted by what is reachable and what this network remembers.
+                var (chosen, strategies) = SmartConnectAdvisor.TakeChosenBridge(plan.Strategies, baseOptions);
 
                 // Reachability racing: in restricted/severe networks, concurrently probe which bridge
                 // transports get through at all and try the dead ones last, instead of spending a whole
@@ -94,8 +109,9 @@ public sealed class SmartConnectSession
                     strategies = demoted;
                 }
 
-                // Success memory: what worked on this network before goes first; the rest of the ladder
-                // stays as the fallback. If everything fails, the memory is forgotten (RecordAllFailed).
+                // Success memory: what worked on this network before goes first (after the picked type);
+                // the rest of the ladder stays as the fallback. If everything fails, the memory is
+                // forgotten (RecordAllFailed).
                 var remembered = _memory.TryGet(_networkKey);
                 if (remembered != null)
                 {
@@ -103,13 +119,15 @@ public sealed class SmartConnectSession
                     if (promoted.Count > 0 &&
                         !string.Equals(promoted[0].Name, strategies[0].Name, StringComparison.OrdinalIgnoreCase))
                     {
-                        notice($"Smart Connect: trying '{remembered.Transport}' first (worked on this network before).");
+                        notice(chosen == null
+                            ? $"Smart Connect: trying '{remembered.Transport}' first (worked on this network before)."
+                            : $"Smart Connect: trying '{remembered.Transport}' after that (worked on this network before).");
                     }
 
-                    return promoted;
+                    strategies = promoted;
                 }
 
-                return strategies;
+                return chosen == null ? strategies : strategies.Prepend(chosen).ToList();
             }
 
             _networkKey = null;
@@ -126,7 +144,14 @@ public sealed class SmartConnectSession
             notice($"Smart Connect planner failed: {ex.Message}. Falling back to generic profile.");
         }
 
-        var genericFallback = SmartConnectAdvisor.BuildStrategiesForRisk(baseOptions, SmartConnectAdvisor.RiskLevel.Unknown);
+        var (chosenBridge, genericFallback) = SmartConnectAdvisor.TakeChosenBridge(
+            SmartConnectAdvisor.BuildStrategiesForRisk(baseOptions, SmartConnectAdvisor.RiskLevel.Unknown),
+            baseOptions);
+        if (chosenBridge != null)
+        {
+            return genericFallback.Prepend(chosenBridge).ToList();
+        }
+
         if (genericFallback.Count > 0)
         {
             return genericFallback;

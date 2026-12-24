@@ -44,4 +44,42 @@ public class TorControlParsingTests
         Assert.Empty(TorService.ParseConnectedOrFingerprints(""));
         Assert.Empty(TorService.ParseConnectedOrFingerprints("$notahex~x CONNECTED"));
     }
+
+    private const string PinnedExit = "ABCDEF0123456789ABCDEF0123456789ABCDEF01";
+    private const string ValidList = "250-consensus/valid-until=2026-12-24 15:00:00\r\n250 OK";
+    private const string NotListedReply = $"552 Unrecognized key \"ns/id/{PinnedExit}\"";
+    private static readonly DateTime Now = new(2026, 12, 24, 12, 0, 0, DateTimeKind.Utc);
+
+    private static string ListedReply(string flags) =>
+        $"250+ns/id/{PinnedExit}=\r\n" +
+        "r example q83vASNFZ4mrze8BI0VniavN7wE AAAAAAAAAAAAAAAAAAAAAAAAAAA 2026-12-24 08:00:00 192.0.2.10 443 0\r\n" +
+        $"s {flags}\r\nw Bandwidth=1000\r\n.\r\n250 OK";
+
+    [Theory]
+    [InlineData("Exit Fast Running Valid", "Usable")]
+    [InlineData("Fast Running Valid", "NotAnExit")]
+    public void A_pinned_exit_in_the_relay_list_is_judged_by_its_flags(string flags, string expected)
+    {
+        Assert.Equal(expected, TorService.ParsePinnedExitState(ValidList, ListedReply(flags), Now)?.ToString());
+    }
+
+    [Fact]
+    public void A_pinned_exit_missing_from_a_valid_relay_list_is_not_listed()
+    {
+        Assert.Equal(TorService.PinnedExitState.NotListed, TorService.ParsePinnedExitState(ValidList, NotListedReply, Now));
+    }
+
+    [Theory]
+    // An expired list from an earlier session: the relay may be back since.
+    [InlineData("250-consensus/valid-until=2026-12-24 12:00:00\r\n250 OK", NotListedReply)]
+    // No list yet.
+    [InlineData("552 Unrecognized key \"consensus/valid-until\"", NotListedReply)]
+    [InlineData("250-consensus/valid-until=\r\n250 OK", NotListedReply)]
+    [InlineData("", NotListedReply)]
+    [InlineData(ValidList, $"250-ns/id/{PinnedExit}=\r\n250 OK")]
+    [InlineData(ValidList, "")]
+    public void Without_a_clear_answer_nothing_is_said_about_the_pinned_exit(string validUntil, string relay)
+    {
+        Assert.Null(TorService.ParsePinnedExitState(validUntil, relay, Now));
+    }
 }

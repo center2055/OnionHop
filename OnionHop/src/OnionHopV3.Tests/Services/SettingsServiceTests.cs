@@ -91,6 +91,34 @@ public sealed class SettingsServiceTests
         }
     }
 
+    [Theory]
+    [InlineData("{\"SelectedBridgeType\":\"obfs4\"}", null)]
+    [InlineData("{\"SelectedBridgeType\":\"obfs4\",\"BridgeTypeDefaultsVersion\":1}", 1)]
+    public void Changing_another_setting_passes_the_bridge_type_marker_on_as_it_was(string saved, int? expected)
+    {
+        // The CLI loads the app's settings, changes one of them and saves the rest. It must not mark an
+        // old "obfs4" as chosen before the app has looked at it, nor lose the mark of a chosen one.
+        var dir = CreateTempDir();
+        try
+        {
+            var service = new SettingsService(dir);
+            File.WriteAllText(service.SettingsPath, saved);
+
+            var settings = service.Load();
+            Assert.NotNull(settings);
+            settings.ProxyScopeMode = OnionHopConnectOptions.ProxyScopeLocalOnly;
+            service.Save(settings);
+
+            var loaded = service.Load();
+            Assert.Equal("obfs4", loaded?.SelectedBridgeType);
+            Assert.Equal(expected, loaded?.BridgeTypeDefaultsVersion);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
     [Fact]
     public void Load_returns_null_and_quarantines_a_corrupt_file()
     {

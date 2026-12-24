@@ -144,6 +144,8 @@ public sealed class OnionHopClient : IDisposable
     private volatile int _bootstrapPercent;
     // The text of the last bootstrap step ("Connecting to a relay"), so a timeout can say where it stopped.
     private volatile string? _bootstrapSummary;
+    // Tor was started again within the same attempt, which then gets its whole time budget back.
+    private volatile bool _restartAttemptClock;
     private string _currentIp = "--.--.--.--";
 
     private bool _dependencyDownloadInProgress;
@@ -787,8 +789,17 @@ public sealed class OnionHopClient : IDisposable
         }
     }
 
+    /// <summary>
+    /// The last connect ended because the pinned exit relay is not in Tor's relay list, or is no exit.
+    /// No other way into Tor helps then, so Smart Connect stops instead of trying the rest.
+    /// </summary>
+    public bool PinnedExitUnavailable { get; private set; }
+
+    private sealed class PinnedExitUnavailableException(string message) : InvalidOperationException(message);
+
     public async Task ConnectAsync(OnionHopConnectOptions options, CancellationToken token)
     {
+        PinnedExitUnavailable = false;
         StartupLogger.Write("OnionHopClient.ConnectAsync: Starting...");
         
         if (_isConnecting)
@@ -1000,6 +1011,7 @@ public sealed class OnionHopClient : IDisposable
         using var stopDeadlineWatch = new CancellationTokenSource();
         _bootstrapPercent = 0;
         _bootstrapSummary = null;
+        _restartAttemptClock = false;
         if (progressAwareDeadline)
         {
             _ = WatchAttemptDeadlineAsync(connectTimeout!.Value, timeoutCts, stopDeadlineWatch.Token);
@@ -1045,7 +1057,24 @@ public sealed class OnionHopClient : IDisposable
             // this connect; foreign proxies are never touched.
             _proxyService.ClearStaleTorProxy(RaiseLog);
 
-            var resolvedOptions = await StartTorWithBridgeFallbackAsync(options, timeoutCts.Token).ConfigureAwait(false);
+            OnionHopConnectOptions resolvedOptions;
+            try
+            {
+                resolvedOptions = await StartTorWithBridgeFallbackAsync(options, timeoutCts.Token).ConfigureAwait(false);
+            }
+            catch (PinnedExitUnavailableException ex) when (!options.StrictManualExitNodeFingerprint)
+            {
+                // "Strict" is off, so the user allows another exit. Tor has no such fallback of its own
+                // (StrictNodes does not apply to ExitNodes): start it again without the pinned relay.
+                RaiseLog($"Note: {ex.Message}");
+                await CleanupFailedBridgeAttemptAsync().ConfigureAwait(false);
+                _bootstrapPercent = 0;
+                _bootstrapSummary = null;
+                _restartAttemptClock = true;
+                resolvedOptions = await StartTorWithBridgeFallbackAsync(
+                    options with { ExitNodeFingerprint = null }, timeoutCts.Token).ConfigureAwait(false);
+            }
+
             _activeOptions = resolvedOptions;
 
             if (resolvedOptions.OnionDnsProxyEnabled)
@@ -1281,6 +1310,7 @@ public sealed class OnionHopClient : IDisposable
         }
         catch (Exception ex)
         {
+            PinnedExitUnavailable = ex is PinnedExitUnavailableException;
             RaiseLog($"Connect failed: {ex.Message}");
             await DisconnectCoreAsync(disableStatusUpdate: true).ConfigureAwait(false);
             SetStatus(
@@ -1320,6 +1350,13 @@ public sealed class OnionHopClient : IDisposable
             {
                 await Task.Delay(TimeSpan.FromSeconds(1), stop).ConfigureAwait(false);
                 var now = DateTime.UtcNow;
+                if (_restartAttemptClock)
+                {
+                    _restartAttemptClock = false;
+                    started = now;
+                    lastProgressUtc = now;
+                }
+
                 var percent = _bootstrapPercent;
                 // Any change counts: a lower number means Tor started over (the automatic-bridge
                 // fallback moving to its next transport), which is activity too.
@@ -3281,6 +3318,11 @@ public sealed class OnionHopClient : IDisposable
             {
                 throw;
             }
+            catch (PinnedExitUnavailableException)
+            {
+                // Another transport does not bring the pinned exit relay back.
+                throw;
+            }
             catch (Exception ex)
             {
                 lastError = ex;
@@ -3565,7 +3607,67 @@ public sealed class OnionHopClient : IDisposable
         };
 
         await _torService.StartAsync(config, token).ConfigureAwait(false);
+        if (!string.IsNullOrWhiteSpace(options.ExitNodeFingerprint))
+        {
+            _ = WatchPinnedExitAsync(options, _bootstrapSource, token);
+        }
+
         await _bootstrapSource.Task.ConfigureAwait(false);
+    }
+
+    private static readonly TimeSpan PinnedExitCheckInterval = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// While Tor connects: is the pinned exit relay in its relay list at all? Tor never finishes
+    /// connecting without it, and the attempt used to run into its timeout with a message about a
+    /// stalled download. Ends with the attempt.
+    /// </summary>
+    private async Task WatchPinnedExitAsync(
+        OnionHopConnectOptions options,
+        TaskCompletionSource<bool> bootstrap,
+        CancellationToken token)
+    {
+        var fingerprint = options.ExitNodeFingerprint!;
+        while (!bootstrap.Task.IsCompleted)
+        {
+            TorService.PinnedExitState? state;
+            try
+            {
+                await Task.Delay(PinnedExitCheckInterval, token).ConfigureAwait(false);
+                state = await _torService.TryGetPinnedExitStateAsync(fingerprint, token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception)
+            {
+                // The control port is not up yet or did not answer: ask again.
+                continue;
+            }
+
+            if (state is not { } known)
+            {
+                continue;
+            }
+
+            if (known == TorService.PinnedExitState.Usable)
+            {
+                return;
+            }
+
+            // Without the Exit flag a relay may still let out a few ports. Someone who connects by hand
+            // with such a relay keeps being able to.
+            if (known == TorService.PinnedExitState.NotAnExit && options.SmartConnectAttemptTimeoutSeconds is null)
+            {
+                RaiseLog("Note: Tor does not list the exit relay you pinned as an exit, so most websites will not load through it.");
+                return;
+            }
+
+            bootstrap.TrySetException(new PinnedExitUnavailableException(
+                DescribeUnavailablePinnedExit(fingerprint, known, options.StrictManualExitNodeFingerprint)));
+            return;
+        }
     }
 
     private async Task StartArtiAsync(OnionHopConnectOptions options, CancellationToken token)
@@ -5214,6 +5316,20 @@ public sealed class OnionHopClient : IDisposable
         return strict
             ? message + " \"Strict manual exit fingerprint\" is on: if that relay is offline or blocked, nothing connects. Clear the field to let Tor choose."
             : message + " If that relay is unavailable, Tor uses another one.";
+    }
+
+    /// <summary>
+    /// Why a pinned exit relay stops the connect, and what to do. Together with "Connect failed: " it
+    /// has to fit the 140 characters of the Latest activity line on Home.
+    /// </summary>
+    internal static string DescribeUnavailablePinnedExit(string fingerprint, TorService.PinnedExitState state, bool strict)
+    {
+        var name = fingerprint.Trim().TrimStart('$');
+        var shown = name.Length > 8 ? name[..8] + "..." : name;
+        var what = state == TorService.PinnedExitState.NotAnExit ? "is not an exit relay" : "is offline or gone";
+        return strict
+            ? $"The exit relay you pinned ({shown}) {what}. Clear or change it under Settings, Advanced, to connect again."
+            : $"The exit relay you pinned ({shown}) {what}, so Tor uses another one.";
     }
 
     /// <summary>

@@ -104,7 +104,7 @@
   <x:String x:Key="Home.BridgeDataLastUpdateUnknown">Bridge-Daten zuletzt aktualisiert: noch nicht aktualisiert.</x:String>
   <x:String x:Key="Home.BridgeDataLastUpdateValue">Bridge-Daten zuletzt aktualisiert: {0}</x:String>
   <x:String x:Key="Home.SmartConnect">Smart Connect (empfohlen)</x:String>
-  <x:String x:Key="Home.SmartConnectHint">W&#228;hlt automatisch die beste Tor-Verbindungsstrategie f&#252;r dein Netzwerk und L&#228;nderprofil. Wenn aktiviert, k&#246;nnen Bridge-/Zensur-Einstellungen &#252;berschrieben werden.</x:String>
+  <x:String x:Key="Home.SmartConnectHint">Findet einen Weg zu Tor, der in deinem Netzwerk funktioniert. Sind Bridges an, wird der gewählte Typ zuerst versucht, danach andere, falls er nicht funktioniert. Der gewählte Exit bleibt erhalten.</x:String>
   <x:String x:Key="Home.Mode">Modus</x:String>
   <x:String x:Key="Home.ModeProxy">Proxy-Modus</x:String>
   <x:String x:Key="Home.ModeTun">TUN/VPN-Modus</x:String>

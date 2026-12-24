@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -483,6 +484,101 @@ internal sealed class TorService : IDisposable
         }
 
         return result;
+    }
+
+    /// <summary>What tor's relay list says about the relay pinned as exit.</summary>
+    internal enum PinnedExitState
+    {
+        Usable,
+        NotListed,
+        NotAnExit
+    }
+
+    /// <summary>
+    /// Asks tor for a relay's entry in its current relay list. Null while tor has no valid list yet or
+    /// the control port does not answer. An expired list from an earlier session does not count: the
+    /// relay may be back since.
+    /// </summary>
+    public async Task<PinnedExitState?> TryGetPinnedExitStateAsync(string fingerprint, CancellationToken token)
+    {
+        var port = await GetControlPortAsync(token);
+        if (!port.HasValue)
+        {
+            return null;
+        }
+
+        var cookie = await GetControlCookieHexAsync(token);
+        if (string.IsNullOrWhiteSpace(cookie))
+        {
+            return null;
+        }
+
+        using var client = new TcpClient();
+        await client.ConnectAsync(IPAddress.Loopback, port.Value, token);
+
+        await using var stream = client.GetStream();
+        using var reader = new StreamReader(stream, Encoding.ASCII);
+        using var writer = new StreamWriter(stream, Encoding.ASCII)
+        {
+            NewLine = "\r\n",
+            AutoFlush = true
+        };
+
+        await writer.WriteLineAsync($"AUTHENTICATE {cookie}");
+        var authResponse = await ReadControlResponseAsync(reader).WaitAsync(token);
+        if (!authResponse.StartsWith("250", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        // Two requests: with one unknown key in it, tor answers a GETINFO with the error only.
+        await writer.WriteLineAsync("GETINFO consensus/valid-until");
+        var validUntil = await ReadControlResponseAsync(reader).WaitAsync(token);
+        await writer.WriteLineAsync($"GETINFO ns/id/{fingerprint.Trim().TrimStart('$')}");
+        var relay = await ReadControlResponseAsync(reader).WaitAsync(token);
+        await writer.WriteLineAsync("QUIT");
+
+        return ParsePinnedExitState(validUntil, relay, DateTime.UtcNow);
+    }
+
+    // "250-consensus/valid-until=2026-12-24 15:00:00", then either "552 Unrecognized key ..." for a
+    // relay that is not listed, or its entry, whose "s" line holds the flags. Internal for tests.
+    internal static PinnedExitState? ParsePinnedExitState(string validUntilResponse, string relayResponse, DateTime utcNow)
+    {
+        const string key = "consensus/valid-until=";
+        var at = validUntilResponse.IndexOf(key, StringComparison.Ordinal);
+        if (at < 0)
+        {
+            return null;
+        }
+
+        var value = validUntilResponse[(at + key.Length)..].Split('\n')[0].Trim().Trim('"');
+        if (!DateTime.TryParseExact(
+                value,
+                "yyyy-MM-dd HH:mm:ss",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                out var validUntil) ||
+            validUntil <= utcNow)
+        {
+            return null;
+        }
+
+        if (relayResponse.StartsWith("552", StringComparison.Ordinal))
+        {
+            return PinnedExitState.NotListed;
+        }
+
+        foreach (var rawLine in relayResponse.Split('\n'))
+        {
+            var line = rawLine.Trim();
+            if (line.StartsWith("s ", StringComparison.Ordinal))
+            {
+                return Array.IndexOf(line.Split(' '), "Exit") >= 0 ? PinnedExitState.Usable : PinnedExitState.NotAnExit;
+            }
+        }
+
+        return null;
     }
 
     public void Stop()

@@ -104,7 +104,7 @@
   <x:String x:Key="Home.BridgeDataLastUpdateUnknown">网桥数据上次更新：尚未更新。</x:String>
   <x:String x:Key="Home.BridgeDataLastUpdateValue">网桥数据上次更新：{0}</x:String>
   <x:String x:Key="Home.SmartConnect">智能连接（推荐）</x:String>
-  <x:String x:Key="Home.SmartConnectHint">自动为你的网络和国家/地区情况选择最佳 Tor 连接策略。启用后，网桥/反审查设置可能会被覆盖。</x:String>
+  <x:String x:Key="Home.SmartConnectHint">自动找到在你的网络中可用的 Tor 连接方式。启用网桥时，会先尝试你选择的类型，不行再尝试其他类型。你选择的出口会保留。</x:String>
   <x:String x:Key="Home.Mode">模式</x:String>
   <x:String x:Key="Home.ModeProxy">代理模式</x:String>
   <x:String x:Key="Home.ModeTun">TUN/VPN 模式</x:String>

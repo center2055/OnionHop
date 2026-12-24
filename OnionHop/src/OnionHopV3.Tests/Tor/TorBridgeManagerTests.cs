@@ -664,4 +664,14 @@ public sealed class TorBridgeManagerTests
     {
         Assert.False(TorBridgeManager.TryParsePluginLineForPreflight(line, out _, out _));
     }
+
+    [Theory]
+    [InlineData("meek", true)]
+    [InlineData("meek-azure", true)]
+    [InlineData("snowflake", false)]
+    public void A_meek_lite_line_is_for_both_names_of_meek(string bridgeType, bool expected)
+    {
+        Assert.Equal(expected, TorBridgeManager.IsLineForBridgeType(
+            "meek_lite 192.0.2.20:80 url=https://example.org front=example.org", bridgeType));
+    }
 }

@@ -108,6 +108,8 @@ public sealed class HomeStatusTests
     [InlineData("12:00:01 WARNING: tunnel check FAILED.", "danger")]
     [InlineData("12:00:01 Connect failed: timeout", "danger")]
     [InlineData("12:00:01 Kill switch engaged because the tunnel stopped unexpectedly.", "warning")]
+    [InlineData("12:00:01 Note: obfs4 bridges did not get through on this network, so Smart Connect connected without a bridge.", "warning")]
+    [InlineData("12:00:01 Connect failed: The exit relay you pinned (ABCDEF01...) is offline or gone.", "danger")]
     public void Latest_activity_gets_the_right_tone(string line, string tone)
     {
         // "Disconnected" contains "connected" and used to get the green dot.
