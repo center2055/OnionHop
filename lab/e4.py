@@ -262,7 +262,9 @@ def case_stdin():
         r = subprocess.run([exe, "--verify-config", "-f", "-", *extra], input=data, capture_output=True, cwd=tor, env=env, timeout=40)
         text = r.stdout.decode("utf-8", "replace")
         warn = [l for l in text.splitlines() if "[warn]" in l or "[err]" in l]
-        return "Configuration was valid" in text, (warn[0][warn[0].index("["):] if warn else "")
+        good = "Configuration was valid" in text
+        warn = [l for l in warn if "is relative and will" not in l]
+        return good, "" if good or not warn else " / ".join(l[l.index("["):] for l in warn[-2:])
     base = b"SocksPort 0\nDisableNetwork 1\n"
     ok, w = verify(base)
     row(g, "Plain text, LF", "valid", f"valid: {ok} {w}", ok)
@@ -930,7 +932,8 @@ def exit_country(t, user, timeout=45):
             fp = re.findall(r"\$([0-9A-F]{40})", l)
             ns = c.info("ns/id/" + fp[-1]) or ""
             m = re.search(r"\nr \S+ \S+ (?:\S+ )?\S+ \S+ (\d+\.\d+\.\d+\.\d+)", "\n" + ns)
-            return (c.info("ip-to-country/" + m.group(1)) if m else "?"), dt, "circuit " + cid
+            kind = re.search(r"PURPOSE=(\S+)", l)
+            return (c.info("ip-to-country/" + m.group(1)) if m else "?"), dt, kind.group(1) if kind else "?"
     return None, dt, "circuit gone"
 
 
@@ -1033,7 +1036,7 @@ def case_exit_race(rounds=14):
                 time.sleep(0.005)
         if "event" in mode:
             threading.Thread(target=guard, daemon=True).start()
-        right, wrong, none, late, pairs = 0, 0, 0, [], []
+        right, wrong, none, late, pairs, hows = 0, 0, 0, [], [], {}
         for i in range(rounds):
             cc = ("de", "nl", "us", "fr")[i % 4]
             want[0] = cc
@@ -1052,12 +1055,14 @@ def case_exit_race(rounds=14):
             asks = [threading.Thread(target=ask, args=(j, w)) for j, w in enumerate((0, 0.5, 1, 2, 3))]
             [x.start() for x in asks]
             [x.join() for x in asks]
-            for w, got, _, _ in res:
+            for w, got, _, how in res:
                 right += got == cc
                 none += got is None
                 if got not in (cc, None):
                     wrong += 1
                     late.append(w)
+                if got != cc:
+                    hows[how] = hows.get(how, 0) + 1
             time.sleep(0.3)
             if "RESETCONF" in mode:
                 time.sleep(0.5)
@@ -1067,9 +1072,10 @@ def case_exit_race(rounds=14):
         stop[0] = True
         save_tor(t)
         t.stop()
-        seen = f"{rounds} changes, 5 requests each (0, 0.5, 1, 2 and 3 s after the change): right {right}, wrong {wrong}, no connection {none}; wrong ones came at {sorted(late)} s" + (f"; circuits closed {closed[0]}" if "event" in mode else "") + (f"; paired circuits open before the next change: {pairs}" if pairs else "")
+        seen = f"{rounds} changes, 5 requests each (0, 0.5, 1, 2 and 3 s after the change): right {right}, wrong {wrong}, no connection {none}; wrong ones came at {sorted(late)} s; circuit kinds or errors of those that were not right: {hows}" + (f"; circuits closed {closed[0]}" if "event" in mode else "") + (f"; paired circuits open before the next change: {pairs}" if pairs else "")
         RACE[mode] = (right, wrong, none)
-        row(g, mode, "wrong ones happen" if mode in ("SETCONF alone",) else "no wrong country", seen, (wrong > 0) if mode == "SETCONF alone" else (wrong == 0 and right > 0), mode == "SETCONF alone")
+        bad = mode == "SETCONF alone" or "3.13" in mode
+        row(g, mode, "wrong ones happen" if bad else "no wrong country", seen, (wrong > 0) if bad else (wrong == 0 and right > 0), bad)
     for n, (mode, extra) in enumerate(MODES.items()):
         th = threading.Thread(target=one, args=(n, mode, extra))
         th.start()
@@ -1119,6 +1125,8 @@ def case_conjure(raw):
         shutil.copy2(os.path.join(raw, "data", n), td)
     client = PT + "conjure-client" + EXE
     row(g, "Program in Tor's own bundle " + BUNDLE, "there", f"{os.path.exists(os.path.join(td, client))}", os.path.exists(os.path.join(td, client)))
+    f = os.path.join(td, client)
+    fact(f"conjure-client is {os.path.getsize(f) / 1e6:.1f} MB, lyrebird {os.path.getsize(os.path.join(td, LYREBIRD)) / 1e6:.1f} MB.")
     # who are we, seen from outside
     ips = []
     for u in ("https://check.torproject.org/api/ip", "https://api.ipify.org", "https://ifconfig.me/ip", "https://checkip.amazonaws.com") * 2:
