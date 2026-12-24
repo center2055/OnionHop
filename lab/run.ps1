@@ -133,6 +133,14 @@ finally {
     & pktmon stop 2>&1 | Out-Null
 }
 
+if ($Part -eq 'd' -and $CaptureFrom) {
+    try { Phase-Flood } catch { Say "the refused connections stopped early: $($_.Exception.Message)" }
+    & pktmon stop 2>&1 | Out-Null
+    Get-Process -Name 'sing-box' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Stop-FakeTor
+    if ($FirewallBefore) { foreach ($f in $FirewallBefore) { Set-NetFirewallProfile -Name $f.Name -Enabled $f.Enabled -ErrorAction SilentlyContinue } }
+}
+
 try {
     Say 'reading the capture'
     & pktmon etl2pcap "$Lab\work\cap.etl" --out "$Lab\work\cap.pcapng" 2>&1 | Out-Host

@@ -40,6 +40,10 @@ function Read-Program([string]$file, [string]$arguments, [int]$seconds = 60) {
 function Add-NamePolicy { Add-DnsClientNrptRule -Namespace '.' -NameServers '172.19.0.2'; & $script:Apps.other flush | Out-Null; Start-Sleep -Seconds 1 }
 function Remove-NamePolicy { Get-DnsClientNrptRule | Remove-DnsClientNrptRule -Force; & $script:Apps.other flush | Out-Null }
 
+# Names without a dot also go out to the local network by mDNS, LLMNR and NetBIOS: closes these ports for all programs.
+function Add-NameBlock { New-NetFirewallRule -Name 'e1names' -DisplayName 'e1names' -Direction Outbound -Protocol UDP -RemotePort 5353, 5355, 137 -Action Block | Out-Null }
+function Remove-NameBlock { Remove-NetFirewallRule -Name 'e1names' -ErrorAction SilentlyContinue }
+
 function Get-ShortPath([string]$path) { return (New-Object -ComObject Scripting.FileSystemObject).GetFile($path).ShortPath }
 
 # All cases at the same time, one process per program. The answers go into $R.

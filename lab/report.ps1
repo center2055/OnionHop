@@ -88,9 +88,10 @@ function Report-Whole {
     Row $g 'the same, own UDP question of a Tor program' 'fake address, nothing on the wire' ((Txt $R.r5) + (Leak 'r5')) ((Fake4 $R.r5) -and (NoLeak 'r5'))
     Row $g 'program without a rule, by name' 'Tor with the common login' (Txt $R.o1) (IsTor $R.o1 'rest')
     Row $g 'program without a rule, UDP' 'refused at once' (Txt $R.o2) (-not $R.o2.answer -and $R.o2.ms -lt 1500)
-    foreach ($x in @(@('f1', '70 connections in a row of a blocked program, no_drop on', 'all refused in about 2 s'), @('f2', 'counter test: the same with no_drop off', 'some wait for nothing'))) {
-        $ms = @($R[$x[0]].series | ForEach-Object { [int](($_ -split ':')[1] -replace 'ms', '') }); $slow = @($ms | Where-Object { $_ -gt 4500 }).Count
-        Row $g $x[1] $x[2] "$($ms.Count) tries, $slow waited longer than 4.5 s, longest $(($ms | Measure-Object -Maximum).Maximum) ms" ($(if ($x[0] -eq 'f1') { $slow -eq 0 -and $ms.Count -eq 70 } else { $slow -gt 0 }))
+    foreach ($x in @(@('f1', '70 connections in a row of a blocked program, no_drop on', 'sing-box refuses every one', 'whole'), @('f2', 'counter test: the same with no_drop off', 'sing-box stops answering after 50', 'whole-drop'))) {
+        $all = @($R[$x[0]].series); $slow = @($all | Where-Object { [int](($_ -split ':')[1] -replace 'ms', '') -gt 4500 }).Count
+        $flood = @(Get-ChildItem "$Out\logs\*-$($x[3]).log" -ErrorAction SilentlyContinue | Select-String 'dropped due to flooding').Count
+        Row $g $x[1] $x[2] "$($all.Count) tries, $(@($all | Where-Object { $_ -notlike '*:no' }).Count) got through, sing-box threw away $flood; $slow programs waited longer than 4.5 s (see 'Many refused connections')" ($(if ($x[0] -eq 'f1') { $flood -eq 0 -and $all.Count -eq 70 -and @($all | Where-Object { $_ -notlike '*:no' }).Count -eq 0 } else { $flood -gt 0 }))
     }
     $ping = @($Capture.events | Where-Object { $_.proto -eq 'icmp' -and $_.src -eq $RealIp -and $_.dst -eq '9.9.9.9' })
     Row $g 'ping' 'refused, nothing on the wire' "$([regex]::Match("$($R.i0)", 'Reply from [^:]+: [^.]+|Request timed out').Value), $($ping.Count) echo packets on the wire" ($ping.Count -eq 0 -and "$($R.i0)" -notmatch 'time[=<]')
@@ -173,7 +174,7 @@ function Report-Changes {
     }
 
     $g = 'Names at home with a DNS server that knows them (127.0.0.1 stands for the router)'
-    foreach ($x in @(@('h1', 'name.lan through the Windows DNS service', $true), @('h2', 'name without a dot, tunnel adapter without a search domain', $false), @('h3', 'name without a dot, own UDP question', $true), @('h4', 'name without a dot, tunnel adapter with the search domain "lan", Tor program', $true), @('h5', 'the same, direct program', $true), @('h6', 'name.lan, tunnel adapter with the search domain', $true), @('h7', 'name without a dot, search domain and the Windows policy for all names', $true), @('h8', 'name.lan, the same', $true))) {
+    foreach ($x in @(@('h1', 'name.lan through the Windows DNS service', $true), @('h2', 'name without a dot, tunnel adapter without a search domain', $false), @('h3', 'name without a dot, own UDP question', $true), @('h4', 'name without a dot, tunnel adapter with the search domain "lan", Tor program', $true), @('h5', 'the same, direct program', $true), @('h6', 'name.lan, tunnel adapter with the search domain', $true), @('h11', 'name without a dot that does not exist, tunnel adapter with the search domain', $false), @('h12', 'name.lan that does not exist', $false), @('h7', 'name without a dot, search domain and the Windows policy for all names', $true), @('h8', 'name.lan, the same', $true))) {
         $ok = (@($R[$x[0]].res) -contains $RealIp) -or (@($R[$x[0]].ans) -contains "A $RealIp")
         Row $g $x[1] $(if ($x[2]) { 'its address' } else { 'counter test: not found' }) (((Txt $R[$x[0]]) -replace [regex]::Escape($RealIp), '<address of the printer>') + (Leak $x[0])) ($ok -eq $x[2])
     }
@@ -318,9 +319,11 @@ function Report-Questions {
         Row $g "${x}: speed through the tunnel to a port of this computer" 'fact' "$($R["sd$x"].mbit) Mbit/s" 'info'
         Row $g "${x}: Windows Firewall blocks all incoming connections" 'TCP still works' "Tor program: $(Txt $R["sf$x"]); direct program: $(Txt $R["sg$x"]); its UDP: $(Txt $R["sh$x"])" $(if ($x -eq 'gvisor') { (IsTor $R["sf$x"]) -and (IsNet $R["sg$x"]) } else { 'info' })
     }
-    foreach ($x in 'gvisor', 'mixed', 'system') {
-        $text = @(foreach ($i in 1..3) { $ms = @($R["bf$x$i"].series | ForEach-Object { [int](($_ -split ':')[1] -replace 'ms', '') }); "$($ms.Count) tries: $(@($ms | Where-Object { $_ -gt 3500 }).Count) without an answer ($($R["bf$x${i}c"]))" })
-        Row $g "${x}: many connections of a blocked program" 'fact' ($text -join '; ') 'info'
+    $g = 'Many refused connections of a blocked program'
+    $what = @{ gvisor = '40 connections, one every 30 ms'; again = 'the same tunnel, again at once'; later = 'the same tunnel, again after 12 s'; v6 = 'the same over IPv6'; fwoff = 'Windows Firewall off'; loose = 'strict_route off'; mixed = 'network stack mixed'; slow = '20 connections, one every 400 ms'; none = 'no tunnel: 127.0.0.1, closed port' }
+    foreach ($x in $Flood) {
+        $ms = @($R["bf$x"].series | ForEach-Object { [int](($_ -split ':')[1] -replace 'ms', '') })
+        Row $g $what[$x] 'fact' "$($ms.Count) tries, $(@($ms | Where-Object { $_ -gt 3500 }).Count) without an answer in 4 s, the others $(($ms | Where-Object { $_ -le 3500 } | Measure-Object -Minimum -Maximum | ForEach-Object { "$($_.Minimum) to $($_.Maximum)" })) ms; $($R["bf${x}c"])" 'info'
     }
 }
 

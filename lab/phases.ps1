@@ -4,7 +4,7 @@ function Invoke-Phases {
         'a' { Phase-Baseline; Add-IcmpRule; Phase-Whole; Phase-Counter; Phase-Sites; Phase-Some }
         'b' { Phase-DnsChange; Phase-Stop; Phase-BrowserStop; Phase-Epoch; Phase-SecondAdapter; Phase-NetworkChange }
         'c' { Phase-Real }
-        'd' { Phase-NotThere; Phase-Stall; Phase-Refusal; Phase-Onion; Phase-Stacks; Phase-Flood }
+        'd' { Phase-NotThere; Phase-Stall; Phase-Refusal; Phase-Onion; Phase-Stacks }
     }
 }
 
@@ -66,7 +66,7 @@ function Phase-Baseline {
 function Phase-Whole {
     Say '--- whole computer'
     $t = Start-Tunnel 'whole' 100
-    Add-NamePolicy
+    Add-NameBlock
     # Tor is not running yet: the bridge program and direct programs must work all the same.
     Invoke-Cases @(
         (Case 'e1' 'engine' 'tcp|{t}.github.io|80'),
@@ -145,7 +145,7 @@ function Phase-Whole {
     $script:PingTo = Epoch
     if (-not $dns.HasExited) { $dns.Kill() }
     Phase-Browsers
-    Remove-NamePolicy
+    Remove-NameBlock
     Stop-Tunnel $t 'ctrlc'
 }
 
@@ -277,6 +277,7 @@ function Phase-DnsChange {
             Set-DnsClient -InterfaceAlias $t.iface -ConnectionSpecificSuffix 'lan'
             Start-Sleep -Milliseconds 500
             Invoke-Cases @((Case 'h4' 'tor' 'gai|{t}'), (Case 'h5' 'direct' 'gai|{t}'), (Case 'h6' 'tor' 'gai|{t}.lan')) 14
+            Invoke-Cases @((Case 'h11' 'tor' 'gai|nx-{t}'), (Case 'h12' 'tor' 'gai|nx-{t}.lan')) 14
             # and in addition the Windows policy that sends every name to the DNS server of the tunnel
             Add-NamePolicy
             Invoke-Cases @((Case 'h7' 'tor' 'gai|{t}'), (Case 'h8' 'tor' 'gai|{t}.lan'), (Case 'h9' 'tor' 'gai|{t}.names.example'), (Case 'h10' 'direct' 'tcp|{t}.github.io|80')) 14
@@ -400,12 +401,12 @@ function Phase-NotThere {
         $t = $null
         if ($v[1]) { $t = Start-Tunnel $v[1] 60 }
         if ($v[0] -match 'policy|both') { Add-NamePolicy }
-        if ($v[0] -like '*block') { New-NetFirewallRule -Name 'e1names' -DisplayName 'e1names' -Direction Outbound -Protocol UDP -RemotePort 5353, 5355, 137 -Action Block | Out-Null }
+        if ($v[0] -like '*block') { Add-NameBlock }
         $c = @(); foreach ($x in $list) { $c += (Case "nt$($v[0])$($x[0])" 'tor' $x[1]) }
         if ($v[0] -like 'loose*') { foreach ($i in 1..20) { $c += (Case "nm$($v[0])$i" 'tor' 'gai|{t}.names.example') } }
         Invoke-Cases $c 20
         if ($v[0] -match 'policy|both') { Remove-NamePolicy }
-        if ($v[0] -like '*block') { Remove-NetFirewallRule -Name 'e1names' }
+        if ($v[0] -like '*block') { Remove-NameBlock }
         if ($t) { Stop-Tunnel $t 'ctrlc' }
         $script:NotThere += $v[0]
     }
@@ -480,20 +481,58 @@ function Phase-Onion {
     Stop-Tunnel $t 'ctrlc'
 }
 
+# Many refused connections. It has a capture of its own that also writes down what Windows throws away and why.
 function Phase-Flood {
-    Say '--- many refused connections, one network stack after the other'
-    $g = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties()
-    foreach ($x in @(@('gvisor', 'whole'), @('mixed', 'whole-mixed'), @('system', 'whole-system'))) {
-        $t = Start-Tunnel $x[1] 60
-        foreach ($i in 1..3) {
-            $id = "bf$($x[0])$i"; $K[$id] = New-Token $id
-            $a = $g.GetTcpIPv4Statistics()
-            Invoke-Cases @((Case $id 'blocked' "series|$($K[$id]).names.example|80|$(@(5, 10, 40)[$i - 1])|30|timeout=4000")) 14
-            $b = $g.GetTcpIPv4Statistics()
-            $script:R["${id}c"] = "Windows counted $($b.SegmentsReceived - $a.SegmentsReceived) TCP packets in, $($b.FailedConnectionAttempts - $a.FailedConnectionAttempts) failed tries"
+    Say '--- many refused connections'
+    $script:Flood = @()
+    & pktmon filter remove 2>&1 | Out-Null
+    & pktmon filter add -t TCP -p 80 2>&1 | Out-Null
+    Start-FakeTor
+    $t = $null
+    foreach ($x in @(@('gvisor', 'whole', 'any'), @('again', '', 'any'), @('later', '', 'any'), @('v6', 'whole', '6'), @('fwoff', 'whole', 'any'), @('loose', 'whole-loose', 'any'), @('mixed', 'whole-mixed', 'any'), @('slow', 'whole', 'any'), @('none', '', 'any'))) {
+        if ($t -and ($x[1] -or $x[0] -eq 'none')) { Stop-Tunnel $t 'ctrlc'; $t = $null }
+        if ($x[1]) { $t = Start-Tunnel $x[1] 60 }
+        if ($x[0] -eq 'later') { Start-Sleep -Seconds 12 }
+        if ($x[0] -eq 'fwoff') { Set-NetFirewallProfile -All -Enabled False }
+        $id = "bf$($x[0])"; $K[$id] = New-Token $id
+        & pktmon start --capture --comp all --type all --pkt-size 80 --file-size 256 --file-name "$Lab\work\$id.etl" 2>&1 | Out-Null
+        $target = if ($x[0] -eq 'none') { '127.0.0.1|81' } else { "$($K[$id]).names.example|80" }
+        $how = if ($x[0] -eq 'slow') { '20|400' } else { '40|30' }
+        Invoke-Cases @((Case $id 'blocked' "series|$target|$how|timeout=4000|fam=$($x[2])")) 16
+        & pktmon stop 2>&1 | Out-Null
+        if ($x[0] -eq 'fwoff') { foreach ($f in $FirewallBefore) { Set-NetFirewallProfile -Name $f.Name -Enabled $f.Enabled } }
+        & pktmon etl2txt "$Lab\work\$id.etl" --out "$Lab\work\$id.txt" 2>&1 | Out-Null
+        $script:Flood += $x[0]
+        $script:R["${id}c"] = Read-Drops "$Lab\work\$id.txt"
+        if ($x[0] -eq 'gvisor' -and (Test-Path "$Lab\work\$id.txt")) {
+            # a few lines as an example, only of the fake addresses
+            $l = [IO.File]::ReadAllLines("$Lab\work\$id.txt"); $keep = @()
+            for ($n = 1; $n -lt $l.Count -and $keep.Count -lt 160; $n++) { if ($l[$n] -match '198\.18\.' -and $l[$n] -notmatch 'names') { $keep += $l[$n - 1]; $keep += $l[$n] } }
+            [IO.File]::WriteAllLines("$Out\logs\refused-example.txt", [string[]]$keep)
         }
-        Stop-Tunnel $t 'ctrlc'
     }
+    & pktmon filter remove 2>&1 | Out-Null
+}
+
+# How many SYN and RST packets of the fake addresses each part of Windows saw, and the reasons for thrown away ones.
+function Read-Drops([string]$file) {
+    if (-not (Test-Path $file)) { return 'no text' }
+    $drops = @{}; $syn = @{}; $rst = @{}; $prev = ''
+    foreach ($line in [IO.File]::ReadLines($file)) {
+        if ($line -match 'Flags \[([^\]]+)\]' -and $line -match '198\.18\.|fdfe:dcba:9800') {
+            $f = $Matches[1]
+            $component = if ($prev -match 'Component (\d+)') { $Matches[1] } else { '?' }
+            if ($prev -match 'DropReason ([^,]+),') {
+                $k = "$(if ($f -match 'R') { 'RST' } elseif ($f -match 'S') { 'SYN' } else { 'other' }) dropped: $($Matches[1])"
+                $drops[$k] = 1 + $drops[$k]
+            }
+            elseif ($f -match 'R') { $rst[$component] = 1 + $rst[$component] }
+            elseif ($f -eq 'S') { $syn[$component] = 1 + $syn[$component] }
+        }
+        $prev = $line
+    }
+    $s = @($syn.Values | Measure-Object -Maximum).Maximum; $r2 = @($rst.Values | Measure-Object -Maximum).Maximum
+    return "SYN $s, RST $r2" + $(foreach ($k in $drops.Keys) { "; $($drops[$k])x $k" })
 }
 
 function Phase-Stacks {

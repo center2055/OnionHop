@@ -121,7 +121,7 @@ static class Probe
             case "stun": return Stun(a[1], int.Parse(a[2]), timeout);
             case "flood": return Flood(a[1], int.Parse(a[2]), int.Parse(a[3]), timeout);
             case "own": return Own(a[1], int.Parse(a[2]), Opt(a, "server", "8.8.8.8"), Opt(a, "type", "A"), timeout);
-            case "series": return Series(a[1], int.Parse(a[2]), int.Parse(a[3]), int.Parse(a[4]), timeout);
+            case "series": return Series(a[1], int.Parse(a[2]), int.Parse(a[3]), int.Parse(a[4]), Opt(a, "fam", "any"), timeout);
             case "down": return Down(a[1], int.Parse(a[2]), timeout);
             case "wait": Thread.Sleep(int.Parse(a[1])); return One(Rest(a));
             case "image": return new Json().S("image", OwnImage()).ToString();
@@ -180,7 +180,7 @@ static class Probe
     }
 
     // One connection every few milliseconds: from which moment on does the tunnel carry them at once?
-    static string Series(string name, int port, int count, int gap, int timeout)
+    static string Series(string name, int port, int count, int gap, string fam, int timeout)
     {
         var w = Stopwatch.StartNew();
         var lines = new string[count];
@@ -191,7 +191,7 @@ static class Probe
             var at = w.ElapsedMilliseconds;
             var t = new Thread(delegate()
             {
-                var r = Tcp("n" + n + "-" + name, port, "any", null, "probe.invalid", timeout).ToString();
+                var r = Tcp(name == "127.0.0.1" ? name : "n" + n + "-" + name, port, fam, null, "probe.invalid", timeout).ToString();
                 lines[n] = at + "ms:" + (w.ElapsedMilliseconds - at) + "ms:" + (r.Contains("\"way\":\"TOR\"") ? "TOR" : r.Contains("\"way\":\"NET\"") ? "NET" : "no");
             });
             t.IsBackground = true;
