@@ -22,7 +22,7 @@ public static class TrafficBlock
     {
         using var engine = new FilterEngine();
         var report = engine.Read();
-        var routes = SpareRoutes.Read().Count;
+        var routes = SpareRoutes.Read();
         var expected = report.Request is { SpareRoutes: true } ? SpareRoutes.Count : 0;
         return routes == expected
             ? report

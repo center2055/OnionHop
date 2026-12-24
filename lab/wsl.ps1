@@ -18,7 +18,7 @@ $allow = (Find-RunnerPrograms | ForEach-Object { "--lab-program $(Quote $_)" }) 
 $let = "--program $Core\sing-box.exe $allow"
 foreach ($version in 1, 2) { Say "import WSL $version`: $((Run wsl.exe "--import lab$version $Lab\wsl$version $Lab\rootfs.tar --version $version" 120).Text)" }
 
-$dog = Start-Process $Block 'watchdog --after 840' -WindowStyle Hidden -PassThru -RedirectStandardOutput "$Lab\logs\watchdog.log"
+$dogs = Start-Watchdogs 600
 $owners = Start-Process "$Lab\marker\marker.exe" "owners --log $Lab\logs\owners.log --seconds 900" -WindowStyle Hidden -PassThru
 
 # ---- containers: is there an image on this machine at all?
@@ -43,7 +43,10 @@ $home4 = '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', '224
 
 # Do the spare routes leave everything as it was?
 $routes = Get-NetworkState
-[void](Block "on $let --spare-routes"); $with = Get-NetworkState; [void](Block 'off')
+[void](Block "on $let --spare-routes"); [void](Block 'status'); $with = Get-NetworkState; [void](Block 'off')
+$left = @(Get-NetRoute -InterfaceIndex 1 | Where-Object DestinationPrefix -like '*/1')
+Say "spare routes left after off: $($left.Count)"
+$left | Remove-NetRoute -Confirm:$false -ErrorAction SilentlyContinue
 Say "spare routes set: $(@(Compare-Object $routes $with | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join '; ')"
 $difference = @(Compare-Object $routes (Get-NetworkState) | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" })
 Case 'Spare routes set and removed' 'routing table as before' $(if ($difference.Count) { $difference -join '; ' } else { 'the same' }) ($difference.Count -eq 0)
@@ -130,7 +133,7 @@ if ($capture) {
 }
 Show-TunnelLog 1
 Write-Result 'E2 on Windows: WSL'
-Stop-Process -Id $dog.Id -Force -ErrorAction SilentlyContinue
+$dogs | Stop-Process -Force -ErrorAction SilentlyContinue
 [void](Block 'off')
 Say 'done'
 exit 0

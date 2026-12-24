@@ -179,6 +179,15 @@ function Counts($capture, [string]$phase, [string]$kinds = '.', [string]$not = '
     return @{ Sum = [int]($found | Measure-Object Value -Sum).Sum; Kinds = @($found | ForEach-Object Name); Text = $(if ($found.Count) { ($found | ForEach-Object { "$($_.Name) $($_.Value)" }) -join ', ' } else { "0 of $($entry.out) packets that left in $($entry.seconds) s" }); Entry = $entry }
 }
 
+# Two watchdogs that know nothing of each other. In run 5 the spare routes could not be removed by the block program and
+# the machine was cut off for good, so the second one uses only what Windows has.
+function Start-Watchdogs([int]$seconds) {
+    $first = Start-Process $Block "watchdog --after $seconds" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$Lab\logs\watchdog.log"
+    $command = "Start-Sleep $($seconds + 15); Get-NetRoute -InterfaceIndex 1 | Where-Object DestinationPrefix -like '*/1' | Remove-NetRoute -Confirm:`$false; Get-Process sing-box | Stop-Process -Force; & $Block off"
+    $second = Start-Process powershell.exe "-NoProfile -Command $command" -WindowStyle Hidden -PassThru
+    return @($first, $second)
+}
+
 # ---- Tor, sing-box ----
 $Core = "$Lab\core"
 function Get-Programs {
@@ -287,7 +296,7 @@ function Compare-FirewallRules($before, $after) {
     return @{ Same = ($came.Count + $went.Count + $changed.Count) -eq 0; Came = $came; Went = $went; Changed = $changed; Text = "$($before.Count) rules before, $($after.Count) after, new $($came.Count), gone $($went.Count), changed $($changed.Count)" }
 }
 function Get-NetworkState {
-    $lines = @(Get-NetRoute | ForEach-Object { "route $($_.ifIndex) $($_.DestinationPrefix) $($_.NextHop) $($_.RouteMetric)" })
+    $lines = @(Get-NetRoute | ForEach-Object { "route $($_.ifIndex) $($_.DestinationPrefix) $($_.NextHop) $($_.RouteMetric) $($_.Protocol)" })
     $lines += Get-DnsClientServerAddress | ForEach-Object { "dns $($_.InterfaceAlias) $($_.AddressFamily) $($_.ServerAddresses -join ',')" }
     $lines += Get-NetAdapter -IncludeHidden | Where-Object Status -eq 'Up' | ForEach-Object { "adapter $($_.Name)" }
     $lines += Get-NetIPInterface | ForEach-Object { "interface $($_.ifIndex) $($_.AddressFamily) weak-send=$($_.WeakHostSend) forwarding=$($_.Forwarding)" }

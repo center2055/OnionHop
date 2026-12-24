@@ -26,8 +26,8 @@ Say "two lists of filters without doing anything: $noise"
 $rulesBefore = Get-FirewallRules
 $networkBefore = Get-NetworkState
 
-# Whatever happens to this script: this process removes the block after 14 minutes.
-$dog = Start-Process $Block 'watchdog --after 840' -WindowStyle Hidden -PassThru -RedirectStandardOutput "$Lab\logs\watchdog.log"
+# Whatever happens to this script: these processes remove the block after 10 minutes.
+$dogs = Start-Watchdogs 600
 
 $owners = Start-Process "$Lab\marker\marker.exe" "owners --log $Lab\logs\owners.log --seconds 900" -WindowStyle Hidden -PassThru
 $hold = Start-AsUser "$Lab\marker\marker.exe" "hold --log $Lab\logs\hold.log --seconds 900"
@@ -267,7 +267,7 @@ $seenByMarker | Write-Host
 1..4 | ForEach-Object { Show-TunnelLog $_ }
 Write-Result 'E2 on Windows: block, tunnel program, Tor'
 $ways | ForEach-Object { $way = $_; Get-Content "$Lab\logs\page-$way.log" -ErrorAction SilentlyContinue | ForEach-Object { "$way $_" } } | Set-Content "$Out\pages.txt" -Encoding UTF8
-if (-not $dog.HasExited) { Stop-Process -Id $dog.Id -Force -ErrorAction SilentlyContinue; Say 'the watchdog had nothing to do' } else { Say "the watchdog ran: $(Get-Content "$Lab\logs\watchdog.log")" }
+if (-not $dogs[0].HasExited) { $dogs | Stop-Process -Force -ErrorAction SilentlyContinue; Say 'the watchdog had nothing to do' } else { Say "the watchdog ran: $(Get-Content "$Lab\logs\watchdog.log")" }
 [void](Block 'off')
 Say 'done'
 exit 0
