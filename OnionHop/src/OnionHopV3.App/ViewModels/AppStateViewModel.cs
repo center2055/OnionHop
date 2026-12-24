@@ -1492,6 +1492,11 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         Dispatcher.UIThread.Post(StartSpeedMonitor);
         Dispatcher.UIThread.Post(StartIpAutoRefresh);
 
+        if (StartWithWindows)
+        {
+            LinuxAutoStartService.RepairIfBroken(StartMinimized, AppendLog);
+        }
+
         CurrentIp = LocalizationService.Get("Status.Resolving");
         _ = Task.Run(async () =>
         {
