@@ -22,7 +22,7 @@ internal static class HttpClientFactory
     {
         // OnionHop may set the system proxy to a SOCKS endpoint (Tor).
         // .NET's HttpClient does not support SOCKS system proxies, so we explicitly bypass
-        // system proxy settings for internal API calls (updates, IP checks, etc.).
+        // system proxy settings for internal API calls (IP checks, bridge lists, etc.).
         var handler = new SocketsHttpHandler
         {
             UseProxy = false,
@@ -66,7 +66,7 @@ internal static class HttpClientFactory
     /// <summary>
     /// Connect to the request host, resolving its name over DoH first (reaching the DoH resolvers by
     /// IP) and falling back to system DNS. This keeps OnionHop's own fetches - bridges, relay
-    /// directory, node DB, update/IP checks - working where the ISP's DNS is poisoned or blocked,
+    /// directory, node DB, IP checks - working where the ISP's DNS is poisoned or blocked,
     /// which is exactly when bridges are needed. If DoH yields nothing we defer to the normal system
     /// resolver, so this never makes resolution worse than before.
     /// </summary>
@@ -139,7 +139,7 @@ internal static class HttpClientFactory
 
     /// <summary>
     /// Gets a shared HttpClient instance with default timeout (30 seconds).
-    /// Use for quick API calls like update checks.
+    /// Use for quick API calls like IP checks.
     /// </summary>
     public static HttpClient Default => DefaultClientLazy.Value;
 

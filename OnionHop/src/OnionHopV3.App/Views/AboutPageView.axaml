@@ -25,6 +25,7 @@
           <Border Classes="HeroCard"
                   Padding="20">
             <Grid ColumnDefinitions="Auto,*"
+                  RowDefinitions="Auto,Auto"
                   ColumnSpacing="16">
               <Image Width="72"
                      Height="72"
@@ -41,6 +42,18 @@
                            Foreground="{DynamicResource TextSecondaryBrush}"
                            TextWrapping="Wrap" />
               </StackPanel>
+              <Button Grid.Row="1"
+                      Grid.ColumnSpan="2"
+                      Classes="ActionSecondary"
+                      Margin="0,16,0,0"
+                      HorizontalAlignment="Stretch"
+                      Command="{Binding State.OpenUpdatePageCommand}"
+                      IsVisible="{Binding State.IsUpdateAvailable}"
+                      ToolTip.Tip="{DynamicResource Home.NewVersionOpen}">
+                <TextBlock Text="{Binding State.UpdateNoticeTitle}"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap" />
+              </Button>
             </Grid>
           </Border>
 

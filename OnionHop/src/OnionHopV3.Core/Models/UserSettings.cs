@@ -103,6 +103,15 @@ public sealed class UserSettings
     public string? TorEngineMode { get; set; }
     public string? RelayRefreshInterval { get; set; }
     public string? UpdateChannel { get; set; }
+    // 1 once the update notice has been switched on: up to 3.12 the check was off by default and showed nothing
+    // when it was on, so an "off" saved before that was no choice. One saved afterwards is.
+    public int? UpdateCheckDefaultsVersion { get; set; }
+    /// <summary>The newest release GitHub has named, such as "v3.14". Shown again after a restart.</summary>
+    public string? LatestReleaseTag { get; set; }
+    /// <summary>The release whose notice the user has hidden.</summary>
+    public string? HiddenReleaseTag { get; set; }
+    /// <summary>When GitHub last answered the update check. Tries without an answer do not count.</summary>
+    public DateTimeOffset? LastUpdateCheckUtc { get; set; }
     public bool ClearSessionDataOnDisconnect { get; set; }
     public bool? DnsLeakProtectionEnabled { get; set; }
     public bool ClipboardProtectionEnabled { get; set; }

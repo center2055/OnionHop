@@ -14,7 +14,7 @@ namespace OnionHopV3.Core.Networking;
 /// <summary>
 /// Resolves hostnames to IP addresses over DNS-over-HTTPS, reaching the DoH resolvers by their
 /// literal IP (so the resolution itself never touches the system resolver). This lets OnionHop's own
-/// HTTPS fetches (bridges, relay directory, node DB, update checks, IP lookups) keep working in
+/// HTTPS fetches (bridges, relay directory, node DB, IP lookups) keep working in
 /// regions where the ISP's DNS is poisoned or blocked - the exact situation where a user can connect
 /// with Orbot but OnionHop's pre-connect fetches fail with "the SSL connection could not be
 /// established". Results are cached briefly; callers should fall back to system DNS if this returns

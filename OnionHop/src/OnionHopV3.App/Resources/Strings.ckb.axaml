@@ -389,6 +389,10 @@
   <x:String x:Key="Home.DetailKillSwitch">پەیوەندییەکە بە شێوەیەکی چاوەڕواننەکراو پچڕا، بۆیە هەموو ترافیکی ئینتەرنێت بلۆککراوە تا بەبێ Tor دەرنەچێت. ئینتەرنێت بگەڕێنەرەوە بۆ بەکارهێنانی پەیوەندیی ئاساییت، یان دووبارە پەیوەندی بکەرەوە.</x:String>
   <x:String x:Key="Home.RestoreInternet">گەڕاندنەوەی ئینتەرنێت</x:String>
   <x:String x:Key="Home.LatestActivity">دوایین</x:String>
+  <x:String x:Key="Home.NewVersionTitle">OnionHop {0} بڵاوکرایەوە</x:String>
+  <x:String x:Key="Home.NewVersionBody">وەشانی ئێستات: {0}. پەڕەی داگرتن لە وێبگەڕەکەت دەکرێتەوە.</x:String>
+  <x:String x:Key="Home.NewVersionOpen">کردنەوەی پەڕەی داگرتن</x:String>
+  <x:String x:Key="Home.NewVersionHide">ئەم وەشانە بشارەوە</x:String>
   <x:String x:Key="Home.ViewLogs">پیشاندانی تۆمارەکان</x:String>
   <x:String x:Key="Home.ConnectionSection">پەیوەندی</x:String>
   <x:String x:Key="Home.MoreSettings">ڕێکخستنی زیاتر</x:String>
@@ -415,7 +419,7 @@
   <x:String x:Key="Settings.AutoConnectHint">بەرنامە دەستپێدەکات و ئامادەی پەیوەندیە بەبێ کرتەی زیادە.</x:String>
   <x:String x:Key="Settings.AutoStartHint">کۆنترۆل دەکات کە ئایا OnionHop لەگەڵ دانیشتنی مەسەحەتت دەستپێدەکات.</x:String>
   <x:String x:Key="Settings.MinimizeToTrayHint">داخستنی پەنجەرە OnionHop-ی لە تری/باری مێنو زیندوو دەهێڵێت.</x:String>
-  <x:String x:Key="Settings.AutoUpdateHint">مێتاداتای بەرهەمهێنانی GitHub بپشکنێت و بیلدە نوێتر دەرخات.</x:String>
+  <x:String x:Key="Settings.AutoUpdateHint">کاتێک پەیوەستیت، OnionHop ڕۆژی یەک جار بە Tor دا لە GitHub دەپرسێت و ئەگەر وەشانێکی نوێ هەبێت لە پەڕەی «سەرەتا» پێت دەڵێت. خۆی هیچ دانامەزرێنێت. ئەگەر ناتوانیت پەیوەست بیت، پەڕەی «دەربارە»ش وەشانە نوێیەکان پیشان دەدات، بەڵام ئەو کاتە ڕاستەوخۆ لە GitHub دەپرسێت.</x:String>
   <x:String x:Key="Settings.DiscordStatusHint">حوزووری بەرنامەی ئارەزووی. هیچ ترافیک یان ناوەڕۆکی گەشتی هاوبەش نییە.</x:String>
   <x:String x:Key="Settings.AppearanceModeHint">شوێن ڕێکخستنی سیستەم بکەوە، یان هەمیشە ڕووناک یان تاریک بەکاربهێنە.</x:String>
   <x:String x:Key="Settings.AccentColor">ڕەنگی دیارکار</x:String>
@@ -560,11 +564,6 @@
   <x:String x:Key="Status.ProtectionOffDetail">ترافیک ئێستا ڕێگای تۆڕی ئاساسیت بەکاردەهێنێت.</x:String>
   <x:String x:Key="Status.EngineClassicDetail">ڕانتایمی کلاسیک ئێستا چالاکە.</x:String>
   <x:String x:Key="Status.EngineAutomaticDetail">خۆکار ئێستا بە ڕانتایمی کلاسیک چارەسەردەکات.</x:String>
-  <x:String x:Key="Status.UpdateChecksOff">بپشکنینی نوێکردنەوە ناچالاکە</x:String>
-  <x:String x:Key="Status.UpdateChecking">بپشکنینی نوێکردنەوەکان</x:String>
-  <x:String x:Key="Status.UpdateUnknown">دۆخی نوێکردنەوە بەردەست نییە</x:String>
-  <x:String x:Key="Status.UpdateAvailable">نوێکردنەوە بەردەستە: {0}</x:String>
-  <x:String x:Key="Status.UpdateCurrent">نوێترین وەشانە</x:String>
   <!-- Routing rules and other strings that were English-only in every translation -->
   <x:String x:Key="Home.IpGeoCaveat">ئەو وڵاتەی پیشان دەدرێت لەم IPـیەوە خەمڵێنراوە و لەوانەیە جیاواز بێت لە دەرچوونی هەڵبژێردراوت. Tor هێشتا بە وڵاتی دەرچوونی هەڵبژێردراوتدا دەڕوات.</x:String>
   <x:String x:Key="Logs.TabBridges">بریجی ئێستا</x:String>

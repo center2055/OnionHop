@@ -12,7 +12,7 @@ namespace OnionHopV3.Core.Services;
 
 internal static class Socks5HttpClient
 {
-    public static HttpClient Create(string proxyHost, int proxyPort, TimeSpan timeout)
+    public static HttpClient Create(string proxyHost, int proxyPort, TimeSpan timeout, bool followRedirects = true)
     {
         if (string.IsNullOrWhiteSpace(proxyHost))
         {
@@ -28,6 +28,7 @@ internal static class Socks5HttpClient
         {
             UseProxy = false,
             Proxy = null,
+            AllowAutoRedirect = followRedirects,
             AutomaticDecompression = DecompressionMethods.All,
             ConnectCallback = async (context, token) =>
             {

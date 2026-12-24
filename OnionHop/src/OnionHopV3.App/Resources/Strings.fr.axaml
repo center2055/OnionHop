@@ -389,6 +389,10 @@
   <x:String x:Key="Home.DetailKillSwitch">La connexion est tombée de façon inattendue : tout le trafic internet est bloqué pour qu'il ne sorte pas sans Tor. Rétablissez internet pour utiliser votre connexion normale, ou reconnectez-vous.</x:String>
   <x:String x:Key="Home.RestoreInternet">Rétablir internet</x:String>
   <x:String x:Key="Home.LatestActivity">Dernier</x:String>
+  <x:String x:Key="Home.NewVersionTitle">OnionHop {0} est disponible</x:String>
+  <x:String x:Key="Home.NewVersionBody">Vous avez la version {0}. La page de téléchargement s'ouvre dans votre navigateur.</x:String>
+  <x:String x:Key="Home.NewVersionOpen">Ouvrir la page de téléchargement</x:String>
+  <x:String x:Key="Home.NewVersionHide">Masquer cette version</x:String>
   <x:String x:Key="Home.ViewLogs">Voir les journaux</x:String>
   <x:String x:Key="Home.ConnectionSection">Connexion</x:String>
   <x:String x:Key="Home.MoreSettings">Plus de paramètres</x:String>
@@ -415,7 +419,7 @@
   <x:String x:Key="Settings.AutoConnectHint">Lancez l'application prête à se connecter sans clics supplémentaires.</x:String>
   <x:String x:Key="Settings.AutoStartHint">Choisissez si OnionHop se lance avec votre session de bureau.</x:String>
   <x:String x:Key="Settings.MinimizeToTrayHint">La fermeture de la fenêtre maintient OnionHop actif dans la barre d'état/de menus.</x:String>
-  <x:String x:Key="Settings.AutoUpdateHint">Vérifie les métadonnées des versions GitHub et signale les builds plus récents.</x:String>
+  <x:String x:Key="Settings.AutoUpdateHint">Tant que vous êtes connecté, OnionHop demande à GitHub une fois par jour, via Tor, s'il existe une nouvelle version et vous l'indique sur la page d'accueil. Il n'installe rien tout seul. Si vous ne pouvez pas vous connecter, la page « À propos » montre aussi les nouvelles versions, mais elle interroge alors GitHub directement.</x:String>
   <x:String x:Key="Settings.DiscordStatusHint">Rich presence facultatif. Aucun trafic ni contenu de navigation n'est partagé.</x:String>
   <x:String x:Key="Settings.AppearanceModeHint">Suivre le réglage du système, ou toujours utiliser le mode clair ou sombre.</x:String>
   <x:String x:Key="Settings.AccentColor">Couleur d'accentuation</x:String>
@@ -560,11 +564,6 @@
   <x:String x:Key="Status.ProtectionOffDetail">Le trafic utilise actuellement votre chemin réseau normal.</x:String>
   <x:String x:Key="Status.EngineClassicDetail">L'exécution classique est active aujourd'hui.</x:String>
   <x:String x:Key="Status.EngineAutomaticDetail">Automatique se résout actuellement vers l'exécution classique.</x:String>
-  <x:String x:Key="Status.UpdateChecksOff">Vérifications de mise à jour désactivées</x:String>
-  <x:String x:Key="Status.UpdateChecking">Recherche de mises à jour</x:String>
-  <x:String x:Key="Status.UpdateUnknown">État de mise à jour indisponible</x:String>
-  <x:String x:Key="Status.UpdateAvailable">Mise à jour disponible : {0}</x:String>
-  <x:String x:Key="Status.UpdateCurrent">À jour</x:String>
   <!-- Routing rules and other strings that were English-only in every translation -->
   <x:String x:Key="Home.IpGeoCaveat">Le pays affiché est estimé à partir de cette IP et peut différer de la sortie choisie. Tor passe quand même par le pays de sortie que vous avez sélectionné.</x:String>
   <x:String x:Key="Logs.TabBridges">Pont actuel</x:String>

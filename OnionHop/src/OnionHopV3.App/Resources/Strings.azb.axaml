@@ -389,6 +389,10 @@
   <x:String x:Key="Home.DetailKillSwitch">باغلانتی گؤزلنیلمه‌دن کسیلدی، بونا گؤره Tor-سوز چیخماسین دئیه بوتون اینترنت ترافیکی بلوکلانیب. عادی باغلانتینیزی ایشلتمک اوچون اینترنتی قایتارین، یا یئنیدن باغلانین.</x:String>
   <x:String x:Key="Home.RestoreInternet">اینترنتی قایتار</x:String>
   <x:String x:Key="Home.LatestActivity">سون</x:String>
+  <x:String x:Key="Home.NewVersionTitle">OnionHop {0} چیخدی</x:String>
+  <x:String x:Key="Home.NewVersionBody">سیزده {0} نسخه‌سی وار. یوکله‌مه صفحه‌سی براوزرینیزده آچیلیر.</x:String>
+  <x:String x:Key="Home.NewVersionOpen">یوکله‌مه صفحه‌سینی آچ</x:String>
+  <x:String x:Key="Home.NewVersionHide">بو نسخه‌نی گیزلت</x:String>
   <x:String x:Key="Home.ViewLogs">لاقلاری گؤستر</x:String>
   <x:String x:Key="Home.ConnectionSection">باغلانتی</x:String>
   <x:String x:Key="Home.MoreSettings">داها چوخ آیارلار</x:String>
@@ -415,7 +419,7 @@
   <x:String x:Key="Settings.AutoConnectHint">آپپی اضافه کلیک لازیم اولمادان باغلانمایا حاضیر باشلادیر.</x:String>
   <x:String x:Key="Settings.AutoStartHint">OnionHop-ون ماساوستو سئسیونونوزلا باشلایوب-باشلامادیغینی کونترول ائدیر.</x:String>
   <x:String x:Key="Settings.MinimizeToTrayHint">پنجره‌نی باغلاماق OnionHop-ی تری/مئنیو چوبوغوندا دیری ساخلاییر.</x:String>
-  <x:String x:Key="Settings.AutoUpdateHint">GitHub بوراخیلیش متادتاسینی یوخلاییر و دها یئنی باولاری گؤستریر.</x:String>
+  <x:String x:Key="Settings.AutoUpdateHint">باغلی اولدوغونوز مدتده OnionHop گونده بیر دفعه Tor اوستوندن GitHub-دان سوروشور و یئنی نسخه چیخاندا «آنا صفحه»ده سیزه دئییر. اؤزو هئچ نه قورمور. باغلانا بیلمه‌سه‌نیز، «هاققیندا» صفحه‌سی ده یئنی نسخه‌لری گؤستریر، آمما او زامان GitHub-دان دوغرودان سوروشور.</x:String>
   <x:String x:Key="Settings.DiscordStatusHint">ایختیاری زنگین پرئزنس. هئچ بیر ترافیک و گزینتی محتواسی پایلاشیلمیر.</x:String>
   <x:String x:Key="Settings.AppearanceModeHint">سیستم آیارینا اویسون، یا همیشه آچیق یا قارانلیق اولسون.</x:String>
   <x:String x:Key="Settings.AccentColor">ووروغو رنگ</x:String>
@@ -560,11 +564,6 @@
   <x:String x:Key="Status.ProtectionOffDetail">ترافیک ایندی عادی شبکه مسیریندن ایستیفاده ائدیر.</x:String>
   <x:String x:Key="Status.EngineClassicDetail">کلاسیک ایجرا بوگون فعالدیر.</x:String>
   <x:String x:Key="Status.EngineAutomaticDetail">اوتوماتیک ایندی کلاسیک ایجرایا چؤزولور.</x:String>
-  <x:String x:Key="Status.UpdateChecksOff">یئنیله‌مه یوخلاماسی دئاکتیو</x:String>
-  <x:String x:Key="Status.UpdateChecking">یئنیله‌مه‌لر یوخلانیلیر</x:String>
-  <x:String x:Key="Status.UpdateUnknown">یئنیله‌مه وضعیتی بیلینمیر</x:String>
-  <x:String x:Key="Status.UpdateAvailable">یئنیله‌مه مؤوجوددور: {0}</x:String>
-  <x:String x:Key="Status.UpdateCurrent">گونجل</x:String>
   <!-- Routing rules and other strings that were English-only in every translation -->
   <x:String x:Key="Home.IpGeoCaveat">گؤستریلن اؤلکه بو IP‌دن تخمین ائدیلیر و سئچدیگینیز چیخیشدان فرقلی اولا بیلر. Tor یئنه ده سئچدیگینیز چیخیش اؤلکه‌سی اوستوندن یؤنلدیر.</x:String>
   <x:String x:Key="Logs.TabBridges">ایندیکی بریج</x:String>

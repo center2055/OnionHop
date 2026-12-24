@@ -30,9 +30,6 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
     private const string DefaultAllowedPorts = "80,443";
     private const string DefaultConnectedPageUrl = "https://check.torproject.org/";
     private const string DefaultDisconnectedPageUrl = "https://support.torproject.org/";
-    private const string UpdateApiUrl = "https://api.github.com/repos/center2055/OnionHop/releases/latest";
-    private const string UpdatePreviewApiUrl = "https://api.github.com/repos/center2055/OnionHop/releases?per_page=20";
-    private const string UpdateReleasesPageUrl = "https://github.com/center2055/OnionHop/releases/latest";
     private const int MaxBufferedLogEntries = 6000;
     private const int LogFlushBatchPerQueue = 200;
 
@@ -180,6 +177,8 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         nameof(SelectedTorEngineMode),
         nameof(SelectedRelayRefreshInterval),
         nameof(SelectedUpdateChannel),
+        nameof(LatestReleaseTag),
+        nameof(HiddenReleaseTag),
         nameof(ClearSessionDataOnDisconnect),
         nameof(DnsLeakProtectionEnabled),
         nameof(ClipboardProtectionEnabled),
@@ -530,7 +529,9 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private bool _startWithWindows;
     [ObservableProperty] private bool _startMinimized;
     [ObservableProperty] private bool _minimizeToTray;
-    [ObservableProperty] private bool _autoUpdate;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowUpdateNotice))]
+    private bool _autoUpdate = true;
     [ObservableProperty] private string _themeMode = ThemeModeSystem;
     [ObservableProperty] private bool _isDarkMode;
     [ObservableProperty] private bool _useNativeTheme;
@@ -2317,7 +2318,7 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
             AutoConnect = false;
             AutoStartMode = AutoStartModeOff;
             MinimizeToTray = false;
-            AutoUpdate = false;
+            AutoUpdate = true;
 
             KillSwitchEnabled = false;
             UseHybridRouting = false;
@@ -2773,7 +2774,7 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
             AutoConnect = settings.AutoConnect;
             AutoStartMode = ResolveAutoStartMode(settings);
             MinimizeToTray = settings.MinimizeToTray;
-            AutoUpdate = settings.AutoUpdate;
+            AutoUpdate = ResolveUpdateCheck(settings.AutoUpdate, settings.UpdateCheckDefaultsVersion);
             KillSwitchEnabled = settings.KillSwitchEnabled;
             ThemeMode = string.IsNullOrWhiteSpace(settings.ThemeMode)
                 ? (settings.IsDarkMode ? ThemeModeDark : ThemeModeLight)
@@ -3717,6 +3718,16 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         && (savedDefaultsVersion ?? 0) < UserSettings.CurrentBridgeTypeDefaultsVersion
         && string.Equals(bridgeType, "obfs4", StringComparison.Ordinal);
 
+    private const int CurrentUpdateCheckDefaultsVersion = 1;
+
+    /// <summary>
+    /// The update check is on by default since 3.13. Before, it was off for everyone and showed nothing when it was
+    /// on, so an "off" from that time is switched on once. After that the saved settings carry the new defaults
+    /// version, and an "off" is the user's choice and stays.
+    /// </summary>
+    internal static bool ResolveUpdateCheck(bool saved, int? savedDefaultsVersion) =>
+        saved || (savedDefaultsVersion ?? 0) < CurrentUpdateCheckDefaultsVersion;
+
     /// <summary>The TUN stack setting's description: on Linux it is about firewalls (#97).</summary>
     public string TunStackHint => LocalizationService.Get(IsLinux ? "Settings.TunStackHintLinux" : "Settings.TunStackHint");
 
@@ -3787,62 +3798,29 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         return normalized[..180].TrimEnd() + "...";
     }
 
-    private static Version GetCurrentAppVersion()
-    {
-        var assembly = Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly();
-        var informationalVersion = assembly
+    /// <summary>The version without the "+commit" part, such as 3.13 or 4.0-beta.1; null if the build has none.</summary>
+    private static string? ReadSemanticVersion() =>
+        (Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly())
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
-            .InformationalVersion;
-        var semanticVersion = informationalVersion?
+            .InformationalVersion
             .Split('+', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .FirstOrDefault();
 
-        var parsedVersion = UpdateService.ParseVersionFromTag(semanticVersion);
+    private static Version GetCurrentAppVersion()
+    {
+        var parsedVersion = UpdateService.ParseVersionFromTag(ReadSemanticVersion());
         if (HasKnownVersion(parsedVersion))
         {
             return parsedVersion;
         }
 
-        var assemblyVersion = assembly.GetName().Version;
+        var assemblyVersion = (Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly()).GetName().Version;
         if (assemblyVersion != null && HasKnownVersion(assemblyVersion))
         {
             return assemblyVersion;
         }
 
         return new Version(0, 0, 0);
-    }
-
-    private static bool IsVersionNewer(Version latest, Version current)
-    {
-        var latestParts = new[]
-        {
-            GetVersionPart(latest.Major),
-            GetVersionPart(latest.Minor),
-            GetVersionPart(latest.Build),
-            GetVersionPart(latest.Revision)
-        };
-        var currentParts = new[]
-        {
-            GetVersionPart(current.Major),
-            GetVersionPart(current.Minor),
-            GetVersionPart(current.Build),
-            GetVersionPart(current.Revision)
-        };
-
-        for (var index = 0; index < latestParts.Length; index++)
-        {
-            if (latestParts[index] > currentParts[index])
-            {
-                return true;
-            }
-
-            if (latestParts[index] < currentParts[index])
-            {
-                return false;
-            }
-        }
-
-        return false;
     }
 
     private static bool HasKnownVersion(Version version)

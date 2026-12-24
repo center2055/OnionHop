@@ -389,6 +389,10 @@
   <x:String x:Key="Home.DetailKillSwitch">Сработало аварийное отключение: соединение неожиданно прервалось, и весь трафик заблокирован, чтобы он не ушёл в обход Tor. Восстановите интернет, чтобы пользоваться обычным подключением, или подключитесь снова.</x:String>
   <x:String x:Key="Home.RestoreInternet">Восстановить интернет</x:String>
   <x:String x:Key="Home.LatestActivity">Последнее</x:String>
+  <x:String x:Key="Home.NewVersionTitle">Вышла версия OnionHop {0}</x:String>
+  <x:String x:Key="Home.NewVersionBody">У вас версия {0}. Страница загрузки откроется в браузере.</x:String>
+  <x:String x:Key="Home.NewVersionOpen">Открыть страницу загрузки</x:String>
+  <x:String x:Key="Home.NewVersionHide">Скрыть эту версию</x:String>
   <x:String x:Key="Home.ViewLogs">Открыть журналы</x:String>
   <x:String x:Key="Home.ConnectionSection">Подключение</x:String>
   <x:String x:Key="Home.MoreSettings">Другие настройки</x:String>
@@ -415,7 +419,7 @@
   <x:String x:Key="Settings.AutoConnectHint">Запуск приложения с готовностью к подключению без лишних кликов.</x:String>
   <x:String x:Key="Settings.AutoStartHint">Управляет тем, запускается ли OnionHop вместе с сеансом рабочего стола.</x:String>
   <x:String x:Key="Settings.MinimizeToTrayHint">Закрытие окна оставляет OnionHop работать в трее/строке меню.</x:String>
-  <x:String x:Key="Settings.AutoUpdateHint">Проверяет метаданные выпусков на GitHub и показывает более новые сборки.</x:String>
+  <x:String x:Key="Settings.AutoUpdateHint">Пока вы подключены, OnionHop раз в день спрашивает GitHub через Tor и сообщает на странице «Главная», если вышла новая версия. Сам он ничего не устанавливает. Если подключиться не удаётся, новые версии видны и на странице «О программе», но тогда она обращается к GitHub напрямую.</x:String>
   <x:String x:Key="Settings.DiscordStatusHint">Необязательное расширенное присутствие. Трафик и содержимое просмотра не передаются.</x:String>
   <x:String x:Key="Settings.AppearanceModeHint">Следовать настройке системы или всегда использовать светлую или тёмную тему.</x:String>
   <x:String x:Key="Settings.AccentColor">Акцентный цвет</x:String>
@@ -560,11 +564,6 @@
   <x:String x:Key="Status.ProtectionOffDetail">Сейчас трафик использует ваш обычный сетевой путь.</x:String>
   <x:String x:Key="Status.EngineClassicDetail">Классическая среда выполнения активна сегодня.</x:String>
   <x:String x:Key="Status.EngineAutomaticDetail">Автоматически сейчас сводится к классической среде выполнения.</x:String>
-  <x:String x:Key="Status.UpdateChecksOff">Проверки обновлений отключены</x:String>
-  <x:String x:Key="Status.UpdateChecking">Проверка обновлений</x:String>
-  <x:String x:Key="Status.UpdateUnknown">Статус обновления недоступен</x:String>
-  <x:String x:Key="Status.UpdateAvailable">Доступно обновление: {0}</x:String>
-  <x:String x:Key="Status.UpdateCurrent">Актуальная версия</x:String>
   <!-- Routing rules and other strings that were English-only in every translation -->
   <x:String x:Key="Home.IpGeoCaveat">Показанная страна определяется по этому IP и может отличаться от выбранной страны выхода. Tor всё равно направляет трафик через выбранную страну выхода.</x:String>
   <x:String x:Key="Logs.TabBridges">Текущий мост</x:String>
