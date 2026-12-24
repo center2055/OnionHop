@@ -59,7 +59,7 @@ Wait-All $start 90
 Say "ready: $(@($tors | Where-Object { First-Answer $_.Number $start }).Count) of 9"
 
 $epoch = 1
-foreach ($outage in 5, 12, 37, 37) {
+foreach ($outage in 5, 5, 5, 12, 37) {
     Start-Sleep 5
     Stop-Process -Id $script:Tunnel.Id -Force
     foreach ($tor in $tors | Where-Object Kind -eq 'pause') { [void](Send-Tor $tor.Number 'SETCONF DisableNetwork=1') }
@@ -71,10 +71,10 @@ foreach ($outage in 5, 12, 37, 37) {
         if ($tor.Kind -eq 'push') { Send-Tor $tor.Number @('SETCONF DisableNetwork=1', 'SETCONF DisableNetwork=0') } else { Send-Tor $tor.Number 'SETCONF DisableNetwork=0' }
     }
     Say "control ports: $(($answers | Group-Object | ForEach-Object { "$($_.Count) x $($_.Name)" }) -join '; ')"
-    Wait-All $again 100
+    Wait-All $again 60
     foreach ($kind in $kinds) {
-        $times = @($tors | Where-Object Kind -eq $kind | ForEach-Object { $t = First-Answer $_.Number $again; if ($t) { [Math]::Round($t - $again, 1) } else { 'not within 100' } })
-        Case "tunnel gone for $outage s, Tor $kind" 'a page comes again' "after $($times -join ', ') s" ($times -notcontains 'not within 100')
+        $times = @($tors | Where-Object Kind -eq $kind | ForEach-Object { $t = First-Answer $_.Number $again; if ($t) { [Math]::Round($t - $again, 1) } else { 'not within 60' } })
+        Case "tunnel gone for $outage s, Tor $kind" 'a page comes again' "after $($times -join ', ') s" ($times -notcontains 'not within 60')
     }
 }
 Stop-Process -Id $script:Tunnel.Id -Force

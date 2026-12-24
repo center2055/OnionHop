@@ -44,12 +44,12 @@ Start-Sleep 8
 # For these seconds even the helpers of Azure stay closed: only the four programs that GitHub's job hangs on are let through.
 $few = ($runner | Where-Object { (Split-Path $_ -Leaf) -match '^(Runner\.|hosted-compute-agent|provjobd)' } | ForEach-Object { "--lab-program $(Quote $_)" }) -join ' '
 New-Item -ItemType Directory -Force "$Lab\allowed", "$Lab\other" | Out-Null
-foreach ($folder in 'allowed', 'other') { Copy-Item "$Lab\marker\marker.*" "$Lab\$folder\" }
-Set-Block 'block without tunnel' "on --program $Core\sing-box.exe --spare-routes --lab-program $($Lab.ToUpper())\Allowed\MARKER.EXE $few"
+foreach ($folder in 'allowed', 'other') { Copy-Item "$Lab\marker\marker.*" "$Lab\$folder\"; Rename-Item "$Lab\$folder\marker.exe" 'permit-test.exe' }
+Set-Block 'block without tunnel' "on --program $Core\sing-box.exe --spare-routes --lab-program $($Lab.ToUpper())\Allowed\PERMIT-TEST.EXE $few"
 $readBack = Block 'status'
 Case 'Block is on and read back' 'state=On, all filters found' ($readBack.Text -split "`r?`n")[0] ($readBack.Code -eq 0)
 $to = "reach --to $($machine.Dns) --port 80"   # Azure's own server, it has a route of its own next to the spare routes
-$inside = (Run "$Lab\allowed\marker.exe" $to 10).Text.Trim(); $outside = (Run "$Lab\other\marker.exe" $to 10).Text.Trim()
+$inside = (Run "$Lab\allowed\permit-test.exe" $to 10).Text.Trim(); $outside = (Run "$Lab\other\permit-test.exe" $to 10).Text.Trim()
 Case 'Permit goes by full path' 'the named program gets out, the same file in another folder does not' "named: $inside; other folder: $outside" ($inside -eq 'connected' -and $outside -match 'AccessDenied')
 Start-Sleep 9
 
@@ -224,9 +224,14 @@ if ($capture) {
 }
 
 if ($capture) {
-    $strange = @($capture.phases | Where-Object { $_.name -match '^(block without|block renewed|tunnel with another|tunnel program|Tor starts|home network closed|\(changing\) tunnel)' } | ForEach-Object { $p = $_; $_.'one by one' | ForEach-Object { "$($p.name): $_" } })
-    $withData = @($strange | Where-Object { $_ -notmatch ' RA? 0 bytes of data ' })
-    Case 'Packets of other programs outside while the block is on' 'none, apart from the bare reset when Windows ends an old connection' $(if ($strange) { $strange -join '; ' } else { 'none' }) ($withData.Count -eq 0)
+    $closed = @($capture.phases | Where-Object { $_.name -match '^(block without|block renewed|tunnel with another|tunnel program|Tor starts|home network closed|\(changing\) tunnel)' })
+    $test = @($closed | ForEach-Object { $_.'one by one' } | Where-Object { $_ -match '^permit-test tcp 80 ' })
+    $strange = ($closed | Measure-Object strange -Sum).Sum - $test.Count
+    $names = @($closed | ForEach-Object { $p = $_; $_.'one by one' | Where-Object { $_ -and $_ -notmatch '^permit-test tcp 80 ' } | ForEach-Object { "$($p.name): $_" } })
+    $resets = ($closed | Measure-Object 'bare resets' -Sum).Sum; $azure = ($closed | Measure-Object 'short connections to Azure' -Sum).Sum
+    Case 'Packets of other programs outside while the block is on' 'none, apart from bare resets of old connections' "$strange in $($closed.Count) phases $($names -join '; '); left out: $resets bare resets, $($test.Count) packets of the permit test, $azure packets to port 80 of Azure's own servers whose program was gone too fast" ($strange -eq 0)
+    $open = $capture.phases | Where-Object name -eq 'NO block, tunnel program killed'
+    Case 'COUNTER TEST: the same count without the block' 'other programs are found' "$($open.strange) packets, for example $(@($open.'one by one')[0])" ($open.strange -gt 0)
 }
 Say 'old connections (held open since before the block)'
 

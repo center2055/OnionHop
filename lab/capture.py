@@ -146,7 +146,7 @@ for packet in packets:
 
 def summary(start, end):
     kinds, programs, others, total = collections.Counter(), collections.Counter(), collections.Counter(), [0, 0]
-    closer = []
+    closer, resets, azure = [], 0, 0
     for time, outgoing, protocol, port, to, destination, kind, source, flags in packets:
         if not start <= time < end:
             continue
@@ -161,11 +161,18 @@ def summary(start, end):
             if not ALLOWED.fullmatch(name):
                 where = "dns server" if destination == dns_server else "home network" if ipaddress.ip_address(destination).is_private or ipaddress.ip_address(destination).is_multicast else "internet"
                 others[f"{name} {protocol} port {to} {where}"] += 1
-                if not (name in ("unknown", "Idle") and to == 80 and destination in (dns_server, "169.254.169.254")):
+                if flags in ("R 0 bytes of data", "RA 0 bytes of data"):
+                    resets += 1
+                elif name in ("unknown", "Idle") and to == 80 and destination in (dns_server, "169.254.169.254"):
+                    azure += 1
+                else:
                     closer.append(f"{name} {protocol} {to} {flags} at {time - start:.2f} s, connection first seen {time - flows[protocol, source, port, destination, to]:.1f} s earlier")
         else:
             others[f"{protocol} {port if protocol.startswith('icmp') else ''}".strip()] += 1
-    return {"out": total[0], "in": total[1], "marker": dict(kinds), "programs": dict(programs), "look closer": dict(others), "one by one": closer[:12]}
+            if not (protocol == "arp" or protocol == "icmp6" and 133 <= port <= 137):
+                closer.append(f"{protocol} {port} at {time - start:.2f} s")
+    return {"out": total[0], "in": total[1], "marker": dict(kinds), "programs": dict(programs), "look closer": dict(others), "one by one": closer[:12],
+            "strange": len(closer), "bare resets": resets, "short connections to Azure": azure}
 
 
 for phase, following in zip(phases, phases[1:]):
