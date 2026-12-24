@@ -12,6 +12,37 @@ namespace OnionHopV3.Core.Platform.Windows;
 internal sealed class WindowsOnionDnsProxyService : IDnsProxyService
 {
     private const string RuleComment = "OnionHopV3-OnionDnsProxy";
+    private const string OwnRules = "Get-DnsClientNrptRule | Where-Object { $_.Comment -eq '" + RuleComment + "' }";
+
+    /// <summary>Removes our rules, and with them the task below.</summary>
+    internal const string RemoveRuleScript =
+        "$ErrorActionPreference='SilentlyContinue'; " +
+        OwnRules + " | Remove-DnsClientNrptRule -Force | Out-Null; " +
+        "$left = " + OwnRules + "; if (-not $? -or $left) { exit 1 }; " +
+        "Unregister-ScheduledTask -TaskName 'OnionHop DNS Cleanup' -Confirm:$false; exit 0";
+
+    /// <summary>
+    /// What the task runs. If something answers at the address of the rule, another user is connected with
+    /// OnionHop, or OnionHop was quicker than the task, and the rule is in use (see IsOwnDeadRule).
+    /// </summary>
+    internal const string CleanupScript =
+        "$ErrorActionPreference='SilentlyContinue'; $own = " + OwnRules + "; " +
+        "if (Get-NetUDPEndpoint -LocalPort 53 | Where-Object { $own.NameServers -contains $_.LocalAddress }) { exit 0 }; " +
+        RemoveRuleScript;
+
+    /// <summary>
+    /// Like the kill switch, the rule for all lookups gets a task that removes it after a power cut or a
+    /// shutdown in the middle of a session: without OnionHop no program would find a name any more. Made with
+    /// PowerShell, because a task made by schtasks does not start on battery and has a single trigger. This
+    /// one has two: a start after a shutdown with "fast startup" may not count as one, but the logon does.
+    /// </summary>
+    internal static readonly string RegisterCleanupTaskScript =
+        "$ErrorActionPreference='Stop'; Register-ScheduledTask -TaskName 'OnionHop DNS Cleanup' -Force " +
+        @"-Action (New-ScheduledTaskAction -Execute '%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe' " +
+        "-Argument '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"" + CleanupScript.Replace("'", "''") + "\"') " +
+        "-Trigger (New-ScheduledTaskTrigger -AtStartup), (New-ScheduledTaskTrigger -AtLogOn) " +
+        "-Principal (New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest) " +
+        "-Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries) | Out-Null";
 
     public bool Enable(string nameServerAddress, bool routeAllDns, Action<string> log)
     {
@@ -38,6 +69,15 @@ internal sealed class WindowsOnionDnsProxyService : IDnsProxyService
 
             if (routeAllDns)
             {
+                try
+                {
+                    ExecutePowerShell(RegisterCleanupTaskScript);
+                }
+                catch (Exception ex)
+                {
+                    log($"The task that removes the DNS rule after a power cut could not be created: {ex.Message}");
+                }
+
                 // The single "." namespace is NRPT's catch-all: it matches every DNS query,
                 // forcing all name resolution through Tor's DNSPort so normal lookups can no
                 // longer leak to the system/ISP resolver. The more specific ".onion" rule above
@@ -147,9 +187,7 @@ internal sealed class WindowsOnionDnsProxyService : IDnsProxyService
 
     private static void RemoveRule(Action<string> log)
     {
-        ExecutePowerShell(
-            "$ErrorActionPreference='SilentlyContinue'; " +
-            "Get-DnsClientNrptRule | Where-Object { $_.Comment -eq '" + RuleComment + "' } | Remove-DnsClientNrptRule -Force | Out-Null");
+        ExecutePowerShell(RemoveRuleScript);
         log(".onion DNS proxying rule cleared.");
     }
 
