@@ -40,6 +40,10 @@ internal sealed class AdminHelperClient : IDisposable
     // leftover task from a prior version is removed once per session. Set from the connect options.
     internal static bool PersistentHelperOptIn { get; set; }
 
+    // Tests answer the pipe with a stand-in. With this set, no real helper is contacted or started, so
+    // no permission prompt can appear.
+    internal Func<string, bool>? StartHelperForTests { get; set; }
+
     public bool IsConnected => _pipe?.IsConnected == true;
 
     /// <summary>
@@ -147,7 +151,8 @@ internal sealed class AdminHelperClient : IDisposable
                 StartupLogger.Write($"Creating pipe server: {pipeName}");
                 server = CreateServerPipe(pipeName);
 
-                if (!StartHelperProcess(pipeName, out var startError))
+                string? startError = null;
+                if (!(StartHelperForTests?.Invoke(pipeName) ?? StartHelperProcess(pipeName, out startError)))
                 {
                     StartupLogger.Write("Failed to start helper process.");
                     _lastFailure = startError;
@@ -412,7 +417,7 @@ internal sealed class AdminHelperClient : IDisposable
 
     private async Task<bool> TryConnectToPersistentHelperAsync(bool startIfNeeded)
     {
-        if (!OperatingSystem.IsWindows())
+        if (!OperatingSystem.IsWindows() || StartHelperForTests != null)
         {
             return false;
         }

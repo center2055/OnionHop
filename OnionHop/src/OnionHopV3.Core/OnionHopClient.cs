@@ -176,6 +176,8 @@ public sealed class OnionHopClient : IDisposable
     private bool _macNetworkExtensionActive;
     private VpnLaunchConfig? _preparedMacVpnLaunchConfig;
 
+    // How often the monitor asks the administrator helper about the tunnel. Shorter in tests.
+    internal TimeSpan AdminVpnMonitorInterval { get; set; } = TimeSpan.FromSeconds(3);
     private CancellationTokenSource? _adminVpnMonitorCts;
     private readonly object _bridgeFailureLock = new();
     private readonly Queue<DateTimeOffset> _recentTorProxyFailures = new();
@@ -187,6 +189,8 @@ public sealed class OnionHopClient : IDisposable
     // the tunnel has been rebuilt IPv4-only so the fallback is only attempted a single time.
     private bool _sawTunIpv6AddressFailure;
     private bool _tunIpv6FallbackApplied;
+    // Cancels a tunnel restart that is still running when the session ends.
+    private CancellationTokenSource? _tunnelRestartCts;
 
     public OnionHopClient(string? baseDirectory = null)
     {
@@ -3156,6 +3160,7 @@ public sealed class OnionHopClient : IDisposable
             {
                 _httpProxyBridgeService.Stop();
                 StopLanShareRelays();
+                _tunnelRestartCts?.Cancel();
                 StopSingBoxProcess();
 
                 // A kill switch that has fired outlives this teardown on purpose (see
@@ -4685,7 +4690,7 @@ public sealed class OnionHopClient : IDisposable
             {
                 try
                 {
-                    await Task.Delay(3000, token).ConfigureAwait(false);
+                    await Task.Delay(AdminVpnMonitorInterval, token).ConfigureAwait(false);
                     var status = await _adminHelper.GetStatusAsync().ConfigureAwait(false);
                     if (status == null)
                     {
@@ -4719,7 +4724,7 @@ public sealed class OnionHopClient : IDisposable
                     // Rebuild it IPv4-only and carry on instead of tearing the connection down (#81):
                     // Tor is already up at this point, so this recovers the session rather than
                     // making the user reconnect.
-                    if (await TryRestartTunnelWithoutIpv6Async(options, token).ConfigureAwait(false))
+                    if (await TryRestartTunnelWithoutIpv6Async(options).ConfigureAwait(false))
                     {
                         await LiftKillSwitchAfterRecoveryAsync().ConfigureAwait(false);
                         continue;
@@ -4750,9 +4755,9 @@ public sealed class OnionHopClient : IDisposable
     /// adapter even though IPv6 works fine on their normal adapters, so keying off "is IPv6 enabled"
     /// is not enough: what matters is that the assignment actually failed. Only ever retried once,
     /// and an IPv4-only tunnel loses nothing that was working, since the IPv6 half never came up.
-    /// Returns true when the tunnel was restarted and the caller should keep monitoring.
+    /// Returns true when the tunnel was restarted. The helper's tunnel then has a new monitor, too.
     /// </summary>
-    private async Task<bool> TryRestartTunnelWithoutIpv6Async(OnionHopConnectOptions options, CancellationToken token)
+    private async Task<bool> TryRestartTunnelWithoutIpv6Async(OnionHopConnectOptions options)
     {
         if (!_sawTunIpv6AddressFailure || _tunIpv6FallbackApplied || _isDisconnecting || !_isConnected)
         {
@@ -4764,14 +4769,26 @@ public sealed class OnionHopClient : IDisposable
         RaiseLog("The tunnel could not be given an IPv6 address on this system, which stopped it. " +
                  "Rebuilding the tunnel without IPv6 and retrying.");
 
+        // A token of its own: starting a tunnel first stops the old one, which cancels the monitor
+        // that waits here for the restart. With the monitor's token the restart canceled itself.
+        var restart = new CancellationTokenSource();
+        _tunnelRestartCts = restart;
         try
         {
-            await StartSingBoxVpnAsync(options, token).ConfigureAwait(false);
+            await StartSingBoxVpnAsync(options, restart.Token).ConfigureAwait(false);
+            restart.Token.ThrowIfCancellationRequested();
             RaiseLog("Tunnel restarted without IPv6.");
             return true;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (restart.IsCancellationRequested)
         {
+            // The session ended meanwhile. A tunnel that still came up has no Tor behind it and would
+            // block everything. A new session has its own options and replaces the tunnel itself.
+            if (_activeOptions == null || ReferenceEquals(_activeOptions, options))
+            {
+                StopSingBoxProcess();
+            }
+
             throw;
         }
         catch (Exception ex)
@@ -5104,7 +5121,7 @@ public sealed class OnionHopClient : IDisposable
                     // Windows would not assign it an IPv6 address, rebuild it IPv4-only rather than
                     // dropping a connection whose Tor side is already up (#81).
                     if (_activeOptions is { } activeOptions
-                        && await TryRestartTunnelWithoutIpv6Async(activeOptions, CancellationToken.None).ConfigureAwait(false))
+                        && await TryRestartTunnelWithoutIpv6Async(activeOptions).ConfigureAwait(false))
                     {
                         await LiftKillSwitchAfterRecoveryAsync().ConfigureAwait(false);
                         return;
