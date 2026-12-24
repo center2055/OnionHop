@@ -35,7 +35,7 @@ class SettingsStoreTest {
         transport = Transport.MEEK,
         useOwnBridges = true,
         ownBridges = "obfs4 192.0.2.10:443\nnot a bridge",
-        chosenBridge = "obfs4 192.0.2.10:443",
+        chosenBridges = setOf("obfs4 192.0.2.10:443", "obfs4 192.0.2.11:443"),
         exitCountry = "se",
         apps = AppRule.Except(setOf("com.example.bank", "com.example.maps")),
         lastOnlyApps = setOf("com.example.chat"),
@@ -66,6 +66,15 @@ class SettingsStoreTest {
         store.update { everythingChanged }
         store.update { Settings() }
         assertEquals(Settings(), store(storage).loaded.first())
+    }
+
+    @Test
+    fun `the one bridge that an older version has saved stays picked`() {
+        val saved = preferencesOf(stringPreferencesKey("chosen_bridge") to "obfs4 192.0.2.10:443")
+        assertEquals(setOf("obfs4 192.0.2.10:443"), saved.toSettings().chosenBridges)
+
+        val rewritten = saved.toMutablePreferences().apply { write(toSettings().copy(chosenBridges = emptySet())) }
+        assertEquals(emptySet<String>(), rewritten.toSettings().chosenBridges)
     }
 
     @Test

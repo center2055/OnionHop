@@ -21,7 +21,7 @@ import io.github.center2055.onionhop.ConnectionState
 import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.settings.Settings
-import io.github.center2055.onionhop.settings.chosenBridgeLine
+import io.github.center2055.onionhop.settings.leavesOutOwnBridges
 import io.github.center2055.onionhop.ui.components.QuietButton
 import io.github.center2055.onionhop.ui.components.rememberFirstTapOnly
 import io.github.center2055.onionhop.ui.home.HomeButton
@@ -45,7 +45,7 @@ internal fun ConnectionBar(
     val scope = if (settings.apps == AppRule.All) AppScope.All else AppScope.Only(1)
     val home = homeUi(connection, settings, scope, lockdown)
     val firstTapOnly = rememberFirstTapOnly()
-    val title = stringResource(if (connection.chosenBridgeFailed(settings)) R.string.own_bridges_failed else home.title)
+    val title = stringResource(if (connection.chosenBridgesFailed(settings)) R.string.own_bridges_failed else home.title)
     // While the internet is blocked, people have to know it and need a way out.
     val blocked = if (home.offersDisconnect) home.notes.lastOrNull()?.read() else null
     FlowRow(
@@ -91,8 +91,8 @@ internal fun ConnectionBar(
     }
 }
 
-private fun ConnectionState.chosenBridgeFailed(settings: Settings): Boolean =
-    this is ConnectionState.Failed && reason == FailReason.NOTHING_GOT_THROUGH && settings.chosenBridgeLine() != null
+private fun ConnectionState.chosenBridgesFailed(settings: Settings): Boolean =
+    this is ConnectionState.Failed && reason == FailReason.NOTHING_GOT_THROUGH && settings.leavesOutOwnBridges()
 
 @Preview
 @Preview(fontScale = 2f, locale = "fa")

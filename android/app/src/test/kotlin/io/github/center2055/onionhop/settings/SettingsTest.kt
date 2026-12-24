@@ -30,15 +30,16 @@ class SettingsTest {
     }
 
     @Test
-    fun `only the chosen bridge is used, and all of them if it is gone`() {
+    fun `only the chosen bridges are used, and all of them if they are gone`() {
         val both = bridges.lines().first() + "\n" + bridges.lines().first().replace("192.0.2.10", "192.0.2.12")
         val settings = Settings(useOwnBridges = true, ownBridges = both)
-        fun hosts(chosen: String?) = settings.copy(chosenBridge = chosen).connectChoices().ownBridges.map { it.host }
+        fun hosts(vararg chosen: String) = settings.copy(chosenBridges = chosen.toSet()).connectChoices().ownBridges.map { it.host }
 
-        assertEquals(listOf("192.0.2.10", "192.0.2.12"), hosts(null))
+        assertEquals(listOf("192.0.2.10", "192.0.2.12"), hosts())
         assertEquals(listOf("192.0.2.12"), hosts(both.lines().last()))
         assertEquals(listOf("192.0.2.10", "192.0.2.12"), hosts("obfs4 192.0.2.99:443"))
-        val turnedOff = settings.copy(useOwnBridges = false, chosenBridge = both.lines().last())
+        assertEquals("in the order of the list", hosts(), hosts(both.lines().last(), both.lines().first()))
+        val turnedOff = settings.copy(useOwnBridges = false, chosenBridges = setOf(both.lines().last()))
         assertEquals(ConnectChoices(), turnedOff.connectChoices())
     }
 

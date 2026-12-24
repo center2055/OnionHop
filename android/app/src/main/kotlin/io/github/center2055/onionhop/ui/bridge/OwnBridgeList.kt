@@ -25,6 +25,7 @@ import io.github.center2055.onionhop.core.bridge.LastCheck
 import io.github.center2055.onionhop.label
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.ownBridgeLines
+import io.github.center2055.onionhop.ui.components.CheckRow
 import io.github.center2055.onionhop.ui.components.ChoiceRow
 import io.github.center2055.onionhop.ui.components.EmptyState
 import io.github.center2055.onionhop.ui.components.Intro
@@ -40,15 +41,16 @@ import io.github.center2055.onionhop.ui.theme.Spacing
 
 /**
  * What there is comes first, and below it [input], where new bridges come from. [check] tells which of the [bridges]
- * answer. If they [areUsed], then only the [chosen] one, or with null all of them.
+ * answer. If they [areUsed], then only the [chosen] ones, or if there are none all of them.
  */
 @Composable
 internal fun OwnBridgeList(
     bridges: List<BridgeLine>,
     areUsed: Boolean,
     onUse: (Boolean) -> Unit,
-    chosen: BridgeLine?,
-    onChoose: (BridgeLine?) -> Unit,
+    chosen: List<BridgeLine>,
+    onChooseAll: () -> Unit,
+    onToggle: (BridgeLine) -> Unit,
     checks: CheckMemory,
     onEdit: (BridgeLine) -> Unit,
     padding: PaddingValues,
@@ -77,8 +79,8 @@ internal fun OwnBridgeList(
         item {
             ChoiceRow(
                 title = stringResource(R.string.own_bridges_all),
-                selected = areUsed && chosen == null,
-                onSelect = { onChoose(null) },
+                selected = areUsed && chosen.isEmpty(),
+                onSelect = onChooseAll,
                 position = RowPosition(0, above + bridges.size),
                 hint = stringResource(R.string.own_bridges_all_hint),
             )
@@ -86,19 +88,20 @@ internal fun OwnBridgeList(
     }
     itemsIndexed(bridges, key = { _, bridge -> bridge.raw }) { index, bridge ->
         val place = leftToRight(bridge.place)
-        ChoiceRow(
-            title = place,
-            selected = areUsed && (bridge == chosen || bridges.size == 1),
-            onSelect = { onChoose(bridge) },
-            position = RowPosition(above + index, above + bridges.size),
-            label = stringResource(bridge.transport.label),
-            hint = checks.of(bridge)?.let { lastCheckText(it) },
-            trailing = {
-                IconButton({ onEdit(bridge) }) {
-                    Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.own_bridges_edit_one, place))
-                }
-            },
-        )
+        val position = RowPosition(above + index, above + bridges.size)
+        val label = stringResource(bridge.transport.label)
+        val hint = checks.of(bridge)?.let { lastCheckText(it) }
+        val edit = @Composable {
+            IconButton({ onEdit(bridge) }) {
+                Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.own_bridges_edit_one, place))
+            }
+        }
+        if (bridges.size == 1) {
+            ChoiceRow(place, areUsed, onChooseAll, position, label = label, hint = hint, trailing = edit)
+        } else {
+            val isChosen = areUsed && bridge in chosen
+            CheckRow(place, isChosen, { onToggle(bridge) }, position, label = label, hint = hint, trailing = edit)
+        }
     }
     item { Box(Modifier.padding(top = Spacing.m)) { check() } }
     item { SectionHeader(stringResource(R.string.own_bridges_add_more)) }
@@ -148,7 +151,7 @@ private fun OwnBridgeListPreview() = OnionHopTheme {
         val bridges = Settings(ownBridges = lines).ownBridgeLines()
         val checks = CheckMemory().with(bridges.associateWith { LastCheck(0, answered = true, millis = 45) })
         OwnBridgeList(
-            bridges, areUsed = true, {}, chosen = bridges.last(), {}, checks, {}, padding, rememberLazyListState(), check = { OwnBridgeCheck(ScanState(), 0, {}, {}, {}) },
+            bridges, areUsed = true, {}, chosen = bridges.takeLast(1), {}, {}, checks, {}, padding, rememberLazyListState(), check = { OwnBridgeCheck(ScanState(), 0, {}, {}, {}) },
         ) {
             BridgeField("obfs4 192.0.2.1", {}, rejectedLines("obfs4 192.0.2.1"))
             MoreBridges({}, {})

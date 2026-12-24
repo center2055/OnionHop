@@ -16,6 +16,8 @@
         <item quantity="one">%d bridge added</item>
         <item quantity="other">%d bridges added</item>
     </plurals>
+    <!-- How many of their bridges the user has picked, for example "3 of 12 selected". They may be turned off. -->
+    <string name="bridge_own_chosen">%1$d of %2$d selected</string>
     <string name="bridge_more">More</string>
     <string name="bridge_edit_own">Add or change your bridges</string>
     <string name="bridge_reconnect">Your new choice is used after you reconnect</string>

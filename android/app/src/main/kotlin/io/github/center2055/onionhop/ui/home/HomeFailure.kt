@@ -6,7 +6,7 @@ import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.core.tor.BootstrapStage
 import io.github.center2055.onionhop.settings.Settings
-import io.github.center2055.onionhop.settings.chosenBridgeLine
+import io.github.center2055.onionhop.settings.leavesOutOwnBridges
 import io.github.center2055.onionhop.ui.bridge.BridgeChoice
 import io.github.center2055.onionhop.ui.bridge.bridgeChoice
 import io.github.center2055.onionhop.ui.home.HomeText.Part
@@ -73,7 +73,7 @@ internal fun nextSteps(failure: Failed, settings: Settings): List<NextStep> {
         FailReason.NOTHING_GOT_THROUGH -> listOf(
             when {
                 failure.furthestPercent == 0 -> NextStep.CHECK_INTERNET
-                settings.useOwnBridges && settings.chosenBridgeLine() != null -> NextStep.OTHER_OWN_BRIDGE
+                settings.useOwnBridges && settings.leavesOutOwnBridges() -> NextStep.OTHER_OWN_BRIDGE
                 else -> NextStep.ASK_TOR
             },
             otherWay,

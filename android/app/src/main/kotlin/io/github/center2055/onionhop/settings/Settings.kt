@@ -18,8 +18,8 @@ data class Settings(
     val useOwnBridges: Boolean = false,
     /** One per line. Use [ownBridgeLines] to read them. */
     val ownBridges: String = "",
-    /** The line of the one own bridge to use. Null: all of them. Use [chosenBridgeLine] to read it. */
-    val chosenBridge: String? = null,
+    /** The lines of the own bridges to use. Empty: all of them. Use [chosenBridgeLines] to read them. */
+    val chosenBridges: Set<String> = emptySet(),
     /** Two lowercase letters, or null for any country. */
     val exitCountry: String? = null,
     val apps: AppRule = AppRule.All,
@@ -47,13 +47,17 @@ typealias ChangeSettings = ((Settings) -> Settings) -> Unit
 
 fun Settings.ownBridgeLines(): List<BridgeLine> = readBridgeList(ownBridges)
 
-/** The one that the user has picked out of several own bridges, or null if all of them are used. */
-fun Settings.chosenBridgeLine(): BridgeLine? =
-    if (chosenBridge == null) null else ownBridgeLines().takeIf { it.size > 1 }?.find { it.raw == chosenBridge }
+/** Those that the user has picked out of several own bridges. Empty if none is, because then all of them are used. */
+fun Settings.chosenBridgeLines(): List<BridgeLine> =
+    if (chosenBridges.isEmpty()) emptyList()
+    else ownBridgeLines().takeIf { it.size > 1 }.orEmpty().filter { it.raw in chosenBridges }
+
+/** Whether there are own bridges that the user could still try, because only some of them are picked. */
+fun Settings.leavesOutOwnBridges(): Boolean = chosenBridgeLines().size in 1 until ownBridgeLines().size
 
 fun Settings.connectChoices() = ConnectChoices(
     transport = transport,
-    ownBridges = if (useOwnBridges) chosenBridgeLine()?.let(::listOf) ?: ownBridgeLines() else emptyList(),
+    ownBridges = if (useOwnBridges) chosenBridgeLines().ifEmpty { ownBridgeLines() } else emptyList(),
 )
 
 fun Settings.vpnOptions(isInstalled: (packageName: String) -> Boolean) = VpnOptions(

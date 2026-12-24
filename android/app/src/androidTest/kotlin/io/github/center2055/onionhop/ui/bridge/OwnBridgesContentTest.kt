@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -27,7 +29,7 @@ import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.core.bridge.CheckMemory
 import io.github.center2055.onionhop.engine.RouteHop
 import io.github.center2055.onionhop.settings.Settings
-import io.github.center2055.onionhop.settings.chosenBridgeLine
+import io.github.center2055.onionhop.settings.chosenBridgeLines
 import io.github.center2055.onionhop.settings.connectChoices
 import io.github.center2055.onionhop.settings.ownBridgeLines
 import io.github.center2055.onionhop.ui.ConnectionActions
@@ -35,7 +37,6 @@ import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 import io.github.center2055.onionhop.vpn.Traffic
 import io.github.center2055.onionhop.vpn.TrafficReading
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,7 +59,7 @@ class OwnBridgesContentTest {
     private val actions = object : ConnectionActions {
         override fun connect() { asked += "connect" }
         override fun disconnect() { asked += "disconnect" }
-        override fun reconnect() { asked += "reconnect to ${settings.chosenBridgeLine()?.host}" }
+        override fun reconnect() { asked += "reconnect to ${settings.chosenBridgeLines().joinToString { it.host }}" }
         override fun newIdentity() = Unit
         override suspend fun route() = emptyList<RouteHop>()
         override suspend fun traffic() = TrafficReading(Traffic.None, 0)
@@ -93,15 +94,45 @@ class OwnBridgesContentTest {
         rule.waitForIdle()
     }
 
+    private fun waitForTheSwitch() {
+        rule.mainClock.advanceTimeBy(SWITCH_DELAY_MILLIS + 100)
+        rule.waitForIdle()
+    }
+
     @Test
     fun aBridgeIsPickedAndConnectedOnOneScreen() {
         show()
         tap(2)
-        row(2).assertIsSelected()
-        assertEquals("192.0.2.2", settings.chosenBridgeLine()?.host)
+        row(2).assertIsOn()
+        assertEquals(listOf("192.0.2.2"), settings.chosenBridgeLines().map { it.host })
         assertEquals("nothing runs yet", emptyList<String>(), asked)
         rule.onNodeWithText(text(R.string.home_connect)).performClick()
         rule.runOnIdle { assertEquals(listOf("connect"), asked) }
+    }
+
+    @Test
+    fun severalBridgesArePicked() {
+        show()
+        tap(1)
+        tap(3)
+        row(1).assertIsOn()
+        row(2).assertIsOff()
+        row(3).assertIsOn()
+        assertEquals(listOf("192.0.2.1", "192.0.2.3"), settings.connectChoices().ownBridges.map { it.host })
+        tap(1)
+        tap(3)
+        rule.onNodeWithText(text(R.string.own_bridges_all)).assertIsSelected()
+        assertEquals(3, settings.connectChoices().ownBridges.size)
+    }
+
+    @Test
+    fun theConnectionStartsOverOnceForSeveralBridges() {
+        connection = connecting
+        show()
+        tap(3)
+        tap(1)
+        waitForTheSwitch()
+        rule.runOnIdle { assertEquals(listOf("reconnect to 192.0.2.1, 192.0.2.3"), asked) }
     }
 
     @Test
@@ -109,6 +140,7 @@ class OwnBridgesContentTest {
         connection = connecting
         show()
         tap(3)
+        waitForTheSwitch()
         rule.runOnIdle { assertEquals(listOf("reconnect to 192.0.2.3"), asked) }
     }
 
@@ -117,6 +149,7 @@ class OwnBridgesContentTest {
         connection = ConnectionState.Failed(FailReason.NOTHING_GOT_THROUGH, 2, Transport.OBFS4, 1, holdsTraffic = true)
         show()
         tap(2)
+        waitForTheSwitch()
         rule.runOnIdle { assertEquals(listOf("connect"), asked) }
         rule.onNodeWithText(text(R.string.home_disconnect)).performClick()
         rule.runOnIdle { assertEquals(listOf("connect", "disconnect"), asked) }
@@ -127,8 +160,12 @@ class OwnBridgesContentTest {
         connection = ConnectionState.Preparing(holdsTraffic = false)
         show()
         tap(2)
-        tap(2)
-        rule.runOnIdle { assertEquals("once", listOf("reconnect to 192.0.2.2"), asked) }
+        waitForTheSwitch()
+        rule.runOnIdle { assertEquals(listOf("reconnect to 192.0.2.2"), asked) }
+        tap(3)
+        tap(3)
+        waitForTheSwitch()
+        rule.runOnIdle { assertEquals("the choice is the old one again", 1, asked.size) }
     }
 
     @Test
@@ -152,7 +189,7 @@ class OwnBridgesContentTest {
         rule.onNodeWithText(text(R.string.own_bridges_add)).performClick()
         rule.waitForIdle()
         assertEquals(4, settings.ownBridgeLines().size)
-        assertNull("all are used again", settings.chosenBridge)
-        rule.onNodeWithText(text(R.string.own_bridges_all)).assertIsSelected()
+        assertEquals("the new one is picked too", listOf("192.0.2.2", "192.0.2.4"), settings.chosenBridgeLines().map { it.host })
+        row(2).assertIsOn()
     }
 }

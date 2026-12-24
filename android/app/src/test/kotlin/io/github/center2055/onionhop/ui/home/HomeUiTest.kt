@@ -233,9 +233,11 @@ class HomeUiTest {
         val all = Settings(useOwnBridges = true, ownBridges = "$line\n" + line.replace("2.10:", "2.11:"))
         fun steps(settings: Settings) = ui(failed(FailReason.NOTHING_GOT_THROUGH, percent = 2), settings).steps()
 
-        val picked = all.copy(chosenBridge = line)
+        val picked = all.copy(chosenBridges = setOf(line))
         assertEquals(listOf(NextStep.OTHER_OWN_BRIDGE, NextStep.LET_APP_CHOOSE, NextStep.OPEN_LOG), steps(picked))
         assertEquals("all were tried", NextStep.ASK_TOR, steps(all).first())
+        val both = all.copy(chosenBridges = all.ownBridges.lines().toSet())
+        assertEquals("all were picked", NextStep.ASK_TOR, steps(both).first())
         assertEquals("not in use", NextStep.ASK_TOR, steps(picked.copy(useOwnBridges = false)).first())
     }
 

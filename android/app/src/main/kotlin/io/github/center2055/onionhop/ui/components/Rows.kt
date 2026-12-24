@@ -157,6 +157,7 @@ fun CheckRow(
     label: String? = null,
     hint: String? = null,
     enabled: Boolean = true,
+    trailing: @Composable (() -> Unit)? = null,
 ) = SegmentedListItem(
     checked = checked,
     onCheckedChange = onCheckedChange,
@@ -164,6 +165,7 @@ fun CheckRow(
     modifier = modifier.rowSize(isTall = label != null).semantics { role = Role.Checkbox },
     enabled = enabled,
     leadingContent = { Checkbox(checked, onCheckedChange = null, enabled = enabled) },
+    trailingContent = trailing,
     overlineContent = label?.let { { RowLabel(it) } },
     supportingContent = hint?.let { { RowHint(it) } },
     verticalAlignment = Alignment.CenterVertically,

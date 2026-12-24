@@ -13,6 +13,7 @@
     <plurals name="bridge_own_count">
         <item quantity="other">已添加 %d 个网桥</item>
     </plurals>
+    <string name="bridge_own_chosen">已选择 %1$d 个（共 %2$d 个）</string>
     <string name="bridge_more">更多</string>
     <string name="bridge_edit_own">添加或更改你的网桥</string>
     <string name="bridge_reconnect">新的选择将在重新连接后生效</string>

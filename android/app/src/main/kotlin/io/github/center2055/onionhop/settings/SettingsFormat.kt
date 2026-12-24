@@ -13,6 +13,9 @@ private val COUNTRY = stringPreferencesKey("country")
 private val TRANSPORT = stringPreferencesKey("transport")
 private val USE_OWN_BRIDGES = booleanPreferencesKey("use_own_bridges")
 private val OWN_BRIDGES = stringPreferencesKey("own_bridges")
+private val CHOSEN_BRIDGES = stringSetPreferencesKey("chosen_bridges")
+
+/** From when only one could be picked. */
 private val CHOSEN_BRIDGE = stringPreferencesKey("chosen_bridge")
 private val EXIT_COUNTRY = stringPreferencesKey("exit_country")
 private val APP_RULE = stringPreferencesKey("app_rule")
@@ -40,7 +43,7 @@ internal fun Preferences.toSettings(): Settings {
         transport = Transport.entries.find { it.id == value(TRANSPORT) },
         useOwnBridges = value(USE_OWN_BRIDGES) ?: default.useOwnBridges,
         ownBridges = value(OWN_BRIDGES) ?: default.ownBridges,
-        chosenBridge = value(CHOSEN_BRIDGE),
+        chosenBridges = value(CHOSEN_BRIDGES) ?: setOfNotNull(value(CHOSEN_BRIDGE)),
         exitCountry = countryCode(EXIT_COUNTRY),
         apps = appRule(),
         lastOnlyApps = packages(LAST_ONLY_APPS),
@@ -62,7 +65,7 @@ internal fun MutablePreferences.write(settings: Settings) {
     settings.transport?.let { this[TRANSPORT] = it.id }
     this[USE_OWN_BRIDGES] = settings.useOwnBridges
     this[OWN_BRIDGES] = settings.ownBridges
-    settings.chosenBridge?.let { this[CHOSEN_BRIDGE] = it }
+    this[CHOSEN_BRIDGES] = settings.chosenBridges
     settings.exitCountry?.let { this[EXIT_COUNTRY] = it }
     write(settings.apps)
     this[LAST_ONLY_APPS] = settings.lastOnlyApps

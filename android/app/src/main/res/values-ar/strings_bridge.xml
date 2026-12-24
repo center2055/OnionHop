@@ -18,6 +18,7 @@
         <item quantity="many">تمت إضافة %d جسرًا</item>
         <item quantity="other">تمت إضافة %d جسر</item>
     </plurals>
+    <string name="bridge_own_chosen">المحدد: %1$d من %2$d</string>
     <string name="bridge_more">المزيد</string>
     <string name="bridge_edit_own">إضافة جسورك أو تغييرها</string>
     <string name="bridge_reconnect">لن يسري اختيارك الجديد إلا بعد إعادة الاتصال</string>

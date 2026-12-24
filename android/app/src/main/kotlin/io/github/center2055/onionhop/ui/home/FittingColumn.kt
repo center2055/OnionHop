@@ -26,8 +26,7 @@ import kotlin.math.sqrt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-private val BUTTON_MAX = 300.dp
-private const val BUTTON_SHARE = 0.46f
+private const val BUTTON_SHARE = 0.36f
 
 /** More distance would tear the rows away from the state. */
 private val GAP_MAX = 96.dp
@@ -45,7 +44,7 @@ internal data class ColumnFit(val top: Dp, val button: Dp, val gap: Dp)
  */
 internal fun fitColumn(window: DpSize, name: DpSize, rest: Dp, smallest: Dp): ColumnFit {
     val free = window.height - rest
-    val largest = minOf(window.height * BUTTON_SHARE, BUTTON_MAX, window.width - Spacing.cardMargin * 2)
+    val largest = minOf(window.height * BUTTON_SHARE, ButtonMax, window.width - Spacing.cardMargin * 2)
         .coerceAtLeast(smallest)
     val corner = NameCorner(
         x = (window.width / 2 - (name.width - Spacing.textMargin)).coerceAtLeast(0.dp),
