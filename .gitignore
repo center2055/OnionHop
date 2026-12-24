@@ -1,0 +1,5 @@
+bin/
+obj/
+out/
+runs/
+__pycache__/

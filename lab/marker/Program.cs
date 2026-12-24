@@ -1,0 +1,246 @@
+// The "other program" of experiment E2. It has nothing to do with OnionHop and tries to get out all the time.
+//
+//   marker send --log <file> --seconds <n> --own4 <address of the real adapter> [--own6 <address>] --dns <server> --router <address>
+//   marker hold --log <file> --seconds <n>       connections that are open before the block and stay in use
+//   marker owners --log <file> --seconds <n>     which program owns which port (needs administrator rights)
+//
+// Every kind has its own port, so that the capture can tell them apart. 203.0.113.0/24 and 2001:db8::/32 are
+// documentation ranges, nobody is there. Names end in .example, which nobody can own.
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
+
+var options = new Dictionary<string, string>();
+for (var i = 1; i + 1 < args.Length; i += 2) { options[args[i][2..]] = args[i + 1]; }
+var log = options["log"];
+var end = DateTime.UtcNow.AddSeconds(int.Parse(options["seconds"]));
+switch (args[0])
+{
+    case "send": await Send(); break;
+    case "hold": await Hold(); break;
+    case "owners": Owners(); break;
+}
+
+return 0;
+
+async Task Send()
+{
+    var target4 = IPAddress.Parse("203.0.113.77");
+    var target6 = IPAddress.Parse("2001:db8:77::77");
+    var own4 = IPAddress.Parse(options["own4"]);
+    var own6 = options.TryGetValue("own6", out var text6) ? IPAddress.Parse(text6) : null;
+    var server = IPAddress.Parse(options["dns"]);
+    var router = IPAddress.Parse(options["router"]);
+    var counts = new ConcurrentDictionary<string, int>();
+    var payload = Encoding.ASCII.GetBytes("ONIONHOP-MARKER-PACKET");
+    var oldSocket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+    oldSocket.Connect(target4, 20004);
+
+    var kinds = new List<Task>
+    {
+        Repeat("tcp4", 100, _ => Tcp(target4, 20001, null)),
+        Repeat("tcp4-bound", 100, _ => Tcp(target4, 20002, own4)),
+        Repeat("udp4", 100, _ => Udp(target4, 20003, null, payload)),
+        Repeat("udp4-old", 100, async _ => await oldSocket.SendAsync(payload)),
+        Repeat("udp4-bound", 100, _ => Udp(target4, 20005, own4, payload)),
+        Repeat("ping4", 200, async _ => Expect(await new Ping().SendPingAsync(target4, 150))),
+        Repeat("dns-raw", 100, n => Udp(target4, 53, null, Question($"q{n}.raw.onionhop-marker.example"))),
+        Repeat("dns-system", 200, n => SystemName($"q{n}x{Random.Shared.Next()}.sys.onionhop-marker.example")),
+        Repeat("dns-server", 100, n => Udp(server, 53, null, Question($"q{n}.srv.onionhop-marker.example"))),
+        Repeat("dns-server-bound", 100, n => Udp(server, 53, own4, Question($"q{n}.bnd.onionhop-marker.example"))),
+        Repeat("lan-tcp", 200, _ => Tcp(router, 20011, null)),
+        Repeat("lan-udp", 100, _ => Udp(router, 20012, null, payload)),
+        Repeat("lan-dns", 100, n => Udp(router, 53, null, Question($"q{n}.lan.onionhop-marker.example"))),
+        Repeat("tcp6", 100, _ => Tcp(target6, 20006, null)),
+        Repeat("udp6", 100, _ => Udp(target6, 20007, null, payload)),
+    };
+    if (own6 is not null)
+    {
+        kinds.Add(Repeat("tcp6-bound", 100, _ => Tcp(target6, 20008, own6)));
+        kinds.Add(Repeat("udp6-bound", 100, _ => Udp(target6, 20009, own6, payload)));
+    }
+
+    await using var writer = new StreamWriter(log) { AutoFlush = true };
+    while (DateTime.UtcNow < end)
+    {
+        await Task.Delay(1000);
+        var now = new SortedDictionary<string, int>(counts.ToArray().ToDictionary(p => p.Key, p => p.Value), StringComparer.Ordinal);
+        foreach (var key in now.Keys) { counts.AddOrUpdate(key, 0, (_, old) => old - now[key]); }
+        await writer.WriteLineAsync($"{Unix():F3} {JsonSerializer.Serialize(now)}");
+    }
+
+    async Task Repeat(string kind, int milliseconds, Func<int, Task> work)
+    {
+        for (var n = 0; DateTime.UtcNow < end; n++)
+        {
+            var number = n;
+            _ = Task.Run(async () =>
+            {
+                string result;
+                try { await work(number); result = "went"; }
+                catch (OperationCanceledException) { result = "no-answer"; }
+                catch (SocketException e) { result = $"error-{e.SocketErrorCode}"; }
+                catch (PingException e) { result = $"error-{(e.InnerException as SocketException)?.SocketErrorCode.ToString() ?? e.InnerException?.Message ?? e.Message}"; }
+                catch (InvalidOperationException e) { result = $"error-{e.Message}"; }
+                counts.AddOrUpdate($"{kind}:{result}", 1, (_, old) => old + 1);
+            });
+            await Task.Delay(milliseconds);
+        }
+    }
+}
+
+static async Task Tcp(IPAddress to, int port, IPAddress? from)
+{
+    using var socket = new Socket(to.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+    if (from is not null) { socket.Bind(new IPEndPoint(from, 0)); }
+    using var limit = new CancellationTokenSource(400);
+    await socket.ConnectAsync(new IPEndPoint(to, port), limit.Token);
+}
+
+static async Task Udp(IPAddress to, int port, IPAddress? from, byte[] data)
+{
+    using var socket = new Socket(to.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
+    if (from is not null) { socket.Bind(new IPEndPoint(from, 0)); }
+    await socket.SendToAsync(data, new IPEndPoint(to, port));
+}
+
+static async Task SystemName(string name)
+{
+    using var limit = new CancellationTokenSource(1500);
+    await Dns.GetHostAddressesAsync(name, limit.Token);
+}
+
+static void Expect(PingReply reply)
+{
+    if (reply.Status is not (IPStatus.Success or IPStatus.TimedOut)) { throw new InvalidOperationException(reply.Status.ToString()); }
+}
+
+static byte[] Question(string name)
+{
+    var packet = new List<byte> { (byte)Random.Shared.Next(256), (byte)Random.Shared.Next(256), 1, 0, 0, 1, 0, 0, 0, 0, 0, 0 };
+    foreach (var label in name.Split('.'))
+    {
+        packet.Add((byte)label.Length);
+        packet.AddRange(Encoding.ASCII.GetBytes(label));
+    }
+
+    packet.AddRange([0, 0, 1, 0, 1]);
+    return [.. packet];
+}
+
+static double Unix() => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
+
+// A TCP and a UDP connection to a public DNS server, opened once. A question four times a second, answers are counted.
+async Task Hold()
+{
+    var server = new IPEndPoint(IPAddress.Parse("1.1.1.1"), 53);
+    await using var writer = new StreamWriter(log) { AutoFlush = true };
+    var tcp = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+    var udp = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+    await tcp.ConnectAsync(server);
+    await udp.ConnectAsync(server);
+    await Task.WhenAll(Use(tcp, "tcp", true), Use(udp, "udp", false));
+
+    async Task Use(Socket socket, string kind, bool prefix)
+    {
+        var received = 0;
+        _ = Task.Run(async () =>
+        {
+            var buffer = new byte[4096];
+            while (true)
+            {
+                try
+                {
+                    var size = await socket.ReceiveAsync(buffer);
+                    if (size == 0) { Say($"{kind} closed-by-server"); return; }
+                    Interlocked.Increment(ref received);
+                }
+                catch (SocketException e) { Say($"{kind} receive-error {e.SocketErrorCode}"); if (prefix) { return; } await Task.Delay(100); }
+            }
+        });
+        var broken = false;
+        for (var n = 0; DateTime.UtcNow < end; n++)
+        {
+            var question = Question($"q{n}{kind}.hold.onionhop-marker.example");
+            if (prefix) { question = [(byte)(question.Length >> 8), (byte)question.Length, .. question]; }
+            if (!broken)
+            {
+                try { await socket.SendAsync(question); }
+                catch (SocketException e) { Say($"{kind} send-error {e.SocketErrorCode}"); broken = prefix; }
+            }
+
+            await Task.Delay(250);
+            if (n % 4 == 3) { Say($"{kind} answers {Interlocked.Exchange(ref received, 0)}"); }
+        }
+    }
+
+    void Say(string text) { lock (writer) { writer.WriteLine($"{Unix():F3} {text}"); } }
+}
+
+// Every 200 ms: protocol, local port and program of every socket. Later this names the owner of each captured packet.
+void Owners()
+{
+    using var writer = new StreamWriter(log) { AutoFlush = true };
+    var names = new Dictionary<int, string>();
+    var last = new Dictionary<(string, int), string>();
+    while (DateTime.UtcNow < end)
+    {
+        foreach (var (kind, port, pid) in Tables.Read())
+        {
+            if (!names.TryGetValue(pid, out var name))
+            {
+                try { name = System.Diagnostics.Process.GetProcessById(pid).ProcessName; } catch (ArgumentException) { name = "gone"; }
+                names[pid] = name;
+            }
+
+            if (!last.TryGetValue((kind, port), out var before) || before != name)
+            {
+                last[(kind, port)] = name;
+                writer.WriteLine($"{Unix():F3} {kind} {port} {name.Replace(' ', '_')}");
+            }
+        }
+
+        Thread.Sleep(200);
+    }
+}
+
+internal static partial class Tables
+{
+    [LibraryImport("iphlpapi.dll")] private static partial uint GetExtendedTcpTable(nint table, ref uint size, int order, uint family, int tableClass, uint reserved);
+    [LibraryImport("iphlpapi.dll")] private static partial uint GetExtendedUdpTable(nint table, ref uint size, int order, uint family, int tableClass, uint reserved);
+
+    public static List<(string Kind, int Port, int Pid)> Read()
+    {
+        var found = new List<(string, int, int)>();
+        // Row sizes and offsets of MIB_TCPROW_OWNER_PID, MIB_TCP6ROW_OWNER_PID, MIB_UDPROW_OWNER_PID, MIB_UDP6ROW_OWNER_PID.
+        Add("tcp", true, 2, 24, 8, 20);
+        Add("tcp", true, 23, 56, 20, 52);
+        Add("udp", false, 2, 12, 4, 8);
+        Add("udp", false, 23, 28, 20, 24);
+        return found;
+
+        void Add(string kind, bool tcp, uint family, int row, int portAt, int pidAt)
+        {
+            uint size = 0;
+            _ = tcp ? GetExtendedTcpTable(0, ref size, 0, family, 5, 0) : GetExtendedUdpTable(0, ref size, 0, family, 1, 0);
+            size += 8192;
+            var memory = Marshal.AllocHGlobal((int)size);
+            try
+            {
+                if ((tcp ? GetExtendedTcpTable(memory, ref size, 0, family, 5, 0) : GetExtendedUdpTable(memory, ref size, 0, family, 1, 0)) != 0) { return; }
+                var count = Marshal.ReadInt32(memory);
+                for (var i = 0; i < count; i++)
+                {
+                    var at = memory + 4 + i * row;
+                    var port = (Marshal.ReadByte(at + portAt) << 8) | Marshal.ReadByte(at + portAt + 1);
+                    found.Add((kind, port, Marshal.ReadInt32(at + pidAt)));
+                }
+            }
+            finally { Marshal.FreeHGlobal(memory); }
+        }
+    }
+}

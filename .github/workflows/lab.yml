@@ -1,0 +1,37 @@
+# Throwaway experiment for OnionHop V4. It runs only on GitHub's machines and changes nothing in the program.
+# It must never end as a failed run: every failed run sends a mail. The outcome is written to out/result.md instead.
+name: V4 lab e2-windows
+on:
+  push:
+    branches: ["ci/v4-lab-e2-windows"]
+permissions:
+  contents: read
+concurrency:
+  group: v4-lab-e2-windows
+  cancel-in-progress: false
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        continue-on-error: true
+      - name: Run the experiment
+        continue-on-error: true
+        timeout-minutes: 45
+        env:
+          ONIONHOP_DISPOSABLE_MACHINE: "1"
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File lab/run.ps1
+      - name: Result
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: mkdir -p out; cat out/result.md 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || echo "NO RESULT FILE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: lab-windows
+          path: out
+          retention-days: 14
