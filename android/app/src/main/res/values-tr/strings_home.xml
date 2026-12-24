@@ -88,6 +88,7 @@
     <string name="home_next_automatic_hint">Burada işe yarayabilecek tüm yolları dener</string>
     <string name="home_next_bridge">Başka bir köprü seç</string>
     <string name="home_next_bridge_hint">Tor\'u engelleyen ağlar için</string>
+    <string name="home_next_own_bridge_hint">Kendi listenizden</string>
     <string name="home_next_ask_tor">Tor\'dan yeni köprüler iste</string>
     <string name="home_next_ask_tor_hint">Tor engelliyken de çalışır, en fazla yarım dakika sürer</string>
     <string name="home_next_add_bridges">Köprü ekle</string>
@@ -129,6 +130,13 @@
     <string name="home_address_copied">Kopyalandı</string>
     <string name="home_connected_for">Bağlantı süresi: %1$s</string>
     <string name="home_connected_now">Az önce bağlandı</string>
+    <string name="home_data_kilobytes">%1$s&#160;kB</string>
+    <string name="home_data_megabytes">%1$s&#160;MB</string>
+    <string name="home_data_gigabytes">%1$s&#160;GB</string>
+    <string name="home_traffic_speed">%1$s/sn</string>
+    <string name="home_traffic_received">İndirme: %1$s, toplam %2$s</string>
+    <string name="home_traffic_sent">Yükleme: %1$s, toplam %2$s</string>
+    <string name="home_traffic_total">%1$s alındı, %2$s gönderildi</string>
     <string name="home_new_identity">Yeni kimlik</string>
     <string name="home_new_identity_hint">Yeni bağlantılar yeni bir rota kullanır. Açık bağlantılar olduğu gibi kalır.</string>
 

@@ -85,6 +85,7 @@
     <string name="home_next_automatic_hint">尝试所有在这里可能有效的方式</string>
     <string name="home_next_bridge">选择其他网桥</string>
     <string name="home_next_bridge_hint">适用于封锁 Tor 的网络</string>
+    <string name="home_next_own_bridge_hint">从你自己的列表中选择</string>
     <string name="home_next_ask_tor">向 Tor 请求新网桥</string>
     <string name="home_next_ask_tor_hint">Tor 被封锁时也能用，最多需要半分钟</string>
     <string name="home_next_add_bridges">添加网桥</string>
@@ -126,6 +127,13 @@
     <string name="home_address_copied">已复制</string>
     <string name="home_connected_for">已连接 %1$s</string>
     <string name="home_connected_now">刚刚连接</string>
+    <string name="home_data_kilobytes">%1$s&#160;kB</string>
+    <string name="home_data_megabytes">%1$s&#160;MB</string>
+    <string name="home_data_gigabytes">%1$s&#160;GB</string>
+    <string name="home_traffic_speed">%1$s/秒</string>
+    <string name="home_traffic_received">下载：%1$s，共 %2$s</string>
+    <string name="home_traffic_sent">上传：%1$s，共 %2$s</string>
+    <string name="home_traffic_total">已接收 %1$s，已发送 %2$s</string>
     <string name="home_new_identity">新身份</string>
     <string name="home_new_identity_hint">新的连接会使用新线路。已打开的连接保持不变。</string>
 

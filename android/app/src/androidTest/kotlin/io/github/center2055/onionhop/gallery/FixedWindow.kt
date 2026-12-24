@@ -60,6 +60,7 @@ internal data class Frame(
             Frame("small-german", 320, 640, locale = Locale.GERMAN),
             Frame("small-russian", 360, 720, locale = Locale.forLanguageTag("ru")),
             Short,
+            Short.copy(name = "short-arabic", locale = Locale.forLanguageTag("ar")),
         )
     }
 }

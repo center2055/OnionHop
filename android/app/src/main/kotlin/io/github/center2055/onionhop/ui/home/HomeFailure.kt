@@ -6,6 +6,7 @@ import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.core.tor.BootstrapStage
 import io.github.center2055.onionhop.settings.Settings
+import io.github.center2055.onionhop.settings.chosenBridgeLine
 import io.github.center2055.onionhop.ui.bridge.BridgeChoice
 import io.github.center2055.onionhop.ui.bridge.bridgeChoice
 import io.github.center2055.onionhop.ui.home.HomeText.Part
@@ -16,6 +17,7 @@ internal enum class NextStep(@StringRes val title: Int, @StringRes val hint: Int
     CHECK_INTERNET(R.string.home_next_internet, R.string.home_next_internet_hint),
     LET_APP_CHOOSE(R.string.home_next_automatic, R.string.home_next_automatic_hint),
     OTHER_BRIDGE(R.string.home_next_bridge, R.string.home_next_bridge_hint),
+    OTHER_OWN_BRIDGE(R.string.home_next_bridge, R.string.home_next_own_bridge_hint),
     ASK_TOR(R.string.home_next_ask_tor, R.string.home_next_ask_tor_hint),
     ADD_BRIDGES(R.string.home_next_add_bridges, R.string.home_next_add_bridges_hint),
     OTHER_EXIT(R.string.home_next_exit, R.string.home_next_exit_hint),
@@ -69,7 +71,11 @@ internal fun nextSteps(failure: Failed, settings: Settings): List<NextStep> {
     val otherWay = if (settings.bridgeChoice == BridgeChoice.AUTOMATIC) NextStep.OTHER_BRIDGE else NextStep.LET_APP_CHOOSE
     return when (failure.reason) {
         FailReason.NOTHING_GOT_THROUGH -> listOf(
-            if (failure.furthestPercent == 0) NextStep.CHECK_INTERNET else NextStep.ASK_TOR,
+            when {
+                failure.furthestPercent == 0 -> NextStep.CHECK_INTERNET
+                settings.useOwnBridges && settings.chosenBridgeLine() != null -> NextStep.OTHER_OWN_BRIDGE
+                else -> NextStep.ASK_TOR
+            },
             otherWay,
             NextStep.OPEN_LOG,
         )

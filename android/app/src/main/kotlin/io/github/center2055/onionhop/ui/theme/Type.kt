@@ -15,8 +15,11 @@ import java.util.Locale
 
 private val WEIGHTS = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold)
 
-/** Persian, Azerbaijani in Arabic script and Central Kurdish. Onest has no Arabic letters. */
-private val LANGUAGES_WITH_VAZIRMATN = setOf("fa", "azb", "ckb")
+/**
+ * Arabic, Persian, Azerbaijani in Arabic script and Central Kurdish. Onest has no Arabic letters, and with Android's
+ * own ones the lines are higher from Android 15 on.
+ */
+private val LANGUAGES_WITH_VAZIRMATN = setOf("ar", "fa", "azb", "ckb")
 
 private val onest = variableFont(R.font.onest)
 private val vazirmatn = variableFont(R.font.vazirmatn)

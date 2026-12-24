@@ -40,9 +40,12 @@ import kotlinx.coroutines.delay
 /** An attempt that takes longer than this is explained. */
 private const val SLOW_AFTER_MILLIS = 20_000L
 
-/** The state in words, and what else there is to know. */
+/**
+ * The state in words, and what else there is to know. Only where it [isRoomy] is there a place for everything about
+ * the traffic. Otherwise the speeds stand where the time would be, and the rest is in the sheet with the route.
+ */
 @Composable
-internal fun HomeStatus(ui: HomeUi, onDisconnect: () -> Unit) = Column(
+internal fun HomeStatus(ui: HomeUi, traffic: () -> TrafficNow, isRoomy: Boolean, onDisconnect: () -> Unit) = Column(
     Modifier
         .widthIn(max = ColumnWidth)
         .fillMaxWidth()
@@ -56,13 +59,20 @@ internal fun HomeStatus(ui: HomeUi, onDisconnect: () -> Unit) = Column(
             stringResource(ui.title), ui.sentence?.read().orEmpty(), ui.percent?.let { percentText(it) },
             minLines = if (ui.connectedSince == null) 2 else 1,
         )
-        ui.connectedSince?.let { QuietText(connectedFor(it)) }
+        ui.connectedSince?.let {
+            if (isRoomy) QuietText(connectedFor(it)) else CurrentTraffic(traffic, withTotals = false)
+        }
     }
+    if (ui.connectedSince != null && isRoomy) CurrentTraffic(traffic, withTotals = true)
     if (ui.offersDisconnect) {
         QuietButton(stringResource(R.string.home_disconnect), onDisconnect, Modifier.fillMaxWidth())
     }
     Notes(ui.notes, isSlow = isSlow(ui.attempt))
 }
+
+/** Reads the numbers by itself, because they change every second. */
+@Composable
+private fun CurrentTraffic(traffic: () -> TrafficNow, withTotals: Boolean) = TrafficLine(traffic(), withTotals)
 
 /**
  * Screen readers announce every change of [title] and [sentence], but not of [percent]. The sentence takes

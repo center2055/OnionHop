@@ -31,6 +31,9 @@ import kotlinx.coroutines.launch
 private const val WEBSITE = "https://www.onionhop.de"
 private const val SOURCE_CODE = "https://github.com/center2055/OnionHop"
 private const val ISSUES = "$SOURCE_CODE/issues"
+private const val TELEGRAM = "https://t.me/centerhop"
+private const val DISCORD = "https://discord.gg/y3MVspPzKQ"
+private const val DONATIONS = "https://ko-fi.com/center2055"
 
 /** [torVersion] is null until Tor has said it, or if it cannot. */
 @Composable
@@ -65,7 +68,7 @@ private fun About(
 ) = ScreenFrame(stringResource(R.string.about_title), onBack = onBack, snackbar = snackbar) { padding ->
     // A new version comes first and pushes the other rows down.
     val above = if (newVersion == null) 0 else 1
-    fun position(index: Int) = RowPosition(above + index, above + 4)
+    fun position(index: Int) = RowPosition(above + index, above + 7)
 
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(padding),
@@ -75,19 +78,22 @@ private fun About(
         Intro(versions(torVersion))
         newVersion?.let {
             LinkRow(
-                newVersionText(it), { onBrowse(DOWNLOADS) }, RowPosition(0, above + 4),
+                newVersionText(it), { onBrowse(DOWNLOADS) }, RowPosition(0, above + 7),
                 hint = stringResource(R.string.home_new_version_hint),
             )
         }
         LinkRow(stringResource(R.string.about_website), { onBrowse(WEBSITE) }, position(0), hint = WEBSITE)
-        LinkRow(stringResource(R.string.about_source), { onBrowse(SOURCE_CODE) }, position(1), hint = SOURCE_CODE)
+        LinkRow(stringResource(R.string.about_telegram), { onBrowse(TELEGRAM) }, position(1), hint = TELEGRAM)
+        LinkRow(stringResource(R.string.about_discord), { onBrowse(DISCORD) }, position(2), hint = DISCORD)
+        LinkRow(stringResource(R.string.about_source), { onBrowse(SOURCE_CODE) }, position(3), hint = SOURCE_CODE)
         LinkRow(
             title = stringResource(R.string.about_issues),
             onClick = { onBrowse(ISSUES) },
-            position = position(2),
+            position = position(4),
             hint = stringResource(R.string.about_issues_hint),
         )
-        LinkRow(stringResource(R.string.licences_title), onLicences, position(3))
+        LinkRow(stringResource(R.string.about_support), { onBrowse(DONATIONS) }, position(5), hint = DONATIONS)
+        LinkRow(stringResource(R.string.licences_title), onLicences, position(6))
         Intro(stringResource(R.string.about_links_note))
         Intro(stringResource(R.string.about_tor))
     }

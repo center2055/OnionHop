@@ -92,6 +92,7 @@
     <string name="home_next_automatic_hint">Essaie tout ce qui peut fonctionner ici</string>
     <string name="home_next_bridge">Choisir un autre pont</string>
     <string name="home_next_bridge_hint">Pour les réseaux qui bloquent Tor</string>
+    <string name="home_next_own_bridge_hint">Dans votre propre liste</string>
     <string name="home_next_ask_tor">Demander de nouveaux ponts à Tor</string>
     <string name="home_next_ask_tor_hint">Fonctionne aussi quand Tor est bloqué. Peut prendre jusqu\'à une demi-minute</string>
     <string name="home_next_add_bridges">Ajouter des ponts</string>
@@ -133,6 +134,13 @@
     <string name="home_address_copied">Copié</string>
     <string name="home_connected_for">Connecté depuis %1$s</string>
     <string name="home_connected_now">Connecté à l\'instant</string>
+    <string name="home_data_kilobytes">%1$s&#160;ko</string>
+    <string name="home_data_megabytes">%1$s&#160;Mo</string>
+    <string name="home_data_gigabytes">%1$s&#160;Go</string>
+    <string name="home_traffic_speed">%1$s/s</string>
+    <string name="home_traffic_received">Réception&#160;: %1$s, %2$s au total</string>
+    <string name="home_traffic_sent">Envoi&#160;: %1$s, %2$s au total</string>
+    <string name="home_traffic_total">Réception&#160;: %1$s, envoi&#160;: %2$s</string>
     <string name="home_new_identity">Nouvelle identité</string>
     <string name="home_new_identity_hint">Les nouvelles connexions utilisent un nouveau circuit. Les connexions ouvertes ne changent pas.</string>
 

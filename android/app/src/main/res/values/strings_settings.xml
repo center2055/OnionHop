@@ -66,10 +66,13 @@
     <!-- Below the version of the app. 1: version number of Tor, such as 0.4.9.18 -->
     <string name="about_tor_version">With Tor %1$s</string>
     <string name="about_website">Website</string>
+    <string name="about_telegram" translatable="false">Telegram</string>
+    <string name="about_discord" translatable="false">Discord</string>
     <string name="about_source">Source code</string>
     <string name="about_issues">Report a problem</string>
     <string name="about_issues_hint">On GitHub, where everybody can read it.</string>
-    <string name="about_links_note">Links open in your browser. OnionHop has to be connected for them to go through Tor.</string>
+    <string name="about_support">Support OnionHop</string>
+    <string name="about_links_note">Links open in another app, such as your browser. OnionHop has to be connected for them to go through Tor.</string>
     <string name="about_no_browser">No app on this phone can open this link.</string>
     <string name="about_tor">OnionHop is not made by the Tor Project. Tor is a trademark of The Tor Project, Inc.</string>
 

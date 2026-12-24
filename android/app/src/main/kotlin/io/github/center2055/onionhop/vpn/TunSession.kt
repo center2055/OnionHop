@@ -21,6 +21,9 @@ interface TunnelEngine {
 
     /** Whether apps get answers when they ask for names. Also counts for an engine that starts later. */
     fun answerNames(on: Boolean)
+
+    /** Since the last start. Nothing while the engine does not run. */
+    fun traffic(): Traffic
 }
 
 /** The VPN interface together with the engine that serves it. It lives longer than any single Tor. */
@@ -36,6 +39,7 @@ class TunSession(private val engine: TunnelEngine, private val androidShowsVpn: 
 
     /** Kept until [open] can say so, because a caller that is cancelled meanwhile never hears of it. */
     private var wasReplaced = false
+    private var count = TrafficCount()
 
     /** While this is true, no app in the tunnel reaches the internet without Tor. */
     val isOpen: Boolean get() = tun != null
@@ -43,8 +47,17 @@ class TunSession(private val engine: TunnelEngine, private val androidShowsVpn: 
     /** While names are off, the apps only hear "try later". They never ask anybody else. */
     fun answerNames(on: Boolean) = engine.answerNames(on)
 
-    /** Waits for a change to finish, because the engine stands still for a moment then. */
-    suspend fun isWorking(): Boolean = changing.withLock { isOpen && engine.isRunning }
+    /** Since the tunnel was opened. A replacement does not start it over. */
+    fun traffic(): Traffic = if (isOpen) count.read(engine.traffic()) else Traffic.None
+
+    /**
+     * Waits for a change to finish, because the engine stands still for a moment then. Asking also keeps the count
+     * right while nobody looks at it: see [TrafficCount].
+     */
+    suspend fun isWorking(): Boolean = changing.withLock {
+        traffic()
+        isOpen && engine.isRunning
+    }
 
     /**
      * Opens the tunnel or changes it to [spec] and [socksPort]. The new interface comes up before the old one goes
@@ -67,7 +80,7 @@ class TunSession(private val engine: TunnelEngine, private val androidShowsVpn: 
         if (previous != null) {
             wasReplaced = true
             withContext(NonCancellable) {
-                engine.stop()
+                stopEngine()
                 previous.close()
             }
         }
@@ -83,13 +96,20 @@ class TunSession(private val engine: TunnelEngine, private val androidShowsVpn: 
     suspend fun close() = withContext(NonCancellable) {
         changing.withLock {
             tun?.let {
-                engine.stop()
+                stopEngine()
                 it.close()
             }
             tun = null
             settings = null
             wasReplaced = false
+            count = TrafficCount()
         }
+    }
+
+    private suspend fun stopEngine() {
+        count.read(engine.traffic())
+        engine.stop()
+        count.read(Traffic.None)
     }
 
     private suspend fun awaitVpn(): Boolean = withTimeoutOrNull(VPN_LIMIT_MILLIS) {

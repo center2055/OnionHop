@@ -71,6 +71,11 @@
         <item quantity="many">%d de ponts</item>
         <item quantity="other">%d ponts</item>
     </plurals>
+    <string name="own_bridges_all">Tous</string>
+    <string name="own_bridges_all_hint">OnionHop utilise ceux qui répondent.</string>
+    <string name="own_bridges_failed">Échec de la connexion. Choisissez un autre pont.</string>
+    <string name="own_bridges_edit_one">Modifier %1$s</string>
+    <string name="own_bridges_add_more">En ajouter d\'autres</string>
     <string name="own_bridges_none">Aucun pont pour le moment.</string>
     <string name="own_bridges_edit">Modifier le pont</string>
     <string name="own_bridges_save">Enregistrer</string>

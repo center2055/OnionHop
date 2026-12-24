@@ -228,6 +228,18 @@ class HomeUiTest {
     }
 
     @Test
+    fun `offers the other own bridges when the picked one does not get through`() {
+        val line = "obfs4 192.0.2.10:443 0123456789ABCDEF0123456789ABCDEF01234567 cert=" + "A".repeat(70) + " iat-mode=0"
+        val all = Settings(useOwnBridges = true, ownBridges = "$line\n" + line.replace("2.10:", "2.11:"))
+        fun steps(settings: Settings) = ui(failed(FailReason.NOTHING_GOT_THROUGH, percent = 2), settings).steps()
+
+        val picked = all.copy(chosenBridge = line)
+        assertEquals(listOf(NextStep.OTHER_OWN_BRIDGE, NextStep.LET_APP_CHOOSE, NextStep.OPEN_LOG), steps(picked))
+        assertEquals("all were tried", NextStep.ASK_TOR, steps(all).first())
+        assertEquals("not in use", NextStep.ASK_TOR, steps(picked.copy(useOwnBridges = false)).first())
+    }
+
+    @Test
     fun `each failure offers what helps against it`() {
         fun first(reason: FailReason, percent: Int = 0) = ui(failed(reason, percent)).steps().firstOrNull()
         assertEquals(NextStep.CHECK_INTERNET, first(FailReason.NOTHING_GOT_THROUGH))

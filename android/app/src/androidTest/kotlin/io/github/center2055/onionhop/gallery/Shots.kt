@@ -1,5 +1,6 @@
 package io.github.center2055.onionhop.gallery
 
+import android.content.res.Configuration
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -61,6 +63,7 @@ import io.github.center2055.onionhop.ui.bridge.BridgeScreen
 import io.github.center2055.onionhop.ui.bridge.KnownLists
 import io.github.center2055.onionhop.ui.bridge.OwnBridgesContent
 import io.github.center2055.onionhop.ui.bridge.ScanContent
+import io.github.center2055.onionhop.ui.bridge.inputIndex
 import io.github.center2055.onionhop.ui.components.ScreenFrame
 import io.github.center2055.onionhop.ui.components.SheetContent
 import io.github.center2055.onionhop.ui.exit.ExitScreen
@@ -68,13 +71,17 @@ import io.github.center2055.onionhop.ui.home.FirstConnectDetails
 import io.github.center2055.onionhop.ui.home.HomeScreen
 import io.github.center2055.onionhop.ui.home.Notices
 import io.github.center2055.onionhop.ui.home.RouteDetails
+import io.github.center2055.onionhop.ui.home.TrafficNow
 import io.github.center2055.onionhop.ui.home.routeSteps
 import io.github.center2055.onionhop.ui.logs.LogsScreen
 import io.github.center2055.onionhop.ui.settings.HideChoices
 import io.github.center2055.onionhop.ui.settings.SettingsScreen
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 import io.github.center2055.onionhop.vpn.AppRule
+import io.github.center2055.onionhop.vpn.Traffic
+import io.github.center2055.onionhop.vpn.TrafficReading
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicLong
 
 /** One picture. [prepare] can use the screen like a user before it is taken. [hasBar]: with the bar of the app. */
 internal class Shot(
@@ -84,7 +91,7 @@ internal class Shot(
     val hasBar: Boolean = true,
     val content: @Composable () -> Unit,
 ) {
-    val isMain get() = destination in Destination.Top || destination == Destination.BRIDGE || destination == Destination.SCAN
+    val isMain get() = destination in Destination.Top + listOf(Destination.BRIDGE, Destination.SCAN, Destination.OWN_BRIDGES)
 }
 
 @Composable
@@ -109,12 +116,22 @@ private val route = listOf(RouteHop(null, null), RouteHop(null, "fr"), RouteHop(
 /** A beta, because its name is the longest that Home has to find room for. */
 internal val newVersion = LatestVersion(3_14_00_12, "3.14.0-beta.12")
 
+private val seconds = AtomicLong()
+
+/** A busy connection, a second later each time. */
+private fun trafficSoFar() = seconds.incrementAndGet().let {
+    TrafficReading(Traffic(sent = 2_140_000 + it * 84_000, received = 32_800_000 + it * 1_240_000), it * 1_000)
+}
+
+private fun trafficNow() = TrafficNow(Traffic(84_000, 1_240_000), Traffic(2_140_000, 32_800_000))
+
 private object NoActions : ConnectionActions {
     override fun connect() = Unit
     override fun disconnect() = Unit
     override fun reconnect() = Unit
     override fun newIdentity() = Unit
     override suspend fun route() = route
+    override suspend fun traffic() = trafficSoFar()
     override suspend fun likelyCountry() = "IR"
     override suspend fun askForBridges() = BridgeAnswer.Unreachable
 }
@@ -165,7 +182,7 @@ internal val shots: List<Shot> = listOf(
     Shot("home-route", Destination.HOME) {
         val state = remember { connected() }
         WithSheet(stringResource(R.string.home_route), { Home(state, settings) }) {
-            RouteDetails(state, routeSteps(route, state.transport), canRenew = true, onNewIdentity = {})
+            RouteDetails(state, routeSteps(route, state.transport), ::trafficNow, canRenew = true, onNewIdentity = {})
         }
     },
     Shot("apps", Destination.APPS) {
@@ -190,7 +207,17 @@ internal val shots: List<Shot> = listOf(
         OwnBridges(settings.copy(useOwnBridges = true, ownBridges = GOOD_BRIDGE))
     },
     Shot("own-bridges-checked", Destination.OWN_BRIDGES, prepare = ::scrollDown) {
-        OwnBridges(settings.copy(useOwnBridges = true, ownBridges = checkedBridges.joinToString("\n") { it.bridge.raw }), checked)
+        OwnBridges(ownSettings, checked)
+    },
+    Shot("own-bridges-connecting", Destination.OWN_BRIDGES) {
+        val attempt = ConnectionState.Connecting(
+            Transport.OBFS4, attempt = 1, attempts = 1, Bootstrap(2, "conn_pt"), lastFailure = null, holdsTraffic = false,
+        )
+        OwnBridges(ownSettings.copy(chosenBridge = checkedBridges[1].bridge.raw), checked, attempt)
+    },
+    Shot("own-bridges-failed", Destination.OWN_BRIDGES) {
+        val failure = ConnectionState.Failed(FailReason.NOTHING_GOT_THROUGH, 2, Transport.OBFS4, 1, holdsTraffic = true)
+        OwnBridges(ownSettings.copy(chosenBridge = checkedBridges[1].bridge.raw), checked, failure)
     },
     Shot("scan-start", Destination.SCAN) { Scan(ScanState()) },
     Shot("scan-running", Destination.SCAN) { Scan(found.copy(phase = ScanPhase.RUNNING, results = found.results.drop(24))) },
@@ -268,11 +295,18 @@ private val checkedBridges = listOf(
 )
 private val checked = ScanState(ScanPhase.DONE, checkedBridges.size, checkedBridges)
 
+private val ownSettings =
+    settings.copy(useOwnBridges = true, ownBridges = checkedBridges.joinToString("\n") { it.bridge.raw })
+
 @Composable
-private fun OwnBridges(settings: Settings, scan: ScanState = ScanState()) = OwnBridgesContent(
+private fun OwnBridges(
+    settings: Settings,
+    scan: ScanState = ScanState(),
+    connection: ConnectionState = ConnectionState.Off,
+) = OwnBridgesContent(
     settings.ownBridgeLines(), scan,
     CheckMemory().with(scan.results.associate { it.bridge to LastCheck(System.currentTimeMillis(), it.answered, it.millis) }),
-    onCheck = { _, _ -> }, onStop = {}, needsReconnect = false, NoActions, settings, onChange = {}, onOpen = {}, onBack = {},
+    onCheck = { _, _ -> }, onStop = {}, connection, lockdown = false, needsReconnect = false, NoActions, settings, onChange = {}, onOpen = {}, onBack = {},
 )
 
 @Composable
@@ -291,11 +325,21 @@ private fun scrollDown(rule: ComposeTestRule) {
 }
 
 private fun addDamagedBridge(rule: ComposeTestRule) {
-    val add = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.own_bridges_add)
+    rule.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollToIndex) { it(inputIndex(1)) }
+    rule.mainClock.advanceTimeByFrame()
     rule.onNode(hasSetTextAction())
         .performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("obfs4 192.0.2.11 0123456789")) }
     rule.mainClock.advanceTimeByFrame()
-    rule.onNode(hasText(add)).performSemanticsAction(SemanticsActions.OnClick)
+    rule.onNode(hasTextInAnyFrame(R.string.own_bridges_add)).performSemanticsAction(SemanticsActions.OnClick)
+}
+
+/** The frames have languages of their own, whatever the phone is set to. */
+private fun hasTextInAnyFrame(id: Int): SemanticsMatcher {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    return (Frame.All + Frame.Special).map { it.locale }.distinct().map { locale ->
+        val configuration = Configuration(context.resources.configuration).apply { setLocale(locale) }
+        hasText(context.createConfigurationContext(configuration).getString(id))
+    }.reduce(SemanticsMatcher::or)
 }
 
 private fun exampleLog(): LogBook {

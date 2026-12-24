@@ -1,18 +1,19 @@
-# OnionHop for Android 3.13.0 Preview 2
+# OnionHop for Android 3.13.0 Preview 3
 
-The second public beta of OnionHop for Android. It is a native app of its own, not a copy of the desktop app: it sends the traffic of your phone, or only of the apps you choose, through Tor.
+The third public beta of OnionHop for Android. It is a native app of its own, not a copy of the desktop app: it sends the traffic of your phone, or only of the apps you choose, through Tor.
 
 **This is a beta.** It is tested automatically on Android 8, 13, 15 and 16 and by hand in an emulator. So far only a few people have used it on real phones, it was never tested in a country that blocks Tor, and nobody outside the project has checked it. Please do not rely on it where being found out would put you in danger. If something does not work, please [open an issue](https://github.com/center2055/OnionHop/issues) and name your phone and Android version.
 
 ### New in this beta
 
-- **Find working bridges.** Under Bridge, OnionHop now asks the bridges it knows which of them answer on your network. You choose what to keep, and it ends up in "Your bridges". It asks them directly, without Tor, so your provider can see that. That is why it only runs when you start it and stops after ten answers.
-- **Check your bridges.** "Your bridges" shows which ones answered last time and how fast, and can delete the silent ones together.
-- **Renew the bridge lists at any time** while you are connected. OnionHop still does it by itself once a day, always through Tor.
-- **One large round button.** The onion itself now connects and disconnects.
-- **Fixed:** the route on the start screen could end in another country than the exit below it.
+- **Use a single one of your bridges.** In "Your bridges" you now tap the bridge you want, or "All of them". A bar on the same screen connects and shows how far it is.
+- **Switch right away.** If a bridge hangs or does not get through, tap another one and OnionHop tries that one at once. A connection that works is only ended when you say so.
+- **Your bridges come first.** The list is now at the top, with a pencil to change or delete each bridge, and the field for new ones is below it.
+- **See your traffic.** While connected, the start screen shows how fast your apps receive and send, and how much it was so far.
+- **Telegram, Discord and Ko-fi** are now linked under About.
+- **Fixed:** "Undo" after deleting a bridge keeps bridges that you added since.
 
-Thank you to everybody who tried the first beta and wrote to us. You can install this version over the first one, and your settings stay.
+Thank you to everybody who tried the last beta and wrote to us. You can install this version over the old one, and your settings stay.
 
 ### What it can do
 
@@ -35,10 +36,10 @@ Thank you to everybody who tried the first beta and wrote to us. You can install
 
 | File | For |
 | :--- | :--- |
-| `OnionHop-Android-3.13.0-beta.2-arm64-v8a.apk` | Nearly every phone from the last years |
-| `OnionHop-Android-3.13.0-beta.2-armeabi-v7a.apk` | Older phones with 32 bits |
-| `OnionHop-Android-3.13.0-beta.2-x86_64.apk` | Emulators and some Chromebooks |
-| `OnionHop-Android-3.13.0-beta.2-universal.apk` | If you are not sure. Works on all of them, but is bigger |
+| `OnionHop-Android-3.13.0-beta.3-arm64-v8a.apk` | Nearly every phone from the last years |
+| `OnionHop-Android-3.13.0-beta.3-armeabi-v7a.apk` | Older phones with 32 bits |
+| `OnionHop-Android-3.13.0-beta.3-x86_64.apk` | Emulators and some Chromebooks |
+| `OnionHop-Android-3.13.0-beta.3-universal.apk` | If you are not sure. Works on all of them, but is bigger |
 
 Android asks once whether your browser may install apps. OnionHop tells you on its start screen when there is a new version.
 

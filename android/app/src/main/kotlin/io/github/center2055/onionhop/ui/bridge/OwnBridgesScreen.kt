@@ -4,6 +4,7 @@ import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
@@ -17,10 +18,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.center2055.onionhop.ConnectionState
 import io.github.center2055.onionhop.OnionHopApp
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.connect.ScanState
@@ -28,6 +31,8 @@ import io.github.center2055.onionhop.core.BridgeLine
 import io.github.center2055.onionhop.core.bridge.CheckMemory
 import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
+import io.github.center2055.onionhop.settings.chosenBridgeLine
+import io.github.center2055.onionhop.settings.connectChoices
 import io.github.center2055.onionhop.settings.ownBridgeLines
 import io.github.center2055.onionhop.ui.ConnectionActions
 import io.github.center2055.onionhop.ui.Destination
@@ -43,6 +48,8 @@ private const val TELEGRAM_BOT = "https://t.me/GetBridgesBot"
 /** Bridges the user got from somebody. With [needsReconnect] the connection does not use the latest changes yet. */
 @Composable
 fun OwnBridgesScreen(
+    connection: ConnectionState,
+    lockdown: Boolean,
     needsReconnect: Boolean,
     actions: ConnectionActions,
     settings: Settings,
@@ -61,7 +68,8 @@ fun OwnBridgesScreen(
     val scan by model.scan.collectAsStateWithLifecycle()
     val checks by model.checks.collectAsStateWithLifecycle()
     OwnBridgesContent(
-        bridges, scan, checks, model::check, model::stop, needsReconnect, actions, settings, onChange, onOpen, onBack,
+        bridges, scan, checks, model::check, model::stop, connection, lockdown, needsReconnect, actions, settings, onChange,
+        onOpen, onBack,
     )
 }
 
@@ -73,6 +81,8 @@ internal fun OwnBridgesContent(
     checks: CheckMemory,
     onCheck: (List<BridgeLine>, ignoresSignIn: Boolean) -> Unit,
     onStop: () -> Unit,
+    connection: ConnectionState,
+    lockdown: Boolean,
     needsReconnect: Boolean,
     actions: ConnectionActions,
     settings: Settings,
@@ -89,6 +99,38 @@ internal fun OwnBridgesContent(
     var draft by rememberSaveable { mutableStateOf("") }
     var showsProblems by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    val list = rememberLazyListState()
+    var hasAdded by remember { mutableStateOf(false) }
+    LaunchedEffect(bridges) {
+        if (hasAdded) {
+            hasAdded = false // First, because a touch ends the scrolling.
+            list.animateScrollToItem(if (showsProblems) inputIndex(bridges.size) else 0)
+        }
+    }
+    val chosen = remember(settings) { settings.chosenBridgeLine() }
+    val focus = LocalFocusManager.current
+
+    // Until the connection has started over, nobody has to be told to reconnect.
+    var leaving by remember { mutableStateOf<ConnectionState?>(null) }
+    LaunchedEffect(connection) { if (connection != leaving) leaving = null }
+
+    // The picked bridge if it was deleted, for the undo. Forgotten once the user decides something else.
+    var lostChoice by remember { mutableStateOf<String?>(null) }
+
+    /** Null picks all of them. A connection that does not work yet switches at once, because it finds the new settings. */
+    fun choose(bridge: BridgeLine?) {
+        val isOther = settings.withChosenBridge(bridge).connectChoices() != settings.connectChoices()
+        onChange { it.withChosenBridge(bridge) }
+        lostChoice = null
+        if (isOther) when (bridgeSwitch(connection)) {
+            BridgeSwitch.RECONNECT -> {
+                leaving = connection
+                actions.reconnect()
+            }
+            BridgeSwitch.CONNECT -> actions.connect()
+            BridgeSwitch.LEAVE -> Unit
+        }
+    }
 
     /** What cannot be used stays in the field, so that it can be corrected there. */
     fun add(text: String) {
@@ -97,6 +139,9 @@ internal fun OwnBridgesContent(
         val rejected = rejectedLines(text)
         draft = rejected.joinToString("\n") { it.text }
         showsProblems = rejected.isNotEmpty()
+        hasAdded = added > 0
+        if (added > 0) lostChoice = null
+        if (rejected.isEmpty()) focus.clearFocus() // The list needs the space of the keyboard.
         if (added > 0 || rejected.isEmpty()) scope.launch { snackbar.showSnackbar(resources.addedMessage(added)) }
     }
 
@@ -116,11 +161,13 @@ internal fun OwnBridgesContent(
 
     fun delete(deleted: List<BridgeLine>, message: String) {
         val before = settings
+        if (deleted.any { it.raw == before.chosenBridge }) lostChoice = before.chosenBridge
         onChange { it.withoutBridges(deleted) }
         scope.launch {
             val answer = snackbar.showSnackbar(message, resources.getString(R.string.own_bridges_undo))
             if (answer == SnackbarResult.ActionPerformed) {
-                onChange { it.copy(ownBridges = before.ownBridges, useOwnBridges = before.useOwnBridges) }
+                val choice = lostChoice
+                onChange { it.withRestoredBridges(before, deleted, choice) }
             }
         }
     }
@@ -132,15 +179,24 @@ internal fun OwnBridgesContent(
         title = stringResource(R.string.own_bridges_title),
         onBack = onBack,
         snackbar = snackbar,
-        notice = if (needsReconnect) ({ ReconnectOffer(actions::reconnect) }) else null,
+        notice = when {
+            needsReconnect && connection != leaving -> ({ ReconnectOffer(actions::reconnect) })
+            // The very first time Home has something to explain before it connects.
+            settings.firstRunDone && settings.bridgeChoice == BridgeChoice.OWN ->
+                ({ ConnectionBar(connection, lockdown, settings, actions::connect, actions::disconnect) })
+            else -> null
+        },
     ) { padding ->
         OwnBridgeList(
             bridges = bridges,
             areUsed = settings.bridgeChoice == BridgeChoice.OWN,
             onUse = { use -> onChange { it.copy(useOwnBridges = use) } },
+            chosen = chosen,
+            onChoose = ::choose,
             checks = checks,
             onEdit = { editing = it.raw },
             padding = padding,
+            state = list,
             check = { OwnBridgeCheck(scan, silent.size, onCheck = { onCheck(bridges, it) }, onStop, ::deleteSilent) },
         ) {
             BridgeField(draft, { draft = it }, if (showsProblems) rejectedLines(draft) else emptyList())

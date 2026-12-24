@@ -100,6 +100,7 @@
     <string name="home_next_automatic_hint">يجرّب كل طريقة قد تنجح هنا</string>
     <string name="home_next_bridge">اختيار جسر آخر</string>
     <string name="home_next_bridge_hint">للشبكات التي تحظر Tor</string>
+    <string name="home_next_own_bridge_hint">من قائمتك</string>
     <string name="home_next_ask_tor">طلب جسور جديدة من Tor</string>
     <string name="home_next_ask_tor_hint">يعمل أيضًا عندما يكون Tor محظورًا، ويستغرق نصف دقيقة على الأكثر</string>
     <string name="home_next_add_bridges">إضافة جسور</string>
@@ -141,6 +142,13 @@
     <string name="home_address_copied">تم النسخ</string>
     <string name="home_connected_for">مدة الاتصال: %1$s</string>
     <string name="home_connected_now">تم الاتصال للتو</string>
+    <string name="home_data_kilobytes">%1$s&#160;ك.ب</string>
+    <string name="home_data_megabytes">%1$s&#160;م.ب</string>
+    <string name="home_data_gigabytes">%1$s&#160;غ.ب</string>
+    <string name="home_traffic_speed">%1$s/ث</string>
+    <string name="home_traffic_received">التنزيل: %1$s، الإجمالي %2$s</string>
+    <string name="home_traffic_sent">الرفع: %1$s، الإجمالي %2$s</string>
+    <string name="home_traffic_total">تم استقبال %1$s وإرسال %2$s</string>
     <string name="home_new_identity">هوية جديدة</string>
     <string name="home_new_identity_hint">تستخدم الاتصالات الجديدة مسارًا جديدًا. تبقى الاتصالات المفتوحة كما هي.</string>
 

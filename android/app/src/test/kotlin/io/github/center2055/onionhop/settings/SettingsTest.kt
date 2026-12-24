@@ -30,6 +30,19 @@ class SettingsTest {
     }
 
     @Test
+    fun `only the chosen bridge is used, and all of them if it is gone`() {
+        val both = bridges.lines().first() + "\n" + bridges.lines().first().replace("192.0.2.10", "192.0.2.12")
+        val settings = Settings(useOwnBridges = true, ownBridges = both)
+        fun hosts(chosen: String?) = settings.copy(chosenBridge = chosen).connectChoices().ownBridges.map { it.host }
+
+        assertEquals(listOf("192.0.2.10", "192.0.2.12"), hosts(null))
+        assertEquals(listOf("192.0.2.12"), hosts(both.lines().last()))
+        assertEquals(listOf("192.0.2.10", "192.0.2.12"), hosts("obfs4 192.0.2.99:443"))
+        val turnedOff = settings.copy(useOwnBridges = false, chosenBridge = both.lines().last())
+        assertEquals(ConnectChoices(), turnedOff.connectChoices())
+    }
+
+    @Test
     fun `all apps go through Tor until the first one is chosen`() {
         assertEquals(AppRule.All, Settings(apps = AppRule.Only(emptySet())).vpnOptions { true }.apps)
         val chosen = AppRule.Only(setOf("com.example.chat"))

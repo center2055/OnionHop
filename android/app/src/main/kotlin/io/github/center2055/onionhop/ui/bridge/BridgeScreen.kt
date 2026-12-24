@@ -21,6 +21,7 @@ import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.countryName
 import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
+import io.github.center2055.onionhop.settings.chosenBridgeLine
 import io.github.center2055.onionhop.settings.ownBridgeLines
 import io.github.center2055.onionhop.textLocale
 import io.github.center2055.onionhop.ui.ConnectionActions
@@ -32,6 +33,7 @@ import io.github.center2055.onionhop.ui.components.RowGap
 import io.github.center2055.onionhop.ui.components.RowPosition
 import io.github.center2055.onionhop.ui.components.ScreenFrame
 import io.github.center2055.onionhop.ui.components.SectionHeader
+import io.github.center2055.onionhop.ui.leftToRight
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
 
 /** The way into Tor. With [needsReconnect] the connection still uses another one than the settings say. */
@@ -67,6 +69,7 @@ private fun BridgeChoices(
 ) {
     val current = remember(settings) { settings.bridgeChoice }
     val ownCount = remember(settings.ownBridges) { settings.ownBridgeLines().size }
+    val chosenOwn = remember(settings) { settings.chosenBridgeLine() }
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(padding),
         verticalArrangement = Arrangement.spacedBy(RowGap),
@@ -82,7 +85,7 @@ private fun BridgeChoices(
                         else onChange { it.with(choice) }
                     },
                     position = RowPosition(choice.ordinal, BridgeChoice.entries.size),
-                    hint = choice.hint?.let { stringResource(it) } ?: ownBridgesHint(ownCount),
+                    hint = choice.hint?.let { stringResource(it) } ?: chosenOwn?.let { leftToRight(it.place) } ?: ownBridgesHint(ownCount),
                 )
             }
         }

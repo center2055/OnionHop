@@ -1,0 +1,158 @@
+package io.github.center2055.onionhop.ui.bridge
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.AnnotatedString
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.center2055.onionhop.AppScope
+import io.github.center2055.onionhop.ConnectionState
+import io.github.center2055.onionhop.FailReason
+import io.github.center2055.onionhop.R
+import io.github.center2055.onionhop.connect.BridgeAnswer
+import io.github.center2055.onionhop.connect.ScanState
+import io.github.center2055.onionhop.core.Bootstrap
+import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.core.bridge.CheckMemory
+import io.github.center2055.onionhop.engine.RouteHop
+import io.github.center2055.onionhop.settings.Settings
+import io.github.center2055.onionhop.settings.chosenBridgeLine
+import io.github.center2055.onionhop.settings.connectChoices
+import io.github.center2055.onionhop.settings.ownBridgeLines
+import io.github.center2055.onionhop.ui.ConnectionActions
+import io.github.center2055.onionhop.ui.theme.OnionHopTheme
+import io.github.center2055.onionhop.vpn.Traffic
+import io.github.center2055.onionhop.vpn.TrafficReading
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Picks bridges the way people do, with a connection that only writes down what it is asked for. */
+@RunWith(AndroidJUnit4::class)
+class OwnBridgesContentTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val asked = mutableListOf<String>()
+    private var settings by mutableStateOf(
+        Settings(firstRunDone = true, useOwnBridges = true, ownBridges = (1..3).joinToString("\n", transform = ::line)),
+    )
+    private var connection by mutableStateOf<ConnectionState>(ConnectionState.Off)
+    private val connecting = ConnectionState.Connecting(
+        Transport.OBFS4, attempt = 1, attempts = 1, Bootstrap(2, "conn_pt"), lastFailure = null, holdsTraffic = false,
+    )
+
+    private val actions = object : ConnectionActions {
+        override fun connect() { asked += "connect" }
+        override fun disconnect() { asked += "disconnect" }
+        override fun reconnect() { asked += "reconnect to ${settings.chosenBridgeLine()?.host}" }
+        override fun newIdentity() = Unit
+        override suspend fun route() = emptyList<RouteHop>()
+        override suspend fun traffic() = TrafficReading(Traffic.None, 0)
+        override suspend fun likelyCountry(): String? = null
+        override suspend fun askForBridges() = BridgeAnswer.Unreachable
+    }
+
+    private fun line(number: Int) =
+        "obfs4 192.0.2.$number:443 0123456789ABCDEF0123456789ABCDEF01234567 cert=${"A".repeat(70)} iat-mode=0"
+
+    private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+
+    private fun show() {
+        val inUse = settings.connectChoices()
+        rule.setContent {
+            OnionHopTheme {
+                OwnBridgesContent(
+                    settings.ownBridgeLines(), ScanState(), CheckMemory(), onCheck = { _, _ -> }, onStop = {},
+                    connection, lockdown = false, connection.needsReconnect(inUse, settings.connectChoices()), actions, settings,
+                    onChange = { settings = it(settings) }, onOpen = {}, onBack = {},
+                )
+            }
+        }
+    }
+
+    /** The text field has the same words in it as a row, so this looks for the row only. */
+    private fun row(number: Int) = rule.onNode(hasText("192.0.2.$number:443", substring = true))
+
+    private fun tap(number: Int) {
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("192.0.2.$number:443", substring = true))
+        row(number).performClick()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun aBridgeIsPickedAndConnectedOnOneScreen() {
+        show()
+        tap(2)
+        row(2).assertIsSelected()
+        assertEquals("192.0.2.2", settings.chosenBridgeLine()?.host)
+        assertEquals("nothing runs yet", emptyList<String>(), asked)
+        rule.onNodeWithText(text(R.string.home_connect)).performClick()
+        rule.runOnIdle { assertEquals(listOf("connect"), asked) }
+    }
+
+    @Test
+    fun aBridgeThatHangsIsLeftWithOneTap() {
+        connection = connecting
+        show()
+        tap(3)
+        rule.runOnIdle { assertEquals(listOf("reconnect to 192.0.2.3"), asked) }
+    }
+
+    @Test
+    fun afterAFailureTheNextBridgeIsTriedWithOneTap() {
+        connection = ConnectionState.Failed(FailReason.NOTHING_GOT_THROUGH, 2, Transport.OBFS4, 1, holdsTraffic = true)
+        show()
+        tap(2)
+        rule.runOnIdle { assertEquals(listOf("connect"), asked) }
+        rule.onNodeWithText(text(R.string.home_disconnect)).performClick()
+        rule.runOnIdle { assertEquals(listOf("connect", "disconnect"), asked) }
+    }
+
+    @Test
+    fun aTapWhileTheConnectionStartsIsNotLost() {
+        connection = ConnectionState.Preparing(holdsTraffic = false)
+        show()
+        tap(2)
+        tap(2)
+        rule.runOnIdle { assertEquals("once", listOf("reconnect to 192.0.2.2"), asked) }
+    }
+
+    @Test
+    fun aConnectionThatWorksIsOnlyOfferedToReconnect() {
+        connection = ConnectionState.Connected(0, Transport.OBFS4, exit = null, AppScope.All)
+        show()
+        tap(2)
+        rule.runOnIdle { assertEquals(emptyList<String>(), asked) }
+        rule.onNodeWithText(text(R.string.bridge_reconnect_action)).performClick()
+        rule.runOnIdle { assertEquals(listOf("reconnect to 192.0.2.2"), asked) }
+    }
+
+    @Test
+    fun addingABridgeShowsTheListAgain() {
+        show()
+        tap(2)
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasSetTextAction())
+        // Without the keyboard, which opens whenever it likes.
+        rule.onNode(hasSetTextAction()).performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(line(4))) }
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text(R.string.own_bridges_add)))
+        rule.onNodeWithText(text(R.string.own_bridges_add)).performClick()
+        rule.waitForIdle()
+        assertEquals(4, settings.ownBridgeLines().size)
+        assertNull("all are used again", settings.chosenBridge)
+        rule.onNodeWithText(text(R.string.own_bridges_all)).assertIsSelected()
+    }
+}
