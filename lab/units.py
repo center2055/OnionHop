@@ -490,8 +490,19 @@ def helper_dies(m):
 @step
 def leftovers(m):
     """What a dead tunnel program leaves, and that a repair can take it away."""
-    os.kill(m.sb_pid, signal.SIGKILL)
+    got = m.user(["getent", "ahostsv6", "page.test"]).stdout.split()
+    got = next((x for x in got if x.startswith("fd6f:")), "")
+    m.kill9()
     time.sleep(0.5)
+    res = {}
+    for fake in (True, False):
+        m.block(nft_block(fake=fake))
+        t0 = time.time()
+        said = m.probe("tcp", got, 7176 + fake, n=2, timeout=1), m.probe("udp", got, 7178 + fake, n=2)
+        res[fake] = m.count(t0, lambda r: r.dst.startswith("fd6f:")), said
+    m.block(nft_block())
+    row(G, "program keeps an invented IPv6 address after the tunnel program died", "0, refused at once", f"{got}: {res[True]}", bool(got) and res[True][0] == 0)
+    row(G, "the same without the rule for invented addresses (they lie in fc00::/7)", "goes to the router as 'home network'", f"{res[False]}", res[False][0] > 0, "counter")
     left = m.root("ip -4 rule; ip -6 rule").stdout
     n = len(re.findall(r"^90[01]\d:", left, re.M))
     m.release()

@@ -43,7 +43,7 @@ def ip6(m):
         a = ipaddress.ip_address(m[0])
     except ValueError:
         return m[0]
-    keep = m[0].startswith(("fdfe:", "2001:2:", "::", "fe80:", "ff0")) or re.match(r"2001:db8:(\d{1,2}|ffff|d):", m[0]) and "::" in m[0]
+    keep = m[0].startswith(("fdfe:", "fd6f:", "::", "fe80:", "ff0")) or re.match(r"2001:db8:(\d{1,2}|ffff|d):", m[0]) and "::" in m[0]
     return m[0] if keep else "ip6#" + h4(str(a))
 
 
@@ -180,6 +180,8 @@ def classify(r):
         return "dns marker" if "marker.test" in r.name else "dns"
     if r.dst.startswith(("10.77.", "fe80:", "ff0", "224.", "239.")) or r.dst == "255.255.255.255":
         return f"home {p}"
+    if r.dst.startswith(("fd6f:", "fdfe:")):
+        return f"invented address {p}"
     if r.dst.startswith("2001:db8:"):
         return f"home {p}"
     return f"internet {p}"
@@ -265,7 +267,7 @@ class Machine:
             # stands for systemd-resolved: programs ask 127.0.0.53, that service asks the DNS address of the tunnel
             self.root("echo 'nameserver 127.0.0.53' > /run/systemd/resolve/stub-resolv.conf")
             self.bg(["dnsmasq", "-k", "--conf-file=/dev/null", "--user=nobody", "--listen-address=127.0.0.53", "--bind-interfaces",
-                     "--no-resolv", "--no-hosts", "--cache-size=0", "--server=198.19.0.2", f"--pid-file={self.path('stub.pid')}"],
+                     "--no-resolv", "--no-hosts", "--cache-size=0", "--server=198.19.255.2", f"--pid-file={self.path('stub.pid')}"],
                     log="stub.log")
         return self
 
@@ -380,11 +382,12 @@ class Machine:
 # ---------------------------------------------------------------- the block, as the helper would write it
 HOME4 = "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 224.0.0.0/24, 239.255.0.0/16, 255.255.255.255"
 HOME6 = "fc00::/7, fe80::/10, ff02::/16, ff05::/16"
-TUN4, TUN6 = "198.19.0.0/30", "fdfe:dcba:9876::/126"
+FAKE6 = "fd6f:6e69:6f6e::/48"        # all ranges of invented IPv6 addresses (E1); lies inside fc00::/7
+TUN4, TUN6 = "198.19.255.0/30", "fdfe:dcba:9876::/126"
 
 
 def nft_block(home=True, dhcp=True, nd=True, lo=True, dns=True, through=True, established=False, refuse=True,
-              priority=100, allow="gid", flags="", delete_first=True, more_home6="", tun4=TUN4, engine_uid=0, late=True):
+              priority=100, allow="gid", flags="", delete_first=True, more_home6="", tun4=TUN4, engine_uid=0, late=True, fake=True):
     t = "inet onionhop_block"
     s = []
     if delete_first:
@@ -425,6 +428,8 @@ def nft_block(home=True, dhcp=True, nd=True, lo=True, dns=True, through=True, es
     if home:
         if dns:
             s += ["    meta l4proto { tcp, udp } th dport { 53, 853 } jump refuse"]
+        if fake:        # invented addresses that a program still remembers are not the home network
+            s += [f"    ip6 daddr {{ {FAKE6}, {TUN6} }} counter jump refuse"]
         s += ["    ip daddr @home4 counter accept", "    ip6 daddr @home6 counter accept"]
     s += ["    jump refuse", "  }"]
     if through:
@@ -435,6 +440,7 @@ def nft_block(home=True, dhcp=True, nd=True, lo=True, dns=True, through=True, es
               "    icmpv6 type destination-unreachable icmpv6 code port-unreachable counter drop"]
         if home:
             s += ["    meta l4proto { tcp, udp } th dport { 53, 853 } jump refuse",
+                  f"    ip6 daddr {{ {FAKE6}, {TUN6} }} counter jump refuse",
                   "    ip daddr @home4 counter accept", "    ip6 daddr @home6 counter accept"]
         s += ["    jump refuse", "  }"]
     s += ["}", ""]
@@ -462,6 +468,9 @@ def ipt_block(v6=False, home=True, ok="RETURN", through=True, tun4=TUN4):
         if home:
             for p in ("tcp", "udp"):
                 s += [f"-A {chain} -p {p} -m multiport --dports 53,853 -j REJECT --reject-with {'tcp-reset' if p == 'tcp' else adm}"]
+            if v6:
+                s += [f"-A {chain} -d {n} -p tcp -j REJECT --reject-with tcp-reset" for n in (FAKE6, TUN6)]
+                s += [f"-A {chain} -d {n} -j REJECT --reject-with {adm}" for n in (FAKE6, TUN6)]
             s += [f"-A {chain} -d {n} -j {ok}" for n in nets]
         s += [f"-A {chain} -p tcp -j REJECT --reject-with tcp-reset", f"-A {chain} -j REJECT --reject-with {adm}"]
     s += [f"-I OUTPUT 1 -j {c}"] + ([f"-I FORWARD 1 -j {f}"] if through else []) + ["COMMIT", ""]
@@ -475,7 +484,7 @@ def ipt_release():
 
 # ---------------------------------------------------------------- the config of the tunnel program
 def singbox(engine=(TOR, LYRE), how="tcp", names=(), socks=9050, network_dns=None, home=True, direct=(), mark=None, strict=True,
-            v6=True, address="198.19.0.1/30", level="debug"):
+            v6=True, address="198.19.255.1/30", level="debug"):
     """how: 'plan'    as in the plan: everything of Tor's programs goes out, their questions too
             'tcp'     only their TCP goes out; names only by the list of names in the bridge lines (direct, obfs4, WebTunnel)
             'tcp+udp' the same plus UDP of the bridge program to ports from 1024 on (Snowflake)
@@ -488,7 +497,7 @@ def singbox(engine=(TOR, LYRE), how="tcp", names=(), socks=9050, network_dns=Non
         rules = [{"process_path": engine, "outbound": "direct"}, hijack]
         dns_rules = [{"process_path": engine + list(direct), "server": "network"}]
     else:
-        rules = [hijack]
+        rules = [hijack, {"ip_cidr": ["198.18.0.0/15", FAKE6], "action": "reject", "no_drop": True}]
         if how != "uid":
             rules += [{"process_path": engine, "network": "tcp", "outbound": "direct"}]
         if how == "tcp+udp":
@@ -502,9 +511,16 @@ def singbox(engine=(TOR, LYRE), how="tcp", names=(), socks=9050, network_dns=Non
     route = {"auto_detect_interface": True, "default_domain_resolver": "network", "rules": rules, "final": "tor"}
     if mark:
         route["default_mark"] = mark
-    dns_rules += [{"domain_suffix": [".lan", ".local", "home.arpa"], "server": "network"},
+    # from here on as E1 recommends it for a plan without country rules
+    home_name = r"^(_[^.]+\.)*([^_.][^.]*\.)?(_[^.]+\.)*"
+    private = [f"{i}.172.in-addr.arpa" for i in range(16, 32)] + ["10.in-addr.arpa", "168.192.in-addr.arpa", "254.169.in-addr.arpa"]
+    dns_rules += [{"domain_regex": ["^[^.]+$"] + [home_name + x + "$" for x in ("local", "lan", r"home\.arpa")], "server": "network"},
+                  {"domain_suffix": [".local", ".lan", ".home.arpa"], "action": "predefined", "rcode": "NXDOMAIN"},
+                  {"domain_suffix": ["." + x for x in private], "server": "network"},
+                  {"domain_suffix": [".onion"], "query_type": ["A", "AAAA"], "server": "fake", "rewrite_ttl": 5},
+                  {"domain_suffix": [".onion"], "action": "predefined", "rcode": "NXDOMAIN"},
                   {"query_type": ["HTTPS", "SVCB"], "action": "predefined", "rcode": "NOERROR"},
-                  {"query_type": ["A", "AAAA"], "server": "fake", "rewrite_ttl": 1}]
+                  {"query_type": ["A", "AAAA"], "server": "fake", "rewrite_ttl": 5}]
     tun = {"type": "tun", "tag": "tun-in", "interface_name": TUN,
            "address": [address] + (["fdfe:dcba:9876::1/126"] if v6 else []),
            "auto_route": True, "strict_route": strict, "stack": "gvisor"}
@@ -513,11 +529,12 @@ def singbox(engine=(TOR, LYRE), how="tcp", names=(), socks=9050, network_dns=Non
     return {
         "log": {"level": level, "timestamp": True},
         "dns": {"servers": [network,
-                            {"type": "fakeip", "tag": "fake", "inet4_range": "198.18.0.0/16", "inet6_range": "2001:2::/64"},
-                            {"type": "tcp", "tag": "through-tor", "server": "1.1.1.1", "detour": "tor"}],
+                            {"type": "fakeip", "tag": "fake", "inet4_range": "198.18.0.0/18", "inet6_range": "fd6f:6e69:6f6e:0::/64"},
+                            {"type": "tcp", "tag": "through-tor", "server": "1.1.1.1", "detour": "tor-names"}],
                 "rules": dns_rules, "final": "through-tor"},
         "inbounds": [tun],
         "outbounds": [{"type": "socks", "tag": "tor", "server": "127.0.0.1", "server_port": socks, "version": "5"},
+                      {"type": "socks", "tag": "tor-names", "server": "127.0.0.1", "server_port": socks, "version": "5", "username": "names", "password": "0"},
                       {"type": "direct", "tag": "direct"}],
         "route": route}
 

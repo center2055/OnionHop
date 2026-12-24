@@ -112,7 +112,7 @@ def docker_case(n):
     p = d("exec", "friend", "wget", "-T", "5", "-q", "-O", "-", "http://page.test/")
     row(g, "the same from a network with Docker's own DNS", "through!", (p.stdout + p.stderr).strip()[-90:], "through!" in p.stdout)
     x = reach()
-    row(g, "what works with block and tunnel (198.19.0.1/30)", "all yes", x, all(v == "yes" for v in x.values()))
+    row(g, "what works with block and tunnel (198.19.255.1/30)", "all yes", x, all(v == "yes" for v in x.values()))
     t0 = time.time()
     os.kill(m.sb_pid, signal.SIGKILL)
     t, k = outside(t0, 3)

@@ -253,6 +253,8 @@ def analyse(g, m, uid):
     shut = [(a, b) for name, a, b in m.phases if b and name not in OPEN + ("-",)]
     said = [r for r in recs if r.out and r.kind == "ip" and r.proto in (1, 58) and r.name and any(a <= r.t < b for a, b in shut)]
     row(g, "names of questions inside error messages of the kernel", "0", len(said), not said)
+    inv = collections.Counter(classify(r) for name, a, b in m.phases if b and name not in OPEN + ("-",) for r in recs if r.out and a <= r.t < b and classify(r).startswith("invented"))
+    row(g, "packets to invented addresses outside", "0", dict(inv) or 0, not inv)
     names = [r.name for r in recs if r.out and r.name]
     row(g, "name of the page asked outside", "never", sum("torproject" in x for x in names), not any("torproject" in x for x in names))
     # what the sending program itself noticed
