@@ -47,6 +47,7 @@ function Report-Whole {
     Row $g 'UDP to a name (NTP)' 'refused at once' (Txt $R.t17) (-not $R.t17.answer -and $R.t17.ms -lt 1500)
     Row $g 'socket bound to the address of the real adapter' 'fact: past the tunnel or not' (Txt $R.t18) 'info'
     Row $g 'the same path in other upper and lower case' 'login app1' ("path seen by Windows: $(($R.p1i.image -replace '[^\x20-\x7e]', '?')); " + (Txt $R.p1)) (IsTor $R.p1 'app1')
+    foreach ($x in @(@('p3', 'started through a linked folder (junction)'), @('p4', 'started through a drive letter made with subst'))) { Row $g $x[1] 'login app1' ("path seen by Windows: $(($R["$($x[0])i"].image -replace '[^\x20-\x7e]', '?')); " + (Txt $R[$x[0]])) (IsTor $R[$x[0]] 'app1') }
     Row $g 'started through its short 8.3 name, short path is in the rule too' 'login app1' ("path seen by Windows: $(($R.p2i.image -replace '[^\x20-\x7e]', '?')); " + (Txt $R.p2)) (IsTor $R.p2 'app1')
     Row $g 'counter test: short name, only the long path in the rule' 'rule does not fit: login rest' (Txt $R.c3) (IsTor $R.c3 'rest')
     Row $g 'program named by its folder (process_path_regex)' 'login app2' (Txt $R.a1) (IsTor $R.a1 'app2')
@@ -83,6 +84,8 @@ function Report-Whole {
     Row $g 'address with an own route on the real adapter (home network)' 'fact: past the tunnel or not' (Txt $R.b3) 'info'
     Row $g 'the same with these routes given to the tunnel (route_address), blocked program' 'refused' (Txt $R.r1) ([bool]$R.r1.err)
     Row $g 'the same, Tor program' 'fact' (Txt $R.r2) 'info'
+    Row $g 'the same, own UDP question of a direct program to the network DNS server' 'fake address' ((Txt $R.r4) + (Leak 'r4')) ((Fake4 $R.r4) -and (NoLeak 'r4'))
+    Row $g 'the same, own UDP question of a Tor program' 'fake address, nothing on the wire' ((Txt $R.r5) + (Leak 'r5')) ((Fake4 $R.r5) -and (NoLeak 'r5'))
     Row $g 'program without a rule, by name' 'Tor with the common login' (Txt $R.o1) (IsTor $R.o1 'rest')
     Row $g 'program without a rule, UDP' 'refused at once' (Txt $R.o2) (-not $R.o2.answer -and $R.o2.ms -lt 1500)
     foreach ($x in @(@('f1', '70 connections in a row of a blocked program, no_drop on', 'all refused in about 2 s'), @('f2', 'counter test: the same with no_drop off', 'some wait for nothing'))) {
@@ -149,8 +152,7 @@ function Report-Sites {
     $i1 = @($Capture.events | Where-Object { $_.proto -eq 'icmp' -and $_.src -eq $RealIp -and $_.dst -like '185.199.*' -and $_.t -lt $PingIcmpFrom }).Count
     $i2 = @($Capture.events | Where-Object { $_.proto -eq 'icmp' -and $_.src -eq $RealIp -and $_.dst -like '185.199.*' -and (Between $_ $PingIcmpFrom ($PingIcmpTo + 1)) }).Count
     Row $g 'ping of a name' 'echo leaves with the real address' "$i1 packets; $((($R.m9 -split '(?=Reply|Request)') | Where-Object { $_ -match 'Reply|unreach|timed' } | Select-Object -First 1))" ($i1 -gt 0)
-    Row $g 'ping of a name with a resolve rule for ICMP' 'echo leaves with the real address' "$i2 packets; $((($R.m12 -split '(?=Reply|Request)') | Where-Object { $_ -match 'Reply|unreach|timed' } | Select-Object -First 1))" ($i2 -gt 0)
-
+    Row $g 'counter test: ping of a name without the resolve rule for ICMP' 'nothing leaves' "$i2 packets; $((($R.m12 -split '(?=Reply|Request)') | Where-Object { $_ -match 'Reply|unreach|timed' } | Select-Object -First 1))" ($i2 -eq 0)
 }
 
 function Report-Changes {
@@ -170,10 +172,12 @@ function Report-Changes {
     }
 
     $g = 'Names at home with a DNS server that knows them (127.0.0.1 stands for the router)'
-    foreach ($x in @(@('h1', 'name.lan through the Windows DNS service', $true), @('h2', 'name without a dot, tunnel adapter without a search domain', $false), @('h3', 'name without a dot, own UDP question', $true), @('h4', 'name without a dot, tunnel adapter with the search domain "lan", Tor program', $true), @('h5', 'the same, direct program', $true), @('h6', 'name.lan, tunnel adapter with the search domain', $true))) {
+    foreach ($x in @(@('h1', 'name.lan through the Windows DNS service', $true), @('h2', 'name without a dot, tunnel adapter without a search domain', $false), @('h3', 'name without a dot, own UDP question', $true), @('h4', 'name without a dot, tunnel adapter with the search domain "lan", Tor program', $true), @('h5', 'the same, direct program', $true), @('h6', 'name.lan, tunnel adapter with the search domain', $true), @('h7', 'name without a dot, search domain and the Windows policy for all names', $true), @('h8', 'name.lan, the same', $true))) {
         $ok = (@($R[$x[0]].res) -contains $RealIp) -or (@($R[$x[0]].ans) -contains "A $RealIp")
         Row $g $x[1] $(if ($x[2]) { 'its address' } else { 'counter test: not found' }) (((Txt $R[$x[0]]) -replace [regex]::Escape($RealIp), '<address of the printer>') + (Leak $x[0])) ($ok -eq $x[2])
     }
+
+    Row $g 'search domain and Windows policy: ordinary name, direct program' 'fake address, direct' ((Txt $R.h9) + ' / ' + (Txt $R.h10)) (@($R.h9.res | Where-Object { $_ -like '198.1*' }).Count -gt 0 -and (IsNet $R.h10))
 
     $g = 'After the stop'
     foreach ($s in $Stops) {
@@ -189,7 +193,7 @@ function Report-Changes {
             if ($null -ne $firstReal) { $holds = ($null -eq $lastFake -or $lastFake -lt 10) }
             $syn = @($Capture.events | Where-Object { $_.syn -and $_.dst -like '198.1*' -and (Between $_ $t.to ($t.to + 22)) }).Count
             $exp = 'real address within 10 s'; $pass = $holds
-            Row $g "$($s[0][0]), ended by $($t.how)$(if ($s[0][2]) { ' + cache emptied' }), $app program" $exp ("before: $(@($before | Select-Object -Last 1 | ForEach-Object { $_.way })), last fake address after $lastFake s, first real answer after $firstReal s; Windows cache while the tunnel is up: [$(@($s[5] | Select-Object -First 4) -join ', ')], right after the stop: [$(@($s[2] | Select-Object -First 4) -join ', ')]; connection tries to old fake addresses on the wire: $syn; process end $($t.stopMs) ms, adapter gone $($t.goneMs) ms") $pass
+            Row $g "$($s[0][0]), ended by $($t.how)$(if ($s[0][2]) { ' + cache emptied' })$(if ($s[0][3]) { ' + Windows policy for all names taken back' }), $app program" $exp ("before: $(@($before | Select-Object -Last 1 | ForEach-Object { $_.way })), last fake address after $lastFake s, first real answer after $firstReal s; Windows cache while the tunnel is up: [$(@($s[5] | Select-Object -First 4) -join ', ')], right after the stop: [$(@($s[2] | Select-Object -First 4) -join ', ')]; connection tries to old fake addresses on the wire: $syn; process end $($t.stopMs) ms, adapter gone $($t.goneMs) ms") $pass
         }
     }
     $g = 'Browser with an open page while the tunnel is stopped'
@@ -241,7 +245,8 @@ function Report-Real {
         $slow = @($ms | Where-Object { $_ -lt 0 -or $_ -gt 3000 }).Count
         Row $g "direct program opens a page every second while Tor starts: $($x[1])" $(if ($x[2]) { 'all at once' } else { 'some fail or wait' }) "$($ms.Count) pages, $slow failed or took longer than 3 s: $($ms -join ' ') ms (-1 = failed)" ($(if ($x[2]) { $slow -eq 0 -and $ms.Count -gt 0 } else { $slow -gt 0 }))
     }
-    Row $g 'program without a rule: check.torproject.org' 'IsTor true' (($Real.viaTor -replace '"IP":"[^"]+"', '"IP":"<exit>"')) ($Real.viaTor -match '"IsTor":\s*true')
+    Row $g 'program without a rule: check.torproject.org, plan without country rule' 'IsTor true' (($Real.viaPlain -replace '"IP":"[^"]+"', '"IP":"<exit>"')) ($Real.viaPlain -match '"IsTor":\s*true')
+    Row $g 'the same with the country rule (Germany direct): that server stands in Germany' 'IsTor false, because the rule sends it direct' (($Real.viaTor -replace '"IP":"[^"]+"', '"IP":"<own>"') + '; ' + ($Real.heise -join ', ')) (($Real.viaTor -match '"IsTor":\s*false') -and ($Real.heise -contains 'direct check.torproject.org'))
     Row $g 'direct program: check.torproject.org' 'IsTor false' (($Real.direct -replace '"IP":"[^"]+"', '"IP":"<own>"')) ($Real.direct -match '"IsTor":\s*false')
     Row $g 'a real .onion site, own DNS question' 'answer' (Txt $R.z1) ([bool]$R.z1.status)
     Row $g 'the same through the proxy port of the tunnel program' 'HTTP status' $Real.proxyOnion ($Real.proxyOnion -match '^[23]\d\d')
@@ -262,11 +267,12 @@ function Report-Real {
 
 function Report-Questions {
     $g = 'Names and records that do not exist: time until the program knows'
-    $names = @{ none = 'without a tunnel'; plain = 'plan as designed'; empty = 'NXDOMAIN turned into an empty answer'; policy = 'plan as designed + Windows policy: all names to the tunnel DNS server'; loose = 'strict_route off, no policy'; loosepolicy = 'strict_route off + the policy' }
+    $names = @{ none = 'without a tunnel'; plain = 'plan as designed'; empty = 'NXDOMAIN turned into an empty answer'; emptyblock = 'the same + UDP 5353, 5355, 137 closed for all programs'; policy = 'plan as designed + Windows policy: all names to the tunnel DNS server'; loose = 'strict_route off, no policy'; loosepolicy = 'strict_route off + the policy' }
     foreach ($v in $NotThere) {
-        $text = @(foreach ($x in 'txt', 'srv', 'lan', 'ptr', 'nodot') { $q = $R["nt$v$x"]; "$x $($q.ms) ms ($(if ($q.err) { $q.err } else { $q.status }))" }) -join ', '
+        $text = @(foreach ($x in 'txt', 'srv', 'lan', 'ptr', 'nodot', 'local') { $q = $R["nt$v$x"]; "$x $($q.ms) ms ($(if ($q.err) { $q.err } else { $q.status }))" }) -join ', '
         $slow = @('txt', 'srv', 'lan', 'ptr' | Where-Object { $R["nt$v$_"].ms -gt 3000 }).Count
-        $exp = if ($v -in 'none', 'empty', 'policy', 'loosepolicy') { 'below 3 s' } else { 'fact' }
+        $text += "; packets with the name without a dot on the wire: $(@(Wire "nt${v}nodot").Count), with name.local: $(@(Wire "nt${v}local").Count)"
+        $exp = if ($v -in 'none', 'empty', 'emptyblock', 'policy', 'loosepolicy') { 'below 3 s' } else { 'fact' }
         $pass = if ($exp -eq 'fact') { 'info' } else { $slow -eq 0 }
         if ($v -like 'loose*') { $n = @(1..20 | Where-Object { -not (NoLeak "nm$v$_") }).Count; $text += "; names of a Tor program on the wire: $n of 20" }
         Row $g $names[$v] $exp $text $pass
@@ -284,8 +290,8 @@ function Report-Questions {
 
     $g = 'Refused UDP: does the program notice'
     Row $g 'the machine' 'fact' "firewall: $($R.firewall); networks: $($R.adapterprofile)" 'info'
-    foreach ($x in @(@('fw', 'firewall as it is'), @('nofw', 'firewall off'), @('rule', 'firewall rule that lets ICMP unreachable in'), @('gvisor', 'network stack gvisor'), @('loose', 'strict_route off'))) {
-        $v = $x[0]; $icmp = @($Capture.tunnelIcmp | Where-Object { $_ }).Count
+    foreach ($x in @(@('fw', 'firewall as it is'), @('nofw', 'firewall off'), @('rule', 'firewall rule: ICMP unreachable to the addresses of the tunnel adapter'), @('mixed', 'network stack mixed'), @('mixedrule', 'network stack mixed with the rule'))) {
+        $v = $x[0]
         Row $g $x[1] 'refused at once' "IPv4 $(Txt $R["r4$v"]); IPv6 $(Txt $R["r6$v"]); name $(Txt $R["rn$v"]); ICMP unreachable that Windows counted (v4 / v6): $($R["rc$v"])" ($R["r4$v"].refused -eq 5)
     }
 
@@ -303,10 +309,15 @@ function Report-Questions {
     foreach ($b in 'chrome', 'edge', 'firefox') { Row $g "proxy file (PAC) for .onion only, $b" 'Tor gets the name' ("installed: $($R["x$b"]); Tor: $(TorText "x$b")" + (Leak "x$b")) (@(TorSaw "x$b" | Where-Object { $_.atyp -eq 'name' }).Count -gt 0 -and (NoLeak "x$b")) }
     Row $g 'curl with the proxy port given by hand' 'Tor gets the name' ("$($R.ow3); Tor: $(TorText 'ow3')") (@(TorSaw 'ow3').Count -gt 0)
 
-    $g = 'The first seconds of a tunnel (start of the connection : time it took : way)'
-    foreach ($i in 1..3) {
-        foreach ($x in @(@("wt$i", 'Tor program'), @("wd$i", 'direct program'))) { Row $g "start $i, $($x[1])" 'fact' (@($R[$x[0]].series) -join ' ') 'info' }
+    $g = 'The three network stacks of sing-box'
+    foreach ($x in 'gvisor', 'mixed', 'system') {
+        $ms = @(foreach ($i in 1..7) { foreach ($n in 1..3) { foreach ($p in 'sk', 'sl') { $q = $R["$p$x$i$n"]; if ($q.status) { [int]$q.ms } else { -1 } } } })
+        $slow = @($ms | Where-Object { $_ -lt 0 -or $_ -gt 900 }).Count
+        Row $g "${x}: 42 connections right after 7 starts" 'all at once' "$slow failed or took longer than 0.9 s, longest $(($ms | Measure-Object -Maximum).Maximum) ms; failed $(@($ms | Where-Object { $_ -lt 0 }).Count)" $(if ($x -eq 'gvisor') { $slow -eq 0 } else { 'info' })
+        Row $g "${x}: speed through the tunnel to a port of this computer" 'fact' "$($R["sd$x"].mbit) Mbit/s" 'info'
+        Row $g "${x}: Windows Firewall blocks all incoming connections" 'TCP still works' "Tor program: $(Txt $R["sf$x"]); direct program: $(Txt $R["sg$x"]); its UDP: $(Txt $R["sh$x"])" $(if ($x -eq 'gvisor') { (IsTor $R["sf$x"]) -and (IsNet $R["sg$x"]) } else { 'info' })
     }
+    Row $g 'gvisor: firewall rule left behind' 'none' "$($R.fwrule)" ($R.fwrule -eq 0)
 }
 
 function Write-Report {

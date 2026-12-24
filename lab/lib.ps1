@@ -150,6 +150,7 @@ function Short([string]$ip) {
 function Txt($r) {
     if ($null -eq $r) { return 'no result' }
     $p = @()
+    if ($r.mbit) { $p += "$($r.mbit) Mbit/s" }
     if ($r.series) { $p += (@($r.series) -join ' ') }
     if ($null -ne $r.refused) { $p += "to $($r.addr): refused $($r.refused) ($($r.kind)), silent $($r.silent)" }
     if ($r.res) { $p += 'got ' + (@($r.res | Select-Object -First 3) -join ', ') }

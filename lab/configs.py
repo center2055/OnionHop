@@ -9,9 +9,9 @@ DNS_THROUGH_TOR = "1.1.1.1"          # only ever reached through the SOCKS port,
 
 
 def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fake_ttl=1, engine_rule=True,
-         https_rule=True, udp_no_drop=True, sniff_literal=True, epoch=0, home=True, icmp_resolve=False,
+         https_rule=True, udp_no_drop=True, sniff_literal=True, epoch=0, home=True, icmp_resolve=True,
          direct_udp_resolve=False, route_address=None, socks_port=19050, stale_reject=True, leave_prematch="bypass",
-         nx_empty=False, proxy_port=None, short=True, stack="mixed", dns_port=None):
+         nx_empty=False, proxy_port=None, short=True, stack="gvisor", dns_port=None):
     a = dict(env["apps"])
     if not short:                    # only the long path of each program, without its 8.3 spelling
         a["tor"], a["blocked"] = a["tor"][:1], a["blocked"][:1]
@@ -88,7 +88,7 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
     if default == "tor":
         rules.append(dict({"network": ["udp", "icmp"]}, **refuse))
     elif icmp_resolve:
-        rules.append({"network": ["icmp"], "action": "resolve", "server": "network"})
+        rules.append({"network": ["icmp"], "action": "resolve", "server": "network", "timeout": "2s"})
 
     def ask(match, server):
         """Asks this server. nx_empty turns "this name does not exist" into an empty answer."""
@@ -187,7 +187,8 @@ def main():
         "whole-v4only": plan(env, ipv6=False),
         "whole-nx": plan(env, nx_empty=True),
         "whole-proxy": plan(env, proxy_port=19081),
-        "whole-gvisor": plan(env, stack="gvisor"),
+        "whole-mixed": plan(env, stack="mixed"),
+        "whole-system": plan(env, stack="system"),
         "whole-loose-nx": plan(env, strict=False, nx_empty=True),
         "sites": plan(env, sites=sites),
         "sites-inloop": plan(env, sites=sites, leave_prematch=None),
@@ -195,7 +196,7 @@ def main():
         "sites-noresolve": plan(env, sites=sites, resolve=False, sniff_literal=False),
         "sites-blocked": plan(env, sites=sites_blocked),
         "some": plan(env, default="direct"),
-        "some-icmp": plan(env, default="direct", icmp_resolve=True),
+        "some-noicmp": plan(env, default="direct", icmp_resolve=False),
         "lan-routed": plan(env, route_address=["0.0.0.0/1", "128.0.0.0/1", "::/1", "8000::/1"] + env["lanRoutes"]),
         "ttl600": plan(env, fake_ttl=None),
         "ttl1": plan(env, fake_ttl=1),

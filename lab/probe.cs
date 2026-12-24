@@ -122,6 +122,7 @@ static class Probe
             case "flood": return Flood(a[1], int.Parse(a[2]), int.Parse(a[3]), timeout);
             case "own": return Own(a[1], int.Parse(a[2]), Opt(a, "server", "8.8.8.8"), Opt(a, "type", "A"), timeout);
             case "series": return Series(a[1], int.Parse(a[2]), int.Parse(a[3]), int.Parse(a[4]), timeout);
+            case "down": return Down(a[1], int.Parse(a[2]), timeout);
             case "wait": Thread.Sleep(int.Parse(a[1])); return One(Rest(a));
             case "image": return new Json().S("image", OwnImage()).ToString();
         }
@@ -158,6 +159,24 @@ static class Probe
         if (to == null) return j.S("err", "own question without an address").ToString();
         j.L("res", new[] { to.ToString() }).S("addr", to.ToString());
         return ToAddress(j, to, port, null, "probe.invalid", "/", timeout).ToString();
+    }
+
+    // How fast the tunnel is: reads a big answer to its end.
+    static string Down(string name, int port, int timeout)
+    {
+        var ip = Dns.GetHostAddresses(name)[0];
+        using (var s = new Socket(ip.AddressFamily, SocketType.Stream, ProtocolType.Tcp))
+        {
+            Connect(s, new IPEndPoint(ip, port), timeout);
+            s.ReceiveTimeout = timeout;
+            s.Send(Encoding.ASCII.GetBytes("GET /big HTTP/1.0\r\n\r\n"));
+            var d = new byte[1 << 18];
+            long all = 0;
+            var w = Stopwatch.StartNew();
+            int n;
+            while ((n = s.Receive(d)) > 0) all += n;
+            return new Json().N("mbit", Math.Round(all * 8 / 1e6 / w.Elapsed.TotalSeconds)).N("mb", all / 1e6).N("ms", w.ElapsedMilliseconds).ToString();
+        }
     }
 
     // One connection every few milliseconds: from which moment on does the tunnel carry them at once?
@@ -658,6 +677,14 @@ static class Probe
                 if (n == 0) return;
                 text += Encoding.ASCII.GetString(d, 0, n);
                 if (text.Length > 60000 || text[0] != 'G') return;
+            }
+            if (text.StartsWith("GET /big", StringComparison.Ordinal))
+            {
+                var chunk = new byte[1 << 16];
+                for (var i = 0; i < 6400; i++) s.Send(chunk);
+                s.Shutdown(SocketShutdown.Send);
+                try { s.Receive(d); } catch (SocketException) { }
+                return;
             }
             var body = "WAY=TOR";
             if (text.StartsWith("GET /hold", StringComparison.Ordinal))
