@@ -30,6 +30,28 @@ public sealed class SmartConnectAdvisorTests
     }
 
     [Fact]
+    public async System.Threading.Tasks.Task BuildPlanAsync_custom_source_looks_up_no_address()
+    {
+        var advisor = new SmartConnectAdvisor();
+        var options = new OnionHopConnectOptions
+        {
+            BridgeSourceMode = OnionHopConnectOptions.BridgeSourceCustom,
+            CustomBridges = "obfs4 192.0.2.4:443 74FAD13168806246602538555B5521A0383A1875 cert=abc iat-mode=0",
+            SelectedBridgeType = "obfs4"
+        };
+        var asked = false;
+
+        var plan = await advisor.BuildPlanAsync(options, null, System.Threading.CancellationToken.None, _ =>
+        {
+            asked = true;
+            return System.Threading.Tasks.Task.FromResult<string?>(null);
+        });
+
+        Assert.False(asked);
+        Assert.Single(plan.Strategies);
+    }
+
+    [Fact]
     public void ComputeRestrictionScore_IncreasesWhenFailuresIncrease()
     {
         var low = SmartConnectAdvisor.ComputeRestrictionScore(

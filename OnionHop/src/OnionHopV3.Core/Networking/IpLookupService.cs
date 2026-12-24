@@ -88,7 +88,11 @@ internal static class IpLookupService
         {
             try
             {
-                using var response = await client.GetAsync(endpoint, token).ConfigureAwait(false);
+                // Ask the server to close the connection: a pooled one that was opened on the previous
+                // network would answer with the previous address.
+                using var request = new HttpRequestMessage(HttpMethod.Get, endpoint);
+                request.Headers.ConnectionClose = true;
+                using var response = await client.SendAsync(request, token).ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode)
                 {
                     continue;
