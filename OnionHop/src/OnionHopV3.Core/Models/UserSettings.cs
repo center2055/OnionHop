@@ -57,6 +57,9 @@ public sealed class UserSettings
     public string? UpstreamProxyPassword { get; set; }
     // Desired post-connect system-proxy state for Proxy Mode (null defaults to enabled).
     public bool? SystemProxyEnabledByDefault { get; set; }
+    // 1 once an "off" from before 3.13 has been switched on: until then "off" was saved for nearly everyone
+    // without being chosen. One saved afterwards is a choice.
+    public int? SystemProxyDefaultsVersion { get; set; }
     public int? PreferredSocksPort { get; set; }
     public int? PreferredHttpPort { get; set; }
     public bool AllowLanProxyAccess { get; set; }
