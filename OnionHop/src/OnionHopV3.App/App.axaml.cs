@@ -348,6 +348,8 @@ public partial class App : Application
             return;
         }
 
+        desktop.MainWindow.Activated += (_, _) => shell.State.OnWindowActivated();
+
         desktop.MainWindow.Closing += (_, e) =>
         {
             if (_allowShutdown)

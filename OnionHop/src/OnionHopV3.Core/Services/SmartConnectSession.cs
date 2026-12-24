@@ -62,7 +62,14 @@ public sealed class SmartConnectSession
 
         try
         {
-            var plan = await _advisor.BuildPlanAsync(baseOptions, log, token).ConfigureAwait(false);
+            // Through the client, so the address found here also serves Home and the tunnel check.
+            var plan = await _advisor.BuildPlanAsync(
+                baseOptions,
+                log,
+                token,
+                lookupToken => _client.LookUpDirectIpAsync(
+                    message => log($"Smart Connect: {message}"),
+                    lookupToken)).ConfigureAwait(false);
             Plan = plan;
             planned?.Invoke(plan);
             if (plan.Strategies.Count > 0)

@@ -26,9 +26,11 @@ public static class LanAddressFinder
     // tunnel, VM and container switches.
     private static readonly string[] VirtualAdapterMarkers =
     [
-        "onionhop", "wintun", "sing-box", "singbox", "xray", "vmware", "virtualbox", "hyper-v",
-        "vethernet", "wsl", "docker", "vbox"
+        "onionhop", "vmware", "virtualbox", "hyper-v", "vethernet", "wsl", "docker", "vbox"
     ];
+
+    // The same goes for the tunnels of other VPN programs.
+    private static readonly string[] OtherTunnelMarkers = ["wintun", "sing-box", "singbox", "xray"];
 
     /// <summary>One of this computer's IPv4 addresses with the adapter it belongs to.</summary>
     public sealed record LanAddress(string InterfaceName, IPAddress Address);
@@ -118,6 +120,34 @@ public static class LanAddressFinder
 
         return null;
     }
+
+    /// <summary>
+    /// A text that changes when this computer moves to another network, or when another VPN is turned
+    /// on or off: the adapters with their IPv4 addresses. OnionHop's own tunnel and VM switches do not
+    /// count. Only for comparing, never for the log: it contains local addresses.
+    /// </summary>
+    internal static string GetNetworkFingerprint()
+    {
+        try
+        {
+            return Fingerprint(ReadCandidates());
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Read during a connect too, which must not fail over this.
+            return string.Empty;
+        }
+    }
+
+    internal static string Fingerprint(IEnumerable<Candidate> candidates) =>
+        string.Join('|', candidates
+            .Where(candidate => candidate.IsUp
+                && candidate.Type != NetworkInterfaceType.Loopback
+                && !HasMarker(candidate, VirtualAdapterMarkers))
+            .SelectMany(candidate => candidate.Addresses
+                .Where(address => address.GetAddressBytes() is not [169, 254, _, _])
+                .Select(address => $"{candidate.Name}={address}{(candidate.HasGateway ? "+gw" : string.Empty)}"))
+            .Order(StringComparer.Ordinal));
 
     private static bool IsUsableDnsServer(IPAddress address) =>
         address.AddressFamily == AddressFamily.InterNetwork
@@ -233,9 +263,12 @@ public static class LanAddressFinder
                || (bytes[0] == 192 && bytes[1] == 168);
     }
 
-    private static bool LooksVirtual(Candidate candidate)
+    private static bool LooksVirtual(Candidate candidate) =>
+        HasMarker(candidate, VirtualAdapterMarkers) || HasMarker(candidate, OtherTunnelMarkers);
+
+    private static bool HasMarker(Candidate candidate, string[] markers)
     {
         var text = $"{candidate.Name} {candidate.Description}";
-        return VirtualAdapterMarkers.Any(marker => text.Contains(marker, StringComparison.OrdinalIgnoreCase));
+        return markers.Any(marker => text.Contains(marker, StringComparison.OrdinalIgnoreCase));
     }
 }

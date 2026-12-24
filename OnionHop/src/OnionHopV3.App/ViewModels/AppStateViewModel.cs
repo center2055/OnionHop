@@ -2964,7 +2964,8 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         _ipRefreshTimer?.Stop();
         _ipRefreshTimer = new DispatcherTimer
         {
-            // "every few seconds" but without spamming the endpoint
+            // Connected, every tick refreshes the exit address. Not connected, a tick only compares
+            // the network adapters and asks for the address when that is needed.
             Interval = TimeSpan.FromSeconds(15)
         };
 
@@ -2987,7 +2988,8 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
 
             try
             {
-                await _client.RefreshIpAsync(updateStatusMessage: false, CancellationToken.None).ConfigureAwait(false);
+                // Off the UI thread as well: reading the network adapters can take a moment.
+                await Task.Run(() => _client.RefreshIpIfNeededAsync()).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -2996,6 +2998,30 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         };
 
         _ipRefreshTimer.Start();
+    }
+
+    /// <summary>
+    /// The main window came to the front. The provider can change the address without any sign on this
+    /// computer, so an old answer is asked for again before someone reads it.
+    /// </summary>
+    public void OnWindowActivated()
+    {
+        if (_disposed || IsConnected || IsBusy)
+        {
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await _client.RefreshIpIfNeededAsync(windowOpened: true).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Dispatcher.UIThread.Post(() => AppendLog($"Auto IP refresh failed: {ex.Message}"));
+            }
+        });
     }
 
     private void SaveSettings(bool allowDuringDispose = false)

@@ -106,10 +106,18 @@ public sealed class OnionHopClient : IDisposable
     private readonly TorService _torService;
     private readonly OnionServiceStore _onionServiceStore = new();
 
-    // Tunnel check (#83). The last public IP seen while NOT connected is the baseline: if a fresh
-    // connection made after the tunnel is up still leaves with it, the tunnel is not carrying traffic.
+    // This computer's own address, as looked up without Tor. Home shows it while disconnected, and it
+    // is the tunnel check's baseline (#83): if a fresh connection made after the tunnel is up still
+    // leaves with it, the tunnel is not carrying traffic.
     private static readonly TimeSpan TunnelRecheckInterval = TimeSpan.FromSeconds(60);
-    private string? _lastKnownDirectIp;
+    private readonly object _directIpLock = new();
+    private DirectIpState _directIp = DirectIpState.Unknown;
+
+    // Set from just before a tunnel starts until the teardown is through. What a direct lookup sees
+    // in between can be the Tor exit, so it must not be recorded as this computer's own address. The
+    // counter catches a tunnel that starts while a lookup is running.
+    private volatile bool _tunnelMayBeUp;
+    private int _tunnelSerial;
     private TunnelCheckState _tunnelCheck = TunnelCheckState.NotApplicable;
     private DateTime _lastTunnelCheckUtc = DateTime.MinValue;
     private int _tunnelCheckRunning;
@@ -1031,6 +1039,8 @@ public sealed class OnionHopClient : IDisposable
 
         try
         {
+            RenewTunnelCheckBaseline(options);
+
             if (lanShareError != null)
             {
                 throw new InvalidOperationException(lanShareError);
@@ -1216,6 +1226,8 @@ public sealed class OnionHopClient : IDisposable
             }
 
             _isConnected = true;
+            // A direct lookup may have filled this in while connecting. It is not the exit's address.
+            _currentIp = "Resolving...";
             // Clear the connecting flag here rather than only in the finally below. Everything after
             // this point (the IP refresh, the geo cache warm-up) runs with the connection already up,
             // and leaving both flags set meant a runtime that died in that window hit DisconnectAsync's
@@ -2035,7 +2047,8 @@ public sealed class OnionHopClient : IDisposable
                 return;
             }
 
-            var verdict = TunnelCheckVerdict(_lastKnownDirectIp, seen);
+            var baseline = DirectIp.Ip;
+            var verdict = TunnelCheckVerdict(baseline, seen);
 
             // A bypass rule (site, IP range, country or category) sends some destinations direct on
             // purpose, and the lookup service can be one of them: a country rule for the US covers
@@ -2063,11 +2076,11 @@ public sealed class OnionHopClient : IDisposable
                     _ when explainedByRules =>
                         "Tunnel check inconclusive: the test connection went out directly, but your routing rules send some " +
                         "destinations direct on purpose and the test service may be one of them.",
-                    _ => _lastKnownDirectIp == null
+                    _ => baseline == null
                         ? "Tunnel check skipped: OnionHop had not seen this computer's own IP before connecting, so there is nothing to compare against."
                         : "Tunnel check could not complete (the lookup failed). It will retry."
                 });
-                if (verdict == TunnelCheckState.Unverifiable && !explainedByRules && _lastKnownDirectIp != null)
+                if (verdict == TunnelCheckState.Unverifiable && !explainedByRules && baseline != null)
                 {
                     LogLinuxFirewallHintOnce(options);
                 }
@@ -2225,17 +2238,16 @@ public sealed class OnionHopClient : IDisposable
                 return;
             }
 
-            ip = await IpLookupService.TryFetchDirectIpAsync(RaiseLog, cts.Token).ConfigureAwait(false);
+            ip = await LookUpDirectIpAsync(RaiseLog, cts.Token).ConfigureAwait(false);
             RaiseLog($"IP check via DIRECT (not through Tor): result='{MaskIpForLog(ip)}'");
+            if (_isConnected && IsTorRuntimeRunning)
+            {
+                // A connect finished meanwhile and looks up the exit itself.
+                return;
+            }
+
             if (!string.IsNullOrWhiteSpace(ip))
             {
-                if (!_isConnected)
-                {
-                    // Only a lookup made while disconnected tells us the machine's own address, which
-                    // is what the tunnel check compares against.
-                    _lastKnownDirectIp = ip;
-                }
-
                 _currentIp = ip;
                 if (updateStatusMessage)
                 {
@@ -2262,6 +2274,124 @@ public sealed class OnionHopClient : IDisposable
                 _statusMessage = "IP lookup timed out.";
             }
             PublishStatus();
+        }
+    }
+
+    /// <summary>
+    /// The regular check behind the app's timer. Connected, it refreshes the exit address. Not
+    /// connected, it asks for this computer's own address only when it is needed: nothing is known
+    /// yet, the computer is on another network, or a failed lookup is due for another try. With
+    /// <paramref name="windowOpened"/> it asks only when the last answer is old.
+    /// </summary>
+    public async Task RefreshIpIfNeededAsync(bool windowOpened = false)
+    {
+        if (_isConnected)
+        {
+            await RefreshIpAsync(updateStatusMessage: false, CancellationToken.None).ConfigureAwait(false);
+            return;
+        }
+
+        if (_isConnecting || _isDisconnecting || _killSwitchHolding)
+        {
+            return;
+        }
+
+        var due = windowOpened
+            ? DirectIp.IsOld(DateTime.UtcNow)
+            : DirectIp.LookupDue(LanAddressFinder.GetNetworkFingerprint(), DateTime.UtcNow);
+        if (due)
+        {
+            // The address on screen may be the one of the previous network.
+            _currentIp = "Resolving...";
+            PublishStatus();
+            await RefreshIpAsync(updateStatusMessage: false, CancellationToken.None).ConfigureAwait(false);
+            return;
+        }
+
+        if (windowOpened)
+        {
+            return;
+        }
+
+        // Nothing to ask. Show what is known, also when Smart Connect or a connect found it.
+        var known = DirectIp;
+        if (!known.Running && !_isConnecting && !_isConnected)
+        {
+            _currentIp = known.Shown ?? "--.--.--.--";
+        }
+
+        PublishStatus();
+    }
+
+    /// <summary>
+    /// Looks up this computer's own address and remembers it for Home and the tunnel check. While a
+    /// tunnel may be up the answer is returned but not remembered. Null when the lookup failed.
+    /// </summary>
+    internal async Task<string?> LookUpDirectIpAsync(Action<string> log, CancellationToken token)
+    {
+        // Read before the flag. StartSingBoxVpnAsync sets the flag first and counts second, so a
+        // tunnel that starts at any moment after this line is noticed below.
+        var tunnelSerial = Volatile.Read(ref _tunnelSerial);
+        if (_tunnelMayBeUp)
+        {
+            return await IpLookupService.TryFetchDirectIpAsync(log, token).ConfigureAwait(false);
+        }
+
+        var network = await Task.Run(LanAddressFinder.GetNetworkFingerprint).ConfigureAwait(false);
+        lock (_directIpLock)
+        {
+            _directIp = _directIp.Starting(network);
+        }
+
+        var ip = await IpLookupService.TryFetchDirectIpAsync(log, token).ConfigureAwait(false);
+        lock (_directIpLock)
+        {
+            _directIp = Volatile.Read(ref _tunnelSerial) == tunnelSerial
+                ? _directIp.Finished(network, ip, DateTime.UtcNow)
+                : _directIp.Abandoned(network);
+        }
+
+        return ip;
+    }
+
+    /// <summary>
+    /// Makes sure the tunnel check compares against an address from now, not from hours ago. Nothing
+    /// waits for the lookup: when it is not done before the tunnel starts, the check has nothing to
+    /// compare with and claims nothing.
+    /// </summary>
+    private void RenewTunnelCheckBaseline(OnionHopConnectOptions options)
+    {
+        if (!IsTunMode(options) || options.UseHybridRouting)
+        {
+            return;
+        }
+
+        var network = LanAddressFinder.GetNetworkFingerprint();
+        lock (_directIpLock)
+        {
+            if (_directIp.IsBaselineFor(network, DateTime.UtcNow))
+            {
+                return;
+            }
+
+            _directIp = DirectIpState.Unknown;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(18));
+            await LookUpDirectIpAsync(RaiseLog, cts.Token).ConfigureAwait(false);
+        });
+    }
+
+    private DirectIpState DirectIp
+    {
+        get
+        {
+            lock (_directIpLock)
+            {
+                return _directIp;
+            }
         }
     }
 
@@ -3016,6 +3146,7 @@ public sealed class OnionHopClient : IDisposable
             _activeOptions = null;
             _isConnected = false;
             _isDisconnecting = false;
+            _tunnelMayBeUp = false;
             // A new session gets a fresh verdict, checked as soon as it is up.
             _tunnelCheck = TunnelCheckState.NotApplicable;
             _lastTunnelCheckUtc = DateTime.MinValue;
@@ -3038,6 +3169,17 @@ public sealed class OnionHopClient : IDisposable
                     ? "The kill switch is blocking all internet traffic. Restore it on the Home page or connect again."
                     : "Tor stopped. Traffic is back to normal.";
                 _currentIp = _killSwitchHolding ? "--.--.--.--" : "Resolving...";
+                // The session may have lasted for hours, so ask again from the start.
+                lock (_directIpLock)
+                {
+                    _directIp = DirectIpState.Unknown;
+                }
+            }
+            else
+            {
+                // A connect that failed or was canceled. No lookup follows, so do not leave
+                // "Resolving..." standing.
+                _currentIp = _killSwitchHolding ? "--.--.--.--" : DirectIp.Shown ?? "--.--.--.--";
             }
 
             PublishStatus();
@@ -3985,6 +4127,10 @@ public sealed class OnionHopClient : IDisposable
             : config.SingBoxPath;
         var isAdmin = PlatformHelper.IsAdministrator();
         RaiseLog($"StartSingBoxVpnAsync: IsAdmin={isAdmin}, Core={tunCoreMode}, CorePath={selectedCorePath}");
+
+        // From here on a direct lookup can come out of the tunnel (see LookUpDirectIpAsync).
+        _tunnelMayBeUp = true;
+        Interlocked.Increment(ref _tunnelSerial);
 
         if (OperatingSystem.IsWindows() && !isAdmin)
         {

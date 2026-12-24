@@ -95,7 +95,11 @@ public sealed class SmartConnectAdvisor
         int UniqueAsnCount,
         DateTimeOffset? LastMeasurementUtc);
 
-    public async Task<Plan> BuildPlanAsync(OnionHopConnectOptions baseOptions, Action<string>? log, CancellationToken token)
+    public async Task<Plan> BuildPlanAsync(
+        OnionHopConnectOptions baseOptions,
+        Action<string>? log,
+        CancellationToken token,
+        Func<CancellationToken, Task<string?>>? directIpLookup = null)
     {
         // The user explicitly chose the Custom bridge source: honor it instead of racing our own
         // transports (issue #70). Smart Connect's per-transport strategies reset the source to Auto
@@ -127,9 +131,11 @@ public sealed class SmartConnectAdvisor
         // the first attempt. Side by side under one short budget, a dead lookup costs seconds.
         using var lookupBudget = CancellationTokenSource.CreateLinkedTokenSource(token);
         lookupBudget.CancelAfter(LookupBudget);
-        var ipLookup = IpLookupService.TryFetchDirectIpAsync(
-            message => log?.Invoke($"Smart Connect: {message}"),
-            lookupBudget.Token);
+        var ipLookup = directIpLookup != null
+            ? directIpLookup(lookupBudget.Token)
+            : IpLookupService.TryFetchDirectIpAsync(
+                message => log?.Invoke($"Smart Connect: {message}"),
+                lookupBudget.Token);
         var countryLookup = ResolveCountryCodeAsync(log, lookupBudget.Token);
         var publicIp = await WithinBudgetAsync(ipLookup, token, null).ConfigureAwait(false);
         var countryCode = await WithinBudgetAsync(countryLookup, token, null).ConfigureAwait(false);

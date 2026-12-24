@@ -133,4 +133,60 @@ public sealed class LanAddressFinderTests
     {
         Assert.Null(LanAddressFinder.ResolveShareAddress([Nic("wlan0", "192.168.4.1", up: false)], "wlan0"));
     }
+
+    private static readonly Candidate HomeLan = Nic("Ethernet", "192.168.1.20", gateway: true);
+
+    [Fact]
+    public void Fingerprint_does_not_depend_on_the_order()
+    {
+        var wifi = Nic("Wi-Fi", "10.0.0.5");
+
+        Assert.Equal(LanAddressFinder.Fingerprint([HomeLan, wifi]), LanAddressFinder.Fingerprint([wifi, HomeLan]));
+    }
+
+    [Fact]
+    public void Fingerprint_changes_with_the_address_and_the_adapter()
+    {
+        string[] fingerprints =
+        [
+            LanAddressFinder.Fingerprint([HomeLan]),
+            LanAddressFinder.Fingerprint([Nic("Ethernet", "192.168.1.21", gateway: true)]),
+            LanAddressFinder.Fingerprint([Nic("Wi-Fi", "192.168.1.20", gateway: true)]),
+            LanAddressFinder.Fingerprint([Nic("Ethernet", "192.168.1.20")])
+        ];
+
+        Assert.Equal(fingerprints.Length, fingerprints.Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData("MyVPN", "WireGuard Tunnel")]
+    [InlineData("MyVPN", "Wintun Userspace Tunnel")]
+    [InlineData("singbox_tun", "sing-tun Tunnel")]
+    public void Fingerprint_changes_when_another_vpn_is_turned_on(string name, string description)
+    {
+        // The public address is then that VPN's, although its tunnel is no address to share on.
+        var vpn = Nic(name, "10.66.0.2", type: NetworkInterfaceType.Unknown, description: description);
+
+        Assert.NotEqual(LanAddressFinder.Fingerprint([HomeLan]), LanAddressFinder.Fingerprint([HomeLan, vpn]));
+    }
+
+    [Fact]
+    public void Fingerprint_ignores_what_is_not_a_network()
+    {
+        Candidate[] others =
+        [
+            Nic("OnionHop 3f2a", "172.19.0.1", gateway: true, type: NetworkInterfaceType.Unknown, description: "Wintun Userspace Tunnel"),
+            Nic("vEthernet (WSL)", "172.28.16.1"),
+            Nic("Loopback", "127.0.0.1", type: NetworkInterfaceType.Loopback),
+            Nic("Wi-Fi", "10.0.0.5", gateway: true, up: false),
+            Nic("Bluetooth", "169.254.3.4")
+        ];
+
+        foreach (var other in others)
+        {
+            Assert.Equal(LanAddressFinder.Fingerprint([HomeLan]), LanAddressFinder.Fingerprint([HomeLan, other]));
+        }
+
+        Assert.Equal(string.Empty, LanAddressFinder.Fingerprint(others));
+    }
 }
