@@ -1,0 +1,105 @@
+name: Test system settings
+
+# What OnionHop changes on a computer, tested for real on throwaway runners: the DNS rule and the system
+# proxy of Windows, the proxy of GNOME and macOS, the autostart entry on Linux, and split tunneling with
+# the real sing-box. These tests are skipped everywhere else (see OnionHopV3.Tests/Lab), so run this from
+# the Actions tab after changing one of these parts, or push the change to a ci/system-settings branch.
+# No Tor and no tunnel is started.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "ci/system-settings**"
+
+permissions:
+  contents: read
+
+env:
+  ONIONHOP_LAB: "1"
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: DNS rule (Windows)
+            os: windows-latest
+            tests: WindowsDnsRuleTests
+          - name: System proxy (Windows)
+            os: windows-latest
+            tests: WindowsSystemProxyTests
+          - name: Split tunneling (Windows)
+            os: windows-latest
+            tests: SplitTunnelingTests
+            sing-box: windows-amd64.zip
+          - name: Split tunneling (Linux)
+            os: ubuntu-latest
+            tests: SplitTunnelingTests
+            sing-box: linux-amd64.tar.gz
+          - name: GNOME proxy and autostart (Linux)
+            os: ubuntu-latest
+            tests: LinuxDesktopTests
+            packages: dbus libglib2.0-bin gsettings-desktop-schemas dconf-gsettings-backend desktop-file-utils
+            session: dbus-run-session --
+          - name: System proxy (macOS)
+            os: macos-latest
+            tests: MacSystemProxyTests
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep this computer's name and addresses out of the log
+        shell: pwsh
+        run: |
+          $addresses = [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
+            ForEach-Object { $_.GetIPProperties().UnicastAddresses.Address } |
+            Where-Object { -not [Net.IPAddress]::IsLoopback($_) } |
+            ForEach-Object { $_.ToString() -replace '%.*' }
+          @([Net.Dns]::GetHostName()) + @($addresses) | Sort-Object -Unique | ForEach-Object { "::add-mask::$_" }
+
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Install the desktop's settings and tools
+        if: matrix.packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ${{ matrix.packages }}
+
+      # The version and the checksum that download-deps.ps1 and download-deps.sh have. The scripts
+      # themselves also build Tor's transports and ArtiHop, which takes longer than all of this.
+      - name: Download the sing-box that OnionHop ships
+        if: matrix.sing-box
+        run: |
+          pins=$(cat download-deps.ps1 download-deps.sh | tr -d '\r"=')
+          version=$(sed -n 's/^\$SingBoxVersion *//p' <<< "$pins")
+          asset="sing-box-$version-${{ matrix.sing-box }}"
+          mkdir -p temp_deps OnionHop/vpn
+          cd temp_deps
+          curl -fsSL --retry 5 --retry-all-errors -O "https://github.com/SagerNet/sing-box/releases/download/v$version/$asset"
+          awk -v asset="$asset" '$1 == asset { print $2 "  " asset }' <<< "$pins" | sha256sum -c -
+          case "$asset" in
+            *.zip) unzip -q "$asset" ;;
+            *) tar -xf "$asset" ;;
+          esac
+          cp sing-box-*/sing-box* ../OnionHop/vpn/
+
+      # What failed is said in one line each on the page of the run too.
+      - name: Test
+        run: |
+          ${{ matrix.session }} dotnet test OnionHop/src/OnionHopV3.Tests/OnionHopV3.Tests.csproj -c Release \
+            --filter "FullyQualifiedName~.Lab.${{ matrix.tests }}" --logger "console;verbosity=normal" | tee test.log || {
+            sed -n '/^ *Error Message:/{n;s/^ */::error::/p;}' test.log
+            exit 1
+          }

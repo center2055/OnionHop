@@ -23,7 +23,7 @@ public sealed class PackagingScriptPinTests
         @"""?(?<asset>(?:sing-box-[0-9.]+-[a-z0-9-]+\.(?:tar\.gz|zip))|(?:Xray-[a-z0-9-]+\.zip))""?(?:\s+|\s*=\s*"")(?<sha>[0-9a-f]{64})",
         RegexOptions.IgnoreCase);
 
-    private static string RepoRoot()
+    internal static string RepoRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
         {
