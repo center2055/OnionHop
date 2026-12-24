@@ -167,14 +167,14 @@ def build(plan):
     names.append({**address, **fake})
 
     outbounds = [
-        {"type": "direct", "tag": "direct", "domain_resolver": "network"},
+        {"type": "direct", "tag": "direct", "domain_resolver": {"server": "network", "strategy": get("strategy")} if get("strategy") else "network"},
         {"type": "socks", "tag": "tor", "server": "127.0.0.1", "server_port": get("socks", 19050), "version": "5"},
         {"type": "socks", "tag": "tor-names", "server": "127.0.0.1", "server_port": get("socks", 19050), "version": "5", "username": "names", "password": "x"},
     ]
     for login in tor_apps.values():
         outbounds.append({"type": "socks", "tag": "tor-" + login, "server": "127.0.0.1", "server_port": get("socks", 19050), "version": "5", "username": login, "password": "x"})
 
-    fake_server = {"type": "fakeip", "tag": "fake", "inet4_range": fake4(get("epoch", 0))}
+    fake_server = {"type": "fakeip", "tag": "fake", "inet4_range": get("range4") or fake4(get("epoch", 0))}
     if ipv6:
         fake_server["inet6_range"] = fake6(get("epoch", 0))
     network = {"type": get("network_dns", "local"), "tag": "network"}

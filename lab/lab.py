@@ -241,6 +241,18 @@ def world_counter(w):
     w.start("direct-first", direct_before_blocked=True)
     w.case("Direct before blocked: the site in both lists goes out", "tor", "http", "{}.both.example", expect={"way": "direct", "wire": True}, counter=True)
     w.stop()
+    w.start("small-range", range4="198.18.0.0/28")
+    first = w.token()
+    old = w.probe("tor", "resolve", first + ".web.example")["addrs"]
+    old = [a for a in old if ":" not in a][0]
+    prefix = w.token()
+    for number in range(30):
+        w.probe("other", "resolve", f"{prefix}{number}.web.example")
+    w.case("Range of 14 fake addresses used up twice: new site", "tor", "http", expect=TOR)
+    w.keep("The first site, asked again", "tor", w.probe("tor", "http", first + ".web.example"), TOR, first)
+    got = w.probe("tor", "literal", old, 80, "held.example")
+    w.fact("The first site, address kept by the program: leads to another site", first not in got.get("said", "") and got.get("way") == "tor", re.sub(prefix, "<other name>", got.get("said", "")), counter=True)
+    w.stop()
     w.start("no-old-range-rule", no_old_range_rule=True)
     literal(w, "Without the rule for old ranges: IPv4", "tor", "198.18.64.9", expect={"way": "tor", "tor": "ip"}, counter=True)
     literal(w, "Without the rule for old ranges: IPv6 leaves the computer", "tor", "fd6f:6e69:6f6e:3::9", limit=20, expect={"tor": ""}, counter=True)
@@ -676,7 +688,7 @@ def world_some(w):
     address = w.probe("other", "resolve", w.token() + ".v4only.example")["addrs"]
     w.keep("Ping, program without a rule, fake address", "other", w.probe("other", "ping", [a for a in address if ":" not in a][0]), {})
     w.keep("Ping, program without a rule, real address", "other", w.probe("other", "ping", "192.0.2.10"), {})
-    w.keep("Ping, Tor program, real address", "tor", w.probe("tor", "ping", "192.0.2.10"), {})
+    w.keep("LIMIT: ping, Tor program, real address: goes out directly", "tor", w.probe("tor", "ping", "192.0.2.10"), {"way": "reply"})
     w.case("Blocked program", "blocked", "http", expect={**NONE})
     w.case(".onion, program without a rule", "other", "http", "{}" + "a" * 40 + ".onion", expect={"way": "tor", "tor": "name", "net": False, "tordns": False})
     w.case("TXT question, program without a rule", "other", "dns", args=("TXT",), expect={"answers": "txt-from-tor", "wire": False})
@@ -728,6 +740,18 @@ def world_ipv6net(w):
     w.start("v6net-open", ipv6=False, strict=False)
     literal(w, "strict_route off: IPv6 address, Tor program goes out openly", "tor", "2001:db8:1::10", expect={"way": "direct", "wire": True}, counter=True)
     w.stop()
+    w.group = "the network's IPv6 swallows every packet"
+    w.ns("home", "ip6tables -I FORWARD -o wan0 -j DROP")
+    w.start("v6hole")
+    w.case("Direct program, site with both", "direct", "http", more={"limit": 15.0}, expect={"way": "direct", "max_ms": 6000})
+    w.case("Direct program, the same with the invented IPv6 address", "direct", "http", more={"limit": 15.0, "family": 10}, expect={"way": "direct", "max_ms": 6000})
+    w.case("Direct program, site with IPv6 only: how long until the refusal", "direct", "http", "{}.v6only.example", more={"limit": 15.0}, expect={"way": "", "err": "ECONNREFUSED"})
+    w.case("Tor program, site with both", "tor", "http", expect=TOR)
+    w.stop()
+    w.start("v6hole-v4first", strategy="prefer_ipv4")
+    w.case("Direct program, site with both, 'prefer_ipv4'", "direct", "http", more={"limit": 15.0}, expect={"way": "direct", "max_ms": 1000})
+    w.stop()
+    w.ns("home", "ip6tables -D FORWARD -o wan0 -j DROP")
     w.group = "other stacks"
     for stack in ("mixed", "system"):
         w.start("stack-" + stack, stack=stack)
