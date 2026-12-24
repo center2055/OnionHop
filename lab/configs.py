@@ -1,0 +1,176 @@
+"""Builds the sing-box 1.14.9 configs of the experiment from env.json. Usage: configs.py env.json outdir
+
+plan() follows the order of the rules in section 7a of the design. The keyword arguments switch single
+rules off or change a value; that is how the counter tests are made."""
+import json
+import sys
+
+DNS_THROUGH_TOR = "1.1.1.1"          # only ever reached through the SOCKS port, never directly
+
+
+def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fake_ttl=1, engine_rule=True,
+         https_rule=True, udp_no_drop=True, sniff_literal=True, epoch=0, home=True, icmp_resolve=False,
+         direct_udp_resolve=False, route_address=None, socks_port=19050, stale_reject=True):
+    a = env["apps"]
+    engine = env["engine"] + env["runner"] if engine_rule else env["runner"]
+    fake4 = "198.18.%d.0/18" % 0 if epoch == 0 else "198.%d.%d.0/18" % (18 + (epoch * 64) // 256, (epoch * 64) % 256)
+    fake6 = "fdfe:dcba:98%02x::/64" % epoch
+
+    rules = [
+        # 1. Tor, bridge programs, OnionHop itself (here also the programs of the test machine), by full path
+        {"process_path": engine, "action": "route", "outbound": "direct"},
+        # 2. DNS questions into the tunnel's own DNS part
+        {"port": 53, "action": "hijack-dns"},
+        # 3. home network
+        {"ip_is_private": True, "action": "route", "outbound": "direct"},
+    ]
+    if stale_reject:
+        # fake addresses of an earlier start that a program still keeps
+        rules.append({"ip_cidr": ["198.18.0.0/15"], "action": "reject"})
+    rules += [
+        # 4. blocked programs
+        {"process_path": [a["blocked"]], "action": "reject"},
+    ]
+    if sniff_literal:
+        # only for connections to a bare address: a name is known already when a fake address was used
+        rules.append({"ip_cidr": ["0.0.0.0/0", "::/0"], "port": [80, 443], "action": "sniff", "timeout": "300ms"})
+    # 5. .onion
+    rules.append({"domain_suffix": [".onion"], "network": "tcp", "action": "route", "outbound": "tor"})
+    rules.append({"domain_suffix": [".onion"], "action": "reject"})
+
+    sets = {}
+
+    def site_rules(kinds, path):
+        out = []
+        for s in sites:
+            if s["path"] != path or s["kind"] not in kinds:
+                continue
+            if s["kind"] == "domain":
+                out.append({"domain_suffix": [s["value"]]})
+            elif s["kind"] == "range":
+                out.append({"ip_cidr": [s["value"]]})
+            else:
+                tag = ("geosite-" if s["kind"] == "category" else "geoip-") + s["value"]
+                sets[tag] = {"type": "local", "tag": tag, "format": "binary", "path": env["srs"] + "\\" + tag + ".srs"}
+                out.append({"rule_set": [tag]})
+        action = {"action": "reject"} if path == "blocked" else {"action": "route", "outbound": "direct"}
+        return [dict(o, **action) for o in out]
+
+    # 6. by name and category, blocked before direct
+    rules += site_rules(("domain", "category"), "blocked") + site_rules(("domain", "category"), "direct")
+    # 7. only with a country or range rule: look the name up
+    by_address = any(s["kind"] in ("country", "range") for s in sites)
+    if by_address and resolve:
+        rules.append({"process_path": a["direct"], "action": "resolve", "server": "network"})
+        rules.append({"process_path": a["direct"], "invert": True, "action": "resolve", "server": "through-tor"})
+    # 8. by country and range, blocked before direct
+    rules += site_rules(("country", "range"), "blocked") + site_rules(("country", "range"), "direct")
+    # 9. direct programs
+    if direct_udp_resolve:
+        rules.append({"process_path": a["direct"], "network": "udp", "action": "resolve", "server": "network", "strategy": "ipv4_only"})
+    rules.append({"process_path": a["direct"], "action": "route", "outbound": "direct"})
+    # 10. per Tor program: UDP refused, then its own login
+    refuse = {"action": "reject", "no_drop": True} if udp_no_drop else {"action": "reject"}
+    rules.append(dict({"process_path": [a["tor"]], "network": "udp"}, **refuse))
+    rules.append({"process_path": [a["tor"]], "action": "route", "outbound": "tor-app1"})
+    # 11. everything else
+    if default == "tor":
+        rules.append(dict({"network": ["udp", "icmp"]}, **refuse))
+    elif icmp_resolve:
+        rules.append({"network": ["icmp"], "action": "resolve", "server": "network"})
+
+    dns_rules = []
+    if home:
+        dns_rules.append({"domain_suffix": [".local", ".lan", "home.arpa"] + ([env["suffix"]] if env["suffix"] else []), "action": "route", "server": "network"})
+        dns_rules.append({"domain_regex": ["^[^.]+$"], "action": "route", "server": "network"})
+    if https_rule:
+        dns_rules.append({"query_type": ["HTTPS", "SVCB"], "action": "predefined", "rcode": "NOERROR"})
+    fake_rule = {"query_type": ["A", "AAAA"], "action": "route", "server": "fake"}
+    if fake_ttl is not None:
+        fake_rule["rewrite_ttl"] = fake_ttl
+    dns_rules.append(fake_rule)
+
+    fake = {"type": "fakeip", "tag": "fake", "inet4_range": fake4}
+    if ipv6:
+        fake["inet6_range"] = fake6
+    tun = {
+        "type": "tun", "tag": "tun-in", "interface_name": "@IFACE@",
+        "address": ["172.19.0.1/30"] + (["fdfe:dcba:9876::1/126"] if ipv6 else []),
+        "auto_route": True, "strict_route": strict, "stack": "mixed",
+    }
+    if route_address:
+        tun["route_address"] = route_address
+    route = {
+        "auto_detect_interface": True,
+        "default_domain_resolver": {"server": "network"},
+        "rules": rules,
+        "final": default,
+    }
+    if sets:
+        route["rule_set"] = list(sets.values())
+    return {
+        "log": {"level": "debug", "timestamp": True, "output": "@LOG@"},
+        "dns": {
+            "servers": [
+                fake,
+                {"type": "tcp", "tag": "through-tor", "server": DNS_THROUGH_TOR, "server_port": 53, "detour": "tor"},
+                {"type": "local", "tag": "network"},
+            ],
+            "rules": dns_rules,
+            "final": "through-tor",
+        },
+        "inbounds": [tun],
+        "outbounds": [
+            {"type": "socks", "tag": "tor", "server": "127.0.0.1", "server_port": socks_port, "version": "5", "username": "rest", "password": "x"},
+            {"type": "socks", "tag": "tor-app1", "server": "127.0.0.1", "server_port": socks_port, "version": "5", "username": "app1", "password": "x"},
+            {"type": "direct", "tag": "direct"},
+        ],
+        "route": route,
+    }
+
+
+def main():
+    with open(sys.argv[1], encoding="utf-8-sig") as f:
+        env = json.load(f)
+    de = env["countryIp"]            # an address in Germany, checked against the list before the run
+    rng = env["rangeIp"]
+    sites = [
+        {"kind": "category", "value": "category-ads-all", "path": "blocked"},
+        {"kind": "category", "value": "github", "path": "direct"},
+        {"kind": "domain", "value": "both.example", "path": "direct"},
+        {"kind": "domain", "value": "both.example", "path": "blocked"},
+        {"kind": "domain", "value": "direct-ending.example", "path": "direct"},
+        {"kind": "country", "value": "de", "path": "direct"},
+        {"kind": "range", "value": rng + "/32", "path": "direct"},
+        {"kind": "range", "value": "203.0.113.0/24", "path": "blocked"},
+    ]
+    sites_blocked = [
+        {"kind": "country", "value": "de", "path": "direct"},
+        {"kind": "country", "value": "de", "path": "blocked"},
+    ]
+    configs = {
+        "whole": plan(env),
+        "whole-loose": plan(env, strict=False),
+        "whole-noengine": plan(env, engine_rule=False),
+        "whole-nohttps": plan(env, https_rule=False, sniff_literal=False),
+        "whole-drop": plan(env, udp_no_drop=False),
+        "whole-v4only": plan(env, ipv6=False),
+        "sites": plan(env, sites=sites),
+        "sites-noresolve": plan(env, sites=sites, resolve=False, sniff_literal=False),
+        "sites-blocked": plan(env, sites=sites_blocked),
+        "some": plan(env, default="direct"),
+        "some-icmp": plan(env, default="direct", icmp_resolve=True),
+        "lan-routed": plan(env, route_address=["0.0.0.0/1", "128.0.0.0/1", "::/1", "8000::/1"] + env["lanRoutes"]),
+        "ttl600": plan(env, fake_ttl=None),
+        "ttl1": plan(env, fake_ttl=1),
+        "ttl0": plan(env, fake_ttl=0),
+        "epoch1": plan(env, epoch=1),
+        "real": plan(env, sites=[{"kind": "country", "value": "de", "path": "direct"}], socks_port=19150),
+        "real-plain": plan(env, socks_port=19150),
+    }
+    for name, config in configs.items():
+        with open(sys.argv[2] + "/" + name + ".json", "w", encoding="utf-8") as f:
+            json.dump(config, f, indent=2, ensure_ascii=False)
+
+
+main()
