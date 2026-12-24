@@ -440,7 +440,7 @@
   <x:String x:Key="Settings.BlockLanAccess">阻止 LAN 访问</x:String>
   <x:String x:Key="Settings.BlockLanAccessHint">默认情况下使本地代理监听器不暴露于你的 LAN。</x:String>
   <x:String x:Key="Settings.DnsLeakProtection">DNS 泄露保护</x:String>
-  <x:String x:Key="Settings.DnsLeakProtectionHint">强制所有 DNS 通过 Tor，以使正常查询不会泄露给你的 ISP。在代理模式下这需要管理员权限（Windows）；TUN/VPN 模式始终通过 Tor 路由 DNS。注意：这不会阻止 WebRTC/UDP IP 泄露——为此请使用 TUN/VPN 模式。</x:String>
+  <x:String x:Key="Settings.DnsLeakProtectionHint">强制所有 DNS 通过 Tor，以使正常查询不会泄露给你的 ISP。在代理模式下这需要管理员权限（Windows）；TUN/VPN 模式始终通过 Tor 路由 DNS。在代理模式下，使用 Arti、ArtiHop 或 webtunnel、Snowflake、meek、conjure、dnstt 网桥时不起作用。注意：这不会阻止 WebRTC/UDP IP 泄露；为此请使用 TUN/VPN 模式。</x:String>
   <x:String x:Key="Settings.TorOnlyMode">仅 Tor 模式</x:String>
   <x:String x:Key="Settings.TorOnlyModeHint">阻止所有不经过 Tor 的连接，即使 OnionHop 已断开或关闭、电脑重启之后也是如此，直到你在这里关闭它。只有 Tor 和 OnionHop 本身可以访问互联网，本地网络中的设备仍可访问，分流和绕过 Tor 的路由不会生效。它通过 Windows 防火墙实现，开启期间会关闭其他程序的出站例外，并需要管理员权限。</x:String>
   <x:String x:Key="Settings.TorOnlyModeOnStatus">已开启：无论是否连接，只有 Tor 能访问互联网。</x:String>

@@ -440,7 +440,7 @@
   <x:String x:Key="Settings.BlockLanAccess">مسدود کردن دسترسی LAN</x:String>
   <x:String x:Key="Settings.BlockLanAccessHint">به‌طور پیش‌فرض شنودگرهای proxy محلی را از LAN شما دور نگه می‌دارد.</x:String>
   <x:String x:Key="Settings.DnsLeakProtection">حفاظت از نشت DNS</x:String>
-  <x:String x:Key="Settings.DnsLeakProtectionHint">تمام DNS را از طریق Tor هدایت می‌کند تا جستجوهای معمولی نتوانند به ISP شما نشت کنند. در حالت Proxy این به مدیر نیاز دارد (Windows)؛ حالت TUN/VPN همیشه DNS را از طریق Tor هدایت می‌کند. توجه: نشت IP از WebRTC/UDP را متوقف نمی‌کند — برای آن از حالت TUN/VPN استفاده کنید.</x:String>
+  <x:String x:Key="Settings.DnsLeakProtectionHint">تمام DNS را از طریق Tor هدایت می‌کند تا جستجوهای معمولی نتوانند به ISP شما نشت کنند. در حالت Proxy این به مدیر نیاز دارد (Windows)؛ حالت TUN/VPN همیشه DNS را از طریق Tor هدایت می‌کند. در حالت Proxy با Arti، ArtiHop یا پل‌های webtunnel، Snowflake، meek، conjure و dnstt اثری ندارد. توجه: نشت IP از WebRTC/UDP را متوقف نمی‌کند؛ برای آن از حالت TUN/VPN استفاده کنید.</x:String>
   <x:String x:Key="Settings.TorOnlyMode">حالت فقط Tor</x:String>
   <x:String x:Key="Settings.TorOnlyModeHint">هر اتصالی را که از Tor نمی‌گذرد مسدود می‌کند، حتی وقتی OnionHop قطع یا بسته است و پس از راه‌اندازی دوباره، تا وقتی که آن را اینجا خاموش کنید. فقط Tor و خود OnionHop به اینترنت می‌رسند، دستگاه‌های شبکهٔ محلی شما در دسترس می‌مانند و تونل‌زنی تقسیمی و مسیرهایی که Tor را دور می‌زنند به کار نمی‌روند. از فایروال ویندوز استفاده می‌کند، تا وقتی روشن است استثناهای خروجی برنامه‌های دیگر را خاموش می‌کند و به دسترسی مدیر نیاز دارد.</x:String>
   <x:String x:Key="Settings.TorOnlyModeOnStatus">روشن: فقط Tor به اینترنت می‌رسد، چه متصل باشید چه نه.</x:String>

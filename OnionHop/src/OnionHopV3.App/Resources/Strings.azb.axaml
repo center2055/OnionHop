@@ -440,7 +440,7 @@
   <x:String x:Key="Settings.BlockLanAccess">LAN اریشیمینی بلوکلا</x:String>
   <x:String x:Key="Settings.BlockLanAccessHint">یئرلی پراکسی دینله‌ییجیلرینی ده‌فالت اولاراق LAN-دان اوزاق ساخلاییر.</x:String>
   <x:String x:Key="Settings.DnsLeakProtection">DNS سیزیش قوروماسی</x:String>
-  <x:String x:Key="Settings.DnsLeakProtectionHint">بوتون DNS-ی Tor اوستوندن مجبوری کئچیریر کی عادی سوروغلار ISP-نیزه سیزماسین. Proxy موددا بونون اوچون اداره‌چی لازیمدیر (Windows)؛ TUN/VPN مودو هر زامان DNS-ی Tor اوستوندن یؤنله‌ندیریر. قئید: WebRTC/UDP IP سیزیشلارینی دایاندیرمیر — بونون اوچون TUN/VPN موددان ایستیفاده ائدین.</x:String>
+  <x:String x:Key="Settings.DnsLeakProtectionHint">بوتون DNS-ی Tor اوستوندن مجبوری کئچیریر کی عادی سوروغلار ISP-نیزه سیزماسین. Proxy موددا بونون اوچون اداره‌چی لازیمدیر (Windows)؛ TUN/VPN مودو هر زامان DNS-ی Tor اوستوندن یؤنله‌ندیریر. Proxy موددا Arti، ArtiHop و یا webtunnel، Snowflake، meek، conjure و dnstt بریجلری ایله ایشله‌میر. قئید: WebRTC/UDP IP سیزیشلارینی دایاندیرمیر؛ بونون اوچون TUN/VPN موددان ایستیفاده ائدین.</x:String>
   <x:String x:Key="Settings.TorOnlyMode">یالنیز Tor مودو</x:String>
   <x:String x:Key="Settings.TorOnlyModeHint">Tor اوستوندن کئچمه‌ین هر باغلانتینی بلوکلاییر، OnionHop کسیلنده یا باغلاناندا و یئنیدن باشلاتماقدان سونرا دا، بورادا سؤندوره‌نه جان. یالنیز Tor و OnionHop اؤزو اینترنته چاتیر، یئرلی شبکه‌نیزده‌کی جیهازلار الچاتان قالیر، بؤلونموش تونل و Tor-u دولانان یوللار ایشلنمیر. ویندوز فایروالیندان ایستیفاده ائدیر، آچیق اولدوقجا آیری پروقراملارین چیخیش ایستثنالارینی سؤندورور و مدیر حاقلاری ایسته‌ییر.</x:String>
   <x:String x:Key="Settings.TorOnlyModeOnStatus">آچیق: باغلانمیش اولسون یا یوخ، یالنیز Tor اینترنته چاتیر.</x:String>

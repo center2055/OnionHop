@@ -440,7 +440,7 @@
   <x:String x:Key="Settings.BlockLanAccess">Блокировать доступ из LAN</x:String>
   <x:String x:Key="Settings.BlockLanAccessHint">По умолчанию держит локальные прокси-слушатели вне вашей LAN.</x:String>
   <x:String x:Key="Settings.DnsLeakProtection">Защита от утечек DNS</x:String>
-  <x:String x:Key="Settings.DnsLeakProtectionHint">Принудительно направляет весь DNS через Tor, чтобы обычные запросы не утекали к вашему ISP. В режиме прокси требуются права администратора (Windows); режим TUN/VPN всегда маршрутизирует DNS через Tor. Примечание: не останавливает утечки IP через WebRTC/UDP — для этого используйте режим TUN/VPN.</x:String>
+  <x:String x:Key="Settings.DnsLeakProtectionHint">Принудительно направляет весь DNS через Tor, чтобы обычные запросы не утекали к вашему ISP. В режиме прокси требуются права администратора (Windows); режим TUN/VPN всегда маршрутизирует DNS через Tor. В режиме прокси не действует с Arti, ArtiHop и мостами webtunnel, Snowflake, meek, conjure и dnstt. Примечание: не останавливает утечки IP через WebRTC/UDP; для этого используйте режим TUN/VPN.</x:String>
   <x:String x:Key="Settings.TorOnlyMode">Режим «только Tor»</x:String>
   <x:String x:Key="Settings.TorOnlyModeHint">Блокирует любое соединение не через Tor, даже когда OnionHop отключён или закрыт и после перезагрузки, пока вы не выключите его здесь. В интернет выходят только Tor и сам OnionHop, устройства в локальной сети остаются доступны, а раздельное туннелирование и маршруты в обход Tor не используются. Работает через брандмауэр Windows, пока включён, отключает исходящие исключения других программ и требует прав администратора.</x:String>
   <x:String x:Key="Settings.TorOnlyModeOnStatus">Включён: в интернет выходит только Tor, с подключением или без.</x:String>

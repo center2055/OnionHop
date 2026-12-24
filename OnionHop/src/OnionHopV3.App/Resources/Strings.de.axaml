@@ -440,7 +440,7 @@
   <x:String x:Key="Settings.BlockLanAccess">LAN-Zugriff blockieren</x:String>
   <x:String x:Key="Settings.BlockLanAccessHint">Hält lokale Proxy-Listener standardmäßig vom LAN fern.</x:String>
   <x:String x:Key="Settings.DnsLeakProtection">DNS-Leckschutz</x:String>
-  <x:String x:Key="Settings.DnsLeakProtectionHint">Leitet das gesamte DNS über Tor, damit normale Abfragen nicht an deinen Provider lecken. Im Proxy-Modus sind dafür Admin-Rechte nötig (Windows); der TUN/VPN-Modus leitet DNS immer über Tor. Hinweis: verhindert keine WebRTC-/UDP-IP-Lecks – dafür den TUN/VPN-Modus nutzen.</x:String>
+  <x:String x:Key="Settings.DnsLeakProtectionHint">Leitet das gesamte DNS über Tor, damit normale Abfragen nicht an deinen Provider lecken. Im Proxy-Modus sind dafür Admin-Rechte nötig (Windows); der TUN/VPN-Modus leitet DNS immer über Tor. Im Proxy-Modus wirkt er nicht mit Arti, ArtiHop oder den Bridges webtunnel, Snowflake, meek, conjure und dnstt. Hinweis: verhindert keine WebRTC-/UDP-IP-Lecks, dafür den TUN/VPN-Modus nutzen.</x:String>
   <x:String x:Key="Settings.TorOnlyMode">Nur-Tor-Modus</x:String>
   <x:String x:Key="Settings.TorOnlyModeHint">Blockiert jede Verbindung, die nicht über Tor läuft, auch wenn OnionHop getrennt oder geschlossen ist und nach einem Neustart, bis du ihn hier ausschaltest. Nur Tor und OnionHop selbst erreichen das Internet, Geräte in deinem lokalen Netzwerk bleiben erreichbar, und geteiltes Tunneling sowie Routen an Tor vorbei werden nicht genutzt. Er nutzt die Windows-Firewall, schaltet die ausgehenden Ausnahmen anderer Programme ab, solange er an ist, und braucht Administratorrechte.</x:String>
   <x:String x:Key="Settings.TorOnlyModeOnStatus">An: Nur Tor erreicht das Internet, verbunden oder nicht.</x:String>
