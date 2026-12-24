@@ -30,7 +30,11 @@ internal data class HomeUi(
     /** Changes with every new attempt; null if there is none. */
     val attempt: Int? = null,
     val connectedSince: Long? = null,
-)
+) {
+    /** Those above the line with the bridge, if there is one. */
+    val rowsAboveBridge: List<HomeRow>
+        get() = if (rows.any { it is HomeRow.Bridge }) rows.takeWhile { it !is HomeRow.Bridge } else emptyList()
+}
 
 /** [strong]: pressing it is what most people want now. [clickLabel] is for TalkBack: "Double tap to connect to Tor". */
 internal enum class HomeButton(@StringRes val label: Int, @StringRes val clickLabel: Int, val strong: Boolean) {
@@ -154,6 +158,17 @@ internal fun homeUi(
         ConnectionState.Disconnecting -> HomeUi(bulb, R.string.home_disconnecting, HomeButton.DISCONNECTING, choices)
     }
 }
+
+/**
+ * Home while everything is well, which takes more room than the way there. Only for measuring: first without an exit,
+ * as after connecting, then with a common one whose name is long in many languages.
+ */
+internal fun usualUi(settings: Settings, scope: AppScope): List<HomeUi> =
+    listOf(null, ExitInfo("0.0.0.0", settings.exitCountry ?: "us")).map { exit ->
+        // This moment never comes, so it always says that the connection is new.
+        val state = ConnectionState.Connected(Long.MAX_VALUE, Transport.DIRECT, exit, scope)
+        homeUi(state, settings, scope, lockdown = false)
+    }
 
 private fun name(transport: Transport): HomeText = Words(transport.label)
 

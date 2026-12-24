@@ -84,9 +84,13 @@ private fun HomeLine(
     modifier: Modifier = Modifier,
 ) {
     val onClick = { onOpen(row) }
+    // The sheet shows all of the route and of the address. More lines would push the others away when they come.
+    val isCut = LocalDensity.current.fontScale < LARGE_TEXT
     when (row) {
-        HomeRow.Route ->
-            LinkRow(routeText(route), onClick, position, modifier, label = stringResource(R.string.home_route))
+        HomeRow.Route -> LinkRow(
+            routeText(route), onClick, position, modifier,
+            label = stringResource(R.string.home_route), isOneLine = isCut,
+        )
         is HomeRow.ExitChoice -> LinkRow(
             row.country?.let { countryText(it) } ?: stringResource(R.string.home_exit_any), onClick, position, modifier,
             label = stringResource(R.string.home_exit),
@@ -94,7 +98,7 @@ private fun HomeLine(
         )
         is HomeRow.Exit -> LinkRow(
             countryText(row.exit.countryCode), onClick, position, modifier,
-            label = stringResource(R.string.home_exit), hint = leftToRight(row.exit.ip),
+            label = stringResource(R.string.home_exit), hint = leftToRight(row.exit.ip), isHintOneLine = isCut,
         )
         is HomeRow.Bridge -> LinkRow(
             row.value.read(), onClick, position, modifier,

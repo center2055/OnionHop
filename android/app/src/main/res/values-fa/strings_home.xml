@@ -109,7 +109,7 @@
     <string name="home_bridge">پل</string>
     <string name="home_exit">خروجی</string>
     <string name="home_exit_any">هر کشوری</string>
-    <string name="home_exit_looking_up">در حال یافتن آدرسی که وب‌سایت‌ها می‌بینند</string>
+    <string name="home_exit_looking_up">در حال جستجو</string>
     <string name="home_country_unknown">کشور نامشخص</string>
     <string name="home_check">بررسی در مرورگر</string>
     <string name="home_check_hint">نشانی check.torproject.org را باز می‌کند</string>

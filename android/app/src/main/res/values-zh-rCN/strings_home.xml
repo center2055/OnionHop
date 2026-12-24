@@ -106,7 +106,7 @@
     <string name="home_bridge">网桥</string>
     <string name="home_exit">出口</string>
     <string name="home_exit_any">任意国家/地区</string>
-    <string name="home_exit_looking_up">正在查询网站看到的地址</string>
+    <string name="home_exit_looking_up">正在查询</string>
     <string name="home_country_unknown">未知国家/地区</string>
     <string name="home_check">在浏览器中检查</string>
     <string name="home_check_hint">打开 check.torproject.org</string>

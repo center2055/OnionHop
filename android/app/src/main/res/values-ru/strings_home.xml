@@ -115,7 +115,7 @@
     <string name="home_bridge">Мост</string>
     <string name="home_exit">Точка выхода</string>
     <string name="home_exit_any">Любая страна</string>
-    <string name="home_exit_looking_up">Узнаём, какой адрес видят сайты</string>
+    <string name="home_exit_looking_up">Узнаём адрес</string>
     <string name="home_country_unknown">Неизвестная страна</string>
     <string name="home_check">Проверить в браузере</string>
     <string name="home_check_hint">Откроется check.torproject.org</string>

@@ -121,7 +121,7 @@
     <string name="home_bridge">الجسر</string>
     <string name="home_exit">نقطة الخروج</string>
     <string name="home_exit_any">أي بلد</string>
-    <string name="home_exit_looking_up">جارٍ معرفة العنوان الذي تراه المواقع</string>
+    <string name="home_exit_looking_up">جارٍ البحث</string>
     <string name="home_country_unknown">بلد غير معروف</string>
     <string name="home_check">التحقق في المتصفح</string>
     <string name="home_check_hint">يفتح check.torproject.org</string>

@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.ui.theme.OnionHopTheme
@@ -45,7 +46,10 @@ data class RowPosition(val index: Int, val count: Int, val side: Side? = null) {
 /** The space between the rows of one group, for `Arrangement.spacedBy`. */
 val RowGap = ListItemDefaults.SegmentedGap
 
-/** Opens something. [label] names the setting if [title] is its value. */
+/**
+ * Opens something. [label] names the setting if [title] is its value. What the opened page shows in full can be cut
+ * here: the title with [isOneLine] and the [hint] with [isHintOneLine].
+ */
 @Composable
 fun LinkRow(
     title: String,
@@ -54,6 +58,8 @@ fun LinkRow(
     modifier: Modifier = Modifier,
     label: String? = null,
     hint: String? = null,
+    isOneLine: Boolean = false,
+    isHintOneLine: Boolean = false,
 ) = SegmentedListItem(
     onClick = onClick,
     shapes = position.shapes(),
@@ -64,10 +70,10 @@ fun LinkRow(
         null // A tile needs the width for its words.
     },
     overlineContent = label?.let { { RowLabel(it) } },
-    supportingContent = hint?.let { { RowHint(it) } },
+    supportingContent = hint?.let { { RowHint(it, maxLines = if (isHintOneLine) 1 else Int.MAX_VALUE) } },
     verticalAlignment = Alignment.CenterVertically,
     colors = rowColors(),
-) { RowTitle(title) }
+) { RowTitle(title, maxLines = if (isOneLine) 1 else Int.MAX_VALUE) }
 
 /**
  * Does something right here, without opening anything. While it [isBusy] or is not [enabled], its words stay readable:
@@ -206,13 +212,15 @@ fun ChoiceRow(
 }
 
 @Composable
-private fun RowTitle(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge)
+private fun RowTitle(text: String, maxLines: Int = Int.MAX_VALUE) =
+    Text(text, maxLines = maxLines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
 
 @Composable
 private fun RowLabel(text: String) = Text(text, style = MaterialTheme.typography.labelLarge)
 
 @Composable
-private fun RowHint(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium)
+private fun RowHint(text: String, maxLines: Int = Int.MAX_VALUE) =
+    Text(text, maxLines = maxLines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
 
 @Composable
 private fun RowPosition.shapes(): ListItemShapes {

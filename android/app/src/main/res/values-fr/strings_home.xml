@@ -113,7 +113,7 @@
     <string name="home_bridge">Pont</string>
     <string name="home_exit">Sortie</string>
     <string name="home_exit_any">N\'importe quel pays</string>
-    <string name="home_exit_looking_up">Recherche de l\'adresse que voient les sites web</string>
+    <string name="home_exit_looking_up">Recherche…</string>
     <string name="home_country_unknown">Pays inconnu</string>
     <string name="home_check">Vérifier dans votre navigateur</string>
     <string name="home_check_hint">Ouvre check.torproject.org</string>

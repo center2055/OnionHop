@@ -149,10 +149,10 @@ private fun home(
     settings: Settings = io.github.center2055.onionhop.gallery.settings,
     notices: Notices = Notices(),
     state: () -> ConnectionState,
-) = Shot(name, Destination.HOME) { Home(remember { state() }, settings, notices) }
+) = Shot(name, Destination.HOME) { HomeIn(remember { state() }, settings, notices) }
 
 @Composable
-private fun Home(state: ConnectionState, settings: Settings, notices: Notices = Notices()) = HomeScreen(
+internal fun HomeIn(state: ConnectionState, settings: Settings, notices: Notices = Notices()) = HomeScreen(
     state, lockdown = false, needsReconnect = false, NoActions, settings, onChange = {}, onOpen = {}, notices,
 )
 
@@ -179,13 +179,13 @@ internal val shots: List<Shot> = listOf(
         ConnectionState.Failed(FailReason.WRONG_CLOCK, 10, Transport.DIRECT, 1, holdsTraffic = false)
     },
     Shot("home-first-run", Destination.HOME) {
-        WithSheet(stringResource(R.string.home_first_title), { Home(ConnectionState.Off, Settings()) }) {
+        WithSheet(stringResource(R.string.home_first_title), { HomeIn(ConnectionState.Off, Settings()) }) {
             FirstConnectDetails("ir", onChooseCountry = {}, onContinue = {})
         }
     },
     Shot("home-route", Destination.HOME) {
         val state = remember { connected() }
-        WithSheet(stringResource(R.string.home_route), { Home(state, settings) }) {
+        WithSheet(stringResource(R.string.home_route), { HomeIn(state, settings) }) {
             RouteDetails(state, routeSteps(route, state.transport), ::trafficNow, canRenew = true, onNewIdentity = {})
         }
     },

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -18,6 +19,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -60,15 +63,16 @@ internal fun buttonSize(isLow: Boolean, height: Dp, fontScale: Float): Dp = when
 }
 
 /**
- * Puts the three parts of Home where the window has room for them. [state] is what the button changes its size for. It
- * gets the least height it should have, and [status] whether there is room for more than what is needed.
+ * Puts the parts of Home where the window has room for them. The [button] gets the least height it should have. It has
+ * the place that is right for the [usual] parts, so that it stays where it is while the [shown] ones change. In one
+ * column the line with the bridge does the same; beside the button there is too little room for that.
  */
 @Composable
 internal fun HomeFrame(
     state: Any,
     button: @Composable (Modifier) -> Unit,
-    status: @Composable (isRoomy: Boolean) -> Unit,
-    rows: @Composable () -> Unit,
+    shown: HomeParts,
+    usual: HomeParts,
     snackbar: @Composable (Modifier) -> Unit,
 ) = Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
     BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -77,22 +81,24 @@ internal fun HomeFrame(
         val size = Modifier.heightIn(min = buttonSize(isLow, maxHeight, LocalDensity.current.fontScale))
         val isRoomy = maxHeight >= ROOMY * LocalDensity.current.fontScale
         when (layout) {
-            HomeLayout.COLUMN -> FittingColumn(maxHeight, state, { AppName() }, { button(Modifier) }, { status(isRoomy) }, rows)
+            HomeLayout.COLUMN -> FittingColumn(
+                maxHeight, isRoomy, state, { AppName() }, { button(Modifier) }, shown, usual,
+                words = { UsualButtons.forEach { OnionButtonRoom(it) } },
+            )
             HomeLayout.LOW -> TwoColumns(
-                start = { button(size) },
+                start = { modifier -> ScrollingColumn(modifier) { button(size) } },
                 end = {
-                    status(isRoomy)
-                    rows()
+                    shown.status(isRoomy)
+                    shown.rows()
                 },
             )
             HomeLayout.WIDE -> Column {
                 AppName()
                 TwoColumns(
-                    start = {
-                        button(size)
-                        status(isRoomy)
+                    start = { modifier ->
+                        SteadyColumn(modifier, { button(size) }, { shown.status(isRoomy) }, { usual.status(isRoomy) })
                     },
-                    end = rows,
+                    end = shown.rows,
                 )
             }
         }
@@ -108,13 +114,43 @@ private fun AppName() = Text(
 )
 
 @Composable
-private fun TwoColumns(start: @Composable () -> Unit, end: @Composable () -> Unit) = Row(
+private fun TwoColumns(start: @Composable (Modifier) -> Unit, end: @Composable () -> Unit) = Row(
     Modifier.fillMaxSize().padding(horizontal = Spacing.s),
     horizontalArrangement = Arrangement.spacedBy(Spacing.l, Alignment.CenterHorizontally),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    ScrollingColumn(Modifier.weight(1f, fill = false), start)
+    start(Modifier.weight(1f, fill = false))
     ScrollingColumn(Modifier.weight(1f, fill = false), end)
+}
+
+/**
+ * The [button] and the [status], where they would be in the middle of the window with the [usual] status. Another one
+ * moves the button only if it has no room otherwise.
+ */
+@Composable
+private fun SteadyColumn(
+    modifier: Modifier,
+    button: @Composable () -> Unit,
+    status: @Composable () -> Unit,
+    usual: @Composable () -> Unit,
+) = Layout(
+    contents = listOf(button, status, { Unseen(usual) }),
+    // Scrolling keeps the height of the window as the least height.
+    modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = Spacing.xl),
+) { parts, constraints ->
+    val loose = constraints.copy(minWidth = 0, minHeight = 0)
+    val (placedButton, placedStatus, usualStatus) = parts.map { part -> part.map { it.measure(loose) } }
+    fun List<Placeable>.height() = maxOfOrNull { it.height } ?: 0
+
+    val height = placedButton.height() + placedStatus.height()
+    val top = ((constraints.minHeight - placedButton.height() - usualStatus.height()) / 2)
+        .coerceAtMost(constraints.minHeight - height)
+        .coerceAtLeast(0)
+    val width = (placedButton + placedStatus).maxOf { it.width }
+    layout(width, maxOf(top + height, constraints.minHeight)) {
+        placedButton.forEach { it.place((width - it.width) / 2, top) }
+        placedStatus.forEach { it.place((width - it.width) / 2, top + placedButton.height()) }
+    }
 }
 
 @Composable

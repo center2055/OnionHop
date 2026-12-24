@@ -128,7 +128,7 @@
     <string name="home_bridge">Bridge</string>
     <string name="home_exit">Exit</string>
     <string name="home_exit_any">Any country</string>
-    <string name="home_exit_looking_up">Finding out which address websites see</string>
+    <string name="home_exit_looking_up">Finding address</string>
     <string name="home_country_unknown">Unknown country</string>
     <string name="home_check">Check in your browser</string>
     <string name="home_check_hint">Opens check.torproject.org</string>

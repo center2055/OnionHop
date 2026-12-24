@@ -109,7 +109,7 @@
     <string name="home_bridge">Köprü</string>
     <string name="home_exit">Çıkış noktası</string>
     <string name="home_exit_any">Herhangi bir ülke</string>
-    <string name="home_exit_looking_up">Sitelerin gördüğü adres öğreniliyor</string>
+    <string name="home_exit_looking_up">Belirleniyor</string>
     <string name="home_country_unknown">Bilinmeyen ülke</string>
     <string name="home_check">Tarayıcıda kontrol et</string>
     <string name="home_check_hint">check.torproject.org adresini açar</string>

@@ -110,7 +110,7 @@
     <string name="home_bridge">Brücke</string>
     <string name="home_exit">Austrittsland</string>
     <string name="home_exit_any">Beliebiges Land</string>
-    <string name="home_exit_looking_up">Es wird ermittelt, welche Adresse Websites sehen</string>
+    <string name="home_exit_looking_up">Wird ermittelt</string>
     <string name="home_country_unknown">Unbekanntes Land</string>
     <string name="home_check">Im Browser prüfen</string>
     <string name="home_check_hint">Öffnet check.torproject.org</string>
