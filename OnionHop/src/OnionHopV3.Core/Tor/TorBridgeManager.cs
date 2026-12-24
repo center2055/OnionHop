@@ -435,9 +435,11 @@ internal sealed class TorBridgeManager
         var collectorOnly = sourcePreference == BridgeSourcePreference.CollectorOnly;
         var allowBridgeServiceFetch = sourcePreference != BridgeSourcePreference.OfflineOnly;
         // CollectorOnly fetches online (from the collector) but, like OnlineOnly, should not silently
-        // drop back to offline lists - if the collector has nothing, surface that instead.
+        // drop back to offline lists - if the collector has nothing, surface that instead. Someone who
+        // picked their own list did it on purpose, so nothing takes its place either.
         var allowOfflineFallback = sourcePreference != BridgeSourcePreference.OnlineOnly
-                                   && sourcePreference != BridgeSourcePreference.CollectorOnly;
+                                   && sourcePreference != BridgeSourcePreference.CollectorOnly
+                                   && sourcePreference != BridgeSourcePreference.Custom;
         var selectedBridgeType = ResolveSelectedBridgeType(options, config, log);
         IReadOnlyList<string> selected = Array.Empty<string>();
         var usingCustom = false;
@@ -636,18 +638,6 @@ internal sealed class TorBridgeManager
             selected = NormalizeTransportPrefix(selected, usingCustom ? "custom" : selectedBridgeType, log);
         }
 
-        // If custom bridges were provided but none are usable, fall back to bundled bridge entries.
-        if (usingCustom && selected.Count == 0 && allowOfflineFallback && config?.Bridges != null &&
-            config.Bridges.TryGetValue(selectedBridgeType, out var fallback) &&
-            fallback.Count > 0)
-        {
-            usingCustom = false;
-            selected = fallback
-                .Where(line => !IsReservedOrPlaceholderBridgeLine(line))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-        }
-
         if (selected.Count == 0 && allowOfflineFallback)
         {
             selected = TryLoadOfflineBridgeLines(selectedBridgeType, log);
@@ -721,6 +711,7 @@ internal sealed class TorBridgeManager
                 BridgeSourcePreference.CollectorOnly => IsCollectorSupportedType(selectedBridgeType)
                     ? "No usable bridge lines were fetched from the OnionHop collector."
                     : $"The OnionHop collector does not provide '{selectedBridgeType}' bridges. It covers obfs4, webtunnel, and vanilla. Pick one of those, or use a different bridge source.",
+                BridgeSourcePreference.Custom => "No line in your own bridge list can be used. Check the list in Settings -> Network or pick another bridge source.",
                 _ => "No usable bridge lines were found (Tor bridge service and offline fallback both failed)."
             };
         }
