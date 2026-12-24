@@ -205,11 +205,12 @@ public sealed class TorLogHelperTests
     }
 
     [Fact]
-    public void ParseProcessNames_BypassingAWholeWindowsNameBypassesNothingElse()
+    public void ParseProcessNames_BypassingAWholeNameBypassesNothingElse()
     {
         // docker.exe is another program, and nobody chose to send it around Tor.
         Assert.Equal(["Docker Desktop.exe"], TorLogHelper.ParseProcessNames("Docker Desktop.exe", true, ["firefox.exe"]));
         Assert.Equal(["Docker Desktop.exe"], TorLogHelper.ParseProcessNames("\"C:\\Program Files\\Docker\\Docker Desktop.exe\"", true, []));
+        Assert.Equal(["Docker Desktop", "Discord PTB"], TorLogHelper.ParseProcessNames("Docker Desktop, Discord PTB", false, ["Firefox"]));
         // An old hand-written list still means both.
         Assert.Subset(TorLogHelper.ParseProcessNames("steam discord", true, []).ToHashSet(), new HashSet<string> { "steam.exe", "discord.exe" });
     }

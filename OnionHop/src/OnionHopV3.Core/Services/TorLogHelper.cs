@@ -209,10 +209,11 @@ internal static class TorLogHelper
                     name += ".exe";
                 }
 
-                // A whole Windows name such as "Docker Desktop.exe" is one program: bypassing it must not send docker.exe
-                // around Tor. Reading the words of a name in the other list only sends more through Tor.
+                // A whole name such as "Docker Desktop.exe" is one program: bypassing it must not send docker.exe around
+                // Tor. Names on macOS and Linux have no ending that shows where one is whole, so there each entry counts
+                // as one. Reading the words of a name in the other list only sends more through Tor.
                 if (token.Length < entry.Length && torApps != null &&
-                    (entry.TrimEnd('"').EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || torApps.Contains(name, StringComparer.OrdinalIgnoreCase)))
+                    (!isWindows || entry.TrimEnd('"').EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || torApps.Contains(name, StringComparer.OrdinalIgnoreCase)))
                 {
                     continue;
                 }
