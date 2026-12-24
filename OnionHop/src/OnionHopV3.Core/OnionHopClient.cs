@@ -853,6 +853,7 @@ public sealed class OnionHopClient : IDisposable
 
     private async Task ConnectCoreAsync(OnionHopConnectOptions options, CancellationToken token)
     {
+        options = WithoutUnansweredDns(options, RaiseLog);
         ClearPreparedMacVpnLaunchConfig();
 
         // Gate the at-logon persistent admin helper to the opt-in setting (default false). When false,
@@ -5343,6 +5344,27 @@ public sealed class OnionHopClient : IDisposable
             && !isTunMode
             && UsesSystemProxyScope(options)
             && options.ApplySystemProxyOnConnect;
+    }
+
+    /// <summary>
+    /// Arti and ArtiHop answer no DNS queries, only classic Tor opens a port for them. A rule that sends
+    /// the system's lookups to that port would leave every program outside the proxy without DNS, so a
+    /// session with these engines sets none, and needs no administrator rights for it.
+    /// </summary>
+    public static OnionHopConnectOptions WithoutUnansweredDns(OnionHopConnectOptions options, Action<string> log)
+    {
+        var isArtiHop = string.Equals(options.TorEngineMode, OnionHopConnectOptions.TorEngineArtiHop, StringComparison.OrdinalIgnoreCase);
+        var isArti = string.Equals(options.TorEngineMode, OnionHopConnectOptions.TorEngineArti, StringComparison.OrdinalIgnoreCase);
+        if (!options.OnionDnsProxyEnabled || !(isArti || isArtiHop) || RequiresClassicTorEngine(options))
+        {
+            return options;
+        }
+
+        log(IsTunMode(options)
+            ? "The tunnel sends DNS through Tor itself, so this session leaves the system's DNS settings alone."
+            : $"DNS leak protection needs the Classic engine: {(isArtiHop ? "ArtiHop" : "Arti")} answers no DNS queries. This session leaves the system's DNS alone. " +
+              "Apps that send host names through OnionHop's proxy still have them resolved by Tor.");
+        return options with { OnionDnsProxyEnabled = false, FullDnsOverTor = false };
     }
 
     private static bool UsesSocksOnlySystemProxyScope(OnionHopConnectOptions options)

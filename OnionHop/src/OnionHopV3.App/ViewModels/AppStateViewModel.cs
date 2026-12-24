@@ -1749,7 +1749,7 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
                 _connectCts.Token.ThrowIfCancellationRequested();
 
                 var strategy = strategies[index];
-                var attemptOptions = strategy.Options;
+                var attemptOptions = OnionHopClient.WithoutUnansweredDns(strategy.Options, index == 0 ? AppendLog : _ => { });
 
                 UpdatePreparationStatus(
                     SmartConnectEnabled
