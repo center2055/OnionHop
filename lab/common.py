@@ -145,9 +145,9 @@ def build_config(cases, socks, tun, log_file):
         ports = case.get("ports", PORTS)
         path, name = case["path"], case.get("name", base(case["path"]))
         conditions = {
-            "exact": [{"process_path": [path]}],
-            "regex": [{"process_path_regex": ["^" + re.escape(path) + "$"]}],
-            "name": [{"process_name": [name]}],
+            "exact": [{"process_path": case.get("paths", [path])}],
+            "regex": [{"process_path_regex": [case.get("regex", "^" + re.escape(path) + "$")]}],
+            "name": [{"process_name": case.get("names", [name])}],
             "folder": [{"process_path_regex": [case["folder"]]}] if case.get("folder") else [],
             "old": [{"process_path_regex": [old_pattern(swap(name))]}],
             "wrong": [c for other in listed(case.get("wrong")) for c in ({"process_path": [other]},)]
@@ -190,7 +190,7 @@ def read_log(log_file):
                 entry["path"], entry["user"] = program[1], program[2]
             elif failed := re.search(r"failed to search process: (.*)", text):
                 entry["error"] = failed[1]
-            elif text.startswith("router: match["):
+            elif re.match(r"router: (pre-)?match\[", text):
                 entry["match"].append(text[8:])
     return connections
 

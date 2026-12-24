@@ -226,11 +226,34 @@ def part_a():
     other = install("Case App", "Case App.exe")
     case("othercase", "Started with a path in other upper and lower case", other, own(common.swap(str(other))), other.parent, listed="path on the disk, not the one it was started with")
     short = install("Short Name Folder", "Short Name App.exe")
-    buffer = ctypes.create_unicode_buffer(600)
-    ctypes.windll.kernel32.GetShortPathNameW(str(short), buffer, 600)
-    say("short path differs:", buffer.value != str(short))
-    case("short", "Started with its short path (8.3)" + ("" if buffer.value != str(short) else ", but this disk has none"), short, own(buffer.value or short), short.parent, listed="path on the disk; the counter rule names the short path",
-         wrong=buffer.value if buffer.value != str(short) else r"C:\Windows\explorer.exe")
+
+    def short_form(path):
+        buffer = ctypes.create_unicode_buffer(600)
+        ctypes.windll.kernel32.GetShortPathNameW(str(path), buffer, 600)
+        return buffer.value or str(path)
+
+    brief = short_form(short)
+    say("short path differs:", brief != str(short))
+    # One alternative per part of the path: (Long Name|LONGNA~1). That also finds paths that are short only in part.
+    parts, both_forms = [short.drive], [re.escape(short.drive)]
+    for part in short.parts[1:]:
+        parts.append(part)
+        tiny = short_form("\\".join(parts)).split("\\")[-1]
+        both_forms.append(re.escape(part) if tiny == part else f"({re.escape(part)}|{re.escape(tiny)})")
+    mixed = str(short.parent) + "\\" + brief.split("\\")[-1]
+    case("short", "Started with its short path (8.3), rules from the long path", short, own(brief), short.parent, listed="path on the disk", seen=brief,
+         want={k: False for k in common.PORTS})
+    case("shortboth", "The same, rules with both forms", short, own(brief), "(?i)^" + r"\\".join(both_forms[:-1]) + r"\\", listed="long path and GetShortPathName; patterns with both forms of every part", seen=brief,
+         paths=[str(short), brief], names=[short.name, brief.split("\\")[-1]], regex="(?i)^" + r"\\".join(both_forms) + "$", want={"old": False})
+    case("shortpart", "Only the file name short, rules with both forms", short, own(mixed), "(?i)^" + r"\\".join(both_forms[:-1]) + r"\\", listed="as above", seen=mixed,
+         paths=[str(short), brief], names=[short.name, brief.split("\\")[-1]], regex="(?i)^" + r"\\".join(both_forms) + "$", want={"exact": False, "old": False})
+    drive = install("Drive Letter App", "Drive Letter App.exe")
+    run("subst", "X:", APPS)
+    case("subst", "Started from a drive letter made with subst", drive, own(r"X:\Drive Letter App\Drive Letter App.exe"), drive.parent, listed="real path; the counter rule names the X: path",
+         wrong=r"X:\Drive Letter App\Drive Letter App.exe")
+    remote = install("Share App", "Share App.exe")
+    case("share", "Started from a network folder", r"\\localhost\C$\Lab Programs\Share App\Share App.exe", own(r"\\localhost\C$\Lab Programs\Share App\Share App.exe"), r"(?i)^\\\\localhost\\C\$\\Lab Programs\\", listed="network path; the counter rule names the path on the disk",
+         wrong=str(remote))
     real = install(r"Junction App\2.0", "Junction App.exe")
     run("cmd.exe", "/c", "mklink", "/J", str(APPS / "Junction App" / "current"), str(real.parent))
     case("junction", "Started through a folder link (as Scoop does)", real, own(APPS / "Junction App" / "current" / real.name), APPS / "Junction App", listed="real folder; the counter rule names the link",
@@ -254,7 +277,8 @@ def part_a():
     java = Path(os.environ.get("JAVA_HOME_17_X64", "")) / r"bin\java.exe"
     case("java", "Java program", java, lambda ip: [str(java), str(LAB / "LabJava.java"), ip, "8001-8008"], java.parent.parent, listed="the Java runtime")
     if "wsl" not in FAILED:
-        case("wsl1", "Program in WSL 1", WORK / r"wsl1\rootfs\labprog", lambda ip: ["wsl.exe", "-d", "lab1", "--exec", "/labprog", ip, "8001-8008"], WORK / "wsl1", listed="file of the Linux system on the Windows disk", wrong=str(SYSTEM / "wsl.exe"))
+        case("wsl1", "Program in WSL 1", WORK / r"wsl1\rootfs\labprog", lambda ip: ["wsl.exe", "-d", "lab1", "--exec", "/labprog", ip, "8001-8008"], WORK / "wsl1", listed="file of the Linux system on the Windows disk", wrong=str(SYSTEM / "wsl.exe"),
+             seen="(no program)", want={k: False for k in common.PORTS})
         case("wsl2", "Program in WSL 2", SYSTEM / "wsl.exe", lambda ip: ["wsl.exe", "-d", "lab2", "--exec", "/labprog", ip, "8001-8008"], SYSTEM, listed="wsl.exe", seen="(no program)", want={k: False for k in common.PORTS})
     renamed = install("Update App", "Update App.exe")
     waiting = subprocess.Popen([str(renamed), "-stdin"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True)
@@ -291,7 +315,8 @@ def part_a():
     rows = common.evaluate(cases, log, socks)
     for row in rows:
         if row["expected_seen"] == "(no program)":
-            row["path_ok"] = all(p.startswith("(no program") for p in row["seen_paths"])
+            row["path_ok"] = bool(row["seen_paths"]) and all(p.startswith("(no program") for p in row["seen_paths"])
+            row["seen_paths"] = sorted({re.sub(r" for [\d.:]+", "", p) for p in row["seen_paths"]})
     (OUT / "result-a.json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
     SECTIONS.append(common.table(rows, f"Part A, Windows ({must('cmd.exe', '/c', 'ver')}, sing-box 1.14.9, tunnel for 203.0.113.0/24 only)"))
 
@@ -309,12 +334,13 @@ ControlPort 127.0.0.1:9151
 CookieAuthentication 1
 GeoIPFile {folder}\\data\\geoip
 GeoIPv6File {folder}\\data\\geoip6
+ConfluxEnabled 0
 """)
     return subprocess.Popen([folder / r"tor\tor.exe", "-f", WORK / "torrc"], stdout=open(WORK / "tor.log", "w"), stderr=subprocess.STDOUT)
 
 
 def torlab(mode, heading, out, limit, **more):
-    options = {"control": 9151, "cookie": str(WORK / r"tor-data\control_auth_cookie"), "host": "127.0.0.1", "socks": 9150, "plain": 9152, "keep": 9153, "short": True,
+    options = {"control": 9151, "cookie": str(WORK / r"tor-data\control_auth_cookie"), "host": "127.0.0.1", "socks": 9150, "plain": 9152, "keep": 9153, "steps": ["again", "plain", "close", "renew", "forms"],
                "heading": heading, "out": str(OUT / out), **more}
     path = WORK / f"{out}.options.json"
     path.write_text(json.dumps(options))
@@ -358,7 +384,7 @@ def end_to_end():
                   plan={"apps": apps, "prefix": [], "kill": ["taskkill", "/F", "/T", "/PID"], "limit": 70, "pages": False})
     core.kill()
     core.wait()
-    asked = collections.Counter((common.base(c["path"]) if c["path"] else "(no program)") for c in common.read_log(log).values() if c["to"] and c["to"][1] == 53)
+    asked = collections.Counter((common.base(c["path"]) if c["path"] else "(no program)") for c in common.read_log(log).values() if any("hijack-dns" in m for m in c["match"]))
     text += f"\nPrograms that sent the name questions into the tunnel: {dict(asked)}\n\nWhile the tunnel was up: github.com got {'a real' if during[0].strip() and '198.18.' not in during[0] else 'NO real'} address, "
     text += f"check.torproject.org got {'a fake' if '198.18.' in during[-1] else 'NO fake'} one.\n"
     ways = [re.sub(r"^\S+ \S+ \S+ ", "", line) for line in Path(log).read_text(encoding="utf-8", errors="replace").splitlines()
@@ -379,7 +405,7 @@ def main():
     tor, answer = None, {}
     if "tor" not in FAILED:
         tor = start_tor()
-        part_b = threading.Thread(target=lambda: answer.update(text=torlab("main", "Part B, Windows: one Tor, many logins", "result-b", 420)), daemon=True)
+        part_b = threading.Thread(target=lambda: answer.update(text=torlab("main", "Part B, Windows: one Tor with ConfluxEnabled 0, many logins", "result-b", 420)), daemon=True)
         part_b.start()
     jobs["singbox"].join(200)
     jobs["programs"].join(420)

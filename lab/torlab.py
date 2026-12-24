@@ -195,10 +195,11 @@ def ask(lab, login, page=True, port=None):
     return result
 
 
-def at_once(lab, logins, **options):
+def at_once(lab, logins, gap=0.0, **options):
     results = [None] * len(logins)
 
     def one(index):
+        time.sleep(index * gap)
         results[index] = ask(lab, logins[index], **options)
 
     jobs = [threading.Thread(target=one, args=(i,)) for i in range(len(logins))]
@@ -224,7 +225,7 @@ class Slow:
     """A download that is read slowly, so that it is still running when a circuit is closed."""
 
     def __init__(self, lab, login):
-        self.bytes, self.error, self.broken_at, self.fast, self.stop = 0, None, None, False, False
+        self.bytes, self.error, self.broken_at, self.fast, self.stop, self.total, self.complete = 0, None, None, False, False, 0, False
         self.thread = threading.Thread(target=self.run, args=(lab, login), daemon=True)
         self.thread.start()
 
@@ -236,9 +237,14 @@ class Slow:
                 conn.sendall(f"GET {BIG_PATH} HTTP/1.1\r\nHost: {BIG_HOST}\r\nConnection: close\r\n\r\n".encode())
                 while not self.stop:
                     part = conn.recv(65536 if self.fast else 2048)
+                    if not self.total and (found := re.search(rb"Content-Length: (\d+)", part, re.I)):
+                        self.total = int(found[1])
+                    self.bytes += len(part)
+                    if self.total and self.bytes >= self.total:
+                        self.complete = True
+                        return
                     if not part:
                         raise ConnectionError("closed")
-                    self.bytes += len(part)
                     if not self.fast:
                         time.sleep(0.2)
         except (OSError, ConnectionError) as error:
@@ -273,7 +279,32 @@ def own_ways(lab, title, logins, results, began):
     lab.row(f"{title}: exits", "mostly different", f"{len(relays)} different exit relays, {len(addresses)} different addresses, "
             f"countries {dict(countries.most_common(8))}", len(relays) > 1)
     lab.row(f"{title}: time until connected", "seconds, no failure", f"{times(results)}; failures: {problems(results)}", len(good) == len(logins))
+    lab.numbers[f"{title}: circuits in Tor"] = launches(lab, began)
     return ways
+
+
+def launches(lab, began):
+    """What Tor did in this phase: circuits started, built, given up, and how long building took."""
+    start, build, count, reasons = {}, [], collections.Counter(), collections.Counter()
+    for when, line in list(lab.events):
+        words = line.split(" ")
+        if when < began or words[0] != "CIRC":
+            continue
+        cid, status = words[1], words[2]
+        if status == "LAUNCHED":
+            start[cid] = when
+            count["started"] += 1
+        elif status == "BUILT" and cid in start:
+            build.append(when - start[cid])
+            count["built"] += 1
+        elif status in ("FAILED", "CLOSED"):
+            data = fields(line)
+            count[status.lower()] += 1
+            reasons[data.get("REASON", "?") + ("/" + data["REMOTE_REASON"] if "REMOTE_REASON" in data else "")] += 1
+    seconds = sorted(when - began for when in start.values())
+    middle = f"{statistics.median(build):.1f} s" if build else "none"
+    return (f"{dict(count)}, building took {middle} in the middle, last one started after {seconds[-1] if seconds else 0:.0f} s, "
+            f"given up because {dict(reasons.most_common(5))}")
 
 
 def close_login(lab, login):
@@ -290,10 +321,18 @@ def setconf(lab, text):
     return answer[0].startswith("OK")
 
 
-def run_main(lab, plain_port, keep_port, short_run):
+def run_main(lab, plain_port, keep_port, steps, settings):
     token = lambda group, i: (MAGIC, f"{group}-{i:02d}-{os.urandom(8).hex()}")
     with lab.lock:
         lab.numbers["tor"] = (lab.ctl.info("version") or [""])[0]
+
+    if "crowd" in steps:        # nothing else on this Tor: many logins at once as the first thing it has to do
+        time.sleep(settings.get("wait", 0))
+        many = [token("crowd", i) for i in range(1, settings["crowd"] + 1)]
+        began = time.time()
+        results = at_once(lab, many, page=False, gap=settings.get("gap", 0))
+        own_ways(lab, settings["title"], many, results, began)
+        return
 
     # 1. thirty logins at the same time
     logins = [token("app", i) for i in range(1, 31)]
@@ -309,150 +348,185 @@ def run_main(lab, plain_port, keep_port, short_run):
                                           "purposes": sorted({c.purpose for c in raw})}
 
     # 2. the same logins again: same circuit (counter test: the check can see "the same", too)
-    before = lab.by_login()
-    began = time.time()
-    second = at_once(lab, logins, page=False)
-    used, circuits = lab.streams_of(began), {c.id: c.way for c in lab.circuits()}
-    same = sum(1 for login in logins if used.get(login) and all(circuits.get(cid) in before[login] for cid in used[login]))
-    lab.row("The same 30 logins a second time", "each on the circuit it already has", f"{same} of 30 on their old circuit; {times(second)}", same == 30)
+    if "again" in steps:
+        before = lab.by_login()
+        began = time.time()
+        second = at_once(lab, logins, page=False)
+        used, circuits = lab.streams_of(began), {c.id: c.way for c in lab.circuits()}
+        same = sum(1 for login in logins if used.get(login) and all(circuits.get(cid) in before[login] for cid in used[login]))
+        moved = [circuits.get(cid, "gone") for login in logins for cid in used.get(login, []) if circuits.get(cid) not in before[login]]
+        lab.row("The same 30 logins a second time", "each on the circuit it already has", f"{same} of 30 on their old circuit, the others on: "
+                f"{dict(collections.Counter('a prebuilt Conflux pair' if way.startswith('set-') else 'another single circuit' for way in moved))}; {times(second)}", same == 30)
 
     # 3. counter test: isolation by login switched off on another port of the same Tor
-    began = time.time()
-    plain = [token("plain", i) for i in range(1, 31)]
-    results = at_once(lab, plain, page=False, port=plain_port)
-    used = {circuits_way(lab, cid) for group in lab.streams_of(began).values() for cid in group}
-    lab.row("Counter test: port with NoIsolateSOCKSAuth", "the 30 logins share circuits", f"{sum('connected' in r for r in results)} of 30 connected over {len(used)} ways",
-            0 < len(used) < 15)
+    if "plain" in steps:
+        began = time.time()
+        plain = [token("plain", i) for i in range(1, 31)]
+        results = at_once(lab, plain, page=False, port=plain_port)
+        used = {circuits_way(lab, cid) for group in lab.streams_of(began).values() for cid in group}
+        lab.row("Counter test: port with NoIsolateSOCKSAuth", "the 30 logins share circuits", f"{sum('connected' in r for r in results)} of 30 connected over {len(used)} ways",
+                0 < len(used) < 15)
 
     # 4. close the circuits of one login while downloads of others are running
-    victim, others = logins[6], logins[:5]
-    loads = {login: Slow(lab, login) for login in [*others, victim]}
-    time.sleep(8)
-    before = lab.by_login()
-    running = sum(load.error is None and load.bytes > 0 for load in loads.values())
-    closed_at = time.time()
-    ids, answers = close_login(lab, victim)
-    time.sleep(3)
-    after = lab.by_login()
-    dead = loads[victim]
-    untouched = sum(1 for login in logins if login != victim and before[login] <= after.get(login, set()) and before[login])
-    new = ask(lab, victim)
-    now = lab.by_login()
-    counts = {login: load.bytes for login, load in loads.items()}
-    for login in others:
-        loads[login].fast = True
-    time.sleep(12)
-    alive = [login for login in others if loads[login].error is None and loads[login].bytes - counts[login] > 1_000_000
-             or (loads[login].error or "").endswith("closed") and loads[login].bytes > 10_000_000]
-    for load in loads.values():
-        load.stop = True
-    lab.row("Close one login: its circuits", "closed, its download breaks", f"{len(ids)} circuits closed with {collections.Counter(answers)}, {running} of 6 downloads were running; "
-            f"its download ended after {(dead.broken_at or 0) - closed_at:.2f} s ({(dead.error or 'still running')[:60]})",
-            ids and all(a.startswith("OK") for a in answers) and dead.broken_at and 0 <= dead.broken_at - closed_at < 5)
-    lab.row("Close one login: the others", "29 keep their circuits, 5 downloads go on", f"{untouched} of 29 have the same circuits, {len(alive)} of 5 downloads went on "
-            f"({', '.join(str(round((loads[l].bytes - counts[l]) / 1e6, 1)) for l in others)} MB more)", untouched == 29 and len(alive) == 5)
-    fresh = now.get(victim, set())
-    lab.row("Close one login: its next request", "a new circuit", f"{'error ' + new['error'] if 'error' in new else 'connected after %.1f s' % new['connected']}, "
-            f"{len(fresh)} way(s), {len(fresh & before[victim])} of them old", "connected" in new and fresh and not fresh & before[victim])
+    if "close" in steps:
+        victim, others = logins[6], logins[:5]
+        loads = {login: Slow(lab, login) for login in [*others, victim]}
+        time.sleep(8)
+        before = lab.by_login()
+        running = sum(load.error is None and load.bytes > 0 for load in loads.values())
+        at_close = loads[victim].bytes
+        closed_at = time.time()
+        ids, answers = close_login(lab, victim)
+        loads[victim].fast = True       # what Tor had already received still comes; after that the connection is gone
+        time.sleep(3)
+        after = lab.by_login()
+        dead = loads[victim]
+        untouched = sum(1 for login in logins if login != victim and before[login] <= after.get(login, set()) and before[login])
+        new = ask(lab, victim)
+        now = lab.by_login()
+        counts = {login: load.bytes for login, load in loads.items()}
+        for login in others:
+            loads[login].fast = True
+        time.sleep(15)
+        alive = [login for login in others if loads[login].complete or loads[login].error is None and loads[login].bytes - counts[login] > 1_000_000]
+        for load in loads.values():
+            load.stop = True
+        lab.row("Close one login: its circuits", "closed, its download breaks",
+                f"{len(ids)} circuits closed with {dict(collections.Counter(answers))}, {running} of 6 downloads were running; its download ended "
+                + (f"{dead.broken_at - closed_at:.1f} s later with {(dead.bytes - at_close) / 1000:.0f} kB that were still on the way, {dead.bytes / 1e6:.1f} of {dead.total / 1e6:.1f} MB ({dead.error[:60]})"
+                   if dead.broken_at else "NOT"),
+                ids and all(a.startswith("OK") for a in answers) and dead.broken_at and not dead.complete)
+        lab.row("Close one login: the others", "29 keep their circuits, 5 downloads go on", f"{untouched} of 29 have the same circuits, {len(alive)} of 5 downloads went on "
+                f"({', '.join(str(round((loads[l].bytes - counts[l]) / 1e6, 1)) for l in others)} MB more, {sum(loads[l].complete for l in others)} complete)", untouched == 29 and len(alive) == 5)
+        fresh = now.get(victim, set())
+        lab.row("Close one login: its next request", "a new circuit", f"{'error ' + new['error'] if 'error' in new else 'connected after %.1f s' % new['connected']}, "
+                f"{len(fresh)} way(s), {len(fresh & before[victim])} of them old", "connected" in new and fresh and not fresh & before[victim])
 
     # 5. how often does a new circuit also have a new exit? And one leg of a Conflux pair only.
-    old_exit = {c.login: c.exit for c in lab.circuits() if c.login}
-    group = logins[10:25]
-    for login in group:
-        close_login(lab, login)
-    renewed = at_once(lab, group, page=False)
-    new_exit = {c.login: c.exit for c in lab.circuits() if c.login and c.status == "BUILT"}
-    pairs = [(old_exit.get(l), new_exit.get(l)) for l in group if old_exit.get(l) and new_exit.get(l)]
-    changed = sum(a != b for a, b in pairs)
-    lab.row("New route for 15 logins: is the exit another one?", "mostly", f"{changed} of {len(pairs)} have another exit relay; {times(renewed)}", pairs and changed >= len(pairs) * 0.7)
-    leg = [c for c in lab.circuits() if c.login == logins[0] and c.set]
-    if len(leg) > 1:
-        with lab.lock:
-            lab.ctl.ask("CLOSECIRCUIT " + leg[0].id)
-        time.sleep(2)
-        began = time.time()
-        again = ask(lab, logins[0], page=False)
-        way = lab.by_login().get(logins[0], set())
-        lab.row("Close only one of the two legs of a pair", "not enough for a new route (the pair stays)",
-                f"{'connected' if 'connected' in again else again.get('error')}; the old pair is {'still used' if leg[0].way in way else 'gone'}", True)
-    else:
-        lab.row("Close only one of the two legs of a pair", "only if there are pairs", f"login 1 has {len(leg)} Conflux legs, nothing to try", True)
+    if "renew" in steps:
+        old_exit = {c.login: c.exit for c in lab.circuits() if c.login}
+        group = logins[10:25]
+        for login in group:
+            close_login(lab, login)
+        renewed = at_once(lab, group, page=False)
+        new_exit = {c.login: c.exit for c in lab.circuits() if c.login and c.status == "BUILT"}
+        pairs = [(old_exit.get(l), new_exit.get(l)) for l in group if old_exit.get(l) and new_exit.get(l)]
+        changed = sum(a != b for a, b in pairs)
+        lab.row("New route for 15 logins: is the exit another one?", "mostly", f"{changed} of {len(pairs)} have another exit relay; {times(renewed)}", pairs and changed >= len(pairs) * 0.7)
+        linked = collections.defaultdict(list)
+        for circuit in lab.circuits():
+            if circuit.set and circuit.login in logins:
+                linked[circuit.login].append(circuit)
+        double = next(((login, legs) for login, legs in linked.items() if len(legs) == 2 and legs[0].set == legs[1].set), None)
+        if double:
+            login, legs = double
+            load = Slow(lab, login)
+            time.sleep(5)
+            with lab.lock:
+                lab.ctl.ask("CLOSECIRCUIT " + legs[0].id)
+            time.sleep(2)
+            again = ask(lab, login, page=False)
+            way = lab.by_login().get(login, set())
+            load.fast = True
+            time.sleep(12)
+            load.stop = True
+            lab.row("Close only one of the two legs of a Conflux pair", "not enough for a new route",
+                    f"next request {'connected' if 'connected' in again else again.get('error')}, the old pair is {'still there' if legs[0].way in way else 'gone'}; "
+                    f"a running download {'broke' if load.error else 'went on'}", True)
+        else:
+            lab.row("Close only one of the two legs of a Conflux pair", "only if there are pairs", "no login has a pair, nothing to try", True)
 
     # 6. other forms of the login
-    forms = {"name and password, old form": ("app-name", "secret"), "name and empty password": ("app-name-only", ""), "marker of the new form, unknown type": ("<torS0X>9", "x"),
-             "no login": None}
-    for name, login in forms.items():
-        answer = ask(lab, login, page=False)
-        listed = login is not None and login in lab.by_login()
-        refuse = name.startswith("marker")
-        lab.row(f"Form of the login: {name}", "refused" if refuse else "works", f"{'connected' if 'connected' in answer else 'refused: ' + answer['error']}, "
-                f"{'in' if listed else 'not in'} the circuit list under its name", ("error" in answer) == refuse)
-
-    if short_run:
-        return
+    if "forms" in steps:
+        forms = {"name and password, old form": ("app-name", "secret"), "name and empty password": ("app-name-only", ""), "marker of the new form, unknown type": ("<torS0X>9", "x"),
+                 "no login": None}
+        for name, login in forms.items():
+            answer = ask(lab, login, page=False)
+            listed = login is not None and login in lab.by_login()
+            refuse = name.startswith("marker")
+            lab.row(f"Form of the login: {name}", "refused" if refuse else "works", f"{'connected' if 'connected' in answer else 'refused: ' + answer['error']}, "
+                    f"{'in' if listed else 'not in'} the circuit list under its name", ("error" in answer) == refuse)
 
     # 7. more than thirty
-    for count, pending in ((60, 32), (100, 32), (100, 128)):
-        setconf(lab, f"SETCONF MaxClientCircuitsPending={pending}")
-        many = [token(f"many{count}{pending}", i) for i in range(1, count + 1)]
-        began = time.time()
-        results = at_once(lab, many, page=False)
-        own_ways(lab, f"{count} at once (MaxClientCircuitsPending {pending})", many, results, began)
-    setconf(lab, "RESETCONF MaxClientCircuitsPending")
+    if "many" in steps:
+        for count, pending in ((60, 32), (100, 32), (100, 128)):
+            setconf(lab, f"SETCONF MaxClientCircuitsPending={pending}")
+            many = [token(f"many{count}{pending}", i) for i in range(1, count + 1)]
+            began = time.time()
+            results = at_once(lab, many, page=False)
+            own_ways(lab, f"{count} at once (MaxClientCircuitsPending {pending})", many, results, began)
+        setconf(lab, "RESETCONF MaxClientCircuitsPending")
 
     # 8. a pinned exit country
-    with lab.lock:
-        listing = lab.ctl.info("ns/all")
-    exits, address = collections.defaultdict(list), None
-    for line in listing:
-        if line.startswith("r "):
-            address = line.split(" ")[6]
-        elif line.startswith("s ") and {"Exit", "Running", "Valid", "Fast"} <= set(line.split()) and "BadExit" not in line:
-            exits[address].append(1)
-    with lab.lock:
-        countries = collections.Counter({})
-        for address, relays in exits.items():
-            countries[(lab.ctl.info("ip-to-country/" + address) or ["??"])[0]] += len(relays)
-    lab.numbers["exit relays per country"] = dict(countries.most_common(12))
-    small = next((c for c, n in sorted(countries.items(), key=lambda item: item[1]) if n >= 3 and c != "??"), None)
-    big = next((c for c, _ in countries.most_common(2) if c == "de"), countries.most_common(1)[0][0])
-    old = lab.by_login()
-    for country in filter(None, (big, small)):
-        setconf(lab, f"SETCONF ExitNodes={{{country}}}")
-        time.sleep(2)
-        keep = lab.by_login()
-        kept = sum(1 for login in logins if old.get(login) and old[login] & keep.get(login, set()))
+    if "pinned" in steps:
+        with lab.lock:
+            listing = lab.ctl.info("ns/all")
+        exits, address = collections.defaultdict(list), None
+        for line in listing:
+            if line.startswith("r "):
+                address = line.split(" ")[6]
+            elif line.startswith("s ") and {"Exit", "Running", "Valid", "Fast"} <= set(line.split()) and "BadExit" not in line:
+                exits[address].append(1)
+        with lab.lock:
+            countries = collections.Counter({})
+            for address, relays in exits.items():
+                countries[(lab.ctl.info("ip-to-country/" + address) or ["??"])[0]] += len(relays)
+        lab.numbers["exit relays per country"] = dict(countries.most_common(12))
+        small = next((c for c, n in sorted(countries.items(), key=lambda item: item[1]) if n >= 3 and c != "??"), None)
+        big = next((c for c, _ in countries.most_common(2) if c == "de"), countries.most_common(1)[0][0])
+        old = lab.by_login()
+        for country in filter(None, (big, small)):
+            setconf(lab, f"SETCONF ExitNodes={{{country}}}")
+            time.sleep(2)
+            keep = lab.by_login()
+            kept = sum(1 for login in logins if old.get(login) and old[login] & keep.get(login, set()))
+            began = time.time()
+            again = at_once(lab, logins[:10], page=False)
+            listed, used = {c.id: c for c in lab.circuits()}, lab.streams_of(began)
+            there = sum(1 for login in logins[:10] if used.get(login) and all(cid in listed and lab.exit_of(listed[cid].exit)[1] == country for cid in used[login]))
+            lab.row(f"Exit pinned to {country} ({countries[country]} exit relays) while connected: logins that were already there", "their next request leaves in the country",
+                    f"right after the change {kept} of {len(logins)} still have an old circuit; the next requests of 10 of them: {there} leave in the country, "
+                    f"{sum('connected' in r for r in again)} connected", there == 10)
+            pinned = [token("pin" + country, i) for i in range(1, 31)]
+            began = time.time()
+            results = at_once(lab, pinned, page=False)
+            ways = own_ways(lab, f"30 at once, exit pinned to {country}", pinned, results, began)
+            listed = lab.circuits()
+            mine = {w for group in ways.values() for w in group}
+            outside = sum(1 for c in listed if c.way in mine and lab.exit_of(c.exit)[1] != country)
+            lab.row(f"30 at once, exit pinned to {country}: country of the exits", "all in the country", f"{outside} circuits end elsewhere", outside == 0 and mine)
+        setconf(lab, "RESETCONF ExitNodes")
+
+    # Does a login stay on one way while a program goes on working? 12 logins, one request every 5 seconds.
+    if "stable" in steps:
+        steady_ones = [token("stable", i) for i in range(1, 13)]
         began = time.time()
-        again = at_once(lab, logins[:10], page=False)
+        rounds = 0
+        while time.time() - began < 90:
+            at_once(lab, steady_ones, page=False)
+            rounds += 1
+            time.sleep(3)
         listed, used = {c.id: c for c in lab.circuits()}, lab.streams_of(began)
-        there = sum(1 for login in logins[:10] if used.get(login) and all(cid in listed and lab.exit_of(listed[cid].exit)[1] == country for cid in used[login]))
-        lab.row(f"Exit pinned to {country} ({countries[country]} exit relays) while connected: logins that were already there", "their next request leaves in the country",
-                f"right after the change {kept} of {len(logins)} still have an old circuit; the next requests of 10 of them: {there} leave in the country, "
-                f"{sum('connected' in r for r in again)} connected", there == 10)
-        pinned = [token("pin" + country, i) for i in range(1, 31)]
-        began = time.time()
-        results = at_once(lab, pinned, page=False)
-        ways = own_ways(lab, f"30 at once, exit pinned to {country}", pinned, results, began)
-        listed = lab.circuits()
-        mine = {w for group in ways.values() for w in group}
-        outside = sum(1 for c in listed if c.way in mine and lab.exit_of(c.exit)[1] != country)
-        lab.row(f"30 at once, exit pinned to {country}: country of the exits", "all in the country", f"{outside} circuits end elsewhere", outside == 0 and mine)
-    setconf(lab, "RESETCONF ExitNodes")
+        ways = [len({listed[c].way if c in listed else c for c in used.get(login, [])}) for login in steady_ones]
+        exits = [len({listed[c].exit for c in used.get(login, []) if c in listed}) for login in steady_ones]
+        lab.row(f"12 logins, {rounds} requests each within 90 s", "each login stays on one way", f"{sum(w == 1 for w in ways)} of 12 stayed; ways per login {sorted(ways)}, "
+                f"different exits per login {sorted(exits)}", all(w == 1 for w in ways))
 
     # 9. how long does a login keep its circuit? Ten minutes by default; here 20 seconds to see it.
-    setconf(lab, "SETCONF MaxCircuitDirtiness=20")
-    steady = {"normal port": (token("steady", 1), lab.port), "port with KeepAliveIsolateSOCKSAuth": (token("steady", 2), keep_port)}
-    began = time.time()
-    while time.time() - began < 56:
-        for login, port in steady.values():
-            ask(lab, login, page=False, port=port)
-        time.sleep(1)
-    used = lab.streams_of(began)
-    ids = {name: list(dict.fromkeys(used.get(login, []))) for name, (login, _) in steady.items()}
-    lab.row("A login in constant use for a minute, circuits age after 20 s", "normal port: new circuit again and again; KeepAlive port: stays",
-            "; ".join(f"{name}: {len(group)} circuits for {len(used.get(steady[name][0], []))} requests" for name, group in ids.items()),
-            len(ids["normal port"]) > 1)
-    setconf(lab, "RESETCONF MaxCircuitDirtiness")
+    if "age" in steps:
+        setconf(lab, "SETCONF MaxCircuitDirtiness=20")
+        steady = {"normal port": (token("steady", 1), lab.port), "port with KeepAliveIsolateSOCKSAuth": (token("steady", 2), keep_port)}
+        began = time.time()
+        while time.time() - began < 56:
+            for login, port in steady.values():
+                ask(lab, login, page=False, port=port)
+            time.sleep(1)
+        used = lab.streams_of(began)
+        ids = {name: list(dict.fromkeys(used.get(login, []))) for name, (login, _) in steady.items()}
+        lab.row("A login in constant use for a minute, circuits age after 20 s", "normal port: new circuit again and again; KeepAlive port: stays",
+                "; ".join(f"{name}: {len(group)} circuits for {len(used.get(steady[name][0], []))} requests" for name, group in ids.items()),
+                len(ids["normal port"]) > 1)
+        setconf(lab, "RESETCONF MaxCircuitDirtiness")
 
 
 def circuits_way(lab, cid):
@@ -495,18 +569,17 @@ def run_apps(lab, plan):
     if "slow" not in plan:
         return
     one, two = apps[2], apps[3]
-    jobs = {app["id"]: start(app, "-slow", f"https://{BIG_HOST}{BIG_PATH}", "25") for app in (one, two)}
-    time.sleep(12)
     before = lab.by_login()
-    at = time.time() * 1000
+    # Both read slowly for 12 seconds and then as fast as they can: what is still on the way must not hide the break.
+    jobs = {app["id"]: start(app, "-slow", f"https://{BIG_HOST}{BIG_PATH}", "12", "45") for app in (one, two)}
+    time.sleep(9)
     ids, _ = close_login(lab, (MAGIC, one["token"]))
-    texts = finish(jobs, 60)
-    broke = re.search(r"broken (\d+)", texts[one["id"]])
+    texts = finish(jobs, 80)
     kept = lab.by_login().get((MAGIC, two["token"]), set()) >= before.get((MAGIC, two["token"]), {"nothing"})
-    lab.row("New route for one of the programs in the tunnel", "its download breaks at once, the download of the other goes on",
-            f"{len(ids)} circuits closed; program 3: {'broken after %.1f s' % ((int(broke[1]) - at) / 1000) if broke else 'not broken'}; program 4: "
-            f"{'still running at the end' if 'alive' in texts[two['id']] else texts[two['id']][-80:]}, its circuit {'is the same' if kept else 'changed'}",
-            broke and 0 <= int(broke[1]) - at < 5000 and "alive" in texts[two["id"]] and kept)
+    lab.row("New route for one of the programs in the tunnel", "its download breaks, the download of the other goes on to its end",
+            f"{len(ids)} circuits closed; program 3: {texts[one['id']].strip().splitlines()[-1][:120]}; program 4: {texts[two['id']].strip().splitlines()[-1][:120]}, "
+            f"its circuit {'is the same' if kept else 'changed'}",
+            "broken" in texts[one["id"]] and ("complete" in texts[two["id"]] or "alive" in texts[two["id"]]) and kept)
     began = time.time()
     finish({app["id"]: start(app) for app in (one, two)}, 100)
     used = lab.streams_of(began)
@@ -552,7 +625,7 @@ if __name__ == "__main__":
     laboratory.numbers["Tor ready after waiting"] = f"{ready:.1f} s"
     try:
         if sys.argv[1] == "main":
-            run_main(laboratory, options["plain"], options["keep"], options.get("short", False))
+            run_main(laboratory, options["plain"], options["keep"], options["steps"], options)
         else:
             run_apps(laboratory, options["plan"])
     except Exception as error:  # the table so far is worth more than a clean end

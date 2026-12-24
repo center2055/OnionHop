@@ -5,7 +5,7 @@
 //	labprog -stdin              reads "HOST PORTS" line by line and does the first form for each line
 //	labprog -spawn EXE ARGS...  starts another program with the arguments and waits for it (helper process)
 //	labprog -get URL            fetches a page with the names and routes of the system
-//	labprog -slow URL SECONDS   reads a big file slowly and says when the connection breaks
+//	labprog -slow URL A B       reads a big file, slowly for A seconds, then fast, B seconds at most
 //	labprog -sleep SECONDS      does nothing
 package main
 
@@ -110,24 +110,30 @@ func main() {
 		body, _ := io.ReadAll(io.LimitReader(answer.Body, 4096))
 		fmt.Printf("got %d after %.1f s: %s\n", answer.StatusCode, time.Since(began).Seconds(), body)
 	case "-slow":
-		limit, _ := strconv.Atoi(args[2])
+		slow, _ := strconv.Atoi(args[2])
+		limit, _ := strconv.Atoi(args[3])
 		answer, err := http.Get(args[1])
 		if err != nil {
 			fmt.Println("error", err)
 			return
 		}
-		began, total, buffer := time.Now(), 0, make([]byte, 8192)
-		fmt.Printf("open %d\n", began.UnixMilli())
+		began, total, buffer := time.Now(), int64(0), make([]byte, 8192)
 		for time.Since(began) < time.Duration(limit)*time.Second {
 			n, err := answer.Body.Read(buffer)
-			total += n
-			if err != nil {
-				fmt.Printf("broken %d bytes=%d %v\n", time.Now().UnixMilli(), total, err)
+			total += int64(n)
+			if total == answer.ContentLength {
+				fmt.Printf("complete with %d bytes\n", total)
 				return
 			}
-			time.Sleep(200 * time.Millisecond)
+			if err != nil {
+				fmt.Printf("broken after %.1f s with %d of %d bytes: %v\n", time.Since(began).Seconds(), total, answer.ContentLength, err)
+				return
+			}
+			if time.Since(began) < time.Duration(slow)*time.Second {
+				time.Sleep(200 * time.Millisecond)
+			}
 		}
-		fmt.Printf("alive %d bytes=%d\n", time.Now().UnixMilli(), total)
+		fmt.Printf("alive after %d s with %d of %d bytes\n", limit, total, answer.ContentLength)
 	case "-sleep":
 		seconds, _ := strconv.Atoi(args[1])
 		time.Sleep(time.Duration(seconds) * time.Second)

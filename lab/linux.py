@@ -213,15 +213,16 @@ def install(name, folder):
 
 
 def exe_of(pattern):
-    """The program path as a normal user reads it, the way the app would list running programs."""
+    """What a normal user reads in /proc, the way the app would list running programs: path, control group, sandbox mark."""
     for entry in Path("/proc").iterdir():
         if entry.name.isdigit():
             try:
                 command = (entry / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
                 if re.search(pattern, command):
                     target = os.readlink(entry / "exe")
-                    if not re.search(r"/(bash|dash|sudo|env|python[\d.]*|bwrap|nsenter|snap)$", target):
-                        return target
+                    if not re.search(r"/(bash|dash|sudo|env|python[\d.]*|bwrap|nsenter|snap|snapd|snap-confine|flatpak|xdg-dbus-proxy)$", target):
+                        group = (entry / "cgroup").read_text().strip().split("/")[-1]
+                        return {"path": target, "group": re.sub(r"\d{3,}|[0-9a-f-]{36}", "N", group), "flatpak mark": (entry / "root/.flatpak-info").exists()}
             except OSError:
                 pass
     return None
@@ -259,12 +260,16 @@ def part_a():
              lambda ip: as_user("lab", "/snap/bin/firefox", "--headless", "--no-remote", "--profile", home, "--screenshot", home / "shot.png", browser(ip)),
              "^/snap/firefox/[^/]+/", listed="folder /snap/NAME/REVISION; the counter rule names another revision", wrong="/snap/firefox/1/usr/lib/firefox/firefox")
     if shutil.which("flatpak") and "org.mozilla.firefox" in run("flatpak", "list", "--app")[1]:
-        case("ff-flatpak", "Firefox as Flatpak", "/app/lib/firefox/firefox",
+        case("ff-flatpak", "Firefox as Flatpak", "/app/lib/firefox/firefox-bin",
              lambda ip: as_user("lab", "flatpak", "run", "org.mozilla.firefox", "--headless", "--no-remote", "--screenshot", "/tmp/e5-flat.png", browser(ip)),
              "^/app/lib/firefox/", listed="path inside the sandbox, not on the disk of the computer", wrong="/var/lib/flatpak/app/org.mozilla.firefox/current/active/files/lib/firefox/firefox")
         case("flat-curl", "curl out of a Flatpak's shared runtime", "/usr/bin/curl",
              lambda ip: as_user("lab", "flatpak", "run", "--command=sh", "org.mozilla.firefox", "-c", f"for p in 1 2 3 4 5 6 7 8; do curl -s -m 10 http://{ip}:800$p/cli; done"),
              "^/usr/bin/", listed="same path as the program of the computer itself")
+    if Path("/snap/firefox/current").exists():
+        case("snap-shell", "bash out of the shared base of a Snap", "/usr/bin/bash", lambda ip: as_user("lab", "/snap/bin/snap" if Path("/snap/bin/snap").exists() else "/usr/bin/snap", "run", "--shell", "firefox", "-c",
+             f"for p in 1 2 3 4 5 6 7 8; do (exec 3<>/dev/tcp/{ip}/800$p; printf 'GET /cli HTTP/1.0\\r\\n\\r\\n' >&3; head -c 300 <&3 | tail -n 1; echo); done"), "^/usr/bin/",
+             listed="same path as the bash of the computer itself")
     case("host-curl", "curl of the computer, started by a shell script", "/usr/bin/curl",
          lambda ip: as_user("lab", "sh", "-c", f"for p in 1 2 3 4 5 6 7 8; do /usr/bin/curl -s -m 10 http://{ip}:800$p/cli; done"), "^/usr/bin/",
          listed="the script itself is not visible")
@@ -297,7 +302,7 @@ def part_a():
     if image.exists():
         first = subprocess.Popen(as_user("lab", image, "-sleep", "200"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         time.sleep(3)
-        old = exe_of(r"lab-image-program -sleep") or "/tmp/.mount_unknown/usr/bin/lab-image-program"
+        old = (exe_of(r"lab-image-program -sleep") or {"path": "/tmp/.mount_unknown/usr/bin/lab-image-program"})["path"]
         say("AppImage, first start:", old)
         mount = r"^/tmp/\.mount_Lab-Im[^/]{6}/"
         case("appimage", "AppImage, second start, rule from the first start", old, direct(image), mount, listed="/proc of the first start, read as normal user",
@@ -343,7 +348,7 @@ def part_a():
     # What a normal user reads in /proc for the browsers, to compare with what sing-box sees as root.
     views = {}
     while time.time() - began < 75 and any(job.poll() is None for job in jobs.values()):
-        for ident in ("ff-snap", "ff-flatpak"):
+        for ident in ("ff-snap", "ff-flatpak", "ff-deb"):
             views.setdefault(ident, None)
             wanted = next((c["ip"] for c in cases if c["id"] == ident), None)
             if wanted and not views[ident]:
@@ -375,26 +380,35 @@ def part_a():
 
 # ------------------------------------------------------------------ part B
 
-def start_tor():
-    folder, data = WORK / "tor", WORK / "tor-data"
+TORS = {"a": (9150, ""), "b": (9160, "ConfluxEnabled 0\n"), "c": (9170, ""), "d": (9180, ""), "e": (9190, "MaxClientCircuitsPending 128\n")}
+
+
+def start_tor(letter):
+    folder, data, (port, extra) = WORK / "tor", WORK / f"tor-data-{letter}", TORS[letter]
     data.mkdir(mode=0o700)
     torrc = f"""DataDirectory {data}
-SocksPort 10.99.0.1:9150
-SocksPort 127.0.0.1:9152 NoIsolateSOCKSAuth
-SocksPort 10.99.0.1:9153 KeepAliveIsolateSOCKSAuth
-ControlPort 127.0.0.1:9151
+SocksPort 10.99.0.1:{port}
+SocksPort 10.99.0.1:{port + 2} NoIsolateSOCKSAuth
+SocksPort 10.99.0.1:{port + 3} KeepAliveIsolateSOCKSAuth
+ControlPort 127.0.0.1:{port + 1}
 CookieAuthentication 1
 GeoIPFile {folder}/data/geoip
 GeoIPv6File {folder}/data/geoip6
-Log notice file {WORK}/tor.log
-"""
-    (WORK / "torrc").write_text(torrc)
-    (OUT / "torrc").write_text(torrc)
-    return subprocess.Popen([folder / "tor/tor", "-f", WORK / "torrc"], env={**os.environ, "LD_LIBRARY_PATH": str(folder / "tor")}, stdout=open(OUT / "tor.err", "w"), stderr=subprocess.STDOUT)
+{extra}"""
+    (OUT / f"torrc-{letter}").write_text(torrc)
+    return subprocess.Popen([folder / "tor/tor", "-f", OUT / f"torrc-{letter}"], env={**os.environ, "LD_LIBRARY_PATH": str(folder / "tor")}, stdout=open(WORK / f"tor-{letter}.log", "w"), stderr=subprocess.STDOUT)
 
 
-def torlab(mode, heading, out, limit, **more):
-    options = {"control": 9151, "cookie": str(WORK / "tor-data/control_auth_cookie"), "host": "10.99.0.1", "socks": 9150, "plain": 9152, "keep": 9153,
+def tor_log(letter):
+    """Tor's own messages without addresses and fingerprints, and without the usual start."""
+    text = (WORK / f"tor-{letter}.log").read_text(errors="replace")
+    text = re.sub(r"\$?[0-9A-F]{40}(~\w+)?", "(relay)", re.sub(r"\b\d+\.\d+\.\d+\.\d+\b|\[[0-9a-f:]+\]", "(address)", text))
+    (OUT / f"tor-{letter}.log").write_text(re.sub(r"(?m)^.*(Bootstrapped|Opened|Opening|You configured).*\n", "", text))
+
+
+def torlab(mode, heading, out, limit, letter="a", **more):
+    port = TORS[letter][0]
+    options = {"control": port + 1, "cookie": str(WORK / f"tor-data-{letter}/control_auth_cookie"), "host": "10.99.0.1", "socks": port, "plain": port + 2, "keep": port + 3,
                "heading": heading, "out": str(OUT / out), **more}
     path = WORK / f"{out}.options.json"
     path.write_text(json.dumps(options))
@@ -414,7 +428,7 @@ def end_to_end():
         apps.append({"id": f"app-{number:02d}", "path": str(program), "args": ["-get", "https://check.torproject.org/api/ip"], "token": os.urandom(12).hex()})
     stranger = install("no-rule", "Thirty")
     log = "/tmp/e5/e2e.log"
-    way = {"type": "socks", "server": "10.99.0.1", "server_port": 9150, "version": "5", "network": "tcp"}
+    way = {"type": "socks", "server": "10.99.0.1", "server_port": TORS["b"][0], "version": "5", "network": "tcp"}
     config = {
         "log": {"level": "debug", "output": log, "timestamp": True},
         "dns": {"servers": [{"type": "fakeip", "tag": "fake", "inet4_range": "198.18.0.0/15"}, {"type": "tcp", "tag": "through-tor", "server": "1.1.1.1", "detour": "tor"}],
@@ -429,7 +443,7 @@ def end_to_end():
     start_tunnel(config, log, "e2e")
     # 'ip netns exec' puts the name server of the namespace in place, so names go through the tunnel as well.
     prefix = ["sudo", "ip", "netns", "exec", "lab", "sudo", "-u", ME]
-    text = torlab("apps", "Part B, Linux: 30 programs through the tunnel to the same Tor", "result-b-e2e", 330,
+    text = torlab("apps", "Part B, Linux: 30 programs through the tunnel to the same Tor (ConfluxEnabled 0)", "result-e2e", 330, letter="b",
                   plan={"apps": apps, "prefix": prefix, "kill": ["sudo", "pkill", "-P"], "slow": True})
     code, answer = run(*prefix, stranger, "-get", "https://check.torproject.org/api/ip", limit=110)
     text += f"\nProgram without a rule of its own (takes the way without a login): {'came out as Tor' if 'true' in answer else answer[-200:]}\n"
@@ -452,11 +466,19 @@ def main():
     threads, failed = in_parallel(tor=get_tor, singbox=get_singbox, program=build, snap=get_snap, flatpak=get_flatpak)
     make_networks()
     threads["tor"].join(200)
-    tor = start_tor() if "tor" not in failed else None
-    answer = {}
-    if tor:
-        part_b = threading.Thread(target=lambda: answer.update(text=torlab("main", "Part B, Linux: one Tor, many logins", "result-b", 780)), daemon=True)
-        part_b.start()
+    tors, answers, labs = {}, {}, []
+    if "tor" not in failed:
+        tors = {letter: start_tor(letter) for letter in TORS}
+        full = ["again", "plain", "close", "renew", "forms", "pinned", "stable", "age"]
+        plans = [("a", "Part B, Linux: one Tor as it comes (Conflux on)", {"steps": full}),
+                 ("b", "Part B, Linux: the same with ConfluxEnabled 0", {"steps": ["again", "close", "renew", "stable"]}),
+                 ("c", "Part B, Linux: 100 logins at once on a fresh Tor", {"steps": ["crowd"], "crowd": 100, "wait": 60, "title": "100 at once"}),
+                 ("d", "Part B, Linux: 100 logins, two per second, on a fresh Tor", {"steps": ["crowd"], "crowd": 100, "gap": 0.5, "wait": 200, "title": "100, two per second"}),
+                 ("e", "Part B, Linux: 100 logins at once on a fresh Tor with MaxClientCircuitsPending 128", {"steps": ["crowd"], "crowd": 100, "wait": 130, "title": "100 at once, 128 pending"})]
+        for letter, heading, more in plans:
+            job = threading.Thread(target=lambda l=letter, h=heading, m=more: answers.update({l: torlab("main", h, "result-b-" + l, 700, letter=l, **m)}), daemon=True)
+            job.start()
+            labs.append(job)
     for name, limit in (("singbox", 200), ("program", 330), ("snap", 400), ("flatpak", 500)):
         threads[name].join(limit)
         if threads[name].is_alive():
@@ -470,17 +492,20 @@ def main():
         SECTIONS.append("Part A stopped: " + traceback.format_exc()[-600:])
         stop_tunnel()
     write_result()
-    if tor:
-        part_b.join(800)
-        SECTIONS.append(answer.get("text", "Part B did not end in time."))
-        write_result()
+    for job in labs:
+        job.join(720)
+    SECTIONS.extend(answers[letter] for letter in sorted(answers))
+    write_result()
+    if tors:
         try:
             end_to_end()
         except Exception:
             traceback.print_exc()
             SECTIONS.append("End to end stopped: " + traceback.format_exc()[-600:])
             stop_tunnel()
-        tor.kill()
+        for letter, tor in tors.items():
+            tor.kill()
+            tor_log(letter)
     write_result()
     say("all done")
 
