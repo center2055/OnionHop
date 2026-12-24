@@ -15,6 +15,7 @@
         <item quantity="one">%d Brücke hinzugefügt</item>
         <item quantity="other">%d Brücken hinzugefügt</item>
     </plurals>
+    <string name="bridge_own_chosen">%1$d von %2$d ausgewählt</string>
     <string name="bridge_more">Mehr</string>
     <string name="bridge_edit_own">Brücken hinzufügen oder ändern</string>
     <string name="bridge_reconnect">Deine neue Auswahl gilt erst, wenn du dich neu verbindest</string>

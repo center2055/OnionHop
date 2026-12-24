@@ -16,6 +16,7 @@
         <item quantity="many">%d de ponts ajoutés</item>
         <item quantity="other">%d ponts ajoutés</item>
     </plurals>
+    <string name="bridge_own_chosen">Sélection : %1$d sur %2$d</string>
     <string name="bridge_more">Plus</string>
     <string name="bridge_edit_own">Ajouter ou modifier vos ponts</string>
     <string name="bridge_reconnect">Votre nouveau choix s\'appliquera quand vous vous reconnecterez</string>

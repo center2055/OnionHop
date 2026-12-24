@@ -209,15 +209,18 @@ internal val shots: List<Shot> = listOf(
     Shot("own-bridges-checked", Destination.OWN_BRIDGES, prepare = ::scrollDown) {
         OwnBridges(ownSettings, checked)
     },
+    Shot("own-bridges-several", Destination.OWN_BRIDGES) {
+        OwnBridges(ownSettings.copy(chosenBridges = checkedBridges.take(2).map { it.bridge.raw }.toSet()), checked)
+    },
     Shot("own-bridges-connecting", Destination.OWN_BRIDGES) {
         val attempt = ConnectionState.Connecting(
             Transport.OBFS4, attempt = 1, attempts = 1, Bootstrap(2, "conn_pt"), lastFailure = null, holdsTraffic = false,
         )
-        OwnBridges(ownSettings.copy(chosenBridge = checkedBridges[1].bridge.raw), checked, attempt)
+        OwnBridges(ownSettings.copy(chosenBridges = setOf(checkedBridges[1].bridge.raw)), checked, attempt)
     },
     Shot("own-bridges-failed", Destination.OWN_BRIDGES) {
         val failure = ConnectionState.Failed(FailReason.NOTHING_GOT_THROUGH, 2, Transport.OBFS4, 1, holdsTraffic = true)
-        OwnBridges(ownSettings.copy(chosenBridge = checkedBridges[1].bridge.raw), checked, failure)
+        OwnBridges(ownSettings.copy(chosenBridges = setOf(checkedBridges[1].bridge.raw)), checked, failure)
     },
     Shot("scan-start", Destination.SCAN) { Scan(ScanState()) },
     Shot("scan-running", Destination.SCAN) { Scan(found.copy(phase = ScanPhase.RUNNING, results = found.results.drop(24))) },

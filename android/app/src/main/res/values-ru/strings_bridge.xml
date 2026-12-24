@@ -16,6 +16,7 @@
         <item quantity="many">Добавлено %d мостов</item>
         <item quantity="other">Добавлено %d моста</item>
     </plurals>
+    <string name="bridge_own_chosen">Выбрано %1$d из %2$d</string>
     <string name="bridge_more">Ещё</string>
     <string name="bridge_edit_own">Добавить или изменить свои мосты</string>
     <string name="bridge_reconnect">Новый выбор начнёт действовать после переподключения</string>

@@ -19,9 +19,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.countryName
+import io.github.center2055.onionhop.core.BridgeLine
 import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
-import io.github.center2055.onionhop.settings.chosenBridgeLine
+import io.github.center2055.onionhop.settings.chosenBridgeLines
 import io.github.center2055.onionhop.settings.ownBridgeLines
 import io.github.center2055.onionhop.textLocale
 import io.github.center2055.onionhop.ui.ConnectionActions
@@ -69,7 +70,7 @@ private fun BridgeChoices(
 ) {
     val current = remember(settings) { settings.bridgeChoice }
     val ownCount = remember(settings.ownBridges) { settings.ownBridgeLines().size }
-    val chosenOwn = remember(settings) { settings.chosenBridgeLine() }
+    val chosenOwn = remember(settings) { settings.chosenBridgeLines() }
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(padding),
         verticalArrangement = Arrangement.spacedBy(RowGap),
@@ -85,7 +86,7 @@ private fun BridgeChoices(
                         else onChange { it.with(choice) }
                     },
                     position = RowPosition(choice.ordinal, BridgeChoice.entries.size),
-                    hint = choice.hint?.let { stringResource(it) } ?: chosenOwn?.let { leftToRight(it.place) } ?: ownBridgesHint(ownCount),
+                    hint = choice.hint?.let { stringResource(it) } ?: ownBridgesHint(chosenOwn, ownCount),
                 )
             }
         }
@@ -114,9 +115,12 @@ private fun BridgeChoices(
 }
 
 @Composable
-private fun ownBridgesHint(count: Int): String =
-    if (count == 0) stringResource(R.string.bridge_own_none)
-    else pluralStringResource(R.plurals.bridge_own_count, count, count)
+private fun ownBridgesHint(chosen: List<BridgeLine>, count: Int): String = when {
+    count == 0 -> stringResource(R.string.bridge_own_none)
+    chosen.isEmpty() -> pluralStringResource(R.plurals.bridge_own_count, count, count)
+    chosen.size == 1 -> leftToRight(chosen.single().place)
+    else -> stringResource(R.string.bridge_own_chosen, chosen.size, count)
+}
 
 @Preview(heightDp = 1100)
 @Preview(heightDp = 1800, fontScale = 2f, locale = "fa")

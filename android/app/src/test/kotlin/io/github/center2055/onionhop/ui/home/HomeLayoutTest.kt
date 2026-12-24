@@ -23,8 +23,8 @@ class HomeLayoutTest {
     @Test
     fun `beside other columns the button leaves room for the text`() {
         for (height in listOf(250.dp, 590.dp, 900.dp)) {
-            assertTrue(buttonSize(isLow = true, height, 1f) in 140.dp..minOf(height, 280.dp))
-            assertTrue(buttonSize(isLow = false, height, 1f) in 140.dp..320.dp)
+            assertTrue(buttonSize(isLow = true, height, 1f) in 140.dp..minOf(height, ButtonMax))
+            assertTrue(buttonSize(isLow = false, height, 1f) in 140.dp..ButtonMax)
             assertTrue(buttonSize(isLow = false, height, 2f) <= 220.dp)
         }
     }
@@ -42,10 +42,10 @@ class HomeLayoutTest {
             for (rest in listOf(190.dp, 260.dp, 350.dp)) {
                 val fit = fit(height, rest)
                 assertTrue("$height $rest $fit", fit.used(rest) <= height + 0.01.dp)
-                assertTrue("$height $rest $fit", fit.button in 140.dp..300.dp)
+                assertTrue("$height $rest $fit", fit.button in 140.dp..ButtonMax)
             }
         }
-        assertEquals(300.dp, fit(1000.dp, rest = 190.dp).button)
+        assertEquals(ButtonMax, fit(1000.dp, rest = 190.dp).button)
         // Too much text: scrolling is better than a button that has no room for its word.
         assertEquals(140.dp, fit(552.dp, rest = 700.dp).button)
         // A long word in a large font makes the circle wider, but not than the window.

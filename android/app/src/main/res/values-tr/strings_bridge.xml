@@ -14,6 +14,7 @@
         <item quantity="one">%d köprü eklendi</item>
         <item quantity="other">%d köprü eklendi</item>
     </plurals>
+    <string name="bridge_own_chosen">%2$d köprüden %1$d tanesi seçili</string>
     <string name="bridge_more">Diğer</string>
     <string name="bridge_edit_own">Köprü ekle veya düzenle</string>
     <string name="bridge_reconnect">Yeni seçiminiz, yeniden bağlandığınızda kullanılır</string>

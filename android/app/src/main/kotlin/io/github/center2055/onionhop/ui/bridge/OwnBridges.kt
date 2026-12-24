@@ -10,25 +10,36 @@ import io.github.center2055.onionhop.core.bridge.PastedLine
 import io.github.center2055.onionhop.core.bridge.checkPastedText
 import io.github.center2055.onionhop.core.bridge.readBridgeList
 import io.github.center2055.onionhop.settings.Settings
+import io.github.center2055.onionhop.settings.chosenBridgeLines
 import io.github.center2055.onionhop.settings.ownBridgeLines
 import java.net.URI
 import java.net.URISyntaxException
 
-/** Adds the usable lines of [text] behind the others. Whoever adds bridges wants to use them, so all are turned on. */
+/** Adds the usable lines of [text] behind the others. Whoever adds bridges wants to use them, so they are picked too. */
 internal fun Settings.withAddedBridges(text: String): Settings {
     val before = ownBridgeLines()
     val after = readBridgeList("$ownBridges\n$text")
-    return if (after.size == before.size) this else withOwnBridges(after).copy(useOwnBridges = true, chosenBridge = null)
+    if (after.size == before.size) return this
+    val added = (after - before.toSet()).map { it.raw }
+    return copy(useOwnBridges = true, chosenBridges = if (chosenBridges.isEmpty()) emptySet() else chosenBridges + added)
+        .withOwnBridges(after)
 }
 
-/** Uses only [bridge] from now on, or with null all of them. */
-internal fun Settings.withChosenBridge(bridge: BridgeLine?): Settings = copy(useOwnBridges = true, chosenBridge = bridge?.raw)
+/** Uses only [bridges] from now on, or if there are none all of them. */
+internal fun Settings.withChosenBridges(bridges: Collection<BridgeLine>): Settings =
+    copy(useOwnBridges = true, chosenBridges = bridges.map { it.raw }.toSet())
 
-/** Puts the usable lines of [text] in the place of [bridge]. If that was the chosen one, the first of them is now. */
+/** Picks [bridge] too, or no longer if it was. While own bridges are off none of them is, so then it is the first one. */
+internal fun Settings.withToggledBridge(bridge: BridgeLine): Settings {
+    val chosen = if (useOwnBridges) chosenBridgeLines() else emptyList()
+    return withChosenBridges(if (bridge in chosen) chosen - bridge else chosen + bridge)
+}
+
+/** Puts the usable lines of [text] in the place of [bridge]. If that was picked, they are now. */
 internal fun Settings.withReplacedBridge(bridge: BridgeLine, text: String): Settings {
     val lines = readBridgeList(text)
-    val chosen = if (chosenBridge == bridge.raw) lines.firstOrNull()?.raw else chosenBridge
-    return copy(chosenBridge = chosen)
+    val chosen = if (bridge.raw in chosenBridges) chosenBridges - bridge.raw + lines.map { it.raw } else chosenBridges
+    return copy(chosenBridges = chosen)
         .withOwnBridges(ownBridgeLines().flatMap { if (it == bridge) lines else listOf(it) })
 }
 
@@ -37,9 +48,9 @@ internal fun Settings.withoutBridges(bridges: Collection<BridgeLine>): Settings 
 
 /**
  * Puts [deleted] back to where they were [before], but keeps what the user has added, changed or picked since. If the
- * deletion has cost the user the bridge that was picked, that is [lostChoice].
+ * deletion has cost the user bridges that were picked, those are [lostChoices].
  */
-internal fun Settings.withRestoredBridges(before: Settings, deleted: Collection<BridgeLine>, lostChoice: String?): Settings {
+internal fun Settings.withRestoredBridges(before: Settings, deleted: Collection<BridgeLine>, lostChoices: Set<String>): Settings {
     val old = before.ownBridgeLines()
     val lines = ownBridgeLines().toMutableList()
     // An empty list cannot be used, so nobody has turned that off.
@@ -49,14 +60,14 @@ internal fun Settings.withRestoredBridges(before: Settings, deleted: Collection<
         val above = old.take(index).lastOrNull { it in lines }
         lines.add(if (above == null) 0 else lines.indexOf(above) + 1, bridge)
     }
-    val restored = lostChoice?.takeIf { choice -> deleted.any { it.raw == choice } }
-    return copy(useOwnBridges = areUsed, chosenBridge = restored ?: chosenBridge).withOwnBridges(lines)
+    val restored = deleted.map { it.raw }.filter { it in lostChoices }
+    return copy(useOwnBridges = areUsed, chosenBridges = chosenBridges + restored).withOwnBridges(lines)
 }
 
 private fun Settings.withOwnBridges(bridges: List<BridgeLine>): Settings = copy(
     ownBridges = bridges.joinToString("\n") { it.raw },
     useOwnBridges = useOwnBridges && bridges.isNotEmpty(),
-    chosenBridge = chosenBridge.takeIf { chosen -> bridges.any { it.raw == chosen } },
+    chosenBridges = bridges.map { it.raw }.filter { it in chosenBridges }.toSet(),
 )
 
 /** A line that cannot be used. [number] is its place in the text, counted from 1. */

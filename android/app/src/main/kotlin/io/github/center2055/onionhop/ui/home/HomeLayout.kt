@@ -39,6 +39,7 @@ internal enum class HomeLayout {
 
 /** Longer lines and wider buttons are harder to use. */
 internal val ColumnWidth = 480.dp
+internal val ButtonMax = 232.dp
 private const val LARGE_TEXT = 1.5f
 
 /** From this height on there is room for more than the usual words, unless the text is large. */
@@ -53,9 +54,9 @@ internal fun homeLayout(width: Dp, height: Dp): HomeLayout = when {
 
 /** The button's size in the layouts with two columns. Where the state stands below it, it gives way to a large font. */
 internal fun buttonSize(isLow: Boolean, height: Dp, fontScale: Float): Dp = when {
-    isLow -> (height - Spacing.xxl).coerceIn(140.dp, 280.dp)
+    isLow -> (height - Spacing.xxl).coerceIn(140.dp, ButtonMax)
     fontScale >= LARGE_TEXT -> (height * 0.5f).coerceIn(140.dp, 220.dp)
-    else -> (height * 0.5f).coerceIn(140.dp, 320.dp)
+    else -> (height * 0.5f).coerceIn(140.dp, ButtonMax)
 }
 
 /**
