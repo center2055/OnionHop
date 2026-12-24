@@ -17,8 +17,19 @@ public static class AppDirectories
     /// <summary>%LOCALAPPDATA% on Windows, ~/.local/share (or $XDG_DATA_HOME) elsewhere.</summary>
     public static string LocalData => Get(Environment.SpecialFolder.LocalApplicationData);
 
+    /// <summary>
+    /// A folder that stands in for both, for the tests: macOS takes these folders from the account and not
+    /// from HOME, so the tests would read and write the real ones there.
+    /// </summary>
+    internal static string? TestRoot { get; set; }
+
     private static string Get(Environment.SpecialFolder folder)
     {
+        if (TestRoot != null)
+        {
+            return Directory.CreateDirectory(Path.Combine(TestRoot, folder.ToString())).FullName;
+        }
+
         try
         {
             return Environment.GetFolderPath(folder, Environment.SpecialFolderOption.Create);

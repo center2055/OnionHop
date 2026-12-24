@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Runtime.CompilerServices;
+using OnionHopV3.Core.Platform;
 
 namespace OnionHopV3.Tests;
 
@@ -21,6 +22,7 @@ internal static class SandboxedUserFolders
         Environment.SetEnvironmentVariable(OperatingSystem.IsWindows() ? "USERPROFILE" : "HOME", Root);
         Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", null);
         Environment.SetEnvironmentVariable("XDG_DATA_HOME", null);
+        AppDirectories.TestRoot = Root;
 
         AppDomain.CurrentDomain.ProcessExit += (_, _) =>
         {
