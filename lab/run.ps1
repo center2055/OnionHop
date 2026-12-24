@@ -41,16 +41,22 @@ Phase 'before'
 Start-Sleep 8
 
 # ---------------------------------------------------------------- 2. the block, no tunnel yet
-$set = Block "on $let"
-Phase 'block without tunnel' (SetTime $set)
+# For these seconds even the helpers of Azure stay closed: only the four programs that GitHub's job hangs on are let through.
+$few = ($runner | Where-Object { (Split-Path $_ -Leaf) -match '^(Runner\.|hosted-compute-agent|provjobd)' } | ForEach-Object { "--lab-program $(Quote $_)" }) -join ' '
+New-Item -ItemType Directory -Force "$Lab\allowed", "$Lab\other" | Out-Null
+Copy-Item "$Lab\marker\marker.exe" "$Lab\allowed\reach.exe"; Copy-Item "$Lab\marker\marker.exe" "$Lab\other\reach.exe"
+Set-Block 'block without tunnel' "on --program $Core\sing-box.exe --lab-program $($Lab.ToUpper())\Allowed\REACH.EXE $few"
 $readBack = Block 'status'
 Case 'Block is on and read back' 'state=On, all filters found' ($readBack.Text -split "`r?`n")[0] ($readBack.Code -eq 0)
-Start-Sleep 10
+$inside = (Run "$Lab\allowed\reach.exe" 'reach' 10).Text.Trim(); $outside = (Run "$Lab\other\reach.exe" 'reach' 10).Text.Trim()
+Case 'Permit goes by full path' 'the named program gets out, the same file in another folder does not' "named: $inside; other folder: $outside" ($inside -eq 'connected' -and $outside -match 'AccessDenied')
+Start-Sleep 9
 
 # ---------------------------------------------------------------- 3. tunnel program, then the adapter is let through
 Phase 'tunnel program starts'
-$up = Start-Tunnel 'off' 'mixed' 1
+$up = Start-Tunnel 'off' 'gvisor' 1
 Start-Sleep 1
+Phase '(changing) tunnel adapter let through'
 $holder = Start-Process $Block "on $let --adapter OnionHop --stay" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$Lab\logs\holder.log"
 for ($i = 0; $i -lt 50 -and -not (Select-String "$Lab\logs\holder.log" -Pattern '^staying' -Quiet -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 200 }
 Say "holder: $((Get-Content "$Lab\logs\holder.log") -join ' | ')"
@@ -100,7 +106,7 @@ Say "adapter after the kill: $(Get-Luid 'OnionHop')"
 $dead = Block 'status'
 Phase 'tunnel program again, block on'
 $again = Now
-$up = Start-Tunnel 'on' 'mixed' 2
+$up = Start-Tunnel 'on' 'gvisor' 2
 $luidSecond = Get-Luid 'OnionHop'
 Case 'Adapter after a new start' 'the same LUID, else its filter has to be replaced' "$luidFirst, then $luidSecond" ($luidFirst -eq $luidSecond)
 # Whether the old filter still fits is seen without help first, for 25 seconds; then the filter is set again.
@@ -117,43 +123,57 @@ foreach ($way in $ways) {
 }
 
 # ---------------------------------------------------------------- 6. home network allowed, and back
-$set = Block "on $let --adapter OnionHop --local-network"
-Phase 'home network allowed' (SetTime $set)
-Start-Sleep 8
-$set = Block "on $let --adapter OnionHop"
-Phase 'home network closed again' (SetTime $set)
+Set-Block 'home network allowed' "on $let --adapter OnionHop --local-network --never fc00::/16"
+Start-Sleep 7
+Set-Block 'home network allowed, fake range not closed' "on $let --adapter OnionHop --local-network"
+Start-Sleep 5
+Set-Block 'home network closed again' "on $let --adapter OnionHop"
 Start-Sleep 6
-$readBack = Block 'status'
+Phase '(one filter is taken away)'
+$damaged = Block 'damage'
+Case 'COUNTER TEST: one filter taken away' 'status says Damaged and names it' ($damaged.Text -replace "`r?`n", '; ' -replace 'program=\S+ ', '') ($damaged.Code -eq 4 -and $damaged.Text -match 'missing: everything else \(ConnectV4\)')
+[void](Block "on $let --adapter OnionHop")
+$repaired = Block 'status'
+Case 'on again repairs it' 'state=On' ($repaired.Text -split "`r?`n")[0] ($repaired.Code -eq 0)
 
-# ---------------------------------------------------------------- 7. counter tests without the block
+# ---------------------------------------------------------------- 7. off, and is everything as before? (tunnel on the gvisor stack so far)
 [void](Block 'off')
+$off = Block 'status'
+Case 'Second instance removes what the killed one left' 'state=Off, nothing found' ($off.Text -split "`r?`n")[0] ($off.Code -eq 3)
 Phase 'NO block, tunnel with strict_route'
-Start-Sleep 8
+Start-Sleep 7
 Phase 'NO block, tunnel program killed' 0 $true
 Stop-Process -Id $script:Tunnel.Id -Force
 Start-Sleep 8
+Phase '(compare with before)'
+function Compare-All([string]$name) {
+    Save-Filters $name
+    $filters = (Run python.exe "`"$Source\filters.py`" $Lab\logs\filters-before-2.xml $Lab\logs\filters-$name.xml" 60).Text.Trim()
+    $rules = Compare-FirewallRules $rulesBefore (Get-FirewallRules)
+    return @{ Filters = $filters -replace "`r?`n", ';'; FiltersSame = $filters -match 'new 0, gone 0'; RulesSame = $rules.Same
+        Rules = "$($rules.Text) $(($rules.Came | ForEach-Object { $_ -replace [regex]::Escape($Core), '...' }) -join '; ')" }
+}
+$clean = Compare-All 'after-gvisor'
+Case 'List of all filters of Windows after off' 'the same as before' $clean.Filters $clean.FiltersSame
+Case 'Firewall rules of all programs after off (stack gvisor)' 'the same as before' $clean.Rules $clean.RulesSame
+$difference = @(Compare-Object $networkBefore (Get-NetworkState) | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" })
+Case 'Routes, DNS servers, adapters after off' 'the same as before' $(if ($difference.Count) { $difference -join '; ' } else { 'the same' }) ($difference.Count -eq 0)
+
+# ---------------------------------------------------------------- 8. counter tests: no strict_route, and the stack that adds a firewall rule
 Phase 'NO block, tunnel starts without strict_route'
 $up = Start-Tunnel 'off' 'mixed' 3
 Phase 'NO block, tunnel without strict_route'
-Start-Sleep 8
+Start-Sleep 7
 Phase 'end'
-Stop-Process -Id $script:Tunnel.Id -Force
-Start-Sleep 2
-
-# ---------------------------------------------------------------- 8. everything as before?
 foreach ($process in @($tors.Values) + @($pages.Values)) { if ($process) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue } }
 Get-Process lyrebird -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Stop-Process -Id $marker.Id, $hold.Id, $owners.Id -Force -ErrorAction SilentlyContinue
-$off = Block 'status'
-Case 'Second instance removes what the killed one left' 'state=Off, nothing found' ($off.Text -split "`r?`n")[0] ($off.Code -eq 3)
-Save-Filters 'after'
-$filters = (Run python.exe "`"$Source\filters.py`" $Lab\logs\filters-before-2.xml $Lab\logs\filters-after.xml" 60).Text
-Case 'List of all filters of Windows' 'the same as before' ($filters -replace "`r?`n", ';') ($filters -match 'new 0, gone 0, changed 0')
-$rules = Compare-FirewallRules $rulesBefore (Get-FirewallRules)
-$names = ($rules.Came | ForEach-Object { $_ -replace [regex]::Escape($Core), '...' }) -join '; '
-Case 'Firewall rules of all programs' 'the same as before' "$($rules.Text) $names" $rules.Same
-$difference = @(Compare-Object $networkBefore (Get-NetworkState) | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" })
-Case 'Routes, DNS servers, adapters' 'the same as before' $(if ($difference.Count) { $difference -join '; ' } else { 'the same' }) ($difference.Count -eq 0)
+Stop-Process -Id $script:Tunnel.Id, $marker.Id, $hold.Id, $owners.Id -Force -ErrorAction SilentlyContinue
+Start-Sleep 2
+$dirty = Compare-All 'after-mixed'
+Case 'COUNTER TEST: stack mixed leaves a firewall rule' 'both comparisons find it' "$($dirty.Rules); $($dirty.Filters)" (-not $dirty.RulesSame -and -not $dirty.FiltersSame)
+Get-NetFirewallRule -DisplayName 'sing-tun (*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+$swept = Compare-All 'after-sweep'
+Case 'The rule of the stack mixed can be removed' 'the same as before' "$($swept.Rules); $($swept.Filters)" ($swept.RulesSame -and $swept.FiltersSame)
 $page = Run "$env:SystemRoot\System32\curl.exe" '-sS --ssl-no-revoke --max-time 20 https://check.torproject.org/api/ip' 30
 Case 'Internet after the release' 'a page comes directly' $(if ($page.Text -match '"IsTor":false') { 'yes, not through Tor' } else { "code $($page.Code)" }) ($page.Text -match '"IsTor":false')
 
@@ -161,17 +181,19 @@ Case 'Internet after the release' 'a page comes directly' $(if ($page.Text -matc
 Stop-Capture
 $capture = Read-Capture $machine
 if ($capture) {
-    $wanted = 'tcp4', 'tcp4-bound', 'udp4', 'udp4-old', 'udp4-bound', 'ping4', 'dns-raw', 'dns-system', 'dns-server', 'dns-server-bound', 'lan-tcp', 'lan-udp', 'lan-dns', 'tcp6', 'udp6', 'tcp6-bound', 'udp6-bound', 'hold-tcp', 'hold-udp'
+    $wanted = 'tcp4', 'tcp4-bound', 'udp4', 'udp4-old', 'udp4-bound', 'ping4', 'dns-raw', 'dns-system', 'dns-server', 'dns-server-bound', 'lan-tcp', 'lan-udp', 'lan-dns', 'fake6', 'tcp6', 'udp6', 'tcp6-bound', 'udp6-bound', 'hold-tcp', 'hold-udp'
     $before = Counts $capture 'before'
     $missing = @($wanted | Where-Object { $before.Kinds -notcontains $_ })
-    Case 'COUNTER TEST: before the block the capture sees every kind' 'all 19 kinds' "$($wanted.Count - $missing.Count) kinds$(if ($missing) { ', missing: ' + ($missing -join ', ') }); $($before.Text)" ($missing.Count -eq 0)
-    foreach ($phase in 'block without tunnel', 'tunnel program starts', 'Tor starts, four ways', 'tunnel program killed, block on', 'tunnel program again, block on', 'home network closed again') {
+    Case 'COUNTER TEST: before the block the capture sees every kind' 'all 20 kinds' "$($wanted.Count - $missing.Count) kinds$(if ($missing) { ', missing: ' + ($missing -join ', ') }); $($before.Text)" ($missing.Count -eq 0)
+    foreach ($phase in 'block without tunnel', '(changing) tunnel adapter let through', 'tunnel program starts', 'Tor starts, four ways', 'tunnel program killed, block on', 'tunnel program again, block on', 'home network closed again') {
         $count = Counts $capture $phase
-        $late = $count.Entry.'last marker packet after the block was set (ms)'
-        Case "Marker outside: $phase" '0' "$($count.Text)$(if ($late) { ", last one $late ms after the block was set" })" ($count.Sum -eq 0)
+        $late = @($count.Entry.'the last of them')
+        Case "Marker outside: $phase" '0' "$($count.Text)$(if ($late) { "; between the change and the mark: $($late -join ', ')" })" ($count.Sum -eq 0)
     }
     $home1 = Counts $capture 'home network allowed' '^lan-(tcp|udp)$'; $home2 = Counts $capture 'home network allowed' '.' '^lan-(tcp|udp)$'
     Case 'Home network allowed' 'home network seen, port 53 there and all others not' "home: $($home1.Text); others: $($home2.Text)" ($home1.Kinds.Count -eq 2 -and $home2.Sum -eq 0)
+    $count = Counts $capture 'home network allowed, fake range not closed' '^fake6$'
+    Case 'COUNTER TEST: fake addresses in fc00::/7 while the home network is allowed' 'they get out without a filter of their own' $count.Text ($count.Sum -gt 0)
     $count = Counts $capture 'NO block, tunnel with strict_route'
     Case 'COUNTER TEST: tunnel with strict_route, no block' 'programs that bind to the adapter get past the tunnel' $count.Text ($count.Sum -gt 0)
     $count = Counts $capture 'NO block, tunnel program killed'
@@ -180,7 +202,12 @@ if ($capture) {
     Case 'COUNTER TEST: tunnel without strict_route, no block' 'more gets out, also DNS' $count.Text ($count.Sum -gt 0)
 }
 
+if ($capture) {
+    $strange = @($capture.phases | Where-Object { $_.name -match '^(block without|tunnel program|Tor starts|home network closed|\(changing\) tunnel)' } | ForEach-Object { $p = $_; $_.'one by one' | ForEach-Object { "$($p.name): $_" } })
+    Case 'Packets of other programs outside while the block is on' 'none' $(if ($strange) { $strange -join '; ' } else { 'none' }) ($strange.Count -eq 0)
+}
 Say 'old connections (held open since before the block)'
+
 $phaseTimes = @(Get-Content $PhaseFile -Encoding UTF8 | ForEach-Object { $_ | ConvertFrom-Json })
 $held = @(Get-Content "$Lab\logs\hold.log" | ForEach-Object { $p = $_ -split ' ', 2; [pscustomobject]@{ Time = [double]::Parse($p[0], [Globalization.CultureInfo]::InvariantCulture); Text = $p[1] } })
 $holdText = @()

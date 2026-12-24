@@ -1,6 +1,8 @@
 """Writes the sing-box config of the experiment: the order of the rules is the one of section 7a of the plan.
 
-singbox_config.py <target> <folder of the programs> <strict: on|off> <stack> <epoch 0..7> <log file>
+singbox_config.py <target> <folder of the programs> <strict: on|off> <stack> <epoch 0..7> <log file> [split]
+
+split: four routes instead of one default route, so that a spare route to nowhere can stand behind them.
 """
 import json
 import sys
@@ -58,5 +60,8 @@ config = {
         "final": "tor-direct",
     },
 }
+if sys.argv[7:] == ["split"]:
+    config["inbounds"][0]["route_address"] = ["0.0.0.0/2", "64.0.0.0/2", "128.0.0.0/2", "192.0.0.0/2",
+                                              "::/2", "4000::/2", "8000::/2", "c000::/2"]
 with open(target, "w", encoding="utf-8") as file:
     json.dump(config, file, indent=1)

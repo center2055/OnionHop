@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Serialization;
@@ -10,8 +11,9 @@ namespace OnionHop.Lab.Block;
 /// <param name="TunnelLuid">LUID of the tunnel adapter, 0 while there is none yet.</param>
 /// <param name="AllowLocalNetwork">Home network open, but never port 53 there.</param>
 /// <param name="LabPrograms">ONLY FOR THE EXPERIMENT: programs of the test machine that must keep their connection.</param>
-/// <param name="FilterForwarded">Also block what the computer forwards for others (WSL 2, Hyper-V, containers, hotspot).</param>
-public sealed record BlockRequest(string Program, ulong TunnelLuid, bool AllowLocalNetwork, string[] LabPrograms, bool FilterForwarded);
+/// <param name="FilterForwarded">Also block what the computer forwards for others by normal routing (hotspot, Hyper-V without NAT).</param>
+/// <param name="NeverOutside">Ranges that only mean something inside the tunnel (fake addresses). Closed even if they look like the home network.</param>
+public sealed record BlockRequest(string Program, ulong TunnelLuid, bool AllowLocalNetwork, string[] LabPrograms, bool FilterForwarded, string[] NeverOutside);
 
 [JsonSerializable(typeof(BlockRequest))]
 internal sealed partial class BlockJson : JsonSerializerContext;
@@ -79,6 +81,13 @@ public static class BlockPlan
             {
                 // Without this every program could ask the router's DNS server for names.
                 filters.Add(new("home network: no port 53", layer, 11, false, new Match.RemotePort(53)));
+            }
+
+            foreach (var text in request.NeverOutside)
+            {
+                var network = IPNetwork.Parse(text);
+                var layer = network.BaseAddress.AddressFamily == AddressFamily.InterNetwork ? Layer.ConnectV4 : Layer.ConnectV6;
+                filters.Add(new($"home network: not {text}", layer, 11, false, new Match.RemoteNetwork(network)));
             }
 
             foreach (var layer in BothWays)

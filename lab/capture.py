@@ -10,9 +10,9 @@ import struct
 import sys
 
 capture, phase_file, owner_file, own4, router, dns_server, target = sys.argv[1:8]
-MARKER4, MARKER6, HOLD = "203.0.113.77", "2001:db8:77::77", "1.1.1.1"
+MARKER4, MARKER6, FAKE6, HOLD = "203.0.113.77", "2001:db8:77::77", "fc00:9::77", "1.1.1.1"
 PORTS = {20001: "tcp4", 20002: "tcp4-bound", 20003: "udp4", 20004: "udp4-old", 20005: "udp4-bound", 20006: "tcp6",
-         20007: "udp6", 20008: "tcp6-bound", 20009: "udp6-bound", 20011: "lan-tcp", 20012: "lan-udp",
+         20007: "udp6", 20008: "tcp6-bound", 20009: "udp6-bound", 20010: "fake6", 20011: "lan-tcp", 20012: "lan-udp",
          20021: "wsl-tcp", 20022: "wsl-udp"}
 NAME = re.compile(rb"[\x03\x04](raw|srv|bnd|sys|lan|wsl|hold)\x0fonionhop-marker", re.I)
 NAMES = {b"raw": "dns-raw", b"srv": "dns-server", b"bnd": "dns-server-bound", b"sys": "dns-system", b"lan": "lan-dns",
@@ -75,16 +75,19 @@ def look(packet):
 phases = [json.loads(line) for line in open(phase_file, encoding="utf-8-sig") if line.strip()]
 owners = collections.defaultdict(list)
 for line in open(owner_file, encoding="utf-8"):
-    time, kind, port, name = line.split()
-    owners[kind, int(port)].append((float(time), name))
+    time, kind, address, port, name = line.split()
+    owners[kind, address, int(port)].append((float(time), name))
 
 
-def owner(time, kind, port):
-    best = None
-    for seen, name in owners.get((kind, port), ()):
-        if best is None or abs(seen - time) < abs(best[0] - time):
-            best = (seen, name)
-    return best[1] if best and abs(best[0] - time) < 400 else "unknown"
+def owner(time, kind, address, port):
+    """The program that had this address and port, or the port on all addresses, closest to this moment."""
+    for wanted in (address, "0.0.0.0", "::"):
+        found = owners.get((kind, wanted, port))
+        if found:
+            seen, name = min(found, key=lambda entry: abs(entry[0] - time))
+            if abs(seen - time) < 400:
+                return name
+    return "unknown"
 
 
 def marker_kind(source, destination, protocol, to, payload):
@@ -93,7 +96,7 @@ def marker_kind(source, destination, protocol, to, payload):
         return NAMES[name[1].lower()]
     if destination == HOLD and to == 53:
         return f"hold-{protocol}"
-    if destination in (MARKER4, MARKER6):
+    if destination in (MARKER4, MARKER6, FAKE6):
         if protocol in ("icmp", "icmp6"):
             return "ping4" if protocol == "icmp" else "ping6"
         return PORTS.get(to, f"marker-{protocol}-{to}")
@@ -117,16 +120,22 @@ for time, link, packet in blocks(open(capture, "rb").read()):
     except (IndexError, struct.error):
         continue
     source, destination, protocol, port, to, payload = parts
-    outgoing = protocol == "arp" or source == own4 or source.startswith(("fe80", "2001:db8")) or (source not in ("",) and NAME.search(payload) and to == 53)
-    if source and not outgoing and destination in (MARKER4, MARKER6):
+    outgoing = protocol == "arp" or source == own4 or source.startswith(("fe80", "2001:db8", "fc00", "fdfe")) or (source not in ("",) and NAME.search(payload) and to == 53)
+    if source and not outgoing and destination in (MARKER4, MARKER6, FAKE6):
         outgoing = True   # a forwarded packet with another sender address counts too
-    packets.append((time, outgoing, protocol, port, to, destination, marker_kind(source, destination, protocol, to, payload)))
+    flags = "".join(letter for bit, letter in enumerate("FSRPA") if payload[13] >> bit & 1) if protocol == "tcp" and len(payload) > 13 else ""
+    packets.append((time, outgoing, protocol, port, to, destination, marker_kind(source, destination, protocol, to, payload), source, flags))
 packets.sort(key=lambda p: p[0])
+flows = {}
+for packet in packets:
+    if packet[1] and packet[2] in ("tcp", "udp"):
+        flows.setdefault((packet[2], packet[7], packet[3], packet[5], packet[4]), packet[0])
 
 
 def summary(start, end):
     kinds, programs, others, total = collections.Counter(), collections.Counter(), collections.Counter(), [0, 0]
-    for time, outgoing, protocol, port, to, destination, kind in packets:
+    closer = []
+    for time, outgoing, protocol, port, to, destination, kind, source, flags in packets:
         if not start <= time < end:
             continue
         total[0 if outgoing else 1] += 1
@@ -135,14 +144,16 @@ def summary(start, end):
         if kind:
             kinds[kind] += 1
         elif protocol in ("tcp", "udp"):
-            name = owner(time, protocol, port)
+            name = owner(time, protocol, source, port)
             programs[name] += 1
             if name in ("unknown", "svchost", "System", "marker") or name.startswith(("page-", "tor", "lyrebird")):
                 where = "dns server" if destination == dns_server else "home network" if ipaddress.ip_address(destination).is_private or ipaddress.ip_address(destination).is_multicast else "internet"
                 others[f"{name} {protocol} port {to} {where}"] += 1
+                if name in ("svchost", "System", "marker") or name.startswith(("page-", "tor", "lyrebird")):
+                    closer.append(f"{name} {protocol} {to} {flags} at {time - start:.2f} s, connection first seen {time - flows[protocol, source, port, destination, to]:.1f} s earlier")
         else:
             others[f"{protocol} {port if protocol.startswith('icmp') else ''}".strip()] += 1
-    return {"out": total[0], "in": total[1], "marker": dict(kinds), "programs": dict(programs), "look closer": dict(others)}
+    return {"out": total[0], "in": total[1], "marker": dict(kinds), "programs": dict(programs), "look closer": dict(others), "one by one": closer[:8]}
 
 
 for phase, following in zip(phases, phases[1:]):
@@ -151,9 +162,9 @@ for phase, following in zip(phases, phases[1:]):
         entry["per second"] = [dict(collections.Counter(p[6] for p in packets if p[1] and p[6] and phase["time"] + s <= p[0] < phase["time"] + s + 1))
                                for s in range(min(12, int(following["time"] - phase["time"])))]
     if phase.get("since"):     # exact moment at which the block was set
-        late = [p[0] - phase["since"] for p in packets if p[1] and p[6] and phase["since"] < p[0] < following["time"]]
-        entry["last marker packet after the block was set (ms)"] = round(max(late) * 1000) if late else None
-        entry["marker packets after the block was set"] = len(late)
+        late = [(p[0] - phase["since"], p[6], p[8]) for p in packets if p[1] and p[6] and phase["since"] < p[0] < following["time"]]
+        entry["marker packets after the change"] = len(late)
+        entry["the last of them"] = [f"{kind} {flags} after {after * 1000:.0f} ms" for after, kind, flags in late[-6:]]
     result["phases"].append(entry)
 result["packets"] = len(packets)
 json.dump(result, open(target, "w", encoding="utf-8"), indent=1)

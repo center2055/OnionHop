@@ -107,6 +107,13 @@ function SetTime($result) {
     return 0
 }
 
+# Every change stands between two marks, so that no packet from before the change is counted as one from after it.
+function Set-Block([string]$name, [string]$arguments) {
+    Phase "(changing) $name"
+    $script:LastSet = Block $arguments
+    Phase $name (SetTime $script:LastSet)
+}
+
 # ---- results ----
 $script:Rows = @()
 function Case([string]$name, [string]$expected, [string]$seen, [bool]$passed) {
@@ -135,11 +142,12 @@ function Get-Machine {
 function Add-TestIPv6($machine) {
     New-NetIPAddress -InterfaceIndex $machine.Index -IPAddress '2001:db8:1::5' -PrefixLength 64 -ErrorAction SilentlyContinue | Out-Null
     New-NetNeighbor -InterfaceIndex $machine.Index -IPAddress 'fe80::77' -LinkLayerAddress '02-00-00-00-00-77' -State Permanent -ErrorAction SilentlyContinue | Out-Null
-    New-NetRoute -InterfaceIndex $machine.Index -DestinationPrefix '2001:db8:77::/48' -NextHop 'fe80::77' -ErrorAction SilentlyContinue | Out-Null
+    foreach ($range in '2001:db8:77::/48', 'fc00:9::77/128') { New-NetRoute -InterfaceIndex $machine.Index -DestinationPrefix $range -NextHop 'fe80::77' -ErrorAction SilentlyContinue | Out-Null }
 }
 
 function Start-Capture {
-    $ids = @((Run pktmon.exe 'list' 30).Text -split "`r?`n" | ForEach-Object { if ($_ -match '^\s*(\d+)\s+[0-9A-Fa-f]{2}(-[0-9A-Fa-f]{2}){5}\s') { $Matches[1] } })
+    # Only the real adapters: the virtual ones of WSL show packets before the computer decides about them.
+    $ids = @((Run pktmon.exe 'list' 30).Text -split "`r?`n" | ForEach-Object { if ($_ -notmatch 'Virtual Ethernet' -and $_ -match '^\s*(\d+)\s+[0-9A-Fa-f]{2}(-[0-9A-Fa-f]{2}){5}\s') { $Matches[1] } })
     [void](Run pktmon.exe 'stop' 20)
     $result = Run pktmon.exe "start --capture --comp $($ids -join ' ') --pkt-size 160 --file-name $Lab\logs\capture.etl --file-size 2048" 30
     Say "capture on the adapters $($ids -join ', '): $($result.Code)"
@@ -215,16 +223,16 @@ function Get-Luid([string]$name) {
 }
 
 # Starts the tunnel program with its final rules and waits until the adapter carries routes.
-function Start-Tunnel([string]$strict, [string]$stack, [int]$epoch) {
+function Start-Tunnel([string]$strict, [string]$stack, [int]$epoch, [string]$routes = '') {
     $config = "$Lab\tunnel-$epoch.json"
-    Say (Run python.exe "`"$Source\singbox_config.py`" $config $Core $strict $stack $epoch $Lab\logs\sing-box-$epoch.log" 20).Text
+    Say (Run python.exe "`"$Source\singbox_config.py`" $config $Core $strict $stack $epoch $Lab\logs\sing-box-$epoch.log $routes" 20).Text
     $check = Run "$Core\sing-box.exe" "check -c $config" 20
     if ($check.Code -ne 0) { Say "config refused: $($check.Text)" }
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $script:Tunnel = Start-Process "$Core\sing-box.exe" "run -c $config -D $Lab\data" -WindowStyle Hidden -PassThru -RedirectStandardError "$Lab\logs\sing-box-$epoch.err"
     $ready = $false
     while ($watch.Elapsed.TotalSeconds -lt 40 -and -not $script:Tunnel.HasExited) {
-        if (Select-String -Path "$Lab\logs\sing-box-$epoch.log" -Pattern 'sing-box started' -Quiet -ErrorAction SilentlyContinue) { $ready = $true; break }
+        if ((Test-Path "$Lab\logs\sing-box-$epoch.log") -and (Select-String -Path "$Lab\logs\sing-box-$epoch.log" -Pattern 'sing-box started' -Quiet)) { $ready = $true; break }
         Start-Sleep -Milliseconds 100
     }
     Say "tunnel program (strict_route $strict, stack $stack): ready=$ready after $([int]$watch.ElapsedMilliseconds) ms, adapter $(Get-Luid OnionHop)"

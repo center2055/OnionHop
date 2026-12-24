@@ -3,6 +3,7 @@
 //   marker send --log <file> --seconds <n> --own4 <address of the real adapter> [--own6 <address>] --dns <server> --router <address>
 //   marker hold --log <file> --seconds <n>       connections that are open before the block and stay in use
 //   marker page --log <file> --seconds <n>       a normal program that knows nothing of a proxy asks Tor's own check page
+//   marker reach --log <any>                    one connection to 1.1.1.1, says how it went
 //   marker owners --log <file> --seconds <n>     which program owns which port (needs administrator rights)
 //
 // Every kind has its own port, so that the capture can tell them apart. 203.0.113.0/24 and 2001:db8::/32 are
@@ -17,14 +18,15 @@ using System.Text.Json;
 
 var options = new Dictionary<string, string>();
 for (var i = 1; i + 1 < args.Length; i += 2) { options[args[i][2..]] = args[i + 1]; }
-var log = options["log"];
-var end = DateTime.UtcNow.AddSeconds(int.Parse(options["seconds"]));
+var log = options.GetValueOrDefault("log", "");
+var end = DateTime.UtcNow.AddSeconds(int.Parse(options.GetValueOrDefault("seconds", "5")));
 switch (args[0])
 {
     case "send": await Send(); break;
     case "hold": await Hold(); break;
     case "owners": Owners(); break;
     case "page": await Page(); break;
+    case "reach": await Reach(); break;
 }
 
 return 0;
@@ -57,6 +59,8 @@ async Task Send()
         Repeat("lan-tcp", 200, _ => Tcp(router, 20011, null)),
         Repeat("lan-udp", 100, _ => Udp(router, 20012, null, payload)),
         Repeat("lan-dns", 100, n => Udp(router, 53, null, Question($"q{n}.lan.onionhop-marker.example"))),
+        // An address out of the range of the fake addresses that a program still remembers.
+        Repeat("fake6", 100, _ => Udp(IPAddress.Parse("fc00:9::77"), 20010, null, payload)),
         Repeat("tcp6", 100, _ => Tcp(target6, 20006, null)),
         Repeat("udp6", 100, _ => Udp(target6, 20007, null, payload)),
     };
@@ -183,6 +187,15 @@ async Task Hold()
     void Say(string text) { lock (writer) { writer.WriteLine($"{Unix():F3} {text}"); } }
 }
 
+async Task Reach()
+{
+    using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+    using var limit = new CancellationTokenSource(4000);
+    try { await socket.ConnectAsync(IPAddress.Parse("1.1.1.1"), 443, limit.Token); Console.WriteLine("connected"); }
+    catch (SocketException e) { Console.WriteLine($"error {e.SocketErrorCode}"); }
+    catch (OperationCanceledException) { Console.WriteLine("no answer"); }
+}
+
 // A new connection each time. The page answers whether the request came out of Tor.
 async Task Page()
 {
@@ -205,15 +218,15 @@ async Task Page()
     }
 }
 
-// Every 200 ms: protocol, local port and program of every socket. Later this names the owner of each captured packet.
+// Every 50 ms: protocol, local port and program of every socket. Later this names the owner of each captured packet.
 void Owners()
 {
     using var writer = new StreamWriter(log) { AutoFlush = true };
     var names = new Dictionary<int, string>();
-    var last = new Dictionary<(string, int), string>();
+    var last = new Dictionary<(string, string, int), string>();
     while (DateTime.UtcNow < end)
     {
-        foreach (var (kind, port, pid) in Tables.Read())
+        foreach (var (kind, address, port, pid) in Tables.Read())
         {
             if (!names.TryGetValue(pid, out var name))
             {
@@ -221,14 +234,14 @@ void Owners()
                 names[pid] = name;
             }
 
-            if (!last.TryGetValue((kind, port), out var before) || before != name)
+            if (!last.TryGetValue((kind, address, port), out var before) || before != name)
             {
-                last[(kind, port)] = name;
-                writer.WriteLine($"{Unix():F3} {kind} {port} {name.Replace(' ', '_')}");
+                last[(kind, address, port)] = name;
+                writer.WriteLine($"{Unix():F3} {kind} {address} {port} {name.Replace(' ', '_')}");
             }
         }
 
-        Thread.Sleep(200);
+        Thread.Sleep(50);
     }
 }
 
@@ -237,17 +250,17 @@ internal static partial class Tables
     [LibraryImport("iphlpapi.dll")] private static partial uint GetExtendedTcpTable(nint table, ref uint size, int order, uint family, int tableClass, uint reserved);
     [LibraryImport("iphlpapi.dll")] private static partial uint GetExtendedUdpTable(nint table, ref uint size, int order, uint family, int tableClass, uint reserved);
 
-    public static List<(string Kind, int Port, int Pid)> Read()
+    public static List<(string Kind, string Address, int Port, int Pid)> Read()
     {
-        var found = new List<(string, int, int)>();
-        // Row sizes and offsets of MIB_TCPROW_OWNER_PID, MIB_TCP6ROW_OWNER_PID, MIB_UDPROW_OWNER_PID, MIB_UDP6ROW_OWNER_PID.
-        Add("tcp", true, 2, 24, 8, 20);
-        Add("tcp", true, 23, 56, 20, 52);
-        Add("udp", false, 2, 12, 4, 8);
-        Add("udp", false, 23, 28, 20, 24);
+        var found = new List<(string, string, int, int)>();
+        // Row size, offset of address, port and process of MIB_TCPROW_OWNER_PID, MIB_TCP6ROW_OWNER_PID, MIB_UDPROW_OWNER_PID, MIB_UDP6ROW_OWNER_PID.
+        Add("tcp", true, 2, 24, 4, 8, 20);
+        Add("tcp", true, 23, 56, 0, 20, 52);
+        Add("udp", false, 2, 12, 0, 4, 8);
+        Add("udp", false, 23, 28, 0, 20, 24);
         return found;
 
-        void Add(string kind, bool tcp, uint family, int row, int portAt, int pidAt)
+        void Add(string kind, bool tcp, uint family, int row, int addressAt, int portAt, int pidAt)
         {
             uint size = 0;
             _ = tcp ? GetExtendedTcpTable(0, ref size, 0, family, 5, 0) : GetExtendedUdpTable(0, ref size, 0, family, 1, 0);
@@ -261,7 +274,9 @@ internal static partial class Tables
                 {
                     var at = memory + 4 + i * row;
                     var port = (Marshal.ReadByte(at + portAt) << 8) | Marshal.ReadByte(at + portAt + 1);
-                    found.Add((kind, port, Marshal.ReadInt32(at + pidAt)));
+                    var address = new byte[family == 2 ? 4 : 16];
+                    Marshal.Copy(at + addressAt, address, 0, address.Length);
+                    found.Add((kind, new IPAddress(address).ToString(), port, Marshal.ReadInt32(at + pidAt)));
                 }
             }
             finally { Marshal.FreeHGlobal(memory); }

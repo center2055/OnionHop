@@ -52,6 +52,13 @@ public sealed unsafe class FilterEngine : IDisposable
     /// <summary>Removes whatever carries our provider key, also what an older version or a killed helper left behind.</summary>
     public void TurnOff() => InTransaction(RemoveEverything);
 
+    /// <summary>ONLY FOR THE EXPERIMENT: takes away the block filter of IPv4 connections.</summary>
+    public void DeleteOneForTest()
+    {
+        var key = new FilterSpec("everything else", Layer.ConnectV4, 0, false).Key;
+        ForEachOwnFilter(filter => { if (filter->Key == key) { Check(FwpmFilterDeleteById0(_engine, filter->Id), "delete a filter"); } });
+    }
+
     /// <summary>Reads everything back from Windows and compares it with what the stored request should have produced.</summary>
     public BlockReport Read()
     {

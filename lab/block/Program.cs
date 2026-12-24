@@ -1,9 +1,10 @@
 // The traffic block of OnionHop for Windows, as a console program for experiment E2.
 //
-//   block on --program <path> [--adapter <name>] [--local-network] [--lab-program <path>]... [--no-forward-filter] [--stay]
+//   block on --program <path> [--adapter <name>] [--local-network] [--lab-program <path>]... [--no-forward-filter] [--never <range>]... [--stay]
 //   block off
 //   block status
 //   block watchdog --after <seconds>        (only for the experiment)
+//   block damage                            (only for the experiment: deletes one filter, so that status has something to find)
 //
 // Exit codes: 0 = the block is on and complete (on, status) or off (off), 1 = error, 3 = the block is off, 4 = something is missing or changed.
 using OnionHop.Lab.Block;
@@ -49,6 +50,13 @@ try
             return Print(engine.Read());
         }
 
+        case "damage":
+        {
+            using var engine = new FilterEngine();
+            engine.DeleteOneForTest();
+            return Print(engine.Read());
+        }
+
         case "watchdog":
         {
             Thread.Sleep(TimeSpan.FromSeconds(int.Parse(args[2])));
@@ -77,6 +85,7 @@ static BlockRequest ReadRequest(string[] args)
     var local = false;
     var forwarded = true;
     var lab = new List<string>();
+    var never = new List<string>();
     for (var i = 0; i < args.Length; i++)
     {
         switch (args[i])
@@ -88,13 +97,14 @@ static BlockRequest ReadRequest(string[] args)
                 break;
             case "--local-network": local = true; break;
             case "--lab-program": lab.Add(Path.GetFullPath(args[++i])); break;
+            case "--never": never.Add(args[++i]); break;
             case "--no-forward-filter": forwarded = false; break;
             case "--stay": break;
             default: throw new ArgumentException($"Unknown option {args[i]}.");
         }
     }
 
-    return new BlockRequest(program ?? throw new ArgumentException("--program is missing."), luid, local, [.. lab], forwarded);
+    return new BlockRequest(program ?? throw new ArgumentException("--program is missing."), luid, local, [.. lab], forwarded, [.. never]);
 }
 
 static int Print(BlockReport report)
