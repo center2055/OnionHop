@@ -66,6 +66,38 @@ public sealed class SystemProxyCleanupTests
     }
 
     [Fact]
+    public void Only_a_proxy_of_OnionHop_can_be_dead()
+    {
+        Assert.True(WindowsProxyService.IsDeadOnionHopProxy(WindowsProxyService.BuildProxyValue(Lab.LabComputer.FreePort(), null)));
+        Assert.False(WindowsProxyService.IsDeadOnionHopProxy($"proxy.example.com:{Lab.LabComputer.FreePort()}"));
+        Assert.False(WindowsProxyService.IsDeadOnionHopProxy(null));
+    }
+
+    // "connect" on the command line switched off the proxy of the app, and programs went out directly.
+    [Fact]
+    public void A_connect_clears_only_a_proxy_nobody_listens_at()
+    {
+        var events = new List<string>();
+        var app = new TcpListener(IPAddress.Loopback, 0);
+        app.Start();
+        using var client = FakeAdminHelper.CreateConnectedClient(new(), []);
+        FakeAdminHelper.Set(client, "_isConnected", false);
+        FakeAdminHelper.Set(client, "_isConnecting", true);
+        FakeAdminHelper.Set(client, "_proxyService", new FakeProxy(events)
+        {
+            Enabled = WindowsProxyService.BuildProxyValue(((IPEndPoint)app.LocalEndpoint).Port, null)
+        });
+        var clear = typeof(OnionHopClient).GetMethod("ClearDeadSystemProxy", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        clear.Invoke(client, null);
+        Assert.Empty(events);
+
+        app.Stop();
+        clear.Invoke(client, null);
+        Assert.Equal(["leftover cleared"], events);
+    }
+
+    [Fact]
     public void A_leftover_proxy_is_cleared_at_the_start_unless_something_still_listens()
     {
         var events = new List<string>();

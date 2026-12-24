@@ -73,6 +73,26 @@ public sealed class WindowsSystemProxyTests : IDisposable
     }
 
     [LabFact("windows")]
+    public void Two_OnionHops_do_not_take_the_proxy_from_each_other()
+    {
+        Setting = (null, 0);
+        var app = new WindowsProxyService();
+        app.ApplyTorProxy(_torPort, HttpPort, _ => { });
+        using var torOfTheCommandLine = new TcpListener(IPAddress.Loopback, 0);
+        torOfTheCommandLine.Start();
+        var commandLine = new WindowsProxyService();
+        commandLine.ApplyTorProxy(((IPEndPoint)torOfTheCommandLine.LocalEndpoint).Port, null, _ => { });
+        var second = Setting;
+
+        Assert.False(app.ReapplyIfLost(_torPort, HttpPort, _ => { }));
+        Assert.True(Setting == second, "The regular check of the first OnionHop replaced the proxy of the second one, which works.");
+
+        // Nobody listens at the proxy of the first one any more.
+        commandLine.RestorePreviousProxy(_ => { });
+        Assert.True(Setting.Enabled == 0, "The second OnionHop put back the proxy of the first one, which has ended.");
+    }
+
+    [LabFact("windows")]
     public void The_proxy_of_another_program_is_left_alone()
     {
         Setting = (Foreign, 1);

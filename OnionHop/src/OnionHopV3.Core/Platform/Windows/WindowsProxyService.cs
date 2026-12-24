@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
@@ -78,7 +79,9 @@ internal sealed class WindowsProxyService : IProxyService
             return;
         }
 
-        key.SetValue("ProxyEnable", _previousProxyEnabled ?? 0, RegistryValueKind.DWord);
+        // The setting from before may be the proxy of another OnionHop, which has ended since.
+        var enable = IsDeadOnionHopProxy(_previousProxy) ? 0 : _previousProxyEnabled ?? 0;
+        key.SetValue("ProxyEnable", enable, RegistryValueKind.DWord);
         if (_previousProxy is not null)
         {
             key.SetValue("ProxyServer", _previousProxy, RegistryValueKind.String);
@@ -163,6 +166,12 @@ internal sealed class WindowsProxyService : IProxyService
                         "Another program changed it, so OnionHop will not overwrite it. Disconnect and reconnect once that program is closed.");
                 }
 
+                return false;
+            }
+
+            if (enabled && !IsDeadOnionHopProxy(server))
+            {
+                // Another OnionHop connected after this one, and its proxy leads to Tor as well.
                 return false;
             }
 
@@ -254,6 +263,10 @@ internal sealed class WindowsProxyService : IProxyService
     /// </summary>
     internal static bool IsAlive(string proxy, IEnumerable<IPEndPoint> tcpListeners) =>
         tcpListeners.Any(listener => System.Text.RegularExpressions.Regex.IsMatch(proxy, $@":{listener.Port}\b"));
+
+    /// <summary>True for a proxy that an OnionHop set and that has no Tor behind it any more.</summary>
+    internal static bool IsDeadOnionHopProxy(string? proxy) =>
+        IsOnionHopProxyValue(proxy) && !IsAlive(proxy!, IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners());
 
     [DllImport("wininet.dll", SetLastError = true)]
     private static extern bool InternetSetOption(IntPtr hInternet, int dwOption, IntPtr lpBuffer, int dwBufferLength);

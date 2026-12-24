@@ -6,7 +6,6 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -1118,7 +1117,7 @@ public sealed class OnionHopClient : IDisposable
             // session's (now dead, per-session) ports, breaking all browsing - in TUN mode nothing
             // would ever correct it ("connected but no websites load"). Heal our own leftovers before
             // this connect; foreign proxies are never touched.
-            _proxyService.ClearStaleTorProxy(RaiseLog);
+            ClearDeadSystemProxy();
 
             OnionHopConnectOptions resolvedOptions;
             FailedOutsideTor = false;
@@ -1820,11 +1819,18 @@ public sealed class OnionHopClient : IDisposable
     /// </summary>
     public void ClearLeftoverSystemProxy()
     {
+        if (!_isConnected && !_isConnecting)
+        {
+            ClearDeadSystemProxy();
+        }
+    }
+
+    // The proxy of another OnionHop that is connected stays: without it, traffic would go out directly there.
+    private void ClearDeadSystemProxy()
+    {
         try
         {
-            if (!_isConnected && !_isConnecting &&
-                _proxyService.GetEnabledSystemProxy() is { } proxy &&
-                !WindowsProxyService.IsAlive(proxy, IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners()))
+            if (WindowsProxyService.IsDeadOnionHopProxy(_proxyService.GetEnabledSystemProxy()))
             {
                 _proxyService.ClearStaleTorProxy(RaiseLog);
             }

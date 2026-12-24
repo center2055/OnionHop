@@ -82,6 +82,8 @@ internal sealed class CliHost : IAsyncDisposable
     private readonly SmartConnectAdvisor _advisor = new();
     private readonly SmartConnectSession _smartConnect;
     private readonly SettingsService _settingsService = new();
+    // Windows, another VPN or a second OnionHop can take the system proxy away while this one is connected.
+    private readonly Timer _proxyCheck;
     private readonly object _statusLock = new();
     private readonly object _consoleLock = new();
     private CancellationTokenSource? _connectCts;
@@ -114,6 +116,7 @@ internal sealed class CliHost : IAsyncDisposable
         _client.DependencyUpdated += (_, update) => OnDependencyUpdated(update);
         _client.StatusUpdated += (_, update) => OnStatusUpdated(update);
         _client.LoadCachedBridgeMetadata();
+        _proxyCheck = new Timer(_ => _client.VerifySystemProxyStillApplied(), null, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(15));
     }
 
     // ----- Banner / help ----------------------------------------------------------------------
@@ -1678,6 +1681,7 @@ internal sealed class CliHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await ShutdownAsync();
+        await _proxyCheck.DisposeAsync();
         _connectCts?.Dispose();
         _client.Dispose();
     }
