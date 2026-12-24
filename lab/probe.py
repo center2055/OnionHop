@@ -268,9 +268,21 @@ def web(url, limit=60):
         return {"status": 0, "err": error_name(reason) if isinstance(reason, OSError) else type(reason).__name__, "ms": ms(start)}
 
 
+def webs(*urls):
+    """Several real pages one after the other, with the time for the name on its own."""
+    out = []
+    for url in urls:
+        host = url.split("/")[2]
+        begin = time.time()
+        name = resolve(host)
+        page = web(url, 20)
+        out.append({"at": round(begin, 2), "host": host, "name_ms": name["ms"], "name": name.get("err", "ok"), "status": page["status"], "err": page.get("err", ""), "ms": page["ms"]})
+    return {"pages": out}
+
+
 if __name__ == "__main__":
     call = json.loads(sys.argv[1])
-    function = {"http": http, "resolve": resolve, "dns": dns, "udp": udp, "ping": ping, "bound": bound, "stream": stream, "until": until, "web": web, "search": search, "listen": listen}.get(call["op"])
+    function = {"http": http, "resolve": resolve, "dns": dns, "udp": udp, "ping": ping, "bound": bound, "stream": stream, "until": until, "web": web, "search": search, "listen": listen, "webs": webs}.get(call["op"])
     if call["op"] == "literal":
         address, port, name = call["args"][:3]
         first = hello(name) if call.get("tls") else None

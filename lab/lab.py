@@ -59,10 +59,11 @@ def home(w, resolved=False, blocked_late=True):
     to_home = {"way": "home", "tor": "", "net": True, "tordns": False, "addr": "real"}
     for suffix in ("lan", "home.arpa", "corp.internal"):
         w.case(f"Printer name at home, .{suffix}", "tor", "http", "prn{}." + suffix, expect=to_home)
-    if not resolved:
+    if not resolved or not blocked_late:
         w.case("Printer name without a dot", "tor", "http", "prn{}", expect=to_home)
     w.case("Printer name .local, printer answers by multicast", "tor", "http", "mprn{}.local", expect={"way": "home", "tor": "", "tordns": False, "addr": "real"})
-    w.case("LIMIT: printer name .local that only the router knows is not found", "tor", "http", "prn{}.local", expect={"way": "", "tordns": False, "tor": ""})
+    if not resolved or not blocked_late:
+        w.case("LIMIT: printer name .local that only the router knows is not found", "tor", "http", "prn{}.local", expect={"way": "", "tordns": False, "tor": ""})
     literal(w, "Home address that is not in the attached network", "tor", "10.9.0.5", expect={"way": "homefar", "tor": ""})
     literal(w, "LIMIT: blocked program reaches a device in the attached network", "blocked", "192.168.77.50", expect={"way": "home"})
     if blocked_late:
@@ -127,6 +128,8 @@ def udp(w, fake6=True):
     if address:
         w.keep("Ping, direct program, fake address", "direct", w.probe("direct", "ping", address[0]), {})
         w.keep("Ping, Tor program, fake address: refused", "tor", w.probe("tor", "ping", address[0]), {"way": ""})
+    w.keep("Ping, direct program, real address", "direct", w.probe("direct", "ping", "192.0.2.10"), {})
+    w.keep("Ping, Tor program, real address: refused", "tor", w.probe("tor", "ping", "192.0.2.10"), {"way": ""})
 
 
 def bridge(w, addr="real"):
@@ -670,6 +673,10 @@ def world_some(w):
     w.case("Program without a rule: direct", "other", "http", expect=DIRECT)
     w.case("Program without a rule: UDP goes out", "other", "udp", args=("{}",), expect={"way": "direct"})
     w.case("Tor program: UDP refused", "tor", "udp", args=("{}",), expect=REFUSED)
+    address = w.probe("other", "resolve", w.token() + ".v4only.example")["addrs"]
+    w.keep("Ping, program without a rule, fake address", "other", w.probe("other", "ping", [a for a in address if ":" not in a][0]), {})
+    w.keep("Ping, program without a rule, real address", "other", w.probe("other", "ping", "192.0.2.10"), {})
+    w.keep("Ping, Tor program, real address", "tor", w.probe("tor", "ping", "192.0.2.10"), {})
     w.case("Blocked program", "blocked", "http", expect={**NONE})
     w.case(".onion, program without a rule", "other", "http", "{}" + "a" * 40 + ".onion", expect={"way": "tor", "tor": "name", "net": False, "tordns": False})
     w.case("TXT question, program without a rule", "other", "dns", args=("TXT",), expect={"answers": "txt-from-tor", "wire": False})
@@ -833,8 +840,20 @@ def full(w, resolved, tail):
         w.case("The system gives the real adapter its domains back, also '~.': Tor program", "tor", "http", expect={"net": False, "wire": False, "way": "tor"})
         w.case("The same: name without an MX entry", "tor", "search", "nx{}.web.example", args=("MX",), expect={"net": False, "wire": False})
         w.case("The same: direct program", "direct", "http", expect={"way": "direct"})
-        w.case("LIMIT: the same: printer name with the search domain is not found", "tor", "http", "prn{}.corp.internal", expect={"way": "", "net": False})
+        w.case("The same: printer name with the search domain is still found, because the tunnel has the domain too", "tor", "http", "prn{}.corp.internal", expect={"way": "home"})
         w.inner("resolvectl domain eth0 ''")
+    w.group = "change of the network"
+    w.inner("ip addr flush dev eth0 scope global; ip addr add 192.168.88.10/24 dev eth0; ip route replace default via 192.168.88.1" + ("; resolvectl dns eth0 192.168.88.1" if resolved else ""))
+    if not resolved:
+        w.resolv_conf("192.168.88.1")
+    w.keep("Other network, new address and DNS server: direct program", "direct", w.probe("direct", "until", w.token("c"), ".v4only.example", "dst=192.0.2.13", 30), {"within_ms": 10000})
+    w.case("Other network: Tor program", "tor", "http", expect={"way": "tor", "tor": "name", "net": False, "wire": False})
+    w.case("Other network: front name of a bridge program", "bridge", "http", "{}.front.example", expect={"way": "direct", "net": True})
+    w.case("Other network: printer name", "tor", "http", "prn{}.lan", expect={"way": "home"})
+    w.inner("ip addr flush dev eth0 scope global; ip addr add 192.168.77.10/24 dev eth0; ip route replace default via 192.168.77.1" + ("; resolvectl dns eth0 192.168.77.1" if resolved else ""))
+    if not resolved:
+        w.resolv_conf("192.168.77.1")
+    w.keep("Back in the first network: direct program", "direct", w.probe("direct", "until", w.token("c"), ".v4only.example", "dst=192.0.2.10", 30), {"within_ms": 10000})
     w.stop()
     w.inner("nft delete table inet onionhop" + ("; resolvectl domain eth0 corp.internal" if resolved else ""))
     w.group = "after stop"
@@ -995,11 +1014,25 @@ def world_real(w):
             os.remove(f"{data}/{name}")
         else:
             shutil.rmtree(f"{data}/{name}")
-    early = w.later("direct", "web", "https://www.debian.org/", 20)
+    pages = [f"https://{site}/" for site in ("www.debian.org", "www.eff.org", "www.kernel.org", "www.python.org", "archive.org")]
+    early = w.later("direct", "webs", *pages)
     child, percent, seconds = boot()
     w.fact("Tor starts for the first time behind the tunnel", percent == 100, f"{percent} % after {seconds} s")
+    def tell(got):
+        text = []
+        for page in got.get("pages", []):
+            asked = [e for e in w.events(w.home_log) if e.get("what") == "dns" and e["name"] == page["host"] and e["t"] > page["at"] - 0.1]
+            text.append(f"{page['host']} {page['status'] or page['err']}, name {page['name_ms']} ms, page {page['ms']} ms, asked at the router after " + "/".join(f"{e['type']} {round((e['t'] - page['at']) * 1000)}" for e in asked) + " ms")
+        return "; ".join(text)
+
     got = early()
-    w.fact("A direct program meanwhile", got.get("status") == 200 and got["ms"] < 5000, json.dumps(got))
+    w.fact("A direct program meanwhile, five sites", sum(p["status"] == 200 and p["ms"] < 3000 for p in got.get("pages", [])) >= 4, tell(got))
+    got = w.probe("direct", "webs", "https://www.gnu.org/", "https://www.mozilla.org/", "https://www.sqlite.org/", "https://www.openssl.org/", "https://www.wikipedia.org/", limit=100)
+    w.fact("A direct program afterwards, five other sites", sum(p["status"] == 200 and p["ms"] < 3000 for p in got.get("pages", [])) >= 4, tell(got))
+    host = next((p["host"] for p in got.get("pages", []) if p["ms"] > 3000), "")
+    if host:
+        lines = [re.sub(r"\d+\.\d+\.\d+\.\d+|[0-9a-f]+:[0-9a-f:]+:[0-9a-f]+", "<address>", line)[-170:] for line in open(w.box_log).read().splitlines() if host in line]
+        w.notes.append("slow site " + host + ": " + " | ".join(lines[:14]))
     w.fact("Tor ready: the switch is told to the running sing-box", switch(w, "ready"), "HTTP 204 expected")
     sites("recommended")
     six("recommended")
