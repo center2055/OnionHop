@@ -377,6 +377,76 @@ def pulse(stop):
         stop.wait(1)
 
 
+def only_some_apps(fake, stop):
+    """'Only some apps' as a whole. What really leaves the computer, with and without the rule for datagrams without a program?
+    Windows' own packet monitor counts; what the tunnel adapter itself carries (from 172.19.0.1) is taken out."""
+    chosen, other = install("Chosen App", "Chosen App.exe"), install("Other App", "Other App.exe")
+    udp = str(common.UDP_PORT)
+    kinds = [
+        ("Chosen program, TCP", chosen, lambda ip: [ip, "8001"], 1, False, False),
+        ("Chosen program, 30 UDP sockets that stay open", chosen, lambda ip: ["-udpopen", "udp4", ip, udp, "30"], 1, False, False),
+        ("Chosen program, 50 starts, one datagram, ends at once", chosen, lambda ip: ["-udpexit", ip, udp, "0"], 50, True, False),
+        ("Chosen program, 50 datagrams, every socket closed at once", chosen, lambda ip: ["-udpclose", ip, udp, "50"], 1, True, False),
+        ("Other program, TCP", other, lambda ip: [ip, "8001"], 1, True, True),
+        ("Other program, 30 UDP sockets that stay open", other, lambda ip: ["-udpopen", "udp4", ip, udp, "30"], 1, True, True),
+        ("Other program, 50 datagrams, every socket closed at once (LIMIT)", other, lambda ip: ["-udpclose", ip, udp, "50"], 1, True, False),
+    ]
+    folder = [pattern(chosen.parent)]
+    run("pktmon", "stop")
+    run("pktmon", "filter", "remove")
+    say("filter:", run("pktmon", "filter", "add", "lab", "-i", "203.0.113.0/24"))
+    say("start:", run("pktmon", "start", "--capture", "--comp", "nics", "--pkt-size", "100", "--file-name", WORK / "wire.etl")[0])
+    way = {"type": "socks", "server": "127.0.0.1", "server_port": 9250, "version": "5", "network": "tcp"}
+    addresses = {}
+    for number, rule in enumerate((False, True)):
+        log = str(WORK / f"apps-{number}.log")
+        config = {
+            "log": {"level": "debug", "output": log, "timestamp": True},
+            "dns": {"servers": [{"type": "local", "tag": "network"}]},
+            "inbounds": [{"type": "tun", "tag": "tun-in", "address": ["172.19.0.1/30"], "auto_route": True, "strict_route": False, "dns_mode": "disabled", "stack": "mixed", "route_address": [common.NET + "0/24"]}],
+            "outbounds": [{**way, "tag": "tor-chosen", "username": "<torS0X>0", "password": "token-of-the-chosen-app"}, {"type": "direct", "tag": "direct"}],
+            "route": {"auto_detect_interface": True, "default_domain_resolver": "network", "find_process": True, "final": "direct", "rules": [
+                {"process_path_regex": folder, "network": "udp", "action": "reject"},
+                {"process_path_regex": folder, "outbound": "tor-chosen"}] + ([
+                    {"type": "logical", "mode": "and", "rules": [{"network": "udp"}, {"process_path_regex": ["."], "invert": True}], "action": "reject"}] if rule else [])},
+        }
+        core = start_tunnel(config, log, "only-some-apps" if rule else "only-some-apps-without-rule", 80)
+        jobs = []
+        for index, (_, program, arguments, starts, _, _) in enumerate(kinds):
+            ip = addresses[index, rule] = common.NET + str(131 + 20 * number + index)
+            jobs += [subprocess.Popen([str(program), *arguments(ip)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for _ in range(starts)]
+        for job in jobs:
+            try:
+                job.wait(40)
+            except subprocess.TimeoutExpired:
+                tree(job.pid)
+        time.sleep(2)
+        core.kill()
+        core.wait()
+        time.sleep(2)
+    say("stop:", run("pktmon", "stop")[0], "text:", run("pktmon", "etl2txt", WORK / "wire.etl", "--out", WORK / "wire.txt")[0])
+    fake.kill()
+    stop.set()
+    raw = (WORK / "wire.txt").read_bytes()
+    text = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8", errors="replace")
+    wire, inside = {}, {}
+    for source, port, target in re.findall(r"(\d+\.\d+\.\d+\.\d+)\.(\d+) > (203\.0\.113\.\d+)\.\d+:", text):
+        (inside if source.startswith("172.19.0.") else wire).setdefault(target, set()).add(port)
+    (OUT / "wire-sample.txt").write_text("\n".join(re.sub(r"\b(?!203\.0\.113\.|172\.19\.0\.)\d+\.\d+\.\d+\.\d+\.(\d+) >", r"(real adapter).\1 >", line) for line in text.splitlines() if " > 203.0.113." in line)[:6000], encoding="utf-8")
+    logins = [json.loads(line) for line in (OUT / "socks-apps.jsonl").read_text().splitlines()]
+    lines = ["### Windows, 'only some apps' as a whole: packets on the real adapter (pktmon, counted by source port)", "",
+             "Counter test: the same without the last rule. Expected 'something' or 'nothing' on the wire. In brackets: sent into the tunnel.", "",
+             "| Case | Without the rule: expected | seen | With the rule: expected | seen | Through Tor with its login | Passed |", "|---|---|---|---|---|---|---|"]
+    word = {True: "something", False: "nothing"}
+    for index, (title, _, _, _, off, on) in enumerate(kinds):
+        seen = [len(wire.get(addresses[index, rule], ())) for rule in (False, True)]
+        sent = [len(inside.get(addresses[index, rule], ())) for rule in (False, True)]
+        tor = [sum(entry["host"] == addresses[index, rule] and entry["password"] == "token-of-the-chosen-app" for entry in logins) for rule in (False, True)]
+        good = [bool(n) for n in seen] == [off, on] and all(bool(n) == title.startswith("Chosen program, TCP") for n in tor)
+        lines.append(f"| {title} | {word[off]} | {seen[0]} ({sent[0]}) | {word[on]} | {seen[1]} ({sent[1]}) | {tor[0]} and {tor[1]} | {'yes' if good else 'NO'} |")
+    SECTIONS.append("\n".join(lines) + "\n")
+
+
 def alone(part):
     """IPv6 (six) or many connections (stress), each with the tunnel on a machine of its own: run 3 lost the machine there."""
     log, socks = str(WORK / f"{part}.log"), OUT / f"socks-{part}.jsonl"
@@ -384,6 +454,8 @@ def alone(part):
     stop = threading.Event()
     threading.Thread(target=pulse, args=(stop,), daemon=True).start()
     time.sleep(3)
+    if part == "apps":
+        return only_some_apps(fake, stop)
     if part == "six":
         cases = []
         for ident, title, ip in (("six", "IPv6 connection", common.NET6 + "15"), ("both", "IPv4 connection beside it", common.NET + "16")):

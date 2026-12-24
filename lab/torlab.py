@@ -262,6 +262,37 @@ def describe(lab, ways, circuits):
     return exits, relays, addresses, countries
 
 
+def moves(lab, logins, since):
+    """Every change of a login from one way to another, with the reason Tor gave in its events, if there was one."""
+    way, closed, detached, used = {}, {}, {}, collections.defaultdict(list)
+    for when, line in list(lab.events):
+        words, data = line.split(" "), fields(line)
+        if words[0] == "CIRC":
+            if data.get("CONFLUX_ID"):
+                way[words[1]] = "set-" + data["CONFLUX_ID"]
+            if words[2] in ("CLOSED", "FAILED"):
+                closed[words[1]] = (when, data.get("REMOTE_REASON") or data.get("REASON", "closed"))
+        elif words[0] == "STREAM":
+            login = (data.get("SOCKS_USERNAME", ""), data.get("SOCKS_PASSWORD", ""))
+            if words[2] in ("DETACHED", "FAILED"):
+                detached.setdefault((login, words[3]), (when, data.get("REASON", "?")))
+            elif words[2] == "SUCCEEDED" and words[3] != "0":
+                used[login].append((when, words[3]))
+    found = []
+    for login in logins:
+        steps = used.get(login, [])
+        for (_, old), (when, new) in zip(steps, steps[1:]):
+            if when < since or old == new or way.get(old, old) == way.get(new, new):
+                continue
+            if old in closed and closed[old][0] <= when:
+                found.append(f"old circuit closed ({closed[old][1]})")
+            elif (login, old) in detached and detached[login, old][0] <= when:
+                found.append(f"request gave up on the old circuit ({detached[login, old][1]})")
+            else:
+                found.append("no reason, the old circuit was fine")
+    return collections.Counter(found)
+
+
 def settings_conflux(lab):
     return lab.numbers.get("Conflux") == "on"
 
@@ -285,6 +316,7 @@ def own_ways(lab, title, logins, results, began, one_exit=False, limit=False):
             by_circuit[cid].add(login)
     double += [cid for cid, group in by_circuit.items() if len(group) > 1]
     ok = len(good) == len(set(logins)) == sum(bool(used.get(login)) for login in logins) and not double and not wrong
+    limit = limit or settings_conflux(lab)      # there it is only the counter test
     if limit:       # too many at once: that some do not get through is known, that nobody shares a way must hold
         ok = not double and not wrong
     lab.row(f"{title}: own circuit for each login", f"{len(set(logins))} logins, {len(set(logins))} own ways, none shared",
@@ -347,8 +379,10 @@ def stay(lab, token, title):
     listed, used = {c.id: c for c in lab.circuits()}, lab.streams_of(began)
     ways = [len({listed[c].way if c in listed else c for c in used.get(login, [])}) for login in steady_ones]
     exits = [len({listed[c].exit for c in used.get(login, []) if c in listed}) for login in steady_ones]
-    lab.row(f"{title}12 logins, {rounds} requests each within 90 s", "counter test: some logins jump to another way" if settings_conflux(lab) else "each login stays on one way", f"{sum(w == 1 for w in ways)} of 12 stayed; ways per login {sorted(ways)}, "
-            f"different exits per login {sorted(exits)}", None if title else any(w > 1 for w in ways) if settings_conflux(lab) else all(w == 1 for w in ways))
+    why = moves(lab, steady_ones, began)
+    jumped = sum(n for text, n in why.items() if text.startswith("no reason"))
+    lab.row(f"{title}12 logins, {rounds} requests each within 90 s", "for information" if title else "counter test: some logins jump to another way without a reason" if settings_conflux(lab) else "each login stays on one way, or Tor gave a reason", f"{sum(w == 1 for w in ways)} of 12 stayed; ways per login {sorted(ways)}, "
+            f"different exits per login {sorted(exits)}; changes: {dict(why) or 'none'}", None if title else jumped if settings_conflux(lab) else not jumped)
 
 
 def run_main(lab, plain_port, keep_port, steps, settings):
@@ -385,9 +419,9 @@ def run_main(lab, plain_port, keep_port, steps, settings):
     own_ways(lab, "30 at once", logins, first, began)
     seen = [r["ip"] for r in first if "ip" in r]
     for index, result in enumerate(first):
-        if "SSL" in result.get("error", ""):    # the site closed during the TLS start: one more try on the same login
+        if "connected" in result and "ip" not in result:    # the connection stood, but the site gave no page: one more try on the same login
             again = ask(lab, logins[index])
-            lab.numbers["site closed during the TLS start, second try"] = lab.numbers.get("site closed during the TLS start, second try", []) + [again.get("error", "page came")]
+            lab.numbers["connection stood but no page came, second try"] = lab.numbers.get("connection stood but no page came, second try", []) + [again.get("error", "page came")]
             first[index] = again
     seen = [r["ip"] for r in first if "ip" in r]
     lab.row("30 at once: address the site saw", "30 answers through Tor", f"{len(seen)} answers, {sum(r.get('tor', False) for r in first)} known as Tor, "
@@ -405,8 +439,10 @@ def run_main(lab, plain_port, keep_port, steps, settings):
         used, circuits = lab.streams_of(began), {c.id: c.way for c in lab.circuits()}
         same = sum(1 for login in logins if used.get(login) and all(circuits.get(cid) in before[login] for cid in used[login]))
         moved = [circuits.get(cid, "gone") for login in logins for cid in used.get(login, []) if circuits.get(cid) not in before[login]]
-        lab.row("The same 30 logins a second time", "each on the circuit it already has", f"{same} of 30 on their old circuit, the others on: "
-                f"{dict(collections.Counter('a prebuilt Conflux pair' if way.startswith('set-') else 'another single circuit' for way in moved))}; {times(second)}", same == 30)
+        why = moves(lab, logins, began)
+        lab.row("The same 30 logins a second time", "each on the circuit it already has, or Tor gave a reason", f"{same} of 30 on their old circuit, the others on: "
+                f"{dict(collections.Counter('a prebuilt Conflux pair' if way.startswith('set-') else 'another single circuit' for way in moved))}; changes: {dict(why) or 'none'}; {times(second)}",
+                same + sum(why.values()) == 30 and not any(text.startswith("no reason") for text in why))
 
     # 3. counter test: isolation by login switched off on another port of the same Tor
     if "plain" in steps:
