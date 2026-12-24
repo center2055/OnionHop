@@ -74,13 +74,13 @@ public sealed partial class SavedBridgesViewModel : ObservableObject
 
         if (row.IsSni)
         {
-            _state.CustomSniHosts = AppendUnique(_state.CustomSniHosts, row.Line, ", ");
+            _state.CustomSniHosts = AppendUnique(_state.CustomSniHosts, row.Line, ", ", '\n', ',');
             _state.AppendLog($"Saved library: applied SNI host '{row.Line}' to your custom SNI hosts.");
             StatusText = $"Applied SNI host '{row.Line}'.";
         }
         else
         {
-            _state.CustomBridges = AppendUnique(_state.CustomBridges, row.Line, Environment.NewLine);
+            _state.CustomBridges = AppendUnique(_state.CustomBridges, row.Line, Environment.NewLine, '\n');
             _state.SelectedBridgeType = "custom";
             _state.BridgeSourceMode = AppStateViewModel.BridgeSourceCustom;
             _state.UseTorBridges = true;
@@ -121,12 +121,13 @@ public sealed partial class SavedBridgesViewModel : ObservableObject
         _store.SetLabel(row.Id, row.Label ?? string.Empty);
     }
 
-    private static string AppendUnique(string? existing, string line, string separator)
+    // Only the SNI list may be split at commas: bridge lines hold some themselves (snowflake's "fronts=a,b").
+    internal static string AppendUnique(string? existing, string line, string separator, params char[] splitAt)
     {
         var current = existing ?? string.Empty;
         var parts = current
             .Replace("\r\n", "\n", StringComparison.Ordinal)
-            .Split(new[] { '\n', ',' }, StringSplitOptions.RemoveEmptyEntries)
+            .Split(splitAt, StringSplitOptions.RemoveEmptyEntries)
             .Select(p => p.Trim())
             .Where(p => p.Length > 0)
             .ToList();
