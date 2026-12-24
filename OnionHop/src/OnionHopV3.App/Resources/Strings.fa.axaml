@@ -24,6 +24,7 @@
   <x:String x:Key="Scanner.Stop">توقف</x:String>
   <x:String x:Key="Scanner.Export">صادر کردن موارد کارآمد</x:String>
   <x:String x:Key="Scanner.ApplyAsCustom">استفاده از موارد کارآمد به عنوان پل</x:String>
+  <x:String x:Key="Scanner.AppliedAndKept">پل‌های کارآمد اکنون فهرست سفارشی شما هستند. پل‌های قبلی شما در تب «ذخیره‌شده» هستند.</x:String>
   <x:String x:Key="Scanner.ColType">نوع پل</x:String>
   <x:String x:Key="Scanner.ColHost">میزبان</x:String>
   <x:String x:Key="Scanner.ColPort">پورت</x:String>

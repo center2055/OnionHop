@@ -24,6 +24,7 @@
   <x:String x:Key="Scanner.Stop">Стоп</x:String>
   <x:String x:Key="Scanner.Export">Экспорт рабочих</x:String>
   <x:String x:Key="Scanner.ApplyAsCustom">Использовать рабочие как мосты</x:String>
+  <x:String x:Key="Scanner.AppliedAndKept">Рабочие мосты теперь составляют ваш список. Прежние мосты вы найдёте на вкладке «Сохранённое».</x:String>
   <x:String x:Key="Scanner.ColType">Тип моста</x:String>
   <x:String x:Key="Scanner.ColHost">Хост</x:String>
   <x:String x:Key="Scanner.ColPort">Порт</x:String>

@@ -24,6 +24,7 @@
   <x:String x:Key="Scanner.Stop">وەستان</x:String>
   <x:String x:Key="Scanner.Export">هەڵبژاردنەکانی کارکردن هەڵبگرە</x:String>
   <x:String x:Key="Scanner.ApplyAsCustom">کارکردنەکان وەک بریج بەکاربهێنە</x:String>
+  <x:String x:Key="Scanner.AppliedAndKept">بریجە کارکردووەکان ئێستا لیستی تایبەتی تۆن. ئەوانەی پێشتر هەتبوون لە تابی «پاشەکەوتکراو»دان.</x:String>
   <x:String x:Key="Scanner.ColType">جۆری بریج</x:String>
   <x:String x:Key="Scanner.ColHost">هۆست</x:String>
   <x:String x:Key="Scanner.ColPort">پۆرت</x:String>

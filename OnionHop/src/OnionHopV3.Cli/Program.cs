@@ -846,12 +846,18 @@ internal sealed class CliHost : IAsyncDisposable
         }
 
         var s = _settingsService.Load() ?? new UserSettings();
-        s.CustomBridges = string.Join(Environment.NewLine, working);
+        var library = new SavedBridgeStore();
+        var notKept = library.KeepReplacedBridges(s.CustomBridges, working, out var kept);
+        s.CustomBridges = string.Join(Environment.NewLine, working.Concat(notKept));
         s.BridgeSourceMode = OnionHopConnectOptions.BridgeSourceCustom;
         s.UseTorBridges = true;
         s.CustomBridgeSourceMigrated = true;
         _settingsService.Save(s);
         WriteSuccess($"Applied {working.Count} reachable bridge(s) as your custom list. Run `connect` to use them.");
+        if (kept > 0)
+        {
+            WriteInfo($"The {kept} bridge(s) you had there before are kept in {library.StorePath}. The app shows them under Saved on the scanner page.");
+        }
     }
 
     private async Task ReachabilityAsync(CancellationToken token)

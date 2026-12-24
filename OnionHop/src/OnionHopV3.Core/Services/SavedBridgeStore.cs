@@ -138,6 +138,35 @@ public sealed class SavedBridgeStore
         return added;
     }
 
+    /// <summary>
+    /// Call before replacing the user's own bridge list: puts the bridges that are not in the new list
+    /// into the library, since private ones exist nowhere else. Returns those that could not be stored,
+    /// which have to stay in the list.
+    /// </summary>
+    public IReadOnlyList<string> KeepReplacedBridges(string? ownList, IEnumerable<string> newLines, out int kept)
+    {
+        var replaced = (ownList ?? string.Empty)
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => !line.StartsWith('#'))
+            .Except(newLines, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (replaced.Count > 0)
+        {
+            AddRange(replaced.Select(line => new SavedBridge
+            {
+                Line = line,
+                Transport = BridgeScanService.TryParseEndpoint(line, out var transport, out _, out _) ? transport : string.Empty,
+                Source = "own-list",
+                AddedUtc = DateTime.UtcNow.ToString("o")
+            }));
+        }
+
+        var stored = Load().Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+        var lost = replaced.Where(line => !stored.Contains(MakeId(SavedBridgeKind.Bridge, line))).ToList();
+        kept = replaced.Count - lost.Count;
+        return lost;
+    }
+
     public void Remove(string id)
     {
         if (string.IsNullOrEmpty(id))

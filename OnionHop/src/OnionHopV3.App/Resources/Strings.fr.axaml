@@ -24,6 +24,7 @@
   <x:String x:Key="Scanner.Stop">Arrêter</x:String>
   <x:String x:Key="Scanner.Export">Exporter les fonctionnels</x:String>
   <x:String x:Key="Scanner.ApplyAsCustom">Utiliser les fonctionnels comme ponts</x:String>
+  <x:String x:Key="Scanner.AppliedAndKept">Les ponts fonctionnels forment maintenant votre liste. Ceux que vous aviez avant sont dans l'onglet Enregistrés.</x:String>
   <x:String x:Key="Scanner.ColType">Type de pont</x:String>
   <x:String x:Key="Scanner.ColHost">Hôte</x:String>
   <x:String x:Key="Scanner.ColPort">Port</x:String>

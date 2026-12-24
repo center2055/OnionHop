@@ -260,12 +260,19 @@ public sealed partial class BridgeScannerPageViewModel : PageViewModelBase
         // Push the reachable bridges into the app's custom-bridge setting so the user can connect
         // with exactly the bridges that passed the scan. Selecting the Custom source makes them
         // actually take effect (issue #70).
-        State.CustomBridges = string.Join(Environment.NewLine, _workingLines);
+        var notKept = _savedStore.KeepReplacedBridges(State.CustomBridges, _workingLines, out var kept);
+        State.CustomBridges = string.Join(Environment.NewLine, _workingLines.Concat(notKept));
         State.SelectedBridgeType = "custom";
         State.BridgeSourceMode = AppStateViewModel.BridgeSourceCustom;
         State.UseTorBridges = true;
         State.AppendLog($"Bridge scanner: applied {_workingLines.Count} working bridge(s) as custom bridges.");
         ProgressText = $"Applied {_workingLines.Count} working bridge(s) as custom bridges.";
+        if (kept > 0)
+        {
+            Saved.Refresh();
+            State.AppendLog($"Bridge scanner: kept {kept} earlier bridge(s) of your own list in the saved library.");
+            ProgressText = LocalizationService.Get("Scanner.AppliedAndKept");
+        }
     }
 
     /// <summary>Save the working bridges from the last scan to the library (v3.6) for reuse later.</summary>

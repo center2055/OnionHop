@@ -24,6 +24,7 @@
   <x:String x:Key="Scanner.Stop">Stopp</x:String>
   <x:String x:Key="Scanner.Export">Funktionierende exportieren</x:String>
   <x:String x:Key="Scanner.ApplyAsCustom">Als Bridges &#252;bernehmen</x:String>
+  <x:String x:Key="Scanner.AppliedAndKept">Die funktionierenden Bridges sind jetzt deine eigene Liste. Deine bisherigen findest du im Tab „Gespeichert“.</x:String>
   <x:String x:Key="Scanner.ColType">Bridge-Typ</x:String>
   <x:String x:Key="Scanner.ColHost">Host</x:String>
   <x:String x:Key="Scanner.ColPort">Port</x:String>
