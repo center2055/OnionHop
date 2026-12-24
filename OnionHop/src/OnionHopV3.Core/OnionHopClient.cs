@@ -1764,12 +1764,13 @@ public sealed class OnionHopClient : IDisposable
     /// Removes the DNS rule of a session that ended in a crash or a power cut. As long as it is there,
     /// no program on this computer can look up a name, because the Tor it points to is gone. Without
     /// <paramref name="mayAskForPermission"/> this only uses the administrator rights that are there.
+    /// Returns true when the rule is still there.
     /// </summary>
-    public async Task RemoveLeftoverDnsRuleAsync(bool mayAskForPermission)
+    public async Task<bool> RemoveLeftoverDnsRuleAsync(bool mayAskForPermission)
     {
         if (_isConnected || _isConnecting || !await Task.Run(_onionDnsProxyService.IsRuleLeftOver).ConfigureAwait(false))
         {
-            return;
+            return false;
         }
 
         if (!OperatingSystem.IsWindows() || PlatformHelper.IsAdministrator())
@@ -1783,11 +1784,16 @@ public sealed class OnionHopClient : IDisposable
                 : await _adminHelper.DisableOnionDnsProxyIfAvailableAsync().ConfigureAwait(false);
         }
 
-        _statusMessage = await Task.Run(_onionDnsProxyService.IsRuleLeftOver).ConfigureAwait(false)
-            ? DnsRuleLeftMessage
-            : DnsRuleRemovedMessage;
+        var isLeft = await Task.Run(_onionDnsProxyService.IsRuleLeftOver).ConfigureAwait(false);
+        if (_isConnected || _isConnecting)
+        {
+            return false;
+        }
+
+        _statusMessage = isLeft ? DnsRuleLeftMessage : DnsRuleRemovedMessage;
         RaiseLog(_statusMessage);
         PublishStatus();
+        return isLeft;
     }
 
     /// <summary>
@@ -3265,6 +3271,7 @@ public sealed class OnionHopClient : IDisposable
 
     private async Task DisconnectCoreAsync(bool disableStatusUpdate)
     {
+        var dnsRuleRemoved = Task.CompletedTask;
         try
         {
             // Tearing the session down blocks for a while: it kills the tunnel core and waits on it,
@@ -3300,7 +3307,7 @@ public sealed class OnionHopClient : IDisposable
                     }
                 }
 
-                _ = RemoveDnsRuleAsync();
+                dnsRuleRemoved = RemoveDnsRuleAsync();
                 StopTorProcess();
             }).ConfigureAwait(false);
 
@@ -3360,6 +3367,16 @@ public sealed class OnionHopClient : IDisposable
                 {
                     try
                     {
+                        // Without its administrator helper this client could not remove the rule, and nothing
+                        // is back to normal.
+                        await dnsRuleRemoved.ConfigureAwait(false);
+                        if (await RemoveLeftoverDnsRuleAsync(mayAskForPermission: false).ConfigureAwait(false))
+                        {
+                            _currentIp = "--.--.--.--";
+                            PublishStatus();
+                            return;
+                        }
+
                         await RefreshIpAsync(updateStatusMessage: false, CancellationToken.None).ConfigureAwait(false);
                     }
                     catch

@@ -213,6 +213,30 @@ public sealed class LeftoverDnsRuleTests
         helpers[0].Dispose();
     }
 
+    // Nobody watches the helper in Proxy Mode. When it had crashed, the disconnect could not remove the rule,
+    // and Home said "Traffic is back to normal" while no program found a website.
+    [Fact]
+    public async Task A_disconnect_without_the_helper_says_that_the_rule_is_still_there()
+    {
+        if (!FakeAdminHelper.IsUsed)
+        {
+            return;
+        }
+
+        var helpers = new List<FakeAdminHelper>();
+        using var client = CreateClientWithLeftoverRule(helpers);
+        FakeAdminHelper.Set(client, "_isConnected", true);
+        FakeAdminHelper.Set(client, "_dnsRuleMayBeSet", true);
+        Assert.True(await FakeAdminHelper.HelperOf(client).EnsureConnectedAsync());
+        helpers[0].Dispose();
+
+        await FakeAdminHelper.CallAsync(client, "DisconnectAsync", true);
+
+        Assert.True(await FakeAdminHelper.WaitUntilAsync(() => client.CurrentStatus.StatusMessage == OnionHopClient.DnsRuleLeftMessage),
+            "Home says: " + client.CurrentStatus.StatusMessage);
+        Assert.False(client.CurrentStatus.IsConnected);
+    }
+
     private static OnionHopClient CreateClientWithLeftoverRule(List<FakeAdminHelper> helpers)
     {
         var client = FakeAdminHelper.CreateConnectedClient(new OnionHopConnectOptions(), helpers);
