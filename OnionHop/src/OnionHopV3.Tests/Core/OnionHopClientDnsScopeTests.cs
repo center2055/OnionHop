@@ -113,6 +113,28 @@ public sealed class OnionHopClientDnsScopeTests
         Assert.Equal(!warns, text.Contains("resolved by Tor", StringComparison.Ordinal));
     }
 
+    // The proxy came back on and the rule did not: the permission prompt was declined, say.
+    [Fact]
+    public async Task The_log_says_when_DNS_leak_protection_did_not_come_back_with_the_proxy()
+    {
+        if (!FakeAdminHelper.IsUsed)
+        {
+            return;
+        }
+
+        var log = new List<string>();
+        using var client = FakeAdminHelper.CreateConnectedClient(
+            Options(OnionHopConnectOptions.ProxyScopeSystem, applyProxy: true, fullDns: true) with { OnionDnsProxyEnabled = true }, []);
+        FakeAdminHelper.HelperOf(client).StartHelperForTests = _ => false;
+        FakeAdminHelper.Set(client, "_activeDnsPort", 53);
+        FakeAdminHelper.Set(client, "_activeDnsBindAddress", "127.0.0.1");
+        client.Log += (_, line) => log.Add(line);
+
+        await FakeAdminHelper.CallAsync(client, "ApplyOnionDnsProxyAsync");
+
+        Assert.Contains(log, line => line.StartsWith("WARNING: DNS leak protection could not be switched on again.", StringComparison.Ordinal));
+    }
+
     private const string Fingerprint = "A143C79FF77B4354E98907944F8B1966C30DBC58";
 
     // With the rule for all lookups, a transport that looks up its web server or resolver asks the Tor it

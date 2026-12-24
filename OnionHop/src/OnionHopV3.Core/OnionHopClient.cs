@@ -1994,13 +1994,13 @@ public sealed class OnionHopClient : IDisposable
         _dnsRuleMayBeSet = true;
         try
         {
-            if (OperatingSystem.IsWindows() && !PlatformHelper.IsAdministrator())
+            var enabled = OperatingSystem.IsWindows() && !PlatformHelper.IsAdministrator()
+                ? await _adminHelper.EnableOnionDnsProxyAsync(_activeDnsBindAddress!, routeAllDns).ConfigureAwait(false)
+                : _onionDnsProxyService.Enable(_activeDnsBindAddress!, routeAllDns, RaiseLog);
+            if (!enabled && routeAllDns && OperatingSystem.IsWindows())
             {
-                await _adminHelper.EnableOnionDnsProxyAsync(_activeDnsBindAddress!, routeAllDns).ConfigureAwait(false);
-            }
-            else
-            {
-                _onionDnsProxyService.Enable(_activeDnsBindAddress!, routeAllDns, RaiseLog);
+                RaiseLog("WARNING: DNS leak protection could not be switched on again. Programs that look up names themselves ask your " +
+                         $"network's DNS until you connect again. {_adminHelper.LastFailure}".TrimEnd());
             }
         }
         catch (Exception ex)
