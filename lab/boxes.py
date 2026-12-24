@@ -198,7 +198,7 @@ DISTROS = {
                           desktop="echo 'firewalld brings:' $(dnf install --assumeno firewalld 2>&1 | grep -oE '^ *(nftables|iptables[a-z-]*|firewalld|python3-nftables) ' | tr -s ' \\n' ' '); "
                                   "echo 'group workstation-product names:' $(dnf group info workstation-product 2>/dev/null | grep -oE '(firewalld|iptables[a-z-]*|nftables)' | sort -u | tr '\\n' ' '); "
                                   "echo 'a package needs iptables:' $(dnf repoquery -q --whatrequires iptables-nft --qf '%{name} ' 2>/dev/null | tr -s ' \\n' ' ' | cut -c1-200)"),
-    "archlinux:latest": dict(install="pacman -Sy --noconfirm --needed nftables iptables",
+    "archlinux:latest": dict(update="pacman -Sy --noconfirm", install="pacman -Sy --noconfirm --needed nftables iptables",
                              desktop="echo 'package base needs iproute2, which needs:' $(LC_ALL=C pacman -Si iproute2 | sed -n 's/^Depends On *: //p'); "
                                      "echo 'installed in the image:' $(pacman -Q | grep -E '^(iptables|nftables|iproute2)' | tr '\\n' ' ')"),
 }

@@ -99,9 +99,11 @@ def run(n, kind, fire_kind, stub=False, uid=False, nudge=False):
         time.sleep(2.5)
         m.plant()
         m.phase("-")
+        t0 = time.time()
         ok, err = fire.on()
+        took = time.time() - t0
         m.phase("block, no tunnel")
-        row(g, "block loads", "yes", "yes" if ok else err, ok)
+        row(g, "block loads", "yes", f"yes, in {1000 * took:.0f} ms" if ok else err, ok)
         row(g, "block read back", "in the kernel, on the outgoing side", fire.read_back(), fire.read_back())
         m.plant()
         time.sleep(2)

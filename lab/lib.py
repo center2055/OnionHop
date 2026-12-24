@@ -228,7 +228,9 @@ class Machine:
         sh(f"ip addr add {self.router}/24 dev {v}; ip addr add {self.printer}/24 dev {v}; "
            f"ip -6 addr add {self.router6}/64 dev {v} nodad; ip link set {v} up; "
            f"sysctl -qw net.ipv6.conf.{v}.forwarding=1", check=True)     # a router says in its answers that it is one
-        self.host_mac = bytes.fromhex(open(f"/sys/class/net/{v}/address").read().strip().replace(":", ""))
+        self.host_macs = set()
+        time.sleep(0.5)
+        self.records()
         self.tcpdump = bg(["tcpdump", "-i", v, "-n", "-U", "--immediate-mode", "-s", "220", "-Z", "root", "-w", self.pcap], self.path("tcpdump.log"))
         bg(["dnsmasq", "-k", "--conf-file=/dev/null", "--user=root", f"--interface={v}", "--except-interface=lo",
             "--bind-interfaces", f"--dhcp-range=10.77.{n}.10,10.77.{n}.40,255.255.255.0,2m",
@@ -286,7 +288,9 @@ class Machine:
 
     # ---- capture
     def records(self, t0=0, t1=1e12):
-        return [r for r in read_pcap(self.pcap, {self.host_mac}) if t0 <= r.t < t1]
+        # the runner's device manager may give the cable another address after a moment
+        self.host_macs.add(bytes.fromhex(open(f"/sys/class/net/{self.veth}/address").read().strip().replace(":", "")))
+        return [r for r in read_pcap(self.pcap, self.host_macs) if t0 <= r.t < t1]
 
     def count(self, t0, test, settle=0.8):
         time.sleep(settle)
@@ -325,7 +329,7 @@ class Machine:
                 "routes6": "ip -6 route show table all | sed 's/ expires [0-9]*sec//' | grep -v '^multicast' | sort",
                 "links": "ip -o link | sed 's/^[0-9]*: //; s/ state .*//' | sort", "resolv": "cat /etc/resolv.conf",
                 "sysctl": "sysctl -a 2>/dev/null | grep -E '^net\\.(ipv4|ipv6|netfilter|bridge)' | "
-                          "grep -vE 'nf_conntrack_count|neigh|stable_secret|route.*(gc|flush)|cookie|fib_sync|inet_peer|icmp_msgs' | sort"}
+                          "grep -vE 'nf_conntrack_count|nf_log|neigh|stable_secret|route.*(gc|flush)|cookie|fib_sync|inet_peer|icmp_msgs' | sort"}
         return {k: self.root(c).stdout for k, c in cmds.items()}
 
     # ---- block
