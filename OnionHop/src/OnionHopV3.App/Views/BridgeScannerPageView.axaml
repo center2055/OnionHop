@@ -304,8 +304,23 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
               <Button Height="36" MinWidth="120"
                       Click="OnCopyAllSavedClick" IsEnabled="{Binding HasItems}" Content="{DynamicResource Saved.CopyAll}" />
-              <Button Classes="ActionDanger" Height="36" MinWidth="120"
-                      Command="{Binding ClearCommand}" IsEnabled="{Binding HasItems}" Content="{DynamicResource Saved.Clear}" />
+              <!-- Asks first: a private bridge from a replaced list may exist nowhere else. -->
+              <Button x:Name="ClearSavedButton" Classes="ActionDanger" Height="36" MinWidth="120"
+                      IsEnabled="{Binding HasItems}" Content="{DynamicResource Saved.Clear}">
+                <Button.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedRight">
+                    <StackPanel Spacing="12" MaxWidth="300">
+                      <TextBlock Text="{DynamicResource Saved.ClearQuestion}" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
+                      <WrapPanel Orientation="Horizontal">
+                        <Button Classes="ActionDanger" Height="36" MinWidth="120" Margin="0,0,8,0"
+                                Click="OnClearSavedClick" Content="{DynamicResource Saved.Clear}" />
+                        <Button Height="36" MinWidth="100"
+                                Click="OnKeepSavedClick" Content="{DynamicResource Common.Cancel}" />
+                      </WrapPanel>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
             </StackPanel>
           </Grid>
           <TextBlock Text="{Binding StatusText}" Classes="SectionCaption" Foreground="{DynamicResource SuccessBrush}" IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -324,6 +339,12 @@
           </Grid>
           <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" MinHeight="0">
             <ItemsControl ItemsSource="{Binding Items}" x:Name="SavedList">
+              <!-- The library also collects replaced lists: with every row drawn, 500 of them froze the window for seconds. -->
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:SavedBridgeRow">
                   <Border BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="14,9">

@@ -145,24 +145,29 @@ public sealed class SavedBridgeStore
     /// </summary>
     public IReadOnlyList<string> KeepReplacedBridges(string? ownList, IEnumerable<string> newLines, out int kept)
     {
+        // A bridge switched off with "#" would be lost just the same. A note is not worth keeping.
         var replaced = (ownList ?? string.Empty)
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(line => !line.StartsWith('#'))
-            .Except(newLines, StringComparer.OrdinalIgnoreCase)
+            .Select(line => (Listed: line, Bridge: line.TrimStart('#', ' ', '\t')))
+            .Where(entry => entry.Listed == entry.Bridge || BridgeScanService.TryParseEndpoint(entry.Bridge, out _, out _, out _))
+            .ExceptBy(newLines, entry => entry.Bridge, StringComparer.OrdinalIgnoreCase)
             .ToList();
         if (replaced.Count > 0)
         {
-            AddRange(replaced.Select(line => new SavedBridge
+            AddRange(replaced.Select(entry => new SavedBridge
             {
-                Line = line,
-                Transport = BridgeScanService.TryParseEndpoint(line, out var transport, out _, out _) ? transport : string.Empty,
+                Line = entry.Bridge,
+                Transport = BridgeScanService.TryParseEndpoint(entry.Bridge, out var transport, out _, out _) ? transport : string.Empty,
                 Source = "own-list",
                 AddedUtc = DateTime.UtcNow.ToString("o")
             }));
         }
 
         var stored = Load().Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
-        var lost = replaced.Where(line => !stored.Contains(MakeId(SavedBridgeKind.Bridge, line))).ToList();
+        var lost = replaced
+            .Where(entry => !stored.Contains(MakeId(SavedBridgeKind.Bridge, entry.Bridge)))
+            .Select(entry => entry.Listed)
+            .ToList();
         kept = replaced.Count - lost.Count;
         return lost;
     }

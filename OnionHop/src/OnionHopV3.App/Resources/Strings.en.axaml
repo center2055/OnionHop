@@ -73,6 +73,7 @@
   <x:String x:Key="Saved.Title">Saved bridges &amp; SNI</x:String>
   <x:String x:Key="Saved.Subtitle">Your library of saved bridges and SNI hosts. Apply one to use it, or relabel and remove entries.</x:String>
   <x:String x:Key="Saved.Clear">Clear all</x:String>
+  <x:String x:Key="Saved.ClearQuestion">Delete everything saved here? This cannot be undone.</x:String>
   <x:String x:Key="Saved.ColType">Type</x:String>
   <x:String x:Key="Saved.ColLine">Bridge / SNI</x:String>
   <x:String x:Key="Saved.ColLabel">Label</x:String>
@@ -476,7 +477,7 @@
   <x:String x:Key="Settings.ClipboardProtectionHint">Clears OnionHop-copied values after a short delay if the clipboard was not changed.</x:String>
   <x:String x:Key="Settings.PersistentHelper">Keep admin helper running</x:String>
   <x:String x:Key="Settings.PersistentHelperHint">Installs a background helper that starts at login so TUN/VPN mode doesn't ask for administrator permission every time you connect. Off by default; when off, OnionHop adds no startup task.</x:String>
-  <x:String x:Key="Settings.ResetDescription">Restore settings defaults and clear current session counters.</x:String>
+  <x:String x:Key="Settings.ResetDescription">Restore settings defaults and clear current session counters. Your own bridges are kept in the scanner's Saved tab.</x:String>
   <x:String x:Key="Settings.TorEngineSection">Tor engine</x:String>
   <x:String x:Key="Settings.TorEngine">Runtime preference</x:String>
   <x:String x:Key="Settings.TorEngineAutomatic">Automatic (recommended)</x:String>

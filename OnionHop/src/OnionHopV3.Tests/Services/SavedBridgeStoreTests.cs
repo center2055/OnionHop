@@ -98,6 +98,32 @@ public class SavedBridgeStoreTests
     }
 
     [Fact]
+    public void A_switched_off_bridge_is_kept_too_but_a_note_is_not()
+    {
+        const string Parked = "obfs4 203.0.113.15:443 A143C79FF77B4354E98907944F8B1966C30DBC58 cert=abc iat-mode=0";
+        const string OwnList = "# from a friend, slow\n#" + Parked;
+        var dir = TempDir();
+        try
+        {
+            var store = new SavedBridgeStore(dir);
+
+            Assert.Empty(store.KeepReplacedBridges(OwnList, [], out var kept));
+            Assert.Equal(1, kept);
+            Assert.Equal(Parked, Assert.Single(store.Load()).Line);
+
+            // Where the library cannot be written it stays in the list, still switched off.
+            File.Delete(store.StorePath);
+            Directory.CreateDirectory(store.StorePath);
+            Assert.Equal(["#" + Parked], store.KeepReplacedBridges(OwnList, [], out kept));
+            Assert.Equal(0, kept);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    [Fact]
     public void Load_on_corrupt_file_returns_empty_and_quarantines()
     {
         var dir = TempDir();

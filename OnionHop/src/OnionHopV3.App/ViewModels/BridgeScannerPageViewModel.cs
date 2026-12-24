@@ -83,6 +83,15 @@ public sealed partial class BridgeScannerPageViewModel : PageViewModelBase
         }
     }
 
+    // "Restore defaults" in Settings may have added to the library while the Saved tab was the one left open.
+    public override void OnActivated()
+    {
+        if (IsSavedTab)
+        {
+            Saved.Refresh();
+        }
+    }
+
     [RelayCommand]
     private void ShowBridgeTab() => SubTab = SubTabBridge;
 

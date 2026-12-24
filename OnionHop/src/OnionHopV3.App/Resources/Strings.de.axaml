@@ -73,6 +73,7 @@
   <x:String x:Key="Saved.Title">Gespeicherte Bridges &amp; SNI</x:String>
   <x:String x:Key="Saved.Subtitle">Deine Bibliothek gespeicherter Bridges und SNI-Hosts. Anwenden zum Verwenden, oder umbenennen und entfernen.</x:String>
   <x:String x:Key="Saved.Clear">Alle löschen</x:String>
+  <x:String x:Key="Saved.ClearQuestion">Alles löschen, was hier gespeichert ist? Das lässt sich nicht rückgängig machen.</x:String>
   <x:String x:Key="Saved.ColType">Typ</x:String>
   <x:String x:Key="Saved.ColLine">Bridge / SNI</x:String>
   <x:String x:Key="Saved.ColLabel">Bezeichnung</x:String>
@@ -447,7 +448,7 @@
   <x:String x:Key="Settings.ClipboardProtectionHint">Löscht von OnionHop kopierte Werte nach kurzer Zeit, wenn die Zwischenablage nicht geändert wurde.</x:String>
   <x:String x:Key="Settings.PersistentHelper">Admin-Helfer aktiv halten</x:String>
   <x:String x:Key="Settings.PersistentHelperHint">Installiert einen Hintergrund-Helfer, der bei der Anmeldung startet, damit der TUN/VPN-Modus nicht bei jeder Verbindung nach Administratorrechten fragt. Standardmäßig aus; ist er aus, legt OnionHop keine Autostart-Aufgabe an.</x:String>
-  <x:String x:Key="Settings.ResetDescription">Setzt Einstellungen zurück und löscht aktuelle Sitzungszähler.</x:String>
+  <x:String x:Key="Settings.ResetDescription">Setzt Einstellungen zurück und löscht aktuelle Sitzungszähler. Deine eigenen Bridges bleiben im Scanner im Tab „Gespeichert“ erhalten.</x:String>
   <x:String x:Key="Settings.TorEngineSection">Tor-Engine</x:String>
   <x:String x:Key="Settings.TorEngine">Laufzeit-Präferenz</x:String>
   <x:String x:Key="Settings.TorEngineAutomatic">Automatisch (empfohlen)</x:String>

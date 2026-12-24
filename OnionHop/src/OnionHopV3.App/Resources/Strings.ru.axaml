@@ -73,6 +73,7 @@
   <x:String x:Key="Saved.Title">Сохранённые мосты и SNI</x:String>
   <x:String x:Key="Saved.Subtitle">Ваша библиотека сохранённых мостов и SNI-хостов. Примените, либо переименуйте и удалите записи.</x:String>
   <x:String x:Key="Saved.Clear">Очистить всё</x:String>
+  <x:String x:Key="Saved.ClearQuestion">Удалить всё, что здесь сохранено? Отменить это нельзя.</x:String>
   <x:String x:Key="Saved.ColType">Тип</x:String>
   <x:String x:Key="Saved.ColLine">Мост / SNI</x:String>
   <x:String x:Key="Saved.ColLabel">Метка</x:String>
@@ -447,7 +448,7 @@
   <x:String x:Key="Settings.ClipboardProtectionHint">Очищает скопированные OnionHop значения через короткую задержку, если буфер обмена не изменялся.</x:String>
   <x:String x:Key="Settings.PersistentHelper">Держать помощник администратора запущенным</x:String>
   <x:String x:Key="Settings.PersistentHelperHint">Устанавливает фоновый помощник, который запускается при входе в систему, чтобы режим TUN/VPN не запрашивал права администратора при каждом подключении. По умолчанию выключено; когда выключено, OnionHop не добавляет задачу автозапуска.</x:String>
-  <x:String x:Key="Settings.ResetDescription">Восстановить настройки по умолчанию и очистить текущие счётчики сессии.</x:String>
+  <x:String x:Key="Settings.ResetDescription">Восстановить настройки по умолчанию и очистить текущие счётчики сессии. Ваши собственные мосты останутся в сканере на вкладке «Сохранённое».</x:String>
   <x:String x:Key="Settings.TorEngineSection">Движок Tor</x:String>
   <x:String x:Key="Settings.TorEngine">Предпочтение среды выполнения</x:String>
   <x:String x:Key="Settings.TorEngineAutomatic">Автоматически (рекомендуется)</x:String>

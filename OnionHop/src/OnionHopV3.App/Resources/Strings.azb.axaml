@@ -73,6 +73,7 @@
   <x:String x:Key="Saved.Title">ساخلانیلمیش کؤرپولر و SNI</x:String>
   <x:String x:Key="Saved.Subtitle">ساخلانیلمیش کؤرپو و SNI هاستلار کیتابخاناز. ایشلتمک اوچون اعمال ائدین، یا آدینی دَییشین و سیلین.</x:String>
   <x:String x:Key="Saved.Clear">هامیسینی تمیزله</x:String>
+  <x:String x:Key="Saved.ClearQuestion">بورادا ساخلانیلمیش هر شئی سیلینسین؟ بونو گئری قایتارماق اولماز.</x:String>
   <x:String x:Key="Saved.ColType">نوع</x:String>
   <x:String x:Key="Saved.ColLine">کؤرپو / SNI</x:String>
   <x:String x:Key="Saved.ColLabel">برچسب</x:String>
@@ -447,7 +448,7 @@
   <x:String x:Key="Settings.ClipboardProtectionHint">پانو دییشدیریلمه‌میشسه OnionHop تارافیندان کوپیله‌نن دییرلری قیسا سورهده‌ن سونرا تمیزلیر.</x:String>
   <x:String x:Key="Settings.PersistentHelper">اداره‌چی کؤمکچیسینی اکتیو ساخلا</x:String>
   <x:String x:Key="Settings.PersistentHelperHint">باغلاندیقدا TUN/VPN موددا هر دفعه اداره‌چی ایجازه‌سی سورماسین دئیه گیریشده باشلایان بیر آرخا-پلان کؤمکچیسی قورور. ده‌فالتدا کاپالیدیر؛ کاپالی اولاندا OnionHop هئچ بیر اوتوباشلانما تاپشیریغی اضافه ائتمیر.</x:String>
-  <x:String x:Key="Settings.ResetDescription">آیارلار ده‌فالت‌لارینی برپا ائت و جاری سئسیون سایاجلارینی تمیزله.</x:String>
+  <x:String x:Key="Settings.ResetDescription">آیارلار ده‌فالت‌لارینی برپا ائت و جاری سئسیون سایاجلارینی تمیزله. اؤز بریجلرینیز اسکنرده «ساخلانیلمیش» تبینده قالیر.</x:String>
   <x:String x:Key="Settings.TorEngineSection">Tor موتورو</x:String>
   <x:String x:Key="Settings.TorEngine">ایجرا ترجیحی</x:String>
   <x:String x:Key="Settings.TorEngineAutomatic">اوتوماتیک (توصیه‌ اولونور)</x:String>
