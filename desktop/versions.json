@@ -1,0 +1,542 @@
+{
+  "programs": [
+    {
+      "name": "Tor",
+      "version": "0.4.9.18",
+      "licence": "BSD-3-Clause. The Tor Project builds its bundle with GPL parts, so the program in the bundle is under the GPL as a whole",
+      "licenceAddress": "https://gitlab.torproject.org/tpo/core/tor/-/raw/tor-0.4.9.18/LICENSE",
+      "source": "https://gitlab.torproject.org/tpo/core/tor"
+    },
+    {
+      "name": "lyrebird",
+      "version": "0.10.0",
+      "licence": "BSD-2-Clause, with parts under BSD-3-Clause",
+      "licenceAddress": "https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/lyrebird/-/raw/0.10.0/LICENSE",
+      "source": "https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/lyrebird"
+    },
+    {
+      "name": "OpenSSL",
+      "version": "3.5.10",
+      "licence": "Apache-2.0",
+      "licenceAddress": "https://github.com/openssl/openssl/blob/openssl-3.5.10/LICENSE.txt",
+      "source": "https://github.com/openssl/openssl"
+    },
+    {
+      "name": "libevent",
+      "version": "2.1.13-stable",
+      "licence": "BSD-3-Clause",
+      "licenceAddress": "https://github.com/libevent/libevent/blob/release-2.1.13-stable/LICENSE",
+      "source": "https://github.com/libevent/libevent"
+    },
+    {
+      "name": "zlib",
+      "version": "1.4",
+      "licence": "Zlib",
+      "licenceAddress": "https://github.com/madler/zlib/blob/v1.4/LICENSE",
+      "source": "https://github.com/madler/zlib"
+    },
+    {
+      "name": "IPFire location database",
+      "version": "2026-12-02",
+      "licence": "CC-BY-SA-4.0",
+      "licenceAddress": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "source": "https://location.ipfire.org/"
+    },
+    {
+      "name": "webtunnel",
+      "version": "0.0.7",
+      "licence": "MIT",
+      "licenceAddress": "https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/webtunnel/-/raw/v0.0.7/LICENSE",
+      "source": "https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/webtunnel"
+    },
+    {
+      "name": "dnstt",
+      "version": "1.20260501.0",
+      "licence": "CC0-1.0",
+      "licenceAddress": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://www.bamsoftware.com/software/dnstt/"
+    },
+    {
+      "name": "ArtiHop",
+      "version": "0.4.0",
+      "licence": "MIT",
+      "licenceAddress": "https://github.com/center2055/ArtiHop/blob/7ad21b6935300cfc0216e5acff33e4b3a24de305/LICENSE",
+      "source": "https://github.com/center2055/ArtiHop"
+    },
+    {
+      "name": "sing-box",
+      "version": "1.14.9",
+      "licence": "GPL-3.0-or-later. A program derived from it must not use its name",
+      "licenceAddress": "https://github.com/SagerNet/sing-box/blob/v1.14.9/LICENSE",
+      "source": "https://github.com/SagerNet/sing-box"
+    },
+    {
+      "name": "Wintun",
+      "version": "0.14.1",
+      "licence": "Prebuilt Binaries License of WireGuard LLC",
+      "licenceAddress": "https://github.com/WireGuard/wintun/blob/0.14.1/prebuilt-binaries-license.txt",
+      "source": "https://www.wintun.net/"
+    }
+  ],
+  "downloads": [
+    {
+      "system": "win-x64",
+      "addresses": [
+        "https://dist.torproject.org/torbrowser/16.0.4/tor-expert-bundle-windows-x86_64-16.0.4.tar.gz",
+        "https://archive.torproject.org/tor-package-archive/torbrowser/16.0.4/tor-expert-bundle-windows-x86_64-16.0.4.tar.gz"
+      ],
+      "sha256": "a604c095282582fb7a466a47c945715f0ea148cbe8bbfe71a070970c702dbbd9",
+      "packages": ["app", "cli"],
+      "files": [
+        { "from": "tor/tor.exe", "to": "tor/tor.exe", "program": "Tor", "executable": true },
+        { "from": "tor/pluggable_transports/lyrebird.exe", "to": "tor/pluggable_transports/lyrebird.exe", "program": "lyrebird", "executable": true },
+        { "from": "data/geoip", "to": "tor/geoip", "program": "IPFire location database" },
+        { "from": "data/geoip6", "to": "tor/geoip6", "program": "IPFire location database" },
+        { "from": "docs/tor.txt", "to": "licences/tor.txt", "program": "Tor" },
+        { "from": "docs/lyrebird.txt", "to": "licences/lyrebird.txt", "program": "lyrebird" },
+        { "from": "docs/openssl.txt", "to": "licences/openssl.txt", "program": "OpenSSL" },
+        { "from": "docs/libevent.txt", "to": "licences/libevent.txt", "program": "libevent" },
+        { "from": "docs/zlib.txt", "to": "licences/zlib.txt", "program": "zlib" }
+      ]
+    },
+    {
+      "system": "win-x64",
+      "addresses": [
+        "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/sing-box-1.14.9-windows-amd64.zip"
+      ],
+      "sha256": "51fe912f6b357aca1863a747e9e521603c922fdc1557eecbef5f1271186c76f1",
+      "packages": ["app", "cli"],
+      "files": [
+        { "from": "sing-box-1.14.9-windows-amd64/sing-box.exe", "to": "vpn/sing-box.exe", "program": "sing-box", "executable": true },
+        { "from": "sing-box-1.14.9-windows-amd64/LICENSE", "to": "licences/sing-box.txt", "program": "sing-box" }
+      ]
+    },
+    {
+      "system": "win-x64",
+      "addresses": ["https://www.wintun.net/builds/wintun-0.14.1.zip"],
+      "sha256": "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51",
+      "packages": ["app", "cli"],
+      "files": [
+        { "from": "wintun/bin/amd64/wintun.dll", "to": "vpn/wintun.dll", "program": "Wintun" },
+        { "from": "wintun/LICENSE.txt", "to": "licences/wintun.txt", "program": "Wintun" }
+      ]
+    },
+    {
+      "system": "linux-x64",
+      "addresses": [
+        "https://dist.torproject.org/torbrowser/16.0.4/tor-expert-bundle-linux-x86_64-16.0.4.tar.gz",
+        "https://archive.torproject.org/tor-package-archive/torbrowser/16.0.4/tor-expert-bundle-linux-x86_64-16.0.4.tar.gz"
+      ],
+      "sha256": "a5ac5838df392c793e98170ff86b4de01d85e9ac11a6471e5c8b6b60c83fc6c7",
+      "packages": ["app", "cli"],
+      "files": [
+        { "from": "tor/tor", "to": "tor/tor", "program": "Tor", "executable": true },
+        { "from": "tor/libssl.so.3", "to": "tor/libssl.so.3", "program": "OpenSSL" },
+        { "from": "tor/libcrypto.so.3", "to": "tor/libcrypto.so.3", "program": "OpenSSL" },
+        { "from": "tor/libevent-2.1.so.7", "to": "tor/libevent-2.1.so.7", "program": "libevent" },
+        { "from": "tor/pluggable_transports/lyrebird", "to": "tor/pluggable_transports/lyrebird", "program": "lyrebird", "executable": true },
+        { "from": "data/geoip", "to": "tor/geoip", "program": "IPFire location database" },
+        { "from": "data/geoip6", "to": "tor/geoip6", "program": "IPFire location database" },
+        { "from": "docs/tor.txt", "to": "licences/tor.txt", "program": "Tor" },
+        { "from": "docs/lyrebird.txt", "to": "licences/lyrebird.txt", "program": "lyrebird" },
+        { "from": "docs/openssl.txt", "to": "licences/openssl.txt", "program": "OpenSSL" },
+        { "from": "docs/libevent.txt", "to": "licences/libevent.txt", "program": "libevent" }
+      ]
+    },
+    {
+      "system": "linux-x64",
+      "addresses": [
+        "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/sing-box-1.14.9-linux-amd64.tar.gz"
+      ],
+      "sha256": "24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33",
+      "packages": ["app", "cli"],
+      "files": [
+        { "from": "sing-box-1.14.9-linux-amd64/sing-box", "to": "vpn/sing-box", "program": "sing-box", "executable": true },
+        { "from": "sing-box-1.14.9-linux-amd64/LICENSE", "to": "licences/sing-box.txt", "program": "sing-box" }
+      ]
+    },
+    {
+      "system": "linux-arm64",
+      "addresses": [
+        "https://dist.torproject.org/torbrowser/16.0.4/tor-expert-bundle-linux-aarch64-16.0.4.tar.gz",
+        "https://archive.torproject.org/tor-package-archive/torbrowser/16.0.4/tor-expert-bundle-linux-aarch64-16.0.4.tar.gz"
+      ],
+      "sha256": "e0d3c391e5e94a9052e2a88c3d37548923b6f4a1b6011645d399a0ee7932ce98",
+      "packages": ["app", "cli"],
+      "files": [
+        { "from": "tor/tor", "to": "tor/tor", "program": "Tor", "executable": true },
+        { "from": "tor/libssl.so.3", "to": "tor/libssl.so.3", "program": "OpenSSL" },
+        { "from": "tor/libcrypto.so.3", "to": "tor/libcrypto.so.3", "program": "OpenSSL" },
+        { "from": "tor/libevent-2.1.so.7", "to": "tor/libevent-2.1.so.7", "program": "libevent" },
+        { "from": "tor/pluggable_transports/lyrebird", "to": "tor/pluggable_transports/lyrebird", "program": "lyrebird", "executable": true },
+        { "from": "data/geoip", "to": "tor/geoip", "program": "IPFire location database" },
+        { "from": "data/geoip6", "to": "tor/geoip6", "program": "IPFire location database" },
+        { "from": "docs/tor.txt", "to": "licences/tor.txt", "program": "Tor" },
+        { "from": "docs/lyrebird.txt", "to": "licences/lyrebird.txt", "program": "lyrebird" },
+        { "from": "docs/openssl.txt", "to": "licences/openssl.txt", "program": "OpenSSL" },
+        { "from": "docs/libevent.txt", "to": "licences/libevent.txt", "program": "libevent" },
+        { "from": "docs/zlib.txt", "to": "licences/zlib.txt", "program": "zlib" }
+      ]
+    },
+    {
+      "system": "linux-arm64",
+      "addresses": [
+        "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/sing-box-1.14.9-linux-arm64.tar.gz"
+      ],
+      "sha256": "4b5430e10694163a03abe0781213a4e1d9120394c21b65edcd6337d1b3a0d505",
+      "packages": ["app", "cli"],
+      "files": [
+        { "from": "sing-box-1.14.9-linux-arm64/sing-box", "to": "vpn/sing-box", "program": "sing-box", "executable": true },
+        { "from": "sing-box-1.14.9-linux-arm64/LICENSE", "to": "licences/sing-box.txt", "program": "sing-box" }
+      ]
+    },
+    {
+      "system": "linux-arm",
+      "addresses": [
+        "https://dist.torproject.org/torbrowser/16.0.4/tor-expert-bundle-linux-x86_64-16.0.4.tar.gz",
+        "https://archive.torproject.org/tor-package-archive/torbrowser/16.0.4/tor-expert-bundle-linux-x86_64-16.0.4.tar.gz"
+      ],
+      "sha256": "a5ac5838df392c793e98170ff86b4de01d85e9ac11a6471e5c8b6b60c83fc6c7",
+      "packages": ["cli"],
+      "files": [
+        { "from": "data/geoip", "to": "tor/geoip", "program": "IPFire location database" },
+        { "from": "data/geoip6", "to": "tor/geoip6", "program": "IPFire location database" },
+        { "from": "docs/tor.txt", "to": "licences/tor.txt", "program": "Tor" },
+        { "from": "docs/lyrebird.txt", "to": "licences/lyrebird.txt", "program": "lyrebird" },
+        { "from": "docs/openssl.txt", "to": "licences/openssl.txt", "program": "OpenSSL" },
+        { "from": "docs/libevent.txt", "to": "licences/libevent.txt", "program": "libevent" }
+      ]
+    },
+    {
+      "system": "linux-arm",
+      "addresses": [
+        "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/sing-box-1.14.9-linux-armv7.tar.gz"
+      ],
+      "sha256": "10c9e594182f92185281fd7c860d50541ccbff7c2b95bfb141e7c006ab8a3cba",
+      "packages": ["cli"],
+      "files": [
+        { "from": "sing-box-1.14.9-linux-armv7/sing-box", "to": "vpn/sing-box", "program": "sing-box", "executable": true },
+        { "from": "sing-box-1.14.9-linux-armv7/LICENSE", "to": "licences/sing-box.txt", "program": "sing-box" }
+      ]
+    },
+    {
+      "system": "osx-x64",
+      "addresses": [
+        "https://dist.torproject.org/torbrowser/16.0.4/tor-expert-bundle-macos-x86_64-16.0.4.tar.gz",
+        "https://archive.torproject.org/tor-package-archive/torbrowser/16.0.4/tor-expert-bundle-macos-x86_64-16.0.4.tar.gz"
+      ],
+      "sha256": "ef8d2b4e251b4649816caccac4b1006c0b44aa1d61ee7f08f3e10bb7724a6fd0",
+      "packages": ["app", "cli"],
+      "files": [
+        { "from": "tor/tor", "to": "tor/tor", "program": "Tor", "executable": true },
+        { "from": "tor/libevent-2.1.7.dylib", "to": "tor/libevent-2.1.7.dylib", "program": "libevent" },
+        { "from": "tor/pluggable_transports/lyrebird", "to": "tor/pluggable_transports/lyrebird", "program": "lyrebird", "executable": true },
+        { "from": "data/geoip", "to": "tor/geoip", "program": "IPFire location database" },
+        { "from": "data/geoip6", "to": "tor/geoip6", "program": "IPFire location database" },
+        { "from": "docs/tor.txt", "to": "licences/tor.txt", "program": "Tor" },
+        { "from": "docs/lyrebird.txt", "to": "licences/lyrebird.txt", "program": "lyrebird" },
+        { "from": "docs/openssl.txt", "to": "licences/openssl.txt", "program": "OpenSSL" },
+        { "from": "docs/libevent.txt", "to": "licences/libevent.txt", "program": "libevent" }
+      ]
+    },
+    {
+      "system": "osx-x64",
+      "addresses": [
+        "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/sing-box-1.14.9-darwin-amd64.tar.gz"
+      ],
+      "sha256": "fd04b6a862e146e63d0669d2f94d390e128023a6a0290f25a16f243457d1a4c6",
+      "packages": ["app", "cli"],
+      "files": [
+        { "from": "sing-box-1.14.9-darwin-amd64/sing-box", "to": "vpn/sing-box", "program": "sing-box", "executable": true },
+        { "from": "sing-box-1.14.9-darwin-amd64/LICENSE", "to": "licences/sing-box.txt", "program": "sing-box" }
+      ]
+    },
+    {
+      "system": "osx-arm64",
+      "addresses": [
+        "https://dist.torproject.org/torbrowser/16.0.4/tor-expert-bundle-macos-aarch64-16.0.4.tar.gz",
+        "https://archive.torproject.org/tor-package-archive/torbrowser/16.0.4/tor-expert-bundle-macos-aarch64-16.0.4.tar.gz"
+      ],
+      "sha256": "cad68d130daeaa24a10a6dd3c42174f5c20cbc0a91e84a9e0a88422fafebf0c8",
+      "packages": ["app", "cli"],
+      "files": [
+        { "from": "tor/tor", "to": "tor/tor", "program": "Tor", "executable": true },
+        { "from": "tor/libevent-2.1.7.dylib", "to": "tor/libevent-2.1.7.dylib", "program": "libevent" },
+        { "from": "tor/pluggable_transports/lyrebird", "to": "tor/pluggable_transports/lyrebird", "program": "lyrebird", "executable": true },
+        { "from": "data/geoip", "to": "tor/geoip", "program": "IPFire location database" },
+        { "from": "data/geoip6", "to": "tor/geoip6", "program": "IPFire location database" },
+        { "from": "docs/tor.txt", "to": "licences/tor.txt", "program": "Tor" },
+        { "from": "docs/lyrebird.txt", "to": "licences/lyrebird.txt", "program": "lyrebird" },
+        { "from": "docs/openssl.txt", "to": "licences/openssl.txt", "program": "OpenSSL" },
+        { "from": "docs/libevent.txt", "to": "licences/libevent.txt", "program": "libevent" }
+      ]
+    },
+    {
+      "system": "osx-arm64",
+      "addresses": [
+        "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/sing-box-1.14.9-darwin-arm64.tar.gz"
+      ],
+      "sha256": "eabde74438348b7e4566515eb76a7b575578fd38578189ecbd98586e50c462b5",
+      "packages": ["app", "cli"],
+      "files": [
+        { "from": "sing-box-1.14.9-darwin-arm64/sing-box", "to": "vpn/sing-box", "program": "sing-box", "executable": true },
+        { "from": "sing-box-1.14.9-darwin-arm64/LICENSE", "to": "licences/sing-box.txt", "program": "sing-box" }
+      ]
+    }
+  ],
+  "builds": [
+    {
+      "program": "webtunnel",
+      "reason": "Its makers publish only the source, and it is not in the bundle of the Tor Project. It is needed until lyrebird is proven to do the same (experiment E4).",
+      "sources": [
+        { "address": "https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/webtunnel.git", "commit": "11334a222c1beeb45759d436b7aef963a10600b2" }
+      ],
+      "targets": [
+        {
+          "system": "win-x64",
+          "packages": ["app", "cli"],
+          "files": ["tor/pluggable_transports/webtunnel-client.exe", "licences/webtunnel.txt"],
+          "commands": [
+            "cd webtunnel",
+            "CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags \"-s -w\" -o {folder}/tor/pluggable_transports/webtunnel-client.exe ./main/client",
+            "cp LICENSE {folder}/licences/webtunnel.txt"
+          ]
+        },
+        {
+          "system": "linux-x64",
+          "packages": ["app", "cli"],
+          "files": ["tor/pluggable_transports/webtunnel-client", "licences/webtunnel.txt"],
+          "commands": [
+            "cd webtunnel",
+            "CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags \"-s -w\" -o {folder}/tor/pluggable_transports/webtunnel-client ./main/client",
+            "cp LICENSE {folder}/licences/webtunnel.txt"
+          ]
+        },
+        {
+          "system": "linux-arm64",
+          "packages": ["app", "cli"],
+          "files": ["tor/pluggable_transports/webtunnel-client", "licences/webtunnel.txt"],
+          "commands": [
+            "cd webtunnel",
+            "CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags \"-s -w\" -o {folder}/tor/pluggable_transports/webtunnel-client ./main/client",
+            "cp LICENSE {folder}/licences/webtunnel.txt"
+          ]
+        },
+        {
+          "system": "linux-arm",
+          "packages": ["cli"],
+          "files": ["tor/pluggable_transports/webtunnel-client", "licences/webtunnel.txt"],
+          "commands": [
+            "cd webtunnel",
+            "CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -ldflags \"-s -w\" -o {folder}/tor/pluggable_transports/webtunnel-client ./main/client",
+            "cp LICENSE {folder}/licences/webtunnel.txt"
+          ]
+        },
+        {
+          "system": "osx-x64",
+          "packages": ["app", "cli"],
+          "files": ["tor/pluggable_transports/webtunnel-client", "licences/webtunnel.txt"],
+          "commands": [
+            "cd webtunnel",
+            "CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags \"-s -w\" -o {folder}/tor/pluggable_transports/webtunnel-client ./main/client",
+            "cp LICENSE {folder}/licences/webtunnel.txt"
+          ]
+        },
+        {
+          "system": "osx-arm64",
+          "packages": ["app", "cli"],
+          "files": ["tor/pluggable_transports/webtunnel-client", "licences/webtunnel.txt"],
+          "commands": [
+            "cd webtunnel",
+            "CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags \"-s -w\" -o {folder}/tor/pluggable_transports/webtunnel-client ./main/client",
+            "cp LICENSE {folder}/licences/webtunnel.txt"
+          ]
+        }
+      ]
+    },
+    {
+      "program": "dnstt",
+      "reason": "Its maker publishes only the source.",
+      "sources": [
+        { "address": "https://www.bamsoftware.com/git/dnstt.git", "commit": "0c5c52a57d899c05428c116898941761a2ed83c2" }
+      ],
+      "targets": [
+        {
+          "system": "win-x64",
+          "packages": ["app", "cli"],
+          "files": ["tor/pluggable_transports/dnstt-client.exe", "licences/dnstt.txt"],
+          "commands": [
+            "cd dnstt/dnstt-client",
+            "CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags \"-s -w\" -o {folder}/tor/pluggable_transports/dnstt-client.exe .",
+            "cp ../COPYING {folder}/licences/dnstt.txt"
+          ]
+        },
+        {
+          "system": "linux-x64",
+          "packages": ["app", "cli"],
+          "files": ["tor/pluggable_transports/dnstt-client", "licences/dnstt.txt"],
+          "commands": [
+            "cd dnstt/dnstt-client",
+            "CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags \"-s -w\" -o {folder}/tor/pluggable_transports/dnstt-client .",
+            "cp ../COPYING {folder}/licences/dnstt.txt"
+          ]
+        },
+        {
+          "system": "linux-arm64",
+          "packages": ["app", "cli"],
+          "files": ["tor/pluggable_transports/dnstt-client", "licences/dnstt.txt"],
+          "commands": [
+            "cd dnstt/dnstt-client",
+            "CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags \"-s -w\" -o {folder}/tor/pluggable_transports/dnstt-client .",
+            "cp ../COPYING {folder}/licences/dnstt.txt"
+          ]
+        },
+        {
+          "system": "linux-arm",
+          "packages": ["cli"],
+          "files": ["tor/pluggable_transports/dnstt-client", "licences/dnstt.txt"],
+          "commands": [
+            "cd dnstt/dnstt-client",
+            "CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -ldflags \"-s -w\" -o {folder}/tor/pluggable_transports/dnstt-client .",
+            "cp ../COPYING {folder}/licences/dnstt.txt"
+          ]
+        },
+        {
+          "system": "osx-x64",
+          "packages": ["app", "cli"],
+          "files": ["tor/pluggable_transports/dnstt-client", "licences/dnstt.txt"],
+          "commands": [
+            "cd dnstt/dnstt-client",
+            "CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags \"-s -w\" -o {folder}/tor/pluggable_transports/dnstt-client .",
+            "cp ../COPYING {folder}/licences/dnstt.txt"
+          ]
+        },
+        {
+          "system": "osx-arm64",
+          "packages": ["app", "cli"],
+          "files": ["tor/pluggable_transports/dnstt-client", "licences/dnstt.txt"],
+          "commands": [
+            "cd dnstt/dnstt-client",
+            "CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags \"-s -w\" -o {folder}/tor/pluggable_transports/dnstt-client .",
+            "cp ../COPYING {folder}/licences/dnstt.txt"
+          ]
+        }
+      ]
+    },
+    {
+      "program": "ArtiHop",
+      "reason": "It is our own program and has no published files.",
+      "sources": [
+        { "address": "https://github.com/center2055/ArtiHop.git", "commit": "7ad21b6935300cfc0216e5acff33e4b3a24de305" }
+      ],
+      "targets": [
+        {
+          "system": "win-x64",
+          "packages": ["app", "cli"],
+          "files": ["artihop/artihop.exe", "licences/artihop.txt"],
+          "commands": ["cd ArtiHop", "cargo build --release --locked --target x86_64-pc-windows-msvc", "mkdir -p {folder}/artihop", "cp target/x86_64-pc-windows-msvc/release/artihop.exe {folder}/artihop/", "cp LICENSE {folder}/licences/artihop.txt"]
+        },
+        {
+          "system": "linux-x64",
+          "packages": ["app", "cli"],
+          "files": ["artihop/artihop", "licences/artihop.txt"],
+          "commands": ["cd ArtiHop", "cargo build --release --locked --target x86_64-unknown-linux-gnu", "mkdir -p {folder}/artihop", "cp target/x86_64-unknown-linux-gnu/release/artihop {folder}/artihop/", "cp LICENSE {folder}/licences/artihop.txt"]
+        },
+        {
+          "system": "linux-arm64",
+          "packages": ["app", "cli"],
+          "files": ["artihop/artihop", "licences/artihop.txt"],
+          "commands": [
+            "cd ArtiHop",
+            "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc AR_aarch64_unknown_linux_gnu=aarch64-linux-gnu-ar cargo build --release --locked --target aarch64-unknown-linux-gnu",
+            "mkdir -p {folder}/artihop",
+            "cp target/aarch64-unknown-linux-gnu/release/artihop {folder}/artihop/",
+            "cp LICENSE {folder}/licences/artihop.txt"
+          ]
+        },
+        {
+          "system": "linux-arm",
+          "packages": ["cli"],
+          "files": ["artihop/artihop", "licences/artihop.txt"],
+          "commands": [
+            "cd ArtiHop",
+            "CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc CC_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-gcc AR_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-ar cargo build --release --locked --target armv7-unknown-linux-gnueabihf",
+            "mkdir -p {folder}/artihop",
+            "cp target/armv7-unknown-linux-gnueabihf/release/artihop {folder}/artihop/",
+            "cp LICENSE {folder}/licences/artihop.txt"
+          ]
+        },
+        {
+          "system": "osx-x64",
+          "packages": ["app", "cli"],
+          "files": ["artihop/artihop", "licences/artihop.txt"],
+          "commands": ["cd ArtiHop", "cargo build --release --locked --target x86_64-apple-darwin", "mkdir -p {folder}/artihop", "cp target/x86_64-apple-darwin/release/artihop {folder}/artihop/", "cp LICENSE {folder}/licences/artihop.txt"]
+        },
+        {
+          "system": "osx-arm64",
+          "packages": ["app", "cli"],
+          "files": ["artihop/artihop", "licences/artihop.txt"],
+          "commands": ["cd ArtiHop", "cargo build --release --locked --target aarch64-apple-darwin", "mkdir -p {folder}/artihop", "cp target/aarch64-apple-darwin/release/artihop {folder}/artihop/", "cp LICENSE {folder}/licences/artihop.txt"]
+        }
+      ]
+    },
+    {
+      "program": "lyrebird",
+      "reason": "The Tor Project publishes no bundle for Linux on 32 bit ARM.",
+      "sources": [
+        { "address": "https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/lyrebird.git", "commit": "59ac7e400c384773f5584dbe366516ad04a33d9f" }
+      ],
+      "targets": [
+        {
+          "system": "linux-arm",
+          "packages": ["cli"],
+          "files": ["tor/pluggable_transports/lyrebird"],
+          "commands": [
+            "cd lyrebird",
+            "CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -ldflags \"-s -w -X main.lyrebirdVersion=0.10.0\" -o {folder}/tor/pluggable_transports/lyrebird ./cmd/lyrebird"
+          ]
+        }
+      ]
+    },
+    {
+      "program": "Tor",
+      "reason": "The Tor Project publishes no bundle for Linux on 32 bit ARM. The libraries are linked in, so the program needs nothing but the C library. With 64 bit times it works after 2038.",
+      "sources": [
+        {
+          "address": "https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz",
+          "sha256": "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584"
+        },
+        {
+          "address": "https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz",
+          "sha256": "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
+        },
+        {
+          "address": "https://github.com/libevent/libevent/releases/download/release-2.1.13-stable/libevent-2.1.13-stable.tar.gz",
+          "sha256": "f7e9383b8c0baa81b687e5b5eecc01beefaf1b19b64151d95ed61647fe7a315c"
+        },
+        {
+          "address": "https://archive.torproject.org/tor-package-archive/tor-0.4.9.18.tar.gz",
+          "sha256": "d40321e3b9fadd8783e2c9d1606586592f2c65184b1c6e81d1fbe3fd586cdc59"
+        }
+      ],
+      "targets": [
+        {
+          "system": "linux-arm",
+          "packages": ["cli"],
+          "files": ["tor/tor", "licences/zlib.txt"],
+          "commands": [
+            "export P=$PWD/libraries MAKEFLAGS=-j$(nproc)",
+            "(cd zlib-1.4 && CHOST=arm-linux-gnueabihf CFLAGS=\"-O2 -fPIC -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64\" ./configure --static --prefix=$P && make && make install)",
+            "(cd openssl-3.5.10 && ./Configure linux-armv4 no-shared no-tests no-docs no-apps --cross-compile-prefix=arm-linux-gnueabihf- --prefix=$P --libdir=lib -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64 && make && make install_dev)",
+            "(cd libevent-2.1.13-stable && ./configure --host=arm-linux-gnueabihf --prefix=$P --disable-shared --enable-static --with-pic --disable-openssl --disable-samples --disable-libevent-regress --disable-debug-mode CFLAGS=\"-O2 -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64\" && make && make install)",
+            "cd tor-0.4.9.18",
+            "PKG_CONFIG_LIBDIR=$P/lib/pkgconfig ./configure --host=arm-linux-gnueabihf --prefix=$P --disable-tool-name-check --enable-static-libevent --with-libevent-dir=$P --enable-static-openssl --with-openssl-dir=$P --enable-static-zlib --with-zlib-dir=$P --disable-asciidoc --disable-manpage --disable-html-manual --disable-lzma --disable-zstd --disable-systemd --disable-seccomp --disable-libscrypt --disable-unittests --disable-module-dirauth CFLAGS=\"-O2 -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64\"",
+            "make",
+            "arm-linux-gnueabihf-strip -o {folder}/tor/tor src/app/tor",
+            "cp ../zlib-1.4/LICENSE {folder}/licences/zlib.txt"
+          ]
+        }
+      ]
+    }
+  ]
+}

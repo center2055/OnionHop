@@ -1,0 +1,201 @@
+[
+  {
+    "code": "IR",
+    "risk": "severe",
+    "order": ["webtunnel", "snowflake", "obfs4"],
+    "timeZones": ["Asia/Tehran", "Iran"]
+  },
+  {
+    "code": "CN",
+    "risk": "severe",
+    "order": ["webtunnel", "snowflake", "obfs4"],
+    "timeZones": [
+      "Asia/Shanghai", "Asia/Urumqi", "Asia/Chongqing", "Asia/Chungking", "Asia/Harbin",
+      "Asia/Kashgar", "PRC"
+    ]
+  },
+  {
+    "code": "TM",
+    "risk": "severe",
+    "order": ["snowflake", "obfs4", "meek_lite", "webtunnel"],
+    "timeZones": ["Asia/Ashgabat", "Asia/Ashkhabad"]
+  },
+  {
+    "code": "RU",
+    "risk": "restricted",
+    "order": ["snowflake", "webtunnel", "obfs4"],
+    "timeZones": [
+      "Europe/Moscow", "W-SU", "Europe/Kaliningrad", "Europe/Samara", "Europe/Ulyanovsk",
+      "Europe/Astrakhan", "Europe/Saratov", "Europe/Volgograd", "Europe/Kirov",
+      "Asia/Yekaterinburg", "Asia/Omsk", "Asia/Novosibirsk", "Asia/Barnaul", "Asia/Tomsk",
+      "Asia/Novokuznetsk", "Asia/Krasnoyarsk", "Asia/Irkutsk", "Asia/Chita", "Asia/Yakutsk",
+      "Asia/Khandyga", "Asia/Vladivostok", "Asia/Ust-Nera", "Asia/Sakhalin", "Asia/Magadan",
+      "Asia/Srednekolymsk", "Asia/Kamchatka", "Asia/Anadyr"
+    ]
+  },
+  {
+    "code": "BY",
+    "risk": "restricted",
+    "order": ["snowflake", "webtunnel", "obfs4"],
+    "timeZones": ["Europe/Minsk"]
+  },
+  {
+    "code": "MM",
+    "risk": "restricted",
+    "order": ["webtunnel", "obfs4", "snowflake"],
+    "timeZones": ["Asia/Yangon", "Asia/Rangoon"]
+  },
+  {
+    "code": "AZ",
+    "risk": "restricted",
+    "order": ["webtunnel", "snowflake", "obfs4"],
+    "timeZones": ["Asia/Baku"]
+  },
+  {
+    "code": "AE",
+    "risk": "restricted",
+    "order": ["webtunnel", "snowflake", "obfs4"],
+    "timeZones": ["Asia/Dubai"]
+  },
+  {
+    "code": "SY",
+    "risk": "restricted",
+    "order": ["webtunnel", "snowflake", "obfs4"],
+    "timeZones": ["Asia/Damascus"]
+  },
+  {
+    "code": "KZ",
+    "risk": "restricted",
+    "order": ["webtunnel", "snowflake", "obfs4"],
+    "timeZones": [
+      "Asia/Almaty", "Asia/Qyzylorda", "Asia/Qostanay", "Asia/Aqtobe", "Asia/Aqtau", "Asia/Atyrau",
+      "Asia/Oral"
+    ]
+  },
+  {
+    "code": "UZ",
+    "risk": "restricted",
+    "order": ["webtunnel", "snowflake", "obfs4"],
+    "timeZones": ["Asia/Tashkent", "Asia/Samarkand"]
+  },
+  {
+    "code": "TJ",
+    "risk": "restricted",
+    "order": ["webtunnel", "snowflake", "obfs4"],
+    "timeZones": ["Asia/Dushanbe"]
+  },
+  {
+    "code": "EG",
+    "risk": "restricted",
+    "order": ["obfs4", "snowflake", "webtunnel"],
+    "timeZones": ["Africa/Cairo", "Egypt"]
+  },
+  {
+    "code": "SA",
+    "risk": "restricted",
+    "order": ["obfs4", "snowflake", "webtunnel"],
+    "timeZones": ["Asia/Riyadh"]
+  },
+  {
+    "code": "VN",
+    "risk": "restricted",
+    "order": ["obfs4", "snowflake", "webtunnel"],
+    "timeZones": ["Asia/Ho_Chi_Minh", "Asia/Saigon"]
+  },
+  {
+    "code": "ET",
+    "risk": "restricted",
+    "order": ["obfs4", "snowflake", "webtunnel"],
+    "timeZones": ["Africa/Addis_Ababa"]
+  },
+  {
+    "code": "CU",
+    "risk": "restricted",
+    "order": ["obfs4", "snowflake", "webtunnel"],
+    "timeZones": ["America/Havana", "Cuba"]
+  },
+  {
+    "code": "HK",
+    "risk": "moderate",
+    "order": ["obfs4", "snowflake", "webtunnel"],
+    "timeZones": ["Asia/Hong_Kong", "Hongkong"]
+  },
+  {
+    "code": "PK",
+    "risk": "moderate",
+    "order": ["obfs4", "snowflake", "webtunnel"],
+    "timeZones": ["Asia/Karachi"]
+  },
+  {
+    "code": "TR",
+    "risk": "moderate",
+    "order": ["obfs4", "snowflake", "webtunnel"],
+    "timeZones": ["Europe/Istanbul", "Asia/Istanbul", "Turkey"]
+  },
+  {
+    "code": "IN",
+    "risk": "moderate",
+    "order": ["obfs4", "snowflake", "webtunnel"],
+    "timeZones": ["Asia/Kolkata", "Asia/Calcutta"]
+  },
+  {
+    "code": "ID",
+    "risk": "moderate",
+    "order": ["obfs4", "snowflake", "webtunnel"],
+    "timeZones": ["Asia/Jakarta", "Asia/Pontianak", "Asia/Makassar", "Asia/Jayapura"]
+  },
+  {
+    "code": "BD",
+    "risk": "moderate",
+    "order": ["obfs4", "snowflake", "webtunnel"],
+    "timeZones": ["Asia/Dhaka", "Asia/Dacca"]
+  },
+  {
+    "code": "QA",
+    "risk": "moderate",
+    "order": ["obfs4", "snowflake", "webtunnel"],
+    "timeZones": ["Asia/Qatar"]
+  },
+  {
+    "code": "BH",
+    "risk": "moderate",
+    "order": ["obfs4", "snowflake", "webtunnel"],
+    "timeZones": ["Asia/Bahrain"]
+  },
+  {
+    "code": "OM",
+    "risk": "moderate",
+    "order": ["obfs4", "snowflake", "webtunnel"],
+    "timeZones": ["Asia/Muscat"]
+  },
+  {
+    "code": "JO",
+    "risk": "moderate",
+    "order": ["obfs4", "snowflake", "webtunnel"],
+    "timeZones": ["Asia/Amman"]
+  },
+  {
+    "code": "KW",
+    "risk": "moderate",
+    "order": ["obfs4", "snowflake", "webtunnel"],
+    "timeZones": ["Asia/Kuwait"]
+  },
+  {
+    "code": "IQ",
+    "risk": "moderate",
+    "order": ["obfs4", "snowflake", "webtunnel"],
+    "timeZones": ["Asia/Baghdad"]
+  },
+  {
+    "code": "VE",
+    "risk": "moderate",
+    "order": ["obfs4", "snowflake", "webtunnel"],
+    "timeZones": ["America/Caracas"]
+  },
+  {
+    "code": "MO",
+    "risk": "unknown",
+    "order": [],
+    "timeZones": ["Asia/Macau", "Asia/Macao"]
+  }
+]

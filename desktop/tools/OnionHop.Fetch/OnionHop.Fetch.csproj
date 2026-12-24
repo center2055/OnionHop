@@ -3,4 +3,7 @@
     <OutputType>Exe</OutputType>
     <AssemblyTitle>OnionHop Fetch</AssemblyTitle>
   </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../versions.json" Link="versions.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

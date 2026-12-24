@@ -1,0 +1,544 @@
+{
+ "UpdatedUtc": "2026-12-24T11:00:00Z",
+ "Countries": [
+  {
+   "CountryCode": "al",
+   "CountryName": "Albania",
+   "TotalNodes": 9,
+   "EntryNodes": 5,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "dz",
+   "CountryName": "Algeria",
+   "TotalNodes": 1,
+   "EntryNodes": 0,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "ar",
+   "CountryName": "Argentina",
+   "TotalNodes": 3,
+   "EntryNodes": 0,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "am",
+   "CountryName": "Armenia",
+   "TotalNodes": 1,
+   "EntryNodes": 1,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "au",
+   "CountryName": "Australia",
+   "TotalNodes": 52,
+   "EntryNodes": 1,
+   "ExitNodes": 2
+  },
+  {
+   "CountryCode": "at",
+   "CountryName": "Austria",
+   "TotalNodes": 193,
+   "EntryNodes": 59,
+   "ExitNodes": 123
+  },
+  {
+   "CountryCode": "az",
+   "CountryName": "Azerbaijan",
+   "TotalNodes": 2,
+   "EntryNodes": 0,
+   "ExitNodes": 1
+  },
+  {
+   "CountryCode": "bd",
+   "CountryName": "Bangladesh",
+   "TotalNodes": 3,
+   "EntryNodes": 0,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "be",
+   "CountryName": "Belgium",
+   "TotalNodes": 28,
+   "EntryNodes": 10,
+   "ExitNodes": 1
+  },
+  {
+   "CountryCode": "ba",
+   "CountryName": "Bosnia and Herzegovina",
+   "TotalNodes": 16,
+   "EntryNodes": 12,
+   "ExitNodes": 15
+  },
+  {
+   "CountryCode": "br",
+   "CountryName": "Brazil",
+   "TotalNodes": 33,
+   "EntryNodes": 2,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "bg",
+   "CountryName": "Bulgaria",
+   "TotalNodes": 53,
+   "EntryNodes": 41,
+   "ExitNodes": 12
+  },
+  {
+   "CountryCode": "ca",
+   "CountryName": "Canada",
+   "TotalNodes": 202,
+   "EntryNodes": 98,
+   "ExitNodes": 5
+  },
+  {
+   "CountryCode": "cl",
+   "CountryName": "Chile",
+   "TotalNodes": 29,
+   "EntryNodes": 2,
+   "ExitNodes": 3
+  },
+  {
+   "CountryCode": "cn",
+   "CountryName": "China",
+   "TotalNodes": 2,
+   "EntryNodes": 2,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "co",
+   "CountryName": "Colombia",
+   "TotalNodes": 8,
+   "EntryNodes": 1,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "cr",
+   "CountryName": "Costa Rica",
+   "TotalNodes": 5,
+   "EntryNodes": 4,
+   "ExitNodes": 2
+  },
+  {
+   "CountryCode": "hr",
+   "CountryName": "Croatia",
+   "TotalNodes": 12,
+   "EntryNodes": 8,
+   "ExitNodes": 3
+  },
+  {
+   "CountryCode": "cy",
+   "CountryName": "Cyprus",
+   "TotalNodes": 3,
+   "EntryNodes": 1,
+   "ExitNodes": 1
+  },
+  {
+   "CountryCode": "cz",
+   "CountryName": "Czechia",
+   "TotalNodes": 103,
+   "EntryNodes": 70,
+   "ExitNodes": 12
+  },
+  {
+   "CountryCode": "dk",
+   "CountryName": "Denmark",
+   "TotalNodes": 40,
+   "EntryNodes": 35,
+   "ExitNodes": 17
+  },
+  {
+   "CountryCode": "ee",
+   "CountryName": "Estonia",
+   "TotalNodes": 31,
+   "EntryNodes": 22,
+   "ExitNodes": 2
+  },
+  {
+   "CountryCode": "eu",
+   "CountryName": "European Union",
+   "TotalNodes": 12,
+   "EntryNodes": 12,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "fi",
+   "CountryName": "Finland",
+   "TotalNodes": 186,
+   "EntryNodes": 111,
+   "ExitNodes": 18
+  },
+  {
+   "CountryCode": "fr",
+   "CountryName": "France",
+   "TotalNodes": 425,
+   "EntryNodes": 363,
+   "ExitNodes": 68
+  },
+  {
+   "CountryCode": "de",
+   "CountryName": "Germany",
+   "TotalNodes": 1765,
+   "EntryNodes": 1026,
+   "ExitNodes": 384
+  },
+  {
+   "CountryCode": "gr",
+   "CountryName": "Greece",
+   "TotalNodes": 12,
+   "EntryNodes": 4,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "hn",
+   "CountryName": "Honduras",
+   "TotalNodes": 1,
+   "EntryNodes": 1,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "hk",
+   "CountryName": "Hong Kong",
+   "TotalNodes": 30,
+   "EntryNodes": 8,
+   "ExitNodes": 8
+  },
+  {
+   "CountryCode": "hu",
+   "CountryName": "Hungary",
+   "TotalNodes": 74,
+   "EntryNodes": 51,
+   "ExitNodes": 11
+  },
+  {
+   "CountryCode": "is",
+   "CountryName": "Iceland",
+   "TotalNodes": 24,
+   "EntryNodes": 12,
+   "ExitNodes": 12
+  },
+  {
+   "CountryCode": "in",
+   "CountryName": "India",
+   "TotalNodes": 31,
+   "EntryNodes": 5,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "id",
+   "CountryName": "Indonesia",
+   "TotalNodes": 18,
+   "EntryNodes": 5,
+   "ExitNodes": 7
+  },
+  {
+   "CountryCode": "ie",
+   "CountryName": "Ireland",
+   "TotalNodes": 16,
+   "EntryNodes": 5,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "il",
+   "CountryName": "Israel",
+   "TotalNodes": 7,
+   "EntryNodes": 4,
+   "ExitNodes": 1
+  },
+  {
+   "CountryCode": "it",
+   "CountryName": "Italy",
+   "TotalNodes": 107,
+   "EntryNodes": 76,
+   "ExitNodes": 13
+  },
+  {
+   "CountryCode": "jp",
+   "CountryName": "Japan",
+   "TotalNodes": 82,
+   "EntryNodes": 2,
+   "ExitNodes": 2
+  },
+  {
+   "CountryCode": "kz",
+   "CountryName": "Kazakhstan",
+   "TotalNodes": 2,
+   "EntryNodes": 1,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "kr",
+   "CountryName": "Korea, Republic of",
+   "TotalNodes": 20,
+   "EntryNodes": 0,
+   "ExitNodes": 1
+  },
+  {
+   "CountryCode": "kg",
+   "CountryName": "Kyrgyzstan",
+   "TotalNodes": 1,
+   "EntryNodes": 0,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "lv",
+   "CountryName": "Latvia",
+   "TotalNodes": 23,
+   "EntryNodes": 16,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "lt",
+   "CountryName": "Lithuania",
+   "TotalNodes": 28,
+   "EntryNodes": 18,
+   "ExitNodes": 5
+  },
+  {
+   "CountryCode": "lu",
+   "CountryName": "Luxembourg",
+   "TotalNodes": 7,
+   "EntryNodes": 6,
+   "ExitNodes": 1
+  },
+  {
+   "CountryCode": "mk",
+   "CountryName": "Macedonia, the former Yugoslav Republic of",
+   "TotalNodes": 1,
+   "EntryNodes": 1,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "my",
+   "CountryName": "Malaysia",
+   "TotalNodes": 15,
+   "EntryNodes": 1,
+   "ExitNodes": 5
+  },
+  {
+   "CountryCode": "mx",
+   "CountryName": "Mexico",
+   "TotalNodes": 15,
+   "EntryNodes": 4,
+   "ExitNodes": 2
+  },
+  {
+   "CountryCode": "md",
+   "CountryName": "Moldova, Republic of",
+   "TotalNodes": 52,
+   "EntryNodes": 29,
+   "ExitNodes": 5
+  },
+  {
+   "CountryCode": "ma",
+   "CountryName": "Morocco",
+   "TotalNodes": 3,
+   "EntryNodes": 0,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "nl",
+   "CountryName": "Netherlands",
+   "TotalNodes": 1269,
+   "EntryNodes": 614,
+   "ExitNodes": 658
+  },
+  {
+   "CountryCode": "nz",
+   "CountryName": "New Zealand",
+   "TotalNodes": 17,
+   "EntryNodes": 2,
+   "ExitNodes": 2
+  },
+  {
+   "CountryCode": "ng",
+   "CountryName": "Nigeria",
+   "TotalNodes": 4,
+   "EntryNodes": 0,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "no",
+   "CountryName": "Norway",
+   "TotalNodes": 85,
+   "EntryNodes": 76,
+   "ExitNodes": 42
+  },
+  {
+   "CountryCode": "pe",
+   "CountryName": "Peru",
+   "TotalNodes": 3,
+   "EntryNodes": 1,
+   "ExitNodes": 2
+  },
+  {
+   "CountryCode": "ph",
+   "CountryName": "Philippines",
+   "TotalNodes": 2,
+   "EntryNodes": 0,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "pl",
+   "CountryName": "Poland",
+   "TotalNodes": 155,
+   "EntryNodes": 109,
+   "ExitNodes": 33
+  },
+  {
+   "CountryCode": "pt",
+   "CountryName": "Portugal",
+   "TotalNodes": 18,
+   "EntryNodes": 11,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "ro",
+   "CountryName": "Romania",
+   "TotalNodes": 130,
+   "EntryNodes": 46,
+   "ExitNodes": 44
+  },
+  {
+   "CountryCode": "ru",
+   "CountryName": "Russian Federation",
+   "TotalNodes": 1,
+   "EntryNodes": 0,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "sa",
+   "CountryName": "Saudi Arabia",
+   "TotalNodes": 1,
+   "EntryNodes": 0,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "rs",
+   "CountryName": "Serbia",
+   "TotalNodes": 12,
+   "EntryNodes": 9,
+   "ExitNodes": 4
+  },
+  {
+   "CountryCode": "sc",
+   "CountryName": "Seychelles",
+   "TotalNodes": 2,
+   "EntryNodes": 2,
+   "ExitNodes": 2
+  },
+  {
+   "CountryCode": "sg",
+   "CountryName": "Singapore",
+   "TotalNodes": 84,
+   "EntryNodes": 4,
+   "ExitNodes": 27
+  },
+  {
+   "CountryCode": "sk",
+   "CountryName": "Slovakia",
+   "TotalNodes": 3,
+   "EntryNodes": 1,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "si",
+   "CountryName": "Slovenia",
+   "TotalNodes": 7,
+   "EntryNodes": 5,
+   "ExitNodes": 2
+  },
+  {
+   "CountryCode": "za",
+   "CountryName": "South Africa",
+   "TotalNodes": 30,
+   "EntryNodes": 9,
+   "ExitNodes": 9
+  },
+  {
+   "CountryCode": "es",
+   "CountryName": "Spain",
+   "TotalNodes": 99,
+   "EntryNodes": 69,
+   "ExitNodes": 2
+  },
+  {
+   "CountryCode": "se",
+   "CountryName": "Sweden",
+   "TotalNodes": 294,
+   "EntryNodes": 146,
+   "ExitNodes": 170
+  },
+  {
+   "CountryCode": "ch",
+   "CountryName": "Switzerland",
+   "TotalNodes": 246,
+   "EntryNodes": 193,
+   "ExitNodes": 41
+  },
+  {
+   "CountryCode": "tw",
+   "CountryName": "Taiwan",
+   "TotalNodes": 11,
+   "EntryNodes": 1,
+   "ExitNodes": 3
+  },
+  {
+   "CountryCode": "th",
+   "CountryName": "Thailand",
+   "TotalNodes": 4,
+   "EntryNodes": 0,
+   "ExitNodes": 0
+  },
+  {
+   "CountryCode": "tr",
+   "CountryName": "Turkey",
+   "TotalNodes": 8,
+   "EntryNodes": 5,
+   "ExitNodes": 1
+  },
+  {
+   "CountryCode": "ua",
+   "CountryName": "Ukraine",
+   "TotalNodes": 52,
+   "EntryNodes": 21,
+   "ExitNodes": 12
+  },
+  {
+   "CountryCode": "ae",
+   "CountryName": "United Arab Emirates",
+   "TotalNodes": 7,
+   "EntryNodes": 0,
+   "ExitNodes": 1
+  },
+  {
+   "CountryCode": "gb",
+   "CountryName": "United Kingdom of Great Britain and Northern Ireland",
+   "TotalNodes": 246,
+   "EntryNodes": 150,
+   "ExitNodes": 10
+  },
+  {
+   "CountryCode": "us",
+   "CountryName": "United States of America",
+   "TotalNodes": 3406,
+   "EntryNodes": 2271,
+   "ExitNodes": 1214
+  },
+  {
+   "CountryCode": "vn",
+   "CountryName": "Viet Nam",
+   "TotalNodes": 11,
+   "EntryNodes": 2,
+   "ExitNodes": 3
+  },
+  {
+   "CountryCode": "vg",
+   "CountryName": "Virgin Islands, British",
+   "TotalNodes": 2,
+   "EntryNodes": 1,
+   "ExitNodes": 2
+  }
+ ]
+}

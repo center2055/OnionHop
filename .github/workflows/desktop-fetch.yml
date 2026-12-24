@@ -1,0 +1,40 @@
+# Gets the bundled programs of OnionHop V4 for every system, to see whether desktop/versions.json is right:
+# all addresses answer, all checksums fit and every archive has the listed files. Nothing is kept or published.
+name: Desktop program list
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The result is in the summary of the run. A failed run would only send a mail.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: desktop/global.json
+
+      - name: Fetch all systems
+        working-directory: desktop
+        run: |
+          dotnet build tools/OnionHop.Fetch -c Release -nologo
+          failed=0
+          for system in win-x64 linux-x64 linux-arm64 linux-arm osx-x64 osx-arm64; do
+            if dotnet run --project tools/OnionHop.Fetch -c Release --no-build -- fetch "$system" "$RUNNER_TEMP/$system"; then
+              echo "- $system: right" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- $system: WRONG, see the log" >> "$GITHUB_STEP_SUMMARY"
+              failed=1
+            fi
+            find "$RUNNER_TEMP/$system" -type f -perm -u+x -printf '%P is executable\n' || true
+          done
+          exit "$failed"
