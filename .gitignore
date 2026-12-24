@@ -1,0 +1,6 @@
+out/
+runs/
+work/
+__pycache__/
+bin/
+obj/
