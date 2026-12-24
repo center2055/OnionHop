@@ -21,6 +21,8 @@
     <!-- For the UI logic that has no UI in it (Home status, onion port parsing). Nothing here starts
          Avalonia: only static, pure members of the app are called. -->
     <ProjectReference Include="..\OnionHopV3.App\OnionHopV3.App.csproj" />
+    <!-- For the check of the connect options. No test runs a command. -->
+    <ProjectReference Include="..\OnionHopV3.Cli\OnionHopV3.Cli.csproj" />
   </ItemGroup>
 
 </Project>

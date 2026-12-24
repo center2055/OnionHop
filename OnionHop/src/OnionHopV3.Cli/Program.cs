@@ -302,6 +302,7 @@ internal sealed class CliHost : IAsyncDisposable
         {
             CommandResult.Success => 0,
             CommandResult.Exit => 0,
+            CommandResult.WrongUsage => 2,
             _ => 1
         };
     }
@@ -323,7 +324,11 @@ internal sealed class CliHost : IAsyncDisposable
             case "connect":
             case "c":
             {
-                var request = ParseConnectRequest(rest, holdDefault: !isInteractive);
+                if (ParseConnectRequest(rest, holdDefault: !isInteractive) is not { } request)
+                {
+                    return CommandResult.WrongUsage;
+                }
+
                 var connected = await ConnectAsync(request, token);
                 if (!connected)
                 {
@@ -437,7 +442,11 @@ internal sealed class CliHost : IAsyncDisposable
 
             case "plan":
             {
-                var request = ParseConnectRequest(rest, holdDefault: false);
+                if (ParseConnectRequest(rest, holdDefault: false) is not { } request)
+                {
+                    return CommandResult.WrongUsage;
+                }
+
                 await ShowPlanAsync(request, token);
                 return CommandResult.Success;
             }
@@ -1396,9 +1405,16 @@ internal sealed class CliHost : IAsyncDisposable
 
     // ----- Parsing ----------------------------------------------------------------------------
 
-    private static ConnectRequest ParseConnectRequest(IReadOnlyList<string> args, bool holdDefault)
+    // Null after a mistake in the options, which has been reported then.
+    private ConnectRequest? ParseConnectRequest(IReadOnlyList<string> args, bool holdDefault)
     {
-        var o = ParseOptions(args);
+        var o = ConnectArguments.Parse(args, out var problem);
+        if (problem != null)
+        {
+            WriteWarning($"{problem} Nothing was connected.");
+            return null;
+        }
+
         return new ConnectRequest(
             Mode: GetOption(o, "mode", "proxy"),
             SmartConnect: GetBool(o, "smart", true),
@@ -1427,23 +1443,6 @@ internal sealed class CliHost : IAsyncDisposable
     }
 
     private static string? NullIfBlank(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    private static Dictionary<string, string> ParseOptions(IReadOnlyList<string> args)
-    {
-        var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        for (var i = 0; i < args.Count; i++)
-        {
-            var token = args[i];
-            if (!token.StartsWith("--", StringComparison.Ordinal)) continue;
-            var span = token.AsSpan(2);
-            var eq = span.IndexOf('=');
-            if (eq >= 0) { options[span[..eq].ToString()] = span[(eq + 1)..].ToString(); continue; }
-            var key = span.ToString();
-            if (i + 1 < args.Count && !args[i + 1].StartsWith("--", StringComparison.Ordinal)) { options[key] = args[++i]; }
-            else { options[key] = "true"; }
-        }
-        return options;
-    }
 
     private static List<string> Tokenize(string line)
     {
@@ -1725,7 +1724,7 @@ internal sealed class CliHost : IAsyncDisposable
         }
     }
 
-    private enum CommandResult { Success, Failure, Exit }
+    private enum CommandResult { Success, Failure, WrongUsage, Exit }
 
     private sealed record ConnectRequest(
         string Mode,

@@ -38,6 +38,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="OnionHopV3.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\OnionHopV3.Core\OnionHopV3.Core.csproj" />
   </ItemGroup>
 </Project>
