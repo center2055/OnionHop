@@ -112,14 +112,14 @@ function Report-Whole {
 }
 
 function Report-Sites {
-    foreach ($v in @('')) {
-        $g = "Rules for sites$(if ($v) { ', resolve inside the packet loop (counter variant)' })"
+    foreach ($v in '', '_ask') {
+        $g = "Rules for sites$(if ($v) { ', country and range decided when the name is asked' } else { ', bypass and resolve' })"
         Row $g 'country rule (direct), Tor program by name' "direct to the country's address" ((Txt $R["s1$v"]) + '; Tor: ' + (TorText "s1$v") + (Leak "s1$v")) ((IsNet $R["s1$v"]) -and @(TorSaw "s1$v" | Where-Object { $_.kind -eq 'connect' }).Count -eq 0 -and (NoLeak "s1$v"))
         Row $g 'counter test: the same without resolve' 'the rule silently does nothing: Tor' (Txt $R.x1) (IsTor $R.x1)
-        Row $g 'country rule, fake IPv6 address' 'direct' (Txt $R["s14$v"]) (IsNet $R["s14$v"])
+        if ($v) { Row $g 'IPv6 address of such a name' 'none, so that IPv4 decides' (Txt $R["s14$v"]) ($R["s14$v"].err -like 'no address*') } else { Row $g 'country rule, fake IPv6 address' 'direct' (Txt $R["s14$v"]) (IsNet $R["s14$v"]) }
         Row $g 'country rule, bare address' 'direct' (Txt $R["s4$v"]) (IsNet $R["s4$v"])
         Row $g 'country rule, program without a rule' 'direct' (Txt $R["so1$v"]) (IsNet $R["so1$v"])
-        Row $g 'country rule does not fit' 'Tor; the name or the address?' ((Txt $R["s2$v"]) + '; Tor: ' + (TorText "s2$v")) (IsTor $R["s2$v"])
+        Row $g 'country rule does not fit' $(if ($v) { 'Tor gets the name' } else { 'Tor; the name or the address?' }) ((Txt $R["s2$v"]) + '; Tor: ' + (TorText "s2$v")) ((IsTor $R["s2$v"]) -and (-not $v -or "$($R["s2$v"].torName)".Contains($K["s2$v"])))
         Row $g 'range rule (direct) by name' 'direct' ((Txt $R["s3$v"]) + '; Tor: ' + (TorText "s3$v")) (IsNet $R["s3$v"])
         Row $g 'counter test: the same without resolve' 'Tor' (Txt $R.x2) (IsTor $R.x2)
         Row $g 'range rule (blocked) by name' 'refused' (Txt $R["s9$v"]) ([bool]$R["s9$v"].err)
@@ -137,7 +137,7 @@ function Report-Sites {
         Row $g 'name that does not exist' 'refused' ((Txt $R["s12$v"]) + '; Tor: ' + (TorText "s12$v")) ([bool]$R["s12$v"].err)
         Row $g 'UDP of a Tor program, other country' 'refused at once' (Txt $R["s15$v"]) (-not $R["s15$v"].answer -and $R["s15$v"].ms -lt 1500)
         Row $g 'UDP of a Tor program to a country that goes direct' 'fact' ((Txt $R["s13$v"]) + '; Tor: ' + (TorText "s13$v")) 'info'
-        Row $g 'direct program by name with a country rule in the plan' 'direct, Tor is not asked' ((Txt $R["sd2$v"]) + '; Tor: ' + (TorText "sd2$v") + (Leak "sd2$v")) ((IsNet $R["sd2$v"]) -and @(TorSaw "sd2$v").Count -eq 0)
+        Row $g 'direct program by name with a country rule in the plan' $(if ($v) { 'direct' } else { 'direct, Tor is not asked' }) ((Txt $R["sd2$v"]) + '; Tor: ' + (TorText "sd2$v") + (Leak "sd2$v")) ((IsNet $R["sd2$v"]) -and ($v -or @(TorSaw "sd2$v").Count -eq 0))
         Row $g 'direct program, UDP to a name, fake IPv4 / IPv6' 'answer' ((Txt $R["sd3$v"]) + ' / ' + (Txt $R["sd4$v"])) ([bool]$R["sd3$v"].answer)
     }
 
@@ -257,9 +257,10 @@ function Report-Real {
     Row $g 'start of Tor without a tunnel' 'fact' "100 % after $($Real.none) s" 'info'
     Row $g 'Tor without a bridge behind the tunnel, plan without country rule' '100 %' "100 % after $($Real.plain) s" ($null -ne $Real.plain)
     Row $g 'the same, plan with country rule, bypass rule before resolve' '100 %' "100 % after $($Real.bypass) s" ($null -ne $Real.bypass)
+    Row $g 'the same, country decided when the name is asked' '100 %' "100 % after $($Real.ask) s" ($null -ne $Real.ask)
     Row $g 'the same with resolve inside the packet loop' 'fact' "last $($Real.lastinloop) %, 100 % after $($Real.inloop) s" 'info'
     Row $g 'Tor with Snowflake (lyrebird, front names, UDP) behind the tunnel' '100 %' "bridge lines: $($Real.snowLines), last $($Real.lastsnow) %, 100 % after $($Real.snow) s, UDP connections sent out directly: $($Real.udpDirect), IsTor through it: $(if ("$($Real.viaSnow)" -match '"IsTor":\s*(\w+)') { $Matches[1] })" ($null -ne $Real.snow)
-    foreach ($x in @(@('zs1', 'plan without country rule', $true), @('zs2', 'country rule, bypass before resolve', $true), @('zs3', 'counter test: country rule, resolve inside the packet loop', $false))) {
+    foreach ($x in @(@('zs1', 'plan without country rule', $true), @('zs2', 'country rule, bypass before resolve', $true), @('zs4', 'country rule, decided when the name is asked', $true), @('zs3', 'counter test: country rule, resolve inside the packet loop', $false))) {
         $ms = @($R[$x[0]].series | ForEach-Object { $p = $_ -split ':'; if ($p[2] -eq 'NET') { [int]($p[1] -replace 'ms', '') } else { -1 } })
         $slow = @($ms | Where-Object { $_ -lt 0 -or $_ -gt 3000 }).Count
         Row $g "direct program opens a page every second while Tor starts: $($x[1])" $(if ($x[2]) { 'all at once' } else { 'some fail or wait' }) "$($ms.Count) pages, $slow failed or took longer than 3 s: $($ms -join ' ') ms (-1 = failed)" ($(if ($x[2]) { $slow -eq 0 -and $ms.Count -gt 0 } else { $slow -gt 0 }))
@@ -274,7 +275,10 @@ function Report-Real {
     Row $g 'SRV question for a record that does not exist' 'fact' (Txt $R.z5) 'info'
     Row $g 'country rule with the real Tor: a German site' 'direct' ((Txt $R.z3) + '; ' + ($Real.heise -join ', ')) ([bool]($Real.heise -match '^direct'))
     Row $g 'site that is not in the country' 'Tor' (Txt $R.z4) ([bool]$R.z4.status)
-    Row $g 'time to the first byte of a new name' 'fact' "without country rule: $($Real.timesPlain) ms; with it and bypass: $($Real.timesBypass) ms; with it inside the loop: $($Real.timesInloop) ms" 'info'
+    Row $g 'country decided when the name is asked: a German site' 'direct to its address' "$(Txt $R.zq1); direct connections to its address: $($Real.heiseAsk)" ($R.zq1.status -and $Real.heiseAsk -gt 0 -and "$($R.zq1.res)" -notlike '*198.18.*')
+    Row $g 'the same, a site that is not in the country' 'Tor, fake address' (Txt $R.zq2) ($R.zq2.status -and "$($R.zq2.res)" -like '*198.18.*')
+    Row $g 'the same, a real .onion site, own DNS question' 'answer' (Txt $R.zq3) ([bool]$R.zq3.status)
+    Row $g 'time to the first byte of a new name' 'fact' "decided when asked: $($Real.timesAsk) ms; without country rule: $($Real.timesPlain) ms; with it and bypass: $($Real.timesBypass) ms; with it inside the loop: $($Real.timesInloop) ms" 'info'
 
     $g = 'Second plan: addresses from the DNSPort of Tor (AutomapHostsOnResolve, 100.64.0.0/10)'
     Row $g 'Tor program by name' 'Tor' (Txt $R.zz1) ([bool]$R.zz1.status)
@@ -298,8 +302,8 @@ function Report-Questions {
     }
 
     $g = 'A Tor that does not answer: what happens to the others'
-    $names = @{ 'sites-inloop' = 'country rule, resolve inside the packet loop'; 'sites' = 'country rule, bypass before resolve'; 'sites-sniff' = 'country rule, sniff (TCP only) before resolve'; 'whole' = 'no country rule' }
-    foreach ($v in 'sites-inloop', 'sites', 'sites-sniff', 'whole') {
+    $names = @{ 'sites-inloop' = 'country rule, resolve inside the packet loop'; 'sites' = 'country rule, bypass before resolve'; 'sites-ask' = 'country rule, decided when the name is asked'; 'sites-sniff' = 'country rule, sniff (TCP only) before resolve'; 'whole' = 'no country rule' }
+    foreach ($v in 'sites-inloop', 'sites', 'sites-ask', 'sites-sniff', 'whole') {
         $n = $v -replace '\W', ''
         $ms = @(foreach ($i in 1..4) { $q = $R["hd$n$i"]; if (IsNet $q) { [int]$q.ms } else { -1 } }); $udp = $R["hn$n"]
         $slow = @($ms | Where-Object { $_ -lt 0 -or $_ -gt 3000 }).Count + $(if ($udp.answer -and $udp.ms -lt 3000) { 0 } else { 1 })

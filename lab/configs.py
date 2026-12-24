@@ -12,7 +12,7 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
          https_rule=True, udp_no_drop=True, sniff_literal=True, epoch=0, home=True, icmp_resolve=True,
          direct_udp_resolve=False, route_address=None, socks_port=19050, stale_reject=True, leave_prematch="bypass",
          nx_empty=True, proxy_port=None, short=True, stack="gvisor", dns_port=None, accept_blocked=False,
-         one_route=False, refuse_unknown=True):
+         one_route=False, refuse_unknown=True, at_question=False):
     a = dict(env["apps"])
     if not short:                    # only the long path of each program, without its 8.3 spelling
         a["tor"], a["blocked"] = a["tor"][:1], a["blocked"][:1]
@@ -69,6 +69,7 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
     rules += site_rules(("domain", "category"), "blocked") + site_rules(("domain", "category"), "direct")
     # 7. only with a country or range rule: look the name up
     by_address = any(s["kind"] in ("country", "range") for s in sites)
+    resolve = resolve and not at_question
     if by_address and resolve and leave_prematch == "bypass":
         # The first pass over the rules runs inside the one loop that carries every packet of the tunnel. A resolve
         # there stops all programs until the answer is in. This rule ends the first pass before the lookup.
@@ -119,6 +120,23 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
         fake_rule["rewrite_ttl"] = fake_ttl
     if dns_port:
         fake_rule = {"query_type": ["A", "AAAA"], "action": "route", "server": "tor-dnsport"}
+    if at_question and by_address:
+        # Another way for country and range rules: decide when the name is asked. An address in one of the lists is
+        # given out as it is and the rules by address decide. Every other name gets a fake address, so Tor keeps names.
+        dns_rules.append(dict(fake_rule, domain_suffix=[".onion"]))
+        by_name = [s["value"] for s in sites if s["kind"] == "domain"]
+        lists = [("geosite-" if s["kind"] == "category" else "geoip-") + s["value"] for s in sites if s["kind"] in ("category", "country")]
+        if by_name:
+            dns_rules.append(dict(fake_rule, domain_suffix=by_name))
+        if any(x.startswith("geosite-") for x in lists):
+            dns_rules.append(dict(fake_rule, rule_set=[x for x in lists if x.startswith("geosite-")]))
+        dns_rules.append({"query_type": ["AAAA"], "action": "predefined", "rcode": "NOERROR"})
+        dns_rules.append({"query_type": ["A"], "action": "evaluate", "server": "through-tor", "timeout": "3s"})
+        if any(x.startswith("geoip-") for x in lists):
+            dns_rules.append({"query_type": ["A"], "match_response": True, "rule_set": sorted({x for x in lists if x.startswith("geoip-")}), "action": "respond"})
+        ranges = [s["value"] for s in sites if s["kind"] == "range"]
+        if ranges:
+            dns_rules.append({"query_type": ["A"], "match_response": True, "ip_cidr": ranges, "action": "respond"})
     dns_rules.append(fake_rule)
     dns_rules += ask({}, "through-tor")
 
@@ -207,6 +225,7 @@ def main():
         "whole-one-mixed": plan(env, stack="mixed", one_route=True),
         "whole-one-accept": plan(env, stack="mixed", accept_blocked=True, one_route=True),
         "sites": plan(env, sites=sites),
+        "sites-ask": plan(env, sites=sites, at_question=True),
         "sites-inloop": plan(env, sites=sites, leave_prematch=None),
         "sites-sniff": plan(env, sites=sites, leave_prematch="sniff"),
         "sites-noresolve": plan(env, sites=sites, resolve=False, sniff_literal=False),
@@ -220,6 +239,7 @@ def main():
         "ttl0": plan(env, fake_ttl=0),
         "epoch1": plan(env, epoch=1),
         "real": plan(env, sites=[{"kind": "country", "value": "de", "path": "direct"}], socks_port=19150, proxy_port=19081),
+        "real-ask": plan(env, sites=[{"kind": "country", "value": "de", "path": "direct"}], socks_port=19150, proxy_port=19081, at_question=True),
         "real-inloop": plan(env, sites=[{"kind": "country", "value": "de", "path": "direct"}], socks_port=19150, leave_prematch=None),
         "real-plain": plan(env, socks_port=19150),
         "real-second": plan(env, socks_port=19150, dns_port=19153),

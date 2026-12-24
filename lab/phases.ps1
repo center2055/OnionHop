@@ -196,8 +196,8 @@ function Phase-Counter {
 function Phase-Sites {
     Say '--- rules for sites'
     $de = 'ip-' + $CountryIp.Replace('.', '-'); $rg = 'ip-' + $RangeIp.Replace('.', '-')
-    foreach ($v in @('')) {
-        $t = Start-Tunnel 'sites' 60
+    foreach ($v in '', '_ask') {
+        $t = Start-Tunnel $(if ($v) { 'sites-ask' } else { 'sites' }) 60
         Invoke-Cases @(
             (Case "s1$v" 'tor' "tcp|{t}.$de.names.example|80"),
             (Case "s2$v" 'tor' 'tcp|{t}.ip-93-184-215-14.names.example|80'),
@@ -425,7 +425,7 @@ function Phase-NotThere {
 function Phase-Stall {
     Say '--- a Tor that does not answer: what happens to the direct programs'
     Start-FakeTor
-    foreach ($v in 'sites-inloop', 'sites', 'sites-sniff', 'whole') {
+    foreach ($v in 'sites-inloop', 'sites', 'sites-ask', 'sites-sniff', 'whole') {
         $t = Start-Tunnel $v 60
         $n = $v -replace '\W', ''
         [IO.File]::WriteAllText("$Lab\work\tor.jsonl.hang", 'x')
@@ -664,6 +664,17 @@ function Phase-Real {
     $script:Real.heise = @([regex]::Matches($log, 'outbound/(\w+)\[([\w-]+)\]: outbound connection to (www\.heise\.de|check\.torproject\.org|193\.99\.144\.8\d)') | ForEach-Object { $_.Groups[2].Value + ' ' + $_.Groups[3].Value } | Select-Object -Unique)
     Stop-Tunnel $t 'ctrlc'
     Stop-Tor 'bypass'
+
+    $t = Start-Tunnel 'real-ask' 120 $false
+    $s = Start-Series 'zs4'
+    Start-Tor 'ask'; Wait-Tor 'ask' 80
+    Read-Series $s 'zs4'
+    Invoke-Cases @((Case 'zq1' 'tor' 'tcp|www.heise.de|80|timeout=20000'), (Case 'zq2' 'tor' 'tcp|{t}.github.io|80|timeout=20000'), (Case 'zq3' 'tor' "own|$onion|80|timeout=30000")) 35
+    $script:Real.timesAsk = Get-Times
+    $log = Read-Shared $t.log
+    $script:Real.heiseAsk = [regex]::Matches($log, 'outbound/direct\[direct\]: outbound connection to 193\.99\.144\.8\d').Count
+    Stop-Tunnel $t 'ctrlc'
+    Stop-Tor 'ask'
 
     $t = Start-Tunnel 'real-inloop' 120 $false
     $s = Start-Series 'zs3'
