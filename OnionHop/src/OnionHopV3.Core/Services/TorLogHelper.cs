@@ -88,7 +88,7 @@ internal static class TorLogHelper
 
     // The fingerprint, and the word of a bridge line that Tor or Arti could not read.
     private static readonly Regex BridgeSecretRegex = new(
-        """(?<![0-9A-Fa-f])[0-9A-Fa-f]{40}(?![0-9A-Fa-f])|(?<=Bridge address ')[^']+|(?<=(?:Cannot parse|, found|, at) ")[^"]+""",
+        """(?<![0-9A-Fa-f])[0-9A-Fa-f]{40}(?![0-9A-Fa-f])|(?<=Bridge address ')[^']+|(?<=(?:Cannot parse|, found|, at) ")[^"]+|(?<=')[^']+(?=' is (?:not a (?:valid )?k=v|too short to be a k=v))|(?<=not a C identifier \()[^)]+""",
         RegexOptions.Compiled);
 
     /// <summary>
