@@ -2075,10 +2075,13 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         await _client.DisconnectAsync();
     }
 
-    // Runtime state for the "System Proxy ON/OFF" toggle. SystemProxyEnabled reflects whether
-    // the system proxy currently points at Tor; CanToggleSystemProxy gates the button so it only
-    // shows when toggling is meaningful (connected, Proxy Mode, system scope). Both are synced
-    // from the client in ApplyClientStatus and are NOT persisted settings.
+    // Saved, and what the next connect in Proxy Mode does. Only the user's click changes it.
+    private readonly SystemProxyWish _systemProxyWish = new();
+
+    // What the "System Proxy ON/OFF" toggle shows. While connected SystemProxyEnabled reflects whether
+    // the system proxy currently points at Tor, otherwise the wish above; CanToggleSystemProxy gates
+    // the button so it only shows when toggling is meaningful (connected, Proxy Mode, system scope).
+    // Both are synced from the client in ApplyClientStatus and are NOT persisted settings.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SystemProxyButtonText))]
     private bool _systemProxyEnabled;
@@ -2106,6 +2109,9 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         return _client.CanToggleSystemProxy || (!IsConnected && !IsConnecting);
     }
 
+    private void SyncSystemProxySwitch() =>
+        SystemProxyEnabled = _systemProxyWish.Shown(IsConnected, _client.IsSystemProxyEnabled);
+
     [RelayCommand]
     private void ToggleSystemProxy()
     {
@@ -2117,16 +2123,17 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         if (_client.CanToggleSystemProxy)
         {
             // Connected in a system-scope Proxy Mode: flip the live OS proxy without touching Tor.
-            _client.SetSystemProxyEnabled(!_client.IsSystemProxyEnabled);
-            SystemProxyEnabled = _client.IsSystemProxyEnabled;
+            _systemProxyWish.Wanted = !_client.IsSystemProxyEnabled;
+            _client.SetSystemProxyEnabled(_systemProxyWish.Wanted);
         }
         else
         {
             // Disconnected (or not live-toggleable): record the desired post-connect behavior. It is
             // applied on the next connect via OnionHopConnectOptions.ApplySystemProxyOnConnect.
-            SystemProxyEnabled = !SystemProxyEnabled;
+            _systemProxyWish.Wanted = !_systemProxyWish.Wanted;
         }
 
+        SyncSystemProxySwitch();
         SaveSettings();
         CanToggleSystemProxy = ComputeCanToggleSystemProxy();
     }
@@ -2602,7 +2609,7 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
             CustomDohHost = CustomDohHost,
             CustomDohPath = CustomDohPath,
             ProxyScopeMode = ProxyScopeMode,
-            ApplySystemProxyOnConnect = SystemProxyEnabled,
+            ApplySystemProxyOnConnect = _systemProxyWish.Wanted,
             PreferredSocksPort = ParsePreferredProxyPort(PreferredSocksPort, OnionHopConnectOptions.DefaultSocksPort),
             PreferredHttpPort = ParsePreferredProxyPort(PreferredHttpPort, OnionHopConnectOptions.DefaultHttpPort),
             AllowLanProxyAccess = AllowLanProxyAccess,
@@ -2662,12 +2669,7 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         KillSwitchHolding = update.KillSwitchHolding;
         SocksProxyPort = update.SocksPort.ToString();
         HttpProxyPort = update.HttpPort.HasValue ? update.HttpPort.Value.ToString() : "--";
-        // While connected, mirror the live OS proxy state. While disconnected, keep the user's
-        // desired (persisted) value so the Home toggle shows what will happen on the next connect.
-        if (update.IsConnected)
-        {
-            SystemProxyEnabled = _client.IsSystemProxyEnabled;
-        }
+        SyncSystemProxySwitch();
         CanToggleSystemProxy = ComputeCanToggleSystemProxy();
         var latestBridgeDataUpdate = _client.GetLastBridgeDataUpdateUtc();
         if (latestBridgeDataUpdate != LastBridgeDataUpdateUtc)
@@ -2878,8 +2880,8 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
             CustomDohHost = settings.CustomDohHost ?? string.Empty;
             CustomDohPath = string.IsNullOrWhiteSpace(settings.CustomDohPath) ? "/dns-query" : settings.CustomDohPath;
             ProxyScopeMode = NormalizeProxyScopeMode(settings.ProxyScopeMode);
-            // Desired post-connect system-proxy state (defaults to enabled, matching prior behavior).
-            SystemProxyEnabled = settings.SystemProxyEnabledByDefault ?? true;
+            _systemProxyWish.Load(settings);
+            SyncSystemProxySwitch();
             PreferredSocksPort = (settings.PreferredSocksPort is >= 1 and <= 65535
                 ? settings.PreferredSocksPort.Value
                 : OnionHopConnectOptions.DefaultSocksPort).ToString();
@@ -3101,7 +3103,6 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
             UpstreamProxyPort = UpstreamProxyPort,
             UpstreamProxyUsername = UpstreamProxyUsername,
             UpstreamProxyPassword = UpstreamProxyPassword,
-            SystemProxyEnabledByDefault = SystemProxyEnabled,
             PreferredSocksPort = ParsePreferredProxyPort(PreferredSocksPort, OnionHopConnectOptions.DefaultSocksPort),
             PreferredHttpPort = ParsePreferredProxyPort(PreferredHttpPort, OnionHopConnectOptions.DefaultHttpPort),
             AllowLanProxyAccess = AllowLanProxyAccess,
@@ -3139,6 +3140,7 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
             LanguageCode = SelectedLanguage
         };
 
+        _systemProxyWish.Save(settings);
         SaveV3Settings(settings);
         _settingsService.Save(settings);
     }
