@@ -809,6 +809,13 @@ public sealed class OnionHopClient : IDisposable
     /// </summary>
     public bool PinnedExitUnavailable { get; private set; }
 
+    /// <summary>
+    /// The last connect failed over something on this computer, before Tor was started or after Tor had
+    /// connected: no internet, a missing component, a declined permission prompt, the tunnel. That says
+    /// nothing about whether this way into Tor gets through here, so Smart Connect does not remember it.
+    /// </summary>
+    public bool FailedOutsideTor { get; private set; }
+
     private sealed class PinnedExitUnavailableException(string message) : InvalidOperationException(message);
 
     public async Task ConnectAsync(OnionHopConnectOptions options, CancellationToken token)
@@ -829,6 +836,7 @@ public sealed class OnionHopClient : IDisposable
             return;
         }
 
+        FailedOutsideTor = true;
         try
         {
             await ConnectCoreAsync(options, token).ConfigureAwait(false);
@@ -1099,6 +1107,7 @@ public sealed class OnionHopClient : IDisposable
             _proxyService.ClearStaleTorProxy(RaiseLog);
 
             OnionHopConnectOptions resolvedOptions;
+            FailedOutsideTor = false;
             try
             {
                 resolvedOptions = await StartTorWithBridgeFallbackAsync(options, timeoutCts.Token).ConfigureAwait(false);
@@ -1116,6 +1125,7 @@ public sealed class OnionHopClient : IDisposable
                     options with { ExitNodeFingerprint = null }, timeoutCts.Token).ConfigureAwait(false);
             }
 
+            FailedOutsideTor = true;
             _activeOptions = resolvedOptions;
 
             if (resolvedOptions.OnionDnsProxyEnabled)
@@ -3811,7 +3821,9 @@ public sealed class OnionHopClient : IDisposable
             DataDirectory = Path.Combine(_baseDir, "tor-data")
         };
 
+        FailedOutsideTor = true;
         await _torService.StartAsync(config, token).ConfigureAwait(false);
+        FailedOutsideTor = false;
         if (!string.IsNullOrWhiteSpace(options.ExitNodeFingerprint))
         {
             _ = WatchPinnedExitAsync(options, _bootstrapSource, token);

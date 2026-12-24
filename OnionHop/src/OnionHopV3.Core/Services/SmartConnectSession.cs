@@ -27,6 +27,10 @@ public sealed class SmartConnectSession
     // and stale memory forgotten against the right one. Null until a plan knows the network.
     private string? _networkKey;
 
+    // One of the current attempts failed over something on this computer, so "everything failed" says
+    // nothing about what is remembered for this network.
+    private bool _failedOutsideTor;
+
     public SmartConnectSession(OnionHopClient client, SmartConnectAdvisor advisor, SmartConnectMemory memory)
     {
         _client = client;
@@ -59,6 +63,7 @@ public sealed class SmartConnectSession
         // Set again below once the plan knows the network; until then nothing may be remembered
         // against the previous connect's network.
         _networkKey = null;
+        _failedOutsideTor = false;
         Plan = null;
 
         var chosenType = SmartConnectAdvisor.GetChosenBridgeType(baseOptions);
@@ -187,6 +192,13 @@ public sealed class SmartConnectSession
             return true;
         }
 
+        if (!status.IsConnected && _client.FailedOutsideTor)
+        {
+            _failedOutsideTor = true;
+            StartupLogger.Write($"Smart Connect: {strategy.Name} failed after {elapsed.TotalSeconds:0} s over something other than Tor, so it is not remembered: {status.StatusMessage}");
+            return false;
+        }
+
         _memory.RecordFailure(_networkKey, transport);
         StartupLogger.Write(status.IsConnected
             ? $"Smart Connect: {strategy.Name} connected after {elapsed.TotalSeconds:0} s, but traffic did not get through."
@@ -234,9 +246,16 @@ public sealed class SmartConnectSession
 
     /// <summary>
     /// Every strategy failed: whatever was remembered for this network no longer works (censors move),
-    /// so forget it and work it out afresh next time.
+    /// so forget it and work it out afresh next time. Unless an attempt failed over something else than
+    /// Tor (<see cref="OnionHopClient.FailedOutsideTor"/>): what worked before then still may.
     /// </summary>
-    public void RecordAllFailed() => _memory.Invalidate(_networkKey);
+    public void RecordAllFailed()
+    {
+        if (!_failedOutsideTor)
+        {
+            _memory.Invalidate(_networkKey);
+        }
+    }
 
     /// <summary>
     /// Concurrently measure which bridge transports get through on this network, each with the options
