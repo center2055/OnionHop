@@ -57,7 +57,7 @@ class Secrets:
 
         def ip4(m):
             a = m.group(0)
-            if a.startswith(("127.", "0.0.0.0", "10.11.12.", "192.0.2.")):
+            if a.startswith(("127.", "0.", "10.11.12.", "192.0.2.", "8.8.8.8")):
                 return a
             return "<ip:" + self.tag(a) + ">"
         text = re.sub(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", ip4, text)
@@ -373,7 +373,10 @@ class Tor:
         if not m:
             return None
         self.control_port = int(m.group(1))
-        self.ctl = Control(self.control_port)
+        try:
+            self.ctl = Control(self.control_port)
+        except OSError:                      # Tor opened the port and then ended, for example over its DataDirectory
+            return None
         if auth:
             code, lines = self.ctl.cmd(f'AUTHENTICATE "{self.password}"')
             if code != "250":
@@ -489,3 +492,31 @@ def is_tor(port, tries=3, **kw):
             last = f"{type(e).__name__}: {e}"
         time.sleep(1)
     return None, last
+
+
+# ---------------------------------------------------------------- a valid .onion name that nobody runs
+def new_onion_name():
+    """Well-formed version 3 name of a key made this moment (the private part is thrown away)."""
+    import base64
+    q = 2 ** 255 - 19
+    d = -121665 * pow(121666, q - 2, q) % q
+    by = 4 * pow(5, q - 2, q) % q
+    xx = (by * by - 1) * pow(d * by * by + 1, q - 2, q) % q
+    bx = pow(xx, (q + 3) // 8, q)
+    if (bx * bx - xx) % q:
+        bx = bx * pow(2, (q - 1) // 4, q) % q
+    if bx & 1:
+        bx = q - bx
+
+    def add(a, b):
+        k = d * a[0] * b[0] * a[1] * b[1] % q
+        return ((a[0] * b[1] + b[0] * a[1]) * pow(1 + k, q - 2, q) % q, (a[1] * b[1] + a[0] * b[0]) * pow(1 - k, q - 2, q) % q)
+    n, point, base = int.from_bytes(os.urandom(31), "little") | 1, (0, 1), (bx, by)
+    while n:
+        if n & 1:
+            point = add(point, base)
+        base = add(base, base)
+        n >>= 1
+    pub = (point[1] | (point[0] & 1) << 255).to_bytes(32, "little")
+    check = hashlib.sha3_256(b".onion checksum" + pub + b"\x03").digest()[:2]
+    return base64.b32encode(pub + check + b"\x03").decode().lower() + ".onion"

@@ -20,7 +20,7 @@ if os.environ.get("ONIONHOP_DISPOSABLE_MACHINE") != "1":
     sys.exit("Not a disposable machine.")
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from torlab import (ALL, EXE, SECRETS, WIN, Control, SocksError, Tor, Watch, bridge_needles, children, hash_password,  # noqa: E402
+from torlab import (ALL, EXE, SECRETS, WIN, Control, SocksError, Tor, Watch, bridge_needles, children, hash_password, new_onion_name,  # noqa: E402
                     https_get, is_tor, path_encoding, processes, quoted, say, socks_open)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -272,9 +272,11 @@ def case_stdin():
     row(g, "Byte order mark in front (UTF-8 with BOM)", "refused, so the code must not write one", f"valid: {ok} {w}", not ok, True)
     ok, w = verify(base + b"NoSuchOption 1\n")
     row(g, "An option that does not exist", "refused", f"valid: {ok} {w}", not ok, True)
-    long_bridge = "Bridge obfs4 192.0.2.7:443 " + "AB" * 20 + " cert=" + "x" * 505
-    ok, w = verify((base.decode() + "ClientTransportPlugin obfs4 exec lyrebird\nUseBridges 1\n" + long_bridge + "\n").encode())
-    row(g, "Bridge arguments over 510 bytes", "refused as a whole (#93)", f"valid: {ok} {w}", not ok, True)
+    for n in (510, 511):
+        long_bridge = "Bridge obfs4 192.0.2.7:443 " + "AB" * 20 + " cert=" + "x" * (n - 5)
+        good = "Bridge obfs4 192.0.2.8:443 " + "AB" * 20 + " cert=" + "x" * 70 + " iat-mode=0"
+        ok, w = verify((base.decode() + "ClientTransportPlugin obfs4 exec lyrebird\nUseBridges 1\n" + good + "\n" + long_bridge + "\n").encode())
+        row(g, f"One good bridge and one with {n} bytes of arguments", "valid" if n == 510 else "refused as a whole (#93), the good bridge does not help", f"valid: {ok} {w}", ok == (n == 510), n == 511)
     # 200 bridges: longer than a Windows command line may be
     many = ("ClientTransportPlugin obfs4 exec lyrebird\nUseBridges 1\n" + "".join(
         f"Bridge obfs4 192.0.2.{i % 250 + 1}:{1000 + i} {'AB' * 20} cert={'x' * 70} iat-mode=0\n" for i in range(400)))
@@ -287,6 +289,17 @@ def case_stdin():
     row(g, "Input cut before 'UseBridges 1' (wrong order)", "accepted: Tor would go out directly. So DisableNetwork 1 and UseBridges 1 have to be the first lines",
         f"valid: {ok} {w}", ok, True)
     # 4. a default file of another Tor on the same computer
+    if not WIN:                              # the place is below /var/tmp, where every user may write
+        d = "/var/tmp/dist/tor/etc/tor"
+        r = subprocess.run(["sudo", "-n", "-u", "nobody", "sh", "-c", f"umask 022; mkdir -p {d} && echo 'NoSuchOptionFromAnotherUser 1' > {d}/torrc"], capture_output=True, text=True)
+        made = r.returncode == 0
+        q = subprocess.run([exe, "--verify-config", "--SocksPort", "0", "--DisableNetwork", "1"], capture_output=True, cwd=tor, env=env, timeout=40)
+        text = q.stdout.decode("utf-8", "replace")
+        row(g, "Linux: another user ('nobody') plants the torrc in Tor's built-in place, Tor is started the way of 3.13 (options only, no -f)", "Tor reads the foreign file",
+            f"file made by nobody: {made}; Tor names the foreign option: {'NoSuchOptionFromAnotherUser' in text}", made and "NoSuchOptionFromAnotherUser" in text, True)
+        ok, w = verify(base, "--defaults-torrc", "none")
+        row(g, "Linux: the same file is there, Tor is started with '-f -' and '--defaults-torrc none'", "not read", f"valid: {ok} {w}", ok)
+        subprocess.run(["sudo", "-n", "rm", "-rf", "/var/tmp/dist"])
     if WIN:
         place = os.path.join(os.environ["APPDATA"], "tor", "torrc-defaults")
     else:
@@ -413,7 +426,7 @@ def case_paths():
         if k == "plain":
             job("Full path, folder without blank", "starts", True, "abs-plain", TORDIRS[k], p)
         elif k == "blank":
-            job("Full path with a blank, no quotes", "does not start", False, "abs-blank", TORDIRS[k], p, counter=True)
+            job("Full path with a blank, no quotes", "Linux: does not start; Windows: starts, because Windows tries the pieces one after the other", WIN, "abs-blank", TORDIRS[k], p, counter=not WIN)
             job("Full path with a blank, in quotes", "does not start", False, "abs-blank-quoted", TORDIRS[k], '"' + p + '"', counter=True)
             job("Relative path, but another work folder", "Linux: does not start; Windows: starts (looks in Tor's folder first)", WIN,
                 "rel-othercwd", TORDIRS[k], LYREBIRD, cwd=ROOTS["plain"])
@@ -432,6 +445,13 @@ def case_paths():
                     "does not start" if WIN else "starts", not WIN, f"abs-{k}", NOBLANK[k], q, counter=WIN)
     for th in jobs:
         th.join()
+    if WIN:                                  # why the unquoted path is no solution: the first piece wins
+        trap = os.path.join(WORK, "Onion.exe")
+        shutil.copy2(os.path.join(os.environ["SystemRoot"], "System32", "whoami.exe"), trap)
+        ok, _, seen, t = try_launch("abs-blank-trap", TORDIRS["blank"], os.path.join(TORDIRS["blank"], LYREBIRD))
+        t.stop()
+        os.remove(trap)
+        row(g, "The same path while another program lies at ...\\Onion.exe", "Tor starts that other program, so this way is unsafe", seen, not ok, True)
 
 
 def case_data_dirs():
@@ -530,6 +550,7 @@ def case_transport(kind, tries, limit, count=12):
         logs = sum(1 for _, l in t.log if any(x in l for b in lines for x in bridge_needles(b)))
         save_tor(t)
         a, b = t.stop()
+        files = sorted(set(files) | set(files_with(t.data_dir, lines)))
         text.append(f"try {i + 1}: 100 % after {done:.0f} s, bridges given {len(lines)}, answered {n}, check.torproject.org IsTor {ok}, child programs {kids}")
         row(g, kind, "100 % and real data through Tor", "; ".join(text), ok is True)
         row(g, f"{kind}: stop with SIGNAL HALT", "Tor and lyrebird gone in 10 s", f"Tor {a and round(a, 1)} s, both {b and round(b, 1)} s", a is not None and b is not None and b < 10)
@@ -553,15 +574,20 @@ def environment_hits(t, lines):
 
 
 def files_with(folder, lines):
-    needles = [x.encode() for b in lines for x in bridge_needles(b)]
+    needles = []
+    for b in lines:
+        for x in bridge_needles(b):
+            kind = "address" if x in b.split()[1] else "fingerprint" if re.fullmatch(r"[0-9A-Fa-f]{40}", x) else "cert or url"
+            needles.append((x.encode(), kind))
     out = []
     for r, _, fs in os.walk(folder):
         for n in fs:
             try:
                 with open(os.path.join(r, n), "rb") as f:
                     d = f.read()
-                if any(x in d for x in needles):
-                    out.append(n)
+                hit = sorted({k for x, k in needles if x in d})
+                if hit:
+                    out.append(f"{n} ({', '.join(hit)})")
             except OSError:
                 pass
     return sorted(out)
@@ -675,13 +701,15 @@ def case_owner():
         "both": dict(owner_pid=True, take_ownership=True, job_object=False),
         "neither": dict(owner_pid=False, take_ownership=False, job_object=False),
     }
+    if not WIN:
+        variants["only __OwningControllerProcess, and whoever started OnionHop never collects the dead process (zombie)"] = dict(owner_pid=True, take_ownership=False, job_object=False)
     if WIN:
         variants["only the job object of 3.13"] = dict(owner_pid=False, take_ownership=False, job_object=True)
     ths = []
 
     def run(name, v):
         try:
-            tag = re.sub(r"\W+", "-", name)
+            tag = re.sub(r"\W+", "-", name)[:36] + ("-z" if "zombie" in name else "")
             answer = os.path.join(WORK, f"answer-{tag}.json")
             jobfile = os.path.join(WORK, f"job-{tag}.json")
             d = new_data_dir(ROOTS["main"], "data owner " + tag, True)
@@ -705,6 +733,8 @@ def case_owner():
                 return
             real_parent.kill()
             t0 = time.time()
+            if "zombie" not in name:
+                threading.Thread(target=p.wait, daemon=True).start()
             tg = tor.wait_gone(25)
             kg = [k.wait_gone(max(0.05, 25 - (time.time() - t0))) for k, _ in kids]
             total = time.time() - t0
@@ -717,7 +747,11 @@ def case_owner():
                 tor.kill()
             else:
                 tor.kill()
-                row(g, name, "no Tor and no lyrebird after 20 s", seen, tg is not None and None not in kg and total <= 20)
+                good = tg is not None and None not in kg and total <= 20
+                if "zombie" in name:
+                    row(g, name, "Tor stays: for Tor a zombie still lives", seen, not good, True)
+                else:
+                    row(g, name, "no Tor and no lyrebird after 20 s", seen, good)
         except Exception as e:  # noqa: BLE001
             row(g, name, "", f"script error {type(e).__name__}: {e}", False)
     for n, v in variants.items():
@@ -810,7 +844,7 @@ def case_streams():
     # 4. targets that need no server on the internet
     for name, host, p in (("a name that cannot exist (.invalid)", f"c{os.urandom(5).hex()}.invalid", 80), ("a private address", "10.11.12.13", 81),
                           ("an address reserved for documents", "192.0.2.1", 81), ("a made-up .onion name", "a" * 16 + ".onion", 80),
-                          ("a well-formed .onion name without a service", "2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wid.onion", 80), ("the name 'localhost'", "localhost", 81)):
+                          ("a well-formed .onion name without a service", new_onion_name(), 80), ("the Tor Project's own .onion name", "2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wid.onion", 80), ("the name 'localhost'", "localhost", 81)):
         s0 = len(c.events)
         t0 = time.time()
         r = quiet(socks_open, port, host, p, "check-b2", "x", 25)
@@ -818,18 +852,21 @@ def case_streams():
         time.sleep(0.3)
         ev = [(a, e) for a, e in new_streams(c, s0) if field(e, "SOCKS_USERNAME") == "check-b2"]
         sent = [e for _, e in list(c.events)[s0:] if e.startswith("STREAM ") and " SENTCONNECT " in e and field(e, "SOCKS_USERNAME") == "check-b2"]
-        row(g, f"Request to {name}", "is there an event, does anything leave", f"NEW event: {'yes, after ' + str(round((ev[0][0] - t0) * 1000)) + ' ms' if ev else 'no'}; sent to an exit: {'yes' if sent else 'no'}; answer after {dt:.1f} s: {r}", None)
+        row(g, f"Request to {name}", "is there an event, does anything leave", f"NEW event: {'yes, after ' + str(round((ev[0][0] - t0) * 1000)) + ' ms' if ev else 'no'}; sent to an exit: {'yes' if sent else 'no'}; answer after {dt:.1f} s: {'connected' if isinstance(r, socket.socket) else r}", None)
+        if isinstance(r, socket.socket):
+            r.close()
     # 5. the list instead of the events
     s = quiet(socks_open, port, "check.torproject.org", 443, "check-c3", "x", 40)
     lst = c.info("stream-status") or ""
-    row(g, "GETINFO stream-status while a connection is open", "shows the target, but no login", f"lines {len(lst.splitlines())}, target in it: {'check.torproject.org:443' in lst}, login in it: {'check-c3' in lst}", "check.torproject.org:443" in lst and "check-c3" not in lst)
+    row(g, "GETINFO stream-status while a connection is open", "one line per connection, but no login", f"lines: {lst.splitlines()}, login in it: {'check-c3' in lst}", " SUCCEEDED " in lst and "check-c3" not in lst)
     if isinstance(s, socket.socket):
         s.close()
     # 6. a login with signs that need escaping
     s0 = len(c.events)
     quiet(socks_open, port, "192.0.2.1", 81, 'we"ird\\x ü', "x", 5)
-    ev = [e for _, e in list(c.events)[s0:] if e.startswith("STREAM ") and "SOCKS_USERNAME" in e]
-    row(g, "Login with a quote, a backslash, a blank and ü", "escaped in the event", (re.search(r"SOCKS_USERNAME=.*? SOCKS_PASS", ev[0]).group(0)[:-11] if ev else "no event"), bool(ev))
+    ev = [e for _, e in new_streams(c, s0) if "192.0.2.1:81" in e]
+    shown = re.search(r"SOCKS_USERNAME=.*? SOCKS_PASS", ev[0]).group(0)[:-11] if ev else "no event"
+    row(g, "Login with a quote, a backslash, a blank and ü", "escaped in the event", shown, shown == 'SOCKS_USERNAME="we\\"ird\\\\x \\303\\274"')
     save_tor(t)
     case_exits(t)
     t.stop()
@@ -871,33 +908,139 @@ def case_exits(t):
     first = exit_country(t, "x0")
     row(g, "Without a choice", "some country", f"{first[0]} after {first[1]:.1f} s", first[0] is not None)
     # a connection that stays open across the change
+    h0 = len(c.events)
     held = quiet(socks_open, t.socks_port(), "check.torproject.org", 443, "held", "x", 40)
     tls = None
     if isinstance(held, socket.socket):
         tls = quiet(ssl.create_default_context().wrap_socket, held, server_hostname="check.torproject.org")
         tls = tls if isinstance(tls, ssl.SSLSocket) else None
+
+    def ask():
+        """One request on the held connection, which stays open after it."""
+        try:
+            tls.sendall(b"GET /api/ip HTTP/1.1\r\nHost: check.torproject.org\r\nUser-Agent: curl/8\r\n\r\n")
+            data = b""
+            while b"\r\n\r\n" not in data or b"}" not in data:
+                x = tls.recv(4096)
+                if not x:
+                    return "closed"
+                data += x
+            return int(data.split(b" ")[1])
+        except (OSError, AttributeError, ValueError) as e:
+            return type(e).__name__
+    answers = [ask()]
+    time.sleep(3)
+    answers.append(ask())
     for cc in ("de", "nl", "us"):
         code, _ = c.cmd(f"SETCONF ExitNodes={{{cc}}} StrictNodes=1")
         same = exit_country(t, "x0")
         more = [exit_country(t, f"{cc}{i}")[0] for i in range(3)]
         row(g, f"SETCONF ExitNodes={{{cc}}} StrictNodes=1", "the next connection leaves there, also with a login that had a circuit before",
-            f"answer {code}; old login: {same[0]} after {same[1]:.1f} s; three new logins: {more}", code == "250" and same[0] == cc and set(more) == {cc})
-    alive = None
-    if tls:
-        try:
-            tls.sendall(b"GET /api/ip HTTP/1.1\r\nHost: check.torproject.org\r\nConnection: close\r\n\r\n")
-            alive = b"200" in tls.recv(4096)
-        except OSError as e:
-            alive = type(e).__name__
-    row(g, "A connection that was open before the change", "is it cut", f"still carries data after three changes: {alive}", None)
+            f"answer {code}; old login: {same[0]} after {same[1]:.1f} s; three new logins: {more} (how often it goes wrong: see I2)", code == "250" and same[0] in (cc, None) or None)
+        answers.append(ask())
+    end = [re.sub(r".*?(REASON=\S+( REMOTE_REASON=\S+)?).*", r"\1", e, flags=re.S) for _, e in list(c.events)[h0:] if e.startswith("STREAM ") and " CLOSED " in e and field(e, "SOCKS_USERNAME") == "held"]
+    row(g, "A connection that was open before the change", "stays on its old circuit and country", f"answers before {answers[:2]}, after each of three changes {answers[2:]}; end of the stream: {end or 'still open'}", None)
     c.cmd("SETCONF ExitNodes={aq} StrictNodes=1")
+    time.sleep(6)                            # old circuits are out of the way by then, see I2
     r = exit_country(t, "none1", 20)
-    row(g, "A country without exits (Antarctica)", "no connection", f"{r[0]}, {r[2]}, after {r[1]:.0f} s; bootstrap still {c.info('status/bootstrap-phase')}", r[0] is None, True)
+    row(g, "A country without exits (Antarctica), asked 6 s after the change", "no connection", f"{r[0]}, {r[2]}, after {r[1]:.0f} s; bootstrap still {c.info('status/bootstrap-phase')}", r[0] is None, True)
     c.cmd("RESETCONF ExitNodes StrictNodes")
     r = exit_country(t, "again1")
     row(g, "RESETCONF ExitNodes StrictNodes", "works again at once", f"{r[0]} after {r[1]:.1f} s", r[0] is not None)
     b = [e for _, e in c.events if "BOOTSTRAP PROGRESS" in e]
     row(g, "Bootstrap during all changes", "stays at 100 %", f"last: {re.search(r'PROGRESS=[0-9]+', b[-1]).group(0) if b else None}", bool(b) and "PROGRESS=100" in b[-1])
+
+
+MODES = {
+    "SETCONF alone": [],
+    "the way of 3.13 (SETCONF ExitNodes, SETCONF StrictNodes, NEWNYM)": [],
+    "ConfluxEnabled 0 from the start": ["ConfluxEnabled 0"],
+    "ConfluxEnabled=0 in the same SETCONF": [],
+    "SETCONF, and every built circuit with another country is closed at its event": [],
+}
+
+
+def case_exit_race(rounds=14):
+    """How often does a request leave in the wrong country right after a change? One Tor per way, many changes."""
+    g = "I2. Wrong country right after a change"
+    ths = []
+
+    def country_of(c, fp, known):
+        if fp not in known:
+            m = re.search(r"\nr \S+ \S+ (?:\S+ )?\S+ \S+ (\d+\.\d+\.\d+\.\d+)", "\n" + (c.info("ns/id/" + fp) or ""))
+            known[fp] = c.info("ip-to-country/" + m.group(1)) if m else "?"
+        return known[fp]
+
+    def one(n, mode, extra):
+        t = Tor(f"race-{n}", TORDIRS["main"], new_data_dir(ROOTS["main"], f"data race {n}", True), extra)
+        c = t.control()
+        if not c:
+            row(g, mode, "", f"Tor did not start {t.warnings()}", False)
+            return
+        t.network_on()
+        if not t.wait_done(90):
+            row(g, mode, "", "no 100 %", False)
+            t.stop()
+            return
+        want, known, stop, closed = [None], {}, [False], [0]
+
+        def guard():
+            """Reads the circuit events and closes what ends in another country."""
+            i = 0
+            while not stop[0] and not c.closed:
+                ev = list(c.events)
+                for _, e in ev[i:]:
+                    p = e.split()
+                    if want[0] and p[0] == "CIRC" and p[2] == "BUILT" and re.search(r"PURPOSE=(GENERAL|CONFLUX_)", e):
+                        fps = re.findall(r"\$([0-9A-F]{40})", e)
+                        if fps and country_of(c, fps[-1], known) != want[0]:
+                            c.cmd("CLOSECIRCUIT " + p[1])
+                            closed[0] += 1
+                i = len(ev)
+                time.sleep(0.005)
+        if "event" in mode:
+            threading.Thread(target=guard, daemon=True).start()
+        right, wrong, none, late = 0, 0, 0, []
+        for i in range(rounds):
+            cc = ("de", "nl", "us", "fr")[i % 4]
+            want[0] = cc
+            t0 = time.time()
+            if "3.13" in mode:
+                c.cmd(f"SETCONF ExitNodes=\"{{{cc}}}\"")
+                c.cmd("SETCONF StrictNodes=1")
+                c.cmd("SIGNAL NEWNYM")
+            else:
+                c.cmd(f"SETCONF {'ConfluxEnabled=0 ' if 'same' in mode else ''}ExitNodes={{{cc}}} StrictNodes=1")
+            res = []
+
+            def ask(j, wait):
+                time.sleep(wait)
+                res.append((wait, *exit_country(t, f"r{i}-{j}", 25)))
+            asks = [threading.Thread(target=ask, args=(j, w)) for j, w in enumerate((0, 0.5, 1, 2, 3))]
+            [x.start() for x in asks]
+            [x.join() for x in asks]
+            for w, got, _, _ in res:
+                right += got == cc
+                none += got is None
+                if got not in (cc, None):
+                    wrong += 1
+                    late.append(w)
+            time.sleep(0.3)
+        stop[0] = True
+        save_tor(t)
+        t.stop()
+        seen = f"{rounds} changes, 5 requests each (0, 0.5, 1, 2 and 3 s after the change): right {right}, wrong {wrong}, no connection {none}; wrong ones came at {sorted(late)} s" + (f"; circuits closed {closed[0]}" if "event" in mode else "")
+        RACE[mode] = (right, wrong, none)
+        row(g, mode, "wrong ones happen" if mode in ("SETCONF alone",) else "no wrong country", seen, (wrong > 0) if mode == "SETCONF alone" else (wrong == 0 and right > 0), mode == "SETCONF alone")
+    for n, (mode, extra) in enumerate(MODES.items()):
+        th = threading.Thread(target=one, args=(n, mode, extra))
+        th.start()
+        ths.append(th)
+    for th in ths:
+        th.join()
+
+
+RACE = {}
 
 
 # ---------------------------------------------------------------- J: the same from .NET
@@ -946,7 +1089,7 @@ def case_conjure(raw):
         if m:
             ips.append(m.group(0))
     fact(f"Conjure needs one stable outside address: {len(ips)} questions to four services saw {len(set(ips))} address(es) of this runner.")
-    for name, host in (("registration.refraction.network", "registration.refraction.network"), ("amp.refraction.network", "amp.refraction.network"), ("dns registrar zone", "r.refraction.network")):
+    for name, host in (("registration.refraction.network", "registration.refraction.network"), ("amp.refraction.network", "amp.refraction.network")):
         x = quiet(lambda: len({a[4][0] for a in socket.getaddrinfo(host, 443)}))
         y = quiet(lambda: https_get(host, "/", timeout=15)[0]) if isinstance(x, int) else "-"
         row(g, f"Station's registration server: {name}", "answers", f"addresses {x}, HTTPS / answers {y}", None)
@@ -959,12 +1102,12 @@ def case_conjure(raw):
     fp = re.search(r" ([0-9A-F]{40})\b", line).group(1)
     addr = line.split()[1]
     url, fronts = re.search(r"url=(\S+)", line).group(1), re.search(r"fronts=(\S+)", line).group(1)
-    row(g, "The CDN front of Tor's current line", "answers", f"HTTP {quiet(lambda: front_status(url, fronts.split(',')))}", None)
+    row(g, "The CDN fronts of Tor's current line", "answer", f"HTTP {[quiet(lambda f=f: front_status(url, [f])[0]) for f in fronts.split(',')]}", None)
     nofp = f"conjure {addr}"
     old = re.search(r'"(conjure 192[^"]*)"', fetch(OLD_LINES).decode("utf-8-sig")).group(1)
-    direct = "https://registration.refraction.network/api"
+    direct = "https://registration.refraction.network"      # the client puts /api/register-bidirectional behind it
     tries = {
-        "1. The line and plugin line of 3.13": (old, " -registerURL " + direct),
+        "1. The line and plugin line of 3.13": (old, f" -registerURL {direct}/api"),
         "2. Tor's current line (client/torrc in Tor's repository)": (line, ""),
         "3. Tor's current line without the fingerprint": (line.replace(" " + fp, ""), ""),
         "4. Without fingerprint, transport min": (f"{nofp} url={url} fronts={fronts} transport=min", ""),
@@ -994,6 +1137,14 @@ def case_conjure(raw):
                     "phantom dials failed": r"failed to dial phantom", "refused": r"connection refused", "timeouts": r"i/o timeout|deadline exceeded|timed out"}.items()}
                 mism = [l[l.index("["):] for _, l in t.log if "fingerprint" in l.lower() or "identity" in l.lower() or "TLS_ERROR" in l or "Problem bootstrapping" in l][:2]
                 row(g, f"{name}, round {i}", "100 %", f"{'100 % after ' + str(round(done)) + ' s, IsTor ' + str(ok) if done else str(t.progress()) + ' % after 200 s'}; {stages}; {mism}", None)
+                for ip, port in sorted(set(re.findall(r"Connected to phantom (\d+\.\d+\.\d+\.\d+):(\d+)", text)))[:3]:
+                    # was that the station, or simply a computer that lives at this address?
+                    def plain():
+                        with socket.create_connection((ip, int(port)), 8) as s:
+                            s.settimeout(8)
+                            s.sendall(os.urandom(64))
+                            return "answers " + repr(re.sub(rb"[^ -~]", b".", s.recv(12)))
+                    row(g, f"{name}, round {i}: a phantom address that took a connection, tried again without any registration", "a station stays silent, a living computer answers", f"port {port}: {quiet(plain)}", None)
                 kinds = {}
                 for l in text.splitlines():
                     s = re.sub(r"^\S+ \S+ |\[[^\]]*\] ?", "", SECRETS.scrub(l))
@@ -1073,7 +1224,6 @@ def seed():
 
 def main():
     os.makedirs(LOGS, exist_ok=True)
-    only = os.environ.get("E4_ONLY", "")
     raw = get_bundle()
     BRIDGES.update(load_bridges())
     say("bridges loaded: " + str({k: len(v) for k, v in BRIDGES.items()}))
@@ -1099,7 +1249,7 @@ def main():
     quick = [guarded(case_stdin), guarded(case_reload), guarded(case_control)]
     for th in first:
         th.join(200)
-    work += [guarded(case_streams), guarded(case_owner), guarded(case_multi), guarded(case_data_dirs), guarded(case_dotnet)]
+    work += [guarded(case_exit_race), guarded(case_streams), guarded(case_owner), guarded(case_multi), guarded(case_data_dirs), guarded(case_dotnet)]
     for th in quick:
         th.join(200)
     work.append(guarded(case_paths))
