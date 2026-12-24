@@ -1,9 +1,11 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
+using OnionHopV3.Core.Services;
 
 namespace OnionHopV3.App.Services;
 
@@ -86,34 +88,21 @@ public static class ClipboardHelper
 
         if (OperatingSystem.IsLinux())
         {
-            try
+            foreach (var tool in LinuxCopyTools(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")))
             {
-                var tool = File.Exists("/usr/bin/wl-copy") ? "wl-copy" : "xclip";
-                var arguments = tool == "xclip" ? "-selection clipboard" : string.Empty;
-                var process = Process.Start(new ProcessStartInfo(tool, arguments)
+                if (await TryCopyWithAsync(tool, text))
                 {
-                    RedirectStandardInput = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                });
+                    if (clearAfterDelay)
+                    {
+                        _ = ClearLinuxClipboardIfUnchangedAsync(text);
+                    }
 
-                if (process != null)
-                {
-                    await process.StandardInput.WriteAsync(text);
-                    process.StandardInput.Close();
-                    await process.WaitForExitAsync();
-                }
-
-                if (clearAfterDelay)
-                {
-                    _ = ClearLinuxClipboardIfUnchangedAsync(text);
+                    return;
                 }
             }
-            catch
-            {
-            }
 
-            return;
+            // Many systems have neither tool. The window's own clipboard below works too, only its text is gone
+            // once OnionHop exits, unless the desktop has a clipboard manager.
         }
 
         try
@@ -128,8 +117,42 @@ public static class ClipboardHelper
                 }
             }
         }
+        catch (Exception ex)
+        {
+            StartupLogger.Write("Copying to the clipboard failed.", ex);
+        }
+    }
+
+    /// <summary>wl-copy only works in a Wayland session. xclip works in both, through XWayland in that one.</summary>
+    internal static string[] LinuxCopyTools(string? waylandDisplay) =>
+        string.IsNullOrWhiteSpace(waylandDisplay) ? ["xclip"] : ["wl-copy", "xclip"];
+
+    /// <summary>False when the tool is not installed, reports an error or does not answer.</summary>
+    internal static async Task<bool> TryCopyWithAsync(string tool, string text)
+    {
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(tool, tool == "xclip" ? "-selection clipboard" : string.Empty)
+            {
+                RedirectStandardInput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+            if (process == null)
+            {
+                return false;
+            }
+
+            // Both tools hand the text to a background process of theirs and exit at once.
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await process.StandardInput.WriteAsync(text.AsMemory(), timeout.Token);
+            process.StandardInput.Close();
+            await process.WaitForExitAsync(timeout.Token);
+            return process.ExitCode == 0;
+        }
         catch
         {
+            return false;
         }
     }
 
