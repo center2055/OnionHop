@@ -823,6 +823,30 @@ public sealed class OnionHopClient : IDisposable
             return;
         }
 
+        try
+        {
+            await ConnectCoreAsync(options, token).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            // Only the steps before Tor is started end up here (the component check and download, the
+            // port choice). Left alone, the client would stay "connecting" and refuse every later connect.
+            var message = ex is OperationCanceledException && token.IsCancellationRequested
+                ? "Connection canceled."
+                : $"Failed to connect: {ex.Message}";
+            RaiseLog(message);
+            SetStatus(
+                isConnecting: false,
+                isConnected: false,
+                isDisconnecting: false,
+                connectionStatus: "Disconnected",
+                statusMessage: message,
+                progress: 0);
+        }
+    }
+
+    private async Task ConnectCoreAsync(OnionHopConnectOptions options, CancellationToken token)
+    {
         ClearPreparedMacVpnLaunchConfig();
 
         // Gate the at-logon persistent admin helper to the opt-in setting (default false). When false,
