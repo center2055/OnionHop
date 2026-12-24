@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/OnionHop.Tunnel/OnionHop.Tunnel.csproj" />
+    <ProjectReference Include="../../src/OnionHop.Helper/OnionHop.Helper.csproj" />
+    <ProjectReference Include="../../src/OnionHop.Core/OnionHop.Core.csproj" />
+    <ProjectReference Include="../../src/OnionHop.Platform/OnionHop.Platform.csproj" />
+    <ProjectReference Include="../../src/OnionHop.Cli/OnionHop.Cli.csproj" />
+    <ProjectReference Include="../FakeTor/FakeTor.csproj" />
+    <ProjectReference Include="../../tools/OnionHop.Fetch/OnionHop.Fetch.csproj" />
+  </ItemGroup>
+</Project>

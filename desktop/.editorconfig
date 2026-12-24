@@ -1,0 +1,28 @@
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{csproj,props,slnx,axaml,json,yml}]
+indent_size = 2
+
+[*.cs]
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_prefer_braces = when_multiline:suggestion
+dotnet_sort_system_directives_first = true
+dotnet_diagnostic.IDE0005.severity = warning
+
+# Core, Tunnel, Platform and Helper never know a window, so every await there continues anywhere.
+[src/OnionHop.{Core,Tunnel,Platform,Helper}/**.cs]
+dotnet_diagnostic.CA2007.severity = error
+
+[src/OnionHop.{App,Cli}/**.cs]
+dotnet_diagnostic.CA2007.severity = none
+
+[tests/**.cs]
+dotnet_diagnostic.CA2007.severity = none
+dotnet_diagnostic.CA1707.severity = none

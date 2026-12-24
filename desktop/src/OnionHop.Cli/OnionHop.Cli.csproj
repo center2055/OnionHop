@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>OnionHopV3.Cli</AssemblyName>
+    <RootNamespace>OnionHop.Cli</RootNamespace>
+    <AssemblyTitle>OnionHop CLI</AssemblyTitle>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OnionHop.Core/OnionHop.Core.csproj" />
+    <ProjectReference Include="../OnionHop.Platform/OnionHop.Platform.csproj" />
+  </ItemGroup>
+</Project>

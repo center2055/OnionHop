@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- The file name stays: firewall rules, automatic start and scripts of the users point to it. -->
+    <AssemblyName>OnionHopV3</AssemblyName>
+    <RootNamespace>OnionHop.App</RootNamespace>
+    <AssemblyTitle>OnionHop</AssemblyTitle>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OnionHop.Core/OnionHop.Core.csproj" />
+    <ProjectReference Include="../OnionHop.Platform/OnionHop.Platform.csproj" />
+  </ItemGroup>
+</Project>

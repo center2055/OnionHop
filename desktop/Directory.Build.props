@@ -1,0 +1,31 @@
+<Project>
+  <!-- The only place with the version number. Previews are 3.99.x, the release is 4.0. -->
+  <PropertyGroup>
+    <Version>3.99.0</Version>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Only because the check for unneeded usings needs it. Not everything has to have a comment. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <Deterministic>true</Deterministic>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <!-- Virus scanners judge unsigned programs with empty publisher data more harshly. -->
+  <PropertyGroup>
+    <Company>OnionHop</Company>
+    <Authors>OnionHop</Authors>
+    <Product>OnionHop</Product>
+    <Copyright>Copyright © 2026 OnionHop</Copyright>
+    <Description>Sends your traffic through the Tor network.</Description>
+    <NeutralLanguage>en</NeutralLanguage>
+  </PropertyGroup>
+</Project>

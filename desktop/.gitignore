@@ -1,0 +1,5 @@
+artifacts/
+# The repository ignores these names everywhere. Test data of the desktop app needs them.
+!tests/**/settings.json
+!tests/**/*.log
+!tests/**/*.key

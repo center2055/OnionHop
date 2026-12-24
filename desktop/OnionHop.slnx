@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OnionHop.App/OnionHop.App.csproj" />
+    <Project Path="src/OnionHop.Cli/OnionHop.Cli.csproj" />
+    <Project Path="src/OnionHop.Core/OnionHop.Core.csproj" />
+    <Project Path="src/OnionHop.Helper/OnionHop.Helper.csproj" />
+    <Project Path="src/OnionHop.Platform/OnionHop.Platform.csproj" />
+    <Project Path="src/OnionHop.Tunnel/OnionHop.Tunnel.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FakeTor/FakeTor.csproj" />
+    <Project Path="tests/OnionHop.App.Tests/OnionHop.App.Tests.csproj" />
+    <Project Path="tests/OnionHop.Tests/OnionHop.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/OnionHop.Fetch/OnionHop.Fetch.csproj" />
+  </Folder>
+</Solution>
