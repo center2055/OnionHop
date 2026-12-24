@@ -23,6 +23,7 @@ public sealed class SystemProxyCleanupTests
         public string? Enabled { get; set; }
         public bool IsApplied { get; set; }
         public bool CanBeSet { get; init; } = true;
+        public Action WhilePuttingBack { get; init; } = () => { };
 
         public void ApplyTorProxy(int socksPort, int? httpPort, Action<string> log)
         {
@@ -43,7 +44,13 @@ public sealed class SystemProxyCleanupTests
         }
 
         public string? GetEnabledSystemProxy() => Enabled;
-        public bool ReapplyIfLost(int socksPort, int? httpPort, Action<string> log) => false;
+
+        public bool ReapplyIfLost(int socksPort, int? httpPort, Action<string> log)
+        {
+            WhilePuttingBack();
+            events.Add("proxy put back");
+            return true;
+        }
     }
 
     [Theory]
@@ -141,6 +148,60 @@ public sealed class SystemProxyCleanupTests
             Assert.False(client.SetSystemProxyEnabled(true));
             Assert.Empty(events);
         });
+    }
+
+    // The regular check had seen the proxy as on and put it back after the switch had turned it off. It then
+    // stayed on after the session, too.
+    [Fact]
+    public void The_switch_waits_for_a_check_that_is_putting_the_proxy_back()
+    {
+        var events = new List<string>();
+        using var isChecking = new ManualResetEventSlim();
+        using var mayFinish = new ManualResetEventSlim();
+        using var client = FakeAdminHelper.CreateConnectedClient(new(), []);
+        FakeAdminHelper.Set(client, "_proxyService", new FakeProxy(events)
+        {
+            IsApplied = true,
+            WhilePuttingBack = () => { isChecking.Set(); mayFinish.Wait(); }
+        });
+        WhileTorRuns(client, () =>
+        {
+            var check = new Thread(client.VerifySystemProxyStillApplied);
+            check.Start();
+            Assert.True(isChecking.Wait(TimeSpan.FromSeconds(10)));
+
+            var click = new Thread(() => client.SetSystemProxyEnabled(false));
+            click.Start();
+            click.Join(TimeSpan.FromMilliseconds(300));
+            mayFinish.Set();
+            check.Join();
+            click.Join();
+        });
+
+        Assert.Equal(["proxy put back", "proxy restored"], events);
+    }
+
+    [Fact]
+    public void The_switch_sets_no_proxy_when_the_session_ends_while_it_waits()
+    {
+        var events = new List<string>();
+        using var client = FakeAdminHelper.CreateConnectedClient(new(), []);
+        FakeAdminHelper.Set(client, "_proxyService", new FakeProxy(events));
+        var restoring = typeof(OnionHopClient).GetField("_proxyRestoreLock", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(client)!;
+        WhileTorRuns(client, () =>
+        {
+            var click = new Thread(() => client.SetSystemProxyEnabled(true));
+            lock (restoring)
+            {
+                click.Start();
+                click.Join(TimeSpan.FromMilliseconds(300));
+                FakeAdminHelper.Set(client, "_isDisconnecting", true);
+            }
+
+            click.Join();
+        });
+
+        Assert.Empty(events);
     }
 
     // It cannot be set on a Linux desktop without GNOME's or KDE's setting, or in a standard account on macOS.

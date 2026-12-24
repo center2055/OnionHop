@@ -1929,33 +1929,45 @@ public sealed class OnionHopClient : IDisposable
             return false;
         }
 
-        if (enable)
+        bool changed;
+        lock (_proxyRestoreLock)
         {
-            if (!_proxyService.IsApplied)
+            if (enable && (!_isConnected || _isDisconnecting))
+            {
+                // The session ended while this waited, and nobody would restore the proxy any more.
+                return false;
+            }
+
+            changed = _proxyService.IsApplied != enable;
+            if (changed && enable)
             {
                 var systemHttpPort = UsesSocksOnlySystemProxyScope(options) ? null : _activeHttpPort;
                 _proxyService.ApplyTorProxy(_activeSocksPort, systemHttpPort, RaiseLog);
-                // Re-apply DNS-over-Tor together with the proxy so name resolution and traffic stay
-                // consistent.
-                _ = ApplyOnionDnsProxyAsync();
-                if (_proxyService.IsApplied)
-                {
-                    RaiseLog("System proxy re-enabled: programs that use it go through Tor again (Tor stayed connected).");
-                }
             }
-        }
-        else
-        {
-            if (_proxyService.IsApplied)
+            else if (changed)
             {
                 _proxyService.RestorePreviousProxy(RaiseLog);
-                // Critical: also lift the system-wide DNS-over-Tor rule. Otherwise DNS stays pinned to
-                // Tor's resolver while traffic goes direct (or via a separate VPN), which breaks name
-                // resolution entirely ("no site loads"). DNS follows the proxy state.
-                _ = RemoveDnsRuleAsync();
-                RaiseLog("System proxy disabled while Tor stays connected: system traffic and DNS now go direct. " +
-                         $"Apps pointed at SOCKS 127.0.0.1:{_activeSocksPort} (or HTTP {_activeHttpPort?.ToString() ?? "off"}) still use Tor.");
             }
+        }
+
+        if (changed && enable)
+        {
+            // Re-apply DNS-over-Tor together with the proxy so name resolution and traffic stay
+            // consistent.
+            _ = ApplyOnionDnsProxyAsync();
+            if (_proxyService.IsApplied)
+            {
+                RaiseLog("System proxy re-enabled: programs that use it go through Tor again (Tor stayed connected).");
+            }
+        }
+        else if (changed)
+        {
+            // Critical: also lift the system-wide DNS-over-Tor rule. Otherwise DNS stays pinned to
+            // Tor's resolver while traffic goes direct (or via a separate VPN), which breaks name
+            // resolution entirely ("no site loads"). DNS follows the proxy state.
+            _ = RemoveDnsRuleAsync();
+            RaiseLog("System proxy disabled while Tor stays connected: system traffic and DNS now go direct. " +
+                     $"Apps pointed at SOCKS 127.0.0.1:{_activeSocksPort} (or HTTP {_activeHttpPort?.ToString() ?? "off"}) still use Tor.");
         }
 
         PublishStatus();
