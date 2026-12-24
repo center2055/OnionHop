@@ -233,7 +233,7 @@ class Machine:
         self.records()
         self.tcpdump = bg(["tcpdump", "-i", v, "-n", "-U", "--immediate-mode", "-s", "220", "-Z", "root", "-w", self.pcap], self.path("tcpdump.log"))
         bg(["dnsmasq", "-k", "--conf-file=/dev/null", "--user=root", f"--interface={v}", "--except-interface=lo",
-            "--bind-interfaces", f"--dhcp-range=10.77.{n}.10,10.77.{n}.40,255.255.255.0,2m",
+            "--bind-dynamic", f"--dhcp-range=10.77.{n}.10,10.77.{n}.40,255.255.255.0,2m",
             f"--dhcp-range=2001:db8:{n}::,ra-only", "--enable-ra", f"--ra-param={v},10,1800", f"--dhcp-option=3,{self.router}",
             f"--dhcp-option=6,{self.router}", f"--address=/marker.test/{MARK4}", f"--address=/printer.lan/{self.printer}",
             "--no-hosts", "--dhcp-authoritative", "--log-dhcp", f"--dhcp-leasefile={self.path('leases')}",

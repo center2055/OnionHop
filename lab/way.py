@@ -133,6 +133,10 @@ def run(n, kind, fire_kind, stub=False, uid=False, nudge=False):
             row(g, "a real page through the tunnel as a normal user", "IsTor:true", f"{text} in {took} s", good)
             p = m.user(["curl", "-sSL", "-m", "40", "-o", "/dev/null", "-w", "%{http_code} %{size_download}", "https://www.torproject.org/"], timeout=50)
             row(g, "a second page (www.torproject.org)", "200", p.stdout, p.stdout.startswith("200"))
+        if kind == "snowflake":
+            socks = [l for l in m.root("ss -Huanp").stdout.splitlines() if "lyrebird" in l]
+            wide = sum(l.split()[3].startswith(("0.0.0.0:", "*:", "[::]:")) for l in socks)
+            row(g, "UDP sockets the bridge program holds", "written down", f"{len(socks)}, {wide} of them for any address", True, "fact")
         m.plant()
         time.sleep(1)
 
