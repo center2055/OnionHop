@@ -68,9 +68,12 @@ Name: "{userdesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--shutdown-existing"; Flags: runhidden waituntilterminated; RunOnceId: "CloseOnionHop"
 ; Tor-only mode blocks everything but OnionHop's Tor in Windows Firewall, also after OnionHop is gone.
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--disable-tor-only-mode"; Flags: runhidden waituntilterminated; RunOnceId: "DisableTorOnlyMode"; Check: TorOnlyModeIsOn
 Filename: "powershell"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Get-ScheduledTask -TaskName 'OnionHop Persistent Admin Helper *' -ErrorAction SilentlyContinue | Stop-ScheduledTask -ErrorAction SilentlyContinue; Get-ScheduledTask -TaskName 'OnionHop Persistent Admin Helper *' -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false -ErrorAction SilentlyContinue"""; Flags: runhidden
+; Last, when no OnionHop runs any more. What a crashed session can leave: the system proxy, the DNS rule and its task, a tunnel, the kill switch's block.
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--remove-leftovers"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveLeftovers"
 
 [Code]
 // Tor-only mode (#94) records what it changed here; without it there is nothing to undo.

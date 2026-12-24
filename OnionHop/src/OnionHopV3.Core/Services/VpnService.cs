@@ -184,6 +184,11 @@ internal sealed class VpnService : IDisposable
                 throw new InvalidOperationException($"Unable to launch {launch.VpnCoreLabel}.");
             }
 
+            if (config.EndsWithOnionHop)
+            {
+                Platform.Windows.WindowsChildProcessJob.Track(_process);
+            }
+
             config.ProcessStarted?.Invoke(_process);
 
             _process.BeginOutputReadLine();
@@ -334,6 +339,42 @@ internal sealed class VpnService : IDisposable
             KillStaleVpnCores();
         }
     }
+
+    /// <summary>
+    /// Ends the cores in <paramref name="folder"/>, OnionHop's own, that ran on after the OnionHop that had
+    /// started them crashed. Those of other programs are left alone. Needs administrator rights.
+    /// </summary>
+    public void StopLeftoverCoreOf(string folder)
+    {
+        if (_process != null)
+        {
+            return;
+        }
+
+        foreach (var process in new[] { "sing-box", "xray" }.SelectMany(Process.GetProcessesByName))
+        {
+            using (process)
+            {
+                try
+                {
+                    if (IsInFolder(process.MainModule?.FileName, folder))
+                    {
+                        process.Kill(entireProcessTree: true);
+                        process.WaitForExit(3000);
+                        _log("Ended a tunnel that was left running by an earlier session.");
+                    }
+                }
+                catch
+                {
+                    // It has just ended, or it is not ours to look at.
+                }
+            }
+        }
+    }
+
+    internal static bool IsInFolder(string? file, string folder) =>
+        file != null && Path.GetFullPath(file).StartsWith(
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     public void Stop()
     {
@@ -2433,6 +2474,14 @@ internal sealed class VpnLaunchConfig
     public IReadOnlyList<string> BlockSiteCategories { get; init; } = Array.Empty<string>();
     public bool ManageOnionResolver { get; init; }
     public string? OnionDnsNameServer { get; init; }
+
+    /// <summary>
+    /// Windows ends the tunnel together with the OnionHop that started it, however that ends. For an
+    /// OnionHop with administrator rights only: Tor ends with it, too, so nothing would get through. A
+    /// tunnel of the helper must outlive the helper, because Tor belongs to the app and is still there.
+    /// </summary>
+    [JsonIgnore]
+    public bool EndsWithOnionHop { get; init; }
     [JsonIgnore]
     public Action<Process>? ProcessStarted { get; init; }
 }

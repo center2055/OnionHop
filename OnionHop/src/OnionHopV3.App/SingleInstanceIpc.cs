@@ -17,7 +17,7 @@ internal static class SingleInstanceIpc
         return new Mutex(initiallyOwned: true, MutexName, out isPrimary);
     }
 
-    public static async Task<bool> TrySendAsync(string message, int timeoutMs = 700)
+    public static async Task<bool> TrySendAsync(string message, int timeoutMs)
     {
         try
         {

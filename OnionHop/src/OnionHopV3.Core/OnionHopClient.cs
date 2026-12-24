@@ -1825,6 +1825,64 @@ public sealed class OnionHopClient : IDisposable
         }
     }
 
+    /// <summary>
+    /// Ends the tunnel of an OnionHop with administrator rights that crashed (Windows). Tor is gone by then,
+    /// so the whole computer is offline while it runs. Without these rights, the helper sees to this.
+    /// </summary>
+    public void EndTunnelLeftByCrash()
+    {
+        if (!OperatingSystem.IsWindows() || !PlatformHelper.IsAdministrator() || _isConnected || _isConnecting || IsAnotherOnionHopRunning())
+        {
+            return;
+        }
+
+        _vpnService.StopLeftoverCoreOf(_baseDir);
+    }
+
+    /// <summary>
+    /// For the uninstaller, which has administrator rights, once OnionHop is closed: removes everything that
+    /// a crashed session can leave in the settings of Windows. Nobody would be there to do it later.
+    /// </summary>
+    public void RemoveLeftoversBeforeUninstall()
+    {
+        if (!OperatingSystem.IsWindows() || !PlatformHelper.IsAdministrator() || IsAnotherOnionHopRunning())
+        {
+            return;
+        }
+
+        EndTunnelLeftByCrash();
+        ClearLeftoverSystemProxy();
+        _onionDnsProxyService.Disable(RaiseLog);
+        if (_killSwitchService.IsEmergencyBlockActive())
+        {
+            _killSwitchService.DisableEmergencyBlock(RaiseLog);
+        }
+    }
+
+    // The app, its helper or the command line version. They share the folder with the tunnel's program.
+    private static bool IsAnotherOnionHopRunning()
+    {
+        foreach (var process in new[] { "OnionHopV3", "OnionHopV3.Cli" }.SelectMany(Process.GetProcessesByName))
+        {
+            using (process)
+            {
+                try
+                {
+                    if (process.Id != Environment.ProcessId && !process.HasExited)
+                    {
+                        return true;
+                    }
+                }
+                catch
+                {
+                    // It has just ended.
+                }
+            }
+        }
+
+        return false;
+    }
+
     // The proxy of another OnionHop that is connected stays: without it, traffic would go out directly there.
     private void ClearDeadSystemProxy()
     {
@@ -4583,7 +4641,9 @@ public sealed class OnionHopClient : IDisposable
             // IPv6 address and we already fell back (#81).
             TunDisableIpv6 = options.TunDisableIpv6 || _tunIpv6FallbackApplied,
             ManageOnionResolver = ShouldManageOnionDnsInsideMacTun(options),
-            OnionDnsNameServer = _activeDnsBindAddress
+            OnionDnsNameServer = _activeDnsBindAddress,
+            // With the kill switch on, a tunnel without Tor keeps blocking after a crash, until OnionHop is opened.
+            EndsWithOnionHop = OperatingSystem.IsWindows() && PlatformHelper.IsAdministrator() && !options.KillSwitchEnabled
         };
     }
 

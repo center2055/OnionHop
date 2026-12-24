@@ -1698,6 +1698,7 @@ internal sealed class CliHost : IAsyncDisposable
     /// <summary>What a session left behind that ended in a crash or a power cut, as the app does at its start.</summary>
     public async Task RemoveLeftoversAsync()
     {
+        _client.EndTunnelLeftByCrash();
         _client.ClearLeftoverSystemProxy();
         await _client.RemoveLeftoverDnsRuleAsync(mayAskForPermission: false);
     }

@@ -194,11 +194,40 @@ Start-Sleep -Seconds 40
 Get-Process OnionHopV3 -ErrorAction SilentlyContinue | Stop-Process -Force
 Tunnel-Is-Gone 'after a crash of the app in TUN mode'
 
-Say '== Uninstall'
+Change-Settings @{ KillSwitchEnabled = $true }
+Start-App
+Check (Wait-Until { (Way-Of $curl) -eq 'tor' } 300) 'OnionHop connects with the kill switch'
+Start-Sleep -Seconds 40
+Get-Process OnionHopV3 -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Sleep -Seconds 10
+Check ((Way-Of $curl) -eq 'nothing') 'with the kill switch, nothing gets out after a crash' "($(Way-Of $curl))"
+Change-Settings @{ AutoConnect = $false }
+Start-App
+Tunnel-Is-Gone 'when OnionHop is opened after that crash'
+Check (Quit-App) 'OnionHop ends when asked to'
+Tunnel-Is-Gone 'after that'
+
+Say '== Uninstall after a crash'
+Change-Settings @{ AutoConnect = $true; KillSwitchEnabled = $false; SelectedConnectionMode = 'Proxy Mode (Recommended)' }
+Start-App
+Check (Wait-Until { (Proxy) -and (Rules) -match '(^| )\.( |$)' } 300) 'OnionHop connects in Proxy Mode again'
+Cut-Power
+Check ((Proxy) -and (Rules)) 'the system proxy and the DNS rule are left after the crash (or this test proves nothing)'
 $uninstaller = Get-ChildItem (Split-Path $app) -Filter 'unins*.exe' | Select-Object -First 1
 Start-Process -FilePath $uninstaller.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
 Check (Wait-Until { -not (Test-Path $app) } 60) 'the uninstaller removes the app'
-Check (-not (Proxy) -and -not (Rules) -and -not (Has-CleanupTask)) 'nothing of OnionHop is left in the settings of Windows'
+Check (-not (Proxy) -and -not (Rules) -and -not (Has-CleanupTask)) 'nothing of OnionHop is left in the settings of Windows' "(proxy '$(Proxy)', rules '$(Rules)', task $(Has-CleanupTask))"
+Check (Names-Work) 'names are found after uninstalling'
+
+Say '== Uninstall while connected'
+Install $Setup
+Start-App
+Check (Wait-Until { (Proxy) -and (Rules) -match '(^| )\.( |$)' } 300) 'OnionHop connects after installing again'
+$uninstaller = Get-ChildItem (Split-Path $app) -Filter 'unins*.exe' | Select-Object -First 1
+Start-Process -FilePath $uninstaller.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+Check (Wait-Until { -not (Test-Path $app) } 60) 'the uninstaller closes and removes the app'
+Check (-not (Proxy) -and -not (Rules) -and -not (Has-CleanupTask)) 'nothing of OnionHop is left in the settings of Windows' "(proxy '$(Proxy)', rules '$(Rules)', task $(Has-CleanupTask))"
+Show-Programs 'at the end'
 
 Say "$($script:failed) checks failed"
 exit $(if ($script:failed) { 1 } else { 0 })

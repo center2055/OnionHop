@@ -1531,6 +1531,7 @@ public sealed partial class AppStateViewModel : ViewModelBase, IDisposable
         {
             try
             {
+                _client.EndTunnelLeftByCrash();
                 _client.ClearLeftoverSystemProxy();
 
                 // A kill switch block survives an app restart on purpose. Find it first, so the Home
