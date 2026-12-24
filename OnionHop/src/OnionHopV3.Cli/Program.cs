@@ -41,20 +41,23 @@ internal static class Program
             RequestStop("Ctrl+C");
         };
 
-        // systemd, Docker and `kill` stop the CLI with SIGTERM, and a dropped SSH session sends
-        // SIGHUP. The runtime's default for both ends the process on the spot without disconnecting,
-        // which left Tor running on its ports after a plain `kill`. Stop the same way as Ctrl+C.
-        void OnStopSignal(PosixSignalContext context)
+        void OnSignal(PosixSignalContext context)
         {
-            context.Cancel = true;
-            RequestStop(context.Signal.ToString());
+            OnStopSignal(context, host.RestoreSystemProxy, RequestStop);
+            if (OperatingSystem.IsWindows())
+            {
+                // Windows ends the process once this returns, and otherwise after a few seconds. Until then
+                // Main disconnects and ends it itself.
+                Thread.Sleep(Timeout.Infinite);
+            }
         }
 
-        using var sigterm = OperatingSystem.IsWindows() ? null : PosixSignalRegistration.Create(PosixSignal.SIGTERM, OnStopSignal);
-        using var sighup = OperatingSystem.IsWindows() ? null : PosixSignalRegistration.Create(PosixSignal.SIGHUP, OnStopSignal);
+        var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, OnSignal);
+        var sighup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, OnSignal);
 
         try
         {
+            await host.RemoveLeftoversAsync();
             if (args.Length == 0)
             {
                 host.PrintBanner();
@@ -72,7 +75,26 @@ internal static class Program
         finally
         {
             await host.ShutdownAsync();
+            if (!OperatingSystem.IsWindows())
+            {
+                // On Windows this would wait for the handler above, which never returns.
+                sigterm.Dispose();
+                sighup.Dispose();
+            }
         }
+    }
+
+    /// <summary>
+    /// systemd, Docker and `kill` stop the CLI with SIGTERM, and a dropped SSH session sends SIGHUP. On
+    /// Windows these are a shutdown and the closed console window. The runtime's default ends the process on
+    /// the spot without disconnecting. Stop the same way as Ctrl+C, but restore the system proxy first, in
+    /// case the time does not last for more.
+    /// </summary>
+    internal static void OnStopSignal(PosixSignalContext context, Action restoreSystemProxy, Action<string> requestStop)
+    {
+        context.Cancel = true;
+        restoreSystemProxy();
+        requestStop(context.Signal.ToString());
     }
 }
 
@@ -1672,6 +1694,15 @@ internal sealed class CliHost : IAsyncDisposable
     }
 
     // ----- Lifecycle --------------------------------------------------------------------------
+
+    /// <summary>What a session left behind that ended in a crash or a power cut, as the app does at its start.</summary>
+    public async Task RemoveLeftoversAsync()
+    {
+        _client.ClearLeftoverSystemProxy();
+        await _client.RemoveLeftoverDnsRuleAsync(mayAskForPermission: false);
+    }
+
+    public void RestoreSystemProxy() => _client.RestoreSystemProxy();
 
     public async Task ShutdownAsync()
     {

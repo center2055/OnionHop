@@ -283,4 +283,19 @@ public sealed class SystemProxyCleanupTests
         Assert.True(context.Cancel);
         Assert.Equal(["proxy restored", "quit"], events);
     }
+
+    // Closing the console window ended the command line version at once and left a dead proxy behind.
+    [Theory]
+    [InlineData(PosixSignal.SIGHUP)]
+    [InlineData(PosixSignal.SIGTERM)]
+    public void A_stop_signal_also_does_so_in_the_command_line_version(PosixSignal signal)
+    {
+        var events = new List<string>();
+        var context = new PosixSignalContext(signal);
+
+        OnionHopV3.Cli.Program.OnStopSignal(context, () => events.Add("proxy restored"), events.Add);
+
+        Assert.True(context.Cancel);
+        Assert.Equal(["proxy restored", signal.ToString()], events);
+    }
 }
