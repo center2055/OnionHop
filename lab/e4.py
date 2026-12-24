@@ -979,6 +979,10 @@ def case_exits(t):
     time.sleep(6)                            # old circuits are out of the way by then, see I2
     r = exit_country(t, "none1", 20)
     row(g, "A country without exits (Antarctica), asked 6 s after the change", "no connection", f"{r[0]}, {r[2]}, after {r[1]:.0f} s; bootstrap still {c.info('status/bootstrap-phase')}", r[0] is None, True)
+    c.cmd("SETCONF StrictNodes=0")
+    time.sleep(6)
+    r = exit_country(t, "none2", 20)
+    row(g, "The same country with StrictNodes=0", "no connection either: StrictNodes does not count for ExitNodes", f"{r[0]}, {r[2]}, after {r[1]:.0f} s", r[0] is None)
     c.cmd("RESETCONF ExitNodes StrictNodes")
     r = exit_country(t, "again1")
     row(g, "RESETCONF ExitNodes StrictNodes", "works again at once", f"{r[0]} after {r[1]:.1f} s", r[0] is not None)
@@ -1187,7 +1191,7 @@ def case_conjure(raw):
                 ok = is_tor(t.socks_port())[0] if done else None
                 text = open(logfile, encoding="utf-8", errors="replace").read() if os.path.exists(logfile) else ""
                 stages = {k: len(re.findall(p, text)) for k, p in {
-                    "registration errors": r"Error registering with station", "registrations done": r"Registration successful|Connected to bridge at",
+                    "registration errors": r"Error registering with station", "registration accepted, dial begins": r"Attempting to Connect using", "connected to a phantom": r"Connected to phantom \S+ using",
                     "phantom dials failed": r"failed to dial phantom", "refused": r"connection refused", "timeouts": r"i/o timeout|deadline exceeded|timed out"}.items()}
                 mism = [l[l.index("["):] for _, l in t.log if "fingerprint" in l.lower() or "identity" in l.lower() or "TLS_ERROR" in l or "Problem bootstrapping" in l][:2]
                 row(g, f"{name}, round {i}", "100 %", f"{'100 % after ' + str(round(done)) + ' s, IsTor ' + str(ok) if done else str(t.progress()) + ' % after 200 s'}; {stages}; {mism}", None)
