@@ -101,6 +101,10 @@ internal sealed class FakeAdminHelper : IDisposable
         typeof(OnionHopClient).GetMethod("StartAdminVpnMonitor", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(client, [options]);
 
+    public static Task TripKillSwitchAsync(OnionHopClient client) =>
+        (Task)typeof(OnionHopClient).GetMethod("TripKillSwitchIfEnabledAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(client, ["Tor stopped unexpectedly"])!;
+
     public static async Task<bool> WaitUntilAsync(Func<bool> condition)
     {
         for (var i = 0; i < 400 && !condition(); i++)

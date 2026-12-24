@@ -1540,8 +1540,11 @@ public sealed class OnionHopClient : IDisposable
             }
             else if (OperatingSystem.IsWindows())
             {
+                // A helper that hangs or has just crashed still counts as connected here. The first
+                // command finds out and drops it, and the second one then starts a new helper.
                 if (!await _adminHelper.EnsureConnectedAsync().ConfigureAwait(false)
-                    || !await _adminHelper.EnableKillSwitchAsync().ConfigureAwait(false))
+                    || !(await _adminHelper.EnableKillSwitchAsync().ConfigureAwait(false)
+                         || (!_adminHelper.IsConnected && await _adminHelper.EnableKillSwitchAsync().ConfigureAwait(false))))
                 {
                     _killSwitchHolding = false;
                     RaiseLog("Kill switch could not be enabled (admin helper unavailable).");
@@ -4761,6 +4764,12 @@ public sealed class OnionHopClient : IDisposable
                         // Nothing can be torn down yet. The connect is through in a moment, or fails
                         // and stops this monitor.
                         continue;
+                    }
+
+                    if (_activeOptions is { } active && !ReferenceEquals(active, options))
+                    {
+                        // Left over from an earlier session, which ended while its tunnel was restarted.
+                        return;
                     }
 
                     var status = await _adminHelper.GetStatusAsync().ConfigureAwait(false);

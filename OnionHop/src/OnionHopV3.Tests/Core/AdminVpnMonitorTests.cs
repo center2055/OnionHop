@@ -129,7 +129,78 @@ public sealed class AdminVpnMonitorTests : IDisposable
         Assert.True(client.IsKillSwitchHolding, "Traffic leaves on the real connection.");
     }
 
-    private async Task<OnionHopClient> StartWatchedTunnelAsync(bool stillConnecting = false)
+    // Tor ended while the helper hangs or has just crashed. The app still thinks it is connected to it,
+    // so the first order to block the traffic comes to nothing.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_kill_switch_fires_with_a_new_helper_when_the_old_one_is_no_use(bool crashed)
+    {
+        if (!FakeAdminHelper.IsUsed)
+        {
+            return;
+        }
+
+        using var client = await StartWatchedTunnelAsync(pollsRarely: true);
+        if (crashed)
+        {
+            _helpers[0].Dispose();
+        }
+        else
+        {
+            _helpers[0].MayAnswer.Reset();
+        }
+
+        await FakeAdminHelper.TripKillSwitchAsync(client);
+
+        Assert.True(client.IsKillSwitchHolding, "Traffic leaves on the real connection.");
+        Assert.Contains("EnableKillSwitch", _helpers[1].Commands);
+    }
+
+    // The answer of a hanging helper is owed to a status poll. Waiting for it with the time the kill
+    // switch command may take would leave the traffic unblocked that long.
+    [Fact]
+    public async Task The_kill_switch_does_not_wait_long_for_an_answer_that_a_poll_gave_up_on()
+    {
+        if (!FakeAdminHelper.IsUsed)
+        {
+            return;
+        }
+
+        using var client = await StartWatchedTunnelAsync(pollsRarely: true);
+        var link = FakeAdminHelper.HelperOf(client);
+        link.CommandTimeout = command => command == "EnableKillSwitch" ? TimeSpan.FromSeconds(20) : TimeSpan.FromMilliseconds(500);
+        _helpers[0].MayAnswer.Reset();
+        Assert.Null(await link.GetStatusAsync());
+
+        await FakeAdminHelper.TripKillSwitchAsync(client).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.True(client.IsKillSwitchHolding, "Traffic leaves on the real connection.");
+    }
+
+    // A tunnel start that was answered only after the user had disconnected and connected again in Proxy
+    // Mode began to watch that tunnel, found it gone, and ended the new session.
+    [Fact]
+    public async Task The_monitor_of_an_earlier_session_leaves_the_new_one_alone()
+    {
+        if (!FakeAdminHelper.IsUsed)
+        {
+            return;
+        }
+
+        var earlier = new OnionHopConnectOptions { SelectedConnectionMode = OnionHopConnectOptions.ConnectionModeTun };
+        using var client = FakeAdminHelper.CreateConnectedClient(new OnionHopConnectOptions(), _helpers);
+        Assert.True(await FakeAdminHelper.HelperOf(client).EnsureConnectedAsync());
+        _helpers[0].TunnelRunning = false;
+
+        FakeAdminHelper.StartMonitor(client, earlier);
+        await Task.Delay(500);
+
+        Assert.True(client.CurrentStatus.IsConnected, "The new session was ended.");
+        Assert.DoesNotContain("GetStatus", _helpers[0].Commands);
+    }
+
+    private async Task<OnionHopClient> StartWatchedTunnelAsync(bool stillConnecting = false, bool pollsRarely = false)
     {
         var options = new OnionHopConnectOptions
         {
@@ -143,8 +214,13 @@ public sealed class AdminVpnMonitorTests : IDisposable
         var link = FakeAdminHelper.HelperOf(client);
         link.CommandTimeout = _ => TimeSpan.FromMilliseconds(500);
         Assert.True(await link.EnsureConnectedAsync());
+        if (pollsRarely)
+        {
+            client.AdminVpnMonitorInterval = TimeSpan.FromSeconds(30);
+        }
+
         FakeAdminHelper.StartMonitor(client, options);
-        if (!stillConnecting)
+        if (!stillConnecting && !pollsRarely)
         {
             Assert.True(await FakeAdminHelper.WaitUntilAsync(() => _helpers[0].Count("DrainLogs") > 0));
         }
