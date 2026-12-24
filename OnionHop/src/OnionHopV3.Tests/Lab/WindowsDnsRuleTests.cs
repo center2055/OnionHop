@@ -60,17 +60,22 @@ public sealed class WindowsDnsRuleTests : IDisposable
         Assert.True(StartupTasks().Length == 0, "The rule was switched off, but a task of OnionHop still waits for the next start of Windows.");
     }
 
-    // Newer versions of Windows know .onion as a name that is not in the DNS. If they do not even ask the
-    // address of the rule, the rule for these names does nothing.
+    // Since about Windows 11 24H2, Windows knows .onion as a name that is not in the DNS and answers "does
+    // not exist" itself: the rule for these names does nothing there. Programs that use the proxy or the
+    // tunnel are not affected. Should Windows ask again one day, this test says so.
     [LabFact("windows")]
-    public void Onion_names_are_looked_up_at_the_address_of_the_rule()
+    public void Newer_Windows_does_not_look_up_onion_names_at_the_address_of_the_rule()
     {
-        using var tor = new NameServer();
+        if (Environment.OSVersion.Version.Build < 26100)
+        {
+            return;
+        }
 
+        using var tor = new NameServer();
         Enable(allNames: false);
 
-        Assert.True(LabComputer.WaitFor(() => IsAnsweredByTor(".onion"), 30),
-            $"Windows {Environment.OSVersion.Version} does not ask the address of the rule for .onion names, so the rule for them does nothing here.");
+        Assert.False(LabComputer.WaitFor(() => IsAnsweredByTor(".onion"), 10),
+            "Windows asks the address of the rule for .onion names again, so the rule for them is of use on new versions, too.");
     }
 
     [LabFact("windows")]

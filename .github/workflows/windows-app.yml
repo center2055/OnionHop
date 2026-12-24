@@ -1,0 +1,64 @@
+name: Test the Windows app
+
+# Updates the last release to the newest build of "Build Windows release" on a throwaway runner and uses
+# it for real: Proxy Mode, TUN mode, split tunneling, a crash, a power cut, a normal exit, uninstall. Run
+# it from the Actions tab before a release, or push to a ci/windows-app branch.
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: "Run id of the Windows build to test. Leave blank for the newest successful one."
+        required: false
+        default: ""
+  push:
+    branches:
+      - "ci/windows-app**"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - name: Keep this computer's name and addresses out of the log
+        shell: pwsh
+        run: |
+          $addresses = [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
+            ForEach-Object { $_.GetIPProperties().UnicastAddresses.Address } |
+            Where-Object { $_ -and -not [Net.IPAddress]::IsLoopback($_) } |
+            ForEach-Object { $_.ToString() -replace '%.*' }
+          @([Net.Dns]::GetHostName()) + @($addresses) | Sort-Object -Unique | ForEach-Object { "::add-mask::$_" }
+
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Get the build and the last release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD_RUN: ${{ inputs.build_run }}
+        run: |
+          $run = $env:BUILD_RUN
+          if (-not $run) { $run = gh run list --workflow windows-release.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId' }
+          if ("$run" -notmatch '^\d+$') { throw "No Windows build found ('$run')." }
+          Write-Host "Testing the build of run $run."
+          gh run download $run --dir new
+          if ($LASTEXITCODE) { throw "The build of run $run could not be downloaded." }
+          # Desktop releases are tagged v*, those of the Android app android-*.
+          $tag = gh release list --exclude-pre-releases --exclude-drafts --limit 40 --json tagName --jq '[.[].tagName | select(startswith("v"))][0]'
+          Write-Host "Updating from $tag."
+          gh release download $tag --pattern OnionHop-Setup-v3.exe --dir old
+          if ($LASTEXITCODE) { throw "The installer of $tag could not be downloaded." }
+
+      - name: Use the app
+        shell: pwsh
+        timeout-minutes: 40
+        run: |
+          $new = Get-ChildItem new -Recurse -Filter OnionHop-Setup-v3.exe | Select-Object -First 1
+          .\.github\scripts\windows-app-test.ps1 -Setup $new.FullName -OldSetup (Resolve-Path old\OnionHop-Setup-v3.exe).Path

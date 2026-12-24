@@ -91,7 +91,8 @@ jobs:
           curl -fsSL --retry 5 --retry-all-errors -O "https://github.com/SagerNet/sing-box/releases/download/v$version/$asset"
           awk -v asset="$asset" '$1 == asset { print $2 "  " asset }' <<< "$pins" | sha256sum -c -
           case "$asset" in
-            *.zip) unzip -q "$asset" ;;
+            # Git's shell on Windows has no unzip; Windows' own tar reads zip files.
+            *.zip) "$SYSTEMROOT/System32/tar.exe" -xf "$asset" ;;
             *) tar -xf "$asset" ;;
           esac
           cp sing-box-*/sing-box* ../OnionHop/vpn/
