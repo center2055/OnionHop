@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace OnionHopV3.Core.Services;
 
@@ -85,6 +86,17 @@ internal static class TorLogHelper
         return true;
     }
 
+    // The fingerprint, and the word of a bridge line that Tor or Arti could not read.
+    private static readonly Regex BridgeSecretRegex = new(
+        """(?<![0-9A-Fa-f])[0-9A-Fa-f]{40}(?![0-9A-Fa-f])|(?<=Bridge address ')[^']+|(?<=(?:Cannot parse|, found|, at) ")[^"]+""",
+        RegexOptions.Compiled);
+
+    /// <summary>
+    /// Tor and Arti name the bridge they have trouble with, fingerprint and all, and their output ends up
+    /// in logs people post. The address stays, as in the logged Tor arguments.
+    /// </summary>
+    internal static string RedactBridgeSecrets(string output) => BridgeSecretRegex.Replace(output, "***");
+
     internal static bool IsFatalTorBootstrapLine(string line)
     {
         return line.Contains("no configured transport called", StringComparison.OrdinalIgnoreCase)
@@ -133,7 +145,14 @@ internal static class TorLogHelper
     internal static IReadOnlyList<string> ParseProcessNames(string? text)
         => ParseProcessNames(text, OperatingSystem.IsWindows());
 
-    internal static IReadOnlyList<string> ParseProcessNames(string? text, bool isWindows)
+    // Program names may hold spaces ("Google Chrome"), so one only ends a name after ".exe".
+    private static readonly Regex ProcessNameSeparators = new(
+        """[,;\t]+|(?<=\.exe"?)\s+""",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <param name="torApps">Given when reading the bypass list: a word of a name in it ("Firefox" in
+    /// "Firefox Nightly") must not send one of these around Tor.</param>
+    internal static IReadOnlyList<string> ParseProcessNames(string? text, bool isWindows, IReadOnlyList<string>? torApps = null)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -156,7 +175,10 @@ internal static class TorLogHelper
                 continue;
             }
 
-            foreach (var token in line.Split(new[] { ',', ';', '\t', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            // The text boxes of older versions also took "steam discord", and those lists are still saved.
+            // They look the same as a name with a space, so read the words as names too.
+            foreach (var entry in ProcessNameSeparators.Split(line))
+            foreach (var token in entry.Split(' ', StringSplitOptions.RemoveEmptyEntries).Prepend(entry))
             {
                 var name = token.Trim().Trim('"');
                 if (string.IsNullOrWhiteSpace(name))
@@ -185,6 +207,11 @@ internal static class TorLogHelper
                 if (isWindows && !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 {
                     name += ".exe";
+                }
+
+                if (token.Length < entry.Length && torApps?.Contains(name, StringComparer.OrdinalIgnoreCase) == true)
+                {
+                    continue;
                 }
 
                 results.Add(name);

@@ -111,7 +111,7 @@
       <Border Grid.Row="1" Classes="SectionCard">
         <StackPanel Spacing="8">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="{Binding ProgressText}" Classes="SectionCaption" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding ProgressText}" Classes="SectionCaption" TextWrapping="Wrap" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" Text="{Binding SummaryText}" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
           </Grid>
           <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressValue}" />

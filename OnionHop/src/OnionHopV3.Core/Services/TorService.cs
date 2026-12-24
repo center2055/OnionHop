@@ -30,7 +30,7 @@ internal sealed class TorService : IDisposable
         _log = log ?? throw new ArgumentNullException(nameof(log));
     }
 
-    public event DataReceivedEventHandler? OutputReceived;
+    public event EventHandler<string>? OutputReceived;
     public event EventHandler? Exited;
 
     public bool IsRunning => _process != null && !_process.HasExited;
@@ -1120,13 +1120,14 @@ internal sealed class TorService : IDisposable
             return QuoteForLog(parts.Length > 1 ? $"{parts[0]} ***" : parts[0]);
         }
 
-        var kept = parts.Length switch
+        // With a typing error in the line, the first two words can be anything, the fingerprint too.
+        var transport = parts[0].Length <= 20 && parts[0].All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-') ? parts[0] : "***";
+        if (parts.Length < 2 || !LooksLikeEndpoint(parts[1]))
         {
-            >= 3 => $"{parts[0]} {parts[1]} ***",
-            2 => $"{parts[0]} {parts[1]}",
-            _ => $"{parts[0]} ***"
-        };
-        return QuoteForLog(kept);
+            return QuoteForLog($"{transport} ***");
+        }
+
+        return QuoteForLog(parts.Length > 2 ? $"{transport} {parts[1]} ***" : $"{transport} {parts[1]}");
     }
 
     /// <summary>"1.2.3.4:443" or "[2001:db8::1]:443": the first token of a vanilla bridge line.</summary>
@@ -1197,18 +1198,23 @@ internal sealed class TorService : IDisposable
 
     private void HandleOutput(object sender, DataReceivedEventArgs e)
     {
-        if (!string.IsNullOrEmpty(e.Data))
+        if (string.IsNullOrEmpty(e.Data))
         {
-            lock (_recentOutputLines)
-            {
-                if (_recentOutputLines.Count >= RecentOutputCapacity)
-                {
-                    _recentOutputLines.Dequeue();
-                }
-                _recentOutputLines.Enqueue(e.Data);
-            }
+            return;
         }
-        OutputReceived?.Invoke(sender, e);
+
+        var line = TorLogHelper.RedactBridgeSecrets(e.Data);
+        lock (_recentOutputLines)
+        {
+            if (_recentOutputLines.Count >= RecentOutputCapacity)
+            {
+                _recentOutputLines.Dequeue();
+            }
+
+            _recentOutputLines.Enqueue(line);
+        }
+
+        OutputReceived?.Invoke(sender, line);
     }
 
     private string EnsureWritableDataDirectory(string path)

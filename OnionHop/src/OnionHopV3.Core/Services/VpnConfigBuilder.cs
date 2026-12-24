@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace OnionHopV3.Core.Services;
 
@@ -39,6 +41,8 @@ internal static class VpnConfigBuilder
         // Important: Tor's pluggable transports must bypass the tunnel ("tor" outbound),
         // otherwise they can end up routed back into Tor, causing a bootstrap loop and bridge failures.
         var torRelatedProcessNames = BuildTorRelatedProcessNames();
+        var torApps = BuildAppPathPatterns(torAppProcessNames);
+        var bypassApps = BuildAppPathPatterns(bypassAppProcessNames);
 
         var rules = new List<object>
         {
@@ -94,7 +98,7 @@ internal static class VpnConfigBuilder
             if (bypassAppProcessNames.Count > 0)
             {
                 // Allow bypassing Tor even if "route all web traffic" is enabled.
-                rules.Add(new { process_name = bypassAppProcessNames, outbound = "direct" });
+                rules.Add(new { process_path_regex = bypassApps, outbound = "direct" });
             }
 
             // Tor cannot carry UDP, so UDP from an app that is meant to go through Tor has to be
@@ -105,7 +109,7 @@ internal static class VpnConfigBuilder
             // through Tor, keep my browser direct" left the browser unable to load YouTube.
             if ((blockUdpTraffic || blockQuicForTorApps) && torAppProcessNames.Count > 0)
             {
-                rules.Add(new { process_name = torAppProcessNames, network = "udp", outbound = "block" });
+                rules.Add(new { process_path_regex = torApps, network = "udp", outbound = "block" });
             }
 
             if (blockUdpTraffic && routeAllWebTrafficThroughTor)
@@ -118,7 +122,7 @@ internal static class VpnConfigBuilder
 
             if (torAppProcessNames.Count > 0)
             {
-                rules.Add(new { process_name = torAppProcessNames, outbound = "tor" });
+                rules.Add(new { process_path_regex = torApps, outbound = "tor" });
             }
 
             if (routeAllWebTrafficThroughTor)
@@ -282,12 +286,12 @@ internal static class VpnConfigBuilder
             // the user made in the bypass list.
             if (bypassAppProcessNames.Count > 0)
             {
-                dnsRules.Add(new { process_name = bypassAppProcessNames, server = "remote" });
+                dnsRules.Add(new { process_path_regex = bypassApps, server = "remote" });
             }
 
             if (torAppProcessNames.Count > 0)
             {
-                dnsRules.Add(new { process_name = torAppProcessNames, server = "remote-tor" });
+                dnsRules.Add(new { process_path_regex = torApps, server = "remote-tor" });
             }
         }
 
@@ -688,6 +692,11 @@ internal static class VpnConfigBuilder
 
         return "mixed";
     }
+
+    // sing-box compares process_name exactly, upper and lower case included, so "Chrome.exe" in the list
+    // would miss chrome.exe and that app would connect directly.
+    private static string[] BuildAppPathPatterns(IReadOnlyList<string> names) =>
+        names.Select(name => $@"(?i)(^|[\\/]){Regex.Escape(name)}$").ToArray();
 
     private static string[] BuildTorRelatedProcessNames()
     {

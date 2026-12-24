@@ -4462,7 +4462,7 @@ public sealed class OnionHopClient : IDisposable
             DohServerPort = doh.Port,
             DohPath = doh.Path,
             TorAppProcessNames = torOnly ? Array.Empty<string>() : ResolveHybridTorApps(options),
-            BypassAppProcessNames = torOnly ? Array.Empty<string>() : ParseProcessNames(options.HybridBypassApps),
+            BypassAppProcessNames = torOnly ? Array.Empty<string>() : TorLogHelper.ParseProcessNames(options.HybridBypassApps, OperatingSystem.IsWindows(), ResolveHybridTorApps(options)),
             BypassRoutingEntries = WithUpstreamProxyBypass(torOnly ? Array.Empty<string>() : ParseRoutingRules(options.BypassRoutingRules), options),
             BlockRoutingEntries = ParseRoutingRules(options.BlockRoutingRules),
             BypassCountryCodes = torOnly ? Array.Empty<string>() : ParseRoutingRules(options.BypassCountries),
@@ -4935,14 +4935,13 @@ public sealed class OnionHopClient : IDisposable
         }
     }
 
-    private void OnTorDataReceived(object? sender, DataReceivedEventArgs e)
+    private void OnTorDataReceived(object? sender, string line)
     {
-        if (string.IsNullOrWhiteSpace(e.Data))
+        if (string.IsNullOrWhiteSpace(line))
         {
             return;
         }
 
-        var line = e.Data;
         if (line.Contains("Bootstrapped", StringComparison.OrdinalIgnoreCase))
         {
             var percent = ExtractProgress(line);

@@ -24,6 +24,7 @@
   <x:String x:Key="Scanner.Stop">دایاندیر</x:String>
   <x:String x:Key="Scanner.Export">ایشله‌یه‌ن‌لری ایخراج ائت</x:String>
   <x:String x:Key="Scanner.ApplyAsCustom">ایشله‌یه‌ن‌لری بریج کیمی ایشلت</x:String>
+  <x:String x:Key="Scanner.AppliedAndKept">ایشله‌یه‌ن بریجلر ایندی سیزین اؤزل لیستینیزدیر. اوّلکی بریجلرینیز «ساخلانیلمیش» تبینده‌دیر.</x:String>
   <x:String x:Key="Scanner.ColType">بریج نوعو</x:String>
   <x:String x:Key="Scanner.ColHost">هاست</x:String>
   <x:String x:Key="Scanner.ColPort">پورت</x:String>

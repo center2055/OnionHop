@@ -50,6 +50,19 @@ public sealed class LogPrivacyTests
     }
 
     [Theory]
+    [InlineData("203.0.113.15.6889 5D9EE7AA730F39263D04C90AAF23C66AB013E1C0")]
+    [InlineData("obfs4 5D9EE7AA730F39263D04C90AAF23C66AB013E1C0 203.0.113.15:6889 cert=SECRETCERT iat-mode=0")]
+    [InlineData("5D9EE7AA730F39263D04C90AAF23C66AB013E1C0 203.0.113.15:6889")]
+    [InlineData("obfs4 cert=SECRETCERT 203.0.113.15:6889")]
+    public void A_line_with_its_words_in_the_wrong_place_does_not_leak_them(string line)
+    {
+        var logged = TorService.RedactBridgeLine(line);
+
+        Assert.DoesNotContain("5D9EE7AA", logged);
+        Assert.DoesNotContain("SECRETCERT", logged);
+    }
+
+    [Theory]
     [InlineData(@"Paths: baseDir=C:\Users\Jane Doe\AppData\Local\OnionHop", @"Paths: baseDir=%USERPROFILE%\AppData\Local\OnionHop")]
     [InlineData(@"exec C:\\Users\\Jane Doe\\AppData\\lyrebird.exe", @"exec %USERPROFILE%\\AppData\\lyrebird.exe")]
     [InlineData("config at C:/Users/Jane Doe/AppData/x.json", "config at %USERPROFILE%/AppData/x.json")]

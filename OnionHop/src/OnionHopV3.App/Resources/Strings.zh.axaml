@@ -24,6 +24,7 @@
   <x:String x:Key="Scanner.Stop">停止</x:String>
   <x:String x:Key="Scanner.Export">导出可用网桥</x:String>
   <x:String x:Key="Scanner.ApplyAsCustom">将可用网桥用作网桥</x:String>
+  <x:String x:Key="Scanner.AppliedAndKept">可用网桥现在就是你的自定义列表。你之前的网桥在“已保存”标签页中。</x:String>
   <x:String x:Key="Scanner.ColType">网桥类型</x:String>
   <x:String x:Key="Scanner.ColHost">主机</x:String>
   <x:String x:Key="Scanner.ColPort">端口</x:String>

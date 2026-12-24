@@ -24,13 +24,13 @@ public sealed class HybridUdpScopeTests
     private static bool IsBlanketUdpBlock(JsonElement rule) =>
         rule.TryGetProperty("network", out var n) && n.GetString() == "udp"
         && rule.TryGetProperty("outbound", out var o) && o.GetString() == "block"
-        && !rule.TryGetProperty("process_name", out _)
+        && !rule.TryGetProperty("process_path_regex", out _)
         && !rule.TryGetProperty("port", out _);
 
     private static bool IsTorAppUdpBlock(JsonElement rule) =>
         rule.TryGetProperty("network", out var n) && n.GetString() == "udp"
         && rule.TryGetProperty("outbound", out var o) && o.GetString() == "block"
-        && rule.TryGetProperty("process_name", out _);
+        && rule.IsForApp(@"C:\Apps\qbittorrent.exe");
 
     private static bool IsQuicPortBlock(JsonElement rule) =>
         rule.TryGetProperty("network", out var n) && n.GetString() == "udp"
@@ -111,8 +111,7 @@ public sealed class HybridUdpScopeTests
         var rules = Rules(json);
         var bypassIndex = Array.FindIndex(rules, r =>
             r.TryGetProperty("outbound", out var o) && o.GetString() == "direct"
-            && r.TryGetProperty("process_name", out var p)
-            && p.EnumerateArray().Any(v => v.GetString() == "firefox.exe"));
+            && r.IsForApp(@"C:\Apps\firefox.exe"));
         var firstUdpBlock = Array.FindIndex(rules, r =>
             r.TryGetProperty("network", out var n) && n.GetString() == "udp"
             && r.TryGetProperty("outbound", out var o) && o.GetString() == "block");

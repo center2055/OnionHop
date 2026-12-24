@@ -33,22 +33,16 @@ public sealed class VpnConfigBuilderTests
         var hasBypassDirectRule = false;
         foreach (var rule in rules.EnumerateArray())
         {
-            if (rule.TryGetProperty("process_name", out var pn) &&
+            if (rule.IsForApp(@"C:\Windows\notepad.exe") &&
                 rule.TryGetProperty("outbound", out var ob) &&
                 ob.GetString() == "direct")
             {
-                var names = pn.ValueKind == JsonValueKind.Array
-                    ? pn.EnumerateArray().Select(e => e.GetString()).ToList()
-                    : [pn.GetString()];
-                if (names.Contains("notepad.exe"))
-                {
-                    hasBypassDirectRule = true;
-                    break;
-                }
+                hasBypassDirectRule = true;
+                break;
             }
         }
 
-        Assert.True(hasBypassDirectRule, "Config should contain process_name=notepad.exe outbound=direct for split tunneling bypass.");
+        Assert.True(hasBypassDirectRule, "Config should send notepad.exe direct for split tunneling bypass.");
     }
 
     [Fact]
@@ -77,7 +71,7 @@ public sealed class VpnConfigBuilderTests
         var hasTorRule = false;
         foreach (var rule in rules.EnumerateArray())
         {
-            if (rule.TryGetProperty("process_name", out var pn) &&
+            if (rule.IsForApp(@"C:\Apps\chrome.exe") &&
                 rule.TryGetProperty("outbound", out var ob) &&
                 ob.GetString() == "tor")
             {
@@ -86,7 +80,7 @@ public sealed class VpnConfigBuilderTests
             }
         }
 
-        Assert.True(hasTorRule, "Config should contain process_name outbound=tor for split tunneling Tor apps.");
+        Assert.True(hasTorRule, "Config should send split tunneling Tor apps through Tor.");
     }
 
     [Fact]
