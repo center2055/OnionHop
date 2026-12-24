@@ -326,6 +326,15 @@ internal sealed class VpnService : IDisposable
         await LaunchPrivilegedTunnelAsync(launch, config, token).ConfigureAwait(false);
     }
 
+    /// <summary>Ends a core that ran on after the helper that had started it crashed.</summary>
+    public void StopLeftoverCore()
+    {
+        if (_process == null)
+        {
+            KillStaleVpnCores();
+        }
+    }
+
     public void Stop()
     {
         var stoppedPrivilegedTunnel = StopPrivilegedTunnelIfNeeded();

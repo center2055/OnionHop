@@ -36,6 +36,9 @@ internal sealed class FakeAdminHelper : IDisposable
 
     public VpnLaunchConfig? LastTunnel { get; private set; }
 
+    /// <summary>Whether it was told to end a tunnel that ran on without its helper.</summary>
+    public volatile bool EndedLeftoverTunnel;
+
     /// <summary>Whether the last DNS rule was for all lookups; null as long as there was none.</summary>
     public bool? LastDnsRuleIsForAll { get; private set; }
 
@@ -163,6 +166,7 @@ internal sealed class FakeAdminHelper : IDisposable
                 return null;
             case "StopVpn":
                 TunnelRunning = false;
+                EndedLeftoverTunnel |= request.Payload is JsonElement { ValueKind: JsonValueKind.True };
                 return null;
             case "EnableOnionDnsProxy":
                 LastDnsRuleIsForAll = ((JsonElement)request.Payload!).Deserialize<AdminHelperDnsProxyRequest>(AdminHelperProtocol.JsonOptions)!.RouteAllDns;

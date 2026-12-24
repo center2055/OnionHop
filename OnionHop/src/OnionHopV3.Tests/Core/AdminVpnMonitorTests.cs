@@ -70,6 +70,64 @@ public sealed class AdminVpnMonitorTests : IDisposable
         Assert.Contains("EnableKillSwitch", _helpers[1].Commands);
     }
 
+    // The core of the tunnel outlives a helper that crashes. Without its Tor it lets nothing through, so
+    // "Restore internet" lifted the block and the computer still had no internet.
+    [Fact]
+    public async Task The_new_helper_also_ends_the_tunnel_of_the_one_that_died()
+    {
+        if (!FakeAdminHelper.IsUsed)
+        {
+            return;
+        }
+
+        using var client = await StartWatchedTunnelAsync();
+
+        _helpers[0].Dispose();
+
+        Assert.True(await FakeAdminHelper.WaitUntilAsync(() => _helpers.Count > 1 && _helpers[1].EndedLeftoverTunnel), "The old tunnel runs on.");
+    }
+
+    [Fact]
+    public async Task Without_the_kill_switch_Home_says_that_the_tunnel_may_run_on_and_Connect_ends_it()
+    {
+        if (!FakeAdminHelper.IsUsed)
+        {
+            return;
+        }
+
+        using var client = await StartWatchedTunnelAsync(killSwitch: false);
+
+        _helpers[0].Dispose();
+
+        Assert.True(await FakeAdminHelper.WaitUntilAsync(() => client.CurrentStatus.StatusMessage == OnionHopClient.TunnelLeftMessage),
+            "Home says: " + client.CurrentStatus.StatusMessage);
+        Assert.Single(_helpers);
+
+        await client.EndLeftoverTunnelAsync();
+        Assert.True(_helpers[1].EndedLeftoverTunnel);
+
+        await client.EndLeftoverTunnelAsync();
+        Assert.Equal(1, _helpers[1].Count("StopVpn"));
+    }
+
+    // Ending leftovers ends every sing-box and xray on the computer, also those of other programs.
+    [Fact]
+    public async Task A_session_in_Proxy_Mode_ends_no_other_tunnel()
+    {
+        if (!FakeAdminHelper.IsUsed)
+        {
+            return;
+        }
+
+        using var client = FakeAdminHelper.CreateConnectedClient(new OnionHopConnectOptions(), _helpers);
+        Assert.True(await FakeAdminHelper.HelperOf(client).EnsureConnectedAsync());
+
+        await FakeAdminHelper.CallAsync(client, "DisconnectCoreAsync", true);
+
+        Assert.True(await FakeAdminHelper.WaitUntilAsync(() => _helpers[0].Count("StopVpn") == 1));
+        Assert.False(_helpers[0].EndedLeftoverTunnel);
+    }
+
     [Fact]
     public async Task One_late_answer_does_not_end_the_session()
     {
@@ -200,15 +258,16 @@ public sealed class AdminVpnMonitorTests : IDisposable
         Assert.DoesNotContain("GetStatus", _helpers[0].Commands);
     }
 
-    private async Task<OnionHopClient> StartWatchedTunnelAsync(bool stillConnecting = false, bool pollsRarely = false)
+    private async Task<OnionHopClient> StartWatchedTunnelAsync(bool stillConnecting = false, bool pollsRarely = false, bool killSwitch = true)
     {
         var options = new OnionHopConnectOptions
         {
             SelectedConnectionMode = OnionHopConnectOptions.ConnectionModeTun,
-            KillSwitchEnabled = true
+            KillSwitchEnabled = killSwitch
         };
         var client = FakeAdminHelper.CreateConnectedClient(options, _helpers);
         FakeAdminHelper.UseFakeFirewall(client, _helpers);
+        FakeAdminHelper.Set(client, "_tunnelMayBeUp", true);
         FakeAdminHelper.Set(client, "_isConnecting", stillConnecting);
         FakeAdminHelper.Set(client, "_isConnected", !stillConnecting);
         var link = FakeAdminHelper.HelperOf(client);

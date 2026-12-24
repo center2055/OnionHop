@@ -236,20 +236,25 @@ internal sealed class AdminHelperClient : IDisposable
         return (response?.Success == true, response == null ? _lastFailure : response.Error);
     }
 
-    public async Task<bool> StopVpnAsync()
+    /// <param name="alsoLeftover">
+    /// Also ends a tunnel core that this helper did not start: the one before it crashed, and its core ran on.
+    /// Only for a session that had a tunnel, because this ends every sing-box and xray on the computer.
+    /// </param>
+    public async Task<bool> StopVpnAsync(bool alsoLeftover)
     {
-        var response = await SendAsync("StopVpn", null).ConfigureAwait(false);
+        var response = await SendAsync("StopVpn", alsoLeftover).ConfigureAwait(false);
         return response?.Success == true;
     }
 
-    public async Task<bool> StopVpnIfAvailableAsync()
+    /// <inheritdoc cref="StopVpnAsync"/>
+    public async Task<bool> StopVpnIfAvailableAsync(bool alsoLeftover)
     {
         if (!await TryConnectWithoutStartAsync().ConfigureAwait(false))
         {
             return false;
         }
 
-        var response = await SendIfConnectedAsync("StopVpn", null).ConfigureAwait(false);
+        var response = await SendIfConnectedAsync("StopVpn", alsoLeftover).ConfigureAwait(false);
         return response?.Success == true;
     }
 

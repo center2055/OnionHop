@@ -185,10 +185,12 @@ public sealed class LeftoverDnsRuleTests
         Assert.Equal(8, files.Length);
         Assert.All(files, file => Assert.False(string.IsNullOrWhiteSpace(Text(file, "Status.DnsRuleLeft"))));
         Assert.All(files, file => Assert.False(string.IsNullOrWhiteSpace(Text(file, "Status.DnsRuleRemoved"))));
+        Assert.All(files, file => Assert.False(string.IsNullOrWhiteSpace(Text(file, "Status.TunnelLeft"))));
 
         var english = files.Single(file => file.EndsWith("Strings.en.axaml", StringComparison.Ordinal));
         Assert.Equal(OnionHopClient.DnsRuleLeftMessage, Text(english, "Status.DnsRuleLeft"));
         Assert.Equal(OnionHopClient.DnsRuleRemovedMessage, Text(english, "Status.DnsRuleRemoved"));
+        Assert.Equal(OnionHopClient.TunnelLeftMessage, Text(english, "Status.TunnelLeft"));
     }
 
     [Fact]

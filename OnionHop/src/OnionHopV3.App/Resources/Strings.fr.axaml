@@ -345,6 +345,7 @@
   <x:String x:Key="Status.CheckingComponents">Vérification des composants...</x:String>
   <x:String x:Key="Status.DnsRuleLeft">Une règle DNS laissée par une session précédente empêche les programmes de trouver les sites web. Appuyez sur Se connecter et acceptez la demande d'autorisation de Windows : OnionHop la supprimera.</x:String>
   <x:String x:Key="Status.DnsRuleRemoved">Une règle DNS laissée par une session précédente a été supprimée. La résolution des noms fonctionne de nouveau.</x:String>
+  <x:String x:Key="Status.TunnelLeft">L'assistant administrateur s'est arrêté et son tunnel est peut-être encore actif. Si aucun site web ne s'ouvre, appuyez sur Se connecter et acceptez la demande d'autorisation de Windows : OnionHop l'arrêtera.</x:String>
 
   <!-- Tray -->
   <x:String x:Key="Tray.Tooltip">OnionHop V3</x:String>

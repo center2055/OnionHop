@@ -126,6 +126,9 @@ public sealed class OnionHopClient : IDisposable
     // in between can be the Tor exit, so it must not be recorded as this computer's own address. The
     // counter catches a tunnel that starts while a lookup is running.
     private volatile bool _tunnelMayBeUp;
+    // The helper of the last tunnel was gone when the session ended, so nobody stopped the tunnel. Without
+    // its Tor it lets nothing through, also after the session.
+    private volatile bool _tunnelLeft;
     private int _tunnelSerial;
     private TunnelCheckState _tunnelCheck = TunnelCheckState.NotApplicable;
     private DateTime _lastTunnelCheckUtc = DateTime.MinValue;
@@ -1759,6 +1762,21 @@ public sealed class OnionHopClient : IDisposable
         "Press Connect and allow the Windows permission prompt, and OnionHop removes it.";
     public const string DnsRuleRemovedMessage =
         "Removed a DNS rule that an earlier session had left behind. Name lookups work again.";
+    public const string TunnelLeftMessage =
+        "The administrator helper stopped, and its tunnel may still be running. If no website opens, " +
+        "press Connect and allow the Windows permission prompt, and OnionHop ends it.";
+
+    /// <summary>
+    /// Ends a tunnel that ran on after its helper had crashed. This brings up a permission prompt, so it is
+    /// for the moment in which the user presses Connect.
+    /// </summary>
+    public async Task EndLeftoverTunnelAsync()
+    {
+        if (_tunnelLeft && await _adminHelper.StopVpnAsync(alsoLeftover: true).ConfigureAwait(false))
+        {
+            _tunnelLeft = false;
+        }
+    }
 
     /// <summary>
     /// Removes the DNS rule of a session that ended in a crash or a power cut. As long as it is there,
@@ -2947,7 +2965,7 @@ public sealed class OnionHopClient : IDisposable
 
         try
         {
-            StopSingBoxProcess();
+            _ = StopSingBoxProcess();
         }
         catch (Exception ex)
         {
@@ -3271,6 +3289,7 @@ public sealed class OnionHopClient : IDisposable
 
     private async Task DisconnectCoreAsync(bool disableStatusUpdate)
     {
+        var tunnelStopped = Task.CompletedTask;
         var dnsRuleRemoved = Task.CompletedTask;
         try
         {
@@ -3287,7 +3306,7 @@ public sealed class OnionHopClient : IDisposable
                 _httpProxyBridgeService.Stop();
                 StopLanShareRelays();
                 _tunnelRestartCts?.Cancel();
-                StopSingBoxProcess();
+                tunnelStopped = StopSingBoxProcess();
 
                 // A kill switch that has fired outlives this teardown on purpose (see
                 // _killSwitchHolding). Otherwise clear any block left over from an earlier session.
@@ -3367,11 +3386,18 @@ public sealed class OnionHopClient : IDisposable
                 {
                     try
                     {
-                        // Without its administrator helper this client could not remove the rule, and nothing
-                        // is back to normal.
-                        await dnsRuleRemoved.ConfigureAwait(false);
-                        if (await RemoveLeftoverDnsRuleAsync(mayAskForPermission: false).ConfigureAwait(false))
+                        // Without its administrator helper this client could not end the tunnel or remove
+                        // the rule, and nothing is back to normal.
+                        await Task.WhenAll(tunnelStopped, dnsRuleRemoved).ConfigureAwait(false);
+                        var ruleLeft = await RemoveLeftoverDnsRuleAsync(mayAskForPermission: false).ConfigureAwait(false);
+                        if ((ruleLeft || _tunnelLeft) && !_isConnected && !_isConnecting)
                         {
+                            if (_tunnelLeft)
+                            {
+                                _statusMessage = TunnelLeftMessage;
+                                RaiseLog(_statusMessage);
+                            }
+
                             _currentIp = "--.--.--.--";
                             PublishStatus();
                             return;
@@ -4339,7 +4365,7 @@ public sealed class OnionHopClient : IDisposable
         RaiseLog("StartSingBoxVpnAsync: Starting VPN setup...");
         if (!ShouldPrepareMacPrivilegedTunnel(options))
         {
-            StopSingBoxProcess();
+            _ = StopSingBoxProcess();
         }
 
         var tunCoreMode = NormalizeTunCoreMode(options.TunCoreMode);
@@ -4942,7 +4968,7 @@ public sealed class OnionHopClient : IDisposable
             // block everything. A new session has its own options and replaces the tunnel itself.
             if (_activeOptions == null || ReferenceEquals(_activeOptions, options))
             {
-                StopSingBoxProcess();
+                _ = StopSingBoxProcess();
             }
 
             throw;
@@ -5294,7 +5320,7 @@ public sealed class OnionHopClient : IDisposable
         }
     }
 
-    private void StopSingBoxProcess()
+    private Task StopSingBoxProcess()
     {
         _adminVpnMonitorCts?.Cancel();
         _adminVpnMonitorCts = null;
@@ -5309,18 +5335,26 @@ public sealed class OnionHopClient : IDisposable
 
             _macNetworkExtensionActive = false;
             _singBoxLogProcessor.ClearRecentLines();
-            return;
+            return Task.CompletedTask;
         }
 
         if (OperatingSystem.IsWindows() && !WindowsAdmin.IsAdministrator())
         {
-            _ = Task.Run(async () => await _adminHelper.StopVpnIfAvailableAsync().ConfigureAwait(false));
+            var hadTunnel = _tunnelMayBeUp;
             _singBoxLogProcessor.ClearRecentLines();
-            return;
+            return Task.Run(async () =>
+            {
+                var stopped = await _adminHelper.StopVpnIfAvailableAsync(alsoLeftover: hadTunnel).ConfigureAwait(false);
+                if (hadTunnel)
+                {
+                    _tunnelLeft = !stopped;
+                }
+            });
         }
 
         _vpnService.Stop();
         _singBoxLogProcessor.ClearRecentLines();
+        return Task.CompletedTask;
     }
 
     private void StopTorProcess()

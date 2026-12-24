@@ -300,6 +300,11 @@ public sealed class AdminHelperServer
                 }
                 case "StopVpn":
                     _isStopping = true;
+                    if (DeserializePayload<bool>(request.Payload))
+                    {
+                        _vpnService.StopLeftoverCore();
+                    }
+
                     _vpnService.Stop();
                     return Ok(request, null);
                 case "EnableKillSwitch":

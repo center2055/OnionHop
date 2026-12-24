@@ -345,6 +345,7 @@
   <x:String x:Key="Status.CheckingComponents">بپشکنینی پێکهاتەکان...</x:String>
   <x:String x:Key="Status.DnsRuleLeft">ڕێسایەکی DNS کە لە دانیشتنێکی پێشووەوە ماوەتەوە ناهێڵێت بەرنامەکان ماڵپەڕەکان بدۆزنەوە. کرتە لە «پەیوەندی کردن» بکە و ڕێگە بە داواکاریی مۆڵەتی Windows بدە، ئینجا OnionHop لای دەبات.</x:String>
   <x:String x:Key="Status.DnsRuleRemoved">ڕێسایەکی DNS کە لە دانیشتنێکی پێشووەوە مابووەوە لابرا. گەڕانی ناوەکان دووبارە کار دەکات.</x:String>
+  <x:String x:Key="Status.TunnelLeft">یارمەتیدەری بەڕێوەبەر وەستا، بەڵام لەوانەیە تونێلەکەی هێشتا کار بکات. ئەگەر هیچ ماڵپەڕێک ناکرێتەوە، کرتە لە «پەیوەندی کردن» بکە و ڕێگە بە داواکاریی مۆڵەتی Windows بدە، ئینجا OnionHop دەیوەستێنێت.</x:String>
 
   <!-- Tray -->
   <x:String x:Key="Tray.Tooltip">OnionHop V3</x:String>
