@@ -61,4 +61,9 @@ jobs:
         timeout-minutes: 40
         run: |
           $new = Get-ChildItem new -Recurse -Filter OnionHop-Setup-v3.exe | Select-Object -First 1
-          .\.github\scripts\windows-app-test.ps1 -Setup $new.FullName -OldSetup (Resolve-Path old\OnionHop-Setup-v3.exe).Path
+          .\.github\scripts\windows-app-test.ps1 -Setup $new.FullName -OldSetup (Resolve-Path old\OnionHop-Setup-v3.exe).Path -Report "$env:RUNNER_TEMP\report.txt"
+
+      - name: Everything that was checked
+        if: always()
+        shell: pwsh
+        run: Get-Content "$env:RUNNER_TEMP\report.txt"

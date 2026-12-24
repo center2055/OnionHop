@@ -2,10 +2,13 @@
 # the new installer, connects for real, and checks what is left of the system proxy, the DNS rule and the
 # tunnel after a crash, after a power cut and after a normal exit.
 #
-# Usage: windows-app-test.ps1 -Setup <new installer> -OldSetup <installer of the last release>
+# In TUN mode the runner's own report to GitHub can get lost, so everything is also written to -Report.
+#
+# Usage: windows-app-test.ps1 -Setup <new installer> -OldSetup <installer of the last release> -Report <file>
 param(
     [Parameter(Mandatory = $true)][string]$Setup,
-    [Parameter(Mandatory = $true)][string]$OldSetup
+    [Parameter(Mandatory = $true)][string]$OldSetup,
+    [Parameter(Mandatory = $true)][string]$Report
 )
 
 $ErrorActionPreference = 'Stop'
@@ -14,11 +17,15 @@ $settings = Join-Path $env:APPDATA 'OnionHop\settings.json'
 $cleanupTask = 'OnionHop DNS Cleanup'
 $script:failed = 0
 
-function Ok([string]$message) { Write-Host "ok    $message" }
+function Say([string]$message) {
+    Write-Host $message
+    Add-Content -Path $Report -Value "$((Get-Date).ToString('HH:mm:ss')) $message"
+}
+function Ok([string]$message) { Say "ok    $message" }
 function Check([bool]$right, [string]$message, [string]$detail = '') {
     if ($right) { Ok $message; return }
     $script:failed++
-    Write-Host "::error::NOT: $message $detail"
+    Say "::error::NOT: $message $detail"
 }
 
 # Waits until the check is true. Says so while it waits, so a stuck run shows where it is.
@@ -34,6 +41,13 @@ function Wait-Until([scriptblock]$check, [int]$seconds) {
 function Our-Processes {
     $folder = Split-Path $app
     return @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($folder, [StringComparison]::OrdinalIgnoreCase) })
+}
+
+# Every program that belongs to a tunnel or to Tor, wherever it was started from.
+function Show-Programs([string]$when) {
+    $list = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(OnionHop|sing-box|xray|tor|lyrebird|snowflake|webtunnel|conjure)' } |
+        ForEach-Object { "$($_.Name) $($_.ProcessId), parent $($_.ParentProcessId), since $($_.CreationDate.ToString('HH:mm:ss')), $(if ($_.ExecutablePath) { Split-Path $_.ExecutablePath } else { 'folder unknown' })" })
+    Say "      programs $when`: $(if ($list) { "`n        " + ($list -join "`n        ") } else { 'none' })"
 }
 
 function Install([string]$file) {
@@ -85,13 +99,14 @@ function Way-Of([string]$program) {
 $curl = Join-Path $env:SystemRoot 'System32\curl.exe'
 Check ((Way-Of $curl) -eq 'direct') 'the runner reaches the internet directly before the test'
 
-Write-Host '== Update from the last release'
+Say '== Update from the last release'
 Install $OldSetup
 Start-App
-Check (Wait-Until { Test-Path $settings } 90) 'the last release starts and saves its settings'
-Start-Sleep -Seconds 10
+Check (Wait-Until { Get-Process OnionHopV3 -ErrorAction SilentlyContinue | Where-Object MainWindowHandle } 90) 'the last release starts'
+Start-Sleep -Seconds 15
 Check (Quit-App) 'the last release ends when asked to'
-Write-Host "saved by the last release: system proxy '$(Setting 'SystemProxyEnabledByDefault')', DNS leak protection '$(Setting 'DnsLeakProtectionEnabled')'"
+Check (Test-Path $settings) 'the last release saves its settings'
+Say "saved by the last release: system proxy '$(Setting 'SystemProxyEnabledByDefault')', DNS leak protection '$(Setting 'DnsLeakProtectionEnabled')'"
 Change-Settings @{ SystemProxyEnabledByDefault = $false; DnsLeakProtectionEnabled = $true; AutoConnect = $true }
 Install $Setup
 Start-App
@@ -104,7 +119,7 @@ Check (-not (Proxy)) 'the system proxy is off after a normal exit' "('$(Proxy)')
 Check ((Setting 'SystemProxyEnabledByDefault') -eq $true) 'the system proxy stays switched on in the settings'
 Check ((Setting 'DnsLeakProtectionEnabled') -eq $false) 'DNS leak protection was switched off once'
 
-Write-Host '== New installation, power cut while connected'
+Say '== New installation, power cut while connected'
 Remove-Item (Split-Path $settings) -Recurse -Force
 Change-Settings @{ AutoConnect = $true }
 Start-App
@@ -124,7 +139,7 @@ Start-App
 Check (Wait-Until { -not (Proxy) } 90) 'the next start clears the system proxy that was left' "('$(Proxy)')"
 Check (Quit-App) 'OnionHop ends when asked to'
 
-Write-Host '== Normal exit with DNS leak protection'
+Say '== Normal exit with DNS leak protection'
 Change-Settings @{ AutoConnect = $true }
 Start-App
 Check (Wait-Until { (Proxy) -and (Rules) -match '(^| )\.( |$)' } 300) 'OnionHop connects again'
@@ -133,32 +148,57 @@ Check (Wait-Until { -not (Rules) -and -not (Has-CleanupTask) } 30) 'the DNS rule
 Check (-not (Proxy)) 'the system proxy is off'
 Check (Names-Work) 'names are found again'
 
-Write-Host '== TUN mode and split tunneling'
+Say '== TUN mode and split tunneling'
 $lab = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP 'Lab Apps')
 $direct = Join-Path $lab 'Lab Direct App.exe'
 Copy-Item $curl $direct
 # The runner's own programs go around Tor too, or GitHub loses sight of this computer.
 Change-Settings @{
     SelectedConnectionMode = 'TUN/VPN Mode (Admin)'
+    UseHybridRouting = $true
     HybridRouteAllWebTraffic = $true
     HybridBypassApps = "lab direct app.exe`nRunner.Listener.exe`nRunner.Worker.exe"
 }
+
+function Tunnel-Is-Gone([string]$after) {
+    $back = Wait-Until { (Way-Of $curl) -eq 'direct' } 60
+    Check $back "the internet works directly $after"
+    if ($back) { return }
+    Show-Programs $after
+    # So that the next check starts with a clean computer.
+    Get-Process sing-box, xray -ErrorAction SilentlyContinue | Stop-Process -Force
+    Say "      after ending the tunnel by hand: $(Way-Of $curl)"
+}
+
 Start-App
 Check (Wait-Until { (Way-Of $curl) -eq 'tor' } 300) 'in TUN mode a program that knows no proxy goes through Tor'
 Check ((Way-Of $direct) -eq 'direct') 'an app with spaces in its name bypasses Tor when it is chosen' "($(Way-Of $direct))"
-Get-Process OnionHopV3 -ErrorAction SilentlyContinue | Stop-Process -Force
-$back = Wait-Until { (Way-Of $curl) -eq 'direct' } 60
-Write-Host "note  after a crash of the app in TUN mode the internet $(if ($back) { 'is back' } else { 'is NOT back' }); still running: $(((Our-Processes).ProcessName | Sort-Object -Unique) -join ', ')"
-Start-App
-Check (Wait-Until { (Way-Of $curl) -eq 'tor' } 300) 'the next start connects again after a crash in TUN mode'
+Start-Sleep -Seconds 40
+Show-Programs 'while connected'
 Check (Quit-App) 'OnionHop ends when asked to in TUN mode'
-Check (Wait-Until { (Way-Of $curl) -eq 'direct' } 60) 'the internet works directly after TUN mode'
+Tunnel-Is-Gone 'after a normal exit in TUN mode'
 
-Write-Host '== Uninstall'
+Start-App
+Check (Wait-Until { (Way-Of $curl) -eq 'tor' } 300) 'OnionHop connects again in TUN mode'
+Check (Quit-App) 'OnionHop ends when asked to right after the tunnel has started'
+Tunnel-Is-Gone 'after an exit right after the tunnel has started'
+
+Start-App
+Check (Wait-Until { Get-Process sing-box -ErrorAction SilentlyContinue } 300) 'the tunnel starts'
+Check (Quit-App) 'OnionHop ends when asked to while it connects'
+Tunnel-Is-Gone 'after an exit while OnionHop connects'
+
+Start-App
+Check (Wait-Until { (Way-Of $curl) -eq 'tor' } 300) 'OnionHop connects once more'
+Start-Sleep -Seconds 40
+Get-Process OnionHopV3 -ErrorAction SilentlyContinue | Stop-Process -Force
+Tunnel-Is-Gone 'after a crash of the app in TUN mode'
+
+Say '== Uninstall'
 $uninstaller = Get-ChildItem (Split-Path $app) -Filter 'unins*.exe' | Select-Object -First 1
 Start-Process -FilePath $uninstaller.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
 Check (Wait-Until { -not (Test-Path $app) } 60) 'the uninstaller removes the app'
 Check (-not (Proxy) -and -not (Rules) -and -not (Has-CleanupTask)) 'nothing of OnionHop is left in the settings of Windows'
 
-Write-Host "$($script:failed) checks failed"
+Say "$($script:failed) checks failed"
 exit $(if ($script:failed) { 1 } else { 0 })
