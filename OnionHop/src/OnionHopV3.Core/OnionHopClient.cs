@@ -3798,14 +3798,6 @@ public sealed class OnionHopClient : IDisposable
                 return;
             }
 
-            // Without the Exit flag a relay may still let out a few ports. Someone who connects by hand
-            // with such a relay keeps being able to.
-            if (known == TorService.PinnedExitState.NotAnExit && options.SmartConnectAttemptTimeoutSeconds is null)
-            {
-                RaiseLog("Note: Tor does not list the exit relay you pinned as an exit, so most websites will not load through it.");
-                return;
-            }
-
             bootstrap.TrySetException(new PinnedExitUnavailableException(
                 DescribeUnavailablePinnedExit(fingerprint, known, options.StrictManualExitNodeFingerprint)));
             return;
