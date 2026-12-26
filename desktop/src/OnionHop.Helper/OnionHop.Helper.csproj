@@ -1,11 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <!-- Without a console window beside the app. -->
+    <OutputType>WinExe</OutputType>
     <AssemblyName>OnionHopHelper</AssemblyName>
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyTitle>OnionHop Helper</AssemblyTitle>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- The helper starts only programs with a checksum in this list, so the list is a part of it. -->
+    <EmbeddedResource Include="../../versions.json" LogicalName="versions.json" />
+    <InternalsVisibleTo Include="OnionHop.Tests" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../OnionHop.Tunnel/OnionHop.Tunnel.csproj" />
   </ItemGroup>

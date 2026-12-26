@@ -36,6 +36,21 @@ public sealed class ProgramFolderTests
         Assert.Empty(lab.Written);
     }
 
+    /// <summary>The helper refuses a tunnel program that differs from the list. A mistake there has to show before a release.</summary>
+    [Fact]
+    public async Task A_program_with_a_checksum_of_its_own_is_compared_with_it()
+    {
+        await using var lab = new FetchLab();
+        var right = FetchLab.Sha256("box"u8.ToArray());
+
+        var error = await Assert.ThrowsAsync<FetchException>(() => lab.FetchAsync(lab.Offer("box.zip", BoxArchive, Box with { Sha256 = right[..^1] + "x" })));
+        Assert.StartsWith($"Wrong checksum: vpn/box.exe has {right}", error.Message, StringComparison.Ordinal);
+        Assert.Empty(lab.Written);
+
+        await lab.FetchAsync(lab.Offer("box.zip", BoxArchive, Box with { Sha256 = right }));
+        Assert.Equal(["vpn/box.exe=box"], FilesIn(lab.Folder));
+    }
+
     [Fact]
     public async Task A_file_that_the_archive_does_not_have_leaves_nothing_behind()
     {

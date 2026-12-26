@@ -26,6 +26,7 @@ public sealed class ProgramFolder(ProgramList list, DownloadCache cache)
             {
                 ArchiveReader.Read(archive, download, (file, content) => Write(PathIn(unfinished, file.To), content));
             }
+            foreach (var file in list.DownloadsFor(system).SelectMany(d => d.Files)) CompareWithList(PathIn(unfinished, file.To), file);
             if (!OperatingSystem.IsWindows()) SetModes(unfinished, list.DownloadsFor(system));
             if (Directory.Exists(folder)) Directory.Delete(folder);
             Directory.Move(unfinished, folder);
@@ -95,6 +96,15 @@ public sealed class ProgramFolder(ProgramList list, DownloadCache cache)
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         using var file = new FileStream(path, FileMode.CreateNew);
         content.CopyTo(file);
+    }
+
+    /// <summary>A wrong value in the list would only show when somebody starts the tunnel.</summary>
+    private static void CompareWithList(string path, ArchivedFile file)
+    {
+        if (file.Sha256 is null) return;
+        using var content = File.OpenRead(path);
+        var actual = Convert.ToHexStringLower(SHA256.HashData(content));
+        if (actual != file.Sha256) throw new FetchException($"Wrong checksum: {file.To} has {actual}, the list says {file.Sha256}.");
     }
 
     private static bool HasContent(string path, Stream content)

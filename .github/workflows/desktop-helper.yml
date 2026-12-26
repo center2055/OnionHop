@@ -1,0 +1,91 @@
+name: Desktop V4, helper on Windows
+
+# Starts the real helper with the real sing-box on a Windows Server: tunnel up and down, programs ended by force, a
+# changed tunnel program, a broken site list, a second user. The machine is thrown away afterwards, and these tests are
+# skipped everywhere else. No Tor is started: the tests bring their own stand-in for it.
+#
+# The question of Windows for administrator rights cannot be answered here. desktop/docs/volunteer-helper-windows.md is
+# the list for a person with a real computer.
+#
+# GitHub sends a mail for every failed run, so a red test never fails this one. Look at the summary: it says RED or GREEN
+# and names the tests with the time of each step.
+on:
+  push:
+    branches: ["ci/v4-helper-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  ONIONHOP_DISPOSABLE_MACHINE: 1
+
+defaults:
+  run:
+    shell: bash
+    working-directory: desktop
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    continue-on-error: true
+    steps:
+      - name: Keep the name and the addresses of this machine out of the log
+        timeout-minutes: 2
+        continue-on-error: true
+        shell: pwsh
+        working-directory: .
+        run: |
+          $addresses = [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
+            ForEach-Object { $_.GetIPProperties().UnicastAddresses.Address } |
+            Where-Object { $_ -and -not [Net.IPAddress]::IsLoopback($_) } |
+            ForEach-Object { $_.ToString() -replace '%.*' }
+          @([Net.Dns]::GetHostName()) + @($addresses) | Sort-Object -Unique | ForEach-Object { "::add-mask::$_" }
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          global-json-file: desktop/global.json
+
+      - name: Get the bundled programs
+        timeout-minutes: 10
+        continue-on-error: true
+        run: dotnet run --project tools/OnionHop.Fetch -c Release -- fetch win-x64 "$RUNNER_TEMP/programs"
+
+      - name: Build the tests
+        timeout-minutes: 10
+        continue-on-error: true
+        run: dotnet build tests/OnionHop.Tests -c Release -v quiet -nologo
+
+      - name: Build the helper as it is shipped
+        timeout-minutes: 12
+        continue-on-error: true
+        run: |
+          mkdir -p artifacts
+          dotnet publish src/OnionHop.Helper -c Release -r win-x64 -o "$RUNNER_TEMP/helper" -nologo 2>&1 | tee artifacts/publish.txt
+
+      - name: Try the helper
+        timeout-minutes: 20
+        continue-on-error: true
+        shell: powershell
+        run: ./ci/helper-lab.ps1 "$env:RUNNER_TEMP\helper" "$env:RUNNER_TEMP\programs"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          name: result of the helper
+          path: |
+            desktop/artifacts/helper.txt
+            desktop/artifacts/publish.txt
+          retention-days: 5

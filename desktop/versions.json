@@ -100,7 +100,7 @@
       "sha256": "51fe912f6b357aca1863a747e9e521603c922fdc1557eecbef5f1271186c76f1",
       "packages": ["app", "cli"],
       "files": [
-        { "from": "sing-box-1.14.9-windows-amd64/sing-box.exe", "to": "vpn/sing-box.exe", "program": "sing-box", "executable": true },
+        { "from": "sing-box-1.14.9-windows-amd64/sing-box.exe", "to": "vpn/sing-box.exe", "program": "sing-box", "executable": true, "sha256": "3b05bed4dcbfcaf2cea3de786486d8bcc0354582b104a31db67c3a7c27ff9b2c" },
         { "from": "sing-box-1.14.9-windows-amd64/LICENSE", "to": "licences/sing-box.txt", "program": "sing-box" }
       ]
     },
@@ -144,7 +144,7 @@
       "sha256": "24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33",
       "packages": ["app", "cli"],
       "files": [
-        { "from": "sing-box-1.14.9-linux-amd64/sing-box", "to": "vpn/sing-box", "program": "sing-box", "executable": true },
+        { "from": "sing-box-1.14.9-linux-amd64/sing-box", "to": "vpn/sing-box", "program": "sing-box", "executable": true, "sha256": "82b7f19e7e5b381d317d4396c1e5d7849ac123ba2719ca4feb9cf1a627befc0f" },
         { "from": "sing-box-1.14.9-linux-amd64/LICENSE", "to": "licences/sing-box.txt", "program": "sing-box" }
       ]
     },
@@ -179,7 +179,7 @@
       "sha256": "4b5430e10694163a03abe0781213a4e1d9120394c21b65edcd6337d1b3a0d505",
       "packages": ["app", "cli"],
       "files": [
-        { "from": "sing-box-1.14.9-linux-arm64/sing-box", "to": "vpn/sing-box", "program": "sing-box", "executable": true },
+        { "from": "sing-box-1.14.9-linux-arm64/sing-box", "to": "vpn/sing-box", "program": "sing-box", "executable": true, "sha256": "6c197cce43fd8c7aeeb409576d5a507a1a943b17ef586abac07ba321237e4dec" },
         { "from": "sing-box-1.14.9-linux-arm64/LICENSE", "to": "licences/sing-box.txt", "program": "sing-box" }
       ]
     },
@@ -208,7 +208,7 @@
       "sha256": "10c9e594182f92185281fd7c860d50541ccbff7c2b95bfb141e7c006ab8a3cba",
       "packages": ["cli"],
       "files": [
-        { "from": "sing-box-1.14.9-linux-armv7/sing-box", "to": "vpn/sing-box", "program": "sing-box", "executable": true },
+        { "from": "sing-box-1.14.9-linux-armv7/sing-box", "to": "vpn/sing-box", "program": "sing-box", "executable": true, "sha256": "c775946954518012f3b62b79a88d9b1d74650c469c1db28c700ba0260cbb85a5" },
         { "from": "sing-box-1.14.9-linux-armv7/LICENSE", "to": "licences/sing-box.txt", "program": "sing-box" }
       ]
     },
@@ -240,7 +240,7 @@
       "sha256": "fd04b6a862e146e63d0669d2f94d390e128023a6a0290f25a16f243457d1a4c6",
       "packages": ["app", "cli"],
       "files": [
-        { "from": "sing-box-1.14.9-darwin-amd64/sing-box", "to": "vpn/sing-box", "program": "sing-box", "executable": true },
+        { "from": "sing-box-1.14.9-darwin-amd64/sing-box", "to": "vpn/sing-box", "program": "sing-box", "executable": true, "sha256": "52bbe8e93d079bb4209559a187b7500d9637b2ffd0be523e51dce99b351bfefb" },
         { "from": "sing-box-1.14.9-darwin-amd64/LICENSE", "to": "licences/sing-box.txt", "program": "sing-box" }
       ]
     },
@@ -272,7 +272,7 @@
       "sha256": "eabde74438348b7e4566515eb76a7b575578fd38578189ecbd98586e50c462b5",
       "packages": ["app", "cli"],
       "files": [
-        { "from": "sing-box-1.14.9-darwin-arm64/sing-box", "to": "vpn/sing-box", "program": "sing-box", "executable": true },
+        { "from": "sing-box-1.14.9-darwin-arm64/sing-box", "to": "vpn/sing-box", "program": "sing-box", "executable": true, "sha256": "6024a94629970495a6ccbb610b30ea5a68a0f6bf491143ae4003a2f2ab384c97" },
         { "from": "sing-box-1.14.9-darwin-arm64/LICENSE", "to": "licences/sing-box.txt", "program": "sing-box" }
       ]
     }

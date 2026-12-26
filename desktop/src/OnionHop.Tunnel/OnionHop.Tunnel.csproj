@@ -4,5 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="OnionHop.Tests" />
+    <InternalsVisibleTo Include="OnionHopHelper" />
   </ItemGroup>
 </Project>

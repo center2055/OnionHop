@@ -33,8 +33,8 @@ public abstract record HelperCommand
 
     /// <summary>
     /// Whether Tor can answer. For a country or a range the address of a site has to be looked up through Tor first. While Tor
-    /// is not ready nobody waits for that, or no program would find a name. Not ready until the app says so, and kept when the
-    /// tunnel program starts again.
+    /// is not ready nobody waits for that, or no program would find a name. Not ready until the app says so, kept when the
+    /// tunnel program starts again, and forgotten when the tunnel is stopped or could not be started.
     /// </summary>
     public sealed record TorReady(bool Ready) : HelperCommand;
 
