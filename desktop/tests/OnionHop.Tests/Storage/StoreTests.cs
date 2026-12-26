@@ -103,17 +103,19 @@ public sealed class StoreTests : IDisposable
     [Fact]
     public async Task Many_changes_at_once_are_tried_together()
     {
-        var saves = 0;
         var store = Open();
-        _whileSaving = () => Interlocked.Increment(ref saves);
+        _isFull = true;
         using (await _turns.EnterAsync())
         {
             for (var i = 0; i < 100; i++) store.Update(text => text + "b");
         }
 
+        Assert.False(await store.SavedAsync());
+        Assert.InRange(_log.Count, 1, 3);
+
+        _isFull = false;
         Assert.True(await store.SavedAsync());
         Assert.Equal('a' + new string('b', 100), _disk);
-        Assert.InRange(saves, 1, 2);
     }
 
     /// <summary>A virus scanner looks into a file right after it was written. The last save has no next one that could try it again.</summary>
