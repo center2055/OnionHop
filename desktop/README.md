@@ -49,8 +49,9 @@ ONIONHOP_WRITE_CONFIGS=1 bash ci/build-and-test.sh StoredConfig
 
 `tests/OnionHop.Tests/Tunnel/routes.txt` says where every kind of connection has to go. A test walks through the rules
 for each row. The workflow `desktop-tunnel-config.yml` shows the stored files to the real sing-box and tries the rows
-with it (`ci/check-tunnel-configs.py`, `ci/tunnel-lab.py`). Start it by hand after a new version of sing-box or a change
-of the rules. Its scripts change the machine and refuse to run anywhere else.
+with it (`ci/check-tunnel-configs.py`, `ci/tunnel-lab.py`). Start it after a new version of sing-box or a change of the
+rules, by hand or by a push to a branch such as `ci/v4-tunnel-1`. The run is always green, so read its summary. The
+scripts change the machine and refuse to run anywhere else.
 
 GitHub builds every push to `v4` and `master` that changes this folder. On `v4` a red job does not fail the run, so
 look at the summary of the run.
