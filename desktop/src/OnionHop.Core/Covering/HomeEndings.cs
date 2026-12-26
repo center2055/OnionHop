@@ -13,12 +13,12 @@ public static class HomeEndings
 {
     /// <summary>
     /// What a router may call its network. First the endings that exist on no public server (RFC 6762, appendix G), then the
-    /// ones of common routers and of a shared connection of Windows. Sources: the list of router names in
-    /// uBlockOrigin/uAssets, filters/lan-block.txt, and "search" lines in public resolv.conf files.
+    /// ones of common routers and of a shared connection of Windows (mshome.net). Source of these: they stand behind "search"
+    /// in at least two resolv.conf files on GitHub, December 2026.
     /// </summary>
     private static readonly FrozenSet<string> OfRouters = FrozenSet.Create(
         "home", "corp", "internal", "intranet", "private", "localdomain",
-        "fritz.box", "speedport.ip", "easy.box", "kabel.box", "attlocal.net", "gateway.2wire.net", "mshome.net");
+        "fritz.box", "speedport.ip", "attlocal.net", "gateway.2wire.net", "mshome.net", "fios-router.home", "myfiosgateway.com");
 
     /// <summary>What cannot be used is left out and never an error, so that no router stops a connect.</summary>
     public static ImmutableArray<string> For(IEnumerable<string> fromRouter, IEnumerable<string> fromUser) =>
