@@ -128,7 +128,7 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
         Assert.Empty(_bench.Log);
     }
 
-    /// <summary>Windows would open it for ArtiHop, and then the apps of this computer would reach the other program.</summary>
+    /// <summary>Windows and macOS would open it, and then the apps of this computer would reach the other program.</summary>
     [Fact]
     public async Task A_port_that_is_busy_only_on_this_computer_cannot_be_shared()
     {

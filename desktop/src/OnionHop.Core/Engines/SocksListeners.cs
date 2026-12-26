@@ -27,13 +27,13 @@ internal static class SocksListeners
     {
         if (start.SocksPort is < 1 or > 65535) return new Reason(ReasonCode.ConfigRefused, "The SOCKS port has to be between 1 and 65535");
 
-        foreach (var listener in Of(start))
+        // 127.0.0.1 always: while another program has that, Windows and macOS still give us all addresses together, and the apps
+        // here would reach the other program.
+        foreach (var listener in Of(start).Prepend(new IPEndPoint(IPAddress.Loopback, start.SocksPort)).Distinct())
         {
             try
             {
                 using var probe = new Socket(listener.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
-                // Without this, Windows gives us all addresses while another program has 127.0.0.1, and the apps here reach that one.
-                if (OperatingSystem.IsWindows()) probe.ExclusiveAddressUse = true;
                 // Not Listen: that would already make the Windows firewall ask.
                 probe.Bind(listener);
             }
