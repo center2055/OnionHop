@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Text.Json;
 using OnionHop.Helper;
 using OnionHop.Tests.Fakes;
@@ -44,6 +45,12 @@ internal sealed class FakeComputer : IComputer
 
     public bool AdapterStays { get; set; }
 
+    /// <summary>Windows can fail with this error while an adapter is just going away.</summary>
+    public bool AdaptersCannotBeRead { get; set; }
+
+    /// <summary>The look at the configuration never ends by itself, and after a kill it is not gone at once.</summary>
+    public bool ChecksHang { get; set; }
+
     public string? SearchDomain { get; private set; }
 
     public Dictionary<string, string> ShortPaths { get; } = [];
@@ -72,7 +79,10 @@ internal sealed class FakeComputer : IComputer
     {
         Assert.True(File.Exists(program), $"{program} does not exist.");
         var config = JsonDocument.Parse(File.ReadAllText(arguments[arguments.ToList().IndexOf("-c") + 1])).RootElement;
-        return arguments[0] == "check" ? Check(config, line) : Run(config, line);
+        if (arguments[0] != "check") return Run(config, line);
+        if (!ChecksHang) return Check(config, line);
+        line("INFO[0000] this takes long");
+        return new SlowToEnd(Path.Combine(folder, "config.json"));
     }
 
     public void EndPrograms(string coreFolder, string name)
@@ -82,7 +92,7 @@ internal sealed class FakeComputer : IComputer
         if (!AdapterStays) Adapter = false;
     }
 
-    public bool HasAdapter(string name) => Adapter && name == "OnionHop";
+    public bool HasAdapter(string name) => AdaptersCannotBeRead ? throw new NetworkInformationException(1) : Adapter && name == "OnionHop";
 
     public Task RemoveOldAdaptersAsync(CancellationToken cancel)
     {
@@ -179,6 +189,26 @@ internal sealed class FakeCore(Action whenEnded) : ICoreProcess
         WasKilled = true;
         End(-1);
     }
+
+    public void Dispose()
+    {
+    }
+}
+
+/// <summary>Keeps a file of its folder open until it is really gone, as every program does with the folder it was started in.</summary>
+internal sealed class SlowToEnd(string file) : ICoreProcess
+{
+    private readonly FileStream _open = File.OpenRead(file);
+    private readonly TaskCompletionSource<int> _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task<int> Ended => _ended.Task;
+
+    public void Kill() => ThreadPool.QueueUserWorkItem(_ =>
+    {
+        Thread.Sleep(100);
+        _open.Dispose();
+        _ended.TrySetResult(-1);
+    });
 
     public void Dispose()
     {

@@ -46,7 +46,7 @@ internal sealed class WindowsHelperStarter(
         try
         {
             // The user may take his time.
-            var ended = await run(start).WaitAsync(cancel).ConfigureAwait(false);
+            var ended = WhenKnownAsync(await run(start).WaitAsync(cancel).ConfigureAwait(false));
             var connected = pipe.WaitForConnectionAsync(cancel);
             await Task.WhenAny(connected, ended).WaitAsync(ConnectLimit, time, cancel).ConfigureAwait(false);
             if (!connected.IsCompleted) throw new ReasonException(new Reason(ReasonCode.HelperDidNotStart, $"The helper ended at once with code {await ended.ConfigureAwait(false)}."));
@@ -57,6 +57,24 @@ internal sealed class WindowsHelperStarter(
         {
             await pipe.DisposeAsync().ConfigureAwait(false);
             if (error is TimeoutException) throw new ReasonException(new Reason(ReasonCode.HelperTooSlow, "The helper did not connect in time."));
+            if (error is IOException) throw new ReasonException(new Reason(ReasonCode.HelperDidNotStart, $"The helper was gone as soon as it had connected: {error.Message}"));
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Windows may not let the app watch a program of another account. The helper works all the same, and then only the time
+    /// limit tells that it never comes.
+    /// </summary>
+    private static async Task<int> WhenKnownAsync(Task<int> ended)
+    {
+        try
+        {
+            return await ended.ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is Win32Exception or InvalidOperationException)
+        {
+            await Task.Delay(Timeout.Infinite).ConfigureAwait(false);
             throw;
         }
     }

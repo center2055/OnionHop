@@ -38,8 +38,16 @@ internal sealed class WindowsComputer(TimeProvider time) : IComputer
         if (othersMayRead) security.AddAccessRule(new(new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null), FileSystemRights.ReadAndExecute, everythingInside, PropagationFlags.None, AccessControlType.Allow));
 
         var folder = new DirectoryInfo(path);
-        if (folder.Exists) folder.SetAccessControl(security);
-        else folder.Create(security);
+        if (folder.Exists)
+        {
+            folder.SetAccessControl(security);
+            return;
+        }
+
+        // The folder above first and with its ordinary rights: together they would both be closed, and a setup that comes
+        // later puts the app in there.
+        folder.Parent!.Create();
+        folder.Create(security);
     }
 
     public unsafe string? ShortPath(string path)

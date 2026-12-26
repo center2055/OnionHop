@@ -63,9 +63,10 @@ internal sealed class HelperSession(HelperConnection app, string code, HelperFol
         }
 
         var found = new Leftovers(Tunnel: false, Block: false, Dns: false, OldVersion: false);
+        IReadOnlyList<string> left = [];
         try
         {
-            if (await folder.TakeAsync(gone).ConfigureAwait(false)) found = await _cleanUp.AfterEarlierHelperAsync(gone).ConfigureAwait(false);
+            if (await folder.TakeAsync(gone).ConfigureAwait(false)) (found, left) = await _cleanUp.AfterEarlierHelperAsync().ConfigureAwait(false);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -73,7 +74,9 @@ internal sealed class HelperSession(HelperConnection app, string code, HelperFol
             return;
         }
 
+        // The app believes nothing before the Welcome.
         Say(new HelperEvent.Welcome(HelperConnection.Protocol, code, StateOf(tunnel.State), found));
+        SayLeft(left);
         await foreach (var work in _work.Reader.ReadAllAsync(gone).ConfigureAwait(false))
         {
             if (work.Ended is not null)
@@ -142,7 +145,7 @@ internal sealed class HelperSession(HelperConnection app, string code, HelperFol
             case HelperCommand.Repair:
                 await TakeFolderAsync(replaced).ConfigureAwait(false);
                 await tunnel.StopAsync().ConfigureAwait(false);
-                AllUndone(await _cleanUp.RepairAsync(CancellationToken.None).ConfigureAwait(false));
+                AllUndone(await _cleanUp.RepairAsync().ConfigureAwait(false));
                 break;
             case HelperCommand.ReleaseBlock:
                 break;
@@ -154,7 +157,16 @@ internal sealed class HelperSession(HelperConnection app, string code, HelperFol
     /// <summary>The tunnel of another user is not touched, and two of them cannot stand at the same time.</summary>
     private async Task TakeFolderAsync(CancellationToken cancel)
     {
+        if (folder.IsMine) return;
         if (!await folder.TakeAsync(cancel).ConfigureAwait(false)) throw new HelperException(HelperProblem.TunnelDidNotStart, "Another OnionHop on this computer has a tunnel.");
+
+        // Since the Hello the other helper can have been ended by force.
+        SayLeft((await _cleanUp.AfterEarlierHelperAsync().ConfigureAwait(false)).Left);
+    }
+
+    private void SayLeft(IReadOnlyList<string> left)
+    {
+        foreach (var change in left) Say(new HelperEvent.LogLine($"Not undone: {change}"));
     }
 
     private static void AllUndone(IReadOnlyList<string> left)

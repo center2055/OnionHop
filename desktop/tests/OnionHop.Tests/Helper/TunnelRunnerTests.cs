@@ -295,6 +295,90 @@ public sealed class TunnelRunnerTests
         lab.NothingIsLeft();
     }
 
+    /// <summary>One start takes as long as the minute in which they are counted, so counting alone would go on forever.</summary>
+    [Fact]
+    public async Task A_restart_that_neither_comes_up_nor_ends_is_given_up()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        await lab.StartAsync();
+        lab.Computer.SaysThatItRuns = false;
+        lab.TimeRuns = true;
+
+        lab.Computer.Core!.End(7);
+
+        Assert.Equal([Exited(7), Starting, Off], await lab.HearUntilAsync(happened => happened.Equals(Off)));
+        lab.NothingIsLeft();
+    }
+
+    /// <summary>The command ends the restart before anybody has looked at its plan. Nobody would start the old one again.</summary>
+    [Fact]
+    public async Task A_restart_that_a_refused_plan_has_ended_leaves_nothing()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        await lab.StartAsync("geoip-xx");
+        lab.Computer.NamesComeFromTunnel = false;
+        lab.Computer.Core!.End(7);
+        await lab.HearUntilAsync(happened => happened.Equals(Starting));
+
+        var heard = await lab.AskAsync(Start(HelperLab.Plan() with { EnginePaths = ["tor.exe"] }));
+
+        Assert.Equal([Off, new HelperEvent.Failed(HelperProblem.PlanRefused, "The plan is refused: EnginePath.")], heard);
+        lab.NothingIsLeft();
+        lab.Computer.NamesComeFromTunnel = true;
+        await lab.StartAsync();
+    }
+
+    /// <summary>What ends in the middle of a check still has its folder open, and the site lists must not stay on the disk.</summary>
+    [Fact]
+    public async Task A_stop_during_the_check_of_the_configuration_leaves_nothing()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        lab.Computer.ChecksHang = true;
+        await lab.SendAsync(Start(HelperLab.Plan("geoip-xx")));
+        while (await lab.HearAsync() is not HelperEvent.LogLine) continue;
+
+        await lab.SendAsync(new HelperCommand.StopTunnel(KeepBlock: false));
+
+        Assert.Equal(HelperProblem.TunnelDidNotStart, Assert.IsType<HelperEvent.Failed>((await lab.AnswerAsync())[^1]).Problem);
+        Assert.Equal([Done], await lab.AnswerAsync());
+        lab.NothingIsLeft();
+    }
+
+    /// <summary>Nobody has asked for this undoing, so no answer can carry what went wrong.</summary>
+    [Fact]
+    public async Task What_stays_after_the_last_restart_is_named()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        await lab.StartAsync();
+        lab.Computer.RefusesEveryStart = true;
+        lab.Computer.FirewallWorks = false;
+
+        lab.Computer.Core!.End(7);
+
+        var lines = new List<string>();
+        for (var heard = await lab.HearAsync(); !heard.Equals(Off); heard = await lab.HearAsync()) lines.Add(heard is HelperEvent.LogLine line ? line.Text : "");
+        Assert.Equal("Not undone: FirewallRules: The firewall is off.", lines[^1]);
+    }
+
+    /// <summary>The next connect begins with a Tor that is not ready, and then a rule for a country would keep every name waiting.</summary>
+    [Fact]
+    public async Task A_stopped_tunnel_forgets_that_Tor_was_ready()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        await lab.StartAsync("geoip-xx");
+        await lab.AskAsync(new HelperCommand.TorReady(true));
+
+        await lab.AskAsync(new HelperCommand.StopTunnel(KeepBlock: false));
+        await lab.StartAsync("geoip-xx");
+
+        Assert.Equal(["waiting", "ready", "waiting"], lab.Computer.ToldAboutTor);
+    }
+
     /// <summary>It begins with "not ready" at every start and forgets what it was told.</summary>
     [Fact]
     public async Task The_tunnel_program_hears_after_every_start_whether_Tor_is_ready()
@@ -342,8 +426,12 @@ public sealed class TunnelRunnerTests
         await using var lab = new HelperLab();
         await lab.WelcomeAsync();
         lab.Computer.FirewallWorks = false;
+        var plan = HelperLab.Plan();
 
-        await lab.StartAsync();
+        await lab.AskAsync(Start(plan with { AllowLocalNetwork = true, Names = plan.Names with { HomeSuffixes = ["corp.example"] } }));
+
+        Assert.True(lab.Computer.Adapter);
+        Assert.Equal("corp.example", lab.Computer.SearchDomain);
     }
 
     [Theory]

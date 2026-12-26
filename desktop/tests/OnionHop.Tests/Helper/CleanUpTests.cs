@@ -42,6 +42,23 @@ public sealed class CleanUpTests
         lab.NothingIsLeft();
     }
 
+    /// <summary>Whoever sees a broken network opens OnionHop and closes it again at once.</summary>
+    [Fact]
+    public async Task An_app_that_ends_in_the_middle_of_the_clean_up_does_not_stop_it()
+    {
+        await using var lab = new HelperLab { Computer = { Adapter = true, AdapterStays = true, Rules = true } };
+        await lab.ConnectAsync();
+        await lab.SendAsync(new HelperCommand.Hello(HelperConnection.Protocol));
+        while (!lab.Computer.Calls.All.Contains("end programs")) await Task.Delay(5, Cancel);
+
+        lab.App.Dispose();
+        await Task.Delay(100, Cancel);
+        lab.TimeRuns = true;
+        await lab.WaitForEndAsync();
+
+        Assert.False(lab.Computer.Rules);
+    }
+
     [Fact]
     public async Task Repair_does_not_need_a_journal()
     {
@@ -71,10 +88,32 @@ public sealed class CleanUpTests
         await lab.CloseAsync();
         Assert.True(lab.Computer.Rules);
 
+        await using (var next = new HelperLab { Root = lab.Root, Computer = lab.Computer })
+        {
+            Assert.True((await next.WelcomeAsync()).Found.Tunnel);
+            Assert.Equal(new HelperEvent.LogLine("Not undone: FirewallRules: The firewall is off."), await next.HearAsync());
+        }
+
         lab.Computer.FirewallWorks = true;
-        await using var next = new HelperLab { Root = lab.Root, Computer = lab.Computer };
-        Assert.True((await next.WelcomeAsync()).Found.Tunnel);
+        await using var last = new HelperLab { Root = lab.Root, Computer = lab.Computer };
+        Assert.True((await last.WelcomeAsync()).Found.Tunnel);
         lab.NothingIsLeft();
+    }
+
+    /// <summary>.NET has more kinds of errors than the helper can know.</summary>
+    [Fact]
+    public async Task An_error_that_nobody_expects_does_not_keep_the_rest_from_being_undone()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        await lab.StartAsync("geoip-xx");
+        lab.Computer.AdaptersCannotBeRead = true;
+
+        var answer = await lab.AskAsync(new HelperCommand.StopTunnel(KeepBlock: false));
+
+        Assert.Equal(HelperProblem.NotUndone, Assert.IsType<HelperEvent.Failed>(answer[^1]).Problem);
+        Assert.False(lab.Computer.Rules);
+        Assert.Empty(lab.TunnelFolders);
     }
 
     /// <summary>The rest does not wait for it for long, and the user hears of it.</summary>

@@ -20,16 +20,8 @@ internal sealed class RunningTunnel(ICoreProcess process, CoreLines lines, TorRe
     public async Task StopAsync(TimeSpan limit, TimeProvider time)
     {
         IsStopping = true;
-        try
-        {
-            Process.Kill();
-            await Process.Ended.WaitAsync(limit, time).ConfigureAwait(false);
-            await Watch.ConfigureAwait(false);
-        }
-        catch (TimeoutException)
-        {
-            // The clean-up tries once more and says so if it is still there.
-        }
+        await Process.KillAsync(limit, time).ConfigureAwait(false);
+        if (Process.Ended.IsCompleted) await Watch.ConfigureAwait(false);
     }
 
     public void Dispose() => Process.Dispose();

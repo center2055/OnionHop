@@ -51,6 +51,41 @@ public sealed class WindowsHelperStarterTests
         Assert.Equal(new Reason(ReasonCode.HelperDidNotStart, "The helper ended at once with code 1."), error.Reason);
     }
 
+    /// <summary>It runs under the account of another person, and Windows may not let the app watch it. It works all the same.</summary>
+    [Fact]
+    public async Task A_helper_that_cannot_be_watched_is_waited_for()
+    {
+        NamedPipeClientStream? client = null;
+        var connecting = Task.CompletedTask;
+        var starter = new WindowsHelperStarter(start =>
+        {
+            client = new NamedPipeClientStream(".", start.Pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
+            connecting = Task.Delay(100, Cancel).ContinueWith(_ => client.ConnectAsync(Cancel), Cancel, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
+            return Task.FromResult(Task.FromException<int>(new Win32Exception(5)));
+        }, _clock);
+
+        await using var app = await starter.StartAsync("c3D4", Cancel).WaitAsync(FakeTorLab.Patience, Cancel);
+
+        await connecting;
+        await client!.DisposeAsync();
+    }
+
+    /// <summary>Such as one that a virus scanner ends in its first moment.</summary>
+    [Fact]
+    public async Task A_helper_that_connects_and_is_gone_at_once_has_a_reason()
+    {
+        var starter = new WindowsHelperStarter(async start =>
+        {
+            await using var client = new NamedPipeClientStream(".", start.Pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await client.ConnectAsync(Cancel);
+            return new TaskCompletionSource<int>().Task;
+        }, _clock);
+
+        var error = await Assert.ThrowsAsync<ReasonException>(() => starter.StartAsync("c3D4", Cancel).WaitAsync(FakeTorLab.Patience, Cancel));
+
+        Assert.Equal(ReasonCode.HelperDidNotStart, error.Reason.Code);
+    }
+
     [Theory]
     [InlineData(1223, ReasonCode.AdminDeclined)]
     [InlineData(2, ReasonCode.HelperDidNotStart)]

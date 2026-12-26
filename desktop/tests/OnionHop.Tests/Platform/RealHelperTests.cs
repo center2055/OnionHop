@@ -36,7 +36,7 @@ public sealed class RealHelperTests : IAsyncDisposable
     public RealHelperTests()
     {
         Assert.SkipWhen(AdminSide.Folder is null, "Starts a tunnel on the computer.");
-        _host = new TunnelHost(new WindowsHelperStarter(start => AdminSide.StartHelperAsync(start.Arguments), TimeProvider.System), TimeProvider.System);
+        _host = Host();
         _host.Happened += happened =>
         {
             lock (_heard) _heard.Add(happened);
@@ -97,6 +97,60 @@ public sealed class RealHelperTests : IAsyncDisposable
         Assert.True(File.Exists(Path.Combine(folders.CoreOfThisVersion, ProtectedFolders.TunnelProgramName)));
         Assert.Throws<UnauthorizedAccessException>(() => File.WriteAllText(Path.Combine(folders.CoreOfThisVersion, "new.txt"), ""));
         Assert.Throws<UnauthorizedAccessException>(() => Directory.GetFiles(folders.HelperData));
+
+        // The folder around them stays an ordinary one: a setup that comes later puts the app in there.
+        Assert.Contains(folders.Core, Directory.GetDirectories(Path.GetDirectoryName(folders.Core)!));
+    }
+
+    /// <summary>During the check of the configuration, the start of the program or the wait for the first name.</summary>
+    [Fact]
+    public async Task A_start_that_is_canceled_leaves_nothing_at_any_moment()
+    {
+        await using var lab = new ProxyLab();
+        await WorksAsync(_host.AskPermissionAsync(Cancel));
+        var canceled = 0;
+        for (var moment = 0; moment <= 1000; moment += 100)
+        {
+            using var cancel = new CancellationTokenSource(moment);
+            var time = Stopwatch.StartNew();
+            try
+            {
+                await WorksAsync(_host.StartAsync(Plan(lab), block: false, cancel.Token));
+                Say($"up before {moment} ms");
+                await WorksAsync(_host.StopAsync(keepBlock: false));
+            }
+            catch (OperationCanceledException)
+            {
+                canceled++;
+                Say($"canceled after {moment} ms, undone after {Seconds(time)}");
+            }
+
+            Assert.Equal(Clean, await AdminSide.AskAsync("look"));
+        }
+
+        Assert.NotEqual(0, canceled);
+        Assert.DoesNotContain(Heard<HelperEvent.LogLine>(), line => line.Text.StartsWith("Not undone", StringComparison.Ordinal));
+    }
+
+    /// <summary>Installed, portable or on the command line: the first one that has a tunnel keeps it.</summary>
+    [Fact]
+    public async Task A_second_OnionHop_leaves_the_tunnel_of_the_first_one_alone()
+    {
+        await using var lab = new ProxyLab();
+        await WorksAsync(_host.AskPermissionAsync(Cancel));
+        await WorksAsync(_host.StartAsync(Plan(lab), block: false, Cancel));
+
+        await using (var second = Host())
+        {
+            await WorksAsync(second.AskPermissionAsync(Cancel));
+            var refused = await second.StartAsync(Plan(lab), block: false, Cancel);
+            Say(refused!.ToString());
+            Assert.Equal(ReasonCode.TunnelStartFailed, refused.Code);
+        }
+
+        Assert.Equal("programs=1 adapters=1 rules=3", await LookAsync("programs", "adapters", "rules"));
+        await CurlAsync();
+        Assert.NotEqual(0, Pages(lab));
     }
 
     [Fact]
@@ -293,6 +347,8 @@ public sealed class RealHelperTests : IAsyncDisposable
 
         Assert.Equal("UnauthorizedAccessException", other);
     }
+
+    private static TunnelHost Host() => new(new WindowsHelperStarter(start => AdminSide.StartHelperAsync(start.Arguments), TimeProvider.System), TimeProvider.System);
 
     /// <summary>Only the copy of curl goes through Tor. The programs that keep this machine connected to GitHub go out directly.</summary>
     private static RoutingPlan Plan(ProxyLab lab, params string[] lists) => TunnelCases.WholeComputer(TunnelSystem.Windows) with

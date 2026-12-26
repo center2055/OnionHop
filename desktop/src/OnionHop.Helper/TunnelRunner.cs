@@ -84,27 +84,23 @@ internal sealed class TunnelRunner(
         core.RemoveOlderVersions();
     }
 
-    /// <summary>At most three times in a minute, counting those that failed. Then everything is undone.</summary>
+    /// <summary>If it does not come back, everything is undone.</summary>
     public async Task RestartAsync(RunningTunnel gone, CancellationToken cancel)
     {
         // A command that came first has already stopped it or put another one in its place.
         if (gone != _running) return;
         await EndProgramAsync().ConfigureAwait(false);
-        while (MayRestart())
+        var isBack = false;
+        try
         {
-            Enter(TunnelState.Starting);
-            try
-            {
-                await LaunchAsync(cancel).ConfigureAwait(false);
-                return;
-            }
-            catch (Exception error) when (error is HelperException or IOException or UnauthorizedAccessException)
-            {
-                say(new HelperEvent.LogLine($"The tunnel did not come back: {error.Message}"));
-            }
+            isBack = await ComesBackAsync(cancel).ConfigureAwait(false);
         }
-
-        await StopAsync().ConfigureAwait(false);
+        finally
+        {
+            // Also after a cancel: the command that has ended this can be refused itself, and then nobody would start the
+            // tunnel again.
+            if (!isBack) await StopAsync().ConfigureAwait(false);
+        }
     }
 
     /// <summary>Also when none runs.</summary>
@@ -113,7 +109,11 @@ internal sealed class TunnelRunner(
     {
         await EndProgramAsync().ConfigureAwait(false);
         _plan = null;
-        var left = await cleanUp.AfterTunnelAsync(CancellationToken.None).ConfigureAwait(false);
+        _torReady = false;
+        var left = await cleanUp.AfterTunnelAsync().ConfigureAwait(false);
+
+        // Not everybody who stops has a command to answer.
+        foreach (var change in left) say(new HelperEvent.LogLine($"Not undone: {change}"));
         Enter(TunnelState.Off);
         return left;
     }
@@ -157,8 +157,33 @@ internal sealed class TunnelRunner(
         }
         finally
         {
-            check.Kill();
+            // Until it is gone, its folder cannot be deleted.
+            await check.KillAsync(StopLimit, time).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// At most three times in a minute, counting those that failed. A program that hangs takes that minute for a single try,
+    /// so the time counts as well: whoever is without a tunnel for so long has to hear of it.
+    /// </summary>
+    private async Task<bool> ComesBackAsync(CancellationToken cancel)
+    {
+        var start = time.GetTimestamp();
+        while (time.GetElapsedTime(start) < CountedFor && MayRestart())
+        {
+            Enter(TunnelState.Starting);
+            try
+            {
+                await LaunchAsync(cancel).ConfigureAwait(false);
+                return true;
+            }
+            catch (Exception error) when (error is HelperException or IOException or UnauthorizedAccessException)
+            {
+                say(new HelperEvent.LogLine($"The tunnel did not come back: {error.Message}"));
+            }
+        }
+
+        return false;
     }
 
     /// <summary>With the two known reasons for which the second try works.</summary>
@@ -251,12 +276,22 @@ internal sealed class TunnelRunner(
         try
         {
             if (folder.Journal.Add(Change.FirewallRules)) await computer.AddRulesAsync(cancel).ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            SayMissing(error);
+        }
+
+        try
+        {
             computer.SetSearchDomain(CleanUp.AdapterName, _plan!.Plan.AllowLocalNetwork ? _plan.Plan.Names.HomeSuffixes.FirstOrDefault() : null);
         }
-        catch (IOException error)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            say(new HelperEvent.LogLine($"The tunnel runs without a part of its settings: {error.Message}"));
+            SayMissing(error);
         }
+
+        void SayMissing(Exception error) => say(new HelperEvent.LogLine($"The tunnel runs without a part of its settings: {error.Message}"));
     }
 
     /// <summary>That the program runs proves nothing: names can still go past it. So one of them has to get a made-up address.</summary>

@@ -27,8 +27,18 @@ internal static class OldAdapters
     /// .NET also names those that are gone and that Windows only remembers, some of them as "down" like an unplugged cable.
     /// What sets them apart is that they carry no IP any more.
     /// </summary>
-    public static IEnumerable<NetworkInterface> Present() =>
-        NetworkInterface.GetAllNetworkInterfaces().Where(adapter => adapter.Supports(NetworkInterfaceComponent.IPv4) || adapter.Supports(NetworkInterfaceComponent.IPv6));
+    /// <exception cref="IOException">Windows does not name them, which can happen while one of them is just going away.</exception>
+    public static IReadOnlyList<NetworkInterface> Present()
+    {
+        try
+        {
+            return [.. NetworkInterface.GetAllNetworkInterfaces().Where(adapter => adapter.Supports(NetworkInterfaceComponent.IPv4) || adapter.Supports(NetworkInterfaceComponent.IPv6))];
+        }
+        catch (NetworkInformationException error)
+        {
+            throw new IOException($"Windows does not name its network adapters: {error.Message}", error);
+        }
+    }
 
     /// <summary>Without those that are present: a 3.x may be connected right now.</summary>
     internal static IReadOnlyList<string> LeftBehind(IEnumerable<KnownAdapter> known, IReadOnlyCollection<string> present) =>

@@ -65,6 +65,16 @@ public sealed class CoreFolderTests : IDisposable
         Assert.Equal(Good, File.ReadAllText(folder.Program));
     }
 
+    /// <summary>Otherwise a hole in versions.json would switch the comparison off without a word.</summary>
+    [Fact]
+    public void Without_a_checksum_in_the_list_nothing_is_started()
+    {
+        Write(Path.Combine(Core, "3.99.0"), "box", Good);
+        var folder = new CoreFolder(Core, new Version(3, 99, 0), Beside, new Dictionary<string, string>(), "box", new FakeComputer());
+
+        Assert.Equal(HelperProblem.CoreNotTrusted, Assert.Throws<HelperException>(folder.Prepare).Problem);
+    }
+
     [Fact]
     public void Older_versions_are_removed_and_nothing_else()
     {

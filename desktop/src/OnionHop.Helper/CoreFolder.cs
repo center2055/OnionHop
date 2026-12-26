@@ -28,6 +28,7 @@ internal sealed class CoreFolder(
     /// <exception cref="HelperException">The file is missing, or it is another one.</exception>
     public void Prepare()
     {
+        if (!programs.ContainsKey(programName)) throw new HelperException(HelperProblem.CoreNotTrusted, $"This version knows no checksum for {programName}.");
         computer.ProtectFolder(root, othersMayRead: true);
         computer.ProtectFolder(_folder, othersMayRead: true);
         foreach (var (name, checksum) in programs)

@@ -49,5 +49,16 @@ internal interface ICoreProcess : IDisposable
     /// <summary>The exit code. By then every line was handed on.</summary>
     Task<int> Ended { get; }
 
+    /// <summary>Does not wait for the end.</summary>
     void Kill();
+}
+
+internal static class CoreProcessEnd
+{
+    /// <summary>After the limit it can still be there. The clean-up then tries once more and says so.</summary>
+    public static async Task KillAsync(this ICoreProcess process, TimeSpan limit, TimeProvider time)
+    {
+        process.Kill();
+        await ((Task)process.Ended).WaitAsync(limit, time).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+    }
 }

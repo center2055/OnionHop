@@ -31,7 +31,8 @@ the computer. Please report it in both cases, because it must not happen.
 | --- | --- |
 | Turn on the tunnel and choose "No" | OnionHop says that you declined. It does not show another error and does not ask again by itself. |
 | Turn on the tunnel again | Windows asks again. "Yes" works. |
-| Turn on the tunnel and leave the question open for three minutes, then choose "Yes" | The tunnel comes up all the same. |
+| Turn on the tunnel and leave the question open for one minute, then choose "Yes" | The tunnel comes up all the same. |
+| Turn on the tunnel and leave the question open until Windows takes it away (after some minutes) | The same as after "No". Please write down what OnionHop says. |
 | Turn on the tunnel, leave the question open and cancel in OnionHop | OnionHop is ready again at once. A "Yes" that comes afterwards starts no tunnel. |
 
 ## 3. Another account is the administrator

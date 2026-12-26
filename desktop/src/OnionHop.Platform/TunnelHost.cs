@@ -41,7 +41,7 @@ public sealed class TunnelHost : ITunnelHost
         {
             if (_talk is { IsOver: false }) return null;
             var code = RandomNumberGenerator.GetHexString(CodeLength);
-            var talk = new HelperTalk(new HelperConnection(await _starter.StartAsync(code, cancel).ConfigureAwait(false)), happened => Happened?.Invoke(happened), Over);
+            var talk = new HelperTalk(new HelperConnection(await _starter.StartAsync(code, cancel).ConfigureAwait(false)), code, happened => Happened?.Invoke(happened), Over);
             talk.Begin();
             var refusal = await WelcomeAsync(talk, code, cancel).ConfigureAwait(false);
             if (refusal is null) _talk = talk;
@@ -60,6 +60,9 @@ public sealed class TunnelHost : ITunnelHost
     public async Task<Reason?> StartAsync(RoutingPlan plan, bool block, CancellationToken cancel)
     {
         if (_talk is not { } talk) return new Reason(ReasonCode.HelperDidNotStart, "There is no helper.");
+
+        // The helper looks at it again. But a plan beyond the limits can also be too long for the pipe.
+        if (PlanCheck.Check(plan) is { } wrong) return new Reason(ReasonCode.Internal, $"The plan is refused: {wrong}.");
         var answer = talk.AskAsync(new HelperCommand.StartTunnel(plan, block));
         try
         {

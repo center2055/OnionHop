@@ -172,6 +172,23 @@ public sealed class HelperSessionTests
         Assert.True(first.Computer.Rules);
     }
 
+    /// <summary>Between the Hello and the start the other one was ended by force, after a note and before the change itself.</summary>
+    [Fact]
+    public async Task What_the_other_helper_has_left_since_the_Hello_is_undone_before_a_start()
+    {
+        await using var first = new HelperLab();
+        await first.WelcomeAsync();
+        await using var second = new HelperLab { Root = first.Root, Computer = first.Computer, TimeRuns = true };
+        await second.WelcomeAsync();
+        await first.CloseAsync();
+        await File.WriteAllTextAsync(second.Journal, "Files\nTunnelProgram\nFirewallRules\nend", TestContext.Current.CancellationToken);
+
+        await second.StartAsync();
+
+        Assert.True(second.Computer.Rules);
+        Assert.Single(second.TunnelFolders);
+    }
+
     [Fact]
     public async Task A_helper_waits_for_one_that_is_just_ending()
     {
