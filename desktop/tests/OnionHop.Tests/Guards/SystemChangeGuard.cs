@@ -4,7 +4,8 @@ namespace OnionHop.Tests.Guards;
 
 /// <summary>
 /// Only the helper asks the system for changes that need an administrator. So there is one place to check for
-/// security, and "Only my browser" can never ask for a password (#84).
+/// security, and "Only my browser" can never ask for a password (#84). The proxy of the user is changed in one place
+/// for each system.
 /// </summary>
 public sealed partial class SystemChangeGuard
 {
@@ -12,6 +13,12 @@ public sealed partial class SystemChangeGuard
     private static readonly IReadOnlyDictionary<string, string> AllowedPlaces = new Dictionary<string, string>
     {
         ["src/OnionHop.Helper/"] = "The one program that runs as administrator or root.",
+        ["src/OnionHop.Platform/Windows/WinInet.cs"] = "The proxy belongs to the user, and Windows changes it without an administrator.",
+        ["src/OnionHop.Platform/Linux/GnomeProxyStore.cs"] = "The proxy belongs to the user, and GNOME changes it without an administrator.",
+        ["src/OnionHop.Platform/Linux/KdeProxyStore.cs"] = "The proxy belongs to the user, and KDE changes it without an administrator.",
+        ["src/OnionHop.Platform/MacOS/MacProxyStore.cs"] = "macOS lets the administrator of the Mac change the proxy without a password, and the helper is only for the tunnel.",
+        ["tests/OnionHop.Tests/Platform/Fake"] = "Stands in for the tools of the desktops and never runs them.",
+        ["tests/OnionHop.Tests/Platform/OnlyMyBrowserTests.cs"] = "Proves that these tools would be an error, and never runs them.",
         ["tests/OnionHop.Tests/Guards/"] = "Holds the words themselves and never runs them.",
     };
 
@@ -47,6 +54,9 @@ public sealed partial class SystemChangeGuard
     [InlineData("""Run("ip6tables", "-F");""")]
     [InlineData("""Run("pfctl", "-d");""")]
     [InlineData("""Run("networksetup", "-setwebproxy");""")]
+    [InlineData("""Run("gsettings", "set");""")]
+    [InlineData("""Run("kwriteconfig6", "--file");""")]
+    [InlineData("""var entry = "InternetSetOptionW";""")]
     public void A_wrong_call_is_found(string line)
     {
         Assert.Single(Find(new SourceFile("src/OnionHop.Core/A.cs", line)));
@@ -81,7 +91,7 @@ public sealed partial class SystemChangeGuard
     }
 
     // The commands of PowerShell that only read begin with Get.
-    [GeneratedRegex(@"\b(runas|pkexec|sudo|administrator privileges|netsh|schtasks|nft|ip6?tables|pfctl|networksetup|(?!Get-)\w+-(NetFirewall|ScheduledTask|DnsClient)\w*)\b|""sc""|\bsc(\.exe|\s+(create|config|start|stop|delete|sdset|failure))\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(runas|pkexec|sudo|administrator privileges|netsh|schtasks|nft|ip6?tables|pfctl|networksetup|gsettings|kwriteconfig\d?|InternetSetOption[AW]?|(?!Get-)\w+-(NetFirewall|ScheduledTask|DnsClient)\w*)\b|""sc""|\bsc(\.exe|\s+(create|config|start|stop|delete|sdset|failure))\b", RegexOptions.IgnoreCase)]
     private static partial Regex SystemChange();
 
     [GeneratedRegex(@"^[ \t]*[#;][^\r\n]*", RegexOptions.Multiline)]

@@ -189,9 +189,22 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
             return _set.Contains(store) ? throw new IOException("The setting of the desktop is gone.") : noted;
         }
 
-        var before = now.Select(value => noted.Find(old => IsAbout(old, store, value) && old.Own == value.Value) is { } old ? value with { Value = old.Before } : value);
+        var before = now.GroupBy(value => value.Part).SelectMany(part => Before(store, [.. part], noted));
         await WriteAsync(store, now, before.Reverse(), CancellationToken.None).ConfigureAwait(false);
         return noted.Where(old => !now.Any(value => IsAbout(old, store, value)));
+    }
+
+    /// <summary>
+    /// Each value that is still ours as it was before. The switch at the end needs a closer look: it says "by hand" for our
+    /// proxy and also for the one that the user has entered meanwhile, and that one has to stay on.
+    /// </summary>
+    private static IEnumerable<ProxyValue> Before(IProxyStore store, ImmutableArray<ProxyValue> part, List<NotedValue> noted)
+    {
+        var ours = part.Select(value => Noted(value) is { } old ? value with { Value = old.Own } : value);
+        var isOurs = store.Describe(part).SequenceEqual(store.Describe([.. ours]));
+        return part.Select(value => Noted(value) is { } old && old.Own == value.Value && (isOurs || value != part[^1]) ? value with { Value = old.Before } : value);
+
+        NotedValue? Noted(ProxyValue value) => noted.Find(old => IsAbout(old, store, value));
     }
 
     /// <summary>

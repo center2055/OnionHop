@@ -28,7 +28,8 @@ public sealed class TcpRelayTests
         tor.Shutdown(SocketShutdown.Both);
 
         await running.WaitAsync(FakeTorLab.Patience, TestContext.Current.CancellationToken);
-        Assert.Equal(6, await program.ReceiveAsync(new byte[100], TestContext.Current.CancellationToken));
+        client.Shutdown(SocketShutdown.Send);
+        Assert.Equal("answer".Length, await program.ReceiveAsync(new byte[100], TestContext.Current.CancellationToken));
     }
 
     private static async Task<(Socket One, Socket Other)> PairAsync()

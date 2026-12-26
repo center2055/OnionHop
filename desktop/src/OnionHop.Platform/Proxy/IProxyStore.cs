@@ -18,7 +18,10 @@ internal interface IProxyStore
     /// <summary>Stands in the note on the disk.</summary>
     string Name { get; }
 
-    /// <summary>Every setting that decides about the proxy, those that switch it on at the end. Null: this computer does not have this place.</summary>
+    /// <summary>
+    /// Every setting that decides about the proxy, part by part, and the one that switches it on is the last of its part.
+    /// Null: this computer does not have this place.
+    /// </summary>
     Task<ImmutableArray<ProxyValue>?> ReadAsync(CancellationToken cancel);
 
     /// <summary>The same settings with a proxy on this computer. Without a port for HTTP only SOCKS is set.</summary>

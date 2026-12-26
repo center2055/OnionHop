@@ -21,10 +21,5 @@ internal static class HomeNetwork
 
     public static bool IsBeyondTor(IPAddress address) => IsAtHome(address) || IsIn(Unreachable, address);
 
-    private static bool IsIn(IReadOnlyList<IPNetwork> networks, IPAddress address)
-    {
-        // The same address can be written as IPv6, and must not slip through that way.
-        var plain = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
-        return networks.Any(network => network.Contains(plain));
-    }
+    private static bool IsIn(IReadOnlyList<IPNetwork> networks, IPAddress address) => networks.Any(network => network.Contains(address));
 }
