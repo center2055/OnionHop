@@ -82,27 +82,32 @@ internal sealed class NetworkMemory
         : null;
 
     /// <summary>
-    /// Adds what 3.x remembered in its three files. What is newer here stays, so this can be done again at any time. A file
+    /// Adds what 3.x remembered in its three files. What is newer here stays, so it does no harm to do this twice. A file
     /// that is missing (null) or damaged adds nothing. 3.x named most networks after an address that it had asked a server
     /// for. V4 does not ask, so only the networks named after their router can be found again.
     /// </summary>
     public NetworkMemory WithOldVersion(string? winners, string? failures, string? country)
     {
+        ImmutableArray<MemoryEntry> failed =
+        [
+            .. _failed,
+            .. from entry in Read(failures, PlanningJson.Default.DictionaryStringDateTimeOffset) ?? []
+               let end = entry.Key.LastIndexOf('|')
+               where end > 0
+               let old = Old(entry.Key[..end], entry.Key[(end + 1)..], entry.Value)
+               where old is not null
+               select old,
+        ];
         var worked =
             from entry in Read(winners, PlanningJson.Default.DictionaryStringOldWinner) ?? []
             where entry.Value is not null
-            select Old(entry.Key, entry.Value.Transport, entry.Value.SucceededUtc);
-        var failed =
-            from entry in Read(failures, PlanningJson.Default.DictionaryStringDateTimeOffset) ?? []
-            let end = entry.Key.LastIndexOf('|')
-            where end > 0
-            select Old(entry.Key[..end], entry.Key[(end + 1)..], entry.Value);
-        var old = Read(country, PlanningJson.Default.OldCountry);
-        var isNewer = old is not null && CountryTable.CodeOf(old.Country) is not null && (_country is null || old.DetectedUtc > _country.At);
-        return new NetworkMemory(
-            _worked.Concat(worked.OfType<MemoryEntry>()),
-            _failed.Concat(failed.OfType<MemoryEntry>()),
-            isNewer ? new(CountryTable.CodeOf(old!.Country)!, old.DetectedUtc) : _country);
+            let old = Old(entry.Key, entry.Value.Transport, entry.Value.SucceededUtc)
+            where old is not null && !failed.Any(later => (later.Network, later.Transport) == (old.Network, old.Transport) && later.At > old.At)
+            select old;
+        var place = Read(country, PlanningJson.Default.OldCountry);
+        var isNewer = place is not null && (_country is null || place.DetectedUtc > _country.At);
+        var memory = new NetworkMemory(_worked.Concat(worked), failed, _country);
+        return isNewer ? memory.WithCountry(place!.Country, place.DetectedUtc) : memory;
     }
 
     private static MemoryEntry? Old(string network, string transport, DateTimeOffset at) =>

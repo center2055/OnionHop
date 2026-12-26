@@ -62,6 +62,7 @@ public sealed class NetworkMemoryTests
             .WithSuccess(Home, Transport.Obfs4, Now.AddMinutes(1));
 
         Assert.Equal([Transport.Snowflake], memory.In(Home, Now.AddMinutes(1)).Failed);
+        Assert.Empty(memory.WithSuccess(Home, Transport.Snowflake, Now.AddMinutes(2)).In(Home, Now.AddMinutes(2)).Failed);
     }
 
     [Fact]
@@ -167,6 +168,17 @@ public sealed class NetworkMemoryTests
         var newer = NetworkMemory.Empty.WithSuccess(Home, Transport.WebTunnel, Now).WithCountry("DE", Now);
 
         Assert.Equal(newer.ToJson(), newer.WithOldVersion(winners, null, country).ToJson());
+    }
+
+    [Fact]
+    public void A_winner_of_3x_that_failed_later_does_not_come_back() // (#98)
+    {
+        const string winners = """{"IR/gw:192.0.2.1": {"Transport": "snowflake", "UseBridges": true, "SucceededUtc": "2026-01-15T10:00:00+00:00"}}""";
+        const string failures = """{"IR/gw:192.0.2.1|snowflake": "2026-01-15T11:00:00+00:00"}""";
+        var failedHere = NetworkMemory.Empty.WithOldVersion(winners, null, null).WithFailure(Home, Transport.Snowflake, FromNetwork, Now);
+
+        Assert.Null(NetworkMemory.Empty.WithOldVersion(winners, failures, null).In(Home, Now).Worked);
+        Assert.Null(failedHere.WithOldVersion(winners, null, null).In(Home, Now).Worked);
     }
 
     [Theory]

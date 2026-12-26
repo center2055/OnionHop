@@ -61,6 +61,10 @@ public sealed class BridgeTextTests
         }
     }
 
+    [Fact]
+    public void A_mark_of_a_web_page_inside_a_line_does_not_tear_it() =>
+        Assert.Equal((Sample.Obfs4(), null), Told(Assert.Single(BridgeText.Read($"<p><b>obfs4</b> {Sample.Obfs4()["obfs4 ".Length..].Replace(" cert", "</a> <wbr>cert", StringComparison.Ordinal)}</p>"))));
+
     [Theory]
     [InlineData("[26.12.25, 10:12:13] Jane Doe: {0}")]
     [InlineData("Jane Doe, [26.12.2025 10:12] {0}")]
