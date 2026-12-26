@@ -40,7 +40,7 @@ public sealed class LocalServer : IAsyncDisposable
         }
         catch (Exception e) when (e is SocketException or InvalidOperationException)
         {
-            // The second one is what a listener says that is closed between two calls.
+            // The listener was closed, while it waited or just before.
             await Task.WhenAll(talks).WaitAsync(FakeTorLab.Patience);
         }
     }
