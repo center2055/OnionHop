@@ -33,7 +33,7 @@ jobs:
           - { desktop: Windows, os: windows-2025 }
           - { desktop: GNOME, os: ubuntu-24.04 }
           - { desktop: KDE 5, os: ubuntu-24.04, kde: 5 }
-          - { desktop: KDE 6, os: ubuntu-24.04, kde: 6 }
+          - { desktop: KDE 6, os: ubuntu-26.04, kde: 6 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     continue-on-error: true

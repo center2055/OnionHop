@@ -29,6 +29,10 @@ internal static class RealBrowser
         {
             await browser.WaitForExitAsync().WaitAsync(Patience);
         }
+        catch (TimeoutException)
+        {
+            // Firefox stays if a page never ends. What it has asked for until then is enough.
+        }
         finally
         {
             browser.Kill(entireProcessTree: true);
