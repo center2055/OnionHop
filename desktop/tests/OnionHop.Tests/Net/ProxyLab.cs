@@ -10,6 +10,9 @@ namespace OnionHop.Tests.Net;
 /// <summary>The HTTP proxy in front of a FakeTor, behind which example.org is a website on this computer.</summary>
 internal sealed class ProxyLab : IAsyncDisposable
 {
+    /// <summary>A name that no DNS server knows. Whoever opens it has left the name to Tor.</summary>
+    public const string Onion = "exampleexampleexampleexampleexampleexampleexampleexample.onion";
+
     private readonly FakeTorLab _lab = new();
     private readonly ScriptedSite _site;
 
@@ -32,7 +35,7 @@ internal sealed class ProxyLab : IAsyncDisposable
 
     private TorScript Script => ReadyScripts.GoodDirectStart.With(
         new TorSite("example.org") { Server = _site.EndPoint },
-        new TorSite("onionhop.invalid") { Server = _site.EndPoint },
+        new TorSite(Onion) { Server = _site.EndPoint },
         new TorSite("slow.example") { Fails = "TIMEOUT" });
 
     /// <summary>Asks for one page and hangs up.</summary>

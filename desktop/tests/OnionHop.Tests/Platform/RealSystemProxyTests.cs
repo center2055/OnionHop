@@ -55,7 +55,7 @@ public sealed class RealSystemProxyTests : IDisposable
         await RealDesktop.SetByHandAsync(new ProxyState(null, null, null));
     }
 
-    /// <summary>A site that no DNS server knows, so it can only open if the browser leaves the name to Tor.</summary>
+    /// <summary>An onion address opens only if the browser leaves the name to Tor.</summary>
     [Theory]
     [InlineData("edge", false)]
     [InlineData("edge", true)]
@@ -63,17 +63,17 @@ public sealed class RealSystemProxyTests : IDisposable
     [InlineData("chrome", true)]
     [InlineData("firefox", false)]
     [InlineData("firefox", true)]
-    public async Task A_browser_goes_through_Tor(string browser, bool socksOnly)
+    public async Task A_browser_opens_onion_addresses_through_Tor(string browser, bool socksOnly)
     {
         Assert.SkipWhen(RealBrowser.Find(browser) is null, "It is not installed here.");
         await using var lab = new ProxyLab();
         using var proxy = SystemProxy.OfThisComputer(_folder, TimeProvider.System);
         Assert.Null(await proxy.SetAsync(new LocalPorts(lab.Tor.SocksPort.Port, lab.Address.Port, []), socksOnly, Cancel));
 
-        await RealBrowser.OpenAsync(browser, "http://onionhop.invalid/");
+        await RealBrowser.OpenAsync(browser, $"http://{ProxyLab.Onion}/");
         await proxy.RestoreAsync();
 
-        Assert.Contains("onionhop.invalid", lab.Tor.Requests.Select(request => request.Host));
+        Assert.Contains(ProxyLab.Onion, lab.Tor.Requests.Select(request => request.Host));
         Assert.DoesNotContain(lab.Tor.Requests, request => !request.IsByName);
     }
 

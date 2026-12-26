@@ -217,7 +217,7 @@ public sealed class HttpProxyTests
     [Theory]
     [InlineData("198.51.100.7:443", "198.51.100.7", 443)]
     [InlineData("[2001:db8::7]:8443", "2001:db8::7", 8443)]
-    [InlineData("exampleonionaddress.onion:80", "exampleonionaddress.onion", 80)]
+    [InlineData("example.onion:80", "example.onion", 80)]
     public async Task Every_kind_of_address_reaches_Tor(string target, string host, int port)
     {
         await using var lab = new ProxyLab();
