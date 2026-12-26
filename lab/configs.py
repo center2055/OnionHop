@@ -3,7 +3,10 @@
 plan() follows the order of the rules in section 7a of the design. The keyword arguments switch single
 rules off or change a value; that is how the counter tests are made."""
 import json
+import re
 import sys
+
+import recommended
 
 DNS_THROUGH_TOR = "1.1.1.1"          # only ever reached through the SOCKS port, never directly
 
@@ -210,7 +213,33 @@ def main():
         {"kind": "country", "value": "de", "path": "direct"},
         {"kind": "country", "value": "de", "path": "blocked"},
     ]
+    # The recommended plan as one piece (recommended.py). The names with "e1..." are fixed, because a rule or list holds them.
+    final_sites = [
+        {"kind": "category", "value": "category-ads-all", "path": "blocked"},
+        {"kind": "domain", "value": "both.example", "path": "blocked"},
+        {"kind": "domain", "value": "both.example", "path": "direct"},
+        {"kind": "domain", "value": "e1namedirect.github.io", "path": "direct"},
+        {"kind": "country", "value": "de", "path": "direct"},
+        {"kind": "range", "value": rng + "/32", "path": "direct"},
+        {"kind": "range", "value": "203.0.113.0/24", "path": "blocked"},
+    ]
+    a = env["apps"]
+    final = {
+        "default": "tor", "socks": 19050, "dns": DNS_THROUGH_TOR, "lists": env["srs"], "sites": final_sites,
+        "apps": [{"paths": a["tor"], "path": "tor", "login": "app1"}, {"regex": a["folder"][0], "path": "tor", "login": "app2"},
+                 {"regex": r"(?i)(^|[\\/])" + re.escape(a["name"][0]) + "$", "path": "tor", "login": "app3"},
+                 {"paths": a["direct"], "path": "direct"}, {"paths": a["blocked"], "path": "blocked"}],
+        "engine": env["engine"], "engine_udp": True, "lab_direct": env["runner"],
+        "engine_names": ["e1fronta.github.io", "e1frontb.github.io", "e1frontc.github.io"],
+        "check": {"name": "e1check.names.example", "port": 80, "login": "check"},
+        "search": [env["suffix"]] if env["suffix"] else [], "switch_port": 19090, "switch_secret": "lab",
+    }
     configs = {
+        "final-whole": recommended.build(final),
+        "final-both": recommended.build({**final, "sites": sites_blocked}),
+        "final-some": recommended.build({**final, "default": "direct"}),
+        "final-real": recommended.build({**final, "socks": 19150, "sites": final_sites[:1] + final_sites[4:5], "engine_names": ["@ENGINENAMES@"],
+                                         "check": {"name": "www.example.org", "port": 80, "login": "check"}}),
         "whole": plan(env),
         "whole-loose": plan(env, strict=False, nx_empty=False),
         "whole-noengine": plan(env, engine_rule=False),

@@ -65,6 +65,7 @@ static class Probe
                 case "ctrlc": return CtrlC(int.Parse(a[1]));
                 case "flush": Console.WriteLine(DnsFlushResolverCache()); return 0;
                 case "pac": return Pac(int.Parse(a[1]), a[2]);
+                case "mdns": return Mdns(a[1], a[2]);
                 case "loopadapter": Console.WriteLine(LoopAdapter.Add()); return 0;
                 default: Console.WriteLine(One(a)); return 0;
             }
@@ -573,6 +574,31 @@ static class Probe
             var s = l.AcceptSocket();
             try { s.ReceiveTimeout = 3000; s.Receive(new byte[4096]); s.Send(answer); s.Shutdown(SocketShutdown.Send); s.Receive(new byte[100]); } catch (SocketException) { }
             s.Close();
+        }
+    }
+
+    // A printer at home that knows its own name: answers questions for .local by multicast on the real adapter.
+    static int Mdns(string local, string log)
+    {
+        var f = new StreamWriter(log, true) { AutoFlush = true };
+        var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        s.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+        s.Bind(new IPEndPoint(IPAddress.Any, 5353));
+        s.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, new MulticastOption(IPAddress.Parse("224.0.0.251"), IPAddress.Parse(local)));
+        var d = new byte[4096];
+        while (true)
+        {
+            EndPoint from = new IPEndPoint(IPAddress.Any, 0);
+            try
+            {
+                var n = s.ReceiveFrom(d, ref from);
+                if (n < 13 || (d[2] & 0x80) != 0) continue;
+                string name; int type;
+                var a = LocalDns.Reply(d, n, "mdns", local, out name, out type);
+                f.WriteLine(new Json().N("t", Now()).S("kind", "mdns").S("name", name).N("type", type));
+                if (name.EndsWith(".local", StringComparison.OrdinalIgnoreCase) && type == 1) s.SendTo(a, from);
+            }
+            catch (Exception) { }
         }
     }
 

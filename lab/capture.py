@@ -97,7 +97,7 @@ def main():
     tokens = [(t, t.lower().encode()) for t in want["tokens"]]
     nb = [(t, netbios(t)[:20]) for t in want["tokens"]]
     addresses = {ipaddress.ip_address(a) for a in want["addresses"]}
-    fake = [ipaddress.ip_network("198.18.0.0/15"), ipaddress.ip_network("fdfe:dcba:9800::/40")]
+    fake = [ipaddress.ip_network("198.18.0.0/15"), ipaddress.ip_network("fdfe:dcba:9800::/40"), ipaddress.ip_network("fd6f:6e69:6f6e::/48")]
     tunnel = [ipaddress.ip_network("172.19.0.0/30"), ipaddress.ip_network("fdfe:dcba:9876::/126")]
     events, seen, count, first, last, inside, icmp = [], set(), {}, None, None, 0, []
     for link, t, raw in blocks(sys.argv[1]):

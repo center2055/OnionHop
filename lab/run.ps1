@@ -63,6 +63,12 @@ try {
     & "$env:SystemRoot\System32\tar.exe" -xzf "$Lab\dl\tor.tar.gz" -C "$Lab\tor"
     $TorExe = "$Lab\tor\tor\tor.exe"
     $Lyrebird = "$Lab\tor\tor\pluggable_transports\lyrebird.exe"
+    # every host name in the lines of the real bridges: the server, fronts, the cache, the STUN servers
+    $EngineNames = @(([IO.File]::ReadAllText("$Lab\tor\tor\pluggable_transports\pt_config.json") | ConvertFrom-Json).bridges.snowflake | ForEach-Object {
+            [regex]::Matches($_, '(?:url|ampcache)=https?://([^/:\s]+)') | ForEach-Object { $_.Groups[1].Value }
+            [regex]::Matches($_, 'fronts?=(\S+)') | ForEach-Object { $_.Groups[1].Value -split ',' }
+            [regex]::Matches($_, 'stuns?:([^:,\s]+)') | ForEach-Object { $_.Groups[1].Value } } | Where-Object { $_ -match '^[A-Za-z0-9._-]+$' } | Sort-Object -Unique)
+    [void]$Notes.Add("host names in the lines of the real bridges: $($EngineNames.Count)")
     [void]$Notes.Add("sing-box folder holds: $((Get-ChildItem "$Lab\vpn").Name -join ', ') (no wintun.dll beside it)")
 
     # ---- the machine -------------------------------------------------------------------------------

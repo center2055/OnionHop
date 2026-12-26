@@ -134,7 +134,8 @@ function Report-Sites {
         Row $g '.onion with a country rule in the plan' 'Tor gets the name' ((Txt $R["s10$v"]) + '; Tor: ' + (TorText "s10$v")) (@(TorSaw "s10$v" | Where-Object { $_.atyp -eq 'name' }).Count -gt 0)
         Row $g 'bare address, name only in the request (own name lookup of a browser)' 'refused by category' ((Txt $R["s11$v"]) + '; Tor: ' + (TorText "s11$v")) ([bool]$R["s11$v"].err)
         Row $g 'counter test: the same without sniff' 'Tor' (Txt $R.x3) (IsTor $R.x3)
-        Row $g 'name that does not exist' 'refused' ((Txt $R["s12$v"]) + '; Tor: ' + (TorText "s12$v")) ([bool]$R["s12$v"].err)
+        if ($v) { Row $g 'name that does not exist' 'fact: a made-up address, and Tor has to refuse the name (this stand-in answers everything)' ((Txt $R["s12$v"]) + '; Tor: ' + (TorText "s12$v")) 'info' }
+        else { Row $g 'name that does not exist' 'refused' ((Txt $R["s12$v"]) + '; Tor: ' + (TorText "s12$v")) ([bool]$R["s12$v"].err) }
         Row $g 'UDP of a Tor program, other country' 'refused at once' (Txt $R["s15$v"]) (-not $R["s15$v"].answer -and $R["s15$v"].ms -lt 1500)
         Row $g 'UDP of a Tor program to a country that goes direct' 'fact' ((Txt $R["s13$v"]) + '; Tor: ' + (TorText "s13$v")) 'info'
         Row $g 'direct program by name with a country rule in the plan' $(if ($v) { 'direct' } else { 'direct, Tor is not asked' }) ((Txt $R["sd2$v"]) + '; Tor: ' + (TorText "sd2$v") + (Leak "sd2$v")) ((IsNet $R["sd2$v"]) -and ($v -or @(TorSaw "sd2$v").Count -eq 0))
@@ -343,6 +344,118 @@ function Report-Questions {
     }
 }
 
+function Report-Final {
+    $HomeLog = @(foreach ($f in 'home4', 'mdns') { if (Test-Path "$Lab\work\$f.jsonl") { Get-Content "$Lab\work\$f.jsonl" | ForEach-Object { $_ | ConvertFrom-Json } } })
+    function Real($r) { return ($r -and @($r.res).Count -gt 0 -and @($r.res | Where-Object { $_ -match '^(198\.1[89]\.|fd6f:)' }).Count -eq 0) }
+    function TorConnects([string]$id) { return @(TorSaw $id | Where-Object { $_.kind -eq 'connect' }) }
+    function Way([string]$id) { return ((Txt $R[$id]) + '; Tor: ' + (TorText $id) + (Leak $id)) }
+    function ToTor([string]$id, [string]$login) { return ((IsTor $R[$id]) -and "$($R[$id].login)" -eq $login -and (NoLeak $id) -and @(TorConnects $id | Where-Object { $_.atyp -eq 'name' }).Count -gt 0) }
+    function Refused([string]$id) { return ($R[$id].err -and @(TorConnects $id).Count -eq 0 -and (NoLeak $id)) }
+    $quick = 1500
+
+    $g = 'Counter test of the capture, without a tunnel'
+    Row $g 'question through the Windows DNS service' 'seen in the capture' (WireText 'n1') (@(WireDns 'n1').Count -gt 0)
+    Row $g 'own UDP question to the network DNS server' 'seen in the capture' (WireText 'n2') (@(WireDns 'n2').Count -gt 0)
+
+    $g = 'Recommended plan, whole computer, switch: Tor cannot answer yet'
+    Row $g 'Tor program, new name' 'Tor gets the name, own login, nothing on the wire' (Way 'fa1') (ToTor 'fa1' 'app1')
+    Row $g 'direct program, new name' 'direct at once, Tor is not asked' (Way 'fa2') ((IsNet $R.fa2) -and $R.fa2.ms -lt $quick -and @(TorSaw 'fa2').Count -eq 0)
+    Row $g 'bridge program, front name that is in EngineNames, through the Windows DNS service' "real address from the network's DNS, Tor is not asked" (Way 'fa3') ((IsNet $R.fa3) -and (Real $R.fa3) -and @(TorSaw 'fa3').Count -eq 0 -and @(WireDns 'fa3').Count -gt 0)
+    Row $g 'bridge program, UDP from port 1024 on (STUN 19302)' 'answer' (Txt $R.fa4) ([bool]$R.fa4.answer)
+    Row $g 'bridge program, UDP below port 1024 (NTP)' 'refused at once' (Txt $R.fa5) (-not $R.fa5.answer -and $R.fa5.ms -lt $quick)
+    Row $g 'the check of OnionHop itself: a program that otherwise goes direct asks for the check name' 'Tor, login check' (Way 'fa6') (ToTor 'fa6' 'check')
+    Row $g 'Tor program, site in the direct country' 'fact: the rule does not hold before Tor can answer' (Way 'fa7') 'info'
+    Row $g 'the switch with a wrong secret / the right one' '401 / 204' "$($R.fsw) / $($R.fsr)" ("$($R.fsw)" -like '401*' -and "$($R.fsr)" -like '204*')
+
+    $g = 'Recommended plan, whole computer, switch: ready'
+    Row $g 'Tor program, site not in a list' 'Tor gets the name, own login, nothing on the wire' (Way 'fb1') (ToTor 'fb1' 'app1')
+    foreach ($x in @(@('fb26', 'the same program started through its short 8.3 path', 'app1'), @('fb27', 'program named by its folder', 'app2'), @('fb28', 'program named by its file name, pattern of 3.13', 'app3'), @('fb29', 'program without a rule', ''))) { Row $g $x[1] "Tor, login $(if ($x[2]) { $x[2] } else { 'none' })" (Way $x[0]) (ToTor $x[0] $x[2]) }
+    Row $g 'country direct, Tor program' "direct to the country's address, nothing else asked than Tor" (Way 'fb2') ((IsNet $R.fb2) -and @(TorConnects 'fb2').Count -eq 0 -and (NoLeak 'fb2'))
+    Row $g 'country direct, direct program' 'direct' (Way 'fb3') (IsNet $R.fb3)
+    Row $g 'country direct, bare address' 'direct' (Txt $R.fb13) (IsNet $R.fb13)
+    Row $g 'direct program, new name that no rule by name covers' 'direct; Tor is asked for the address first' (Way 'fb4') ((IsNet $R.fb4) -and $R.fb4.ms -lt $quick -and @(TorConnects 'fb4').Count -eq 0 -and @(TorSaw 'fb4').Count -gt 0)
+    Row $g 'range direct, by name' 'direct' (Way 'fb5') (IsNet $R.fb5)
+    Row $g 'range blocked, by name' 'refused' (Way 'fb6') (Refused 'fb6')
+    Row $g 'category blocked, Tor program' 'refused, nobody is asked' (Way 'fb7') ((Refused 'fb7') -and @(TorSaw 'fb7').Count -eq 0)
+    Row $g 'category blocked, direct program' 'refused, nobody is asked' (Way 'fb8') ((Refused 'fb8') -and @(TorSaw 'fb8').Count -eq 0)
+    Row $g 'site in both lists' 'blocked' (Way 'fb9') (Refused 'fb9')
+    Row $g 'site direct by name, Tor program' "direct, asked at the network's DNS server only" (Way 'fb10') ((IsNet $R.fb10) -and @(TorSaw 'fb10').Count -eq 0)
+    Row $g 'bare address, blocked name only in the request' 'refused' (Way 'fb11') (Refused 'fb11')
+    Row $g 'bare address of a Tor program' 'Tor' (Txt $R.fb12) (IsTor $R.fb12 'app1')
+    Row $g '.onion, own question' 'Tor gets the name, own login' (Way 'fb17') (ToTor 'fb17' 'app1')
+    Row $g '.onion, TXT question' 'empty answer, nobody is asked' (Way 'fb18') ($R.fb18.rcode -eq 0 -and @($R.fb18.ans).Count -eq 0 -and @(TorSaw 'fb18').Count -eq 0 -and (NoLeak 'fb18'))
+    Row $g 'TXT question' 'answered through Tor, login of its own for names' (Way 'fb19') (@($R.fb19.ans).Count -gt 0 -and (NoLeak 'fb19') -and @($TorLog | Where-Object { $_.port -eq 53 -and $_.login -ne 'names' }).Count -eq 0)
+    Row $g 'TXT question for a name that does not exist' 'known at once, nothing on the wire' (Way 'fb20') ($R.fb20.ms -lt $quick -and @($R.fb20.ans).Count -eq 0 -and (NoLeak 'fb20'))
+    Row $g 'IPv6 address of a name / HTTPS question' 'both empty' "$(Txt $R.fb21) / $(Txt $R.fb22)" ($R.fb21.rcode -eq 0 -and @($R.fb21.ans).Count -eq 0 -and $R.fb22.rcode -eq 0 -and @($R.fb22.ans).Count -eq 0)
+    Row $g 'lifetime of a made-up address' '5 s' (Txt $R.fb33) ((Fake4 $R.fb33) -and "$(@($R.fb33.ttl)[0])" -eq '5')
+    foreach ($x in @(@('fb23', 'blocked program, name'), @('fb24', 'blocked program, bare address'), @('fb25', 'blocked program started through its short 8.3 path'))) { Row $g $x[1] 'refused' (Way $x[0]) (Refused $x[0]) }
+    Row $g 'UDP: Tor program / program without a rule' 'refused at once' "$(Txt $R.fb14) / $(Txt $R.fb15)" (-not $R.fb14.answer -and $R.fb14.ms -lt $quick -and -not $R.fb15.answer -and $R.fb15.ms -lt $quick)
+    Row $g 'UDP: direct program' 'answer' (Txt $R.fb16) ([bool]$R.fb16.answer)
+    $old = @($Capture.events | Where-Object { ($_.dst -eq '198.18.200.1' -or $_.dst -eq 'fd6f:6e69:6f6e:5::1') -and $_.src -notlike '172.19.*' -and $_.src -notlike 'fdfe:*' }).Count
+    Row $g 'made-up addresses of an earlier start, IPv4 / IPv6' 'refused, nothing on the wire' "$(Txt $R.fb30) / $(Txt $R.fb31); packets on the wire: $old" ($R.fb30.err -like '*Refused*' -and $R.fb31.err -like '*Refused*' -and $old -eq 0)
+    Row $g 'bridge program, front name in EngineNames' "real address from the network's DNS, Tor is not asked" (Way 'fb32') ((IsNet $R.fb32) -and (Real $R.fb32) -and @(TorSaw 'fb32').Count -eq 0)
+    $all = @($R.fr.series); $slow = @($all | Where-Object { [int](($_ -split ':')[1] -replace 'ms', '') -gt 4500 }).Count
+    $flood = @(Get-ChildItem "$Out\logs\*-final-whole.log" -ErrorAction SilentlyContinue | Select-String 'dropped due to flooding').Count
+    Row $g '70 connections in a row to a blocked category' 'every one refused' "$($all.Count) tries, $(@($all | Where-Object { $_ -notlike '*:no' }).Count) got through, sing-box threw away $flood, $slow waited longer than 4.5 s" ($all.Count -eq 70 -and $slow -eq 0 -and $flood -eq 0 -and @($all | Where-Object { $_ -notlike '*:no' }).Count -eq 0)
+
+    $g = 'Recommended plan, Tor stops answering'
+    Row $g 'counter test: direct program, new name, Tor hangs, switch still on ready' 'waits 3 s, then direct' (Way 'fc1') ((IsNet $R.fc1) -and $R.fc1.ms -gt 2500 -and $R.fc1.ms -lt 5000)
+    Row $g 'bridge program, front name in EngineNames, the same moment' 'at once' (Way 'fc2') ((IsNet $R.fc2) -and $R.fc2.ms -lt $quick)
+    Row $g 'counter test: bridge program, front name that is not in EngineNames' 'waits 3 s' (Way 'fc3') ((IsNet $R.fc3) -and $R.fc3.ms -gt 2500)
+    Row $g 'direct program after the switch was put back' 'at once' "switch: $($R.fsh); $(Way 'fc4')" ((IsNet $R.fc4) -and $R.fc4.ms -lt $quick)
+    Row $g 'direct program, Tor gone, switch still on ready' 'fact' (Way 'fd1') 'info'
+    Row $g 'direct program, Tor gone, switch put back' 'at once' (Way 'fd2') ((IsNet $R.fd2) -and $R.fd2.ms -lt $quick)
+
+    $g = 'Recommended plan, names at home (127.0.0.1 stands for the router, search domain "lan" on the tunnel adapter, UDP 5353, 5355 and 137 closed)'
+    function AtHome([string]$id) { return ((((Txt $R[$id]) -replace [regex]::Escape($RealIp), '<address of the printer>') + '; asked at home: ' + (HomeText $id) + '; Tor: ' + (TorText $id) + (Leak $id))) }
+    foreach ($x in @(@('fe1', 'name.lan'), @('fe2', 'name without a dot'))) { Row $g $x[1] 'its address' (AtHome $x[0]) ((@($R[$x[0]].res) -contains $RealIp) -and @(TorSaw $x[0]).Count -eq 0 -and (NoLeak $x[0])) }
+    Row $g 'name.sub.lan' 'not found, nobody is asked' (AtHome 'fe3') ($R.fe3.err -and @(HomeSaw 'fe3').Count -eq 0 -and @(TorSaw 'fe3').Count -eq 0 -and (NoLeak 'fe3'))
+    Row $g 'name without a dot that does not exist' 'only the router is asked' (AtHome 'fe4') ($R.fe4.err -and @(TorSaw 'fe4').Count -eq 0 -and (NoLeak 'fe4'))
+    Row $g 'printer service below a home name (SRV)' 'the router is asked' (AtHome 'fe5') (@(HomeSaw 'fe5').Count -gt 0 -and @(TorSaw 'fe5').Count -eq 0)
+    Row $g 'TXT question for an ordinary name' 'the router is not asked' (AtHome 'fe6') (@(HomeSaw 'fe6').Count -eq 0 -and @($R.fe6.ans).Count -gt 0)
+    Row $g 'TXT question for an ordinary name that does not exist' 'the router does not see the name with the search domain behind it' (AtHome 'fe7') (@(HomeSaw 'fe7').Count -eq 0 -and @($R.fe7.ans).Count -eq 0)
+    Row $g 'printer.local that answers by multicast' 'its address' (AtHome 'fe8') (@($R.fe8.res) -contains $RealIp)
+    $K['fe9'] = '5.77.1.10.in-addr.arpa'
+    Row $g 'PTR question for a home address' 'the router is asked' (AtHome 'fe9') (@(HomeSaw 'fe9').Count -gt 0 -and @(TorSaw 'fe9').Count -eq 0)
+    Row $g 'Tor program, ordinary name' 'Tor, the router is not asked' (AtHome 'fe10') ((IsTor $R.fe10 'app1') -and @(HomeSaw 'fe10').Count -eq 0)
+
+    $g = 'Recommended plan, country both blocked and direct, switch: ready'
+    Row $g 'Tor program, site in that country' 'refused' (Way 'fg1') (Refused 'fg1')
+    Row $g 'direct program, site in that country' 'refused: rules for sites come before the ones for programs' (Way 'fg2') (Refused 'fg2')
+    Row $g 'direct program, other site' 'direct' (Way 'fg3') (IsNet $R.fg3)
+    Row $g 'direct program, bare address in that country' 'refused' (Txt $R.fg4) ([bool]$R.fg4.err)
+
+    $g = 'Recommended plan, only some programs'
+    Row $g 'other program, new name, Tor cannot answer yet' 'direct at once' (Way 'fh0') ((IsNet $R.fh0) -and $R.fh0.ms -lt $quick)
+    Row $g 'chosen program, site not in a list' 'Tor gets the name, own login' (Way 'fh1') (ToTor 'fh1' 'app1')
+    Row $g 'chosen program, country direct' 'direct' (Way 'fh2') (IsNet $R.fh2)
+    Row $g 'other program, new name' 'direct; Tor is asked for the address first' (Way 'fh3') ((IsNet $R.fh3) -and @(TorSaw 'fh3').Count -gt 0)
+    Row $g 'other program, country direct' 'direct' (Way 'fh4') (IsNet $R.fh4)
+    Row $g 'other program, category blocked' 'refused' (Way 'fh5') (Refused 'fh5')
+    Row $g 'other program, .onion, own question' 'Tor gets the name' (Way 'fh6') (ToTor 'fh6' '')
+    Row $g 'chosen program, UDP' 'refused at once' (Txt $R.fh7) (-not $R.fh7.answer -and $R.fh7.ms -lt $quick)
+    Row $g 'other program, UDP' 'answer' (Txt $R.fh8) ([bool]$R.fh8.answer)
+    $out40 = @($Capture.events | Where-Object { $_.dst -eq '9.9.9.9' -and $_.proto -eq 'udp' -and $_.dport -eq 4481 -and $_.src -notlike '172.19.*' }).Count
+    Row $g '40 UDP packets of a chosen program that closes its socket right after each one' 'nothing leaves' "$out40 of $($R.fh9.sent) left the computer" ($out40 -eq 0 -and $R.fh9.sent -eq 40)
+    Row $g 'blocked program' 'refused' (Way 'fh10') (Refused 'fh10')
+    Row $g 'other program, TXT question' 'through Tor' (Way 'fh11') (@(TorSaw 'fh11').Count -gt 0 -and (NoLeak 'fh11'))
+
+    $g = 'Recommended plan with the real Tor: tunnel first, Germany direct, a category blocked'
+    Row $g 'Tor without a bridge' '100 %' "100 % after $($Real.final) s; switch: $($R.fsz)" ($null -ne $Real.final)
+    Row $g 'Tor with Snowflake at the same time' '100 %' "bridge lines: $($Real.snowLines), last $($Real.lastsnow) %, 100 % after $($Real.snow) s, UDP connections sent out directly: $($Real.udpDirect), IsTor through it: $(if ("$($Real.viaSnow)" -match '"IsTor":\s*(\w+)') { $Matches[1] })" ($null -ne $Real.snow)
+    foreach ($x in @(@('zs5', 'while Tor starts and the switch goes to ready', $true), @('zs6', 'afterwards, switch on ready', $false), @('zs7', 'Tor was ended, switch still on ready', $false), @('zs8', 'Tor was ended, switch put back', $true))) {
+        $ms = @($R[$x[0]].series | ForEach-Object { $p = $_ -split ':'; if ($p[2] -eq 'NET') { [int]($p[1] -replace 'ms', '') } else { -1 } })
+        $slow = @($ms | Where-Object { $_ -lt 0 -or $_ -gt 3000 }).Count
+        Row $g "direct program opens a new site every second, $($x[1])" $(if ($x[2]) { 'none waits' } else { 'fact' }) "$($ms.Count) sites, $slow failed or took longer than 3 s: $($ms -join ' ') ms (-1 = failed)" $(if ($x[2]) { $slow -eq 0 -and $ms.Count -gt 0 } else { 'info' })
+    }
+    Row $g 'Tor program, a German site' 'direct to its address' "$(Txt $R.zr1); direct connections to its address: $($Real.heiseFinal)" ($R.zr1.status -and $Real.heiseFinal -gt 0 -and "$($R.zr1.res)" -notlike '*198.18.*')
+    Row $g 'Tor program, a site that is not in Germany' 'Tor, made-up address' (Txt $R.zr2) ($R.zr2.status -and "$($R.zr2.res)" -like '*198.18.*')
+    Row $g 'Tor program, a real .onion site, own question' 'answer' (Txt $R.zr3) ([bool]$R.zr3.status)
+    Row $g 'the check of OnionHop itself' 'answer through Tor with the login of the check' "$(Txt $R.zr4); connections with that login: $($Real.checkFinal)" ($R.zr4.status -and $Real.checkFinal -gt 0)
+    Row $g 'program without a rule' 'answer through Tor' (Txt $R.zr5) ([bool]$R.zr5.status)
+    Row $g 'time to the first byte of a new name' 'fact' "$($Real.timesFinal) ms" 'info'
+}
+
 function Report-Gateway {
     $g = 'Does Windows leave the tunnel when connections fail (dead gateway detection)'
     $why = @{ none = 'nothing happened before'; blocked = '40 connections of a blocked program refused'; five = '5 connections of a blocked program refused'; few = '12 connections of a blocked program refused, 10 a second'; slowly = '15 connections of a blocked program refused, one every 1.5 s'
@@ -376,6 +489,7 @@ function Write-Report {
         'c' { Report-Real }
         'd' { Report-Questions }
         'e' { Report-Gateway }
+        'f' { Report-Final }
     }
     $left = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'OnionHopLab*' }).Count
     $fw = @(Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'sing-tun*' }).Count

@@ -5,6 +5,7 @@ function Invoke-Phases {
         'b' { Phase-DnsChange; Phase-Stop; Phase-BrowserStop; Phase-Epoch; Phase-SecondAdapter; Phase-NetworkChange }
         'c' { Phase-Real }
         'e' { Phase-Gateway }
+        'f' { Phase-Baseline; Add-IcmpRule; Phase-Final; Phase-FinalReal }
         'd' { Phase-NotThere; Phase-Stall; Phase-Refusal; Phase-Onion; Phase-Stacks }
     }
 }
@@ -610,9 +611,9 @@ function Wait-Tor([string]$kind, [int]$seconds) {
 }
 function Stop-Tor([string]$kind) { $p = $Real["p$kind"]; if ($p -and -not $p.HasExited) { [void](Read-Program "$env:SystemRoot\System32\taskkill.exe" "/F /T /PID $($p.Id)" 10) } }
 # A direct program that opens a page every second while Tor is starting.
-function Start-Series([string]$id) {
+function Start-Series([string]$id, [int]$count = 20) {
     $K[$id] = New-Token $id
-    [IO.File]::WriteAllLines("$Lab\work\$id.in", [string[]]@("$id|series|$($K[$id]).github.io|80|20|1000|timeout=12000"))
+    [IO.File]::WriteAllLines("$Lab\work\$id.in", [string[]]@("$id|series|$($K[$id]).github.io|80|$count|1000|timeout=12000"))
     return Start-Hidden $Apps.direct "batch `"$Lab\work\$id.in`" `"$Lab\work\$id.out`""
 }
 function Read-Series($p, [string]$id) {
@@ -690,6 +691,159 @@ function Phase-Real {
     Invoke-Cases @((Case 'zz1' 'tor' 'tcp|www.example.com|80|timeout=15000'), (Case 'zz2' 'direct' 'tcp|{t}.github.io|80|timeout=8000'), (Case 'zz3' 'tor' "gai|$onion"), (Case 'zz4' 'tor' "own|$onion|80|timeout=30000"), (Case 'zz5' 'direct' 'ntp|time.google.com|fam=4')) 35
     Stop-Tunnel $t 'ctrlc'
     Stop-Tor 'second'
+}
+
+# ---- the recommended plan as one piece (recommended.py) --------------------------------------------
+# A case whose name stands in the configuration and so cannot be made up here.
+function Fixed([string]$id, [string]$app, [string]$name, [string]$command) { $script:K[$id] = $name; [void]$script:Tokens.Add($name); return (Case $id $app $command.Replace('{n}', $name)) }
+
+function Phase-Final {
+    $de = 'ip-' + $CountryIp.Replace('.', '-'); $rg = 'ip-' + $RangeIp.Replace('.', '-')
+    Say '--- the recommended plan, whole computer'
+    Start-FakeTor
+    $t = Start-Tunnel 'final-whole' 200
+    Add-NameBlock
+    Set-DnsClient -InterfaceAlias $t.iface -ConnectionSpecificSuffix 'lan'      # the search domain of the network
+    Start-Sleep -Milliseconds 500
+    # the switch still says that Tor cannot answer
+    Invoke-Cases @(
+        (Case 'fa1' 'tor' 'tcp|{t}.names.example|80'),
+        (Case 'fa2' 'direct' 'tcp|{t}.github.io|80'),
+        (Fixed 'fa3' 'engine' 'e1fronta' 'tcp|{n}.github.io|80'),
+        (Case 'fa4' 'engine' 'stun|stun.l.google.com|19302'),
+        (Case 'fa5' 'engine' 'ntp|time.google.com|fam=4'),
+        (Fixed 'fa6' 'engine' 'e1check' 'tcp|{n}.names.example|80'),
+        (Case 'fa7' 'tor' "tcp|{t}.$de.names.example|80")
+    ) 12
+    $script:R['fsw'] = Set-TorReady $true 'wrong'
+    $script:R['fsr'] = Set-TorReady $true
+    $cases = @(
+        (Case 'fb1' 'tor' 'tcp|{t}.names.example|80'),
+        (Case 'fb2' 'tor' "tcp|{t}.$de.names.example|80"),
+        (Case 'fb3' 'direct' "tcp|{t}.$de.names.example|80"),
+        (Case 'fb4' 'direct' 'tcp|{t}.github.io|80'),
+        (Case 'fb5' 'tor' "tcp|{t}.$rg.names.example|80"),
+        (Case 'fb6' 'tor' 'tcp|{t}.ip-203-0-113-9.names.example|80'),
+        (Case 'fb7' 'tor' 'tcp|{t}.doubleclick.net|80'),
+        (Case 'fb8' 'direct' 'tcp|{t}.doubleclick.net|80'),
+        (Case 'fb9' 'tor' 'tcp|{t}.both.example|80'),
+        (Fixed 'fb10' 'tor' 'e1namedirect' 'tcp|{n}.github.io|80'),
+        (Case 'fb11' 'tor' 'tcp|1.1.1.1|80|host={t}.doubleclick.net'),
+        (Case 'fb12' 'tor' 'tcp|1.1.1.1|80'),
+        (Case 'fb13' 'tor' "tcp|$CountryIp|80"),
+        (Case 'fb14' 'tor' 'ntp|time.google.com|fam=4'),
+        (Case 'fb15' 'other' 'ntp|time.google.com|fam=4'),
+        (Case 'fb16' 'direct' 'ntp|time.google.com|fam=4'),
+        (Case 'fb17' 'tor' 'own|{t}.onion|80'),
+        (Case 'fb18' 'tor' 'udpdns|8.8.8.8|{t}.onion|TXT'),
+        (Case 'fb19' 'tor' 'svc|{t}.names.example|TXT'),
+        (Case 'fb20' 'tor' 'svc|nx-{t}.names.example|TXT'),
+        (Case 'fb21' 'tor' 'udpdns|8.8.8.8|{t}.names.example|AAAA'),
+        (Case 'fb22' 'tor' 'udpdns|8.8.8.8|{t}.names.example|HTTPS'),
+        (Case 'fb23' 'blocked' 'tcp|{t}.names.example|80'),
+        (Case 'fb24' 'blocked' "tcp|$RangeIp|80"),
+        (Case 'fb25' 'blockedshort' 'tcp|{t}.names.example|80'),
+        (Case 'fb26' 'torshort' 'tcp|{t}.names.example|80'),
+        (Case 'fb27' 'folder' 'tcp|{t}.names.example|80'),
+        (Case 'fb28' 'named' 'tcp|{t}.names.example|80'),
+        (Case 'fb29' 'other' 'tcp|{t}.names.example|80'),
+        (Case 'fb30' 'tor' 'tcp|198.18.200.1|80|timeout=5000'),
+        (Case 'fb31' 'tor' 'tcp|fd6f:6e69:6f6e:5::1|80|timeout=5000'),
+        (Fixed 'fb32' 'engine' 'e1frontb' 'tcp|{n}.github.io|80'),
+        (Case 'fb33' 'tor' 'udpdns|8.8.8.8|{t}.names.example|A')
+    )
+    Invoke-Cases $cases 20
+    # many refusals of one site rule, one after the other
+    $K['fr'] = New-Token 'fr'
+    Invoke-Cases @((Case 'fr' 'other' "series|$($K['fr']).doubleclick.net|80|70|30|timeout=6000")) 25
+
+    Say '--- Tor stops answering, then the switch is put back'
+    [IO.File]::WriteAllText("$Lab\work\tor.jsonl.hang", 'x')
+    Invoke-Cases @((Case 'fc1' 'direct' 'tcp|{t}.github.io|80|timeout=9000'), (Fixed 'fc2' 'engine' 'e1frontc' 'tcp|{n}.github.io|80|timeout=9000'), (Fixed 'fc3' 'engine' 'e1frontx' 'tcp|{n}.github.io|80|timeout=9000')) 14
+    $script:R['fsh'] = Set-TorReady $false
+    Invoke-Cases @((Case 'fc4' 'direct' 'tcp|{t}.github.io|80|timeout=9000')) 12
+    Remove-Item "$Lab\work\tor.jsonl.hang"
+    Stop-FakeTor
+    [void](Set-TorReady $true)
+    Invoke-Cases @((Case 'fd1' 'direct' 'tcp|{t}.github.io|80|timeout=9000')) 12
+    [void](Set-TorReady $false)
+    Invoke-Cases @((Case 'fd2' 'direct' 'tcp|{t}.github.io|80|timeout=9000')) 12
+    Start-FakeTor
+    [void](Set-TorReady $true)
+
+    Say '--- names at home'
+    $h = Start-Hidden $Apps.other "dnsserver 127.0.0.1 53 $RealIp `"$Lab\work\home4.jsonl`""
+    New-NetFirewallRule -Name 'e1mdns' -DisplayName 'e1mdns' -Direction Inbound -Protocol UDP -LocalPort 5353 -Program $Apps.named -Action Allow | Out-Null
+    $m = Start-Hidden $Apps.named "mdns $RealIp `"$Lab\work\mdns.jsonl`""       # stands for a printer
+    Set-DnsClientServerAddress -InterfaceIndex $IfIndex -ServerAddresses '127.0.0.1'
+    Start-Sleep -Seconds 7
+    Invoke-Cases @(
+        (Case 'fe1' 'tor' 'gai|{t}.lan'),
+        (Case 'fe2' 'tor' 'gai|{t}'),
+        (Case 'fe3' 'tor' 'gai|{t}.sub.lan'),
+        (Case 'fe4' 'tor' 'gai|nx-{t}'),
+        (Case 'fe5' 'tor' 'svc|_ipp._tcp.{t}.lan|SRV'),
+        (Case 'fe6' 'tor' 'svc|{t}.names.example|TXT'),
+        (Case 'fe7' 'tor' 'svc|nx-{t}.names.example|TXT'),
+        (Case 'fe8' 'direct' 'gai|{t}.local'),
+        (Case 'fe9' 'tor' 'svc|5.77.1.10.in-addr.arpa|PTR'),
+        (Case 'fe10' 'tor' 'tcp|{t}.names.example|80')
+    ) 20
+    Set-DnsClientServerAddress -InterfaceIndex $IfIndex -ResetServerAddresses
+    foreach ($p in $h, $m) { if (-not $p.HasExited) { $p.Kill() } }
+    Remove-NetFirewallRule -Name 'e1mdns' -ErrorAction SilentlyContinue
+    Remove-NameBlock
+    Stop-Tunnel $t 'ctrlc'
+
+    Say '--- the recommended plan, the country both blocked and direct'
+    $t = Start-Tunnel 'final-both' 50
+    [void](Set-TorReady $true)
+    Invoke-Cases @((Case 'fg1' 'tor' "tcp|{t}.$de.names.example|80"), (Case 'fg2' 'direct' "tcp|{t}.$de.names.example|80"), (Case 'fg3' 'direct' 'tcp|{t}.github.io|80'), (Case 'fg4' 'direct' "tcp|$CountryIp|80")) 12
+    Stop-Tunnel $t 'ctrlc'
+
+    Say '--- the recommended plan, only some programs'
+    $t = Start-Tunnel 'final-some' 60
+    Invoke-Cases @((Case 'fh0' 'other' 'tcp|{t}.github.io|80')) 10
+    [void](Set-TorReady $true)
+    Invoke-Cases @(
+        (Case 'fh1' 'tor' 'tcp|{t}.names.example|80'), (Case 'fh2' 'tor' "tcp|{t}.$de.names.example|80"), (Case 'fh3' 'other' 'tcp|{t}.github.io|80'),
+        (Case 'fh4' 'other' "tcp|{t}.$de.names.example|80"), (Case 'fh5' 'other' 'tcp|{t}.doubleclick.net|80'), (Case 'fh6' 'other' 'own|{t}.onion|80'),
+        (Case 'fh7' 'tor' 'ntp|time.google.com|fam=4'), (Case 'fh8' 'other' 'ntp|time.google.com|fam=4'), (Case 'fh9' 'tor' 'fire|9.9.9.9|4481|40'),
+        (Case 'fh10' 'blocked' 'tcp|{t}.github.io|80'), (Case 'fh11' 'other' 'svc|{t}.names.example|TXT')
+    ) 15
+    Start-Sleep -Milliseconds 500
+    Stop-Tunnel $t 'ctrlc'
+    if (Test-Path "$Lab\work\home4.jsonl") { Copy-Item "$Lab\work\home4.jsonl" $Out }
+    if (Test-Path "$Lab\work\mdns.jsonl") { Copy-Item "$Lab\work\mdns.jsonl" $Out }
+}
+
+function Phase-FinalReal {
+    Say '--- the recommended plan and the real Tor'
+    $script:Real = @{}
+    $curl = "$env:SystemRoot\System32\curl.exe"
+    $onion = '2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wid.onion'
+    $t = Start-Tunnel 'final-real' 330 $false
+    $s = Start-Series 'zs5'
+    Start-Tor 'final'; Start-Tor 'snow'
+    Wait-Tor 'final' 90
+    $script:R['fsz'] = Set-TorReady $true
+    Read-Series $s 'zs5'
+    Invoke-Cases @((Case 'zr1' 'tor' 'tcp|www.heise.de|80|timeout=20000'), (Case 'zr2' 'tor' 'tcp|{t}.github.io|80|timeout=20000'), (Case 'zr3' 'tor' "own|$onion|80|timeout=30000"),
+        (Case 'zr4' 'engine' 'tcp|www.example.org|80|timeout=20000'), (Case 'zr5' 'other' 'tcp|www.iana.org|80|timeout=20000')) 35
+    $script:Real.timesFinal = Get-Times
+    $s = Start-Series 'zs6' 12; Read-Series $s 'zs6'
+    Wait-Tor 'snow' 150
+    if ($Real.snow) { $script:Real.viaSnow = Read-Program $curl '-s -S --max-time 30 -x socks5h://127.0.0.1:19151 https://check.torproject.org/api/ip' 35 }
+    Stop-Tor 'final'
+    $s = Start-Series 'zs7' 5; Read-Series $s 'zs7'
+    $script:R['fsy'] = Set-TorReady $false
+    $s = Start-Series 'zs8' 5; Read-Series $s 'zs8'
+    $log = Read-Shared $t.log
+    $script:Real.heiseFinal = [regex]::Matches($log, 'outbound/direct\[direct\]: outbound connection to 193\.99\.144\.8\d').Count
+    $script:Real.checkFinal = [regex]::Matches($log, 'outbound/socks\[tor-check\]: outbound connection to www\.example\.org').Count
+    $script:Real.udpDirect = [regex]::Matches($log, 'outbound/direct\[direct\]: outbound packet connection').Count
+    Stop-Tunnel $t 'ctrlc'
+    Stop-Tor 'snow'
 }
 
 function Read-Shared([string]$file) {

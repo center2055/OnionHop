@@ -44,6 +44,21 @@ function Remove-NamePolicy { Get-DnsClientNrptRule | Remove-DnsClientNrptRule -F
 function Add-NameBlock { New-NetFirewallRule -Name 'e1names' -DisplayName 'e1names' -Direction Outbound -Protocol UDP -RemotePort 5353, 5355, 137 -Action Block | Out-Null }
 function Remove-NameBlock { Remove-NetFirewallRule -Name 'e1names' -ErrorAction SilentlyContinue }
 
+# The switch "Tor can answer" (command TorReady): sing-box listens for it on 127.0.0.1, with a secret.
+function Set-TorReady([bool]$ready, [string]$secret = 'lab') {
+    $w = [Diagnostics.Stopwatch]::StartNew()
+    try {
+        $q = [Net.HttpWebRequest]::Create('http://127.0.0.1:19090/configs')
+        $q.Method = 'PATCH'; $q.Proxy = $null; $q.Timeout = 5000; $q.ContentType = 'application/json'
+        $q.Headers.Add('Authorization', "Bearer $secret")
+        $b = [Text.Encoding]::ASCII.GetBytes('{"mode":"' + $(if ($ready) { 'ready' } else { 'waiting' }) + '"}')
+        $s = $q.GetRequestStream(); $s.Write($b, 0, $b.Length); $s.Close()
+        $a = $q.GetResponse(); $code = [int]$a.StatusCode; $a.Close()
+    }
+    catch [Net.WebException] { $code = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { "$($_.Exception.Status)" } }
+    return "$code after $($w.ElapsedMilliseconds) ms"
+}
+
 function Get-ShortPath([string]$path) { return (New-Object -ComObject Scripting.FileSystemObject).GetFile($path).ShortPath }
 
 # All cases at the same time, one process per program. The answers go into $R.
@@ -89,6 +104,8 @@ function Start-Tunnel([string]$config, [int]$limit, [bool]$publicLog = $true) {
     $log = if ($publicLog) { "$Out\logs\$TunnelNo-$config.log" } else { "$Lab\work\$TunnelNo-$config.log" }
     $text = [IO.File]::ReadAllText("$Lab\configs\$config.json", [Text.Encoding]::UTF8)
     $text = $text.Replace('@IFACE@', $iface).Replace('@LOG@', $log.Replace('\', '\\'))
+    # the names of the real bridges are only in the file that sing-box reads, never in what is kept
+    if ($script:EngineNames) { $text = $text.Replace('"@ENGINENAMES@"', (@($script:EngineNames | ForEach-Object { '"' + $_ + '"' }) -join ', ')) }
     $file = "$Lab\work\$TunnelNo-$config.json"
     [IO.File]::WriteAllText($file, $text, (New-Object Text.UTF8Encoding $false))
     $w = [Diagnostics.Stopwatch]::StartNew()
@@ -135,6 +152,13 @@ function Stop-Tunnel($t, [string]$how = 'ctrlc') {
     while ((Test-Adapter $t.iface) -and $w.Elapsed.TotalSeconds -lt 12) { Start-Sleep -Milliseconds 50 }
     $t.goneMs = $w.ElapsedMilliseconds
     Say "tunnel ended ($($t.how)) after $($t.stopMs) ms, adapter gone after $($t.goneMs) ms"
+}
+
+# What the DNS server at home was asked for (127.0.0.1 stands for the router).
+function HomeSaw([string]$id) { $k = $K[$id]; return @($HomeLog | Where-Object { $_.name -and $_.name.ToLowerInvariant().Contains($k) }) }
+function HomeText([string]$id) {
+    $l = @(HomeSaw $id | ForEach-Object { "$(($_.name -replace $K[$id], '<name>')) type $($_.type)" } | Group-Object | ForEach-Object { "$($_.Count)x $($_.Name)" })
+    if ($l.Count) { return $l -join '; ' } else { return 'nothing' }
 }
 
 # ---- reading the results -------------------------------------------------------------------------
