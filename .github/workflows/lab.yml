@@ -22,7 +22,7 @@ jobs:
         timeout-minutes: 45
         env:
           ONIONHOP_DISPOSABLE_MACHINE: "1"
-        run: bash lab/run.sh second.py
+        run: bash lab/run.sh third.py
       - name: Result
         if: always()
         continue-on-error: true
@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [second-1, second-2, second-3]
+        part: [third-1, third-2]
     steps:
       - uses: actions/checkout@v4
         continue-on-error: true

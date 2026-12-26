@@ -50,6 +50,9 @@ def sniff(card, out):
                 if word:
                     counts[word[1].decode()] = counts.get(word[1].decode(), 0) + 1
                     changed = True
+                if int.from_bytes(body[2:4], "big") == 3478:
+                    counts["stun " + target] = counts.get("stun " + target, 0) + 1
+                    changed = True
                 if int.from_bytes(body[2:4], "big") == 51820:
                     guard.append(round(time.time(), 2))
                     changed = True
@@ -64,8 +67,23 @@ def sniff(card, out):
             changed = False
 
 
+def stun(address):
+    """The question "which address do you see?" (STUN), as a browser asks it before a video call."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
+        server.bind((address, 3478))
+        while True:
+            data, sender = server.recvfrom(2048)
+            if data[:2] == b"\x00\x01":
+                cookie = data[4:8]
+                seen = bytes([0, 1]) + (sender[1] ^ 0x2112).to_bytes(2, "big") + bytes(a ^ b for a, b in zip(socket.inet_aton(sender[0]), cookie))
+                server.sendto(b"\x01\x01\x00\x0c" + data[4:20] + b"\x00\x20\x00\x08" + seen, sender)
+
+
 def answers():
     """A server that answers every datagram, from the address that was asked."""
+    for last in (100, 101, 120, 121):
+        threading.Thread(target=stun, args=(f"203.0.113.{last}",), daemon=True).start()
+
     def one(family, address):
         with socket.socket(family, socket.SOCK_DGRAM) as server:
             server.bind((address, 7001))
@@ -76,9 +94,9 @@ def answers():
     one(socket.AF_INET, SERVER)
 
 
-if sys.argv[1:2] == ["sniff"]:
+if __name__ == "__main__" and sys.argv[1:2] == ["sniff"]:
     sniff(*sys.argv[2:4])
-if sys.argv[1:2] == ["answers"]:
+if __name__ == "__main__" and sys.argv[1:2] == ["answers"]:
     answers()
 
 import linux  # noqa: E402
@@ -433,4 +451,5 @@ def main():
     os._exit(0)
 
 
-main()
+if __name__ == "__main__":
+    main()

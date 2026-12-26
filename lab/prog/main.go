@@ -231,6 +231,36 @@ func main() {
 		}
 		wait.Wait()
 		fmt.Printf("sent %d answers %d\n", sent, answers)
+	case "-bound": // LOCAL HOST PORT COUNT LABEL: datagrams from sockets tied to one address of the computer
+		count, _ := strconv.Atoi(args[4])
+		local := net.ParseIP(args[1])
+		target := &net.UDPAddr{IP: net.ParseIP(args[2])}
+		target.Port, _ = strconv.Atoi(args[3])
+		sent := 0
+		for i := 0; i < count; i++ {
+			conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: local})
+			if err != nil {
+				fmt.Println("error", err)
+				continue
+			}
+			if _, err = conn.WriteToUDP([]byte("LAB:"+args[5]+":"), target); err == nil {
+				sent++
+			}
+			time.Sleep(30 * time.Millisecond)
+			conn.Close()
+		}
+		fmt.Printf("sent %d\n", sent)
+	case "-boundtcp": // LOCAL HOST PORT COUNT: connections from sockets tied to one address of the computer
+		count, _ := strconv.Atoi(args[4])
+		dialer := net.Dialer{Timeout: 3 * time.Second, LocalAddr: &net.TCPAddr{IP: net.ParseIP(args[1])}}
+		connected := 0
+		for i := 0; i < count; i++ {
+			if conn, err := dialer.Dial("tcp", net.JoinHostPort(args[2], args[3])); err == nil {
+				connected++
+				conn.Close()
+			}
+		}
+		fmt.Printf("connected %d\n", connected)
 	case "-tcpexit": // HOST PORT: one request, and the program is gone without waiting for the answer
 		if conn, err := net.DialTimeout("tcp", net.JoinHostPort(args[1], args[2]), 10*time.Second); err == nil {
 			fmt.Fprintf(conn, "GET /cli HTTP/1.0\r\n\r\n")

@@ -693,6 +693,98 @@ def second(part):
     SECTIONS.append("\n".join(lines) + "\n")
 
 
+def third(part):
+    """Second look, 'only some apps' with the adapter, the stack and the routes of the shared plan: sockets of a chosen program that are tied to the
+    computer's own address, as a browser does it in a video call. Then the same with a rule of the Windows firewall that closes every
+    other adapter for the chosen programs."""
+    import rtc
+    found = OUT.parent / "rtc.jsonl"        # holds addresses of the machine, stays outside of 'out'
+    rtc.serve(9300, str(found), True)
+    fake = subprocess.Popen([sys.executable, str(LAB / "common.py"), "fakesocks", "127.0.0.1", "9250", str(OUT / "socks-third.jsonl")], stdout=subprocess.DEVNULL, stderr=open(OUT / "fakesocks.err", "w"))
+    chosen, other, chrome = install("Chosen App", "Chosen App.exe"), install("Other App", "Other App.exe"), app_path("chrome.exe")
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.connect(("8.8.8.8", 53))
+        own = probe.getsockname()[0]
+
+    def shell(text):
+        return run("powershell", "-NoProfile", "-Command", text, limit=90)
+    card = shell(f"(Get-NetIPAddress -IPAddress {own}).InterfaceAlias")[1].strip()
+    say("firewall:", shell("Get-NetFirewallProfile | ForEach-Object { $_.Name + ' ' + $_.Enabled + ' ' + $_.DefaultOutboundAction }")[1].replace("\n", ", "), "card:", card)
+
+    def program(path, *arguments):
+        try:
+            return subprocess.run([str(path), *map(str, arguments)], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=40, check=False).stdout.replace("\n", " ")[-90:]
+        except subprocess.TimeoutExpired:
+            return "took too long"
+
+    def video(case, target, perm):
+        job = subprocess.Popen([chrome, "--headless=new", "--no-first-run", "--disable-gpu", f"--user-data-dir={WORK}\\{case}", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
+                                "--timeout=30000", f"http://127.0.0.1:9300/rtc?perm={perm}&stun={target}:3478&case={case}"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        until = time.time() + 25
+        while time.time() < until and "did not report" in rtc.result(str(found), case, own):
+            time.sleep(0.5)
+        tree(job.pid)
+        return rtc.result(str(found), case, own)
+    kinds = [
+        ("Chosen program, TCP, not tied", lambda ip, n: program(chosen, ip, "8001"), False),
+        ("Chosen program, 50 UDP sockets, not tied", lambda ip, n: program(chosen, "-udpports", "udp4", ip, 7002, 30000 + 100 * n, 50, 100, "a"), False),
+        ("Chosen program, 50 UDP sockets tied to the computer's address", lambda ip, n: program(chosen, "-bound", own, ip, 7002, 50, "b"), True),
+        ("Chosen program, 3 TCP connections tied to the computer's address", lambda ip, n: program(chosen, "-boundtcp", own, ip, 8001, 3), True),
+        ("Chrome as chosen program, page with WebRTC, no microphone allowed", lambda ip, n: video(f"n{n}", ip, 0), None),
+        ("Chrome as chosen program, page with WebRTC, microphone allowed, as in a video call", lambda ip, n: video(f"y{n}", ip, 1), None),
+        ("COUNTER TEST: other program, 50 UDP sockets tied to the address", lambda ip, n: program(other, "-bound", own, ip, 7002, 50, "c"), "both"),
+        ("COUNTER TEST: other program, 50 UDP sockets, not tied", lambda ip, n: program(other, "-udpports", "udp4", ip, 7002, 40000 + 100 * n, 50, 100, "d"), "both")]
+    folders = [pattern(chosen.parent), pattern(Path(chrome).parent)]
+    log = WORK / "third.log"
+    config = whole_config(log, True)
+    config["log"]["level"] = "debug"
+    config["inbounds"][0].update(address=["198.19.255.1/30", "fdfe:dcba:9876::1/126"], stack="gvisor", route_address=["0.0.0.0/2", "64.0.0.0/2", "128.0.0.0/2", "192.0.0.0/2", "::/2", "4000::/2", "8000::/2", "c000::/2"])
+    config["outbounds"].append({"type": "socks", "tag": "tor-chosen", "server": "127.0.0.1", "server_port": 9250, "version": "5", "network": "tcp", "username": "<torS0X>0", "password": "token-of-the-chosen-app"})
+    config["route"].update(find_process=True, rules=[{"port": 53, "action": "hijack-dns"}, {"process_path_regex": folders, "network": "udp", "action": "reject"}, {"process_path_regex": folders, "outbound": "tor-chosen"},
+                                                     {"type": "logical", "mode": "and", "rules": [{"network": "udp"}, {"process_path_regex": ["."], "invert": True}], "action": "reject"}])
+    run("pktmon", "stop")
+    run("pktmon", "filter", "remove")
+    say("filter:", run("pktmon", "filter", "add", "lab", "-i", "203.0.113.0/24"))
+    say("start:", run("pktmon", "start", "--capture", "--comp", "nics", "--pkt-size", "100", "--file-name", WORK / "wire.etl")[0])
+    core = start_tunnel(config, log, "third", 500)
+    said, text = {}, ""
+    try:
+        for n in (0, 1):
+            if n:
+                quote = lambda path: "'" + str(path).replace("'", "''") + "'"
+                say("firewall rules:", shell(f"foreach ($p in {quote(chosen)}, {quote(chrome)}) {{ New-NetFirewallRule -DisplayName 'lab third' -Direction Outbound -Action Block -Program $p -InterfaceAlias {quote(card)} | Out-Null }}; "
+                                            "Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Allow; (Get-NetFirewallRule -DisplayName 'lab third').Count"))
+                time.sleep(2)
+            for k, (title, job, _) in enumerate(kinds):
+                said[n, k] = job(common.NET + str(131 + 20 * n + k), n)
+                say(n, title, said[n, k])
+        time.sleep(2)
+    finally:
+        shell("Remove-NetFirewallRule -DisplayName 'lab third'")
+        stop_tunnel(core)
+        text = log.read_text(encoding="utf-8", errors="replace")
+    say("stop:", run("pktmon", "stop")[0], "text:", run("pktmon", "etl2txt", WORK / "wire.etl", "--out", WORK / "wire.txt")[0])
+    fake.kill()
+    raw = (WORK / "wire.txt").read_bytes()
+    packets = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8", errors="replace")
+    wire, inside = collections.defaultdict(set), collections.defaultdict(set)
+    for source, port, target in re.findall(r"(\d+\.\d+\.\d+\.\d+)\.(\d+) > (203\.0\.113\.\d+)\.\d+:", packets):
+        (inside if source.startswith("198.19.255.") else wire)[target].add(port)
+    path = OUT / "socks-third.jsonl"
+    logins = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    lines = [f"### {part}: Windows, 'only some apps' with the shared plan's tunnel (gvisor, quarters, strict_route on), sockets tied to the computer's address", "",
+             "Outside: source ports seen by Windows' packet monitor that did not come from the tunnel's address. In brackets: ports seen inside the tunnel.", "",
+             "| Case | Outside, only the tunnel | Outside, with the firewall rules | Reached Tor's port with its login | The program said | |", "|---|---|---|---|---|---|"]
+    for k, (title, _, leaks) in enumerate(kinds):
+        ips = [common.NET + str(131 + 20 * n + k) for n in (0, 1)]
+        seen, sent = [len(wire[ip]) for ip in ips], [len(inside[ip]) for ip in ips]
+        tor = [sum(entry["host"] == ip and entry["password"] == "token-of-the-chosen-app" for entry in logins) for ip in ips]
+        good = seen[0] > 0 and seen[1] > 0 if leaks == "both" else seen[1] == 0 and (seen[0] == 0 if leaks is False else True)
+        lines.append(f"| {title} | {seen[0]} ({sent[0]}) | {seen[1]} ({sent[1]}) | {tor[0]} and {tor[1]} | {said.get((0, k))} / {said.get((1, k))} | {'yes' if good else 'NO'} |")
+    lines += ["", f"sing-box judged {text.count('router: found process path')} connections in all."]
+    SECTIONS.append("\n".join(lines) + "\n")
+
+
 def alone(part):
     """IPv6 (six) or many connections (stress), each with the tunnel on a machine of its own: run 3 lost the machine there."""
     log, socks = str(WORK / f"{part}.log"), OUT / f"socks-{part}.jsonl"
@@ -812,7 +904,7 @@ def write_result():
 def main():
     WORK.mkdir()
     part = re.sub(r"-\d+$", "", os.environ.get("LAB_PART", "main"))
-    if part != "second":
+    if part not in ("second", "third"):
         subprocess.Popen([sys.executable, str(LAB / "guard.py")], creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP, close_fds=True)
     if part == "restart":
         time.sleep(45)
@@ -828,7 +920,7 @@ def main():
         if "loop" in part and "whole" not in part:
             build("linux", WORK / "labprog-linux")
         try:
-            (second if part == "second" else whole if "whole" in part else loops if "loop" in part else alone)(part)
+            (second if part == "second" else third if part == "third" else whole if "whole" in part else loops if "loop" in part else alone)(part)
         except Exception:
             traceback.print_exc()
             SECTIONS.append(f"Part {part} stopped: " + traceback.format_exc()[-800:])
