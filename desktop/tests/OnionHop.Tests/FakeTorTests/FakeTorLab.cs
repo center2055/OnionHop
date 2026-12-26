@@ -2,14 +2,15 @@ using System.Net;
 using System.Net.Sockets;
 using FakeTor;
 using FakeTor.Scripts;
+using OnionHop.Tests.Engines;
 
 namespace OnionHop.Tests.FakeTorTests;
 
 /// <summary>A folder of its own for one test, and the FakeTors that run in it.</summary>
 public sealed class FakeTorLab : IAsyncDisposable
 {
-    /// <summary>Nothing here takes that long. It only turns a hanging test into a red one.</summary>
-    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
+    /// <summary>Nothing here takes that long, also on a computer that is busy. It only turns a hanging test into a red one.</summary>
+    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
     private readonly List<FakeTorProcess> _running = [];
 
@@ -32,11 +33,31 @@ public sealed class FakeTorLab : IAsyncDisposable
         return tor;
     }
 
+    /// <summary>Below those that the system hands out by itself, or a connection of another test takes it before Tor does.</summary>
     public static int FreePort()
     {
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        return ((IPEndPoint)probe.LocalEndpoint).Port;
+        int port;
+        do port = Random.Shared.Next(20_000, 32_000);
+        while (!IsFree(port));
+        return port;
+    }
+
+    /// <summary>Not at once: on Linux a program that another test just starts has a copy of every open port until it runs.</summary>
+    public static Task UntilFreeAsync(int port) => EngineBench.UntilAsync(() => IsFree(port));
+
+    /// <summary>Windows also keeps some for itself.</summary>
+    private static bool IsFree(int port)
+    {
+        using var probe = new TcpListener(IPAddress.Loopback, port) { ExclusiveAddressUse = true };
+        try
+        {
+            probe.Start();
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
     }
 
     /// <summary>A file with a list of countries. What is in it does not matter to FakeTor.</summary>
@@ -73,6 +94,6 @@ public sealed class FakeTorLab : IAsyncDisposable
     {
         foreach (var tor in _running)
             await tor.DisposeAsync();
-        Directory.Delete(Folder, recursive: true);
+        await EngineBench.DeleteAsync(Folder);
     }
 }

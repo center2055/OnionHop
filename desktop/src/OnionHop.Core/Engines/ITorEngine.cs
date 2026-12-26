@@ -52,8 +52,34 @@ public interface ITorSession : IAsyncDisposable
     /// <summary>Done when the engine is gone, with the reason that its last words give. Never fails.</summary>
     Task<Reason> Exited { get; }
 
-    /// <summary>Takes another exit while connected. Null: it does.</summary>
+    /// <summary>
+    /// Takes another exit while connected, for new connections. Null: it does. This and the next four changes never fail
+    /// otherwise: any reason means that the engine goes on as before, and has to start again to do what is wanted.
+    /// </summary>
     Task<Reason?> ChangeExitAsync(RelayPin? wanted, CancellationToken cancel);
+
+    /// <summary>Takes other bridges. Only an engine that was started with bridges can.</summary>
+    Task<Reason?> ChangeBridgesAsync(ImmutableArray<BridgeLine> bridges, CancellationToken cancel);
+
+    /// <summary>New connections go over other relays. Open ones stay as they are.</summary>
+    Task<Reason?> TakeNewRouteAsync(CancellationToken cancel);
+
+    /// <summary>
+    /// The same for one program, by its password at the SOCKS port. Its open connections break, those of all others go on.
+    /// </summary>
+    Task<Reason?> TakeNewRouteOfAsync(string login, CancellationToken cancel);
+
+    /// <summary>
+    /// Off as soon as the tunnel is gone, on when it is back. An engine that is left on loses all its connections, blames its
+    /// relays, and can need minutes. Off closes the open connections of all programs.
+    /// </summary>
+    Task<Reason?> SetNetworkAsync(bool enabled, CancellationToken cancel);
+
+    /// <summary>The relays that the newest check request went over.</summary>
+    Task<RouteInfo> ReadRouteAsync(CancellationToken cancel);
+
+    /// <summary>Null: the engine does not count, or is gone.</summary>
+    Task<TrafficCount?> ReadTrafficAsync(CancellationToken cancel);
 }
 
 /// <summary>

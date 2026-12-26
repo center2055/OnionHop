@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Sockets;
 using FakeTor.Scripts;
 
@@ -224,8 +223,7 @@ public sealed class ControlPortTests : IAsyncDisposable
             int port = FakeTorLab.FreePort();
             await control.SendAsync(string.Concat(Enumerable.Repeat($"SETCONF SocksPort={port}\r\nSETCONF SocksPort=0\r\n", 20)));
             await tor.DisposeAsync();
-            using var probe = new TcpListener(IPAddress.Loopback, port) { ExclusiveAddressUse = true };
-            probe.Start();
+            await FakeTorLab.UntilFreeAsync(port);
         }
     }
 
@@ -304,8 +302,7 @@ public sealed class ControlPortTests : IAsyncDisposable
             ReadyScripts.GoodDirectStart);
         Assert.Equal(1, await FakeTorLab.ExitCodeAsync(tor));
         Assert.Contains(tor.LogLines, line => line.EndsWith("[warn] Error creating control cookie authentication file.", StringComparison.Ordinal));
-        using var probe = new TcpListener(IPAddress.Loopback, port) { ExclusiveAddressUse = true };
-        probe.Start();
+        await FakeTorLab.UntilFreeAsync(port);
     }
 
     [Fact]

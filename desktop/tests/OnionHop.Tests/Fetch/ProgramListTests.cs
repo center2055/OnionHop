@@ -14,7 +14,10 @@ public sealed partial class ProgramListTests
     public void All_systems_with_a_package_are_in_the_list() =>
         Assert.Equal(["win-x64", "linux-x64", "linux-arm64", "linux-arm", "osx-x64", "osx-arm64"], List.Systems);
 
-    /// <summary>A missing program or a name without its ending was found only by users (#42, #65, #89, #95).</summary>
+    /// <summary>
+    /// A missing program or a name without its ending was found only by users (#42, #65, #89, #95). WebTunnel has no
+    /// program of its own, lyrebird does it (#88).
+    /// </summary>
     [Theory]
     [MemberData(nameof(Systems))]
     public void Every_system_gets_all_programs_under_the_right_name(string system)
@@ -23,7 +26,7 @@ public sealed partial class ProgramListTests
         string[] programs =
         [
             "artihop/artihop", "tor/pluggable_transports/dnstt-client", "tor/pluggable_transports/lyrebird",
-            "tor/pluggable_transports/webtunnel-client", "tor/tor", "vpn/sing-box",
+            "tor/tor", "vpn/sing-box",
         ];
         var archived = List.DownloadsFor(system).SelectMany(d => d.Files).Where(f => f.Executable).Select(f => f.To);
         var built = List.BuildsFor(system).SelectMany(b => b.Target.Files).Where(f => !IsLicence(f));

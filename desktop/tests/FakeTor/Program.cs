@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using FakeTor;
 using FakeTor.Configuration;
 using FakeTor.Scripts;
@@ -21,9 +22,12 @@ switch (args)
     case ["--version"]:
         Console.WriteLine($"Tor version {new TorScript().Version}.");
         return 0;
+    // Without arguments, but with what Tor tells a transport: a copy of this program that is called lyrebird.
     case ["--transport"]:
-        PretendTransport();
-        return 0;
+    case [] when Environment.GetEnvironmentVariable("TOR_PT_CLIENT_TRANSPORTS") is not null:
+        return PretendTransport();
+    case ["--mode", ..]:
+        return await FakeArtiHop.RunAsync(args);
     case ["-f", "-"]:
         using (var input = new MemoryStream())
         {
@@ -76,12 +80,30 @@ TorScript FindScript(string torrc)
     return File.Exists(file) ? TorScript.FromJson(File.ReadAllText(file)) : ReadyScripts.GoodDirectStart;
 }
 
-// Stands in for a pluggable transport: it says that all are ready and ends when Tor closes its input.
-static void PretendTransport()
+// Stands in for a pluggable transport: it says that all are ready and ends when Tor closes its input. As lyrebird does, it
+// refuses a proxy that does not take UDP if Snowflake is one of the names. Here none does.
+static int PretendTransport()
 {
+    string[] names = (Environment.GetEnvironmentVariable("TOR_PT_CLIENT_TRANSPORTS") ?? "").Split(',');
     Console.WriteLine("VERSION 1");
-    foreach (string transport in (Environment.GetEnvironmentVariable("TOR_PT_CLIENT_TRANSPORTS") ?? "").Split(','))
+    if (Environment.GetEnvironmentVariable("TOR_PT_PROXY") is { Length: > 0 } proxy)
+    {
+        // The signs that the language of lyrebird allows in a login. Everything else has to be escaped.
+        if (!Regex.IsMatch(proxy, @"^[a-z0-9]+://(([\w.~!$&'()*+,;=:-]|%[0-9A-Fa-f]{2})+@)?[\w.\[\]:-]+$", RegexOptions.ECMAScript))
+        {
+            Console.WriteLine("PROXY-ERROR failed to parse proxy config: invalid userinfo");
+            return 1;
+        }
+        if (names.Contains("snowflake"))
+        {
+            Console.WriteLine("PROXY-ERROR proxy test failure:EOF");
+            return 1;
+        }
+        Console.WriteLine("PROXY DONE");
+    }
+    foreach (string transport in names)
         Console.WriteLine($"CMETHOD {transport} socks5 127.0.0.1:1");
     Console.WriteLine("CMETHODS DONE");
     Console.In.ReadToEnd();
+    return 0;
 }

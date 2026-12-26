@@ -18,8 +18,8 @@ public sealed class FastClock : FakeTimeProvider
         while (!done.IsCompleted && !limit.IsCompleted)
         {
             Advance(TimeSpan.FromSeconds(secondsPerStep));
-            // The work that waited for this moment gets a moment of real time.
-            await Task.WhenAny(done, Task.Delay(1));
+            // The work that waited for this moment gets a moment of real time. On Windows even the shortest is this long.
+            await Task.WhenAny(done, Task.Delay(15));
         }
         await done.WaitAsync(TimeSpan.Zero);
     }

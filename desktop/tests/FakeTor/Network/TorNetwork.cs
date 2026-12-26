@@ -160,12 +160,15 @@ internal sealed class TorNetwork(FakeTorProcess tor)
         }
     }
 
+    public int TimesSwitchedOff { get; private set; }
+
     /// <summary>DisableNetwork is set: everything ends, and Tor no longer says that it can make circuits.</summary>
     public void SwitchOff()
     {
         lock (tor.Gate)
         {
             IsReady = false;
+            TimesSwitchedOff++;
             foreach (var stream in _streams)
                 CutOff(stream, "HIBERNATING");
             foreach (var circuit in _circuits.ToList())
