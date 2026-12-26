@@ -25,7 +25,7 @@ import time
 TUNNEL_TESTS = pathlib.Path(__file__).resolve().parent.parent / "tests" / "OnionHop.Tests" / "Tunnel"
 WORK = pathlib.Path("/opt/programs")
 LAB = WORK / "lab" / "ci" / "tunnel-lab.py"
-ROUTER, HOME6, TOR_PORT, DNS_BEHIND_TOR = "192.168.7.1", "fd77::1", 9050, "192.0.2.53"
+ROUTER, HOME6, TOR_PORT, ONION_PORT, DNS_BEHIND_TOR = "192.168.7.1", "fd77::1", 9050, 9081, "192.0.2.53"
 TYPES = {"A": 1, "PTR": 12, "MX": 15, "TXT": 16, "AAAA": 28, "SRV": 33, "HTTPS": 65}
 KINDS = {"tcp": socket.SOCK_STREAM, "udp": socket.SOCK_DGRAM}
 
@@ -142,6 +142,19 @@ def attempt(target, protocol, port, says):
             return sock.recv(1000).decode() or "refused"
         except TimeoutError:
             return "no answer"
+        except OSError:
+            return "refused"
+
+
+def through_port(target, port):
+    """As a browser on Windows, which gets the port for .onion names from the proxy file."""
+    with socket.create_connection(("127.0.0.1", ONION_PORT), 6) as sock:
+        try:
+            sock.sendall(f"CONNECT {target}:{port} HTTP/1.1\r\nHost: {target}:{port}\r\n\r\n".encode())
+            if b" 200 " not in sock.recv(1000):
+                return "refused"
+            sock.sendall(b"question")
+            return sock.recv(1000).decode() or "refused"
         except OSError:
             return "refused"
 
@@ -279,9 +292,9 @@ class Lab:
                               capture_output=True, text=True, timeout=60, env={"PYTHONHOME": "/usr", "PATH": "/usr/sbin:/usr/bin"})
         return done.stdout.strip() if done.returncode == 0 else f"the test program failed: {done.stderr.strip()[-200:]}"
 
-    def tunnel(self, name, change=None):
+    def tunnel(self, name, change=None, system="linux"):
         """Starts sing-box with a stored configuration. "change" takes a rule away to see whether that is found."""
-        config = json.loads((TUNNEL_TESTS / "configs" / f"{name}.linux.json").read_text(encoding="utf-8"))
+        config = json.loads((TUNNEL_TESTS / "configs" / f"{name}.{system}.json").read_text(encoding="utf-8"))
         self.engine = next(rule["process_path"] for rule in config["route"]["rules"] if "process_path" in rule)
         if change:
             change(config)
@@ -414,6 +427,43 @@ class Lab:
         self.say(f"- no-ipv6: **{8 - len(wrong)} of 8** answers right, **{len(packets)} packets** on the network card while the Tor program tried IPv6 (expected 0)")
         return [f"no-ipv6: {problem}" for problem in wrong + packets[:5]]
 
+    def onion_port(self):
+        """The port exists only on Windows, but it is the same program. Without the adapter the rest of that file runs here too."""
+        box = self.tunnel("onion", lambda config: config["inbounds"].pop(0), "windows")
+        before = len(self.log.read_text().splitlines())
+        rows = [("abc.onion", "80", "Tor to abc.onion"), *((name, port, "refused") for name, port in
+                (("abc.onion.", "80"), ("site.example", "443"), ("printer.lan", "631"), ("192.168.1.9", "631"), ("192.0.2.1", "443")))]
+        wrong = [f"{name}, {port}: expected {expected}, but {got}" for name, port, expected in rows if (got := self.run("other", "through-port", name, port)) != expected]
+        heard = [line for line in self.log.read_text().splitlines()[before:] if line != "tor abc.onion 80"]
+        self.stop(box)
+        self.say(f"- the port for .onion names: **{len(rows) - len(wrong)} of {len(rows)}** answers right, others heard {len(heard)} times of it (expected 0)")
+        return [f"onion port: {problem}" for problem in wrong + heard[:5]]
+
+    def closed_home(self):
+        rows = [["mail", "192.168.1.9", "tcp 631", "refused"], ["mail", "printer.lan", "tcp 631", "no address"], ["mail", "192.168.1.77", "tcp 631", "direct"]]
+        questions = [["mail", name, kind, "not there"] for name, kind in (("printer", "A"), ("printer.lan", "A"), ("9.1.168.192.in-addr.arpa", "PTR"))]
+        box = self.tunnel("home-closed")
+        before = len(self.log.read_text().splitlines())
+        wrong = [problem for row in rows if (problem := self.connection(row, 3))]
+        wrong += [f"{name} {kind} gave {got}" for program, name, kind, expected in questions if (got := self.run(program, "ask", ROUTER, name, kind)) != expected]
+        heard = [line for line in self.log.read_text().splitlines()[before:] if line.startswith("asked network")]
+        self.stop(box)
+        self.say(f"- closed home network: **{len(rows) + len(questions) - len(wrong)} of {len(rows) + len(questions)}** answers right, the router heard {len(heard)} names (expected 0)")
+        return [f"closed home network: {problem}" for problem in wrong + heard[:5]]
+
+    def small_packets(self):
+        """The system gives an adapter with such packets no IPv6 address, so the file has none. With one nothing starts."""
+        box = self.tunnel("small-packets")
+        wrong = [problem for problem in [self.connection(["mail", "site.example", "tcp 443", "Tor"], 3)] if problem]
+        self.stop(box)
+        try:
+            self.stop(self.tunnel("small-packets", lambda config: config["inbounds"][0]["address"].append("fdfe:dcba:9876::1/126")))
+            wrong.append("it also starts with an IPv6 address, so nobody needs the rule in the builder")
+        except RuntimeError:
+            pass
+        self.say(f"- packets of 1000 bytes: **{2 - len(wrong)} of 2** right")
+        return [f"small packets: {problem}" for problem in wrong]
+
     def everything(self):
         self.build()
         time.sleep(2)
@@ -422,7 +472,8 @@ class Lab:
                                lambda row: row[0] == "mail" and row[4].startswith("Tor") and "onion" not in row[1])
         problems += self.fault("packets without a program are not refused", lambda rule: rule.get("type") == "logical" and rule["action"] == "reject",
                                lambda row: row[0] == "nobody" and row[2].startswith("udp"))
-        return problems + self.programs() + self.without_ipv6()
+        problems += self.programs() + self.onion_port() + self.closed_home() + self.small_packets()
+        return problems + self.without_ipv6()  # the last one, because it switches IPv6 off in the system
 
 
 def main(box, results):
@@ -456,6 +507,8 @@ if __name__ == "__main__":
         print(ask(*values))
     elif command == "attempt":
         print(attempt(values[0], values[1], int(values[2]), values[3]))
+    elif command == "through-port":
+        print(through_port(values[0], int(values[1])))
     elif command == "fire":
         print(fire(values[0], int(values[1])))
     else:
