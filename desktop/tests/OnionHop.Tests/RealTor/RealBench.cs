@@ -22,11 +22,13 @@ namespace OnionHop.Tests.RealTor;
 /// </summary>
 internal sealed class RealBench : IAsyncDisposable
 {
-    private static readonly TimeSpan TimeForPage = TimeSpan.FromSeconds(45);
+    private static readonly TimeSpan TimeForPage = TimeSpan.FromSeconds(100);
+    private static readonly TimeSpan TimeForOneTry = TimeSpan.FromSeconds(25);
 
     private readonly string _folder;
     private readonly EnginePlace _place;
     private readonly ConcurrentQueue<string> _log = new();
+    private readonly List<ITorSession> _sessions = [];
     private int _pages;
 
     private RealBench(string folder, EnginePlace place)
@@ -73,11 +75,18 @@ internal sealed class RealBench : IAsyncDisposable
         }
     }
 
+    public async Task<ITorSession> StartAsync(ITorEngine engine, EngineStart start)
+    {
+        var session = await engine.StartAsync(start, Cancel);
+        _sessions.Add(session);
+        return session;
+    }
+
     /// <summary>Until apps can connect. Says how long it took.</summary>
     public async Task<ITorSession> ConnectAsync(ITorEngine engine, EngineStart start, TimeSpan limit)
     {
         var began = Stopwatch.GetTimestamp();
-        var session = await engine.StartAsync(start, Cancel);
+        var session = await StartAsync(engine, start);
         var reached = new BootstrapProgress(0);
         using var over = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
         over.CancelAfter(limit);
@@ -97,7 +106,7 @@ internal sealed class RealBench : IAsyncDisposable
         }
 
         await session.DisposeAsync();
-        foreach (var line in _log.TakeLast(15)) Say(line);
+        SayLog();
         throw new TimeoutException($"Only {reached.Percent} percent: {reached.Problem}. {await session.Exited}");
     }
 
@@ -107,26 +116,32 @@ internal sealed class RealBench : IAsyncDisposable
     /// </summary>
     public async Task<string> OpenPageAsync()
     {
-        using var handler = new SocketsHttpHandler
-        {
-            Proxy = new WebProxy($"socks5://127.0.0.1:{Port}") { Credentials = new NetworkCredential(RouteReader.CheckUser, $"{Interlocked.Increment(ref _pages)}") },
-        };
-        using var client = new HttpClient(handler) { Timeout = TimeForPage };
         var began = Stopwatch.GetTimestamp();
         while (true)
         {
+            using var handler = new SocketsHttpHandler
+            {
+                Proxy = new WebProxy($"socks5://127.0.0.1:{Port}") { Credentials = new NetworkCredential(RouteReader.CheckUser, $"{++_pages}") },
+            };
+            using var client = new HttpClient(handler) { Timeout = TimeForOneTry };
             try
             {
                 using var answer = JsonDocument.Parse(await client.GetStringAsync(new Uri("https://check.torproject.org/api/ip"), Cancel));
                 Assert.True(answer.RootElement.GetProperty("IsTor").GetBoolean());
                 return CountryOf(IPAddress.Parse(answer.RootElement.GetProperty("IP").GetString()!));
             }
-            catch (HttpRequestException) when (Stopwatch.GetElapsedTime(began) < TimeForPage)
+            catch (Exception error) when (error is HttpRequestException or TaskCanceledException && !Cancel.IsCancellationRequested && Stopwatch.GetElapsedTime(began) < TimeForPage)
             {
-                // One exit in many does not work. A browser would ask again too.
+                // One exit in many does not work. A user would ask again too.
                 await Task.Delay(500, Cancel);
             }
         }
+    }
+
+    /// <summary>The last lines as OnionHop itself writes them, so without bridges and addresses.</summary>
+    private void SayLog()
+    {
+        foreach (var line in _log.TakeLast(25)) Say(line);
     }
 
     /// <summary>In capital letters, "??" if the list does not know it.</summary>
@@ -159,6 +174,8 @@ internal sealed class RealBench : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        foreach (var session in _sessions) await session.DisposeAsync();
+        if (TestContext.Current.TestState?.Result == TestResult.Failed) SayLog();
         _place.Dispose();
         await EngineBench.DeleteAsync(_folder);
     }

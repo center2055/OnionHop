@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Engines;
@@ -10,7 +11,7 @@ namespace OnionHop.Tests.RealTor;
 /// The real Tor network, on a machine of GitHub: see ci/real-tor.sh. Everywhere else these are skipped, because they start
 /// programs that people may not want to be seen with, and take minutes.
 /// </summary>
-public sealed class RealTorTests : IAsyncLifetime
+public sealed partial class RealTorTests : IAsyncLifetime
 {
     private static readonly TimeSpan TimeForDirect = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan TimeForBridges = TimeSpan.FromMinutes(3);
@@ -111,29 +112,46 @@ public sealed class RealTorTests : IAsyncLifetime
         await _bench.StopAsync(session);
     }
 
-    /// <summary>Every user of a computer can read the arguments of all programs (#81).</summary>
+    /// <summary>Tor hands the user name and the password on to lyrebird, the only bridge program that can do this (#88).</summary>
     [Fact]
-    public async Task The_list_of_all_programs_holds_no_bridge_and_no_password_81()
+    public async Task Through_a_proxy_with_a_password_and_then_through_bridges_88()
     {
-        var bridges = RealBench.Bundled(Transport.Obfs4).Take(BridgeLimits.PerAttempt).ToArray();
-        var start = Direct.With([.. bridges]) with { UpstreamProxy = new(UpstreamProxyKind.Socks5, "127.0.0.1", 9, "Jane", "WordThatNobodySees") };
-        var secrets = bridges.SelectMany(bridge => bridge.Args.Select(arg => arg.Value).Append(bridge.Host).Append(bridge.Fingerprint!))
-            .Where(word => word.Length > 6).Append("WordThatNobodySees").Append("HashedControlPassword").Append("16:").ToList();
-        foreach (var engine in new ITorEngine[] { _bench.Classic, _bench.ArtiHop })
-        {
-            if (engine == _bench.ArtiHop && !Directory.Exists(_bench.Folders.ArtiHop)) continue;
-            await using var session = await engine.StartAsync(engine == _bench.ArtiHop ? start with { UpstreamProxy = null } : start, Cancel);
-            for (var i = 0; i < 5; i++)
-            {
-                var programs = await ListProgramsAsync();
-                Assert.Contains(engine == _bench.ArtiHop ? "--bridges-config" : "--defaults-torrc", programs, StringComparison.Ordinal);
-                Assert.True(!secrets.Exists(secret => programs.Contains(secret, StringComparison.Ordinal)), "Something secret is in the list.");
-                await Task.Delay(1000, Cancel);
-            }
+        await using var proxy = new ProxyWithPassword();
+        var bridges = RealBench.Bundled(Transport.Obfs4).Take(BridgeLimits.PerAttempt);
+        var session = await _bench.ConnectAsync(_bench.Classic, Behind(proxy).With([.. bridges]), TimeForBridges);
+        await _bench.OpenPageAsync();
+        Assert.True(proxy.LetThrough > 0);
+        RealBench.Say($"{proxy.LetThrough} connections went through the proxy");
+        await _bench.StopAsync(session);
+    }
 
-            Assert.True(_bench.Running() > 1, "The bridge program does not run, so this proves little.");
-            RealBench.Say($"{engine.Kind}: looked for {secrets.Count} secrets five times");
+    /// <summary>Every user of a computer can read the arguments of all programs (#81).</summary>
+    [Theory]
+    [InlineData(TorEngineKind.Classic, "--defaults-torrc")]
+    [InlineData(TorEngineKind.ArtiHop, "--bridges-config")]
+    public async Task The_list_of_all_programs_holds_no_bridge_and_no_password_81(TorEngineKind kind, string argument)
+    {
+        SkipWithoutArtiHop(kind);
+        await using var proxy = new ProxyWithPassword();
+        var bridges = RealBench.Bundled(Transport.Obfs4).Take(BridgeLimits.PerAttempt).ToArray();
+        var secrets = bridges.SelectMany(bridge => bridge.Args.Select(arg => arg.Value).Append(bridge.Host).Append(bridge.Fingerprint!))
+            .Where(word => word.Length > 6).Append(ProxyWithPassword.Password).ToList();
+        if (kind == TorEngineKind.Classic) await _bench.StartAsync(_bench.Classic, Behind(proxy).With([.. bridges]));
+        else await _bench.StartAsync(_bench.ArtiHop, Direct.With([.. bridges]));
+
+        var most = 0;
+        for (var i = 0; i < 5; i++)
+        {
+            var programs = await ListProgramsAsync();
+            Assert.Contains(argument, programs, StringComparison.Ordinal);
+            Assert.True(!secrets.Exists(secret => programs.Contains(secret, StringComparison.Ordinal)), "A bridge or the password of the proxy is in the list.");
+            Assert.False(HashOfPassword().IsMatch(programs), "The hash of Tor's password is in the list.");
+            most = Math.Max(most, _bench.Running());
+            await Task.Delay(1000, Cancel);
         }
+
+        Assert.True(most > 1, "The bridge program never ran, so this proves little.");
+        RealBench.Say($"looked for {secrets.Count} secrets five times");
     }
 
     [Theory]
@@ -172,6 +190,12 @@ public sealed class RealTorTests : IAsyncLifetime
         await _bench.OpenPageAsync();
         await _bench.StopAsync(session);
     }
+
+    [GeneratedRegex("16:[0-9A-F]{58}")]
+    private static partial Regex HashOfPassword();
+
+    private EngineStart Behind(ProxyWithPassword proxy) =>
+        Direct with { UpstreamProxy = new(UpstreamProxyKind.Socks5, "127.0.0.1", proxy.Port, ProxyWithPassword.User, ProxyWithPassword.Password) };
 
     private void SkipWithoutArtiHop(TorEngineKind kind) =>
         Assert.SkipWhen(kind == TorEngineKind.ArtiHop && !Directory.Exists(_bench.Folders.ArtiHop), "ArtiHop is not in the folder.");

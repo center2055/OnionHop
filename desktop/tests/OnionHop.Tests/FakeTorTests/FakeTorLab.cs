@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using FakeTor;
 using FakeTor.Scripts;
+using OnionHop.Tests.Engines;
 
 namespace OnionHop.Tests.FakeTorTests;
 
@@ -73,6 +74,6 @@ public sealed class FakeTorLab : IAsyncDisposable
     {
         foreach (var tor in _running)
             await tor.DisposeAsync();
-        Directory.Delete(Folder, recursive: true);
+        await EngineBench.DeleteAsync(Folder);
     }
 }
