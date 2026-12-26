@@ -1,0 +1,290 @@
+using System.Collections.Immutable;
+using OnionHop.Core.Bridges;
+using OnionHop.Core.Computer;
+using OnionHop.Core.Connecting;
+using OnionHop.Core.Planning;
+using OnionHop.Tests.Bridges;
+
+namespace OnionHop.Tests.Connecting;
+
+/// <summary>Which ways into Tor get a try, when the next one comes, and what is learned from it.</summary>
+public sealed class ConnectionTriesTests
+{
+    private static readonly ConnectionRequest AlwaysBridges = ConnectionBench.Bridges(BridgePolicy.Always);
+
+    [Theory]
+    [InlineData(BridgePolicy.Automatic, null, "Direct Obfs4 Snowflake WebTunnel")]
+    [InlineData(BridgePolicy.Always, null, "Obfs4 Snowflake WebTunnel")]
+    [InlineData(BridgePolicy.Never, null, "Direct")]
+    [InlineData(BridgePolicy.FirstKind, Transport.Meek, "Meek Direct Obfs4 Snowflake WebTunnel")]
+    [InlineData(BridgePolicy.OnlyKind, Transport.WebTunnel, "WebTunnel")]
+    public async Task Each_choice_of_bridges_gives_its_ways_and_no_other(BridgePolicy policy, Transport? kind, string ways)
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.OnStart = _ => throw new ReasonException(new Reason(ReasonCode.TransportDidNotStart));
+
+        Assert.Equal(ReasonCode.TransportDidNotStart, (await bench.FailedAsync(ConnectionBench.Bridges(policy, kind: kind))).Code);
+        Assert.Equal(ways, string.Join(' ', bench.Service.Current.Attempts.Select(attempt => attempt.Way.Transport)));
+        Assert.All(
+            bench.Engine.Starts.Zip(bench.Service.Current.Attempts),
+            pair => Assert.True(pair.First.Bridges.All(line => line.Transport == pair.Second.Way.Transport) && pair.First.Bridges.Length == pair.Second.BridgesOffered));
+    }
+
+    [Fact]
+    public async Task Own_bridges_are_used_alone_and_all_of_them_get_a_try() // (#70)
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.OnStart = _ => throw new ReasonException(new Reason(ReasonCode.TransportDidNotStart));
+        ImmutableArray<BridgeLine> own = [.. Enumerable.Range(1, 30).Select(number => Sample.Line(Sample.Obfs4(number)))];
+        var request = ConnectionBench.Bridges(BridgePolicy.Own);
+        await bench.FailedAsync(request with { Bridges = request.Bridges with { Own = own } });
+
+        Assert.Equal(own.ToHashSet(), bench.Engine.Starts.SelectMany(start => start.Bridges).ToHashSet());
+    }
+
+    /// <summary>A direct start can hang for no reason at 50 percent, and the next one goes well.</summary>
+    [Fact]
+    public async Task A_direct_start_that_hangs_after_the_first_relay_gets_a_second_try()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session => session.Report(bench.Engine.Starts.Count == 1 ? 50 : 100);
+        await bench.ConnectAsync();
+
+        var shot = await bench.RunUntilAsync(shot => shot.State is ConnectionState.Connected, step: 5);
+
+        Assert.Equal([(ReasonCode?)ReasonCode.DownloadStalled, null], shot.Attempts.Select(attempt => attempt.Reason?.Code));
+        Assert.All(shot.Attempts, attempt => Assert.Equal(Transport.Direct, attempt.Way.Transport));
+    }
+
+    [Fact]
+    public async Task There_is_no_third_direct_try_and_no_second_one_if_nobody_answered()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session => session.Report(50);
+        await bench.ConnectAsync();
+        Assert.Equal(2, (await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed, step: 10)).Attempts.Length);
+
+        bench.Engine.Script = session => session.Report(5);
+        await bench.ConnectAsync();
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting);
+        Assert.Single((await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed, step: 10)).Attempts);
+    }
+
+    /// <summary>The last try is often a way that nobody expected to work.</summary>
+    [Fact]
+    public async Task The_reason_is_that_of_the_try_that_came_furthest()
+    {
+        await using var bench = new ConnectionBench();
+        int[] reached = [5, 60, 5];
+        bench.Engine.Script = session => session.Report(reached[bench.Engine.Starts.Count - 1]);
+        await bench.ConnectAsync(AlwaysBridges);
+
+        var shot = await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed, step: 10);
+
+        Assert.Equal(ReasonCode.DownloadStalled, (await bench.FailureAsync()).Code);
+        Assert.Equal(reached, shot.Attempts.Select(attempt => attempt.Percent));
+        Assert.Equal(ReasonCode.NoConnectionToBridge, shot.Attempts[^1].Reason?.Code);
+    }
+
+    [Fact]
+    public async Task A_reason_that_would_hit_every_way_ends_the_tries()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.OnStart = _ => throw new ReasonException(new Reason(ReasonCode.PortBusy));
+
+        Assert.Equal(ReasonCode.PortBusy, (await bench.FailedAsync(AlwaysBridges)).Code);
+        Assert.Single(bench.Engine.Starts);
+    }
+
+    [Fact]
+    public async Task Bridges_that_fail_are_no_failure_while_Tor_moves_on() // (#44)
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session =>
+        {
+            for (var percent = 5; percent < 100; percent += 5) session.Report(percent, ReasonCode.NoConnectionToBridge);
+            session.Report(100);
+        };
+
+        Assert.Equal(AttemptResult.Works, Assert.Single((await bench.ConnectedAsync(AlwaysBridges)).Attempts).Result);
+    }
+
+    [Theory]
+    [InlineData(true, ReasonCode.TransportBlockedLocally)]
+    [InlineData(false, ReasonCode.NoConnectionToBridge)]
+    public async Task Bridges_that_answer_OnionHop_but_not_the_bridge_program_mean_a_firewall_here(bool answersUs, ReasonCode reason) // (#74)
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session => session.Report(5);
+        bench.OnTest = (order, _) => Task.FromResult(answersUs ? BridgeTestResult.None with { Answered = order.Plan.Attempts[0].Bridges } : BridgeTestResult.None);
+        await bench.ConnectAsync(ConnectionBench.Bridges(BridgePolicy.OnlyKind, kind: Transport.Obfs4));
+
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed, step: 5);
+
+        Assert.Equal(reason, (await bench.FailureAsync()).Code);
+    }
+
+    /// <summary>With some public bridges Tor says 100 percent, and then no page opens.</summary>
+    [Fact]
+    public async Task Without_real_data_other_bridges_of_the_kind_get_a_try_but_at_most_three() // (#98)
+    {
+        await using var bench = new ConnectionBench { Known = [.. Enumerable.Range(1, 90).Select(number => Sample.Line(Sample.Obfs4(number)))] };
+        bench.OnCheck = _ => Task.FromResult<Reason?>(new Reason(ReasonCode.NoTraffic));
+
+        Assert.Equal(ReasonCode.NoTraffic, (await bench.FailedAsync(ConnectionBench.Bridges(BridgePolicy.OnlyKind, kind: Transport.Obfs4))).Code);
+        Assert.Equal(3, bench.Engine.Starts.Count);
+        var used = bench.Engine.Starts.SelectMany(start => start.Bridges).ToList();
+        Assert.Equal(used.Count, used.Distinct().Count());
+        Assert.DoesNotContain("Connected", bench.States);
+    }
+
+    [Fact]
+    public async Task Only_a_way_with_real_data_is_remembered_and_leads_the_next_time() // (#98)
+    {
+        await using var bench = new ConnectionBench();
+        bench.OnCheck = _ => Task.FromResult(bench.Engine.Starts[^1].Bridges[0].Transport == Transport.WebTunnel ? null : new Reason(ReasonCode.NoTraffic));
+        await bench.ConnectedAsync(AlwaysBridges);
+        await bench.DisconnectAsync();
+        var past = bench.Memory.Load().In("DE/home", bench.Time.GetUtcNow());
+        Assert.Equal(Transport.WebTunnel, past.Worked);
+        Assert.Equal([Transport.Obfs4, Transport.Snowflake], past.Failed.Order());
+
+        await bench.ConnectedAsync(AlwaysBridges);
+
+        var attempt = Assert.Single(bench.Service.Current.Attempts);
+        Assert.Equal((Transport.WebTunnel, AttemptOrigin.WorkedHereBefore), (attempt.Way.Transport, attempt.Origin));
+    }
+
+    /// <summary>Behind a Wi-Fi without internet all ways fail. What always worked there must not be forgotten for that.</summary>
+    [Fact]
+    public async Task Failures_count_only_if_somebody_has_answered()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        await bench.DisconnectAsync();
+        bench.Engine.Script = session => session.Report(5);
+        bench.OnInternet = _ => Task.FromResult(false);
+        await bench.ConnectAsync(ConnectionBench.Bridges(BridgePolicy.Automatic));
+
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed, step: 10);
+
+        Assert.Equal(new { Worked = (Transport?)Transport.Direct, Failed = 0 }, PastOf(bench, "??/home"));
+        Assert.Equal(new { Worked = (Transport?)null, Failed = 0 }, PastOf(bench, "DE/home"));
+    }
+
+    [Theory]
+    [InlineData(true, ReasonCode.NothingGetsOut)]
+    [InlineData(false, ReasonCode.NoNetwork)]
+    public async Task If_nobody_at_all_answers_it_is_the_network_and_not_Tor(bool hasNetwork, ReasonCode reason) // (#43)
+    {
+        await using var bench = new ConnectionBench { OnInternet = _ => Task.FromResult(false) };
+        bench.Engine.Script = session => session.Report(5);
+        if (!hasNetwork) bench.Cards = [];
+        await bench.ConnectAsync();
+
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed, step: 5);
+
+        Assert.Equal(reason, (await bench.FailureAsync()).Code);
+    }
+
+    /// <summary>Some countries block just the addresses that are asked, and the first relay has proven that there is a way out.</summary>
+    [Fact]
+    public async Task Whoever_reached_a_relay_is_never_told_to_have_no_internet() // (#43)
+    {
+        await using var bench = new ConnectionBench { OnInternet = _ => throw new InvalidOperationException("Not asked.") };
+        bench.Engine.Script = session => session.Report(50);
+        await bench.ConnectAsync();
+
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed, step: 10);
+
+        Assert.Equal(ReasonCode.DownloadStalled, (await bench.FailureAsync()).Code);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_chosen_exit_that_is_gone_is_told_and_only_replaced_if_that_is_allowed(bool mayChange) // (3.12.1, 3.13)
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session =>
+        {
+            if (bench.Engine.Starts[^1].Route.Exit is null) session.Report(100);
+            else session.Exit(ReasonCode.PinnedExitUnavailable);
+        };
+        var route = new RouteChoice(null, new RelayPin.Relay(new string('A', 40)), mayChange);
+        await bench.ConnectAsync(ConnectionBench.Request with { Route = route });
+
+        if (mayChange)
+        {
+            Assert.Equal(ConnectionNotices.OtherExit, (await bench.UntilAsync<ConnectionState.Connected>()).Notices);
+            Assert.Equal([route, route with { Exit = null }], bench.Engine.Starts.Select(start => start.Route));
+        }
+        else
+        {
+            Assert.Equal(ReasonCode.PinnedExitUnavailable, (await bench.FailureAsync()).Code);
+            Assert.Single(bench.Engine.Starts);
+        }
+    }
+
+    [Fact]
+    public async Task A_country_that_the_user_names_is_remembered_and_a_guess_is_not()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        await bench.DisconnectAsync();
+        Assert.Null(bench.Memory.Load().CountryAt(bench.Time.GetUtcNow()));
+
+        await bench.ConnectedAsync(ConnectionBench.Bridges(BridgePolicy.Automatic, "IR"));
+
+        Assert.Equal("IR", bench.Memory.Load().CountryAt(bench.Time.GetUtcNow()));
+    }
+
+    /// <summary>What fails after a change says nothing about the new network, and what was found out about the old one does not count.</summary>
+    [Fact]
+    public async Task A_change_of_the_network_begins_the_tries_again()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session => session.Report(bench.Engine.Starts.Count == 1 ? 50 : 100);
+        await bench.ConnectAsync();
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting { Now.Percent: 50 });
+        bench.Network.MoveTo(new NetworkKey("other"));
+
+        var shot = await bench.UntilAsync<ConnectionState.Connected>();
+
+        Assert.Single(shot.Attempts);
+        Assert.Equal(["start Tor", "stop Tor", "Tor is gone", "start Tor"], bench.Calls.All[..4]);
+        Assert.Equal(new { Worked = (Transport?)Transport.Direct, Failed = 0 }, PastOf(bench, "??/other"));
+        Assert.Equal(new { Worked = (Transport?)null, Failed = 0 }, PastOf(bench, "??/home"));
+    }
+
+    [Fact]
+    public async Task News_about_the_same_network_do_not_disturb_the_tries()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session => session.Report(50);
+        await bench.ConnectAsync();
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting { Now.Percent: 50 });
+        bench.Network.MoveTo(bench.Network.Current);
+        bench.Engine.Session.Report(100);
+        await bench.UntilAsync<ConnectionState.Connected>();
+
+        Assert.Single(bench.Engine.Starts);
+    }
+
+    /// <summary>The network has no name, for example behind a router that nobody can see. Nothing is remembered then, and nothing breaks.</summary>
+    [Fact]
+    public async Task A_network_without_a_name_is_no_problem()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Network.MoveTo(null);
+        await bench.ConnectedAsync();
+
+        Assert.Equal(NetworkMemory.Empty.ToJson(), bench.Memory.Load().ToJson());
+    }
+
+    private static object PastOf(ConnectionBench bench, string network)
+    {
+        var past = bench.Memory.Load().In(network, bench.Time.GetUtcNow());
+        return new { past.Worked, Failed = past.Failed.Count };
+    }
+}

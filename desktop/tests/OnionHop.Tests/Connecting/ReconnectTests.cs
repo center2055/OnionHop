@@ -1,0 +1,242 @@
+using System.Net;
+using OnionHop.Core.Bridges;
+using OnionHop.Core.Computer;
+using OnionHop.Core.Connecting;
+using OnionHop.Tests.FakeTorTests;
+using OnionHop.Tests.Net;
+
+namespace OnionHop.Tests.Connecting;
+
+/// <summary>What happens when a connection that stands is lost.</summary>
+public sealed class ReconnectTests
+{
+    private static readonly Reason NoPage = new(ReasonCode.NoTraffic);
+
+    /// <summary>The proxy stays set and the ports stay open, so no program finds a way past Tor or has to be told a new port.</summary>
+    [Fact]
+    public async Task An_engine_that_ends_is_started_again_and_proxy_and_ports_stay() // (#81)
+    {
+        await using var bench = new ConnectionBench();
+        var request = ConnectionBench.Request with { Expert = ConnectionBench.Request.Expert with { SocksPort = FakeTorLab.FreePort() } };
+        var ports = (await bench.ConnectedAsync(request)).Ports!;
+        var before = bench.Calls.All.Length;
+        var gate = new TaskCompletionSource();
+        bench.Engine.OnStart = _ => gate.Task;
+        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+
+        var between = await bench.UntilAsync(shot => shot.State is ConnectionState.Reconnecting { Now: not null });
+        Assert.Equal((ports, true), (between.Ports!, between.SystemProxyOn));
+        Assert.Equal(ReasonCode.EngineStopped, ((ConnectionState.Reconnecting)between.State).Cause.Code);
+        Assert.StartsWith("HTTP/1.1 503", await AskProxyAsync(ports), StringComparison.Ordinal);
+        gate.SetResult();
+
+        Assert.Equal(ports, (await bench.UntilAsync<ConnectionState.Connected>()).Ports);
+        Assert.Equal(["stop Tor", "Tor is gone", "start Tor", "check traffic"], bench.Calls.All[before..]);
+        Assert.Equal(["Connected", "Reconnecting", "Connected"], bench.States[^3..]);
+    }
+
+    [Fact]
+    public async Task The_kind_that_worked_goes_first_in_a_reconnect()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Network.MoveTo(null); // So that the memory of the network cannot help.
+        bench.OnCheck = _ => Task.FromResult(bench.Engine.Starts[^1].Bridges is [{ Transport: Transport.Snowflake }, ..] ? null : NoPage);
+        await bench.ConnectedAsync(ConnectionBench.Bridges(BridgePolicy.Always));
+        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+        await bench.UntilAsync<ConnectionState.Reconnecting>();
+
+        Assert.Equal(Transport.Snowflake, Assert.Single((await bench.UntilAsync<ConnectionState.Connected>()).Attempts).Way.Transport);
+    }
+
+    [Fact]
+    public async Task The_pauses_grow_and_the_last_one_stays()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        bench.Engine.OnStart = _ => throw new ReasonException(new Reason(ReasonCode.EngineStopped));
+        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+
+        Assert.Equal([15, 30, 60, 120, 300, 300], await PausesAsync(bench, 6));
+    }
+
+    [Theory]
+    [InlineData(59, 15)]
+    [InlineData(60, 0)]
+    public async Task After_a_minute_that_went_well_the_pauses_begin_from_the_start(int seconds, int pause)
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+        await bench.UntilAsync<ConnectionState.Reconnecting>();
+        await bench.UntilAsync<ConnectionState.Connected>();
+        bench.Time.Advance(TimeSpan.FromSeconds(seconds));
+        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+
+        if (pause > 0) Assert.Equal([pause], await PausesAsync(bench, 1));
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected && bench.Engine.Starts.Count == 3);
+        Assert.Equal(pause > 0, bench.Shown.Any(shot => shot.State is ConnectionState.Reconnecting { NextTry: not null }));
+    }
+
+    [Fact]
+    public async Task What_only_the_user_can_change_ends_a_reconnect()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        bench.Engine.OnStart = _ => throw new ReasonException(new Reason(ReasonCode.PortBusy));
+        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+
+        Assert.Equal(ReasonCode.PortBusy, (await bench.FailureAsync()).Code);
+        Assert.Equal(["restore proxy", "proxy is as before"], bench.Calls.All[^2..]);
+        Assert.False(bench.Service.Current.SystemProxyOn);
+    }
+
+    [Fact]
+    public async Task A_cancel_in_the_pause_undoes_everything_at_once()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        bench.Engine.OnStart = _ => throw new ReasonException(new Reason(ReasonCode.EngineStopped));
+        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Reconnecting { NextTry: not null });
+
+        await bench.DisconnectAsync();
+
+        Assert.Equal(Snapshot.Off with { Version = bench.Service.Current.Version }, bench.Service.Current);
+        Assert.Equal(["restore proxy", "proxy is as before"], bench.Calls.All[^2..]);
+    }
+
+    /// <summary>Another Wi-Fi is just what makes the next try worth it.</summary>
+    [Fact]
+    public async Task A_change_of_the_network_ends_the_pause()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        bench.Engine.OnStart = _ => throw new ReasonException(new Reason(ReasonCode.EngineStopped));
+        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Reconnecting { NextTry: not null });
+        bench.Engine.OnStart = _ => Task.CompletedTask;
+        bench.Network.MoveTo(new NetworkKey("other"));
+
+        await bench.UntilAsync<ConnectionState.Connected>();
+    }
+
+    /// <summary>The engine that has its circuits is worth more than a new one, so it stays as long as nobody at all answers.</summary>
+    [Fact]
+    public async Task Without_internet_the_engine_waits_and_goes_on()
+    {
+        await using var bench = new ConnectionBench();
+        var since = Connected(await bench.ConnectedAsync()).Since;
+        (bench.OnCheck, bench.OnInternet) = (_ => Task.FromResult<Reason?>(NoPage), _ => Task.FromResult(false));
+        bench.Network.MoveTo(null);
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.NoInternet);
+        Assert.True(bench.Service.Current.SystemProxyOn);
+
+        (bench.OnCheck, bench.OnInternet) = (_ => Task.FromResult<Reason?>(null), _ => Task.FromResult(true));
+        bench.Network.MoveTo(new NetworkKey("home"));
+
+        Assert.Equal(since, Connected(await bench.RunUntilAsync(shot => shot.State is ConnectionState.Connected, most: 5)).Since);
+        Assert.Single(bench.Engine.Starts);
+    }
+
+    /// <summary>Some countries block just the addresses that are asked, so after a while a new engine is tried all the same.</summary>
+    [Fact]
+    public async Task If_nobody_answers_for_long_a_new_engine_is_tried_again_and_again()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        (bench.OnCheck, bench.OnInternet) = (_ => Task.FromResult<Reason?>(NoPage), _ => Task.FromResult(false));
+        bench.Network.MoveTo(null);
+        await bench.RunUntilAsync(_ => bench.Engine.Starts.Count == 3, most: 600);
+        Assert.IsNotType<ConnectionState.Failed>(bench.Service.Current.State);
+        Assert.Contains("NoInternet", bench.States);
+
+        bench.OnCheck = _ => Task.FromResult<Reason?>(null);
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Connected, most: 600);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task After_a_change_of_the_network_it_is_looked_at_once_whether_the_engine_still_carries(bool stillCarries)
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        if (!stillCarries) bench.OnCheck = _ => Task.FromResult(bench.Engine.Starts.Count == 1 ? NoPage : null);
+        var checks = Checks(bench);
+
+        // It comes as several pieces of news in a row.
+        bench.Network.MoveTo(null);
+        bench.Network.MoveTo(new NetworkKey("other"));
+        await bench.RunUntilAsync(_ => Checks(bench) > checks, most: 10);
+        await bench.RunForAsync(5);
+
+        Assert.Equal(stillCarries ? 1 : 2, bench.Engine.Starts.Count);
+        Assert.Equal(checks + (stillCarries ? 1 : 2), Checks(bench));
+        Assert.IsType<ConnectionState.Connected>(bench.Service.Current.State);
+    }
+
+    /// <summary>A Tor that has died without a word says nothing. Only a page tells.</summary>
+    [Fact]
+    public async Task Now_and_then_it_is_looked_whether_the_connection_still_carries()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        await bench.RunForAsync(290);
+        Assert.Equal(1, Checks(bench));
+        bench.OnCheck = _ => Task.FromResult(bench.Engine.Starts.Count == 1 ? NoPage : null);
+
+        await bench.RunUntilAsync(_ => bench.Engine.Starts.Count == 2, most: 20);
+
+        await bench.UntilAsync<ConnectionState.Connected>();
+        Assert.Contains(bench.Shown, shot => shot.State is ConnectionState.Reconnecting { Cause.Code: ReasonCode.NoTraffic });
+    }
+
+    [Fact]
+    public async Task A_look_that_breaks_is_a_lost_connection_and_never_the_end_of_everything()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        bench.OnCheck = _ => bench.Engine.Starts.Count == 1 ? throw new IOException("gone") : Task.FromResult<Reason?>(null);
+        bench.Network.MoveTo(new NetworkKey("other"));
+
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Connected && bench.Engine.Starts.Count == 2);
+    }
+
+    [Fact]
+    public async Task A_chosen_exit_that_goes_away_later_is_told_too() // (3.13)
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Request with { Route = new RouteChoice(null, new RelayPin.Relay(new string('B', 40))) });
+        bench.Engine.Script = session => session.Exit(ReasonCode.PinnedExitUnavailable);
+        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+
+        Assert.Equal(ReasonCode.PinnedExitUnavailable, (await bench.FailureAsync()).Code);
+    }
+
+    private static int Checks(ConnectionBench bench) => bench.Calls.All.Count(call => call == "check traffic");
+
+    private static ConnectionState.Connected Connected(Snapshot shot) => (ConnectionState.Connected)shot.State;
+
+    /// <summary>Waits each pause out, and says how long they were.</summary>
+    private static async Task<List<double>> PausesAsync(ConnectionBench bench, int count)
+    {
+        var pauses = new List<double>();
+        DateTimeOffset? last = null;
+        while (pauses.Count < count)
+        {
+            var shot = await bench.UntilAsync(shot => shot.State is ConnectionState.Reconnecting { NextTry: { } next } && next != last);
+            last = ((ConnectionState.Reconnecting)shot.State).NextTry;
+            pauses.Add((last!.Value - bench.Time.GetUtcNow()).TotalSeconds);
+            bench.Time.Advance(TimeSpan.FromSeconds(pauses[^1]));
+        }
+
+        return pauses;
+    }
+
+    private static async Task<string> AskProxyAsync(LocalPorts ports)
+    {
+        using var app = await Visitor.CallAsync(new IPEndPoint(IPAddress.Loopback, ports.Http!.Value));
+        await app.SendAsync("GET http://example.org/ HTTP/1.0\r\n\r\n");
+        return await app.ReadToEndAsync();
+    }
+}

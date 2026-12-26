@@ -186,13 +186,17 @@ internal sealed class ConnectionRun
         _request = watcher.Request;
         if (end is WatchEnd.Changed)
         {
-            (_cause, _failures) = (null, 0);
+            _failures = 0;
             _needs = _needs! with { Request = _request };
             if (end is WatchEnd.Changed { KeepsEngine: true }) return link with { Seen = null };
         }
 
-        await _run.Cover.LoseTorAsync().ConfigureAwait(false);
+        // Said before the old engine ends, which can take a moment. A test of the bridges must not run beside it.
+        _cause = (end as WatchEnd.Lost)?.Why;
+        Show(new ConnectionState.Preparing(PrepareStep.Network));
         _run.Tell(now => now with { Route = RouteInfo.Unknown, Traffic = null });
+        await _run.Cover.LoseTorAsync().ConfigureAwait(false);
+        await _run.Engine.StopAsync().ConfigureAwait(false);
         if (end is WatchEnd.Lost(var why))
         {
             if (_parts.Time.GetUtcNow() - link.Since >= UntilStable) _failures = 0;

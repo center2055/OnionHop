@@ -1,0 +1,243 @@
+using OnionHop.Core.Bridges;
+using OnionHop.Core.Connecting;
+using OnionHop.Tunnel;
+
+namespace OnionHop.Tests.Connecting;
+
+/// <summary>A connection with the tunnel and the block, and what happens when one of them breaks.</summary>
+public sealed class ConnectionTunnelTests
+{
+    private static readonly HelperEvent Exited = new HelperEvent.CoreExited(1, CoreProblem.Unknown);
+    private static readonly HelperEvent StartsAgain = Says(TunnelState.Starting);
+    private static readonly HelperEvent IsBack = Says(TunnelState.Running);
+    private static readonly HelperEvent IsLost = Says(TunnelState.Off);
+
+    /// <summary>A Tor that is left alone without the tunnel loses all its connections, blames its relays and can need minutes.</summary>
+    [Fact]
+    public async Task While_the_tunnel_program_is_away_Tor_is_paused_and_goes_on_afterwards()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Blocked);
+        var before = bench.Calls.All.Length;
+
+        bench.Helper.Say(Exited);
+        Assert.Equal(TunnelCarrying.No, (await bench.UntilAsync(shot => shot.Tunnel == TunnelCarrying.No)).Tunnel);
+        Assert.Equal(["pause Tor", "Tor is not ready"], bench.Calls.All[before..]);
+        bench.Helper.Say(StartsAgain);
+        bench.Helper.Say(IsBack);
+
+        await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes });
+        Assert.Equal(["let Tor go on", "check traffic", "Tor is ready", "check tunnel"], bench.Calls.All[(before + 2)..]);
+        Assert.Single(bench.Engine.Starts);
+    }
+
+    /// <summary>Sometimes Tor still thinks that its relays are gone. Then only being off for a moment helps, and at last a new Tor.</summary>
+    [Theory]
+    [InlineData(Transport.Obfs4, 15)]
+    [InlineData(Transport.Snowflake, 40)]
+    public async Task If_no_page_comes_after_that_Tor_is_pushed_three_times_and_then_started_again(Transport kind, int seconds)
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Bridges(BridgePolicy.OnlyKind, kind: kind) with { Coverage = new Coverage.WholeComputer([]), Block = true });
+        var before = bench.Calls.All.Length;
+        bench.OnCheck = cancel => bench.Engine.Starts.Count == 1 ? ConnectionBench.HangAsync(cancel) : Task.FromResult<Reason?>(null);
+        var lostAt = bench.Time.GetUtcNow();
+        bench.Helper.Say(Exited);
+        bench.Helper.Say(IsBack);
+
+        await bench.RunUntilAsync(_ => bench.Engine.Starts.Count == 2, step: 0.5, most: 500);
+
+        string[] look = ["check traffic", "pause Tor", "let Tor go on"];
+        Assert.Equal(
+            ["pause Tor", "Tor is not ready", "let Tor go on", .. look, .. look, .. look, "check traffic", "stop Tor", "Tor is gone", "test bridges", "start Tor"],
+            bench.Calls.All[before..].Take(17));
+        Assert.InRange((bench.Time.GetUtcNow() - lostAt).TotalSeconds, 4 * seconds, 4 * seconds + 5);
+
+        await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, TrafficBlocked: true });
+        Assert.DoesNotContain(bench.Calls.All, call => call.StartsWith("stop tunnel", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_engine_that_starts_while_the_tunnel_is_away_waits_for_it()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = _ => { };
+        await bench.ConnectAsync(ConnectionBench.Blocked with { Bridges = ConnectionBench.Bridges(BridgePolicy.Always).Bridges });
+        await bench.Engine.Followed;
+        bench.Helper.Say(Exited);
+        await bench.RunUntilAsync(_ => bench.Calls.All.Contains("pause Tor"), step: 0);
+        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+        await bench.RunUntilAsync(_ => bench.Engine.Starts.Count == 2 && bench.Calls.All[^1] == "pause Tor", step: 0);
+
+        bench.Helper.Say(IsBack);
+        await bench.RunUntilAsync(_ => bench.Calls.All[^1] == "let Tor go on", step: 0);
+        bench.Engine.Session.Report(100);
+
+        await bench.UntilAsync<ConnectionState.Connected>();
+    }
+
+    /// <summary>If the helper gives up, programs would go out past Tor without a word. So the connection ends, and the block stays.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_tunnel_that_does_not_come_back_ends_the_connection_and_the_block_stays(bool block) // (#81)
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(block ? ConnectionBench.Blocked : ConnectionBench.Whole);
+        bench.Helper.Say(Exited);
+        bench.Helper.Say(new HelperEvent.StateChanged(new HelperState(TunnelState.Off, block ? BlockState.On : BlockState.Off, false)));
+
+        Assert.Equal(ReasonCode.TunnelStopped, (await bench.FailureAsync()).Code);
+        Assert.Equal((block, TunnelCarrying.NotApplicable), (bench.Service.Current.TrafficBlocked, bench.Service.Current.Tunnel));
+        Assert.Contains(block ? "stop tunnel, keep block" : "stop tunnel", bench.Calls.All);
+    }
+
+    /// <summary>With the block the tunnel stands before the tries, and it can also end during them.</summary>
+    [Fact]
+    public async Task A_tunnel_that_is_lost_during_the_tries_ends_them() // (#81)
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session => session.Report(50);
+        await bench.ConnectAsync(ConnectionBench.Blocked);
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting { Now.Percent: 50 });
+        bench.Helper.Say(IsLost);
+
+        Assert.Equal(ReasonCode.TunnelStopped, (await bench.FailureAsync()).Code);
+        Assert.Equal(["stop tunnel, keep block", "stop Tor", "Tor is gone"], bench.Calls.All[^3..]);
+    }
+
+    [Fact]
+    public async Task A_reconnect_leaves_tunnel_and_block_alone_and_tells_the_tunnel_that_Tor_is_away()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Blocked);
+        var before = bench.Calls.All.Length;
+        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected && bench.Engine.Starts.Count == 2);
+
+        Assert.Equal(["Tor is not ready", "stop Tor", "Tor is gone", "start Tor", "check traffic", "Tor is ready", "check tunnel"], bench.Calls.All[before..]);
+        Assert.All(bench.Shown.SkipWhile(shot => shot.State is not ConnectionState.Connected), shot => Assert.True(shot.TrafficBlocked));
+    }
+
+    [Theory]
+    [InlineData(TunnelCarrying.No)]
+    [InlineData(TunnelCarrying.NotSure)]
+    public async Task A_tunnel_through_which_nothing_comes_is_never_called_connected(TunnelCarrying seen) // (#83)
+    {
+        await using var bench = new ConnectionBench { OnTunnelCheck = _ => Task.FromResult(seen) };
+        if (seen == TunnelCarrying.No)
+        {
+            Assert.Equal(ReasonCode.TunnelNotCarrying, (await bench.FailedAsync(ConnectionBench.Whole)).Code);
+            Assert.DoesNotContain("Connected", bench.States);
+        }
+        else
+        {
+            Assert.Equal(TunnelCarrying.NotSure, (await bench.ConnectedAsync(ConnectionBench.Whole)).Tunnel);
+        }
+    }
+
+    [Fact]
+    public async Task The_block_stays_after_a_failure_until_the_user_takes_it_away()
+    {
+        await using var bench = new ConnectionBench();
+        await FailWithBlockAsync(bench);
+        Assert.True(bench.Service.Current.TrafficBlocked);
+
+        Assert.Null(await bench.Service.ReleaseTrafficAsync());
+
+        Assert.Equal("release block", bench.Calls.All[^1]);
+        Assert.Equal(Snapshot.Off with { Version = bench.Service.Current.Version }, bench.Service.Current);
+        Assert.Equal(["Failed", "Disconnecting", "Off"], bench.States[^3..]);
+    }
+
+    [Fact]
+    public async Task A_block_that_does_not_go_away_is_told_and_the_button_stays()
+    {
+        await using var bench = new ConnectionBench();
+        await FailWithBlockAsync(bench);
+        bench.Helper.AnswerToRelease = new Reason(ReasonCode.BlockNotReleased);
+
+        Assert.Equal(ReasonCode.BlockNotReleased, (await bench.Service.ReleaseTrafficAsync())?.Code);
+
+        Assert.Equal((true, true), (bench.Service.Current.TrafficBlocked, bench.Service.Current.CleanUpNeeded));
+        bench.Helper.AnswerToRelease = null;
+        Assert.Null(await bench.Service.ReleaseTrafficAsync());
+        Assert.False(bench.Service.Current.TrafficBlocked);
+    }
+
+    /// <summary>Nothing could reach Tor through the old block, and with a new one there is no moment in between.</summary>
+    [Fact]
+    public async Task The_next_connect_takes_the_old_block_over_or_away()
+    {
+        await using var bench = new ConnectionBench();
+        await FailWithBlockAsync(bench);
+        await bench.ConnectedAsync(ConnectionBench.Blocked);
+        Assert.DoesNotContain("release block", bench.Calls.All);
+        await bench.DisconnectAsync();
+        Assert.False(bench.Service.Current.TrafficBlocked);
+
+        await FailWithBlockAsync(bench);
+        var before = bench.Calls.All.Length;
+        Assert.False((await bench.ConnectedAsync()).TrafficBlocked);
+        Assert.Equal(["release block", "start Tor"], bench.Calls.All[before..].Take(2));
+    }
+
+    [Fact]
+    public async Task An_old_block_also_goes_away_if_the_user_cancels_the_next_connect_early()
+    {
+        await using var bench = new ConnectionBench();
+        await FailWithBlockAsync(bench);
+        var looking = new TaskCompletionSource();
+        bench.OnFiles = async cancel =>
+        {
+            looking.SetResult();
+            await ConnectionBench.HangAsync(cancel);
+        };
+        await bench.ConnectAsync();
+        await looking.Task;
+
+        await bench.DisconnectAsync();
+
+        Assert.Equal("release block", bench.Calls.All[^1]);
+        Assert.False(bench.Service.Current.TrafficBlocked);
+    }
+
+    [Fact]
+    public async Task A_block_with_a_hole_is_told()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Blocked);
+        bench.Helper.Say(new HelperEvent.StateChanged(new HelperState(TunnelState.Running, BlockState.Damaged, false)));
+        await bench.UntilAsync(shot => shot is { TrafficBlocked: false, Notices: ConnectionNotices.BlockDamaged });
+
+        bench.Helper.Say(IsBack);
+
+        await bench.UntilAsync(shot => shot is { TrafficBlocked: true, Notices: ConnectionNotices.None });
+    }
+
+    /// <summary>Its lines hold addresses and sites, so they go where they are cleaned.</summary>
+    [Fact]
+    public async Task What_the_helper_says_by_the_way_goes_into_the_log()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+        bench.Helper.Say(new HelperEvent.LogLine("a line"));
+        bench.Helper.Say(new HelperEvent.ListLeftOut("ads"));
+        await bench.DisconnectAsync();
+        bench.Helper.Say(new HelperEvent.LogLine("too late"));
+
+        Assert.Contains("a line", bench.Log);
+        Assert.Contains(bench.Log, line => line.Contains("ads", StringComparison.Ordinal));
+        Assert.DoesNotContain("too late", bench.Log);
+    }
+
+    private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.On, false));
+
+    private static async Task FailWithBlockAsync(ConnectionBench bench)
+    {
+        var script = bench.Engine.Script;
+        bench.Engine.Script = session => session.Exit(ReasonCode.ConfigRefused);
+        Assert.Equal(ReasonCode.ConfigRefused, (await bench.FailedAsync(ConnectionBench.Blocked)).Code);
+        bench.Engine.Script = script;
+    }
+}

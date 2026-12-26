@@ -23,7 +23,7 @@ internal sealed class LocalHttpProxy : IAsyncDisposable
     private readonly Func<IPAddress, bool> _mayConnect;
     private readonly TimeProvider _time;
     private readonly Action<string> _log;
-    private readonly bool _leadsHome;
+    private readonly Func<IPEndPoint, CancellationToken, Task<NetworkStream>>? _connectAtHome;
     private readonly CancellationTokenSource _stop = new();
     private readonly Places _places;
     private readonly ImmutableArray<TcpListener> _listeners;
@@ -34,7 +34,7 @@ internal sealed class LocalHttpProxy : IAsyncDisposable
     /// <param name="mayConnect">Whether a device may use the proxy.</param>
     /// <param name="time">Gives the time limits.</param>
     /// <param name="log">Gets no address and no name.</param>
-    /// <param name="leadsHome">Whether programs on this computer may reach devices at home through it, past Tor.</param>
+    /// <param name="connectAtHome">Connects programs on this computer to a device at home, past Tor. Null: that is not allowed.</param>
     /// <param name="placesForThisComputer">How many connections programs on this computer can have at the same time.</param>
     /// <exception cref="SocketException">A port is in use. Everything else works without this proxy (#28).</exception>
     public LocalHttpProxy(
@@ -43,10 +43,10 @@ internal sealed class LocalHttpProxy : IAsyncDisposable
         Func<IPAddress, bool> mayConnect,
         TimeProvider time,
         Action<string> log,
-        bool leadsHome = false,
+        Func<IPEndPoint, CancellationToken, Task<NetworkStream>>? connectAtHome = null,
         int placesForThisComputer = Places.ForThisComputer)
     {
-        (_socksPort, _mayConnect, _time, _log, _leadsHome) = (socksPort, mayConnect, time, log, leadsHome);
+        (_socksPort, _mayConnect, _time, _log, _connectAtHome) = (socksPort, mayConnect, time, log, connectAtHome);
         _places = new Places(placesForThisComputer);
 
         // Otherwise Windows lets two programs have the same port, and the browser could reach the other one.
@@ -174,8 +174,8 @@ internal sealed class LocalHttpProxy : IAsyncDisposable
     private Task<NetworkStream> ConnectAsync(Destination site, IPAddress? otherDevice, CancellationToken cancel)
     {
         if (!site.IsAtHome) return TorSocks.ConnectAsync(_socksPort, site, otherDevice, cancel);
-        if (!_leadsHome || otherDevice is not null || site.Address is not { } address || !HomeNetwork.IsPrivate(address)) throw new RefusedException(ErrorPage.AtHome);
-        return HomeNetwork.ConnectAsync(new IPEndPoint(address, site.Port), cancel);
+        if (_connectAtHome is null || otherDevice is not null || site.Address is not { } address || !HomeNetwork.IsPrivate(address)) throw new RefusedException(ErrorPage.AtHome);
+        return _connectAtHome(new IPEndPoint(address, site.Port), cancel);
     }
 
     private async Task<T> InTimeAsync<T>(TimeSpan limit, ErrorPage ifTooSlow, Func<CancellationToken, Task<T>> step)

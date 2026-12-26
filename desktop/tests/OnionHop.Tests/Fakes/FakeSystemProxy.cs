@@ -16,7 +16,13 @@ internal sealed class FakeSystemProxy(CallLog calls) : ISystemProxy
 
     public Func<Task> OnRestore { get; set; } = () => Task.CompletedTask;
 
-    public Task<ProxyState?> ReadAsync(CancellationToken cancel) => Task.FromResult(State);
+    public Func<Task> OnRead { get; set; } = () => Task.CompletedTask;
+
+    public async Task<ProxyState?> ReadAsync(CancellationToken cancel)
+    {
+        await OnRead();
+        return State;
+    }
 
     public async Task<Reason?> SetAsync(LocalPorts ports, bool socksOnly, CancellationToken cancel)
     {

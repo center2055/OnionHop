@@ -54,7 +54,7 @@ internal sealed class Entrances(Func<IReadOnlyCollection<NetworkCard>> readCards
             try
             {
                 var listenOn = access.ListenOn.Select(address => new IPEndPoint(address, port)).ToImmutableArray();
-                var proxy = new LocalHttpProxy(listenOn, wish.SocksPort, access.MayConnect, time, log, wish.LeadsHome);
+                var proxy = new LocalHttpProxy(listenOn, wish.SocksPort, access.MayConnect, time, log, wish.LeadsHome ? HomeNetwork.ConnectAsync : null);
                 if (port != wish.HttpPort) log($"The HTTP port {wish.HttpPort} is in use, so it is {proxy.ListensOn[0].Port} now");
                 return proxy;
             }

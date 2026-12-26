@@ -46,7 +46,7 @@ internal sealed class ConnectionBench : IAsyncDisposable
             Network = new NetworkParts(Network, Memory, () => Cards, cancel => OnInternet(cancel)),
             CheckTraffic = CheckTrafficAsync,
             SystemProxy = systemProxy ?? Proxy,
-            IsListening = _ => false,
+            IsListening = port => ListeningPorts.Contains(port),
             Tunnel = new TunnelParts(Helper, PlanTunnel, CheckTunnelAsync),
             Time = Time,
             Random = new Random(1),
@@ -68,6 +68,11 @@ internal sealed class ConnectionBench : IAsyncDisposable
         new ExpertOptions(9050, HttpPort: 0, null, new TorOptions(null, null, 10, []), new TunnelOptions(null, null, true)));
 
     public static ConnectionRequest OnlyPorts { get; } = Request with { Coverage = new Coverage.PortOnly() };
+
+    /// <summary>Everything through the tunnel. Without the block it comes after Tor.</summary>
+    public static ConnectionRequest Whole { get; } = Request with { Coverage = new Coverage.WholeComputer([]) };
+
+    public static ConnectionRequest Blocked { get; } = Whole with { Block = true };
 
     public static IPAddress ExitAddress { get; } = IPAddress.Parse("192.0.2.7");
 
@@ -100,10 +105,16 @@ internal sealed class ConnectionBench : IAsyncDisposable
     public ImmutableArray<NetworkCard> Cards { get; set; } =
         [new("Ethernet", "Ethernet", NetworkInterfaceType.Ethernet, IsUp: true, HasGateway: true, [IPAddress.Parse("192.168.1.20")])];
 
+    /// <summary>Where other programs listen on this computer.</summary>
+    public ConcurrentBag<int> ListeningPorts { get; } = [];
+
     /// <summary>What the plan of the tunnel was made from, each time.</summary>
     public ConcurrentQueue<TunnelNeeds> TunnelNeeds { get; } = new();
 
     public ImmutableArray<AppRoute> TunnelApps { get; set; } = [];
+
+    /// <summary>Why there can be no plan.</summary>
+    public Reason? TunnelProblem { get; set; }
 
     public Func<CancellationToken, Task> OnFiles { get; set; } = _ => Task.CompletedTask;
 
@@ -133,6 +144,12 @@ internal sealed class ConnectionBench : IAsyncDisposable
             return [.. names];
         }
     }
+
+    /// <param name="policy">Which ways may be tried.</param>
+    /// <param name="country">Where the user says to be. Nothing is blocked in DE, a test of the bridges pays off in RU.</param>
+    /// <param name="kind">Only for the policies that name one.</param>
+    public static ConnectionRequest Bridges(BridgePolicy policy, string country = "DE", Transport? kind = null) =>
+        Request with { Bridges = new BridgeChoice(policy, kind, [], [], ViaAmpCache: false, country) };
 
     /// <summary>Waits as a hanging program does: only a cancel ends it.</summary>
     public static async Task<Reason?> HangAsync(CancellationToken cancel)
@@ -173,7 +190,7 @@ internal sealed class ConnectionBench : IAsyncDisposable
             await Task.Delay(1, TestContext.Current.CancellationToken);
         }
 
-        throw new TimeoutException($"Not in {most * step} seconds. It stays at {Service.Current}");
+        throw new TimeoutException($"Not in {most * step} seconds. It stays at {Service.Current}, after {string.Join(", ", Calls.All)}");
     }
 
     /// <summary>Lets the fake time run in small steps, to see that something does not happen.</summary>
@@ -235,6 +252,7 @@ internal sealed class ConnectionBench : IAsyncDisposable
     private RoutingPlan PlanTunnel(TunnelNeeds needs)
     {
         TunnelNeeds.Enqueue(needs);
+        if (TunnelProblem is not null) throw new ReasonException(TunnelProblem);
         var tor = new IPEndPoint(IPAddress.Loopback, needs.Request.Expert.SocksPort);
         return new RoutingPlan(
             needs.Request.Coverage is Coverage.WholeComputer ? TrafficPath.Tor : TrafficPath.Direct, tor, null, TunnelApps, [], [], needs.WithSnowflake, [],
