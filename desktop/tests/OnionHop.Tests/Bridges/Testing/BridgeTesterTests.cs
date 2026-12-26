@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
@@ -58,6 +59,23 @@ public sealed class BridgeTesterTests : IAsyncDisposable
     {
         _internet.Site("site1.example", "198.51.100.1", Servers.Website("site1.example", answer));
         Assert.Equal(TestAnswer.Silent, await _internet.TestOneAsync(WebTunnel(1)));
+    }
+
+    /// <summary>
+    /// The conditions of the bridge program. On GitHub one public bridge in twelve worked in our test and not with the program.
+    /// </summary>
+    [Theory]
+    [InlineData("HTTP/1.1 101 Switching Protocols\r\nserver: x\r\nconnection: Upgrade\r\nupgrade: WebSocket\r\n\r\n", TestAnswer.Works)]
+    [InlineData("HTTP/1.1 101 Web Socket Protocol Handshake\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n", TestAnswer.Silent)]
+    [InlineData("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n\r\n", TestAnswer.Silent)]
+    [InlineData("HTTP/1.1 101 Switching Protocols\r\nUpgrade: h2c\r\nConnection: Upgrade\r\n\r\n", TestAnswer.Silent)]
+    [InlineData("HTTP/1.1 101 Switching Protocols\r\n\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n", TestAnswer.Silent)]
+    public async Task A_WebTunnel_bridge_works_only_if_the_bridge_program_would_take_its_answer(string answer, TestAnswer expected)
+    {
+        List<string> heads = [];
+        _internet.Site("site1.example", "198.51.100.1", Servers.Website("site1.example", answer, heads));
+        Assert.Equal(expected, await _internet.TestOneAsync(WebTunnel(1)));
+        Assert.Equal("GET /x HTTP/1.1\r\nHost: site1.example\r\nUser-Agent: Go-http-client/1.1\r\nConnection: upgrade\r\nUpgrade: websocket\r\n\r\n", Assert.Single(heads));
     }
 
     /// <summary>The network behind a name can answer without passing anything on, so only the page of the real host counts.</summary>
@@ -132,7 +150,7 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         _internet.Name("site1.example", "198.51.100.1").Server("198.51.100.1", new LocalService(async (visitor, over) =>
         {
             await visitor.ReadAtLeastAsync(new byte[4096], 100, throwOnEndOfStream: false, over);
-            await visitor.WriteAsync("HTTP/1.1 101 X\r\n"u8.ToArray(), over);
+            await visitor.WriteAsync(Encoding.ASCII.GetBytes(Servers.Switching), over);
         }));
         Assert.Equal(TestAnswer.Works, await _internet.TestOneAsync(Sample.Line(Sample.WebTunnel().Replace("https", "http", StringComparison.Ordinal))));
         Assert.Equal(80, Assert.Single(_internet.Contacted).Port);

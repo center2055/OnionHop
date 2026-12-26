@@ -80,7 +80,7 @@ public sealed class RealBridgesTests : IAsyncLifetime
         await using var program = await BridgeProgram.StartAsync(_bench.Parts, null, Cancel);
         foreach (var answer in new[] { TestAnswer.Works, TestAnswer.Silent })
         {
-            var some = report.Bridges.Where(tested => tested.Answer == answer).Take(12).Select(tested => tested.Bridge).ToList();
+            var some = report.Bridges.Where(tested => tested.Answer == answer).Select(tested => tested.Bridge).ToList();
             var reached = 0;
             foreach (var bridge in some) reached += await ShakesHandsAsync(program, bridge, TimeSpan.FromSeconds(10)) ? 1 : 0;
             RealBench.Say($"WebTunnel that {answer} in our test: the bridge program reaches {reached} of {some.Count}");

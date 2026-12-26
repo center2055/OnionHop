@@ -1,8 +1,5 @@
-using System.Globalization;
-using System.Net;
 using System.Net.Security;
 using System.Security.Authentication;
-using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using OnionHop.Core.Net;
@@ -19,7 +16,7 @@ namespace OnionHop.Core.Bridges.Testing;
 internal sealed class ServerCheck(TestDoor door, X509Certificate2? root = null)
 {
     private const int Https = 443;
-    private const int LongestStatus = 1024;
+    private const int LongestHead = 16 * 1024;
 
     /// <summary>The website has to switch to the bridge behind it, and it does that only at the secret address in the line.</summary>
     public async Task WebTunnelAsync(BridgeLine bridge, CancellationToken cancel)
@@ -36,13 +33,13 @@ internal sealed class ServerCheck(TestDoor door, X509Certificate2? root = null)
         var site = url.Scheme == Uri.UriSchemeHttps ? await SecureAsync(connection, shown, owner, cancel).ConfigureAwait(false) : connection;
         await using (site.ConfigureAwait(false))
         {
-            var key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
-            await ExpectAsync(
-                site,
-                HttpStatusCode.SwitchingProtocols,
-                $"GET {url.PathAndQuery} HTTP/1.1\r\nHost: {url.Authority}\r\nUser-Agent: Mozilla/5.0\r\nConnection: Upgrade\r\n"
-                + $"Upgrade: websocket\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n",
-                cancel).ConfigureAwait(false);
+            // Exactly the request and the conditions of the bridge program. With the key of a real WebSocket in it, some
+            // websites said yes here and no to the program.
+            var head = await AskAsync(site, $"GET {url.PathAndQuery} HTTP/1.1\r\nHost: {url.Authority}\r\nUser-Agent: Go-http-client/1.1\r\nConnection: upgrade\r\nUpgrade: websocket\r\n\r\n", cancel).ConfigureAwait(false);
+            if (StatusOf(head) != "101 Switching Protocols" || !Says("Upgrade", "websocket") || !Says("Connection", "upgrade")) throw new IOException("There is no bridge behind the website");
+
+            bool Says(string name, string value) =>
+                head.Skip(1).FirstOrDefault(line => line.StartsWith($"{name}:", StringComparison.OrdinalIgnoreCase)) is { } line && line[(name.Length + 1)..].Trim().Equals(value, StringComparison.OrdinalIgnoreCase);
         }
     }
 
@@ -53,7 +50,8 @@ internal sealed class ServerCheck(TestDoor door, X509Certificate2? root = null)
         var front = await SecureAsync(connection, check.Front, check.Front, cancel).ConfigureAwait(false);
         await using (front.ConfigureAwait(false))
         {
-            await ExpectAsync(front, HttpStatusCode.OK, $"GET / HTTP/1.1\r\nHost: {check.Host}\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r\n", cancel).ConfigureAwait(false);
+            var head = await AskAsync(front, $"GET / HTTP/1.1\r\nHost: {check.Host}\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r\n", cancel).ConfigureAwait(false);
+            if (StatusOf(head).Split(' ')[0] != "200") throw new IOException("The front does not pass the request on");
         }
     }
 
@@ -127,22 +125,24 @@ internal sealed class ServerCheck(TestDoor door, X509Certificate2? root = null)
         }
     }
 
-    /// <summary>Sends a request and reads the first line of the answer, such as "HTTP/1.1 200 OK".</summary>
-    private static async Task ExpectAsync(Stream site, HttpStatusCode status, string request, CancellationToken cancel)
+    /// <summary>Sends a request and gives the lines of the answer up to the first empty one.</summary>
+    private static async Task<string[]> AskAsync(Stream site, string request, CancellationToken cancel)
     {
         await site.WriteAsync(Encoding.ASCII.GetBytes(request), cancel).ConfigureAwait(false);
-        var buffer = new byte[LongestStatus];
+        var buffer = new byte[LongestHead];
         var count = 0;
-        while (count < buffer.Length && !buffer.AsSpan(0, count).Contains((byte)'\n'))
+        while (count < buffer.Length && buffer.AsSpan(0, count).IndexOf("\r\n\r\n"u8) < 0)
         {
             var more = await site.ReadAsync(buffer.AsMemory(count), cancel).ConfigureAwait(false);
             if (more == 0) break;
             count += more;
         }
 
-        var words = Encoding.Latin1.GetString(buffer, 0, count).Split('\n')[0].Split(' ');
-        if (words is not ["HTTP/1.1" or "HTTP/1.0", var code, ..] || code.Trim() != ((int)status).ToString(CultureInfo.InvariantCulture)) throw new IOException("The answer is not the right one");
+        return Encoding.Latin1.GetString(buffer, 0, count).Split("\r\n\r\n")[0].Split("\r\n");
     }
+
+    /// <summary>What stands behind the version in the first line, such as "200 OK". Empty: it is no answer of a website.</summary>
+    private static string StatusOf(string[] head) => head[0].StartsWith("HTTP/1.", StringComparison.Ordinal) && head[0].Split(' ', 2) is [_, var status] ? status : "";
 }
 
 /// <summary>The certificate of a front is good, but not today. If that is so everywhere, the clock of this computer is wrong.</summary>
