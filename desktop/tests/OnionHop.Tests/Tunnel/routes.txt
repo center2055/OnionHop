@@ -177,6 +177,8 @@ mail    | printer.corp.example               | A     | network [L]        | netw
 mail    | _ipp._tcp.printer.lan              | SRV   | network            | network [W]
 mail    | gone.lan                           | A     | network            | empty [W]
 mail    | a.printer.lan                      | A     | not there          | empty [W]
+mail    | wpad                               | A     | not there          | empty
+mail    | wpad.corp.example                  | A     | not there          | empty
 mail    | site.example.corp.example          | MX    | not there [L]      | empty
 mail    | site.example.lan                   | TXT   | not there          | empty [W]
 mail    | 9.1.168.192.in-addr.arpa           | PTR   | network [L]        | network [W]

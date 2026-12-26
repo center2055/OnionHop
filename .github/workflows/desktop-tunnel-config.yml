@@ -1,5 +1,5 @@
 # Shows the stored configurations of the tunnel (desktop/tests/OnionHop.Tests/Tunnel/configs) to the real sing-box of
-# desktop/versions.json. On Linux it then runs two of them between two network namespaces and compares every row of
+# desktop/versions.json. On Linux it then runs some of them between two network namespaces and compares every row of
 # routes.txt with what happens.
 #
 # The result is in the summary of the run, GREEN or RED. The run itself never fails, because that would only send a mail.

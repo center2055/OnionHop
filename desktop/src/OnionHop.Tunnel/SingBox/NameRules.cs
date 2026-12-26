@@ -51,6 +51,9 @@ internal static class NameRules
             // Before everything that asks the network, whatever that calls its own ending: a name with .onion never leaves.
             Fake(new Rule { DomainSuffix = [".onion"] }),
             Answer(new Rule { DomainSuffix = [".onion"] }, unknown),
+            // By this name browsers on Windows look for a proxy without being told to. Whoever answers in a strange network would
+            // get all their traffic, past Tor.
+            Answer(new Rule { DomainRegex = [@"^wpad(\.|$)"] }, unknown),
             // By name alone and never by program: the system asks for all programs.
             .. plan.Names.EngineNames.IsEmpty ? [] : Ask(new Rule { Domain = plan.Names.EngineNames }, Network, system),
             .. apps.Blocked.Select(rule => rule.Refused()),

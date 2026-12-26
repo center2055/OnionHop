@@ -13,6 +13,7 @@
       { "query_type": ["A", "AAAA"], "domain": ["check.example"], "action": "route", "server": "fake", "rewrite_ttl": 5 },
       { "query_type": ["A", "AAAA"], "domain_suffix": [".onion"], "action": "route", "server": "fake", "rewrite_ttl": 5 },
       { "domain_suffix": [".onion"], "action": "predefined", "rcode": "NOERROR" },
+      { "domain_regex": ["^wpad(\\.|$)"], "action": "predefined", "rcode": "NOERROR" },
       { "domain": ["front.example"], "action": "evaluate", "server": "network" },
       { "match_response": true, "response_rcode": "NXDOMAIN", "domain": ["front.example"], "action": "predefined", "rcode": "NOERROR" },
       { "domain": ["front.example"], "action": "respond" },
