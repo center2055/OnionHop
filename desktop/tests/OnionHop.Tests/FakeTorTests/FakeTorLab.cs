@@ -36,19 +36,27 @@ public sealed class FakeTorLab : IAsyncDisposable
     /// <summary>Below those that the system hands out by itself, or a connection of another test takes it before Tor does.</summary>
     public static int FreePort()
     {
-        while (true)
+        int port;
+        do port = Random.Shared.Next(20_000, 32_000);
+        while (!IsFree(port));
+        return port;
+    }
+
+    /// <summary>Not at once: on Linux a program that another test just starts has a copy of every open port until it runs.</summary>
+    public static Task UntilFreeAsync(int port) => EngineBench.UntilAsync(() => IsFree(port));
+
+    /// <summary>Windows also keeps some for itself.</summary>
+    private static bool IsFree(int port)
+    {
+        using var probe = new TcpListener(IPAddress.Loopback, port) { ExclusiveAddressUse = true };
+        try
         {
-            int port = Random.Shared.Next(20_000, 32_000);
-            using var probe = new TcpListener(IPAddress.Loopback, port);
-            try
-            {
-                probe.Start();
-                return port;
-            }
-            catch (SocketException)
-            {
-                // Somebody has it. Windows also keeps some for itself.
-            }
+            probe.Start();
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
         }
     }
 
