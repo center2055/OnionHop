@@ -67,7 +67,7 @@ public sealed class AppSettings : IEquatable<AppSettings>
         var result = this;
         foreach (var (setting, text) in values)
         {
-            if (IsChanged(setting) && !setting.IsList || setting.OnlyTogetherWith is { } other && IsChanged(other)) continue;
+            if (setting.OnlyTogetherWith is { } other && IsChanged(other)) continue;
             result = result.WithGood(setting, IsChanged(setting) ? setting.Join(TextOf(setting), text) : text);
         }
 

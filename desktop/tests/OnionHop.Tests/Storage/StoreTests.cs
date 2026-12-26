@@ -13,6 +13,7 @@ public sealed class StoreTests : IDisposable
     private volatile string? _disk = "a";
     private volatile bool _isFull;
     private volatile bool _isLocked;
+    private Action _whileSaving = () => { };
 
     public void Dispose() => _folder.Delete(recursive: true);
 
@@ -40,6 +41,25 @@ public sealed class StoreTests : IDisposable
         }
 
         Assert.Equal('a' + new string('b', 200) + 'c', _disk);
+    }
+
+    [Fact]
+    public async Task A_change_during_a_save_is_neither_lost_nor_undone_for_a_moment()
+    {
+        var store = Open();
+        _whileSaving = () =>
+        {
+            _whileSaving = () => { };
+            store.Update(text => text + "c");
+        };
+
+        store.Update(text => text + "b");
+        await store.SavedAsync();
+
+        // The second change comes in the middle of the first save, so only now it is certainly saved too.
+        Assert.True(await store.SavedAsync());
+        Assert.Equal("abc", _disk);
+        Assert.Equal(["ab", "abc"], _changes);
     }
 
     [Fact]
@@ -141,7 +161,11 @@ public sealed class StoreTests : IDisposable
             new FolderLock(_folder.FullName, TimeProvider.System),
             "",
             () => _isLocked ? throw new IOException() : _disk,
-            text => _disk = _isFull ? throw new IOException() : text,
+            text =>
+            {
+                _whileSaving();
+                _disk = _isFull ? throw new IOException() : text;
+            },
             _log.Enqueue);
         store.Changed += _changes.Enqueue;
         return store;

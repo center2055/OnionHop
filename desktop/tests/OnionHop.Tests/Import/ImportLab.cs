@@ -20,6 +20,9 @@ internal sealed class ImportLab(SystemKind system = SystemKind.Windows) : IDispo
 
     public string OldFolder => Path.Combine(_root.FullName, "old");
 
+    /// <summary>4.0 uses the folder of 3.x, a preview has its own.</summary>
+    public bool IsPreview { get; init; } = true;
+
     public List<string> Log { get; } = [];
 
     public string[] Installed { get; set; } = [];
@@ -41,7 +44,7 @@ internal sealed class ImportLab(SystemKind system = SystemKind.Windows) : IDispo
         return this;
     }
 
-    public Task<UserData> OpenAsync() => UserData.OpenAsync(Path.Combine(_root.FullName, "new"), system, new FakeSecretProtection(), TimeProvider.System, Log.Add);
+    public Task<UserData> OpenAsync() => UserData.OpenAsync(IsPreview ? Path.Combine(_root.FullName, "new") : OldFolder, system, new FakeSecretProtection(), TimeProvider.System, Log.Add);
 
     public V3Import Import() => new(OldFolder, system, new FakeSecretProtection(), Log.Add);
 

@@ -120,7 +120,7 @@ public sealed class V3ImportTests
     [MemberData(nameof(Versions))]
     public async Task The_old_files_are_byte_for_byte_the_same_afterwards(string version)
     {
-        using var lab = FullLab(version);
+        using var lab = FullLab(version, isPreview: false);
         var before = Snapshot(lab.OldFolder);
 
         await using var data = await lab.OpenAsync();
@@ -129,7 +129,9 @@ public sealed class V3ImportTests
         await data.SavedAsync();
 
         Assert.Equal(7, before.Count);
-        Assert.Equal(before, Snapshot(lab.OldFolder));
+        var after = Snapshot(lab.OldFolder);
+        Assert.Equal(before, after.Where(file => before.ContainsKey(file.Key)).ToDictionary());
+        Assert.True(after.Count > before.Count);
     }
 
     [Theory]
@@ -339,9 +341,9 @@ public sealed class V3ImportTests
         Assert.All(values, value => Assert.All(texts, text => Assert.DoesNotContain(value, text, StringComparison.Ordinal)));
     }
 
-    private static ImportLab FullLab(string version)
+    private static ImportLab FullLab(string version, bool isPreview = true)
     {
-        var lab = new ImportLab();
+        var lab = new ImportLab { IsPreview = isPreview };
         lab.Write("settings.json", ImportLab.Sample(version));
         lab.Write("saved-bridges.json", SavedBridges);
         lab.Write("onion-services.json", OnionServices);
