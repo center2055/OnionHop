@@ -197,6 +197,35 @@ public sealed class AttemptPlannerTests
     }
 
     [Fact]
+    public void The_lists_that_come_with_the_program_have_every_kind_that_is_tried() =>
+        Assert.All(PlanningSamples.Countries.Codes.Append(null), country =>
+            Assert.Empty((PlanningSamples.Input(country) with { Known = PlanningSamples.Bundled, Advice = PlanningSamples.TorsMap }).Planned().LeftOut));
+
+    /// <summary>Tor uses no bridge on a port that it was told not to use, so such a try would only cost time.</summary>
+    [Fact]
+    public void Where_only_some_ports_are_open_only_bridges_on_those_are_picked()
+    {
+        string At(int number, int port) => Sample.Obfs4(number).Replace(":443", $":{port}", StringComparison.Ordinal);
+        var known = Enumerable.Range(1, 40).Select(number => Sample.Line(At(number, port: number < 4 ? 443 : 9000 + number))).ToImmutableArray();
+        var input = PlanningSamples.Input("AA") with { Known = [.. known, .. PlanningSamples.Known.Where(line => line.Transport != Transport.Obfs4)], Advice = PlanningSamples.Map("aa", ["obfs4"], [At(50, port: 9001), At(51, port: 80)]) };
+
+        var plan = (input with { Request = WithPorts(input.Request, 80, 443) }).Planned();
+
+        Assert.Equal([At(51, port: 80), .. known.Take(3).Select(line => line.Raw)], plan.Attempts[1].Bridges.Select(line => line.Raw).Order(StringComparer.Ordinal).OrderBy(raw => raw.Contains(":443", StringComparison.Ordinal)));
+        Assert.Equal([Transport.Direct, Transport.Obfs4, Transport.Snowflake, Transport.WebTunnel], plan.Kinds());
+        Assert.Equal([Transport.Obfs4], (input with { Request = WithPorts(input.Request, 1) }).Planned().LeftOut);
+        Assert.Equal(BridgeLimits.PerAttempt, input.Planned().Attempts[1].Bridges.Length);
+    }
+
+    [Fact]
+    public void Own_bridges_are_tried_on_every_port()
+    {
+        var input = PlanningSamples.Input(null, Own(Sample.Plain()));
+
+        Assert.Equal([Sample.Plain()], Assert.Single((input with { Request = WithPorts(input.Request, 443) }).Planned().Attempts).Bridges.Select(line => line.Raw));
+    }
+
+    [Fact]
     public void Own_bridges_are_used_alone_and_unchanged() // (#70, 3.13)
     {
         var text = string.Join('\n', Sample.Snowflake(1), Sample.Obfs4(1), Sample.Plain(1));
@@ -302,6 +331,22 @@ public sealed class AttemptPlannerTests
         Assert.Equal(["b.example"], Assert.Single(Assert.Single(tested.Planned().Attempts).Bridges).ContactHosts());
     }
 
+    /// <summary>The address in a webtunnel line is made up, and lists have the same bridge with several of them.</summary>
+    [Fact]
+    public void The_same_bridge_never_gets_two_places()
+    {
+        string At(int address) => Sample.WebTunnel().Replace("::1]", $"::{address}]", StringComparison.Ordinal);
+        var known = PlanningSamples.Input("AA", Choice(BridgePolicy.OnlyKind, Transport.WebTunnel)) with
+        {
+            Advice = PlanningSamples.Map("aa", ["webtunnel"], [At(1)]),
+            Known = [Sample.Line(At(2)), Sample.Line(At(3))],
+        };
+        var own = PlanningSamples.Input(null, PlanningSamples.Automatic with { Policy = BridgePolicy.Own, Own = [Sample.Line(At(1)), Sample.Line(At(1))] });
+
+        Assert.Equal([At(1)], Assert.Single(known.Planned().Attempts).Bridges.Select(line => line.Raw));
+        Assert.Equal([At(1)], Assert.Single(own.Planned().Attempts).Bridges.Select(line => line.Raw));
+    }
+
     [Fact]
     public void Own_fronts_and_Tors_own_lines_get_a_try_each() // (#93, 3.9, 3.13)
     {
@@ -366,6 +411,9 @@ public sealed class AttemptPlannerTests
 
     private static PlanInput Past(string? country, Transport? worked, params Transport[] failed) =>
         PlanningSamples.Input(country) with { Past = new NetworkPast(worked, failed.ToImmutableHashSet()) };
+
+    private static ConnectionRequest WithPorts(ConnectionRequest request, params ImmutableArray<int> ports) =>
+        request with { Expert = request.Expert with { Tor = request.Expert.Tor with { AllowedPorts = ports } } };
 
     private static BridgeChoice Choice(BridgePolicy policy, Transport? kind = null) => PlanningSamples.Automatic with { Policy = policy, Kind = kind };
 
