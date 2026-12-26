@@ -82,6 +82,18 @@ public sealed class ControlConnectionTests : IAsyncLifetime
         Assert.Equal("three", (await patient.WaitAsync(FakeTorLab.Patience, Cancel)).Text);
     }
 
+    /// <summary>Then a stop must not wait forever either. How much the system takes before a write waits is different everywhere.</summary>
+    [Fact]
+    public async Task A_Tor_that_does_not_read_any_more_keeps_nobody_waiting()
+    {
+        var asked = Enumerable.Range(0, 4).Select(_ => _control.AskAsync(new string('x', 5_000_000), Cancel)).ToList();
+        await Task.Delay(200, Cancel);
+        asked.Add(_control.AskAsync("SIGNAL HALT", TimeSpan.FromSeconds(3), Cancel));
+        _time.Advance(TimeSpan.FromSeconds(10));
+        var errors = await Task.WhenAll(asked.Select(question => Record.ExceptionAsync(() => question).AsTask())).WaitAsync(FakeTorLab.Patience, Cancel);
+        Assert.All(errors, error => Assert.IsType<TimeoutException>(error));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("250-half")]

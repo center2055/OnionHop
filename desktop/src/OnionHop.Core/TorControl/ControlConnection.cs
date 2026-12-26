@@ -93,8 +93,8 @@ internal sealed class ControlConnection : IAsyncDisposable
         {
             lock (_lock) (_waiting ?? throw IsOver()).Enqueue(answer);
 
-            // Not with the token: half a command would become one with the next.
-            await _stream.WriteAsync(command, CancellationToken.None).ConfigureAwait(false);
+            // Only the waiting ends with the token: half a command would become one with the next.
+            await _stream.WriteAsync(command, CancellationToken.None).AsTask().WaitAsync(cancel).ConfigureAwait(false);
         }
         catch (ObjectDisposedException)
         {

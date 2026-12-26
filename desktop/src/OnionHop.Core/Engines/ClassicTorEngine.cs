@@ -23,9 +23,8 @@ public sealed class ClassicTorEngine(EngineParts parts, Func<string, bool> hasEx
 
     public async Task<ITorSession> StartAsync(EngineStart start, CancellationToken cancel)
     {
-        var program = Path.Combine(parts.Folders.Tor, System.ProgramFile("tor"));
         // Tor would wait for such an exit forever, and at the start does not even say so.
-        var reason = File.Exists(program) ? null : new Reason(ReasonCode.EngineMissing, "Tor is gone. A virus scanner may have taken it");
+        var reason = File.Exists(ProgramIn(parts.Folders, System)) ? null : new Reason(ReasonCode.EngineMissing, "Tor is gone. A virus scanner may have taken it");
         reason ??= WhyNoExit(start.Route.Exit, hasExit) ?? TransportPrograms.WhyNot(start.Bridges, parts.Folders, System) ?? SocksListeners.WhyNot(start);
         if (reason is not null) throw new ReasonException(reason);
 
@@ -33,7 +32,7 @@ public sealed class ClassicTorEngine(EngineParts parts, Func<string, bool> hasEx
         var torrc = TorrcWriter.Write(start, new TorPlace(System, parts.Folders, Environment.ProcessId, password.Hash()));
         var filter = new LineFilter(parts.Folders, start.UpstreamProxy, start.Bridges);
         var output = new EngineOutput("Tor", "Opened Control listener connection (ready) on 127.0.0.1:", filter, parts.Log);
-        var process = Run(program, torrc, output);
+        var process = Run(torrc, output);
         ControlConnection? control = null;
         try
         {
@@ -63,19 +62,21 @@ public sealed class ClassicTorEngine(EngineParts parts, Func<string, bool> hasEx
     /// Nothing secret stands in the arguments. "none" is a file that does not exist: without it Tor would also read the
     /// settings of another Tor on this computer.
     /// </summary>
-    private EngineProcess Run(string program, string torrc, EngineOutput output)
-    {
-        var folders = parts.Folders;
-        var windows = System == SystemKind.Windows;
-        var start = new ProgramStart(program, ["-f", "-", "--defaults-torrc", "none"], windows ? folders.Data : folders.Tor)
+    internal static ProgramStart Describe(EngineFolders folders, string torrc, SystemKind system) =>
+        new(ProgramIn(folders, system), ["-f", "-", "--defaults-torrc", "none"], system == SystemKind.Windows ? folders.Data : folders.Tor)
         {
             Input = torrc,
             // Otherwise Tor takes the libraries of the system, or finds none.
-            Environment = System == SystemKind.Linux ? new Dictionary<string, string?> { ["LD_LIBRARY_PATH"] = folders.Tor } : [],
+            Environment = system == SystemKind.Linux ? new Dictionary<string, string?> { ["LD_LIBRARY_PATH"] = folders.Tor } : [],
         };
+
+    private static string ProgramIn(EngineFolders folders, SystemKind system) => Path.Combine(folders.Tor, system.ProgramFile("tor"));
+
+    private EngineProcess Run(string torrc, EngineOutput output)
+    {
         try
         {
-            return EngineProcess.Start(start, parts.TieToUs, output.Take, parts.Time);
+            return EngineProcess.Start(Describe(parts.Folders, torrc, System), parts.TieToUs, output.Take, parts.Time);
         }
         catch (Win32Exception error)
         {

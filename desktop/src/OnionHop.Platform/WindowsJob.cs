@@ -10,7 +10,7 @@ namespace OnionHop.Platform;
 /// itself some seconds later, but its bridge program or ArtiHop would not always. Linux and macOS have no such thing.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public static partial class WindowsJob
+internal static partial class WindowsJob
 {
     private const int ExtendedLimits = 9;
     private const uint KillWhenClosed = 0x2000;

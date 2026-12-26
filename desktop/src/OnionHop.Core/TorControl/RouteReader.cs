@@ -43,6 +43,6 @@ internal sealed class RouteReader
         }
     }
 
-    /// <summary>From $FINGERPRINT~Name, or with = in old versions.</summary>
-    private static string Fingerprint(string relay) => relay.TrimStart('$').Split('~', '=')[0];
+    /// <summary>From $FINGERPRINT~Name.</summary>
+    private static string Fingerprint(string relay) => relay.TrimStart('$').Split('~')[0];
 }
