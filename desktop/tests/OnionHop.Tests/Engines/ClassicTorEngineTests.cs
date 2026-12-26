@@ -167,7 +167,19 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
         Assert.Contains("first failure", (await DiesAsync(new LogLine(LogLevel.Err, "first failure"), new Crash(1))).Detail, StringComparison.Ordinal);
         Assert.Equal(new Reason(ReasonCode.EngineStopped, "It ended with code 2"), await DiesAsync(new Crash(2)));
 
-        async Task<Reason> DiesAsync(params ScriptStep[] steps) => (await Assert.ThrowsAsync<ReasonException>(() => _bench.StartAsync(new TorScript().Then(steps)))).Reason;
+        // It dies while the engine switches the network on, so the start fails or the session has just begun.
+        async Task<Reason> DiesAsync(params ScriptStep[] steps)
+        {
+            try
+            {
+                var session = await _bench.StartAsync(new TorScript().Then(steps));
+                return await session.Exited.WaitAsync(FakeTorLab.Patience, Cancel);
+            }
+            catch (ReasonException error)
+            {
+                return error.Reason;
+            }
+        }
     }
 
     /// <summary>A crash of OnionHop cannot be played here, but this is what Tor sees of it: the control connection closes (#87).</summary>
