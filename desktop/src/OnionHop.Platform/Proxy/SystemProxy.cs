@@ -1,0 +1,229 @@
+using System.Collections.Immutable;
+using System.Net.NetworkInformation;
+using OnionHop.Core.Computer;
+using OnionHop.Core.Connecting;
+using OnionHop.Core.Covering;
+using OnionHop.Platform.Linux;
+using OnionHop.Platform.MacOS;
+using OnionHop.Platform.Windows;
+
+namespace OnionHop.Platform.Proxy;
+
+internal enum PlaceRole
+{
+    /// <summary>The setting of this desktop. If it cannot be set, the proxy is not set.</summary>
+    Decides,
+
+    /// <summary>Some programs look here too. It is set if that works.</summary>
+    AlsoSet,
+
+    /// <summary>Belongs to another desktop on the same computer, where an earlier session can have left something.</summary>
+    OnlyCleanedUp,
+}
+
+internal sealed record ProxyPlace(IProxyStore Store, PlaceRole Role);
+
+/// <summary>
+/// The proxy of the system, the same for all systems: write down what is there, change it, read it back, and at the end put
+/// back every setting in which our own value still stands. What somebody else has changed meanwhile stays.
+/// Never needs an administrator and never touches DNS (#84, 3.13).
+/// </summary>
+public sealed class SystemProxy : ISystemProxy, IDisposable
+{
+    /// <summary>A later version has to find the note of a version that has crashed.</summary>
+    internal const string NoteFile = "system-proxy-before.txt";
+
+    private const string HeldByAnother = "Another OnionHop that is running has set the proxy.";
+
+    private static readonly ProxyState None = new(null, null, null);
+
+    private readonly ImmutableArray<ProxyPlace> _places;
+    private readonly string _notePath;
+    private readonly Func<int, bool> _isListening;
+    private readonly SemaphoreSlim _turn = new(1);
+
+    // All three only while the proxy is set.
+    private ProxyNote? _note;
+    private ProxyState? _own;
+    private ImmutableArray<IProxyStore> _set = [];
+
+    internal SystemProxy(ImmutableArray<ProxyPlace> places, string folder, Func<int, bool> isListening) =>
+        (_places, _notePath, _isListening) = (places, Path.Combine(folder, NoteFile), isListening);
+
+    /// <param name="folder">
+    /// For the note about what was set before. It belongs to this computer, so not a folder that follows the user to others.
+    /// </param>
+    /// <param name="time">Gives the time limits of the programs that are started.</param>
+    public static SystemProxy OfThisComputer(string folder, TimeProvider time) => new(PlacesHere(new ToolRunner(time)), folder, IsListening);
+
+    /// <summary>While our proxy is set: ours only if it stands everywhere, else the first one that is different.</summary>
+    public Task<ProxyState> ReadAsync(CancellationToken cancel) => TakeTurnAsync(async () =>
+    {
+        var expected = _own ?? None;
+        var stores = _own is null ? _places.Where(place => place.Role == PlaceRole.Decides).Select(place => place.Store) : _set;
+        foreach (var store in stores)
+        {
+            var values = await store.ReadAsync(cancel).ConfigureAwait(false) ?? [];
+            if (store.Describe(values).FirstOrDefault(state => state != expected) is { } other) return other;
+        }
+
+        return expected;
+    }, cancel);
+
+    public Task<Reason?> SetAsync(LocalPorts ports, bool socksOnly, CancellationToken cancel) => TakeTurnAsync(async () =>
+    {
+        try
+        {
+            var own = SystemProxyGuard.Own(ports, socksOnly);
+
+            // With other ports than before, or after a crash, the old values must not count as those of the user.
+            if (_own != own && !await PutBackAsync().ConfigureAwait(false)) return NotSet(HeldByAnother);
+            _note ??= ProxyNote.TryOpen(_notePath);
+            if (_note is null) return NotSet(HeldByAnother);
+
+            _own = own;
+            foreach (var place in _places.Where(place => place.Role != PlaceRole.OnlyCleanedUp))
+            {
+                var problem = await SetAsync(place.Store, _note, ports.Socks, own.Http is null ? null : ports.Http, cancel).ConfigureAwait(false);
+                if (problem is not null && place.Role == PlaceRole.Decides) return NotSet(problem);
+            }
+
+            return null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return NotSet(error.Message);
+        }
+    }, cancel);
+
+    /// <summary>Also for the start of the program: then it removes what a crashed OnionHop has left, V4 or 3.x.</summary>
+    /// <exception cref="IOException">Something of ours is still set. The note stays, so that the next call tries it again.</exception>
+    public Task RestoreAsync() => TakeTurnAsync(async () =>
+    {
+        // False: it is the proxy of another OnionHop that is running, and none of our business.
+        if (!await PutBackAsync().ConfigureAwait(false)) return false;
+        foreach (var store in _places.Select(place => place.Store))
+        {
+            if (await store.ReadAsync(CancellationToken.None).ConfigureAwait(false) is { } now && IsLeftBehind(store, now))
+            {
+                await WriteAsync(store, now, store.Without(now).Reverse(), CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+
+        return true;
+    }, CancellationToken.None);
+
+    /// <summary>Does not put anything back. The note stays for the next start.</summary>
+    public void Dispose()
+    {
+        _note?.Dispose();
+        _turn.Dispose();
+    }
+
+    private static ImmutableArray<ProxyPlace> PlacesHere(ToolRunner tools)
+    {
+        if (OperatingSystem.IsWindows()) return [new ProxyPlace(new WindowsProxyStore(new WinInet()), PlaceRole.Decides)];
+        if (OperatingSystem.IsMacOS()) return [new ProxyPlace(new MacProxyStore(tools), PlaceRole.Decides)];
+        return LinuxDesktops.Places(tools, Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"));
+    }
+
+    private static bool IsListening(int port) =>
+        IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(listener => listener.Port == port);
+
+    private static Reason NotSet(string detail) => new(ReasonCode.SystemProxyNotSet, detail);
+
+    /// <summary>Null: it is set and was read back.</summary>
+    private async Task<string?> SetAsync(IProxyStore store, ProxyNote note, int socksPort, int? httpPort, CancellationToken cancel)
+    {
+        try
+        {
+            if (await store.ReadAsync(cancel).ConfigureAwait(false) is not { } now) return "There is no desktop here with a proxy setting.";
+
+            var own = store.With(now, socksPort, httpPort);
+            var before = IsLeftBehind(store, now) ? store.Without(now) : now;
+            note.Add(
+            [
+                .. from pair in before.Zip(own)
+                   where pair.First != pair.Second && !note.Values.Any(noted => IsAbout(noted, store, pair.First))
+                   select new NotedValue(store.Name, pair.First.Part, pair.First.Name, pair.First.Value, pair.Second.Value),
+            ]);
+            await WriteAsync(store, now, own, cancel).ConfigureAwait(false);
+            if (!_set.Contains(store)) _set = _set.Add(store);
+            return null;
+        }
+        catch (IOException error)
+        {
+            return error.Message;
+        }
+    }
+
+    /// <summary>False: there is a note, but an OnionHop that is running holds it.</summary>
+    private async Task<bool> PutBackAsync()
+    {
+        if (_note is null && !File.Exists(_notePath)) return true;
+        var note = _note ?? ProxyNote.TryOpen(_notePath);
+        if (note is null) return false;
+        try
+        {
+            // What is not there right now, such as another desktop or a network service, can come back with our proxy in it.
+            var missing = ImmutableArray.CreateBuilder<NotedValue>();
+            foreach (var store in _places.Select(place => place.Store)) missing.AddRange(await PutBackAsync(store, note).ConfigureAwait(false));
+            note.KeepOnly(missing.ToImmutable());
+            (_own, _set, _note) = (null, [], null);
+            return true;
+        }
+        finally
+        {
+            // Kept only if it is the note of this session and something of it is still to be done.
+            if (_note is null) note.Dispose();
+        }
+    }
+
+    /// <returns>What could not be put back, because it is not there.</returns>
+    private async Task<IEnumerable<NotedValue>> PutBackAsync(IProxyStore store, ProxyNote note)
+    {
+        var noted = note.Values.Where(value => value.Place == store.Name).ToList();
+        if (noted.Count == 0) return [];
+        if (await store.ReadAsync(CancellationToken.None).ConfigureAwait(false) is not { } now)
+        {
+            return _set.Contains(store) ? throw new IOException("The setting of the desktop is gone.") : noted;
+        }
+
+        var before = now.Select(value => noted.Find(old => IsAbout(old, store, value) && old.Own == value.Value) is { } old ? value with { Value = old.Before } : value);
+        await WriteAsync(store, now, before.Reverse(), CancellationToken.None).ConfigureAwait(false);
+        return noted.Where(old => !now.Any(value => IsAbout(old, store, value)));
+    }
+
+    /// <summary>
+    /// Writes what is different and looks whether it stands there. The switch is the last one in the order of a store. So a
+    /// proxy goes on in this order and off in the reverse one, and never points at half an address.
+    /// </summary>
+    private static async Task WriteAsync(IProxyStore store, ImmutableArray<ProxyValue> now, IEnumerable<ProxyValue> wanted, CancellationToken cancel)
+    {
+        ImmutableArray<ProxyValue> changes = [.. wanted.Except(now)];
+        if (changes.IsEmpty) return;
+        await store.WriteAsync(changes, cancel).ConfigureAwait(false);
+        var after = await store.ReadAsync(cancel).ConfigureAwait(false) ?? [];
+        if (changes.Except(after).Any()) throw new IOException($"{store.Name} did not keep the change.");
+    }
+
+    private static bool IsAbout(NotedValue noted, IProxyStore store, ProxyValue value) =>
+        noted.Place == store.Name && noted.Part == value.Part && noted.Name == value.Name;
+
+    private bool IsLeftBehind(IProxyStore store, ImmutableArray<ProxyValue> now) =>
+        store.Describe(now).Any(state => SystemProxyGuard.OwnerOf(state, own: null, _isListening) == ProxyOwner.OwnOld);
+
+    /// <summary>One after the other, and never on the thread of the caller: every system can take its time here.</summary>
+    private Task<T> TakeTurnAsync<T>(Func<Task<T>> work, CancellationToken cancel) => Task.Run(async () =>
+    {
+        await _turn.WaitAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            return await work().ConfigureAwait(false);
+        }
+        finally
+        {
+            _turn.Release();
+        }
+    }, cancel);
+}

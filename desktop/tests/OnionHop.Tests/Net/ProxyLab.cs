@@ -1,0 +1,60 @@
+using System.Collections.Concurrent;
+using System.Net;
+using FakeTor;
+using FakeTor.Scripts;
+using OnionHop.Core.Net;
+using OnionHop.Tests.FakeTorTests;
+
+namespace OnionHop.Tests.Net;
+
+/// <summary>The HTTP proxy in front of a FakeTor, behind which example.org is a website on this computer.</summary>
+internal sealed class ProxyLab : IAsyncDisposable
+{
+    private readonly FakeTorLab _lab = new();
+    private readonly ScriptedSite _site;
+
+    public ProxyLab(Func<Visitor, Task>? site = null, Func<IPAddress, bool>? mayConnect = null, IPAddress? listenOn = null)
+    {
+        _site = new ScriptedSite(site ?? AnswerAsync);
+        Tor = _lab.Start(Script);
+        Proxy = new LocalHttpProxy([new IPEndPoint(listenOn ?? IPAddress.Loopback, 0)], Tor.SocksPort.Port, mayConnect ?? (_ => true), Time, Log.Enqueue);
+    }
+
+    public FastClock Time { get; } = new();
+
+    public FakeTorProcess Tor { get; private set; }
+
+    public LocalHttpProxy Proxy { get; }
+
+    public ConcurrentQueue<string> Log { get; } = new();
+
+    public IPEndPoint Address => Proxy.ListensOn[0];
+
+    private TorScript Script => ReadyScripts.GoodDirectStart.With(
+        new TorSite("example.org") { Server = _site.EndPoint },
+        new TorSite("slow.example") { Fails = "TIMEOUT" });
+
+    /// <summary>Asks for one page and hangs up.</summary>
+    public async Task<string> AskAsync(string request)
+    {
+        using var app = await Visitor.CallAsync(Address);
+        await app.SendAsync(request);
+        return await app.ReadToEndAsync();
+    }
+
+    /// <summary>A new Tor on the same port.</summary>
+    public void StartTorAgain(int port) => Tor = _lab.Start($"DataDirectory {_lab.DataDirectory}\nControlPort auto\nSocksPort {port}\n", Script);
+
+    public async ValueTask DisposeAsync()
+    {
+        await Proxy.DisposeAsync().AsTask().WaitAsync(FakeTorLab.Patience);
+        await _lab.DisposeAsync();
+        await _site.DisposeAsync();
+    }
+
+    private static async Task AnswerAsync(Visitor visitor)
+    {
+        var head = await visitor.ReadHeadAsync();
+        await visitor.SendAsync($"HTTP/1.1 200 OK\r\nContent-Length: {head.Length}\r\n\r\n{head}");
+    }
+}
