@@ -19,6 +19,9 @@ public static class SingBoxConfig
         var file = new ConfigFile(
             // These lines can hold sites. The app cleans them before it shows or saves one.
             new LogPart("info", Timestamp: true),
+            // The list inside the tunnel program, not the one of the computer. A state or a company can have added itself there,
+            // and Windows loads what is missing from the internet while the question waits.
+            new CertificatePart("mozilla"),
             NameRules.Build(plan, apps, sites, environment.System),
             Inbounds.Build(plan, environment),
             Outbounds.Build(plan),

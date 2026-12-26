@@ -247,6 +247,11 @@ public static class SettingsRegistry
         FromV3 = old => old.Switch("TunDisableIpv6", isOpposite: true),
     };
 
+    /// <summary>
+    /// The endings of names in the own network, such as "corp.example". What common routers say themselves needs no entry.
+    /// </summary>
+    public static Setting<ImmutableArray<string>> OwnEndings { get; } = new("names.ownEndings", Forms.Lines(RuleForms.Ending, ending => ending), []);
+
     // Tor
 
     public static Setting<TorEngineKind> Engine { get; } = new("tor.engine", Forms.Word<TorEngineKind>(), TorEngineKind.Classic)
@@ -302,7 +307,7 @@ public static class SettingsRegistry
         Bridges, TryFirst, Fronts, BridgeCountry, AmpCache,
         ExitCountry, EntryCountry, EntryRelay, ExitRelay, ExitMayChange, Timeout, AllowedPorts,
         ProxyScope, SocksPort, HttpPort, ShareLan, ShareInterface, UpstreamType, UpstreamAddress, UpstreamLogin,
-        TunnelStack, TunnelMtu, TunnelIpv6,
+        TunnelStack, TunnelMtu, TunnelIpv6, OwnEndings,
         Engine, TorIpv6, TorPadding, CircuitMinutes,
         UpdateNotice, UpdateChannel, Volunteer, VolunteerCapacity,
     ];

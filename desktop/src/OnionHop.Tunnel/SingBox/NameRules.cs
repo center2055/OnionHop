@@ -13,6 +13,14 @@ internal static class NameRules
     /// <summary>In seconds. Programs forget a made-up address soon after the tunnel has gone.</summary>
     private const int Lifetime = 5;
 
+    /// <summary>
+    /// How long a program waits for the real address, before the site goes through Tor like all others. The first answer
+    /// needs three round trips through Tor (connection, encryption, question), each later one only one. If the limit comes
+    /// first, the tunnel program closes the connection and the next question begins anew. So a shorter limit would switch
+    /// these rules off for good on a slow way. A longer one is no use: Linux programs ask again after 5 seconds.
+    /// </summary>
+    private const string LongestWait = "4500ms";
+
     private static IReadOnlyList<string> Addresses { get; } = ["A", "AAAA"];
 
     private static Rule Empty { get; } = new() { Action = "predefined", Rcode = "NOERROR" };
@@ -27,8 +35,9 @@ internal static class NameRules
             Inet4Range = MadeUpAddresses.Range4(plan.FakeAddressEpoch),
             Inet6Range = plan.Options.Ipv6 ? MadeUpAddresses.Range6(plan.FakeAddressEpoch) : null,
         },
-        // With TCP, because Tor carries nothing else.
-        new("tcp", ThroughTor)
+        // Encrypted, and the certificate has to be the one of this address. An exit of Tor could else answer in place of the
+        // server, with an address in a country that goes out directly, and the program would go there past Tor.
+        new("https", ThroughTor)
         {
             Server = plan.Names.DnsThroughTor.Address.ToString(),
             ServerPort = plan.Names.DnsThroughTor.Port,
@@ -83,7 +92,7 @@ internal static class NameRules
             // Only the IPv4 address decides, so that one site cannot go two ways.
             Answer(new Rule { QueryType = ["AAAA"] }, Empty),
             // Only while Tor can answer. Otherwise every program would wait for every name.
-            ipv4 with { ClashMode = TorReadySwitch.Ready, Action = "evaluate", Server = ThroughTor, Timeout = "3s" },
+            ipv4 with { ClashMode = TorReadySwitch.Ready, Action = "evaluate", Server = ThroughTor, Timeout = LongestWait },
             .. sites.ByAddress().Select(rule => rule with { QueryType = ipv4.QueryType, MatchResponse = true, Action = "respond" }),
         ];
     }

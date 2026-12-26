@@ -128,7 +128,8 @@ internal static class Forms
 
     private static bool IsAuto(string text) => text.Trim().Equals(Auto, StringComparison.OrdinalIgnoreCase);
 
-    private static ValueForm<string> Text(Func<string, string?> clean) => new(
+    /// <param name="clean">Gives the text as we write it. Null: it is no such value.</param>
+    public static ValueForm<string> Text(Func<string, string?> clean) => new(
         text => text,
         (string text, [MaybeNullWhen(false)] out string value) => (value = clean(text.Trim())) is not null);
 }

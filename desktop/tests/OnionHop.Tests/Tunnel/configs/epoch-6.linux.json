@@ -3,10 +3,13 @@
     "level": "info",
     "timestamp": true
   },
+  "certificate": {
+    "store": "mozilla"
+  },
   "dns": {
     "servers": [
       { "type": "fakeip", "tag": "fake", "inet4_range": "198.19.128.0/18", "inet6_range": "fd6f:6e69:6f6e:6::/64" },
-      { "type": "tcp", "tag": "through-tor", "server": "192.0.2.53", "server_port": 53, "detour": "tor-names" },
+      { "type": "https", "tag": "through-tor", "server": "192.0.2.53", "server_port": 443, "detour": "tor-names" },
       { "type": "local", "tag": "network" }
     ],
     "rules": [

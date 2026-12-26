@@ -35,6 +35,7 @@ public sealed class FormsTests
     [InlineData("apps.rules", "direct name:steam.exe\nTOR name:Google Chrome", "direct name:steam.exe\ntor name:Google Chrome")]
     [InlineData("apps.rules", "tor store:Mozilla.Firefox_n80bbvh6b1yt2\ndirect snap:firefox", "tor store:Mozilla.Firefox_n80bbvh6b1yt2\ndirect snap:firefox")]
     [InlineData("sites.rules", "blocked country:DE\ndirect domain:Bücher.example\ndirect range:198.51.100.0/24", "blocked country:de\ndirect domain:xn--bcher-kva.example\ndirect range:198.51.100.0/24")]
+    [InlineData("names.ownEndings", "Corp.Example\n.office.example.\n*.intern\nBüro.example", "corp.example\noffice.example\nintern\nxn--bro-hoa.example")]
     public void A_right_value_is_taken(string key, string text, string expected) =>
         Assert.Equal(expected, New.WithText(SettingsRegistry.Find(key)!, text)?.TextOf(SettingsRegistry.Find(key)!));
 
@@ -71,6 +72,12 @@ public sealed class FormsTests
     [InlineData("sites.rules", "direct domain:not a site")]
     [InlineData("sites.rules", "direct range:198.51.100.7/99")]
     [InlineData("sites.rules", "direct country:Germany")]
+    [InlineData("names.ownEndings", "two words")]
+    [InlineData("names.ownEndings", "https://corp.example")]
+    [InlineData("names.ownEndings", "corp..example")]
+    [InlineData("names.ownEndings", "192.168.1.1")]
+    [InlineData("names.ownEndings", "corp.*")]
+    [InlineData("names.ownEndings", "*.")]
     public void A_wrong_value_is_refused(string key, string text) => Assert.Null(New.WithText(SettingsRegistry.Find(key)!, text));
 
     [Fact]
@@ -94,6 +101,15 @@ public sealed class FormsTests
         Assert.Equal("blocked bundle:/Applications/Mail.app", settings.TextOf(SettingsRegistry.Apps));
         Assert.Throws<ArgumentException>(() => settings.With(SettingsRegistry.SocksPort, 80));
         Assert.DoesNotContain("jane", settings.Get(SettingsRegistry.UpstreamLogin)!.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_ending_stands_only_once_in_the_list()
+    {
+        var one = New.With(SettingsRegistry.OwnEndings, ["corp.example"]);
+
+        Assert.Equal("corp.example\noffice.example", SettingsRegistry.OwnEndings.Join(one.TextOf(SettingsRegistry.OwnEndings), "Corp.Example\noffice.example"));
+        Assert.Empty(New.Get(SettingsRegistry.OwnEndings));
     }
 
     [Fact]

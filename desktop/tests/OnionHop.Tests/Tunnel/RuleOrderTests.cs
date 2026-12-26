@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Globalization;
+using OnionHop.Core.Covering;
 using OnionHop.Tests.Guards;
 using OnionHop.Tunnel;
 using OnionHop.Tunnel.SingBox;
@@ -52,6 +53,25 @@ public sealed class RuleOrderTests
         }).OfType<string>());
     }
 
+    /// <summary>
+    /// The rules for countries and ranges need an answer from behind Tor. Without one a site goes the way of its program, and
+    /// for a program in Tor that is never the direct one.
+    /// </summary>
+    [Fact]
+    public void Without_the_right_server_behind_tor_nothing_goes_out_directly_that_belongs_into_tor()
+    {
+        const TunnelSystem linux = TunnelSystem.Linux;
+        var config = SingBoxConfig.Build(Everything(linux, TrafficPath.Tor), TunnelCases.Environment(linux));
+
+        Assert.True(Tables["server behind tor"].Length > 10);
+        Found.Nothing(Tables["server behind tor"].Select(row =>
+        {
+            var walk = new RuleWalk(config, World) { HasAnswerBehindTor = row[0] == "the right one" };
+            var (answer, goes) = (walk.Ask(Program(linux, row[1]), row[2]), Connect(walk, linux, row[1], row[2], "tcp", 443));
+            return (answer, goes) == (row[3], row[4]) ? null : $"{row[0]}, {row[1]} to {row[2]}: expected {row[3]} and {row[4]}, but {answer} and {goes}";
+        }).OfType<string>());
+    }
+
     /// <summary>Another order must not stay unseen: each of these rules once stood in a wrong place in a plan or in 3.x.</summary>
     [Theory]
     [InlineData("Bridge programs do not wait for Tor (#80)", "bridge", "192.0.2.1", "tcp", 443, "direct")]
@@ -95,20 +115,26 @@ public sealed class RuleOrderTests
         Assert.Equal("network", walk.Ask(null, "front.example"));
     }
 
-    /// <summary>The network itself says what its search domain is, so a strange one could ask for the names of all sites.</summary>
+    /// <summary>The network itself says what its ending is, so a strange one could ask for the names of all sites.</summary>
     [Theory]
     [InlineData("com", "site.com", "fake")]
     [InlineData("com", "www.site.com", "fake")]
+    [InlineData("site.example", "www.site.example", "fake")]
     [InlineData("home", "printer.home", "network")]
     [InlineData("home", "www.site.example.home", "not there")]
+    [InlineData("fritz.box", "printer.fritz.box", "network")]
     [InlineData("abc.onion", "abc.onion", "fake")]
     [InlineData("abc.onion", "a.b.abc.onion", "fake")]
-    public void No_search_domain_brings_the_names_of_sites_to_the_network(string searchDomain, string name, string expected)
-    {
-        var plan = Everything(TunnelSystem.Linux, TrafficPath.Tor);
+    public void No_router_brings_the_names_of_sites_to_the_network(string ending, string name, string expected) =>
+        Assert.Equal(expected, WithEndings(fromRouter: [ending], fromUser: []).Ask(null, name));
 
-        Assert.Equal(expected, Walk(plan with { Names = plan.Names with { HomeSuffixes = [searchDomain], EngineNames = [] } }, TunnelSystem.Linux).Ask(null, name));
-    }
+    [Theory]
+    [InlineData("intern", "printer.intern", "network")]
+    [InlineData("office.example", "printer.office.example", "network")]
+    [InlineData("office.example", "www.site.example.office.example", "not there")]
+    [InlineData("abc.onion", "a.abc.onion", "fake")]
+    public void An_ending_that_the_user_typed_counts_for_all_but_onion_names(string ending, string name, string expected) =>
+        Assert.Equal(expected, WithEndings(fromRouter: [], fromUser: [ending]).Ask(null, name));
 
     /// <summary>A name with .onion can also stand in a bridge line.</summary>
     [Fact]
@@ -179,6 +205,12 @@ public sealed class RuleOrderTests
         Assert.Equal("Tor, login a1B2", Connect(walk, TunnelSystem.Linux, "mail", "country.example", "tcp", 443));
         Assert.Equal("refused", Connect(walk, TunnelSystem.Linux, "mail", "tracker.example", "tcp", 443));
         Assert.Equal("direct", Connect(walk, TunnelSystem.Linux, "mail", "range.example", "tcp", 443));
+    }
+
+    private static RuleWalk WithEndings(IEnumerable<string> fromRouter, IEnumerable<string> fromUser)
+    {
+        var plan = Everything(TunnelSystem.Linux, TrafficPath.Tor);
+        return Walk(plan with { Names = plan.Names with { HomeSuffixes = HomeEndings.For(fromRouter, fromUser), EngineNames = [] } }, TunnelSystem.Linux);
     }
 
     private static RuleWalk Walk(RoutingPlan plan, TunnelSystem system)

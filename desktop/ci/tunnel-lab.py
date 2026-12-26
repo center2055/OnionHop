@@ -13,6 +13,7 @@ on a throwaway machine of GitHub and always ends well: the result is in result.m
 import json
 import os
 import pathlib
+import queue
 import shutil
 import socket
 import ssl
@@ -25,6 +26,8 @@ import time
 TUNNEL_TESTS = pathlib.Path(__file__).resolve().parent.parent / "tests" / "OnionHop.Tests" / "Tunnel"
 WORK = pathlib.Path("/opt/programs")
 LAB = WORK / "lab" / "ci" / "tunnel-lab.py"
+# The server behind Tor reads its certificate and its distance here before every connection.
+CERTIFICATE, ROUND_TRIP = WORK / "behind-tor.pem", WORK / "behind-tor.seconds"
 ROUTER, HOME6, TOR_PORT, ONION_PORT, DNS_BEHIND_TOR = "192.168.7.1", "fd77::1", 9050, 9081, "192.0.2.53"
 TYPES = {"A": 1, "PTR": 12, "MX": 15, "TXT": 16, "AAAA": 28, "SRV": 33, "HTTPS": 65}
 KINDS = {"tcp": socket.SOCK_STREAM, "udp": socket.SOCK_DGRAM}
@@ -185,15 +188,15 @@ def serve(role, log_file):
             data += part
         return data
 
-    def questions(sock, who):
+    def questions(sock):
         while len(size := take(sock, 2)) == 2:
-            answer = answer_question(take(sock, struct.unpack("!H", size)[0]), who, log)
+            answer = answer_question(take(sock, struct.unpack("!H", size)[0]), "network", log)
             sock.sendall(struct.pack("!H", len(answer)) + answer)
 
     def tcp(sock, port):
         with sock:
             if port == 53:
-                questions(sock, "network")
+                questions(sock)
             elif sock.recv(4000):
                 sock.sendall(b"direct")
 
@@ -204,6 +207,57 @@ def serve(role, log_file):
             data, sender = sock.recvfrom(4000)
             log(f"udp {address} {port} {'gone' if data == b'gone' else ''}")
             sock.sendto(answer_question(data, "network", log) if port == 53 else b"direct", sender)
+
+    def far(sock, round_trip):
+        """The same connection at the end of a long way: every byte arrives half a round trip later."""
+        def leave(source, line):
+            data = True
+            while data:
+                try:
+                    data = source.recv(4000)
+                except OSError:
+                    data = b""
+                line.put((time.monotonic() + round_trip / 2, data))
+
+        def arrive(target, line):
+            try:
+                while (item := line.get())[1]:
+                    time.sleep(max(0, item[0] - time.monotonic()))
+                    target.sendall(item[1])
+                target.shutdown(socket.SHUT_WR)
+            except OSError:
+                pass  # The other side has gone.
+
+        near, end = socket.socketpair()
+        for source, target in ((sock, end), (end, sock)):
+            line = queue.Queue()
+            start(leave, source, line)
+            start(arrive, target, line)
+        return near
+
+    def encrypted_questions(sock):
+        """HTTP/2 with what a small question and its answer need. The real servers speak it too, so the number of round trips is the same."""
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(CERTIFICATE)
+        context.set_alpn_protocols(["h2"])
+        settings, ping, headers, last, answered = 4, 6, 1, 1, 1
+        with context.wrap_socket(sock, server_side=True) as sock:
+            def send(kind, flags, stream, data=b""):
+                sock.sendall(struct.pack("!I", len(data))[1:] + bytes([kind, flags]) + struct.pack("!I", stream) + data)
+
+            take(sock, 24)
+            send(settings, 0, 0)
+            bodies = {}
+            while len(head := take(sock, 9)) == 9:
+                kind, flags, stream = head[3], head[4], struct.unpack("!I", head[5:])[0]
+                data = take(sock, int.from_bytes(head[:3], "big"))
+                if kind in (settings, ping) and not flags & answered:
+                    send(kind, answered, 0, data if kind == ping else b"")
+                elif kind == 0:
+                    bodies[stream] = bodies.get(stream, b"") + data
+                    if flags & last:
+                        send(headers, 4, stream, b"\x88")  # ":status: 200"
+                        send(0, last, stream, answer_question(bodies.pop(stream), "through-tor", log))
 
     def socks(sock):
         """Tor's side of SOCKS 5: takes the login, writes down what is wanted and lets nothing out."""
@@ -221,9 +275,15 @@ def serve(role, log_file):
                 host = socket.inet_ntop(*((socket.AF_INET, take(sock, 4)) if kind == 1 else (socket.AF_INET6, take(sock, 16))))
             port = struct.unpack("!H", take(sock, 2))[0]
             log(f"tor {host} {port}{login}{'' if command == 1 else ' NOT A CONNECTION'}")
+            is_server = (host, port) == (DNS_BEHIND_TOR, 443)
+            round_trip = float(ROUND_TRIP.read_text()) if is_server else 0
+            time.sleep(round_trip)
             sock.sendall(b"\5\0\0\1\0\0\0\0\0\0" if command == 1 else b"\5\7\0\1\0\0\0\0\0\0")
-            if (host, port) == (DNS_BEHIND_TOR, 53):
-                questions(sock, "through-tor")
+            if is_server:
+                try:
+                    encrypted_questions(far(sock, round_trip) if round_trip else sock)
+                except OSError as error:
+                    log(f"server behind tor: {error}")
             elif sock.recv(4000):
                 sock.sendall(f"Tor{login} to {host}".encode())
 
@@ -271,7 +331,11 @@ class Lab:
             ip -n pc addr add 192.168.7.10/24 dev eth0; ip -n pc addr add fd77::10/64 dev eth0 nodad; ip -n pc link set eth0 up
             ip -n pc route add default via {ROUTER}; ip -n pc -6 route add default via {HOME6}
             for net in 192.168.1.0/24 192.0.2.0/24 198.51.100.0/24 203.0.113.0/24; do ip -n out route add local $net dev lo; done
-            ip -n out -6 route add local 2001:db8::/32 dev lo""")
+            ip -n out -6 route add local 2001:db8::/32 dev lo
+            for name in right.53 other.54; do
+                openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj /CN=lab -addext subjectAltName=IP:192.0.2.${{name#*.}} -keyout {WORK}/${{name%.*}}.key -out {WORK}/${{name%.*}}.crt 2>&1
+            done""")
+        self.behind_tor("right")
         self.start(self.inside("out", sys.executable, __file__, "serve", "out", self.log))
         self.start(self.inside("pc", sys.executable, __file__, "serve", "tor", self.log))
 
@@ -292,10 +356,20 @@ class Lab:
                               capture_output=True, text=True, timeout=60, env={"PYTHONHOME": "/usr", "PATH": "/usr/sbin:/usr/bin"})
         return done.stdout.strip() if done.returncode == 0 else f"the test program failed: {done.stderr.strip()[-200:]}"
 
-    def tunnel(self, name, change=None, system="linux"):
-        """Starts sing-box with a stored configuration. "change" takes a rule away to see whether that is found."""
+    def behind_tor(self, certificate, round_trip=0):
+        """Who answers at the address of the DNS server behind Tor from now on, and how far away it is in seconds."""
+        CERTIFICATE.write_text((WORK / f"{certificate}.key").read_text() + (WORK / f"{certificate}.crt").read_text())
+        ROUND_TRIP.write_text(str(round_trip))
+
+    def tunnel(self, name, change=None, system="linux", trusted="right"):
+        """
+        Starts sing-box with a stored configuration. "change" takes a rule away to see whether that is found. "trusted" is the
+        certificate of the lab that sing-box takes for a public one. Without it the server behind Tor is as in the file.
+        """
         config = json.loads((TUNNEL_TESTS / "configs" / f"{name}.{system}.json").read_text(encoding="utf-8"))
         self.engine = next(rule["process_path"] for rule in config["route"]["rules"] if "process_path" in rule)
+        if trusted:
+            self.server_behind_tor(config)["tls"] = {"certificate": (WORK / f"{trusted}.crt").read_text().splitlines()}
         if change:
             change(config)
         for entry in config["route"].get("rule_set", []):
@@ -325,6 +399,10 @@ class Lab:
             if (before, answer) != ("fake", "204"):
                 raise RuntimeError(f"before Tor was ready country.example gave {before} instead of fake, or the switch answered {answer} instead of 204")
         return box
+
+    @staticmethod
+    def server_behind_tor(config):
+        return next(server for server in config["dns"]["servers"] if server["tag"] == "through-tor")
 
     def stop(self, process):
         process.terminate()
@@ -439,6 +517,56 @@ class Lab:
         self.say(f"- the port for .onion names: **{len(rows) - len(wrong)} of {len(rows)}** answers right, others heard {len(heard)} times of it (expected 0)")
         return [f"onion port: {problem}" for problem in wrong + heard[:5]]
 
+    def bad_exit(self):
+        """It can put itself in the place of the DNS server behind Tor. No program may leave past Tor by its answer."""
+        answers = {
+            "the right one": ("right", "right", 0),
+            "an unknown certificate": ("right", None, 0),
+            "the certificate of another site": ("other", "other", 0),
+            "the right one, but far away": ("right", "right", 2),
+        }
+        problems, table = [], TABLES["server behind tor"]
+        for title in dict.fromkeys(row[0] for row in table):
+            certificate, trusted, round_trip = answers[title]
+            self.behind_tor(certificate, round_trip)
+            box = self.tunnel("everything", trusted=trusted)
+            before = len(self.log.read_text().splitlines())
+            rows = [[program, target, "tcp 443", goes, asked] for name, program, target, asked, goes in table if name == title]
+            silent = [row for row in rows if row[3].startswith("Tor")]
+            wrong, packets = self.capture(silent, 3)
+            wrong += [problem for row in rows if row not in silent and (problem := self.connection(row, 3))]
+            wrong += [problem for row in rows if (problem := self.question([row[0], row[1], "A", row[4]]))]
+            heard = [line for line in self.log.read_text().splitlines()[before:] if line.startswith("asked through-tor")]
+            self.stop(box)
+            self.say(f"- server behind Tor, {title}: **{2 * len(rows) - len(wrong)} of {2 * len(rows)}** right, it got {len(heard)} questions, "
+                     f"**{len(packets)} packets** on the network card during {len(silent)} rows of Tor programs (expected 0)")
+            if "certificate" in title and heard:
+                wrong.append(f"the server got {len(heard)} questions")
+            problems += [f"server behind Tor, {title}: {problem}" for problem in wrong + packets[:5]]
+
+        self.behind_tor("right")
+        box = self.tunnel("everything", lambda config: self.server_behind_tor(config).update(tls={"insecure": True}), trusted=None)
+        wrong, packets = self.capture([["mail", "country.example", "tcp 443", "Tor, login a1B2"]], 3)
+        self.stop(box)
+        self.say(f"- planted fault, nobody looks at the certificate: {len(wrong)} rows wrong and {len(packets)} packets on the network card (expected both above 0)")
+        return problems + ([] if wrong and packets else ["The planted fault was not found: nobody looks at the certificate"])
+
+    def slow_answers(self):
+        """The first one needs three round trips through Tor, each later one only one, because the connection stays open."""
+        self.behind_tor("right", 1.3)
+        box = self.tunnel("everything")
+        wrong, times = [], []
+        for name, expected in (("country.example", "real"), ("range.example", "real"), ("site.example", "fake")):
+            started = time.monotonic()
+            got = self.run("mail", "ask", ROUTER, name, "A")
+            times.append(time.monotonic() - started)
+            if got != expected or times[-1] > (4.5 if name == "country.example" else 2.6):
+                wrong.append(f"{name} gave {got} after {times[-1]:.1f} s")
+        self.stop(box)
+        self.behind_tor("right")
+        self.say(f"- a server 1.3 s behind Tor (there and back): answers after {', '.join(f'{seconds:.1f} s' for seconds in times)}")
+        return [f"slow answers: {problem}" for problem in wrong]
+
     def closed_home(self):
         rows = [["mail", "192.168.1.9", "tcp 631", "refused"], ["mail", "printer.lan", "tcp 631", "no address"], ["mail", "192.168.1.77", "tcp 631", "direct"]]
         questions = [["mail", name, kind, "not there"] for name, kind in (("printer", "A"), ("printer.lan", "A"), ("9.1.168.192.in-addr.arpa", "PTR"))]
@@ -472,6 +600,7 @@ class Lab:
                                lambda row: row[0] == "mail" and row[4].startswith("Tor") and "onion" not in row[1])
         problems += self.fault("packets without a program are not refused", lambda rule: rule.get("type") == "logical" and rule["action"] == "reject",
                                lambda row: row[0] == "nobody" and row[2].startswith("udp"))
+        problems += self.bad_exit() + self.slow_answers()
         problems += self.programs() + self.onion_port() + self.closed_home() + self.small_packets()
         return problems + self.without_ipv6()  # the last one, because it switches IPv6 off in the system
 

@@ -68,6 +68,7 @@ public sealed class SettingsRegistryTests
             tunnel.stack system|gvisor|mixed
             tunnel.mtu
             tunnel.ipv6 on|off
+            names.ownEndings
             tor.engine classic|artihop
             tor.ipv6 auto|on|off
             tor.padding auto|on|off

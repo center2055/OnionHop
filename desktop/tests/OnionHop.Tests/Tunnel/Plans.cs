@@ -27,7 +27,7 @@ internal static class Plans
         [@"C:\Users\Jane Doe\AppData\Local\OnionHop\tor\tor.exe"],
         EngineUdp: true,
         [IPEndPoint.Parse("[2001:db8::7]:1080")],
-        new(IPEndPoint.Parse("192.0.2.53:53"), ["corp.example"], ["front.example"]),
+        new(IPEndPoint.Parse("192.0.2.53:443"), ["corp.example"], ["front.example"]),
         new("check.example", 443, "c4D5"),
         AllowLocalNetwork: true,
         FakeAddressEpoch: 3,

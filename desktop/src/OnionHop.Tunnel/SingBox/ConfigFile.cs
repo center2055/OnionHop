@@ -7,6 +7,7 @@ namespace OnionHop.Tunnel.SingBox;
 
 internal sealed record ConfigFile(
     LogPart Log,
+    CertificatePart Certificate,
     NamePart Dns,
     IReadOnlyList<Inbound> Inbounds,
     IReadOnlyList<Outbound> Outbounds,
@@ -14,6 +15,8 @@ internal sealed record ConfigFile(
     ExtraPart? Experimental);
 
 internal sealed record LogPart(string Level, bool Timestamp);
+
+internal sealed record CertificatePart(string Store);
 
 internal sealed record NamePart(IReadOnlyList<NameServer> Servers, IReadOnlyList<Rule> Rules, string Final);
 

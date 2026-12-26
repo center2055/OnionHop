@@ -44,12 +44,13 @@ public sealed record TunnelCheck(string Name, int Port, string RouteToken)
 
 /// <summary>Who is asked for which name. The network's own DNS server is not here: it changes with the network, and the tunnel program finds it.</summary>
 public sealed record NamePlan(
-    // Asked through Tor where a real address or another kind of answer is needed.
+    // Asked through Tor where a real address or another kind of answer is needed. Over HTTPS, so its certificate has to name
+    // this address.
     IPEndPoint DnsThroughTor,
-    // The search domains of this network, besides .local, .lan and .home.arpa. Only names with one part before the ending are
-    // at home: the system also tries every other name with the ending behind it, and the router must not see those. The
-    // network says them itself, so one like "com" counts for nothing. But whoever calls his network "site.example" hears of
-    // everybody who looks for www.site.example.
+    // Endings of names at home, besides .local, .lan and .home.arpa. Only names with one part before the ending are at home:
+    // the system also tries every other name with the ending behind it, and the router must not see those. Every ending in
+    // here counts, so HomeEndings in the app decides what the network itself may say: with "example" in here it would hear
+    // of everybody who looks for site.example.
     ImmutableArray<string> HomeSuffixes,
     // Names that the bridge programs look up, such as fronts. The network's DNS server is asked for them whoever wants to know:
     // the program behind a question can be told wrongly, and where the system asks for all programs not at all.

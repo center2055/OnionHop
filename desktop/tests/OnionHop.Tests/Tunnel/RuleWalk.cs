@@ -19,6 +19,9 @@ internal sealed class RuleWalk(string config, Outside outside)
     /// <summary>Whether the helper has said that Tor can answer.</summary>
     public bool TorReady { get; init; } = true;
 
+    /// <summary>False: the server behind Tor is too slow, or its certificate is not the right one.</summary>
+    public bool HasAnswerBehindTor { get; init; } = true;
+
     /// <summary>The answer to a question: who gave it, or what it was.</summary>
     public string Ask(string? program, string name, string type = "A")
     {
@@ -30,6 +33,7 @@ internal sealed class RuleWalk(string config, Outside outside)
             {
                 case "evaluate":
                     var server = rule.GetProperty("server").GetString()!;
+                    if (server == "through-tor" && !HasAnswerBehindTor) break;
                     question = question with { Asked = server, Address = outside.Sites.GetValueOrDefault(name), Rcode = outside.Sites.ContainsKey(name) ? "NOERROR" : "NXDOMAIN" };
                     break;
                 case "respond": return question.Asked!;
