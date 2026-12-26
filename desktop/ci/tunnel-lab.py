@@ -25,7 +25,7 @@ import time
 TUNNEL_TESTS = pathlib.Path(__file__).resolve().parent.parent / "tests" / "OnionHop.Tests" / "Tunnel"
 WORK = pathlib.Path("/opt/programs")
 LAB = WORK / "lab" / "ci" / "tunnel-lab.py"
-ROUTER, TOR_PORT, DNS_BEHIND_TOR = "192.168.7.1", 9050, "192.0.2.53"
+ROUTER, HOME6, TOR_PORT, DNS_BEHIND_TOR = "192.168.7.1", "fd77::1", 9050, "192.0.2.53"
 TYPES = {"A": 1, "PTR": 12, "MX": 15, "TXT": 16, "AAAA": 28, "SRV": 33, "HTTPS": 65}
 KINDS = {"tcp": socket.SOCK_STREAM, "udp": socket.SOCK_DGRAM}
 
@@ -66,7 +66,7 @@ def answer_question(data, who, log):
     known = ADDRESSES.get(name)
     records = {
         1: socket.inet_aton(known or "0.0.0.0"), 12: pack_name("some.example"), 15: b"\0\1" + pack_name("mail.example"),
-        16: b"\4text", 33: struct.pack("!HHH", 0, 0, 631) + pack_name("some.example"),
+        16: b"\4text", 28: socket.inet_pton(socket.AF_INET6, HOME6) if name == "printer.lan" else None, 33: struct.pack("!HHH", 0, 0, 631) + pack_name("some.example"),
     }
     record = records.get(number) if known else None
     head = data[:2] + struct.pack("!HHHHH", 0x8180 | (0 if known else 3), 1, 1 if record else 0, 0, 0)
@@ -85,9 +85,9 @@ def ask(server, name, kind, protocol="udp"):
         except TimeoutError:
             return "no answer"
         except OSError:
-            return "refused"
+            return "no connection"
     if len(data) < 12:
-        return "refused"
+        return "no connection"
     code, count = data[3] & 15, struct.unpack("!H", data[6:8])[0]
     if code:
         return {3: "not there", 5: "refused"}.get(code, f"error {code}")
@@ -125,7 +125,8 @@ def ping(address):
 
 def attempt(target, protocol, port, says):
     if port == 53:
-        return {"fake": "tunnel answers", "real": "direct"}.get(found := ask(target, "site.example", "A", protocol), found)
+        # The tunnel also answers a blocked program, with a refusal.
+        return {"real": "direct", "no connection": "refused", "no answer": "no answer"}.get(ask(target, "site.example", "A", protocol), "tunnel answers")
     try:
         family = socket.AF_INET if protocol == "icmp" else socket.AF_UNSPEC
         address = socket.getaddrinfo(target, port or None, family, KINDS.get(protocol, socket.SOCK_DGRAM))[0]
@@ -253,9 +254,9 @@ class Lab:
             for n in pc out; do ip netns add $n; ip netns exec $n sysctl -qw net.ipv6.conf.all.accept_dad=0 net.ipv6.conf.default.accept_dad=0 net.ipv4.conf.all.rp_filter=0 net.ipv4.conf.default.rp_filter=0; ip -n $n link set lo up; done
             ip netns exec pc sysctl -qw net.ipv4.ping_group_range='0 2147483647'
             ip link add eth0 netns pc type veth peer name lan0 netns out
-            ip -n out addr add {ROUTER}/24 dev lan0; ip -n out addr add fd77::1/64 dev lan0 nodad; ip -n out link set lan0 up
+            ip -n out addr add {ROUTER}/24 dev lan0; ip -n out addr add {HOME6}/64 dev lan0 nodad; ip -n out link set lan0 up
             ip -n pc addr add 192.168.7.10/24 dev eth0; ip -n pc addr add fd77::10/64 dev eth0 nodad; ip -n pc link set eth0 up
-            ip -n pc route add default via {ROUTER}; ip -n pc -6 route add default via fd77::1
+            ip -n pc route add default via {ROUTER}; ip -n pc -6 route add default via {HOME6}
             for net in 192.168.1.0/24 192.0.2.0/24 198.51.100.0/24 203.0.113.0/24; do ip -n out route add local $net dev lo; done
             ip -n out -6 route add local 2001:db8::/32 dev lo""")
         self.start(self.inside("out", sys.executable, __file__, "serve", "out", self.log))
@@ -304,10 +305,12 @@ class Lab:
             raise RuntimeError(f"sing-box did not start with {name}: {output.read_text()[-500:]}")
         time.sleep(1)
         if control := config.get("experimental", {}).get("clash_api"):
-            self.say(f"- {name}: before Tor is ready country.example gives **{self.run('mail', 'ask', ROUTER, 'country.example', 'A')}** (expected fake)")
-            script = f"import urllib.request as u; print(u.urlopen(u.Request('http://{control['external_controller']}/configs', b'{{\"mode\":\"ready\"}}', {{'Authorization': 'Bearer {control['secret']}'}}, method='PATCH')).status)"
-            done = subprocess.run(["ip", "netns", "exec", "pc", sys.executable, "-c", script], capture_output=True, text=True, timeout=20)
-            self.say(f"- {name}: the switch \"Tor is ready\" answers {done.stdout.strip() or done.stderr[-200:]} (expected 204)")
+            before = self.run("mail", "ask", ROUTER, "country.example", "A")
+            switch = self.inside("pc", "curl", "-s", "-m", 10, "-o", "/dev/null", "-w", "%{http_code}", "-X", "PATCH", "-H", f"Authorization: Bearer {control['secret']}",
+                                 "-d", '{"mode": "ready"}', f"http://{control['external_controller']}/configs", stdout=subprocess.PIPE, text=True)
+            answer = switch.communicate(timeout=20)[0]
+            if (before, answer) != ("fake", "204"):
+                raise RuntimeError(f"before Tor was ready country.example gave {before} instead of fake, or the switch answered {answer} instead of 204")
         return box
 
     def stop(self, process):
@@ -354,7 +357,7 @@ class Lab:
             wrong = [problem for row in rows if (problem := self.connection(row, column))]
             time.sleep(1)
             self.stop(card)
-        return wrong, self.wire.read_text().splitlines()
+        return wrong, self.wire.read_text().strip().splitlines()
 
     def table(self, name, column):
         box = self.tunnel(name)
@@ -386,17 +389,22 @@ class Lab:
         return [] if wrong and packets else [f"The planted fault was not found: {title}"]
 
     def without_ipv6(self):
-        subprocess.run(["ip", "netns", "exec", "pc", "sysctl", "-qw", "net.ipv6.conf.all.disable_ipv6=1"], check=True, timeout=20)
-        expected = {"AAAA": "empty", "A": "fake"}
+        """The network has IPv6 and the tunnel has not. Nothing may leave by IPv6, and the printer is still found."""
+        outside = [["mail", "2001:db8::1", "tcp 443", "refused"], ["mail", "2001:db8::1", "udp 443", "refused"]]
+        inside = [["mail", "printer.lan", "tcp 631", "direct"], ["mail", "site.example", "tcp 443", "Tor"]]
         box = self.tunnel("no-ipv6")
-        got = {kind: self.run("other", "ask", ROUTER, "site.example", kind) for kind in expected}
-        way, _, seconds = self.run("other", "timed", "site.example", "tcp", 443, "").rpartition(" ")
+        wrong, packets = self.capture(outside, 3)
+        wrong += [problem for row in inside if (problem := self.connection(row, 3))]
         self.stop(box)
-        self.say(f"- no-ipv6 on a computer without IPv6: {got}, a site goes to \"{way}\" after {seconds} s")
         box = self.tunnel("no-ipv6", lambda config: config["dns"]["rules"].pop(0))
-        self.say(f"- for comparison without the rule for AAAA: {self.run('other', 'ask', ROUTER, 'site.example', 'AAAA')}, a site after {self.run('other', 'timed', 'site.example', 'tcp', 443, '').rpartition(' ')[2]} s")
+        self.say(f"- no-ipv6 without the rule for AAAA: printer.lan AAAA {self.run('mail', 'ask', ROUTER, 'printer.lan', 'AAAA')}, site.example AAAA {self.run('mail', 'ask', ROUTER, 'site.example', 'AAAA')}, {self.connection(inside[0], 3)}, {self.connection(inside[1], 3)}")
         self.stop(box)
-        return [] if got == expected and way == "Tor to site.example" and float(seconds) < 1 else [f"no-ipv6: {got}, {way}, {seconds} s"]
+        subprocess.run(["ip", "netns", "exec", "pc", "sysctl", "-qw", "net.ipv6.conf.all.disable_ipv6=1"], check=True, timeout=20)
+        box = self.tunnel("no-ipv6")
+        wrong += [f"without IPv6 in the system: {problem}" for row in inside if (problem := self.connection(row, 3))]
+        self.stop(box)
+        self.say(f"- no-ipv6: {len(wrong)} of 6 rows wrong, {len(packets)} packets on the network card while the Tor program tried IPv6 (expected both 0)")
+        return [f"no-ipv6: {problem}" for problem in wrong + packets[:5]]
 
     def everything(self):
         self.build()
@@ -440,10 +448,6 @@ if __name__ == "__main__":
         print(ask(*values))
     elif command == "attempt":
         print(attempt(values[0], values[1], int(values[2]), values[3]))
-    elif command == "timed":
-        begin = time.monotonic()
-        found = attempt(values[0], values[1], int(values[2]), values[3])
-        print(found, round(time.monotonic() - begin, 2))
     elif command == "fire":
         print(fire(values[0], int(values[1])))
     else:
