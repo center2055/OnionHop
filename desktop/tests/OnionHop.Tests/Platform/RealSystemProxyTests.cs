@@ -28,7 +28,7 @@ public sealed class RealSystemProxyTests : IAsyncDisposable
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
-    /// <summary>A proxy that leads nowhere would also cut off the program that reports to GitHub.</summary>
+    /// <summary>A test that fails in the middle must not leave its proxy to the next one.</summary>
     public async ValueTask DisposeAsync()
     {
         await RealDesktop.SetByHandAsync(new ProxyState(null, null, null));
