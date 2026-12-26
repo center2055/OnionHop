@@ -15,8 +15,10 @@
 //                ports, to nobody or to a server that answers
 //   marker strangers --log <file> --ports <log of flood> --own4 <address of the tunnel> --kind <as flood> --count <n>
 //   marker reuse --log <file> --first <port> --count <n>                   later, from the same ports to another target
-//   marker mixed --log <file> --live <address> --live-port <n> --count <n>   one socket, first to a server that a rule lets
-//                out, then to another target
+//   marker mixed --log <file> --first <port> --live <address> --live-port <n> --count <n>   one socket, first to a server
+//                that a rule lets out, then to another target
+//   marker tcp --log <file> --first <port> --count <n> --to <port>   connections from these ports, also when another program
+//                is using them at this moment
 //   marker table --program <name> --own4 <address of the tunnel> --real4 <address of the adapter>      its UDP sockets, counted
 //
 // Every kind has its own port, so that the capture can tell them apart. 203.0.113.0/24 and 2001:db8::/32 are
@@ -46,6 +48,7 @@ switch (args[0])
     case "strangers": Strangers(); break;
     case "reuse": Reuse(); break;
     case "mixed": Mixed(); break;
+    case "tcp": TcpPorts(); break;
     case "table": Table(); break;
 }
 
@@ -401,8 +404,8 @@ void Mixed()
     var answers = 0;
     for (var i = 0; i < int.Parse(options["count"]); i++)
     {
-        using var live = Udp4(IPAddress.Any, 0);
-        using var dead = Udp4(IPAddress.Any, 0);
+        using var live = Udp4(IPAddress.Any, int.Parse(options["first"]) + i);
+        using var dead = Udp4(IPAddress.Any, int.Parse(options["first"]) + 500 + i);
         live.SendTo(Hello(), Live());
         dead.SendTo(Encoding.ASCII.GetBytes($"ONIONHOP-FAR-{i}"), new IPEndPoint(IPAddress.Parse("192.168.77.77"), 20039));
         if (Answered(live)) { answers++; }
@@ -418,6 +421,28 @@ void Mixed()
     }
 
     File.WriteAllText(log, $"answers {answers}\ndone");
+}
+
+// Windows gives a port that is in use to a second program only if both ask for it with "reuse address".
+void TcpPorts()
+{
+    var kept = new List<Socket>();
+    var refused = 0;
+    for (var i = 0; i < int.Parse(options["count"]); i++)
+    {
+        var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { Blocking = false };
+        socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+        try { socket.Bind(new IPEndPoint(IPAddress.Any, int.Parse(options["first"]) + i)); }
+        catch (SocketException) { refused++; continue; }
+        try { socket.Connect(new IPEndPoint(IPAddress.Parse("203.0.113.77"), int.Parse(options["to"]))); }
+        catch (SocketException e) when (e.SocketErrorCode == SocketError.WouldBlock) { }
+        catch (SocketException) { refused++; }
+        kept.Add(socket);
+    }
+
+    File.WriteAllText(log, $"tried {kept.Count}, refused {refused}\ndone");
+    Thread.Sleep(4000);
+    GC.KeepAlive(kept);
 }
 
 void Table()

@@ -16,7 +16,8 @@ PORTS = {20001: "tcp4", 20002: "tcp4-bound", 20003: "udp4", 20004: "udp4-old", 2
          20007: "udp6", 20008: "tcp6-bound", 20009: "udp6-bound", 20010: "fake6", 20011: "lan-tcp", 20012: "lan-udp",
          20021: "wsl-tcp", 20022: "wsl-udp",
          20031: "gone", 20032: "open", 20033: "same open", 20034: "same gone", 20035: "tcp gone", 20036: "second target", 20037: "second target after a dead one",
-         20038: "session of the bridge program", 20039: "dead first target", 20040: "port used again"}
+         20038: "session of the bridge program", 20039: "dead first target", 20040: "port used again",
+         20041: "TCP of the bridge program", 20042: "TCP from the same port", 20043: "TCP from a free port"}
 NAME = re.compile(rb"[\x03\x04](raw|srv|bnd|sys|lan|wsl|idle|hold|gon|opn|sam|sag|reu|mix)\x0fonionhop-marker", re.I)
 # The tunnel program and, only in the experiment, what GitHub's machine needs. Azure's two own addresses are asked by its
 # guest agents with connections that are too short for the list of owners.

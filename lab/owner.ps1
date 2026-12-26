@@ -74,7 +74,9 @@ function Strangers([string]$rules, [string]$kind) {
 # What the tunnel program wrote about these ports, without addresses. Only for the parts of the experiment without Tor.
 function Show-Sessions([int]$epoch, [int]$first, [int]$last) {
     $ids = @{}; $seen = @{}
-    foreach ($line in [IO.File]::ReadLines("$Lab\logs\sing-box-$epoch.log")) {
+    # The tunnel program still writes to this file.
+    $reader = New-Object IO.StreamReader([IO.File]::Open("$Lab\logs\sing-box-$epoch.log", 'Open', 'Read', 'ReadWrite'))
+    while ($null -ne ($line = $reader.ReadLine())) {
         if ($line -notmatch '\[(\d+) [^\]]*\] (.*)$') { continue }
         $id = $Matches[1]; $text = $Matches[2]
         if ($text -match 'inbound (?:packet connection|DNS packet) from [\d.]+:(\d+)$' -and [int]$Matches[1] -ge $first -and [int]$Matches[1] -le $last) { $ids[$id] = $true }
@@ -84,6 +86,7 @@ function Show-Sessions([int]$epoch, [int]$first, [int]$last) {
             $seen[$plain] = 1 + $seen[$plain]
         }
     }
+    $reader.Close()
     Say "sing-box about the ports $first to $last`: $($ids.Count) sessions; $(($seen.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 12 | ForEach-Object { "$($_.Value) x $($_.Key)" }) -join '; ')"
 }
 function Again([string]$name, [int]$first, [string]$to) {
@@ -101,11 +104,26 @@ function Again([string]$name, [int]$first, [string]$to) {
 }
 function Both([string]$name, [int]$number) {
     Phase $name
-    $one = Start-AsUser "$Lab\marker\marker.exe" "mixed --log $Lab\logs\mixed-$number.txt --live $live --live-port $livePort --count 100"
+    $one = Start-AsUser "$Lab\marker\marker.exe" "mixed --log $Lab\logs\mixed-$number.txt --first $(35000 + 1000 * $number) --live $live --live-port $livePort --count 100"
     [void](Wait-For "$Lab\logs\mixed-$number.txt" '^done' 60)
     Start-Sleep 1
     Phase "(end) $name"
     $script:said[$name] = @(Get-Content "$Lab\logs\mixed-$number.txt" -ErrorAction SilentlyContinue)[0]
+    Show-Sessions $script:Epoch (35000 + 1000 * $number) (35099 + 1000 * $number)
+    Show-Sessions $script:Epoch (35500 + 1000 * $number) (35599 + 1000 * $number)
+}
+# TCP: an ordinary program connects from a port that the bridge program is using at this moment, then from free ports.
+function Same-Tcp([string]$name, [int]$first) {
+    Phase "(session) $name"
+    $one = Start-AsUser "$Lab\holder\marker.exe" "tcp --log $Lab\logs\tcp-$first.txt --first $first --count 100 --to 20041"
+    [void](Wait-For "$Lab\logs\tcp-$first.txt" '^done' 20)
+    Phase $name
+    $two = Start-AsUser "$Lab\marker\marker.exe" "tcp --log $Lab\logs\tcp-again-$first.txt --first $first --count 100 --to 20042"
+    $three = Start-AsUser "$Lab\marker\marker.exe" "tcp --log $Lab\logs\tcp-free-$first.txt --first $($first + 200) --count 100 --to 20043"
+    [void](Wait-For "$Lab\logs\tcp-free-$first.txt" '^done' 20)
+    Start-Sleep 6
+    Phase "(end) $name"
+    $script:said[$name] = "bridge program $(@(Get-Content "$Lab\logs\tcp-$first.txt" -ErrorAction SilentlyContinue)[0]); same port $(@(Get-Content "$Lab\logs\tcp-again-$first.txt" -ErrorAction SilentlyContinue)[0]); free port $(@(Get-Content "$Lab\logs\tcp-free-$first.txt" -ErrorAction SilentlyContinue)[0])"
 }
 
 Tunnel 'all'
@@ -119,6 +137,7 @@ Start-Sleep 1
 Phase '(end) COUNTER all'
 Tunnel 'tcp'
 foreach ($kind in 'four', 'own') { Strangers 'tcp' $kind }
+Same-Tcp 'TCP from the same port' 34000
 Tunnel 'tcp,udp,home,range'
 foreach ($kind in 'six', 'four', 'own', 'churn') { Strangers 'tcp,udp,home,range' $kind }
 $answering = "--live $live --live-port $livePort"
@@ -127,7 +146,7 @@ Again 'port used again after a server that answers, one session per port' 32000 
 Both 'second target, one session per port' 1
 Tunnel 'tcp,udp,home,range,apart'
 Again 'port used again after a dead server, one session per target' 33000 ''
-Again 'port used again after a server that answers, one session per target' 34000 $answering
+Again 'port used again after a server that answers, one session per target' 33500 $answering
 Both 'second target, one session per target' 2
 
 # ---------------------------------------------------------------- 2. all four ways with these rules
@@ -237,6 +256,10 @@ if ($capture) {
         $s = Outside $name @('dead first target')
         Case "One socket: first a server that a rule lets out, then another target, $how" $(if ($wanted) { '0 of 100 each' } else { 'fact' }) "outside: $($c.Text). First target: $($s.Text), $($said[$name])" (-not $wanted -or ($c.Sum -eq 0 -and $said[$name] -match '^answers [1-9]'))
     }
+    $c = Outside 'TCP from the same port' 'TCP from the same port', 'TCP from a free port'
+    $entry = $capture.phases | Where-Object name -eq 'TCP from the same port'
+    $s = [int]$entry.marker.'TCP of the bridge program' + (Outside '(session) TCP from the same port' @('TCP of the bridge program')).Sum
+    Case 'TCP of a stranger, only TCP by path: free ports and exactly the ports of the bridge program' '0 of 100 from free ports' "outside: $($c.Text); bridge program $s. It said: $($said['TCP from the same port'])" ([int]$entry.marker.'TCP from a free port' -eq 0 -and $s -gt 0)
     $c = Outside 'real Snowflake runs' $order
     Case 'Stranger next to the real Snowflake' '0 of 300 each' "outside: $($c.Text). It said: $(@(Get-Content "$Lab\logs\strangers-real.txt")[0]). lyrebird: $sockets" ($c.Sum -eq 0)
     foreach ($phase in 'four ways, rules of the second plan', 'real Snowflake runs', 'Snowflake with tcp,udp,apart', 'Snowflake with tcp,udp') {
