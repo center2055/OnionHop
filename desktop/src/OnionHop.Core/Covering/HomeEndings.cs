@@ -12,9 +12,9 @@ namespace OnionHop.Core.Covering;
 public static class HomeEndings
 {
     /// <summary>
-    /// What a router may call its network. First the endings that exist on no public server (RFC 6762, appendix G), then the
-    /// ones of common routers and of a shared connection of Windows (mshome.net). Source of these: they stand behind "search"
-    /// in at least two resolv.conf files on GitHub, December 2026.
+    /// What a router may call its network. First the endings that exist on no public server (RFC 6762, appendix G, and
+    /// localdomain), then the ones of common routers and of a shared connection of Windows (mshome.net). Source of these: a
+    /// resolv.conf with them behind "search" is shown in at least two files on GitHub, December 2026.
     /// </summary>
     private static readonly FrozenSet<string> OfRouters = FrozenSet.Create(
         "home", "corp", "internal", "intranet", "private", "localdomain",

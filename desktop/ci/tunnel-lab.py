@@ -524,6 +524,7 @@ class Lab:
             "an unknown certificate": ("right", None, 0),
             "the certificate of another site": ("other", "other", 0),
             "the right one, but far away": ("right", "right", 2),
+            "nobody, and Tor says nothing": ("right", "right", 60),
         }
         problems, table = [], TABLES["server behind tor"]
         for title in dict.fromkeys(row[0] for row in table):
@@ -537,8 +538,13 @@ class Lab:
             wrong += [problem for row in rows if row not in silent and (problem := self.connection(row, 3))]
             wrong += [problem for row in rows if (problem := self.question([row[0], row[1], "A", row[4]]))]
             heard = [line for line in self.log.read_text().splitlines()[before:] if line.startswith("asked through-tor")]
+            if comes_back := trusted == "right":
+                # What went wrong before must not stick.
+                self.behind_tor("right")
+                wrong += [f"afterwards {problem}" for problem in [self.question(["mail", "country.example", "A", "through-tor"])] if problem]
             self.stop(box)
-            self.say(f"- server behind Tor, {title}: **{2 * len(rows) - len(wrong)} of {2 * len(rows)}** right, it got {len(heard)} questions, "
+            tried = 2 * len(rows) + comes_back
+            self.say(f"- server behind Tor, {title}: **{tried - len(wrong)} of {tried}** right, it got {len(heard)} questions, "
                      f"**{len(packets)} packets** on the network card during {len(silent)} rows of Tor programs (expected 0)")
             if "certificate" in title and heard:
                 wrong.append(f"the server got {len(heard)} questions")

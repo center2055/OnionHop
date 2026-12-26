@@ -57,17 +57,18 @@ public sealed class RuleOrderTests
     /// The rules for countries and ranges need an answer from behind Tor. Without one a site goes the way of its program, and
     /// for a program in Tor that is never the direct one.
     /// </summary>
-    [Fact]
-    public void Without_the_right_server_behind_tor_nothing_goes_out_directly_that_belongs_into_tor()
+    [Theory]
+    [InlineData(TunnelSystem.Linux)]
+    [InlineData(TunnelSystem.Windows)]
+    public void Without_the_right_server_behind_tor_nothing_goes_out_directly_that_belongs_into_tor(TunnelSystem system)
     {
-        const TunnelSystem linux = TunnelSystem.Linux;
-        var config = SingBoxConfig.Build(Everything(linux, TrafficPath.Tor), TunnelCases.Environment(linux));
+        var config = SingBoxConfig.Build(Everything(system, TrafficPath.Tor), TunnelCases.Environment(system));
 
         Assert.True(Tables["server behind tor"].Length > 10);
         Found.Nothing(Tables["server behind tor"].Select(row =>
         {
             var walk = new RuleWalk(config, World) { HasAnswerBehindTor = row[0] == "the right one" };
-            var (answer, goes) = (walk.Ask(Program(linux, row[1]), row[2]), Connect(walk, linux, row[1], row[2], "tcp", 443));
+            var (answer, goes) = (walk.Ask(Program(system, row[1]), row[2]), Connect(walk, system, row[1], row[2], "tcp", 443));
             return (answer, goes) == (row[3], row[4]) ? null : $"{row[0]}, {row[1]} to {row[2]}: expected {row[3]} and {row[4]}, but {answer} and {goes}";
         }).OfType<string>());
     }

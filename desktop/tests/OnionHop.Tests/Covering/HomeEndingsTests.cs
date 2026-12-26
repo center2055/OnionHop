@@ -7,11 +7,13 @@ namespace OnionHop.Tests.Covering;
 /// <summary>What a name with such an ending does is in the rules, see RuleOrderTests and routes.txt.</summary>
 public sealed class HomeEndingsTests
 {
+    /// <summary>Some write it with a dot at the end, as DNS servers do.</summary>
     [Theory]
-    [InlineData("fritz.box")]
-    [InlineData("speedport.ip")]
-    [InlineData("home")]
-    public void The_ending_of_a_common_router_counts(string ending) => Assert.Equal([ending], HomeEndings.For([ending], []));
+    [InlineData("fritz.box", "fritz.box")]
+    [InlineData("fritz.box.", "fritz.box")]
+    [InlineData("speedport.ip", "speedport.ip")]
+    [InlineData("home", "home")]
+    public void The_ending_of_a_common_router_counts(string says, string expected) => Assert.Equal([expected], HomeEndings.For([says], []));
 
     /// <summary>It could be a cafe that wants to know who looks for www.site.example.</summary>
     [Theory]
