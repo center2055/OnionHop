@@ -123,13 +123,16 @@ def wsl():
             tar.addfile(entry, io.BytesIO(data))
     say("wsl:", run("wsl.exe", "--version", limit=30)[1].replace("\r", "").replace("\n", " | ")[:200])
     for version in ("1", "2"):
+        say(f"wsl {version} is imported now")
         say(f"wsl {version}:", run("wsl.exe", "--import", "lab" + version, WORK / ("wsl" + version), image, "--version", version, limit=90))
+        say(f"wsl {version} is started now")
         say(f"wsl {version} starts:", run("wsl.exe", "-d", "lab" + version, "--exec", "/labprog", "-sleep", "1", limit=60))
 
 
 def programs():
     build("windows", WORK / "labprog.exe")
     build("linux", WORK / "labprog-linux")
+    say("test programs built, store package and WSL begin")
     both = [threading.Thread(target=guarded, args=(name, job)) for name, job in (("package", package), ("wsl", wsl))]
     [t.start() for t in both]
     [t.join() for t in both]
@@ -519,6 +522,28 @@ def loops(part):
     SECTIONS.append(f"### {part}\n\n{rounds} rounds in {time.time() - began:.0f} s, the machine still has its network.\n")
 
 
+def whole_config(log, strict):
+    return {
+        "log": {"level": "info", "output": str(log), "timestamp": True},
+        "dns": {"servers": [{"type": "local", "tag": "network"}]},
+        "inbounds": [{"type": "tun", "tag": "tun-in", "address": ["172.19.0.1/30", "fdfe:dcba:9876::1/126"], "auto_route": True, "strict_route": strict, "stack": "mixed",
+                      "route_address": ["0.0.0.0/1", "128.0.0.0/1", "::/1", "8000::/1"]}],
+        "outbounds": [{"type": "direct", "tag": "direct"}],
+        "route": {"auto_detect_interface": True, "default_domain_resolver": "network", "rules": [{"port": 53, "action": "hijack-dns"}], "final": "direct"},
+    }
+
+
+def power():
+    """The machine is restarted hard, as after a power cut, while the whole computer is in the tunnel. lab/reporter/after.js looks at the network afterwards."""
+    config = whole_config(WORK / "power.log", True)
+    (TRACE / "tunnel.json").write_text(json.dumps(config), encoding="utf-8")
+    start_tunnel(config, WORK / "power.log", "power", 300)
+    say("routes:", run("route", "print", "-4")[1].count("172.19.0."), "lines with the tunnel; a connection:", socket.create_connection(("github.com", 443), 10).getsockname()[0])
+    time.sleep(12)
+    run(sys.executable, LAB / "guard.py", "restart")
+    time.sleep(600)
+
+
 def whole(part):
     """The tunnel takes the whole computer, as in the product: started and ended again and again, hard and clean, strict_route on and off.
     How long is the computer without network after each end, and does it ever stay without?"""
@@ -553,14 +578,7 @@ def whole(part):
             for clean in (False, True):
                 log = WORK / "whole.log"
                 log.unlink(missing_ok=True)
-                config = {
-                    "log": {"level": "info", "output": str(log), "timestamp": True},
-                    "dns": {"servers": [{"type": "local", "tag": "network"}]},
-                    "inbounds": [{"type": "tun", "tag": "tun-in", "address": ["172.19.0.1/30", "fdfe:dcba:9876::1/126"], "auto_route": True, "strict_route": strict, "stack": "mixed",
-                                  "route_address": ["0.0.0.0/1", "128.0.0.0/1", "::/1", "8000::/1"]}],
-                    "outbounds": [{"type": "direct", "tag": "direct"}],
-                    "route": {"auto_detect_interface": True, "default_domain_resolver": "network", "rules": [{"port": 53, "action": "hijack-dns"}], "final": "direct"},
-                }
+                config = whole_config(log, strict)
                 try:
                     core = start_tunnel(config, log, "whole", 60)
                 except RuntimeError as error:
@@ -709,7 +727,10 @@ def main():
         time.sleep(45)
         run(sys.executable, LAB / "guard.py", "restart")
         time.sleep(600)
-    if part not in ("main", "together"):
+    if part == "power":
+        get_singbox()
+        power()
+    if part not in ("main", "together", "prep"):
         jobs = [threading.Thread(target=guarded, args=(name, job)) for name, job in (("singbox", get_singbox), ("program", lambda: build("windows", WORK / "labprog.exe")))]
         [t.start() for t in jobs]
         [t.join() for t in jobs]
@@ -734,6 +755,14 @@ def main():
         part_b.start()
     jobs["singbox"].join(200)
     jobs["programs"].join(420)
+    if part == "prep":
+        say("prepared, failed:", FAILED)
+        time.sleep(20)
+        if tor:
+            tor.kill()
+        SECTIONS.append("Prepared.\n")
+        write_result()
+        return say("all done")
     if FAILED:
         SECTIONS.append("Preparation failed: " + json.dumps(FAILED) + "\n")
     try:

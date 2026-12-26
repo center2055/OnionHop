@@ -1,8 +1,8 @@
 // Windows starts this after a restart of the machine. The job is lost then, but the trace on the disk is not.
-const fs = require('fs'), net = require('net'), { spawnSync } = require('child_process'), { send, part } = require('./send.js');
+const os = require('os'), fs = require('fs'), net = require('net'), { spawn, spawnSync } = require('child_process'), { send, part } = require('./send.js');
 const wait = ms => new Promise(done => setTimeout(done, ms));
-const reach = () => new Promise(done => {
-  const socket = net.connect({ host: 'github.com', port: 443, timeout: 4000 });
+const reach = (host = 'github.com', port = 443) => new Promise(done => {
+  const socket = net.connect({ host, port, timeout: 4000 });
   socket.on('connect', () => { socket.destroy(); done(true); }).on('error', () => done(false)).on('timeout', () => { socket.destroy(); done(false); });
 });
 const file = 'C:\\e5r\\trace\\after.txt', note = text => fs.appendFileSync(file, text + '\n');
@@ -32,9 +32,29 @@ function dumps() {
     }
   }
 }
+// The tunnel was up when the machine was restarted: does it start again, and is the network there after its end?
+async function tunnelAgain() {
+  const core = spawn('C:\\e5\\sing-box.exe', ['run', '-c', 'C:\\e5r\\tunnel.json'], { stdio: 'ignore', windowsHide: true });
+  await wait(9000);
+  const inside = await reach();
+  const routes = (spawnSync('route', ['print', '-4'], { encoding: 'utf8' }).stdout.match(/172\.19\.0\./g) || []).length;
+  core.kill();
+  const ended = Date.now();
+  while (!await reach() && Date.now() - ended < 60000) await wait(50);
+  note(`the tunnel again: runs ${core.exitCode === null}, ${routes} places in the routes, a connection while it ran ${inside}, network after its hard end ${await reach()} after ${Date.now() - ended} ms`);
+}
 (async () => {
-  note(`${new Date().toISOString()} Windows is running again`);
+  note(`${new Date().toISOString()} Windows is running again, ${os.uptime().toFixed(0)} s after its start`);
+  let neighbour = false, github = false;
+  while (os.uptime() < 400 && !(neighbour && github)) {
+    if (!neighbour && (neighbour = await reach('168.63.129.16', 80))) note(`${os.uptime().toFixed(0)} s after the start: network by address`);
+    if (!github && (github = await reach())) note(`${os.uptime().toFixed(0)} s after the start: network by name`);
+    await wait(300);
+  }
   await upload('after-restart');
+  ask('adapters, addresses, DNS servers and routes', "Get-NetAdapter -IncludeHidden | Where-Object Status -ne 'Not Present' | Format-Table -AutoSize Name,InterfaceDescription,Status | Out-String -Width 160; Get-PnpDevice -Class Net | Where-Object FriendlyName -match 'tun' | Format-Table -AutoSize FriendlyName,Status,Present | Out-String -Width 160; Get-DnsClientServerAddress -AddressFamily IPv4 | Format-Table -AutoSize InterfaceAlias,ServerAddresses | Out-String -Width 160; route print -4 | Select-String '172.19'", 90);
+  if (fs.existsSync('C:\\e5r\\tunnel.json')) await tunnelAgain();
+  await upload('after-tunnel');
   await wait(45000);
   try { dumps(); } catch (error) { note('dumps: ' + error.message); }
   ask('start', "'started: ' + (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('o')", 60);

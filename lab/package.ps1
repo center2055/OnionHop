@@ -3,6 +3,8 @@
 param([string]$Program, [string]$Work)
 if ($env:ONIONHOP_DISPOSABLE_MACHINE -ne '1') { exit 0 }
 $ErrorActionPreference = 'Stop'
+function Step([string]$Text) { if (Test-Path C:\e5r\trace) { Add-Content C:\e5r\trace\package.txt ((Get-Date).ToUniversalTime().ToString('HH:mm:ss.f ') + $Text) } }
+Step 'certificate'
 $tools = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\makeappx.exe' | Sort-Object FullName | Select-Object -Last 1 | ForEach-Object { $_.DirectoryName }
 $certificate = New-SelfSignedCertificate -Type Custom -KeyUsage DigitalSignature -Subject 'CN=OnionHop Lab' -FriendlyName 'OnionHop Lab' `
     -CertStoreLocation 'Cert:\CurrentUser\My' -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
@@ -35,7 +37,9 @@ foreach ($version in '1.0.0.0', '1.1.0.0') {
     $package = "$Work\lab-$version.msix"
     & "$tools\makeappx.exe" pack /o /d $folder /p $package | Select-Object -Last 2 | Out-Host
     & "$tools\signtool.exe" sign /fd SHA256 /sha1 $certificate.Thumbprint $package | Out-Host
+    Step "package $version is installed now"
     Add-AppxPackage -Path $package
+    Step "package $version is installed"
     $installed = Get-AppxPackage -Name 'OnionHopLab.StoreProgram'
     $result[$version] = $installed.InstallLocation
     $result['family'] = $installed.PackageFamilyName

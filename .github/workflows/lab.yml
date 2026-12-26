@@ -44,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [main-1, main-2, main-3, main-4, main-5, main-6, main-7, main-8, main-9, main-10, main-11, main-12, together-1, together-2, together-3]
+        part: [prep-1, prep-2, prep-3, prep-4, prep-5, prep-6, prep-7, prep-8, prep-9, prep-10, prep-11, prep-12, prep-13, prep-14, power-1, power-2, power-3, restart-1]
     steps:
       - uses: actions/checkout@v4
         continue-on-error: true
