@@ -18,7 +18,7 @@ internal sealed class TestRun(TestDoor door, ServerCheck servers, Func<Cancellat
     /// <summary>So many obfs4 bridges without an answer are a reason to look at the bridge program itself.</summary>
     private const int Suspicious = 3;
 
-    /// <summary>One is not enough: by chance lyrebird 0.10 refuses about one WebTunnel connection in ten (measured).</summary>
+    /// <summary>One is not enough: by chance lyrebird 0.10 refuses about one WebTunnel connection in six (measured).</summary>
     private const int TriesForProgram = 3;
 
     private Task<BridgeProgram>? _program;
