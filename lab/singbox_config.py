@@ -18,7 +18,7 @@ import sys
 target, core, strict, stack, epoch, log, adapter = sys.argv[1:8]
 routes = (sys.argv[8:9] or ["one"])[0]
 rules = set((sys.argv[9:10] or [""])[0].split(",")) - {""}
-epoch = int(epoch)
+epoch = int(epoch) % 7   # part 7 holds the address of the tunnel itself
 WAYS = {"direct": 19051, "obfs4": 19052, "webtunnel": 19053, "snowflake": 19054}
 
 config = {
@@ -97,6 +97,8 @@ if rules:
     if "udp" in rules:
         new.append({"process_path": [bridge, stand_in], "network": "udp", "port_range": ["1024:65535"], "outbound": "direct"})
     if "home" in rules:
+        # The block closes port 853 at home only for what does not go through the tunnel program.
+        new.append({"ip_is_private": True, "port": 853, "action": "reject", "no_drop": True})
         new.append({"ip_is_private": True, "outbound": "direct"})
     if "range" in rules:
         new.append({"ip_cidr": open(os.path.join(os.path.dirname(target), "range.txt"), encoding="utf-8-sig").read().split(), "outbound": "direct"})

@@ -9,7 +9,7 @@ namespace OnionHop.Lab.Block;
 /// <summary>What the block has to let out. It is stored next to the filters, so that any later instance can read it back.</summary>
 /// <param name="Program">Full path of the tunnel program (sing-box). The only program that may leave the computer.</param>
 /// <param name="TunnelLuid">LUID of the tunnel adapter, 0 while there is none yet.</param>
-/// <param name="AllowLocalNetwork">Home network open, but never port 53 there.</param>
+/// <param name="AllowLocalNetwork">Home network open, but never ports 53 and 853 (DNS and DNS over TLS) there.</param>
 /// <param name="LabPrograms">ONLY FOR THE EXPERIMENT: programs of the test machine that must keep their connection.</param>
 /// <param name="FilterForwarded">Also block what the computer forwards for others by normal routing (not WSL 2: its packets never pass these layers).</param>
 /// <param name="NeverOutside">Ranges that only mean something inside the tunnel (fake addresses). Closed even if they look like the home network.</param>
@@ -83,6 +83,7 @@ public static class BlockPlan
             {
                 // Without this every program could ask the router's DNS server for names.
                 filters.Add(new("home network: no port 53", layer, 11, false, new Match.RemotePort(53)));
+                filters.Add(new("home network: no port 853", layer, 11, false, new Match.RemotePort(853)));
             }
 
             foreach (var text in request.NeverOutside)

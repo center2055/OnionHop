@@ -4,7 +4,7 @@
 //   block off
 //   block status
 //   block watchdog --after <seconds>        (only for the experiment)
-//   block damage                            (only for the experiment: deletes one filter, so that status has something to find)
+//   block damage [<name of a filter>]...    (only for the experiment: deletes one filter, or the named ones, so that status has something to find)
 //
 // Exit codes: 0 = the block is on and complete (on, status) or off (off), 1 = error, 3 = the block is off, 4 = something is missing or changed.
 using OnionHop.Lab.Block;
@@ -48,7 +48,8 @@ try
         case "damage":
         {
             using var engine = new FilterEngine();
-            engine.DeleteOneForTest();
+            if (args.Length == 1) { engine.DeleteForTest("everything else", Layer.ConnectV4); }
+            foreach (var name in args[1..]) { engine.DeleteForTest(name, Layer.ConnectV4, Layer.ConnectV6); }
             return Print(TrafficBlock.Read());
         }
 

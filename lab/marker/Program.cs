@@ -82,6 +82,8 @@ async Task Send()
         Repeat("lan-tcp", 200, _ => Tcp(router, 20011, null)),
         Repeat("lan-udp", 100, _ => Udp(router, 20012, null, payload)),
         Repeat("lan-dns", 100, n => Udp(router, 53, null, Question($"q{n}.lan.onionhop-marker.example"))),
+        Repeat("lan-853-tcp", 200, _ => Tcp(router, 853, null)),
+        Repeat("lan-853-udp", 100, _ => Udp(router, 853, null, payload)),
         // An address out of the range of the fake addresses that a program still remembers.
         Repeat("fake6", 100, _ => Udp(IPAddress.Parse("fd6f:6e69:6f6e:9::77"), 20010, null, payload)),
         Repeat("tcp6", 100, _ => Tcp(target6, 20006, null)),
@@ -303,6 +305,7 @@ void Session()
             socket.SendTo(live ? Hello() : Encoding.ASCII.GetBytes($"ONIONHOP-SESSION-{i}"), target);
             sent++;
             if (live && Answered(socket)) { answers++; }
+            if (!live) { Thread.Sleep(60); }   // closed at once, the tunnel program would find no owner and open no session
         }
         catch (SocketException) { }
 

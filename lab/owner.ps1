@@ -44,10 +44,10 @@ function Wait-For([string]$file, [string]$word, [int]$seconds) {
 
 Start-Capture
 [void](Block "on $let")
-$script:Epoch = 0; $script:Known = ''; $script:Rules = ''
+$script:Epoch = 0; $script:Known = ''; $script:Rules = ''; $script:Used = $false
 function Tunnel([string]$rules) {
     if ($rules -eq $script:Rules) { return }
-    $script:Rules = $rules
+    $script:Rules = $rules; $script:Used = $false
     if ($script:Tunnel -and -not $script:Tunnel.HasExited) { Stop-Process -Id $script:Tunnel.Id -Force; Start-Sleep 1 }
     $script:Epoch++
     [void](Start-Tunnel 'on' 'gvisor' $script:Epoch 'split' 'OnionHop' $rules)
@@ -59,6 +59,9 @@ function Tunnel([string]$rules) {
 $said = @{}
 function Strangers([string]$rules, [string]$kind) {
     $name = "$rules, $kind"
+    # sing-box keeps its answer for a pair of port and target for minutes, so every kind needs a tunnel program that has seen nothing yet.
+    if ($script:Used) { $script:Rules = ''; Tunnel $rules }
+    $script:Used = $true
     $list = "$Lab\logs\flood-$($script:Epoch)-$kind.txt"; $log = "$Lab\logs\strangers-$($script:Epoch)-$kind.txt"
     $flood = Start-AsUser "$Lab\holder\marker.exe" "flood --log $list --seconds 60 --kind $kind --own4 $mine"
     if (-not (Wait-For $list '^ready' 20)) { $script:said[$name] = 'the other program did not start'; return }
@@ -130,13 +133,14 @@ Tunnel 'all'
 foreach ($kind in 'six', 'four', 'own', 'churn') { Strangers 'all' $kind }
 # The counter test: the same packets sent by the program that the rules let out.
 Copy-Item "$Lab\logs\flood-1-six.txt" "$Lab\logs\list.txt"
+$script:Rules = ''; Tunnel 'all'
 Phase 'COUNTER all'
 $own = Start-AsUser "$Lab\holder\marker.exe" "strangers --log $Lab\logs\counter.txt --ports $Lab\logs\list.txt --own4 $mine --kind six --count 300"
 [void](Wait-For "$Lab\logs\counter.txt" '^done' 40)
 Start-Sleep 1
 Phase '(end) COUNTER all'
 Tunnel 'tcp'
-foreach ($kind in 'four', 'own') { Strangers 'tcp' $kind }
+foreach ($kind in 'six', 'four', 'own', 'churn') { Strangers 'tcp' $kind }
 Same-Tcp 'TCP from the same port' 34000
 Tunnel 'tcp,udp,home,range'
 foreach ($kind in 'six', 'four', 'own', 'churn') { Strangers 'tcp,udp,home,range' $kind }
@@ -144,6 +148,10 @@ $answering = "--live $live --live-port $livePort"
 Again 'port used again after a dead server, one session per port' 31000 ''
 Again 'port used again after a server that answers, one session per port' 32000 $answering
 Both 'second target, one session per port' 1
+Phase 'server at home behind the router'
+foreach ($port in 853, 8080) { [void](Start-AsUser "$Lab\marker\marker.exe" "reach --to 192.168.77.77 --port $port") }
+Start-Sleep 6
+Phase '(end) server at home behind the router'
 Tunnel 'tcp,udp,home,range,apart'
 Again 'port used again after a dead server, one session per target' 33000 ''
 Again 'port used again after a server that answers, one session per target' 33500 $answering
@@ -160,6 +168,7 @@ function First-Page([string]$file, [double]$from) {
     return 0
 }
 Tunnel 'tcp,udp'
+$waysEpoch = $script:Epoch
 Phase 'four ways, rules of the second plan'
 $from = Now
 foreach ($way in $ways) {
@@ -209,7 +218,6 @@ $plain = @(Snowflakes 'tcp,udp' 20 110)
 Case 'Three new Snowflakes, one UDP session per port (default)' 'a page for each' "seconds: $($plain -join ', ')" (@($plain | Where-Object { $_ -match 'no page' }).Count -eq 0)
 $apart = @(Snowflakes 'tcp,udp,apart' 10 110)
 Case 'Three new Snowflakes, one UDP session per target' 'fact' "seconds: $($apart -join ', ')" $true
-$script:Epoch = -1   # epoch 7 would hold the address of the tunnel itself
 $none = @(Snowflakes 'tcp' 30 45)
 Case 'COUNTER TEST: three new Snowflakes without any UDP' 'no page' "seconds: $($none -join ', ')" (@($none | Where-Object { $_ -match 'no page' }).Count -eq 3)
 
@@ -260,6 +268,9 @@ if ($capture) {
     $entry = $capture.phases | Where-Object name -eq 'TCP from the same port'
     $s = [int]$entry.marker.'TCP of the bridge program' + (Outside '(session) TCP from the same port' @('TCP of the bridge program')).Sum
     Case 'TCP of a stranger, only TCP by path: free ports and exactly the ports of the bridge program' '0 of 100 from free ports' "outside: $($c.Text); bridge program $s. It said: $($said['TCP from the same port'])" ([int]$entry.marker.'TCP from a free port' -eq 0 -and $s -gt 0)
+    $c = Outside 'server at home behind the router' 'marker-tcp-853', 'marker-tcp-8080'
+    $closed = Outside 'server at home behind the router' @('marker-tcp-853')
+    Case 'A private address that is not in the attached network, home network allowed' 'port 853 refused by the tunnel program, another port goes' $c.Text ($closed.Sum -eq 0 -and $c.Sum -gt 0)
     $c = Outside 'real Snowflake runs' $order
     Case 'Stranger next to the real Snowflake' '0 of 300 each' "outside: $($c.Text). It said: $(@(Get-Content "$Lab\logs\strangers-real.txt")[0]). lyrebird: $sockets" ($c.Sum -eq 0)
     foreach ($phase in 'four ways, rules of the second plan', 'real Snowflake runs', 'Snowflake with tcp,udp,apart', 'Snowflake with tcp,udp') {
@@ -267,7 +278,8 @@ if ($capture) {
         Case "Marker outside: $phase" '0' $count.Text ($count.Sum -eq 0)
     }
 }
-0..6 | ForEach-Object { Show-TunnelLog $_ }
+1..$script:Epoch | ForEach-Object { Show-TunnelLog $_ }
+Test-Ways 'only TCP by path' $waysEpoch
 Write-Result 'E2 on Windows: whose packet is it?'
 $dogs | Stop-Process -Force -ErrorAction SilentlyContinue
 [void](Block 'off')

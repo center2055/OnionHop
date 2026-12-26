@@ -53,10 +53,10 @@ public sealed unsafe class FilterEngine : IDisposable
     public void TurnOff() => InTransaction(RemoveEverything);
 
     /// <summary>ONLY FOR THE EXPERIMENT: takes away the block filter of IPv4 connections.</summary>
-    public void DeleteOneForTest()
+    public void DeleteForTest(string name, params Layer[] layers)
     {
-        var key = new FilterSpec("everything else", Layer.ConnectV4, 0, false).Key;
-        ForEachOwnFilter(filter => { if (filter->Key == key) { Check(FwpmFilterDeleteById0(_engine, filter->Id), "delete a filter"); } });
+        var keys = layers.Select(layer => new FilterSpec(name, layer, 0, false).Key).ToHashSet();
+        ForEachOwnFilter(filter => { if (keys.Contains(filter->Key)) { Check(FwpmFilterDeleteById0(_engine, filter->Id), "delete a filter"); } });
     }
 
     /// <summary>Reads everything back from Windows and compares it with what the stored request should have produced.</summary>

@@ -1,6 +1,7 @@
 # E2 on Windows, third machine: how fast does a running Tor come back after the tunnel program died and was started
-# again, with the block up all the time? Nine Tors without bridges and two of each kind of bridge:
+# again, with the block up all the time? Run 13: three Tors without bridges and four of each kind of bridge, all with "pause":
 #   pause   DisableNetwork=1 as soon as the tunnel program is gone, DisableNetwork=0 when it runs again
+# Run 12: nine Tors without bridges and two of each kind of bridge, with all three:
 #   both    the same with ConfluxEnabled=0 (never two ways at once for one connection) until a page came
 #   period  nothing during the outage. After the new start DisableNetwork=1 and ConfluxEnabled=0, half a second later
 #           DisableNetwork=0. NewCircuitPeriod is 5 instead of 30 s in its configuration.
@@ -60,9 +61,9 @@ function Get-TorState([int]$number, [int]$id) {
         return "network $($answer['network-liveness']), dormant $($answer['dormant']), directory $($answer['status/enough-dir-info']), circuit $($answer['status/circuit-established']); circuits: $($circuits -join '; '); connections of Tor: $(& $count ($answer['orconn-status'] | ForEach-Object { ($_ -split ' ')[-1] })); guards: $(& $count ($answer['entry-guards'] | ForEach-Object { ($_ -split ' ')[1] })); streams: $(& $count ($answer['stream-status'] | ForEach-Object { ($_ -split ' ')[1] })); TCP: $(& $count $tcp)"
     } catch { return "no state: $($_.Exception.GetType().Name)" }
 }
-$kinds = 'pause', 'both', 'period'
+$kinds = @('pause')
 $slash = $Lab -replace '\\', '/'
-$plan = @('direct pause', 'direct both', 'direct period') * 3 + 'obfs4 both', 'obfs4 period', 'webtunnel both', 'webtunnel period', 'snowflake both', 'snowflake period'
+$plan = @('direct pause') * 3 + @('obfs4 pause') * 4 + @('webtunnel pause') * 4 + @('snowflake pause') * 4
 $tors = foreach ($number in 0..($plan.Count - 1)) {
     $way, $kind = $plan[$number] -split ' '
     New-Item -ItemType Directory -Force "$Lab\data\t$number" | Out-Null
@@ -127,7 +128,7 @@ function Wait-All([double]$from, [int]$seconds, [bool]$help) {
 }
 [IO.File]::WriteAllText("$Lab\logs\ask.txt", 'ask')
 $start = Now
-Wait-All $start 120 $false
+Wait-All $start 180 $false
 $ready = @($tors | Where-Object { First-Answer $_.Number $start } | ForEach-Object { $_.Number })
 Say "ready: $($ready.Count) of $($tors.Count)$(if ($ready.Count -lt $tors.Count) { ', not: ' + (($tors | Where-Object { $ready -notcontains $_.Number } | ForEach-Object { "$($_.Way) $($_.Kind)" }) -join ', ') })"
 

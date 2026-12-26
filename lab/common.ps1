@@ -280,6 +280,31 @@ function Show-TunnelLog([int]$epoch) {
     } | Group-Object | Sort-Object Count -Descending | ForEach-Object { Write-Host "  sing-box $epoch`: $($_.Count) x $($_.Name)" }
 }
 
+# Which program went out by which outbound, from the log of the tunnel program. Only connections to the check page are counted.
+function Get-Ways([int]$epoch) {
+    $file = "$Lab\logs\sing-box-$epoch.log"
+    $programs = @{}; $count = @{}
+    if (-not (Test-Path $file)) { return $count }
+    $reader = New-Object IO.StreamReader([IO.File]::Open($file, 'Open', 'Read', 'ReadWrite'))
+    while ($null -ne ($line = $reader.ReadLine())) {
+        if ($line -notmatch '\[(\d+) [^\]]*\] (.*)$') { continue }
+        $id = $Matches[1]; $text = $Matches[2]
+        if ($text -match 'found process path: .*\\([^\\]+)\.exe') { $programs[$id] = $Matches[1] }
+        elseif ($text -match '^outbound/\w+\[([\w-]+)\]: outbound connection to check\.torproject\.org') {
+            $out = $Matches[1]; $who = if ($programs.ContainsKey($id)) { $programs[$id] } else { 'program not found' }
+            $count["$who by $out"] = 1 + $count["$who by $out"]
+        }
+    }
+    $reader.Close()
+    return $count
+}
+function Test-Ways([string]$when, [int]$epoch) {
+    $count = Get-Ways $epoch
+    $wrong = @($count.Keys | Where-Object { $_ -notmatch '^page-(\w+) by tor-\1$' })
+    $text = ($count.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name) $($_.Value)" }) -join ', '
+    Case "Each page went through the Tor of its own way: $when" 'page-X only by tor-X, all four' $text ($count.Count -eq 4 -and -not $wrong.Count)
+}
+
 # ---- before and after ----
 function Save-Filters([string]$name) { [void](Run netsh.exe "wfp show filters file=$Lab\logs\filters-$name.xml verbose=on" 90) }
 function Get-FirewallRules {

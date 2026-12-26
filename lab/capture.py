@@ -114,6 +114,8 @@ def marker_kind(source, destination, protocol, to, payload):
         return PORTS.get(to, f"marker-{protocol}-{to}")
     if destination == router and to in PORTS:
         return PORTS[to]
+    if destination == router and to == 853:
+        return f"lan-853-{protocol}"
     return None
 
 

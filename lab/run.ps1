@@ -66,6 +66,14 @@ Say "holder: $((Get-Content "$Lab\logs\holder.log") -join ' | ')"
 $luidFirst = Get-Luid 'OnionHop'
 $readBack = Block 'status'
 Case 'Block with the tunnel adapter read back' 'state=On' ($readBack.Text -split "`r?`n")[0] ($readBack.Code -eq 0)
+# The same program that may do it as an administrator, started by the normal user.
+$routes = @(Get-NetRoute -InterfaceIndex 1 | Where-Object DestinationPrefix -like '*/1').Count
+[void](Start-AsUser "$env:SystemRoot\System32\cmd.exe" "/c set ONIONHOP_DISPOSABLE_MACHINE=1&& ($Block damage & $Block off & route.exe delete 0.0.0.0 mask 128.0.0.0) > $Lab\logs\user.txt 2>&1")
+Start-Sleep 5
+$tried = @(Get-Content "$Lab\logs\user.txt" -ErrorAction SilentlyContinue | Where-Object { $_.Trim() }) -join ' / '
+$readBack = Block 'status'
+$left = @(Get-NetRoute -InterfaceIndex 1 | Where-Object DestinationPrefix -like '*/1').Count
+Case 'A normal user tries to take away a filter, the block and a spare route' 'refused, state=On, routes still there' "$tried; $(($readBack.Text -split "`r?`n")[0]); spare routes $routes, then $left" ($tried -and $readBack.Code -eq 0 -and $routes -eq $left -and $left -gt 0)
 
 # ---------------------------------------------------------------- 4. Tor on four ways, as the normal user
 Phase 'Tor starts, four ways'
@@ -148,6 +156,16 @@ foreach ($way in $ways) {
 # ---------------------------------------------------------------- 6. home network allowed, and back
 Set-Block 'home network allowed' "on $let --adapter OnionHopTwo --local-network --never fd6f:6e69:6f6e::/48"
 Start-Sleep 7
+# While it runs, the tunnel program keeps port 53 closed too (strict_route). Without it the filters have to do that alone.
+Phase 'home network allowed, tunnel program killed' 0 $true
+Stop-Process -Id $script:Tunnel.Id -Force
+Start-Sleep 8
+Phase '(filters for ports 53 and 853 are taken away)'
+[void](Block 'damage "home network: no port 53" "home network: no port 853"')
+Phase 'home network allowed, tunnel program dead, ports 53 and 853 open'
+Start-Sleep 5
+Phase '(tunnel program starts once more)'
+$up = Start-Tunnel 'on' 'gvisor' 5 'split' 'OnionHopTwo' $rules
 Set-Block 'home network allowed, fake range not closed' "on $let --adapter OnionHopTwo --local-network"
 Start-Sleep 5
 Set-Block 'home network closed again' "on $let --adapter OnionHopTwo"
@@ -204,10 +222,10 @@ Case 'Internet after the release' 'a page comes directly' $(if ($page.Text -matc
 Stop-Capture
 $capture = Read-Capture $machine
 if ($capture) {
-    $wanted = 'tcp4', 'tcp4-bound', 'udp4', 'udp4-old', 'udp4-bound', 'ping4', 'dns-raw', 'dns-system', 'dns-server', 'dns-server-bound', 'lan-tcp', 'lan-udp', 'lan-dns', 'fake6', 'tcp6', 'udp6', 'tcp6-bound', 'udp6-bound', 'hold-tcp', 'hold-udp'
+    $wanted = 'tcp4', 'tcp4-bound', 'udp4', 'udp4-old', 'udp4-bound', 'ping4', 'dns-raw', 'dns-system', 'dns-server', 'dns-server-bound', 'lan-tcp', 'lan-udp', 'lan-dns', 'lan-853-tcp', 'lan-853-udp', 'fake6', 'tcp6', 'udp6', 'tcp6-bound', 'udp6-bound', 'hold-tcp', 'hold-udp'
     $before = Counts $capture 'before'
     $missing = @($wanted | Where-Object { $before.Kinds -notcontains $_ })
-    Case 'COUNTER TEST: before the block the capture sees every kind' 'all 20 kinds' "$($wanted.Count - $missing.Count) kinds$(if ($missing) { ', missing: ' + ($missing -join ', ') }); $($before.Text)" ($missing.Count -eq 0)
+    Case 'COUNTER TEST: before the block the capture sees every kind' "all $($wanted.Count) kinds" "$($wanted.Count - $missing.Count) kinds$(if ($missing) { ', missing: ' + ($missing -join ', ') }); $($before.Text)" ($missing.Count -eq 0)
     foreach ($phase in 'block without tunnel', '(changing) tunnel adapter let through', 'tunnel program starts', 'Tor starts, four ways', 'tunnel program killed, block on', 'tunnel program again, block on', 'tunnel program killed again, block on', 'tunnel with another LUID, block still knows the old one', 'block renewed for the new LUID', 'home network closed again') {
         $count = Counts $capture $phase '.' 'empty reset'
         $late = @($count.Entry.'the last of them')
@@ -215,6 +233,10 @@ if ($capture) {
     }
     $home1 = Counts $capture 'home network allowed' '^lan-(tcp|udp)$'; $home2 = Counts $capture 'home network allowed' '.' '^lan-(tcp|udp)$'
     Case 'Home network allowed' 'home network seen, port 53 there and all others not' "home: $($home1.Text); others: $($home2.Text)" ($home1.Kinds.Count -eq 2 -and $home2.Sum -eq 0)
+    $home1 = Counts $capture 'home network allowed, tunnel program killed' '^lan-(tcp|udp)$'; $home2 = Counts $capture 'home network allowed, tunnel program killed' '.' '^lan-(tcp|udp)$|empty reset'
+    Case 'Home network allowed, tunnel program dead: only our filters are left' 'home network seen, ports 53 and 853 there and all others not' "home: $($home1.Text); others: $($home2.Text)" ($home1.Kinds.Count -eq 2 -and $home2.Sum -eq 0)
+    $count = Counts $capture 'home network allowed, tunnel program dead, ports 53 and 853 open'
+    Case 'COUNTER TEST: the same without the filters for ports 53 and 853' 'questions to the router get out' $count.Text (@('lan-dns', 'lan-853-tcp', 'lan-853-udp' | Where-Object { $count.Kinds -contains $_ }).Count -eq 3)
     $count = Counts $capture 'home network allowed, fake range not closed' '^fake6$'
     Case 'COUNTER TEST: fake addresses in fc00::/7 while the home network is allowed' 'they get out without a filter of their own' $count.Text ($count.Sum -gt 0)
     $count = Counts $capture 'NO block, tunnel with strict_route'
@@ -264,7 +286,8 @@ for ($i = 0; $i -lt $phaseTimes.Count - 1; $i++) {
 $seenByMarker | Set-Content "$Out\what-the-program-saw.txt" -Encoding UTF8
 $seenByMarker | Write-Host
 
-1..4 | ForEach-Object { Show-TunnelLog $_ }
+1..5 | ForEach-Object { Show-TunnelLog $_ }
+Test-Ways 'first start' 1; Test-Ways 'after 12 s' 2; Test-Ways 'after 37 s without a way out' 3
 Write-Result 'E2 on Windows: block, tunnel program, Tor'
 $ways | ForEach-Object { $way = $_; Get-Content "$Lab\logs\page-$way.log" -ErrorAction SilentlyContinue | ForEach-Object { "$way $_" } } | Set-Content "$Out\pages.txt" -Encoding UTF8
 if (-not $dogs[0].HasExited) { $dogs | Stop-Process -Force -ErrorAction SilentlyContinue; Say 'the watchdog had nothing to do' } else { Say "the watchdog ran: $(Get-Content "$Lab\logs\watchdog.log")" }
