@@ -110,6 +110,18 @@ internal sealed class Visitor(Socket socket) : IDisposable
         return _ahead;
     }
 
+    public async Task<byte[]> ReadBytesAsync(int count)
+    {
+        while (_ahead.Length < count)
+        {
+            if (!await ReadMoreAsync()) throw new EndOfStreamException();
+        }
+
+        var bytes = Encoding.Latin1.GetBytes(_ahead[..count]);
+        _ahead = _ahead[count..];
+        return bytes;
+    }
+
     public void Dispose() => _stream.Dispose();
 
     private async Task<bool> ReadMoreAsync()

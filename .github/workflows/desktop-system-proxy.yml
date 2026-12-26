@@ -93,12 +93,12 @@ jobs:
         continue-on-error: true
         with:
           name: result ${{ matrix.desktop }}
-          path: desktop/artifacts/system-proxy.txt
+          path: desktop/artifacts/*.txt
           retention-days: 5
 
   macos:
     name: macOS
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[macos]')
     runs-on: macos-15-intel
     timeout-minutes: 25
     continue-on-error: true
@@ -128,9 +128,41 @@ jobs:
         continue-on-error: true
         run: bash desktop/ci/system-proxy.sh macOS
 
+      - name: Facts
+        continue-on-error: true
+        run: |
+          mkdir -p desktop/artifacts
+          {
+            set -x
+            networksetup -listallnetworkservices
+            id -Gn | tr ' ' '\n' | grep -c admin
+            S="Ethernet"; networksetup -listallnetworkservices | grep -qx "$S" || S=$(networksetup -listallnetworkservices | sed -n 2p)
+            show() { for g in webproxy socksfirewallproxy autoproxyurl proxyautodiscovery proxybypassdomains; do networksetup -get$g "$S"; echo "exit $?"; done; }
+            show
+            networksetup -setwebproxy "$S" 127.0.0.1 9080; echo "exit $?"
+            networksetup -setautoproxyurl "$S" http://proxy.example/x.pac; echo "exit $?"
+            show
+            networksetup -setwebproxy "$S" "" ""; echo "exit $?"; networksetup -getwebproxy "$S"
+            networksetup -setwebproxy "$S" "" 0; echo "exit $?"; networksetup -getwebproxy "$S"
+            networksetup -setwebproxystate "$S" off; echo "exit $?"
+            networksetup -setautoproxyurl "$S" ""; echo "exit $?"; networksetup -getautoproxyurl "$S"
+            networksetup -setautoproxyurl "$S" " "; echo "exit $?"; networksetup -getautoproxyurl "$S"
+            networksetup -setautoproxystate "$S" off; echo "exit $?"
+            show
+            networksetup -setproxybypassdomains "$S" localhost 127.0.0.1 ::1; echo "exit $?"; networksetup -getproxybypassdomains "$S"
+            networksetup -setproxybypassdomains "$S" Empty; echo "exit $?"; networksetup -getproxybypassdomains "$S"
+            networksetup -setwebproxy "$S" proxy.example 3128 on jane test; echo "exit $?"; networksetup -getwebproxy "$S"
+            networksetup -setwebproxystate "$S" off; networksetup -getwebproxy "$S"
+            networksetup -setwebproxy "$S" 127.0.0.1 9080; networksetup -getwebproxy "$S"
+            networksetup -setwebproxy "$S" proxy.example 3128; networksetup -getwebproxy "$S"
+            networksetup -setwebproxystate "$S" off
+            networksetup -setproxybypassdomains "$S" "*.local" 169.254/16
+            time networksetup -getwebproxy "$S"
+          } 2>&1 | tee desktop/artifacts/facts.txt
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         continue-on-error: true
         with:
           name: result macOS
-          path: desktop/artifacts/system-proxy.txt
+          path: desktop/artifacts/*.txt
           retention-days: 5
