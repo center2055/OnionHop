@@ -38,6 +38,16 @@ function Start-AsUser($user, [string]$name, [string[]]$lines) {
 # ---- what the tests ask for --------------------------------------------------------------------------------------------
 function Get-TunnelPrograms { return @(Get-Process sing-box -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Core\*" }) }
 
+# With those that are gone: the names of all adapters of this kind that Windows still has a device for.
+function Get-KnownAdapters {
+    $networks = 'HKLM:\SYSTEM\CurrentControlSet\Control\Network\{4D36E972-E325-11CE-BFC1-08002BE10318}'
+    $names = foreach ($network in Get-ChildItem $networks -ErrorAction SilentlyContinue) {
+        $connection = Get-ItemProperty "$($network.PSPath)\Connection" -ErrorAction SilentlyContinue
+        if ($connection.Name -like 'OnionHop*' -and (Test-Path "HKLM:\SYSTEM\CurrentControlSet\Enum\$($connection.PnpInstanceID)")) { $connection.Name }
+    }
+    return ($names | Sort-Object) -join ' '
+}
+
 function Look {
     $rules = @(& "$env:SystemRoot\System32\netsh.exe" advfirewall firewall show rule 'name=OnionHop tunnel' | Select-String 'OnionHop tunnel').Count
     $routes = @(& "$env:SystemRoot\System32\route.exe" print | Select-String '198\.1[89]\.|fdfe:dcba|fd6f:6e69').Count
@@ -73,6 +83,16 @@ function Answer([string]$question) {
             }
             $script:Old = Start-Process "$Core\3.2.0\old.exe" '-t 127.0.0.1' -WindowStyle Hidden -PassThru
             return 'done'
+        }
+        'known adapters' { return Get-KnownAdapters }
+        'add old adapter' {
+            [IO.File]::WriteAllText("$Lab\old.json", '{"inbounds":[{"type":"tun","interface_name":"OnionHopab12","address":["192.0.2.1/30"],"auto_route":false}]}')
+            $old = Start-Process "$Programs\vpn\sing-box.exe" "run -c $Lab\old.json" -WindowStyle Hidden -PassThru
+            for ($i = 0; $i -lt 100 -and (Get-KnownAdapters) -notlike '*OnionHopab12*'; $i++) { Start-Sleep -Milliseconds 100 }
+            Start-Sleep -Seconds 1
+            $old.Kill()
+            Start-Sleep -Seconds 2
+            return Get-KnownAdapters
         }
         'versions' { return (Get-ChildItem $Core -Directory | Sort-Object Name | ForEach-Object Name) -join ' ' }
         'other user *' {

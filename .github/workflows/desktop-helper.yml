@@ -57,36 +57,6 @@ jobs:
         with:
           global-json-file: desktop/global.json
 
-      # TEMPORARY: only until the values stand in versions.json.
-      - name: Write the checksums of the tunnel programs
-        timeout-minutes: 8
-        continue-on-error: true
-        run: |
-          mkdir -p artifacts
-          cat > "$RUNNER_TEMP/checksums.py" <<'PY'
-          import hashlib, io, json, pathlib, tarfile, urllib.request, zipfile
-          path = pathlib.Path("versions.json")
-          text = path.read_text(encoding="utf-8")
-          for download in json.loads(text)["downloads"]:
-              for file in download["files"]:
-                  if not file["to"].startswith("vpn/sing-box"):
-                      continue
-                  data = urllib.request.urlopen(download["addresses"][0], timeout=60).read()
-                  assert hashlib.sha256(data).hexdigest() == download["sha256"], download["addresses"][0]
-                  if download["addresses"][0].endswith(".zip"):
-                      content = zipfile.ZipFile(io.BytesIO(data)).read(file["from"])
-                  else:
-                      content = tarfile.open(fileobj=io.BytesIO(data)).extractfile(file["from"]).read()
-                  value = hashlib.sha256(content).hexdigest()
-                  print(download["system"], file["to"], value)
-                  start = text.index('"' + file["from"] + '"')
-                  end = text.index(" }", start)
-                  text = text[:end] + f', "sha256": "{value}"' + text[end:]
-          path.write_text(text, encoding="utf-8", newline="\n")
-          PY
-          python "$RUNNER_TEMP/checksums.py" | tee artifacts/checksums.txt
-          { echo '```'; cat artifacts/checksums.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-
       - name: Get the bundled programs
         timeout-minutes: 10
         continue-on-error: true
@@ -118,5 +88,4 @@ jobs:
           path: |
             desktop/artifacts/helper.txt
             desktop/artifacts/publish.txt
-            desktop/artifacts/checksums.txt
           retention-days: 5

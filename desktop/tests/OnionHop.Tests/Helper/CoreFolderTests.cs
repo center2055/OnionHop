@@ -68,11 +68,28 @@ public sealed class CoreFolderTests : IDisposable
     [Fact]
     public void Older_versions_are_removed_and_nothing_else()
     {
-        foreach (var name in (string[])["3.98.0", "3.9.12", "3.97.0.removed", "3.99.0", "3.100.0", "4.0.0", "notes"]) Write(Path.Combine(Core, name), "box", Good);
+        foreach (var name in (string[])["3.98.0", "3.9.12", "3.99.0", "3.100.0", "4.0.0", "notes"]) Write(Path.Combine(Core, name), "box", Good);
 
         Folder().RemoveOlderVersions();
 
         Assert.Equal(["3.100.0", "3.99.0", "4.0.0", "notes"], Directory.GetDirectories(Core).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>Another copy of OnionHop, or the same one while it is updated. Windows even lets the folder be renamed then.</summary>
+    [Fact]
+    public void An_older_version_that_runs_keeps_all_its_files()
+    {
+        var old = Path.Combine(Core, "3.98.0");
+        foreach (var name in (string[])["a.dll", "box", "z.dll"]) Write(old, name, Good);
+
+        using (File.OpenRead(Path.Combine(old, "box")))
+        {
+            Folder().RemoveOlderVersions();
+            Assert.Equal(3, Directory.GetFiles(old).Length);
+        }
+
+        Folder().RemoveOlderVersions();
+        Assert.False(Directory.Exists(old));
     }
 
     /// <summary>The list in the helper is the one in versions.json, where every system has its own tunnel program.</summary>

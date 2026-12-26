@@ -151,7 +151,7 @@ internal sealed class WindowsComputer(TimeProvider time) : IComputer
         }
     }
 
-    private static NetworkInterface? Adapter(string name) => NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(adapter => adapter.Name == name);
+    private static NetworkInterface? Adapter(string name) => OldAdapters.Present().FirstOrDefault(adapter => adapter.Name == name);
 
     private static string AddressOf(string range) => range[..range.IndexOf('/', StringComparison.Ordinal)];
 

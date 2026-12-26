@@ -17,8 +17,6 @@ internal sealed class CoreFolder(
     string programName,
     IComputer computer)
 {
-    private const string Removed = ".removed";
-
     private readonly string _folder = Path.Combine(root, version.ToString());
 
     public string Program => Path.Combine(_folder, programName);
@@ -46,19 +44,12 @@ internal sealed class CoreFolder(
     {
         foreach (var folder in Directory.EnumerateDirectories(root))
         {
+            if (!Version.TryParse(Path.GetFileName(folder), out var other) || other >= version) continue;
             try
             {
-                var name = Path.GetFileName(folder);
-                if (Version.TryParse(name, out var other) && other < version)
-                {
-                    // Windows refuses this while one of its programs runs. Deleted at once, half of the folder could be gone.
-                    Directory.Move(folder, folder + Removed);
-                    Directory.Delete(folder + Removed, recursive: true);
-                }
-                else if (name.EndsWith(Removed, StringComparison.Ordinal))
-                {
-                    Directory.Delete(folder, recursive: true);
-                }
+                // Windows lets nobody write to a program that runs. Without this look half of the folder would be gone.
+                foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)) new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();
+                Directory.Delete(folder, recursive: true);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {

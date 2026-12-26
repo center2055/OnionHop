@@ -52,7 +52,7 @@ public sealed class RealHelperTests : IAsyncDisposable
     {
         if (TestContext.Current.TestState?.Result == TestResult.Failed)
         {
-            foreach (var line in Heard<HelperEvent.LogLine>().Select(line => line.Text).Where(text => text.Contains("FATAL", StringComparison.Ordinal) || text.Contains("ERROR", StringComparison.Ordinal)).TakeLast(5)) Say(line);
+            foreach (var line in Heard<HelperEvent.LogLine>().Select(line => line.Text).Where(text => text.Contains("FATAL", StringComparison.Ordinal)).TakeLast(5)) Say(line);
             Say(await AdminSide.AskAsync("look"));
         }
 
@@ -78,6 +78,19 @@ public sealed class RealHelperTests : IAsyncDisposable
         }
 
         Assert.Empty(Heard<HelperEvent.CoreExited>());
+
+        // Windows remembers an adapter after its end. It has to be the same one each time and not one more.
+        Assert.Equal("OnionHop", await AdminSide.AskAsync("known adapters"));
+    }
+
+    [Fact]
+    public async Task What_3x_has_left_behind_is_removed()
+    {
+        Assert.Contains("OnionHopab12", (await AdminSide.AskAsync("add old adapter")).Split(' '));
+
+        await WorksAsync(_host.AskPermissionAsync(Cancel));
+
+        Assert.DoesNotContain("OnionHopab12", (await AdminSide.AskAsync("known adapters")).Split(' '));
     }
 
     [Fact]
@@ -88,12 +101,12 @@ public sealed class RealHelperTests : IAsyncDisposable
         await WorksAsync(_host.StartAsync(Plan(lab), block: false, Cancel));
 
         await CurlAsync();
-        Assert.Contains(lab.Tor.Requests, request => request.Host == ProxyLab.Page);
+        var before = Pages(lab);
+        Assert.NotEqual(0, before);
 
-        var before = lab.Tor.Requests.Count;
         await TimeAsync("new plan", () => WorksAsync(_host.StartAsync(Plan(lab) with { Apps = [new(new(MatchKind.ExactPath, TorCurl), TrafficPath.Blocked, null)] }, block: false, Cancel)));
         await CurlAsync();
-        Assert.Equal(before, lab.Tor.Requests.Count);
+        Assert.Equal(before, Pages(lab));
         Assert.Equal("programs=1 adapters=1 rules=3", await LookAsync("programs", "adapters", "rules"));
     }
 
@@ -161,7 +174,7 @@ public sealed class RealHelperTests : IAsyncDisposable
         Assert.InRange(time.Elapsed, TimeSpan.Zero, Promised);
         Assert.Single(Heard<HelperEvent.CoreExited>());
         await CurlAsync();
-        Assert.Contains(lab.Tor.Requests, request => request.Host == ProxyLab.Page);
+        Assert.NotEqual(0, Pages(lab));
     }
 
     [Fact]
@@ -284,7 +297,12 @@ public sealed class RealHelperTests : IAsyncDisposable
         await curl.WaitForExitAsync(Cancel);
     }
 
-    private static bool HasAdapter() => NetworkInterface.GetAllNetworkInterfaces().Any(adapter => adapter.Name == "OnionHop");
+    /// <summary>How often Tor was asked for the page. The computer itself asks it for other things all the time.</summary>
+    private static int Pages(ProxyLab lab) => lab.Tor.Requests.Count(request => request.Host == ProxyLab.Page);
+
+    /// <summary>Windows also lists adapters that are gone.</summary>
+    private static bool HasAdapter() =>
+        NetworkInterface.GetAllNetworkInterfaces().Any(adapter => adapter.Name == "OnionHop" && adapter.OperationalStatus != OperationalStatus.NotPresent);
 
     private static async Task<string> LookAsync(params string[] parts) =>
         string.Join(' ', (await AdminSide.AskAsync("look")).Split(' ').Where(part => parts.Contains(part.Split('=')[0])));
