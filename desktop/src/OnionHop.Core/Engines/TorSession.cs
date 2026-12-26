@@ -83,6 +83,10 @@ internal sealed class TorSession : ITorSession
         // Without a word Tor would go on without bridges, and that shows it to the network.
         if (bridges.IsEmpty || !_withBridges) return new Reason(ReasonCode.NoBridges, "Tor was started for the other way");
         if (TransportPrograms.WhyNot(bridges, _tor.Parts.Folders, Systems.Current) is { } reason) return reason;
+        if (!TransportPrograms.HasSnowflake(_tor.Start) && TransportPrograms.HasSnowflake(_tor.Start with { Bridges = bridges }))
+        {
+            return new Reason(ReasonCode.UpstreamProxyFailed, "Behind a proxy the bridge program has to start again for Snowflake");
+        }
 
         _tor.Filter.Hide(bridges);
         return await DoAsync($"SETCONF {string.Join(' ', bridges.Select(bridge => $"Bridge={QuotedText.Write(bridge.Raw)}"))}", cancel).ConfigureAwait(false);
@@ -175,7 +179,7 @@ internal sealed class TorSession : ITorSession
             if (TorMessages.Bootstrap(words) is not { } report) continue;
 
             Tell(report.Percent, report.Problem is { } problem ? problem with { Detail = _tor.Filter.Clean(problem.Detail ?? "") } : null);
-            if (report.Problem?.Code == ReasonCode.TransportDidNotStart) await EndWithoutTransportAsync().ConfigureAwait(false);
+            if (report.Problem is { Code: ReasonCode.TransportDidNotStart } missing) await EndWithoutTransportAsync(missing).ConfigureAwait(false);
             if (report.Percent < ListIsLoaded || pinsAreChecked) continue;
             pinsAreChecked = true;
             await CheckPinsAsync().ConfigureAwait(false);
@@ -188,7 +192,10 @@ internal sealed class TorSession : ITorSession
         {
             await foreach (var line in _tor.Output.Lines.ReadAllAsync(_over.Token).ConfigureAwait(false))
             {
-                if (TorMessages.ProblemIn(line, _withBridges) is { } code) Tell(percent: 0, new Reason(code, line));
+                if (TorMessages.ProblemIn(line, _withBridges) is not { } code) continue;
+                var problem = new Reason(code, line);
+                Tell(percent: 0, problem);
+                if (TorMessages.SaysThatBridgeProgramIsGone(line)) await EndWithoutTransportAsync(problem).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)
@@ -198,8 +205,10 @@ internal sealed class TorSession : ITorSession
     }
 
     /// <summary>Tor waits forever for a bridge program that did not start, and there is only this one.</summary>
-    private async Task EndWithoutTransportAsync()
+    private async Task EndWithoutTransportAsync(Reason problem)
     {
+        if (problem.Code != ReasonCode.TransportDidNotStart) _wantedEnd.TrySetResult(problem);
+        if (_wantedEnd.Task.IsCompleted) return;
         try
         {
             _wantedEnd.TrySetResult(await TransportPrograms.WhyFailedAsync(_tor.Parts.Folders, Systems.Current, _tor.Parts.Time, _over.Token).ConfigureAwait(false));

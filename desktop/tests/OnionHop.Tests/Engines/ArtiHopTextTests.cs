@@ -94,5 +94,6 @@ public sealed class ArtiHopTextTests
         Assert.Equal(ReasonCode.PortBusy, ArtiHopMessages.WhyEnded(["INFO x", "Error: failed to bind SOCKS listener on 127.0.0.1:9050", "Caused by: in use"], 1).Code);
         Assert.Equal("It ended with code 1. Error: something else", ArtiHopMessages.WhyEnded(["Error: something else", "INFO x"], 1).Detail);
         Assert.Equal("It ended with code 9", ArtiHopMessages.WhyEnded([], 9).Detail);
+        Assert.Equal(new Reason(ReasonCode.EngineMissing, "sh: 2: artihop: Permission denied"), ArtiHopMessages.WhyEnded(["sh: 2: artihop: Permission denied"], 126));
     }
 }

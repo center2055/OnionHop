@@ -129,6 +129,18 @@ public sealed class TorrcWriterTests
         Assert.Contains("ClientUseIPv6 0\nConnectionPadding 1\nMaxCircuitDirtiness 1800\nReachableAddresses *:80,*:443\n", start.Torrc(), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// lyrebird ends if it hears of Snowflake and the proxy of the user takes no UDP, and then no other kind works either.
+    /// </summary>
+    [Fact]
+    public void Behind_a_proxy_Snowflake_is_only_named_when_it_is_needed_88()
+    {
+        var start = Starts.Direct().Behind(UpstreamProxyKind.Socks5);
+        Assert.Contains("\nClientTransportPlugin meek_lite,obfs4,webtunnel exec ", start.With(Starts.Obfs4).Torrc(), StringComparison.Ordinal);
+        Assert.Contains("\nClientTransportPlugin meek_lite,obfs4,snowflake,webtunnel exec ", start.With(Starts.Snowflake).Torrc(), StringComparison.Ordinal);
+        Assert.Equal(new Reason(ReasonCode.UpstreamProxyFailed, "Snowflake cannot go through an HTTPS proxy"), Starts.Direct().Behind(UpstreamProxyKind.Https).With(Starts.Snowflake).Refusal());
+    }
+
     /// <summary>Snowflake and WebTunnel lines have a made-up address, and Tor would not go there.</summary>
     [Fact]
     public void Allowed_ports_do_not_forbid_a_bridge() => Assert.DoesNotContain(

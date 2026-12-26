@@ -52,6 +52,19 @@ internal static class ArtiHopConfig
         string Path(string name) => Literal(System.IO.Path.Combine(data, name));
     }
 
+    /// <summary>It is needed only while ArtiHop runs, and has the bridges in it.</summary>
+    public static void Delete(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // The next start writes over it.
+        }
+    }
+
     /// <summary>Otherwise Arti puts something else for a $ or a ~ in the name of a folder.</summary>
     private static string Literal(string path) => $"{{ literal = {Text(path)} }}";
 

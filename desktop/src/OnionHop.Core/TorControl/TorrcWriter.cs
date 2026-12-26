@@ -23,6 +23,7 @@ internal static class TorrcWriter
         var bridges = !start.Bridges.IsEmpty;
         // Tor refuses both together. To leave out the choice without a word would be worse.
         Refuse(bridges && start.Route.First is not null, ReasonCode.PinnedFirstRelayUnavailable, "With a bridge the bridge is the first relay");
+        Refuse(start.UpstreamProxy?.Kind == UpstreamProxyKind.Https && TransportPrograms.HasSnowflake(start), ReasonCode.UpstreamProxyFailed, "Snowflake cannot go through an HTTPS proxy");
         Refuse(start.Share?.OnlyOn is { IsIPv6LinkLocal: true }, ReasonCode.ConfigRefused, "Tor cannot listen on an address that is only valid on one adapter");
 
         List<string> lines = ["DisableNetwork 1"];
@@ -41,7 +42,7 @@ internal static class TorrcWriter
         if (start.UpstreamProxy is { } proxy) lines.AddRange(ProxyLines(proxy));
         if (start.Route.First is { } first) lines.Add($"EntryNodes {Relays(first)}");
         if (start.Route.Exit is { } exit) lines.AddRange([$"ExitNodes {Relays(exit)}", "StrictNodes 1"]);
-        if (bridges) lines.Add($"ClientTransportPlugin {TransportPrograms.PluginLine(place.System)}");
+        if (bridges) lines.Add($"ClientTransportPlugin {TransportPrograms.PluginLine(start, place.System)}");
         lines.AddRange(start.Bridges.Select(bridge => $"Bridge {bridge.Raw}"));
         return string.Join('\n', lines) + "\n";
     }

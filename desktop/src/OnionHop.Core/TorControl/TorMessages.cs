@@ -7,12 +7,16 @@ namespace OnionHop.Core.TorControl;
 /// <summary>What Tor's own words mean for the connection. The words were read in the source of Tor 0.4.9.</summary>
 internal static class TorMessages
 {
+    /// <summary>In brackets behind it stands what the bridge program does not like about the proxy of the user.</summary>
+    private const string RefusedTheProxy = "failed to configure the pluggable transport's outgoing proxy";
+
     /// <summary>The first that fits counts, so what is exact stands before what is general.</summary>
     private static readonly IReadOnlyList<(string Words, ReasonCode Code)> Known =
     [
         ("Address already in use", ReasonCode.PortBusy),
         ("Cannot assign requested address", ReasonCode.ShareAddressGone),
         ("Failed to bind one of the listener ports", ReasonCode.PortBusy),
+        (RefusedTheProxy, ReasonCode.UpstreamProxyFailed),
         ("failed at launch", ReasonCode.TransportDidNotStart),
         ("failed the configuration protocol", ReasonCode.TransportDidNotStart),
         ("terminated with status code", ReasonCode.TransportDidNotStart),
@@ -36,6 +40,17 @@ internal static class TorMessages
         "proxy sent back an unexpected status code",
         "supports none of our available authentication methods",
     ];
+
+    /// <summary>
+    /// After these Tor has forgotten its bridge program and stays at 0 percent without another word. If the program breaks
+    /// down later, Tor says its name instead of N/A and starts it again.
+    /// </summary>
+    private static readonly IReadOnlyList<string> BridgeProgramIsGone =
+    [
+        RefusedTheProxy, "failed at launch", "failed the configuration protocol", "Managed proxy \"N/A\"",
+    ];
+
+    public static bool SaysThatBridgeProgramIsGone(string line) => BridgeProgramIsGone.Any(words => line.Contains(words, StringComparison.Ordinal));
 
     /// <summary>What a line of the log complains about. Null: nothing that would end a connection.</summary>
     public static ReasonCode? ProblemIn(string line, bool withBridges)

@@ -141,7 +141,8 @@ internal sealed class RealBench : IAsyncDisposable
     /// <summary>The last lines as OnionHop itself writes them, so without bridges and addresses.</summary>
     private void SayLog()
     {
-        foreach (var line in _log.TakeLast(25)) Say(line);
+        // Tor says some things once for every bridge.
+        foreach (var line in _log.DistinctBy(line => line[Math.Max(line.IndexOf('['), 0)..]).TakeLast(40)) Say(line);
     }
 
     /// <summary>In capital letters, "??" if the list does not know it.</summary>

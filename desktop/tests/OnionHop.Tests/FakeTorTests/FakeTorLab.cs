@@ -33,11 +33,23 @@ public sealed class FakeTorLab : IAsyncDisposable
         return tor;
     }
 
+    /// <summary>Below those that the system hands out by itself, or a connection of another test takes it before Tor does.</summary>
     public static int FreePort()
     {
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        return ((IPEndPoint)probe.LocalEndpoint).Port;
+        while (true)
+        {
+            int port = Random.Shared.Next(20_000, 32_000);
+            using var probe = new TcpListener(IPAddress.Loopback, port);
+            try
+            {
+                probe.Start();
+                return port;
+            }
+            catch (SocketException)
+            {
+                // Somebody has it. Windows also keeps some for itself.
+            }
+        }
     }
 
     /// <summary>A file with a list of countries. What is in it does not matter to FakeTor.</summary>

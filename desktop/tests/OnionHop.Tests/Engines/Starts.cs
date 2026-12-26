@@ -27,6 +27,9 @@ internal static class Starts
 
     public static EngineStart With(this EngineStart start, params ImmutableArray<BridgeLine> bridges) => start with { Bridges = bridges };
 
+    /// <summary>Behind a proxy that takes no UDP, as most do.</summary>
+    public static EngineStart Behind(this EngineStart start, UpstreamProxyKind kind) => start with { UpstreamProxy = new(kind, "192.0.2.1", 1080, null, null) };
+
     public static EngineStart Exit(this EngineStart start, string country) => start with { Route = start.Route with { Exit = new RelayPin.Country(country) } };
 
     public static string Torrc(this EngineStart start, SystemKind system = SystemKind.Linux, string root = "/home/jane/.local/share/OnionHop") =>

@@ -24,8 +24,7 @@ switch (args)
     // Without arguments, but with what Tor tells a transport: a copy of this program that is called lyrebird.
     case ["--transport"]:
     case [] when Environment.GetEnvironmentVariable("TOR_PT_CLIENT_TRANSPORTS") is not null:
-        PretendTransport();
-        return 0;
+        return PretendTransport();
     case ["--mode", ..]:
         return await FakeArtiHop.RunAsync(args);
     case ["-f", "-"]:
@@ -80,12 +79,24 @@ TorScript FindScript(string torrc)
     return File.Exists(file) ? TorScript.FromJson(File.ReadAllText(file)) : ReadyScripts.GoodDirectStart;
 }
 
-// Stands in for a pluggable transport: it says that all are ready and ends when Tor closes its input.
-static void PretendTransport()
+// Stands in for a pluggable transport: it says that all are ready and ends when Tor closes its input. As lyrebird does, it
+// refuses a proxy that does not take UDP if Snowflake is one of the names. Here none does.
+static int PretendTransport()
 {
+    string[] names = (Environment.GetEnvironmentVariable("TOR_PT_CLIENT_TRANSPORTS") ?? "").Split(',');
     Console.WriteLine("VERSION 1");
-    foreach (string transport in (Environment.GetEnvironmentVariable("TOR_PT_CLIENT_TRANSPORTS") ?? "").Split(','))
+    if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TOR_PT_PROXY")))
+    {
+        if (names.Contains("snowflake"))
+        {
+            Console.WriteLine("PROXY-ERROR proxy test failure:EOF");
+            return 1;
+        }
+        Console.WriteLine("PROXY DONE");
+    }
+    foreach (string transport in names)
         Console.WriteLine($"CMETHOD {transport} socks5 127.0.0.1:1");
     Console.WriteLine("CMETHODS DONE");
     Console.In.ReadToEnd();
+    return 0;
 }

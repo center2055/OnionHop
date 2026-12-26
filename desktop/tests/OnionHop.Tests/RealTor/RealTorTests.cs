@@ -80,6 +80,16 @@ public sealed partial class RealTorTests : IAsyncLifetime
         Assert.True(route.FirstIsBridge);
         Assert.Null(route.First);
         Assert.NotNull(route.Exit?.Country);
+
+        if (kind == Transport.Obfs4)
+        {
+            Assert.Null(await session.ConnectAgainAsync(Cancel));
+            await _bench.OpenPageAsync();
+            Assert.Null(await session.ChangeBridgesAsync([.. RealBench.Bundled(Transport.WebTunnel).Take(BridgeLimits.PerAttempt)], Cancel));
+            await _bench.OpenPageAsync();
+            RealBench.Say("a page also after a new start of the tunnel and with other bridges");
+        }
+
         await _bench.StopAsync(session);
     }
 
@@ -123,6 +133,12 @@ public sealed partial class RealTorTests : IAsyncLifetime
         Assert.True(proxy.LetThrough > 0);
         RealBench.Say($"{proxy.LetThrough} connections went through the proxy");
         await _bench.StopAsync(session);
+
+        // This proxy takes no UDP, so Snowflake cannot work. That is said at once and not after minutes at 0 percent.
+        session = await _bench.StartAsync(_bench.Classic, Behind(proxy).With([.. RealBench.Bundled(Transport.Snowflake)]));
+        var reason = await session.Exited.WaitAsync(TimeSpan.FromSeconds(30), Cancel);
+        RealBench.Say($"Snowflake behind it: {reason}");
+        Assert.Equal(ReasonCode.UpstreamProxyFailed, reason.Code);
     }
 
     /// <summary>Every user of a computer can read the arguments of all programs (#81).</summary>
@@ -182,13 +198,30 @@ public sealed partial class RealTorTests : IAsyncLifetime
         await _bench.StopAsync(session);
     }
 
+    /// <summary>
+    /// With some of the public bridges Arti says 100 percent, and then finds none among them that it can use for a page (two
+    /// of the first six tries). One good try is enough here too.
+    /// </summary>
     [Fact]
     public async Task ArtiHop_opens_a_page_through_bridges()
     {
         SkipWithoutArtiHop(TorEngineKind.ArtiHop);
-        var session = await _bench.ConnectAsync(_bench.ArtiHop, Direct.With([.. RealBench.Bundled(Transport.Obfs4).Take(BridgeLimits.PerAttempt)]), TimeForBridges);
-        await _bench.OpenPageAsync();
-        await _bench.StopAsync(session);
+        for (var tries = 1; ; tries++)
+        {
+            var bridges = RealBench.Bundled(Transport.Obfs4).Skip((tries - 1) * BridgeLimits.PerAttempt).Take(BridgeLimits.PerAttempt);
+            var session = await _bench.ConnectAsync(_bench.ArtiHop, Direct.With([.. bridges]), TimeForBridges);
+            try
+            {
+                await _bench.OpenPageAsync();
+                await _bench.StopAsync(session);
+                return;
+            }
+            catch (Exception error) when (error is HttpRequestException or TaskCanceledException && tries < 4)
+            {
+                RealBench.Say("no page with these bridges");
+                await session.DisposeAsync();
+            }
+        }
     }
 
     [GeneratedRegex("16:[0-9A-F]{58}")]

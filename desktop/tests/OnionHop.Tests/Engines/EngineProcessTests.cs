@@ -1,4 +1,5 @@
 using OnionHop.Core.Engines;
+using OnionHop.Tests.FakeTorTests;
 
 namespace OnionHop.Tests.Engines;
 
@@ -20,5 +21,39 @@ public sealed class EngineProcessTests
 
         await process.DisposeAsync();
         await EngineBench.UntilAsync(() => bench.Running() == 0);
+    }
+
+    /// <summary>They say why it has ended.</summary>
+    [Fact]
+    public async Task Its_last_words_are_heard_before_its_end()
+    {
+        var start = OperatingSystem.IsWindows()
+            ? new ProgramStart("cmd.exe", ["/c", "for /L %i in (1,1,3000) do @echo %i"], Path.GetTempPath())
+            : new ProgramStart("/bin/sh", ["-c", "i=0; while [ $i -lt 3000 ]; do i=$((i+1)); echo $i; done"], Path.GetTempPath());
+        var last = "";
+        await using var process = EngineProcess.Start(start, tieToUs: null, line =>
+        {
+            // A slow reader, as a log on a slow disk is.
+            if (line == "2990") Thread.Sleep(200);
+            last = line;
+        }, TimeProvider.System);
+        Assert.Equal(0, await process.Exited.WaitAsync(FakeTorLab.Patience, TestContext.Current.CancellationToken));
+        Assert.Equal("3000", last);
+    }
+
+    /// <summary>On a Chinese Windows the lines were unreadable, because the console there speaks another language.</summary>
+    [Fact]
+    public async Task Its_output_is_read_as_UTF_8_on_every_system_91()
+    {
+        const string Said = "Bridge J\u00e4ne \u6d0b\u8471";
+        await using var bench = new EngineBench();
+        await File.WriteAllTextAsync(Path.Combine(bench.Folders.Tor, "said"), Said + "\n", TestContext.Current.CancellationToken);
+        // Both hand on the bytes of the file as they are.
+        var start = OperatingSystem.IsWindows()
+            ? new ProgramStart("cmd.exe", ["/c", "type", "said"], bench.Folders.Tor)
+            : new ProgramStart("cat", ["said"], bench.Folders.Tor);
+        await using var process = EngineProcess.Start(start, tieToUs: null, bench.Log.Enqueue, TimeProvider.System);
+        Assert.Equal(0, await process.Exited.WaitAsync(FakeTorLab.Patience, TestContext.Current.CancellationToken));
+        Assert.Equal([Said], bench.Log);
     }
 }

@@ -75,7 +75,7 @@ internal sealed class ArtiHopSession : ITorSession
         await _over.CancelAsync().ConfigureAwait(false);
         await lines.ConfigureAwait(false);
         _progress.Writer.Complete();
-        DeleteConfig(config);
+        ArtiHopConfig.Delete(config);
         return wanted || !_process.Exited.IsCompleted
             ? new Reason(ReasonCode.EngineStopped, "OnionHop has ended it")
             : ArtiHopMessages.WhyEnded(_output.LastLines, await _process.Exited.ConfigureAwait(false));
@@ -120,18 +120,6 @@ internal sealed class ArtiHopSession : ITorSession
         catch (Exception error) when (error is SocketException or IOException || error is OperationCanceledException && !cancel.IsCancellationRequested)
         {
             return new Reason(ReasonCode.EngineStopped, "ArtiHop does not answer");
-        }
-    }
-
-    private static void DeleteConfig(string file)
-    {
-        try
-        {
-            File.Delete(file);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            // The next start writes over it.
         }
     }
 }

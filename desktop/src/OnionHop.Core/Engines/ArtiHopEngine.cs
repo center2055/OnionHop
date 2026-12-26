@@ -51,7 +51,7 @@ public sealed class ArtiHopEngine(EngineParts parts, Func<string, bool> hasExit)
         }
         catch (Exception error) when (error is Win32Exception or IOException or UnauthorizedAccessException)
         {
-            File.Delete(file);
+            ArtiHopConfig.Delete(file);
             throw new ReasonException(new Reason(ReasonCode.EngineMissing, error is Win32Exception refused ? EngineProcess.WhyNotStarted(refused) : "Its settings cannot be written"));
         }
     }

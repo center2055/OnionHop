@@ -39,6 +39,9 @@ internal static partial class ArtiHopMessages
 
     public static Reason WhyEnded(IReadOnlyList<string> lastLines, int exitCode)
     {
+        // The shell that starts it on Linux and macOS ends so when it could not, and its last line says why.
+        if (exitCode is 126 or 127 && lastLines is [.., var refusal]) return new Reason(ReasonCode.EngineMissing, refusal);
+
         var complaints = lastLines.Where(line => line.Contains("Error", StringComparison.Ordinal) || line.Contains("ERROR", StringComparison.Ordinal)).ToList();
         foreach (var line in complaints)
         {

@@ -10,6 +10,7 @@ public sealed class TorMessagesTests
     [InlineData("Could not bind to 192.0.2.4:9050: Cannot assign requested address", ReasonCode.ShareAddressGone)]
     [InlineData("Managed proxy at 'pluggable_transports/lyrebird' failed at launch.", ReasonCode.TransportDidNotStart)]
     [InlineData("Managed proxy \"pluggable_transports/lyrebird\" having PID 12 terminated with status code 2", ReasonCode.TransportDidNotStart)]
+    [InlineData("Managed proxy failed to configure the pluggable transport's outgoing proxy. (proxy test failure:EOF)", ReasonCode.UpstreamProxyFailed)]
     [InlineData("Client managed proxy encountered a method error. (meek_lite no such transport)", ReasonCode.TransportDidNotStart)]
     [InlineData("Our clock is 3 hours behind the time published in the consensus network status document", ReasonCode.ClockWrong)]
     [InlineData("Received NETINFO cell with skewed time: It seems that our clock is ahead by 3 days", ReasonCode.ClockWrong)]
@@ -18,6 +19,14 @@ public sealed class TorMessagesTests
     [InlineData("Tried for 120 seconds to get a connection to [scrubbed]:443. Giving up.", null)]
     [InlineData("Problem bootstrapping. Stuck at 2% (conn_done_pt): Connected to pluggable transport. (DONE; DONE; count 1)", null)]
     public void Words_of_Tor_have_a_meaning(string line, ReasonCode? code) => Assert.Equal(code, TorMessages.ProblemIn(line, withBridges: true));
+
+    /// <summary>One that breaks down later is started again by Tor itself.</summary>
+    [Theory]
+    [InlineData("Managed proxy failed to configure the pluggable transport's outgoing proxy. (proxy test failure:EOF)", true)]
+    [InlineData("Managed proxy at 'pluggable_transports/lyrebird' failed at launch.", true)]
+    [InlineData("Managed proxy \"N/A\" having PID 12 terminated with status code 1", true)]
+    [InlineData("Managed proxy \"pluggable_transports/lyrebird\" having PID 12 terminated with status code 1", false)]
+    public void Tor_forgets_a_bridge_program_that_never_worked(string line, bool gone) => Assert.Equal(gone, TorMessages.SaysThatBridgeProgramIsGone(line));
 
     /// <summary>With bridges this is said about every single one that is dead, while others work (#44).</summary>
     [Theory]

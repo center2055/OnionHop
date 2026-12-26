@@ -27,14 +27,22 @@ internal static class TransportPrograms
     public static IEnumerable<string> Names => Kinds.Select(kind => kind.TorName()!);
 
     /// <summary>
-    /// Always all kinds, so that a running Tor can take bridges of another kind. The path is relative, because Tor cuts this
-    /// line at every blank and knows no quotes here (#51).
+    /// All kinds, so that a running Tor can take bridges of another kind. The path is relative, because Tor cuts this line
+    /// at every blank and knows no quotes here (#51).
     /// </summary>
-    public static string PluginLine(SystemKind system)
+    public static string PluginLine(EngineStart start, SystemKind system)
     {
         var separator = system == SystemKind.Windows ? '\\' : '/';
-        return $"{string.Join(',', Names)} exec {Folder}{separator}{system.ProgramFile(Lyrebird)}";
+        var names = HasSnowflake(start) ? Names : Names.Where(name => name != Transport.Snowflake.TorName());
+        return $"{string.Join(',', names)} exec {Folder}{separator}{system.ProgramFile(Lyrebird)}";
     }
+
+    /// <summary>
+    /// Snowflake needs a proxy that also takes UDP. lyrebird tries that at its start if it only hears the name, and if the
+    /// proxy of the user does not, it ends, and with it all other kinds (measured, #88). So behind a proxy the name is there
+    /// only if there are such bridges.
+    /// </summary>
+    public static bool HasSnowflake(EngineStart start) => start.UpstreamProxy is null || start.Bridges.Any(bridge => bridge.Transport == Transport.Snowflake);
 
     public static string FullPath(EngineFolders folders, SystemKind system) => Path.Combine(folders.Tor, Folder, system.ProgramFile(Lyrebird));
 
@@ -71,7 +79,7 @@ internal static class TransportPrograms
             var program = EngineProcess.Start(start, tieToUs: null, words.Enqueue, time);
             await using (program.ConfigureAwait(false)) await program.WaitAsync(TimeForTrial).WaitAsync(cancel).ConfigureAwait(false);
             var error = words.FirstOrDefault(line => line.Contains("ERROR", StringComparison.Ordinal));
-            return new Reason(ReasonCode.TransportDidNotStart, error ?? "It starts, but Tor cannot talk to it");
+            return new Reason(ReasonCode.TransportDidNotStart, error ?? "It can be started, but does not work together with Tor");
         }
         catch (Win32Exception error)
         {

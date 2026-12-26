@@ -181,6 +181,23 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
         }
     }
 
+    /// <summary>Tor would stay at 0 percent for ever, and only its log says why.</summary>
+    [Fact]
+    public async Task Behind_a_proxy_bridges_work_and_a_proxy_that_cannot_carry_Snowflake_is_named_88()
+    {
+        var start = Starts.Direct(_bench.Port).Behind(UpstreamProxyKind.Socks5);
+        var session = await _bench.ConnectedAsync(WithTransport, start.With(Starts.Obfs4));
+        await EngineBench.UntilAsync(() => _bench.Running() == 2);
+        Assert.Equal(ReasonCode.UpstreamProxyFailed, (await session.ChangeBridgesAsync([Starts.Snowflake], Cancel))!.Code);
+        Assert.Null(await session.ChangeBridgesAsync([Starts.WebTunnel], Cancel));
+        await session.DisposeAsync();
+
+        session = await _bench.StartAsync(new TorScript { StartsTransports = true }, start.With(Starts.Snowflake));
+        var reason = await session.Exited.WaitAsync(FakeTorLab.Patience, Cancel);
+        Assert.Equal(ReasonCode.UpstreamProxyFailed, reason.Code);
+        Assert.Contains("proxy test failure", reason.Detail, StringComparison.Ordinal);
+    }
+
     /// <summary>A crash of OnionHop cannot be played here, but this is what Tor sees of it: the control connection closes (#87).</summary>
     [Fact]
     public async Task Tor_ends_with_its_control_connection_87()

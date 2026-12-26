@@ -87,9 +87,9 @@ internal sealed class EngineProcess : IAsyncDisposable
         {
             _process.StandardInput.Close();
         }
-        catch (IOException)
+        catch (Exception error) when (error is IOException or InvalidOperationException)
         {
-            // It is gone.
+            // It is gone, or it was killed before it had read all.
         }
     }
 

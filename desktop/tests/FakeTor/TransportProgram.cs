@@ -15,13 +15,14 @@ internal static class TransportProgram
         var needed = tor.Config.Bridges.Select(bridge => bridge.Transport).ToHashSet();
         await Task.WhenAll(tor.Config.Transports
             .Where(line => line.Command.Count > 0 && line.Names.Any(needed.Contains))
-            .Select(line => RunAsync(tor, line, line.Names.Where(needed.Contains), cancel)));
+            .Select(line => RunAsync(tor, line, cancel)));
     }
 
-    private static async Task RunAsync(FakeTorProcess tor, TransportLine line, IEnumerable<string> names, CancellationToken cancel)
+    private static async Task RunAsync(FakeTorProcess tor, TransportLine line, CancellationToken cancel)
     {
         string program = line.Command[0];
-        using var process = new Process { StartInfo = DescribeStart(tor, line.Command, names) };
+        using var process = new Process { StartInfo = DescribeStart(tor, line) };
+        var refusesProxy = false;
         try
         {
             process.Start();
@@ -35,9 +36,13 @@ internal static class TransportProgram
         try
         {
             while (await process.StandardOutput.ReadLineAsync(cancel) is { } text)
+            {
+                refusesProxy |= text.StartsWith("PROXY-ERROR ", StringComparison.Ordinal);
                 Take(text, tor);
+            }
             await process.WaitForExitAsync(cancel);
-            tor.Log.Warn($"Managed proxy \"{program}\" having PID {process.Id} terminated with status code {process.ExitCode}");
+            // After an answer that it does not like, Tor has already forgotten the name.
+            tor.Log.Warn($"Managed proxy \"{(refusesProxy ? "N/A" : program)}\" having PID {process.Id} terminated with status code {process.ExitCode}");
         }
         finally
         {
@@ -45,8 +50,9 @@ internal static class TransportProgram
         }
     }
 
-    private static ProcessStartInfo DescribeStart(FakeTorProcess tor, IReadOnlyList<string> command, IEnumerable<string> names) =>
-        new(command[0], command.Skip(1))
+    /// <summary>The program hears all names of its line, also of those that no bridge needs (measured with Tor 0.4.9).</summary>
+    private static ProcessStartInfo DescribeStart(FakeTorProcess tor, TransportLine line) =>
+        new(line.Command[0], line.Command.Skip(1))
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -56,7 +62,8 @@ internal static class TransportProgram
             {
                 ["TOR_PT_MANAGED_TRANSPORT_VER"] = "1",
                 ["TOR_PT_STATE_LOCATION"] = Path.Combine(tor.Options["DataDirectory"]!, "pt_state"),
-                ["TOR_PT_CLIENT_TRANSPORTS"] = string.Join(',', names),
+                ["TOR_PT_CLIENT_TRANSPORTS"] = string.Join(',', line.Names),
+                ["TOR_PT_PROXY"] = tor.Options["Socks5Proxy"] is { } socks ? $"socks5://{socks}" : null,
                 ["TOR_PT_EXIT_ON_STDIN_CLOSE"] = "1",
             },
         };
@@ -69,6 +76,10 @@ internal static class TransportProgram
         {
             int colon = address.LastIndexOf(':');
             tor.Raise("TRANSPORT_LAUNCHED", $"client {name} {address[..colon]} {address[(colon + 1)..]}");
+        }
+        else if (words is ["PROXY-ERROR", ..])
+        {
+            tor.Log.Warn($"Managed proxy failed to configure the pluggable transport's outgoing proxy. ({string.Join(' ', words[1..])})");
         }
         else if (words is ["CMETHOD-ERROR", var broken, ..])
         {

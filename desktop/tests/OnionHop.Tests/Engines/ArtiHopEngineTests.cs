@@ -60,7 +60,7 @@ public sealed class ArtiHopEngineTests : SessionTests
     public async Task A_choice_that_it_does_not_know_stops_the_start()
     {
         var start = Starts.Direct(Bench.Port);
-        Assert.Equal(ReasonCode.UpstreamProxyFailed, await RefusedAsync(start with { UpstreamProxy = new(UpstreamProxyKind.Socks5, "192.0.2.1", 1080, null, null) }));
+        Assert.Equal(ReasonCode.UpstreamProxyFailed, await RefusedAsync(start.Behind(UpstreamProxyKind.Socks5)));
         Assert.Equal(ReasonCode.PinnedFirstRelayUnavailable, await RefusedAsync(start with { Route = new RouteChoice(new RelayPin.Country("de"), null) }));
         Assert.Equal(ReasonCode.PinnedExitUnavailable, await RefusedAsync(start with { Route = new RouteChoice(null, new RelayPin.Relay(Starts.Print)) }));
         Assert.Equal(ReasonCode.ConfigRefused, await RefusedAsync(start with { Share = new LanShare(IPAddress.Parse("192.0.2.4")) }));
