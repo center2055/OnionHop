@@ -15,7 +15,7 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
          https_rule=True, udp_no_drop=True, sniff_literal=True, epoch=0, home=True, icmp_resolve=True,
          direct_udp_resolve=False, route_address=None, socks_port=19050, stale_reject=True, leave_prematch="bypass",
          nx_empty=True, proxy_port=None, short=True, stack="gvisor", dns_port=None, accept_blocked=False,
-         one_route=False, refuse_unknown=True, at_question=False):
+         one_route=False, refuse_unknown=True, at_question=False, old_block=False):
     a = dict(env["apps"])
     if not short:                    # only the long path of each program, without its 8.3 spelling
         a["tor"], a["blocked"] = a["tor"][:1], a["blocked"][:1]
@@ -37,7 +37,8 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
         # ends the first pass, so that the connection is taken first and closed afterwards
         rules.append({"process_path": a["blocked"], "network": ["tcp"], "action": "bypass"})
     # blocked programs, before the home network, so that they do not reach that either
-    rules.append(dict({"process_path": a["blocked"]}, **refuse))
+    # OnionHop 3 has no "reject": it sends what is blocked to an outbound of the type "block"
+    rules.append(dict({"process_path": a["blocked"]}, **({"action": "route", "outbound": "block"} if old_block else refuse)))
     rules.append({"ip_is_private": True, "action": "route", "outbound": "direct"})
     if sniff_literal:
         # only for connections to a bare address: a name is known already when a fake address was used
@@ -189,7 +190,7 @@ def plan(env, default="tor", sites=(), resolve=True, strict=True, ipv6=True, fak
             {"type": "socks", "tag": "tor-app2", "server": "127.0.0.1", "server_port": socks_port, "version": "5", "username": "app2", "password": "x"},
             {"type": "socks", "tag": "tor-app3", "server": "127.0.0.1", "server_port": socks_port, "version": "5", "username": "app3", "password": "x"},
             {"type": "direct", "tag": "direct"},
-        ],
+        ] + ([{"type": "block", "tag": "block"}] if old_block else []),
         "route": route,
     }
 
@@ -253,6 +254,8 @@ def main():
         "whole-one": plan(env, one_route=True),
         "whole-one-mixed": plan(env, stack="mixed", one_route=True),
         "whole-one-accept": plan(env, stack="mixed", accept_blocked=True, one_route=True),
+        "old-mixed": plan(env, stack="mixed", one_route=True, old_block=True),
+        "old-gvisor": plan(env, one_route=True, old_block=True),
         "sites": plan(env, sites=sites),
         "sites-ask": plan(env, sites=sites, at_question=True),
         "sites-inloop": plan(env, sites=sites, leave_prematch=None),

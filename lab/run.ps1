@@ -23,8 +23,11 @@ $Notes = New-Object System.Collections.ArrayList
 try {
     # ---- set up ------------------------------------------------------------------------------------
     Say 'set up'
+    # On ARM the adapter driver has to fit the system, so sing-box is the ARM build there. Tor has no ARM build and is translated.
+    $Arm = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64'
+    $sing = if ($Arm) { @('arm64', '6b7e7f617d02b80d62ea6c8feac940cfa476fd6c3006d75365caa38014a07d2d') } else { @('amd64', '51fe912f6b357aca1863a747e9e521603c922fdc1557eecbef5f1271186c76f1') }
     $downloads = @(
-        @('sing-box.zip', 'https://github.com/SagerNet/sing-box/releases/download/v1.14.9/sing-box-1.14.9-windows-amd64.zip', '51fe912f6b357aca1863a747e9e521603c922fdc1557eecbef5f1271186c76f1'),
+        @('sing-box.zip', "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/sing-box-1.14.9-windows-$($sing[0]).zip", $sing[1]),
         @('tor.tar.gz', 'https://dist.torproject.org/torbrowser/16.0.4/tor-expert-bundle-windows-x86_64-16.0.4.tar.gz', 'a604c095282582fb7a466a47c945715f0ea148cbe8bbfe71a070970c702dbbd9'),
         @('geoip-de.srs', 'https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/geoip-de.srs', $null),
         @('geosite-category-ads-all.srs', 'https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-category-ads-all.srs', $null),
@@ -32,7 +35,8 @@ try {
     )
     $jobs = foreach ($d in $downloads) { Start-Hidden "$env:SystemRoot\System32\curl.exe" "-sSfL --retry 3 --max-time 120 -o `"$Lab\dl\$($d[0])`" $($d[1])" }
     $csc = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-    & $csc /nologo /platform:x64 /optimize+ "/out:$Lab\probe.exe" "$Here\probe.cs" | Out-Host
+    if (-not (Test-Path $csc)) { $csc = "$env:SystemRoot\Microsoft.NET\FrameworkArm64\v4.0.30319\csc.exe" }
+    & $csc /nologo /platform:$(if ($Arm) { 'anycpu' } else { 'x64' }) /optimize+ "/out:$Lab\probe.exe" "$Here\probe.cs" | Out-Host
     $u = [string][char]0xFC
     $places = @{
         tor = "$Lab\Tor App $u\TorApp.exe"; direct = "$Lab\direct\DirectApp.exe"; blocked = "$Lab\Blocked App\BlockedApp.exe"

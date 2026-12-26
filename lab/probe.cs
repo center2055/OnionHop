@@ -743,6 +743,7 @@ static class Probe
             {
                 var h = Exactly(s, 2);
                 var q = Exactly(s, (h[0] << 8) | h[1]);
+                for (var i = 0; i < 600 && File.Exists(_hang); i++) Thread.Sleep(100);     // also on a connection that was open before
                 string name; int type;
                 var a = LocalDns.Reply(q, q.Length, "tor", null, out name, out type);
                 Log(new Json().N("t", Now()).S("kind", "dns").S("name", name).N("type", type));

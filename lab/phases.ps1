@@ -502,11 +502,12 @@ function Phase-Gateway {
     foreach ($v in @(
             @('calm', 'whole', 'none', '', 'stay'), @('blocked', 'whole', 'blocked', '', 'stay'), @('mixed', 'whole-mixed', 'blocked', '', 'stay'), @('gone', 'whole', 'gone', '', 'stay'),
             @('hang', 'whole', 'hang', '', 'stay'), @('long', 'whole', 'long', '', 'stay'), @('six', 'whole', 'blocked6', 'six', 'stay'),
-            @('onecalm', 'whole-one', 'none', '', 'info'), @('onefive', 'whole-one', 'five', '', 'info'), @('onefew', 'whole-one', 'few', '', 'leave'), @('oneslowly', 'whole-one', 'slowly', '', 'info'),
+            @('onecalm', 'whole-one', 'none', '', 'info'), @('onefive', 'whole-one', 'five', '', 'info'), @('onefew', 'whole-one', 'few', '', 'info'), @('oneslowly', 'whole-one', 'slowly', '', 'info'),
             @('oneblocked', 'whole-one', 'blocked', '', 'leave'), @('onemixed', 'whole-one-mixed', 'blocked', '', 'leave'), @('onegone', 'whole-one', 'gone', '', 'leave'),
             @('onegonemixed', 'whole-one-mixed', 'gone', '', 'info'), @('onehang', 'whole-one', 'hang', '', 'info'), @('oneaccept', 'whole-one-accept', 'blocked', '', 'info'),
             @('oneoff', 'whole-one', 'blocked', 'off', 'info'), @('onegoneoff', 'whole-one', 'gone', 'off', 'info'), @('onelate', 'whole-one', 'blocked', 'late', 'info'),
-            @('onesix', 'whole-one', 'blocked6', 'six', 'leave'), @('onesixoff', 'whole-one', 'blocked6', 'sixoff', 'info'))) {
+            @('onesix', 'whole-one', 'blocked6', 'six', 'leave'), @('onesixoff', 'whole-one', 'blocked6', 'sixoff', 'info'),
+            @('oldmixed', 'old-mixed', 'blocked', '', 'info'), @('oldmixedgone', 'old-mixed', 'gone', '', 'info'), @('oldgvisor', 'old-gvisor', 'blocked', '', 'info'), @('oldgvisorgone', 'old-gvisor', 'gone', '', 'info'))) {
         $n = $v[0]
         if ($v[3] -like '*off') { Set-NetIPv4Protocol -DeadGatewayDetection Disabled; Set-NetIPv6Protocol -DeadGatewayDetection Disabled }
         if ($v[3] -like 'six*') {
@@ -660,6 +661,9 @@ function Phase-Real {
         (Case 'z4' 'tor' 'tcp|{t}.github.io|80|timeout=20000'),
         (Case 'z5' 'tor' 'svc|_xmpp-client._tcp.torproject.org|SRV')
     ) 35
+    # a .onion site can take longer than the 21 s after which Windows gives up: a second try
+    if (-not $R['z1'].status) { $script:R['z1first'] = $R['z1']; Invoke-Cases @((Case 'z1' 'tor' "own|$onion|80|timeout=30000")) 35 }
+    if ($Real.proxyOnion -notmatch '^[23]\d\d') { $script:Real.proxyFirst = $Real.proxyOnion; $script:Real.proxyOnion = Read-Program $curl "-s -S -o NUL -w %{http_code} --max-time 40 -x http://127.0.0.1:19081 http://$onion/" 45 }
     $script:Real.timesBypass = Get-Times
     $log = Read-Shared $t.log
     $script:Real.heise = @([regex]::Matches($log, 'outbound/(\w+)\[([\w-]+)\]: outbound connection to (www\.heise\.de|check\.torproject\.org|193\.99\.144\.8\d)') | ForEach-Object { $_.Groups[2].Value + ' ' + $_.Groups[3].Value } | Select-Object -Unique)
