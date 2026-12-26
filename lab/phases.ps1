@@ -6,13 +6,14 @@ function Invoke-Phases {
         'c' { Phase-Real }
         'e' { Phase-Gateway }
         'f' { Phase-Baseline; Add-IcmpRule; Phase-Final; Phase-FinalReal }
+        'g' { Phase-Baseline; Add-IcmpRule; Phase-FinalMore }
         'd' { Phase-NotThere; Phase-Stall; Phase-Refusal; Phase-Onion; Phase-Stacks }
     }
 }
 
 # Refused UDP: Windows Firewall drops the "port unreachable" of the tunnel unless a rule lets it in.
 function Add-IcmpRule {
-    New-NetFirewallRule -Name 'e1icmp' -DisplayName 'e1icmp' -Direction Inbound -Protocol ICMPv4 -IcmpType 3 -LocalAddress 172.19.0.1 -Action Allow | Out-Null
+    New-NetFirewallRule -Name 'e1icmp' -DisplayName 'e1icmp' -Direction Inbound -Protocol ICMPv4 -IcmpType 3 -LocalAddress 172.19.0.1, 198.19.255.1 -Action Allow | Out-Null
     New-NetFirewallRule -Name 'e1icmp6' -DisplayName 'e1icmp6' -Direction Inbound -Protocol ICMPv6 -IcmpType 1 -LocalAddress fdfe:dcba:9876::1 -Action Allow | Out-Null
 }
 
@@ -500,14 +501,9 @@ function Phase-Gateway {
     $script:Gateway = @()
     [void](& $Apps.other loopadapter)
     foreach ($v in @(
-            @('calm', 'whole', 'none', '', 'stay'), @('blocked', 'whole', 'blocked', '', 'stay'), @('mixed', 'whole-mixed', 'blocked', '', 'stay'), @('gone', 'whole', 'gone', '', 'stay'),
-            @('hang', 'whole', 'hang', '', 'stay'), @('long', 'whole', 'long', '', 'stay'), @('six', 'whole', 'blocked6', 'six', 'stay'),
-            @('onecalm', 'whole-one', 'none', '', 'info'), @('onefive', 'whole-one', 'five', '', 'info'), @('onefew', 'whole-one', 'few', '', 'info'), @('oneslowly', 'whole-one', 'slowly', '', 'info'),
-            @('oneblocked', 'whole-one', 'blocked', '', 'leave'), @('onemixed', 'whole-one-mixed', 'blocked', '', 'leave'), @('onegone', 'whole-one', 'gone', '', 'leave'),
-            @('onegonemixed', 'whole-one-mixed', 'gone', '', 'info'), @('onehang', 'whole-one', 'hang', '', 'info'), @('oneaccept', 'whole-one-accept', 'blocked', '', 'info'),
-            @('oneoff', 'whole-one', 'blocked', 'off', 'info'), @('onegoneoff', 'whole-one', 'gone', 'off', 'info'), @('onelate', 'whole-one', 'blocked', 'late', 'info'),
-            @('onesix', 'whole-one', 'blocked6', 'six', 'leave'), @('onesixoff', 'whole-one', 'blocked6', 'sixoff', 'info'),
-            @('oldmixed', 'old-mixed', 'blocked', '', 'info'), @('oldmixedgone', 'old-mixed', 'gone', '', 'info'), @('oldgvisor', 'old-gvisor', 'blocked', '', 'info'), @('oldgvisorgone', 'old-gvisor', 'gone', '', 'info'))) {
+            @('calm', 'final-plain', 'none', '', 'stay'), @('blocked', 'final-plain', 'blocked', '', 'stay'), @('gone', 'final-plain', 'gone', '', 'stay'), @('hang', 'final-plain', 'hang', '', 'stay'),
+            @('long', 'final-plain', 'long', '', 'stay'), @('six', 'final-plain', 'blocked6', 'six', 'stay'),
+            @('oneblocked', 'whole-one', 'blocked', '', 'leave'), @('onesix', 'whole-one', 'blocked6', 'six', 'leave'))) {
         $n = $v[0]
         if ($v[3] -like '*off') { Set-NetIPv4Protocol -DeadGatewayDetection Disabled; Set-NetIPv6Protocol -DeadGatewayDetection Disabled }
         if ($v[3] -like 'six*') {
@@ -830,6 +826,70 @@ function Phase-Final {
     if (Test-Path "$Lab\work\mdns.jsonl") { Copy-Item "$Lab\work\mdns.jsonl" $Out }
 }
 
+# What the shared plan has more than the one that ran before: other place of the DNS rule, the proxy port, no country rule.
+function Phase-FinalMore {
+    Start-FakeTor
+    Say '--- the shared plan, whole computer: port 53, one packet per socket, proxy file for .onion'
+    $t = Start-Tunnel 'final-whole' 150
+    [void](Set-TorReady $true)
+    Invoke-Cases @(
+        (Case 'ga1' 'engine' 'tcpdns|8.8.8.8|{t}.github.io|A'), (Case 'ga2' 'engine' 'udpdns|8.8.8.8|{t}.names.example|A'), (Case 'ga3' 'tor' 'udpdns|198.19.255.2|{t}.names.example|A'),
+        (Case 'ga4' 'tor' 'tcp|198.19.255.77|80|timeout=5000'), (Case 'ga5' 'tor' 'tcpdns|8.8.8.8|{t}.names.example|A'), (Case 'ga6' 'tor' 'tcp|203.0.113.9|80|timeout=5000'), (Case 'ga7' 'tor' 'tcp|203.0.113.9|81|timeout=5000'),
+        (Case 'gf1' 'direct' 'fire|9.9.9.9|4482|40'), (Case 'gf2' 'tor' 'fire|9.9.9.9|4483|40')) 20
+    $pac = Start-Hidden $Apps.watchdog 'pac 19082 127.0.0.1:19081'
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
+    Set-ItemProperty $key AutoConfigURL 'http://127.0.0.1:19082/onion.pac'
+    foreach ($x in @(@('ow1', 'onion'), @('ow2', 'names.example'))) {
+        $K[$x[0]] = New-Token $x[0]
+        try { $w = New-Object Net.WebClient; $script:R[$x[0]] = "$($w.DownloadString("http://$($K[$x[0]]).$($x[1])/")) X-Login $($w.ResponseHeaders['X-Login'])" } catch { $script:R[$x[0]] = $_.Exception.Message }
+    }
+    $run = Start-Browsers 'x' 'http://{t}.onion/'
+    Wait-TorSaw @('xchrome', 'xedge', 'xfirefox') 1 35
+    Stop-Browsers $run
+    Remove-ItemProperty $key AutoConfigURL
+    if (-not $pac.HasExited) { $pac.Kill() }
+    Stop-Tunnel $t 'ctrlc'
+
+    Say '--- the shared plan without a country rule'
+    $t = Start-Tunnel 'final-plain' 100
+    Invoke-Cases @(
+        (Case 'gb1' 'tor' 'tcp|{t}.names.example|80'), (Case 'gb2' 'tor' 'tcp|{t}.names.example|80|fam=6'), (Case 'gb3' 'other' 'tcp|{t}.names.example|80'), (Case 'gb4' 'direct' 'tcp|{t}.github.io|80'),
+        (Case 'gb5' 'blocked' 'tcp|{t}.names.example|80'), (Case 'gb6' 'direct' 'tcp|{t}.doubleclick.net|80'), (Case 'gb7' 'tor' 'own|{t}.onion|80'), (Case 'gb8' 'tor' 'ntp|time.google.com|fam=4'),
+        (Case 'gb9' 'direct' 'ntp|time.google.com|fam=4'), (Fixed 'gb10' 'engine' 'e1fronta' 'tcp|{n}.github.io|80'), (Case 'gb11' 'engine' 'tcp|{t}.github.io|80'), (Case 'gb12' 'tor' 'svc|{t}.names.example|TXT'),
+        (Case 'gb13' 'tor' 'svc|nx-{t}.names.example|TXT'), (Fixed 'gb14' 'engine' 'e1check' 'tcp|{n}.names.example|80'), (Fixed 'gb15' 'tor' 'e1namedirect' 'tcp|{n}.github.io|80'),
+        (Case 'gb16' 'tor' 'svc|{t}.names.example|HTTPS'), (Case 'gb17' 'torshort' 'tcp|{t}.names.example|80')) 20
+    $K['ow3'] = New-Token 'ow3'
+    $script:R['ow3'] = Read-Program "$env:SystemRoot\System32\curl.exe" "-s -S --max-time 8 -x http://127.0.0.1:19081 http://$($K['ow3']).onion/" 12
+    Stop-Tunnel $t 'ctrlc'
+
+    Say '--- the shared plan, only some programs: one packet per socket'
+    $t = Start-Tunnel 'final-some' 60
+    Invoke-Cases @((Case 'gf3' 'tor' 'fire|9.9.9.9|4484|40'), (Case 'gf4' 'blocked' 'fire|9.9.9.9|4485|40'), (Case 'gf5' 'other' 'fire|9.9.9.9|4486|40'), (Case 'gf6' 'direct' 'fire|9.9.9.9|4487|40'), (Fixed 'gc1' 'other' 'e1check' 'tcp|{n}.names.example|80')) 15
+    Stop-Tunnel $t 'ctrlc'
+    $t = Start-Tunnel 'final-some-open' 60
+    Invoke-Cases @((Case 'gf7' 'tor' 'fire|9.9.9.9|4488|40'), (Case 'gf8' 'other' 'fire|9.9.9.9|4489|40')) 10
+    Stop-Tunnel $t 'ctrlc'
+
+    Say '--- counter tests: the DNS rule at other places'
+    $t = Start-Tunnel 'final-front' 60
+    [void](Set-TorReady $true)
+    Invoke-Cases @((Case 'gd1' 'engine' 'tcpdns|8.8.8.8|{t}.github.io|A')) 10
+    Stop-Tunnel $t 'ctrlc'
+    $t = Start-Tunnel 'final-late' 70
+    Invoke-Cases @((Case 'gd2' 'tor' 'udpdns|198.19.255.2|{t}.names.example|A|timeout=3000'), (Case 'gd3' 'tor' 'tcp|{t}.names.example|80|timeout=6000')) 20
+    Stop-Tunnel $t 'ctrlc'
+    Start-Sleep -Milliseconds 500
+}
+
+# Where a page comes out, as Cloudflare sees it. T1 = Tor. Nothing else of the answer is kept.
+function Get-WayOut([string]$file) {
+    foreach ($i in 1..3) {
+        $o = Read-Program $file '-s --max-time 30 https://www.cloudflare.com/cdn-cgi/trace' 35
+        if ($o -match 'loc=(\w+)') { return $(if ($Matches[1] -eq 'T1') { "Tor (try $i)" } else { "not Tor (try $i)" }) }
+    }
+    return 'no answer in three tries'
+}
+
 function Phase-FinalReal {
     Say '--- the recommended plan and the real Tor'
     $script:Real = @{}
@@ -843,6 +903,9 @@ function Phase-FinalReal {
     Read-Series $s 'zs5'
     Invoke-Cases @((Case 'zr1' 'tor' 'tcp|www.heise.de|80|timeout=20000'), (Case 'zr2' 'tor' 'tcp|{t}.github.io|80|timeout=20000'), (Case 'zr3' 'tor' "own|$onion|80|timeout=30000"),
         (Case 'zr4' 'engine' 'tcp|www.example.org|80|timeout=20000'), (Case 'zr5' 'other' 'tcp|www.iana.org|80|timeout=20000')) 35
+    $script:Real.wayTor = Get-WayOut "$Lab\curl\TorCurl.exe"
+    $script:Real.wayOther = Get-WayOut "$env:SystemRoot\System32\curl.exe"
+    $script:Real.wayDirect = Get-WayOut "$Lab\curl\DirectCurl.exe"
     $script:Real.timesFinal = Get-Times
     $s = Start-Series 'zs6' 12; Read-Series $s 'zs6'
     Wait-Tor 'snow' 150
@@ -855,6 +918,10 @@ function Phase-FinalReal {
     $script:Real.heiseFinal = [regex]::Matches($log, 'outbound/direct\[direct\]: outbound connection to 193\.99\.144\.8\d').Count
     $script:Real.checkFinal = [regex]::Matches($log, 'outbound/socks\[tor-check\]: outbound connection to www\.example\.org').Count
     $script:Real.udpDirect = [regex]::Matches($log, 'outbound/direct\[direct\]: outbound packet connection').Count
+    $script:Real.zr2tor = [regex]::Matches($log, 'outbound/socks\[tor-app1\]: outbound connection to ' + [regex]::Escape($K['zr2'])).Count
+    $script:Real.zr5tor = [regex]::Matches($log, 'outbound/socks\[tor\]: outbound connection to www\.iana\.org').Count
+    # only the clock, the percentage and the tag of each step, never the rest of the line
+    $script:Real.snowSteps = @([regex]::Matches((Read-Shared "$Lab\work\tor-snow\notice.log"), '(\d\d:\d\d:\d\d)\.\d+ \[notice\] Bootstrapped (\d+)% \((\w+)\)') | ForEach-Object { "$($_.Groups[1].Value) $($_.Groups[2].Value) $($_.Groups[3].Value)" })
     Stop-Tunnel $t 'ctrlc'
     Stop-Tor 'snow'
 }

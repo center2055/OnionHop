@@ -6,7 +6,7 @@ import json
 import re
 import sys
 
-import recommended
+import oneplan
 
 DNS_THROUGH_TOR = "1.1.1.1"          # only ever reached through the SOCKS port, never directly
 
@@ -214,7 +214,7 @@ def main():
         {"kind": "country", "value": "de", "path": "direct"},
         {"kind": "country", "value": "de", "path": "blocked"},
     ]
-    # The recommended plan as one piece (recommended.py). The names with "e1..." are fixed, because a rule or list holds them.
+    # The recommended plan as one piece (oneplan.py, the same file as in the lab for Linux). The names with "e1..." are fixed, because a rule or list holds them.
     final_sites = [
         {"kind": "category", "value": "category-ads-all", "path": "blocked"},
         {"kind": "domain", "value": "both.example", "path": "blocked"},
@@ -226,6 +226,7 @@ def main():
     ]
     a = env["apps"]
     final = {
+        "system": "windows", "interface": "@IFACE@", "log": "@LOG@", "epoch": 6, "onion_port": 19081,
         "default": "tor", "socks": 19050, "dns": DNS_THROUGH_TOR, "lists": env["srs"], "sites": final_sites,
         "apps": [{"paths": a["tor"], "path": "tor", "login": "app1"}, {"regex": a["folder"][0], "path": "tor", "login": "app2"},
                  {"regex": r"(?i)(^|[\\/])" + re.escape(a["name"][0]) + "$", "path": "tor", "login": "app3"},
@@ -236,10 +237,14 @@ def main():
         "search": [env["suffix"]] if env["suffix"] else [], "switch_port": 19090, "switch_secret": "lab",
     }
     configs = {
-        "final-whole": recommended.build(final),
-        "final-both": recommended.build({**final, "sites": sites_blocked}),
-        "final-some": recommended.build({**final, "default": "direct"}),
-        "final-real": recommended.build({**final, "socks": 19150, "sites": final_sites[:1] + final_sites[4:5], "engine_names": ["@ENGINENAMES@"],
+        "final-whole": oneplan.build(final),
+        "final-both": oneplan.build({**final, "sites": sites_blocked}),
+        "final-some": oneplan.build({**final, "default": "direct"}),
+        "final-some-open": oneplan.build({**final, "default": "direct", "test_unknown_open": True}),
+        "final-plain": oneplan.build({**final, "sites": final_sites[:4]}),       # no country, no range
+        "final-front": oneplan.build({**final, "test_dns": "front"}),
+        "final-late": oneplan.build({**final, "test_dns": "late"}),
+        "final-real": oneplan.build({**final, "socks": 19150, "sites": final_sites[:1] + final_sites[4:5], "engine_names": ["@ENGINENAMES@"],
                                          "check": {"name": "www.example.org", "port": 80, "login": "check"}}),
         "whole": plan(env),
         "whole-loose": plan(env, strict=False, nx_empty=False),

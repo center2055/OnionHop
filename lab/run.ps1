@@ -51,6 +51,7 @@ try {
     }
     New-Item -ItemType Directory -Force "$Lab\curl", "$Lab\tor" | Out-Null
     Copy-Item "$env:SystemRoot\System32\curl.exe" "$Lab\curl\DirectCurl.exe"
+    Copy-Item "$env:SystemRoot\System32\curl.exe" "$Lab\curl\TorCurl.exe"
     foreach ($j in $jobs) { [void]$j.WaitForExit(130000) }
     $bad = $false
     foreach ($d in $downloads) {
@@ -105,7 +106,7 @@ try {
     $CountryIp = '193.99.144.80'; $RangeIp = '1.0.0.1'
     $Apps['torshort'] = Get-ShortPath $Apps.tor; $Apps['blockedshort'] = Get-ShortPath $Apps.blocked
     $envFile = @{
-        apps = @{ tor = @($Apps.tor, $Apps.torshort); direct = @($Apps.direct, "$Lab\curl\DirectCurl.exe"); blocked = @($Apps.blocked, $Apps.blockedshort)
+        apps = @{ tor = @($Apps.tor, $Apps.torshort, "$Lab\curl\TorCurl.exe"); direct = @($Apps.direct, "$Lab\curl\DirectCurl.exe"); blocked = @($Apps.blocked, $Apps.blockedshort)
             folder = @('(?i)^' + [regex]::Escape("$Lab\Folder App\")); name = @('NamedApp.exe') }
         engine = @($Apps.engine, $Apps.faketor, $TorExe, $Lyrebird); runner = $runner; srs = "$Lab\srs"; suffix = $Suffix
         countryIp = $CountryIp; rangeIp = $RangeIp; lanRoutes = $lan

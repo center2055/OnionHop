@@ -453,12 +453,74 @@ function Report-Final {
         $slow = @($ms | Where-Object { $_ -lt 0 -or $_ -gt 3000 }).Count
         Row $g "direct program opens a new site every second, $($x[1])" $(if ($x[2]) { 'none waits' } else { 'fact' }) "$($ms.Count) sites, $slow failed or took longer than 3 s: $($ms -join ' ') ms (-1 = failed)" $(if ($x[2]) { $slow -eq 0 -and $ms.Count -gt 0 } else { 'info' })
     }
-    Row $g 'Tor program, a German site' 'direct to its address' "$(Txt $R.zr1); direct connections to its address: $($Real.heiseFinal)" ($R.zr1.status -and $Real.heiseFinal -gt 0 -and "$($R.zr1.res)" -notlike '*198.18.*')
-    Row $g 'Tor program, a site that is not in Germany' 'Tor, made-up address' (Txt $R.zr2) ($R.zr2.status -and "$($R.zr2.res)" -like '*198.18.*')
+    Row $g 'Tor program, a German site' 'direct to its address' "$(Txt $R.zr1); direct connections to its address: $($Real.heiseFinal)" ($R.zr1.status -and $Real.heiseFinal -gt 0 -and "$($R.zr1.res)" -notmatch '198\.1[89]\.')
+    Row $g 'Tor program, a site that is not in Germany' 'Tor, made-up address' ("$(Txt $R.zr2); connections to it with the program's login: $($Real.zr2tor)") ($R.zr2.status -and "$($R.zr2.res)" -match '198\.1[89]\.' -and $Real.zr2tor -gt 0)
     Row $g 'Tor program, a real .onion site, own question' 'answer' (Txt $R.zr3) ([bool]$R.zr3.status)
     Row $g 'the check of OnionHop itself' 'answer through Tor with the login of the check' "$(Txt $R.zr4); connections with that login: $($Real.checkFinal)" ($R.zr4.status -and $Real.checkFinal -gt 0)
-    Row $g 'program without a rule' 'answer through Tor' (Txt $R.zr5) ([bool]$R.zr5.status)
+    Row $g 'program without a rule' 'answer through Tor' "$(Txt $R.zr5); connections to it without a login: $($Real.zr5tor)" ($R.zr5.status -and $Real.zr5tor -gt 0)
+    Row $g 'where a page comes out (Cloudflare says T1): Tor program' 'Tor' "$($Real.wayTor)" ($Real.wayTor -like 'Tor*')
+    Row $g 'the same, program without a rule' 'Tor' "$($Real.wayOther)" ($Real.wayOther -like 'Tor*')
+    Row $g 'the same, direct program' 'not Tor' "$($Real.wayDirect)" ($Real.wayDirect -like 'not Tor*')
+    Row $g 'steps of the Tor with Snowflake (clock, percent, step)' 'fact' "$(@($Real.snowSteps) -join ', ')" 'info'
     Row $g 'time to the first byte of a new name' 'fact' "$($Real.timesFinal) ms" 'info'
+}
+
+function Report-FinalMore {
+    function Real($r) { return ($r -and @($r.ans).Count -gt 0 -and -not (Fake4 $r)) }
+    function TorConnects([string]$id) { return @(TorSaw $id | Where-Object { $_.kind -eq 'connect' }) }
+    function Way([string]$id) { return ((Txt $R[$id]) + '; Tor: ' + (TorText $id) + (Leak $id)) }
+    function ToTor([string]$id, [string]$login) { return ((IsTor $R[$id]) -and "$($R[$id].login)" -eq $login -and (NoLeak $id) -and @(TorConnects $id | Where-Object { $_.atyp -eq 'name' }).Count -gt 0) }
+    function Refused([string]$id) { return ($R[$id].err -and @(TorConnects $id).Count -eq 0 -and (NoLeak $id)) }
+    function Left([int]$port) { return @($Capture.events | Where-Object { $_.dst -eq '9.9.9.9' -and $_.proto -eq 'udp' -and $_.dport -eq $port }).Count }
+    $quick = 1500
+    $g = 'Counter test of the capture, without a tunnel'
+    Row $g 'question through the Windows DNS service' 'seen in the capture' (WireText 'n1') (@(WireDns 'n1').Count -gt 0)
+    Row $g 'own UDP question to the network DNS server' 'seen in the capture' (WireText 'n2') (@(WireDns 'n2').Count -gt 0)
+
+    $g = 'Shared plan, whole computer: place of the DNS rule'
+    Row $g 'bridge program, TCP to port 53 of a server outside' 'goes out untouched, real answer' (Way 'ga1') ((Real $R.ga1) -and @(Wire 'ga1').Count -gt 0)
+    Row $g 'bridge program, UDP question to 8.8.8.8' 'caught' (Way 'ga2') ((Fake4 $R.ga2) -and (NoLeak 'ga2'))
+    Row $g 'Tor program, TCP question to 8.8.8.8' 'caught' (Way 'ga5') ((Fake4 $R.ga5) -and (NoLeak 'ga5'))
+    Row $g "question to the tunnel's own DNS server" 'answer' (Way 'ga3') ((Fake4 $R.ga3) -and (NoLeak 'ga3'))
+    Row $g "address beside the tunnel's own one" 'refused' (Txt $R.ga4) ($R.ga4.err -like '*Refused*')
+    Row $g 'blocked range, bare address, port 80 / port 81' 'nobody is reached' "$(Txt $R.ga6) / $(Txt $R.ga7)" ($R.ga6.err -and $R.ga7.err)
+    Row $g 'counter test, DNS rule for all servers at the front: bridge program, TCP to port 53' 'caught by the tunnel' (Way 'gd1') ((Fake4 $R.gd1) -and (NoLeak 'gd1'))
+    $late = @($Tunnels | Where-Object { $_.config -eq 'final-late' })[0]
+    Row $g 'no rule for the own DNS server, its range refused by the rule for old addresses' 'answer all the same: the tunnel takes these questions before the rules' "names ready after $($late.readyMs) ms (-1 = never); own question: $(Txt $R.gd2); site: $(Txt $R.gd3)" ($late.started -and $late.readyMs -ge 0 -and (Fake4 $R.gd2) -and (IsTor $R.gd3))
+
+    $g = 'Shared plan, whole computer, port for .onion in the same configuration'
+    Row $g 'proxy file (PAC) for .onion only, .NET program' 'Tor gets the name' ("$($R.ow1); Tor: $(TorText 'ow1')" + (Leak 'ow1')) (@(TorSaw 'ow1' | Where-Object { $_.atyp -eq 'name' }).Count -gt 0 -and (NoLeak 'ow1'))
+    Row $g 'the same program, ordinary name' 'as always: through the tunnel' ("$($R.ow2); Tor: $(TorText 'ow2')" + (Leak 'ow2')) (@(TorConnects 'ow2').Count -gt 0 -and (NoLeak 'ow2'))
+    foreach ($b in 'chrome', 'edge', 'firefox') { Row $g "proxy file (PAC) for .onion only, $b" 'Tor gets the name' ("installed: $($R["x$b"]); Tor: $(TorText "x$b")" + (Leak "x$b")) $(if ($R["x$b"]) { @(TorSaw "x$b" | Where-Object { $_.atyp -eq 'name' }).Count -gt 0 -and (NoLeak "x$b") } else { 'info' }) }
+
+    $g = 'Shared plan without a country rule'
+    Row $g 'Tor program' 'Tor gets the name, own login' (Way 'gb1') (ToTor 'gb1' 'app1')
+    Row $g 'the same, started through its short 8.3 path' 'the same' (Way 'gb17') (ToTor 'gb17' 'app1')
+    Row $g 'Tor program, made-up IPv6 address' 'the same' (Way 'gb2') (ToTor 'gb2' 'app1')
+    Row $g 'program without a rule' 'Tor, no login' (Way 'gb3') (ToTor 'gb3' '')
+    Row $g 'direct program' 'direct, Tor is not asked' (Way 'gb4') ((IsNet $R.gb4) -and @(TorSaw 'gb4').Count -eq 0)
+    Row $g 'blocked program' 'refused' (Way 'gb5') (Refused 'gb5')
+    Row $g 'category blocked, direct program' 'refused' (Way 'gb6') (Refused 'gb6')
+    Row $g 'site direct by name, Tor program' 'direct' (Way 'gb15') ((IsNet $R.gb15) -and @(TorSaw 'gb15').Count -eq 0)
+    Row $g '.onion, own question' 'Tor gets the name, own login' (Way 'gb7') (ToTor 'gb7' 'app1')
+    Row $g '.onion through the proxy port, curl' 'Tor gets the name' ("$($R.ow3); Tor: $(TorText 'ow3')") (@(TorSaw 'ow3' | Where-Object { $_.atyp -eq 'name' }).Count -gt 0)
+    Row $g 'UDP: Tor program / direct program' 'refused at once / answer' "$(Txt $R.gb8) / $(Txt $R.gb9)" (-not $R.gb8.answer -and $R.gb8.ms -lt $quick -and $R.gb9.answer)
+    Row $g 'bridge program, front name in EngineNames' 'direct, real address' (Way 'gb10') ((IsNet $R.gb10) -and "$($R.gb10.res)" -notmatch '198\.1[89]\.|fd6f:' -and @(TorSaw 'gb10').Count -eq 0)
+    Row $g 'bridge program, name that is not in EngineNames' 'direct, made-up address in between' (Way 'gb11') ((IsNet $R.gb11) -and "$($R.gb11.res)" -match '198\.1[89]\.' -and @(TorSaw 'gb11').Count -eq 0)
+    Row $g 'TXT question / TXT question for a name that does not exist' 'through Tor / known at once' "$(Way 'gb12') / $(Way 'gb13')" (@($R.gb12.ans).Count -gt 0 -and (NoLeak 'gb12') -and $R.gb13.ms -lt $quick -and @($R.gb13.ans).Count -eq 0 -and (NoLeak 'gb13'))
+    Row $g 'HTTPS question' 'empty, nobody is asked' (Way 'gb16') ($R.gb16 -and @($R.gb16.ans).Count -eq 0 -and @(TorSaw 'gb16').Count -eq 0 -and (NoLeak 'gb16'))
+    Row $g 'the check of OnionHop itself, asked by a program that goes direct' 'Tor, login check' (Way 'gb14') ((IsTor $R.gb14 'check') -and (NoLeak 'gb14'))
+
+    $g = 'One packet per socket, 40 sockets: how many leave the computer'
+    Row $g 'whole computer, Tor program' '0' "$(Left 4483) of $($R.gf2.sent)" ((Left 4483) -eq 0 -and $R.gf2.sent -eq 40)
+    Row $g 'whole computer, direct program' 'fact' "$(Left 4482) of $($R.gf1.sent)" 'info'
+    Row $g 'only some programs, chosen program' '0' "$(Left 4484) of $($R.gf3.sent)" ((Left 4484) -eq 0 -and $R.gf3.sent -eq 40)
+    Row $g 'only some programs, blocked program' '0' "$(Left 4485) of $($R.gf4.sent)" ((Left 4485) -eq 0 -and $R.gf4.sent -eq 40)
+    Row $g 'only some programs, program without a rule' 'fact' "$(Left 4486) of $($R.gf5.sent)" 'info'
+    Row $g 'only some programs, direct program' 'fact' "$(Left 4487) of $($R.gf6.sent)" 'info'
+    Row $g 'counter test, only some programs, no rule for programs that cannot be named: chosen program' 'they leave' "$(Left 4488) of $($R.gf7.sent)" ((Left 4488) -gt 0)
+    Row $g 'the same, program without a rule' 'fact' "$(Left 4489) of $($R.gf8.sent)" 'info'
+    Row $g 'only some programs: the check of OnionHop itself, asked by a program without a rule' 'Tor, login check' (Way 'gc1') (IsTor $R.gc1 'check')
 }
 
 function Report-Gateway {
@@ -467,13 +529,13 @@ function Report-Gateway {
         long = '120 connections of a blocked program refused, then Tor gone and 40 of a Tor program refused'
         gone = 'Tor gone, 40 connections of a Tor program refused'; hang = 'Tor does not answer, 40 connections of a Tor program wait'; blocked6 = '40 IPv6 connections of a blocked program refused, a second IPv6 way exists' }
     $cure = @{ '' = ''; off = ', dead gateway detection off'; late = ', detection switched off only afterwards'; six = ''; sixoff = ', dead gateway detection off' }
-    $plan = @{ 'whole' = 'default route in two halves (the plan)'; 'whole-mixed' = 'two halves, stack mixed'; 'whole-one' = 'one default route (as sing-box sets it)'; 'whole-one-mixed' = 'one default route, stack mixed'; 'whole-one-accept' = 'one default route, stack mixed, refused only after the connection was taken'
+    $plan = @{ 'whole' = 'default route in two halves (the plan)'; 'whole-mixed' = 'two halves, stack mixed'; 'whole-one' = 'one default route (as sing-box sets it)'; 'final-plain' = 'shared plan, default route in quarters'; 'whole-one-mixed' = 'one default route, stack mixed'; 'whole-one-accept' = 'one default route, stack mixed, refused only after the connection was taken'
         'old-mixed' = 'as OnionHop 3.13: one default route, stack mixed, outbound "block" instead of reject'; 'old-gvisor' = 'the same with stack gvisor' }
     foreach ($v in $Gateway) {
         $n = $v[0]
         $all = @($R["gs$n"].series | Where-Object { $_ }); $slow = @($all | Where-Object { [int](($_ -split ':')[1] -replace 'ms', '') -gt 3500 }).Count
         $w = @($Capture.events | Where-Object { (Between $_ $v[4] $v[5]) -and $_.src -notlike '172.19.*' -and $_.src -notlike 'fdfe:*' })
-        $fake = @($w | Where-Object { $_.dst -like '198.1[89].*' -or $_.dst -like 'fdfe:dcba:98*' }).Count
+        $fake = @($w | Where-Object { $_.dst -like '198.1[89].*' -or $_.dst -like 'fdfe:dcba:98*' -or $_.dst -like 'fd6f:*' }).Count
         $bare = @($w | Where-Object { $_.dst -eq $RangeIp }).Count
         $udp = @($w | Where-Object { $_.dst -eq '9.9.9.9' -and $_.proto -eq 'udp' }).Count
         $six = @($w | Where-Object { $_.dst -like '2606:*' }).Count
@@ -496,6 +558,7 @@ function Write-Report {
         'd' { Report-Questions }
         'e' { Report-Gateway }
         'f' { Report-Final }
+        'g' { Report-FinalMore }
     }
     $left = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'OnionHopLab*' }).Count
     $fw = @(Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'sing-tun*' }).Count

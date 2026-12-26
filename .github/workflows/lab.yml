@@ -14,14 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [a, b, c, d, e, f]
-        os: [windows-2025]
-        include:
-          - {os: windows-11-arm, part: a}
-          - {os: windows-11-arm, part: b}
-          - {os: windows-11-arm, part: d}
-          - {os: windows-11-arm, part: e}
-          - {os: windows-11-arm, part: f}
+        part: [e, f, g]          # second look: only the parts with the shared plan. All parts: a, b, c, d (c not on ARM)
+        os: [windows-2025, windows-11-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     continue-on-error: true
@@ -47,6 +41,7 @@ jobs:
           path: out
           retention-days: 14
   onion:
+    if: false                    # not needed for the second look
     strategy:
       fail-fast: false
       matrix:
