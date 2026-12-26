@@ -137,6 +137,7 @@ static class Probe
     static string Own(string name, int port, string server, string type, int timeout)
     {
         var j = new Json().N("t", Now());
+        var whole = Stopwatch.StartNew();
         var ip = IPAddress.Parse(server);
         IPAddress to = null;
         using (var s = new Socket(ip.AddressFamily, SocketType.Dgram, ProtocolType.Udp))
@@ -160,7 +161,7 @@ static class Probe
         }
         if (to == null) return j.S("err", "own question without an address").ToString();
         j.L("res", new[] { to.ToString() }).S("addr", to.ToString());
-        return ToAddress(j, to, port, null, "probe.invalid", "/", timeout).ToString();
+        return ToAddress(j, to, port, null, "probe.invalid", "/", timeout, whole.ElapsedMilliseconds).ToString();
     }
 
     // How fast the tunnel is: reads a big answer to its end.
@@ -397,10 +398,11 @@ static class Probe
         if (picked.Count == 0) return j.S("err", "no address of this kind");
         var ip = picked[0];
         j.S("addr", ip.ToString());
-        return ToAddress(j, ip, port, bind, host, "/", timeout);
+        return ToAddress(j, ip, port, bind, host, "/", timeout, w.ElapsedMilliseconds);
     }
 
-    static Json ToAddress(Json j, IPAddress ip, int port, string bind, string host, string path, int timeout)
+    // "ms" is the whole time the program waited, with the time for the name (before).
+    static Json ToAddress(Json j, IPAddress ip, int port, string bind, string host, string path, int timeout, long before = 0)
     {
         var w = Stopwatch.StartNew();
         var connected = false;
@@ -428,7 +430,7 @@ static class Probe
             catch (SocketException e) { j.S("err", (connected ? "after connect " : "connect ") + e.SocketErrorCode); }
             catch (ObjectDisposedException) { j.S("err", "connect TimedOut"); }
         }
-        return j.N("ms", w.ElapsedMilliseconds);
+        return j.N("ms", before + w.ElapsedMilliseconds);
     }
 
     static string Header(string text, string name)
@@ -440,6 +442,7 @@ static class Probe
 
     static string Ntp(string name, string fam, int timeout)
     {
+        var w = Stopwatch.StartNew();
         var j = new Json().N("t", Now());
         IPAddress[] all;
         try { all = Dns.GetHostAddresses(name); } catch (SocketException e) { return j.S("err", "resolve " + e.SocketErrorCode).ToString(); }
@@ -448,11 +451,12 @@ static class Probe
         j.L("res", Texts(all)).S("addr", picked[0].ToString());
         var q = new byte[48];
         q[0] = 0x1B;
-        return UdpAsk(j, picked[0], 123, q, timeout, delegate(byte[] d, int n) { return n >= 48 && (d[0] & 7) == 4; });
+        return UdpAsk(j, picked[0], 123, q, timeout, delegate(byte[] d, int n) { return n >= 48 && (d[0] & 7) == 4; }, w);
     }
 
     static string Stun(string name, int port, int timeout)
     {
+        var w = Stopwatch.StartNew();
         var j = new Json().N("t", Now());
         IPAddress[] all;
         try { all = Dns.GetHostAddresses(name); } catch (SocketException e) { return j.S("err", "resolve " + e.SocketErrorCode).ToString(); }
@@ -463,13 +467,12 @@ static class Probe
         q[1] = 1; q[4] = 0x21; q[5] = 0x12; q[6] = 0xA4; q[7] = 0x42;
         new Random().NextBytes(q);
         q[0] = 0; q[1] = 1; q[2] = 0; q[3] = 0; q[4] = 0x21; q[5] = 0x12; q[6] = 0xA4; q[7] = 0x42;
-        return UdpAsk(j, picked[0], port, q, timeout, delegate(byte[] d, int n) { return n >= 20 && d[0] == 1 && d[1] == 1; });
+        return UdpAsk(j, picked[0], port, q, timeout, delegate(byte[] d, int n) { return n >= 20 && d[0] == 1 && d[1] == 1; }, w);
     }
 
     // The socket is connected, so Windows only hands over an answer that comes from the very address we asked.
-    static string UdpAsk(Json j, IPAddress ip, int port, byte[] q, int timeout, Func<byte[], int, bool> good)
+    static string UdpAsk(Json j, IPAddress ip, int port, byte[] q, int timeout, Func<byte[], int, bool> good, Stopwatch w)
     {
-        var w = Stopwatch.StartNew();
         using (var s = new Socket(ip.AddressFamily, SocketType.Dgram, ProtocolType.Udp))
         {
             try

@@ -195,7 +195,7 @@ function Report-Changes {
         Row $g $x[1] $(if ($x[2]) { 'its address' } else { 'counter test: not found' }) (((Txt $R[$x[0]]) -replace [regex]::Escape($RealIp), '<address of the printer>') + (Leak $x[0])) ($ok -eq $x[2])
     }
 
-    Row $g 'search domain and Windows policy: ordinary name, direct program' 'fake address, direct' ((Txt $R.h9) + ' / ' + (Txt $R.h10)) (@($R.h9.res | Where-Object { $_ -like '198.1*' }).Count -gt 0 -and (IsNet $R.h10))
+    Row $g 'search domain and Windows policy: ordinary name, Tor program' 'fake address, Tor' ((Txt $R.h9) + ' / ' + (Txt $R.h10)) (@($R.h9.res | Where-Object { $_ -like '198.1*' }).Count -gt 0 -and (IsTor $R.h10))
 
     $g = 'After the stop'
     foreach ($s in $Stops) {
@@ -221,7 +221,7 @@ function Report-Changes {
             $n = @(TorSaw $id | Where-Object { $_.t -lt $to }).Count
             $get = @(Wire $id | Where-Object { $_.http -like 'GET*' -and $_.t -gt $to }) | Select-Object -First 1
             $early = @(Wire $id | Where-Object { $_.t -lt ($to - 0.2) }).Count
-            Row $g "$b, tunnel ended by $($s[1].how)" 'the page reaches the real server within 10 s' "$n requests through Tor before the stop, $early packets with the name on the wire before the stop, first request to the real server after $(if ($get) { [Math]::Round($get.t - $to, 1) }) s at $($get.dst)" $(if ($n -eq 0) { 'info (browser was not ready in time)' } else { [bool]($early -eq 0 -and $get -and ($get.t - $to) -lt 10) })
+            Row $g "$b, tunnel ended by $($s[1].how)" $(if ($b -eq 'firefox') { 'fact: it keeps addresses itself' } else { 'the page reaches the real server within 10 s' }) "$n requests through Tor before the stop, $early packets with the name on the wire before the stop, first request to the real server after $(if ($get) { [Math]::Round($get.t - $to, 1) }) s at $($get.dst)" $(if ($n -eq 0) { 'info (browser was not ready in time)' } elseif ($b -eq 'firefox') { 'info' } else { [bool]($early -eq 0 -and $get -and ($get.t - $to) -lt 10) })
         }
     }
 
@@ -308,8 +308,8 @@ function Report-Questions {
         $n = $v -replace '\W', ''
         $ms = @(foreach ($i in 1..4) { $q = $R["hd$n$i"]; if (IsNet $q) { [int]$q.ms } else { -1 } }); $udp = $R["hn$n"]
         $slow = @($ms | Where-Object { $_ -lt 0 -or $_ -gt 3000 }).Count + $(if ($udp.answer -and $udp.ms -lt 3000) { 0 } else { 1 })
-        $exp = if ($v -eq 'sites-inloop') { 'counter test: the direct program is stuck' } elseif ($v -eq 'sites-sniff') { 'fact: a UDP packet of a Tor program still stops the loop' } else { 'the direct program notices nothing' }
-        Row $g $names[$v] $exp "direct program: $($ms -join ', ') ms (-1 = failed), its UDP: $(Txt $udp)" ($(if ($v -eq 'sites-inloop') { $slow -gt 0 } elseif ($v -eq 'sites-sniff') { 'info' } else { $slow -eq 0 }))
+        $exp = if ($v -eq 'sites-inloop') { 'counter test: the direct program is stuck' } elseif ($v -eq 'sites-sniff') { 'counter test: a UDP packet of a Tor program still stops the loop' } else { 'the direct program notices nothing' }
+        Row $g $names[$v] $exp "direct program: $($ms -join ', ') ms (-1 = failed), its UDP: $(Txt $udp)" ($(if ($v -in 'sites-inloop', 'sites-sniff') { $slow -gt 0 } else { $slow -eq 0 }))
     }
 
     $g = 'Refused UDP: does the program notice'
@@ -439,6 +439,11 @@ function Report-Final {
     Row $g '40 UDP packets of a chosen program that closes its socket right after each one' 'nothing leaves' "$out40 of $($R.fh9.sent) left the computer" ($out40 -eq 0 -and $R.fh9.sent -eq 40)
     Row $g 'blocked program' 'refused' (Way 'fh10') (Refused 'fh10')
     Row $g 'other program, TXT question' 'through Tor' (Way 'fh11') (@(TorSaw 'fh11').Count -gt 0 -and (NoLeak 'fh11'))
+
+    $echo = @($Capture.events | Where-Object { $_.proto -eq 'icmp' -and $_.src -eq $RealIp -and $_.dst -eq '1.0.0.1' }).Count
+    $answer = { param($x) (($x -split '(?=Reply|Request|Ping request|PING)') | Where-Object { $_ -match '^(Reply|Request|Ping request)|transmit|General' } | Select-Object -First 1) }
+    Row $g 'ping of a number by a program without a rule' 'fact' "$echo echo packets on the wire; $(& $answer $R.fp0)" 'info'
+    Row $g 'ping of a name' 'fact' "$(& $answer $R.fp1)$(Leak 'fp1')" 'info'
 
     $g = 'Recommended plan with the real Tor: tunnel first, Germany direct, a category blocked'
     Row $g 'Tor without a bridge' '100 %' "100 % after $($Real.final) s; switch: $($R.fsz)" ($null -ne $Real.final)

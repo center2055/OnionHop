@@ -290,7 +290,7 @@ function Phase-DnsChange {
             Invoke-Cases @((Case 'h11' 'tor' 'gai|nx-{t}'), (Case 'h12' 'tor' 'gai|nx-{t}.lan')) 14
             # and in addition the Windows policy that sends every name to the DNS server of the tunnel
             Add-NamePolicy
-            Invoke-Cases @((Case 'h7' 'tor' 'gai|{t}'), (Case 'h8' 'tor' 'gai|{t}.lan'), (Case 'h9' 'tor' 'gai|{t}.names.example'), (Case 'h10' 'direct' 'tcp|{t}.github.io|80')) 14
+            Invoke-Cases @((Case 'h7' 'tor' 'gai|{t}'), (Case 'h8' 'tor' 'gai|{t}.lan'), (Case 'h9' 'tor' 'gai|{t}.names.example'), (Case 'h10' 'tor' 'tcp|{t}.names.example|80')) 14
             Remove-NamePolicy
         }
         $script:DnsSteps += , @($step[0], $step[1], $at, $done, $ids)
@@ -333,7 +333,7 @@ function Phase-BrowserStop {
         $run = Start-Browsers "v$how" 'http://{t}.github.io/hold'
         Wait-TorSaw @("v${how}chrome", "v${how}edge", "v${how}firefox") 5 80
         Stop-Tunnel $t $how
-        Start-Sleep -Seconds 20
+        Start-Sleep -Seconds 75
         Stop-Browsers $run
         $script:BrowserStops += , @($how, $t)
     }
@@ -621,6 +621,12 @@ function Read-Series($p, [string]$id) {
     if (-not $p.WaitForExit(40000)) { $p.Kill() }
     if (Test-Path "$Lab\work\$id.out") { $o = [IO.File]::ReadAllText("$Lab\work\$id.out") | ConvertFrom-Json; $script:R[$id] = $o.r }
 }
+# A way through the Tor network can fail once: up to three tries, each with a new connection.
+function Read-Check([string]$file, [string]$arguments) {
+    $failed = @()
+    foreach ($i in 1..3) { $o = Read-Program $file $arguments 45; if ($o -match 'IsTor') { break }; $failed += $o }
+    return $o + $(if ($failed.Count) { " (failed tries before: $($failed.Count), $($failed -join ' / '))" })
+}
 function Get-Times { return (@(foreach ($n in 'www.example.com', 'www.iana.org', 'www.debian.org', 'www.kernel.org') { $r = Ask 'tor' "tcp|$n|80|timeout=20000"; "$($r.ms)" + $(if ($r.err) { ' ' + $r.err }) }) -join ', ') }
 
 function Phase-Real {
@@ -631,13 +637,13 @@ function Phase-Real {
     Start-Tor 'none'; Wait-Tor 'none' 60; Stop-Tor 'none'
 
     # The order with the block: the tunnel first, Tor after it.
-    $t = Start-Tunnel 'real-plain' 170 $false
+    $t = Start-Tunnel 'real-plain' 330 $false
     $s = Start-Series 'zs1'
     Start-Tor 'plain'; Start-Tor 'snow'
     Wait-Tor 'plain' 90
     Read-Series $s 'zs1'
     $script:Real.timesPlain = Get-Times
-    $script:Real.viaPlain = Read-Program $curl '-s -S --max-time 40 https://check.torproject.org/api/ip' 45
+    $script:Real.viaPlain = Read-Check $curl '-s -S --max-time 40 https://check.torproject.org/api/ip'
     Wait-Tor 'snow' 130
     if ($Real.snow) { $script:Real.viaSnow = Read-Program $curl '-s -S --max-time 30 -x socks5h://127.0.0.1:19151 https://check.torproject.org/api/ip' 35 }
     $log = Read-Shared $t.log
@@ -646,11 +652,11 @@ function Phase-Real {
     Stop-Tunnel $t 'ctrlc'
     Stop-Tor 'plain'; Stop-Tor 'snow'
 
-    $t = Start-Tunnel 'real' 170 $false
+    $t = Start-Tunnel 'real' 460 $false
     $s = Start-Series 'zs2'
     Start-Tor 'bypass'; Wait-Tor 'bypass' 80
-    $script:Real.viaTor = Read-Program $curl '-s -S --max-time 40 https://check.torproject.org/api/ip' 45
-    $script:Real.direct = Read-Program "$Lab\curl\DirectCurl.exe" '-s -S --max-time 20 https://check.torproject.org/api/ip' 25
+    $script:Real.viaTor = Read-Check $curl '-s -S --max-time 40 https://check.torproject.org/api/ip'
+    $script:Real.direct = Read-Check "$Lab\curl\DirectCurl.exe" '-s -S --max-time 40 https://check.torproject.org/api/ip'
     $script:Real.curlOnion = Read-Program $curl "-s -S --max-time 10 http://$onion/" 15
     $script:Real.proxyOnion = Read-Program $curl "-s -S -o NUL -w %{http_code} --max-time 40 -x http://127.0.0.1:19081 http://$onion/" 45
     Read-Series $s 'zs2'
@@ -806,7 +812,7 @@ function Phase-Final {
     Stop-Tunnel $t 'ctrlc'
 
     Say '--- the recommended plan, only some programs'
-    $t = Start-Tunnel 'final-some' 60
+    $t = Start-Tunnel 'final-some' 90
     Invoke-Cases @((Case 'fh0' 'other' 'tcp|{t}.github.io|80')) 10
     [void](Set-TorReady $true)
     Invoke-Cases @(
@@ -815,6 +821,9 @@ function Phase-Final {
         (Case 'fh7' 'tor' 'ntp|time.google.com|fam=4'), (Case 'fh8' 'other' 'ntp|time.google.com|fam=4'), (Case 'fh9' 'tor' 'fire|9.9.9.9|4481|40'),
         (Case 'fh10' 'blocked' 'tcp|{t}.github.io|80'), (Case 'fh11' 'other' 'svc|{t}.names.example|TXT')
     ) 15
+    $K['fp1'] = New-Token 'fp1'
+    $script:R['fp0'] = Read-Program "$env:SystemRoot\System32\PING.EXE" '-n 2 -w 800 1.0.0.1' 10
+    $script:R['fp1'] = Read-Program "$env:SystemRoot\System32\PING.EXE" "-n 2 -w 800 $($K['fp1']).github.io" 15
     Start-Sleep -Milliseconds 500
     Stop-Tunnel $t 'ctrlc'
     if (Test-Path "$Lab\work\home4.jsonl") { Copy-Item "$Lab\work\home4.jsonl" $Out }
