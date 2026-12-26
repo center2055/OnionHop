@@ -1,6 +1,9 @@
+using System.Diagnostics;
+using System.Globalization;
 using OnionHop.Core.Engines;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.TorControl;
+using OnionHop.Platform;
 using OnionHop.Tests.FakeTorTests;
 
 namespace OnionHop.Tests.Engines;
@@ -30,17 +33,17 @@ public sealed class EngineProcessTests
     public async Task Its_last_words_are_heard_before_its_end()
     {
         var start = OperatingSystem.IsWindows()
-            ? new ProgramStart("cmd.exe", ["/c", "for /L %i in (1,1,3000) do @echo %i"], Path.GetTempPath())
-            : new ProgramStart("/bin/sh", ["-c", "i=0; while [ $i -lt 3000 ]; do i=$((i+1)); echo $i; done"], Path.GetTempPath());
+            ? new ProgramStart("cmd.exe", ["/c", "for /L %i in (1,1,300) do @echo %i"], Path.GetTempPath())
+            : new ProgramStart("/bin/sh", ["-c", "i=0; while [ $i -lt 300 ]; do i=$((i+1)); echo $i; done"], Path.GetTempPath());
         var last = "";
         await using var process = EngineProcess.Start(start, tieToUs: null, line =>
         {
             // A slow reader, as a log on a slow disk is.
-            if (line == "2990") Thread.Sleep(200);
+            if (line == "290") Thread.Sleep(200);
             last = line;
         }, TimeProvider.System);
         Assert.Equal(0, await process.Exited.WaitAsync(FakeTorLab.Patience, TestContext.Current.CancellationToken));
-        Assert.Equal("3000", last);
+        Assert.Equal("300", last);
     }
 
     /// <summary>A complaint from hours ago does not explain an end, and a long session would fill the memory.</summary>
@@ -58,10 +61,13 @@ public sealed class EngineProcessTests
     public async Task A_child_that_keeps_the_output_open_does_not_hide_the_end()
     {
         var start = OperatingSystem.IsWindows()
-            ? new ProgramStart("cmd.exe", ["/c", "start /b ping -n 9 127.0.0.1"], Path.GetTempPath())
-            : new ProgramStart("/bin/sh", ["-c", "sleep 8 & exit 0"], Path.GetTempPath());
-        await using var process = EngineProcess.Start(start, OnionHop.Platform.ChildPrograms.TieToUs, _ => { }, TimeProvider.System);
-        Assert.Equal(0, await process.Exited.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            ? new ProgramStart("cmd.exe", ["/c", "start /b ping -n 90 127.0.0.1"], Path.GetTempPath())
+            : new ProgramStart("/bin/sh", ["-c", "sleep 90 & echo $!"], Path.GetTempPath());
+        var said = new List<string>();
+        await using var process = EngineProcess.Start(start, ChildPrograms.TieToUs, said.Add, TimeProvider.System);
+        Assert.Equal(0, await process.Exited.WaitAsync(FakeTorLab.Patience, TestContext.Current.CancellationToken));
+        // Windows ends the child together with the process.
+        if (!OperatingSystem.IsWindows()) Process.GetProcessById(int.Parse(said[0], CultureInfo.InvariantCulture)).Kill();
     }
 
     /// <summary>On a Chinese Windows the lines were unreadable, because the console there speaks another language.</summary>

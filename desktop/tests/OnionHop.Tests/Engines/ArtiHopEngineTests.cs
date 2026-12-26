@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.Time.Testing;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Engines;
 using OnionHop.Tests.FakeTorTests;
@@ -107,11 +108,12 @@ public sealed class ArtiHopEngineTests : SessionTests
     [Fact]
     public async Task A_question_that_comes_too_early_ends_with_ArtiHop()
     {
-        var session = await Bench.StartArtiHopAsync(null, "INFO artihop::tor_client: bootstrap progress: 15%: fetching a consensus percent=15");
+        // The clock stands still, so the time limit of the question does not end it.
+        await using var bench = new EngineBench(new FakeTimeProvider());
+        var session = await bench.StartArtiHopAsync(null, "INFO artihop::tor_client: bootstrap progress: 15%: fetching a consensus percent=15");
         var asked = session.TakeNewRouteAsync(Cancel);
         await session.DisposeAsync();
-        // Its own time limit is longer.
-        Assert.Equal(ReasonCode.EngineStopped, (await asked.WaitAsync(TimeSpan.FromSeconds(3), Cancel))!.Code);
+        Assert.Equal(ReasonCode.EngineStopped, (await asked.WaitAsync(FakeTorLab.Patience, Cancel))!.Code);
     }
 
     [Fact]

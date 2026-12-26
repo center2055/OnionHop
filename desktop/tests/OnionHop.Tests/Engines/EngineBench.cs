@@ -75,7 +75,7 @@ internal sealed class EngineBench : IAsyncDisposable
     /// <summary>Reads on until the engine is this far.</summary>
     public static async Task<BootstrapProgress> ReachesAsync(ITorSession session, int percent, bool withProblem = false)
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var limit = new CancellationTokenSource(FakeTorLab.Patience);
         await foreach (var progress in session.Progress.WithCancellation(limit.Token))
         {
             if (progress.Percent >= percent && (progress.Problem is not null || !withProblem)) return progress;

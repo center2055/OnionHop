@@ -9,8 +9,8 @@ namespace OnionHop.Tests.FakeTorTests;
 /// <summary>A folder of its own for one test, and the FakeTors that run in it.</summary>
 public sealed class FakeTorLab : IAsyncDisposable
 {
-    /// <summary>Nothing here takes that long. It only turns a hanging test into a red one.</summary>
-    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
+    /// <summary>Nothing here takes that long, also on a computer that is busy. It only turns a hanging test into a red one.</summary>
+    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
     private readonly List<FakeTorProcess> _running = [];
 
