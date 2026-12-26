@@ -1,0 +1,53 @@
+using System.Net;
+using OnionHop.Tunnel.SingBox;
+
+namespace OnionHop.Helper;
+
+/// <summary>
+/// Everything that the helper asks of the system or changes in it, one for each system. What it decides stands above and
+/// runs in the tests with a fake. A call that fails throws an <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/>.
+/// </summary>
+internal interface IComputer
+{
+    TunnelSystem System { get; }
+
+    /// <summary>Makes the folder if it is missing. Only administrators can write there; others can read it if they may.</summary>
+    void ProtectFolder(string path, bool othersMayRead);
+
+    /// <summary>The short 8.3 form of a path. Null: it has none.</summary>
+    string? ShortPath(string path);
+
+    /// <summary>Without a shell and without a window. It ends together with the helper, whatever ends that.</summary>
+    ICoreProcess Start(string program, IReadOnlyList<string> arguments, string folder, Action<string> line);
+
+    /// <summary>Ends the programs with this name in the folders of all versions of OnionHop. Never one of another folder.</summary>
+    void EndPrograms(string coreFolder, string name);
+
+    bool HasAdapter(string name);
+
+    /// <summary>Removes adapters that 3.x has left behind and that nothing uses any more.</summary>
+    Task RemoveOldAdaptersAsync(CancellationToken cancel);
+
+    /// <summary>Asks the system anew and not its memory. Empty: there is no answer.</summary>
+    Task<IReadOnlyList<IPAddress>> LookUpAsync(string name, CancellationToken cancel);
+
+    /// <summary>The rules of the firewall without which the tunnel is slow to refuse and names get out beside it.</summary>
+    Task AddRulesAsync(CancellationToken cancel);
+
+    /// <summary>Also when there are none.</summary>
+    Task RemoveRulesAsync(CancellationToken cancel);
+
+    /// <summary>The ending that the system puts behind a name without a dot. Null: none.</summary>
+    void SetSearchDomain(string adapter, string? domain);
+
+    /// <summary>Sends a request to a program on this computer, past every proxy.</summary>
+    Task<HttpStatusCode> SendAsync(HttpRequestMessage request, CancellationToken cancel);
+}
+
+internal interface ICoreProcess : IDisposable
+{
+    /// <summary>The exit code. By then every line was handed on.</summary>
+    Task<int> Ended { get; }
+
+    void Kill();
+}

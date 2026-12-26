@@ -1,0 +1,154 @@
+using System.Security.Cryptography;
+using OnionHop.Core.Computer;
+using OnionHop.Core.Connecting;
+using OnionHop.Platform.Windows;
+using OnionHop.Tunnel;
+
+namespace OnionHop.Platform;
+
+/// <summary>The helper as the app sees it, the same for all systems. How it is started differs: <see cref="IHelperStarter"/>.</summary>
+public sealed class TunnelHost : ITunnelHost
+{
+    /// <summary>It may clean up after an earlier one and wait for one that is just ending before it answers.</summary>
+    internal static readonly TimeSpan WelcomeLimit = TimeSpan.FromSeconds(60);
+
+    /// <summary>The helper has shorter limits for each step and says which one has failed. This one is for a helper that hangs.</summary>
+    internal static readonly TimeSpan StartLimit = TimeSpan.FromMinutes(5);
+
+    internal static readonly TimeSpan CommandLimit = TimeSpan.FromSeconds(60);
+
+    private const int CodeLength = 32;
+
+    private readonly IHelperStarter _starter;
+    private readonly TimeProvider _time;
+    private readonly SemaphoreSlim _oneQuestion = new(1, 1);
+    private HelperTalk? _talk;
+
+    internal TunnelHost(IHelperStarter starter, TimeProvider time) => (_starter, _time) = (starter, time);
+
+    public event Action<HelperEvent>? Happened;
+
+    public event Action<Reason>? Lost;
+
+    /// <summary>Linux follows in step 20 and macOS in step 21.</summary>
+    public static TunnelHost OfThisComputer(TimeProvider time) =>
+        OperatingSystem.IsWindows() ? new(WindowsHelperStarter.OfThisComputer(time), time) : throw new PlatformNotSupportedException("There is no helper for this system yet.");
+
+    public async Task<Reason?> AskPermissionAsync(CancellationToken cancel)
+    {
+        await _oneQuestion.WaitAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            if (_talk is { IsOver: false }) return null;
+            var code = RandomNumberGenerator.GetHexString(CodeLength);
+            var talk = new HelperTalk(new HelperConnection(await _starter.StartAsync(code, cancel).ConfigureAwait(false)), happened => Happened?.Invoke(happened), Over);
+            talk.Begin();
+            var refusal = await WelcomeAsync(talk, code, cancel).ConfigureAwait(false);
+            if (refusal is null) _talk = talk;
+            return refusal;
+        }
+        catch (ReasonException error)
+        {
+            return error.Reason;
+        }
+        finally
+        {
+            _oneQuestion.Release();
+        }
+    }
+
+    public async Task<Reason?> StartAsync(RoutingPlan plan, bool block, CancellationToken cancel)
+    {
+        if (_talk is not { } talk) return new Reason(ReasonCode.HelperDidNotStart, "There is no helper.");
+        var answer = talk.AskAsync(new HelperCommand.StartTunnel(plan, block));
+        try
+        {
+            return ReasonOf(await answer.WaitAsync(StartLimit, _time, cancel).ConfigureAwait(false));
+        }
+        catch (Exception error) when (error is TimeoutException or OperationCanceledException)
+        {
+            // Otherwise it could come up later, when nobody expects it any more (3.13). This also ends the start itself.
+            await StopAsync(block).ConfigureAwait(false);
+            if (error is OperationCanceledException) throw;
+            return new Reason(ReasonCode.TunnelStartFailed, "The helper did not answer in time.");
+        }
+    }
+
+    public Task<Reason?> StopAsync(bool keepBlock) => TellAsync(new HelperCommand.StopTunnel(keepBlock));
+
+    public Task<Reason?> ReleaseBlockAsync() => TellAsync(new HelperCommand.ReleaseBlock());
+
+    public Task<Reason?> TellTorReadyAsync(bool ready) => TellAsync(new HelperCommand.TorReady(ready));
+
+    public async Task<Reason?> RepairAsync(CancellationToken cancel) =>
+        await AskPermissionAsync(cancel).ConfigureAwait(false) ?? await TellAsync(new HelperCommand.Repair()).ConfigureAwait(false);
+
+    /// <summary>Tells the helper to undo everything and to end.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (_talk is not { } talk) return;
+
+        // First of all, so that its end surprises nobody.
+        _talk = null;
+        await TellAsync(talk, new HelperCommand.Quit()).ConfigureAwait(false);
+        await talk.DisposeAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>Null: whoever has connected is the helper that was started for this app.</summary>
+    private async Task<Reason?> WelcomeAsync(HelperTalk talk, string code, CancellationToken cancel)
+    {
+        Reason? refusal;
+        try
+        {
+            refusal = await talk.AskAsync(new HelperCommand.Hello(HelperConnection.Protocol)).WaitAsync(WelcomeLimit, _time, cancel).ConfigureAwait(false) switch
+            {
+                HelperEvent.Welcome welcome when welcome.Code == code && welcome.Protocol == HelperConnection.Protocol => null,
+                HelperEvent.Failed failed => HelperReasons.Of(failed),
+                null => new Reason(ReasonCode.HelperDidNotStart, "The helper ended before it said a word."),
+                _ => new Reason(ReasonCode.HelperDidNotStart, "Another program has answered in the place of the helper."),
+            };
+        }
+        catch (TimeoutException)
+        {
+            refusal = new Reason(ReasonCode.HelperTooSlow, "The helper has connected but does not answer.");
+        }
+        catch (OperationCanceledException)
+        {
+            await talk.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+
+        if (refusal is not null) await talk.DisposeAsync().ConfigureAwait(false);
+        return refusal;
+    }
+
+    /// <summary>Without a helper there is nothing to undo or to tell.</summary>
+    private Task<Reason?> TellAsync(HelperCommand command) => _talk is { } talk ? TellAsync(talk, command) : Task.FromResult<Reason?>(null);
+
+    private async Task<Reason?> TellAsync(HelperTalk talk, HelperCommand command)
+    {
+        try
+        {
+            return ReasonOf(await talk.AskAsync(command).WaitAsync(CommandLimit, _time).ConfigureAwait(false));
+        }
+        catch (TimeoutException)
+        {
+            // It undoes everything as soon as it sees that the pipe is closed.
+            await talk.DisposeAsync().ConfigureAwait(false);
+            return new Reason(ReasonCode.HelperTooSlow, $"The helper did not answer {command.GetType().Name} in time.");
+        }
+    }
+
+    /// <summary>Before its Welcome a talk is not the current one, and whoever has asked for the rights gets the reason.</summary>
+    private void Over(HelperTalk talk)
+    {
+        if (talk == _talk) Lost?.Invoke(new Reason(ReasonCode.TunnelStopped, "The helper has ended."));
+    }
+
+    private static Reason? ReasonOf(HelperEvent? answer) => answer switch
+    {
+        null => new Reason(ReasonCode.TunnelStopped, "The helper has ended."),
+        HelperEvent.Failed failed => HelperReasons.Of(failed),
+        _ => null,
+    };
+}

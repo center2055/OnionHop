@@ -1,0 +1,50 @@
+using System.Net.NetworkInformation;
+using System.Runtime.Versioning;
+using Microsoft.Win32;
+
+namespace OnionHop.Helper.Windows;
+
+/// <summary>A network adapter that Windows knows. It may be gone for long.</summary>
+internal sealed record KnownAdapter(string Name, string Device);
+
+/// <summary>3.x gave its adapter another name at every connect, and some of them stayed.</summary>
+internal static class OldAdapters
+{
+    private const string Prefix = "OnionHop";
+    private const int LettersBehind = 4;
+
+    /// <summary>The driver of these adapters. Other programs use it too, so the name has to fit as well.</summary>
+    private const string Driver = @"SWD\Wintun\";
+
+    private const string Networks = @"SYSTEM\CurrentControlSet\Control\Network\{4D36E972-E325-11CE-BFC1-08002BE10318}";
+    private const string Devices = @"SYSTEM\CurrentControlSet\Enum\";
+
+    [SupportedOSPlatform("windows")]
+    public static IReadOnlyList<string> OnThisComputer() =>
+        LeftBehind(Known(), [.. NetworkInterface.GetAllNetworkInterfaces().Select(adapter => adapter.Name)]);
+
+    /// <summary>Without those that are present: a 3.x may be connected right now.</summary>
+    internal static IReadOnlyList<string> LeftBehind(IEnumerable<KnownAdapter> known, IReadOnlyCollection<string> present) =>
+        [.. known.Where(adapter => IsOfOldVersion(adapter) && !present.Contains(adapter.Name)).Select(adapter => adapter.Device)];
+
+    private static bool IsOfOldVersion(KnownAdapter adapter) =>
+        adapter.Device.StartsWith(Driver, StringComparison.OrdinalIgnoreCase)
+        && adapter.Name.StartsWith(Prefix, StringComparison.Ordinal)
+        && adapter.Name.Length == Prefix.Length + LettersBehind
+        && adapter.Name[Prefix.Length..].All(char.IsAsciiHexDigitLower);
+
+    [SupportedOSPlatform("windows")]
+    private static IEnumerable<KnownAdapter> Known()
+    {
+        using var networks = Registry.LocalMachine.OpenSubKey(Networks);
+        foreach (var id in networks?.GetSubKeyNames() ?? [])
+        {
+            using var connection = networks!.OpenSubKey(id + @"\Connection");
+            if (connection?.GetValue("Name") is not string name || connection.GetValue("PnpInstanceID") is not string device) continue;
+
+            // The name stays in this list after the device was removed.
+            using var there = Registry.LocalMachine.OpenSubKey(Devices + device);
+            if (there is not null) yield return new KnownAdapter(name, device);
+        }
+    }
+}

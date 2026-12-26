@@ -9,6 +9,8 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
 {
     public event Action<HelperEvent>? Happened;
 
+    public event Action<Reason>? Lost;
+
     public Reason? AnswerToPermission { get; set; }
 
     public Reason? AnswerToStart { get; set; }
@@ -18,6 +20,8 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
     public List<RoutingPlan> Plans { get; } = [];
 
     public void Say(HelperEvent happened) => Happened?.Invoke(happened);
+
+    public void Lose(Reason reason) => Lost?.Invoke(reason);
 
     public Task<Reason?> AskPermissionAsync(CancellationToken cancel) => Answer("ask for rights", AnswerToPermission);
 
@@ -32,6 +36,8 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
     public Task<Reason?> ReleaseBlockAsync() => Answer("release block", AnswerToRelease);
 
     public Task<Reason?> TellTorReadyAsync(bool ready) => Answer(ready ? "Tor is ready" : "Tor is not ready", null);
+
+    public Task<Reason?> RepairAsync(CancellationToken cancel) => Answer("repair", null);
 
     public ValueTask DisposeAsync()
     {

@@ -54,8 +54,11 @@ public sealed record Download(
     IReadOnlyList<string> Packages,
     IReadOnlyList<ArchivedFile> Files);
 
-/// <summary>A file of an archive and its place in the folder of the bundled programs. Both use forward slashes.</summary>
-public sealed record ArchivedFile(string From, string To, string Program, bool Executable = false);
+/// <summary>
+/// A file of an archive and its place in the folder of the bundled programs. Both use forward slashes. The helper runs
+/// the programs of the tunnel as administrator, so those have a checksum of their own, which is built into it.
+/// </summary>
+public sealed record ArchivedFile(string From, string To, string Program, bool Executable = false, string? Sha256 = null);
 
 /// <summary>A program that nobody offers ready to run.</summary>
 public sealed record Build(
