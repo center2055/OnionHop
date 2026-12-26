@@ -13,6 +13,8 @@ $jobs | Wait-Job -Timeout 180 | Out-Null
 $jobs | Receive-Job 2>&1 | Out-String | Write-Host
 if (-not (Test-Path $Block)) { Say 'the block program was not built'; 'not built' | Set-Content "$Out\result.md"; exit 0 }
 foreach ($way in $ways) { Copy-Item "$Lab\marker\marker.exe" "$Lab\marker\page-$way.exe"; Write-Torrc $way }
+Write-Names
+$rules = 'tcp,udp'   # only TCP by path, names by list, UDP from port 1024 on for the bridge program because Snowflake runs
 $machine = Get-Machine
 Add-TestIPv6 $machine
 $runner = @(Find-RunnerPrograms)
@@ -55,7 +57,7 @@ Start-Sleep 9
 
 # ---------------------------------------------------------------- 3. tunnel program, then the adapter is let through
 Phase 'tunnel program starts'
-$up = Start-Tunnel 'off' 'gvisor' 1
+$up = Start-Tunnel 'off' 'gvisor' 1 'split' 'OnionHop' $rules
 Start-Sleep 1
 Phase '(changing) tunnel adapter let through'
 $holder = Start-Process $Block "on $let --adapter OnionHop --stay" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$Lab\logs\holder.log"
@@ -107,7 +109,7 @@ Say "adapter after the kill: $(Get-Luid 'OnionHop')"
 $dead = Block 'status'
 Phase 'tunnel program again, block on'
 $again = Now
-$up = Start-Tunnel 'on' 'gvisor' 2
+$up = Start-Tunnel 'on' 'gvisor' 2 'split' 'OnionHop' $rules
 $luidSecond = Get-Luid 'OnionHop'
 Case 'Adapter after a new start' 'the same LUID, else its filter has to be replaced' "$luidFirst, then $luidSecond" ($luidFirst -eq $luidSecond)
 # Whether the old filter still fits is seen without help first, for 25 seconds; then the filter is set again.
@@ -129,7 +131,7 @@ Stop-Process -Id $script:Tunnel.Id -Force
 Start-Sleep 10
 Phase 'tunnel with another LUID, block still knows the old one'
 $again = Now
-$up = Start-Tunnel 'on' 'gvisor' 3 'split' 'OnionHopTwo'
+$up = Start-Tunnel 'on' 'gvisor' 3 'split' 'OnionHopTwo' $rules
 $luidThird = Get-Luid 'OnionHopTwo'
 Start-Sleep 25
 $wrong = First-Page 'direct' $again
@@ -144,7 +146,7 @@ foreach ($way in $ways) {
 }
 
 # ---------------------------------------------------------------- 6. home network allowed, and back
-Set-Block 'home network allowed' "on $let --adapter OnionHopTwo --local-network --never fc00::/16"
+Set-Block 'home network allowed' "on $let --adapter OnionHopTwo --local-network --never fd6f:6e69:6f6e::/48"
 Start-Sleep 7
 Set-Block 'home network allowed, fake range not closed' "on $let --adapter OnionHopTwo --local-network"
 Start-Sleep 5
@@ -182,7 +184,7 @@ Case 'Routes, DNS servers, adapters after off' 'the same as before' $(if ($diffe
 
 # ---------------------------------------------------------------- 8. counter tests: no strict_route, and the stack that adds a firewall rule
 Phase 'NO block, tunnel starts without strict_route'
-$up = Start-Tunnel 'off' 'mixed' 4
+$up = Start-Tunnel 'off' 'mixed' 4 'split' 'OnionHop' $rules
 Phase 'NO block, tunnel without strict_route'
 Start-Sleep 7
 Phase 'end'

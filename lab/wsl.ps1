@@ -89,7 +89,7 @@ Set-MachineRule 'home-network-closed' $home4
 Try-Linux 'WSL 2: filters, spare routes, home rule' 'WSL 2'
 
 Phase '(tunnel starts while the spare routes are there)'
-[void](Start-Tunnel 'on' 'gvisor' 1)
+[void](Start-Tunnel 'on' 'gvisor' 1 'split' 'OnionHop' 'tcp')
 [void](Block "on $spare --adapter OnionHop")
 $tor = Start-Process "$Core\tor\tor.exe" "-f $Lab\data\direct.torrc" -WindowStyle Hidden -PassThru
 for ($i = 0; $i -lt 90 -and (Get-Bootstrap 'direct') -lt 100; $i++) { Start-Sleep 1 }
@@ -98,7 +98,7 @@ Try-Linux 'WSL 1: tunnel' 'WSL 1'
 Try-Linux 'WSL 2: tunnel' 'WSL 2'
 Try-Linux '(WSL 2 runs, then the tunnel program is killed)' 'WSL 2' 13 $kill 'WSL 2: tunnel killed'
 Phase '(tunnel again)'
-[void](Start-Tunnel 'on' 'gvisor' 2)
+[void](Start-Tunnel 'on' 'gvisor' 2 'split' 'OnionHop' 'tcp')
 Try-Linux 'WSL 2: tunnel again' 'WSL 2'
 Remove-MachineRule 'home-network-closed'
 [void](Block "on $let --adapter OnionHop")

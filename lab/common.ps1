@@ -142,7 +142,7 @@ function Get-Machine {
 function Add-TestIPv6($machine) {
     New-NetIPAddress -InterfaceIndex $machine.Index -IPAddress '2001:db8:1::5' -PrefixLength 64 -ErrorAction SilentlyContinue | Out-Null
     New-NetNeighbor -InterfaceIndex $machine.Index -IPAddress 'fe80::77' -LinkLayerAddress '02-00-00-00-00-77' -State Permanent -ErrorAction SilentlyContinue | Out-Null
-    foreach ($range in '2001:db8:77::/48', 'fc00:9::77/128') { New-NetRoute -InterfaceIndex $machine.Index -DestinationPrefix $range -NextHop 'fe80::77' -ErrorAction SilentlyContinue | Out-Null }
+    foreach ($range in '2001:db8:77::/48', 'fd6f:6e69:6f6e:9::77/128') { New-NetRoute -InterfaceIndex $machine.Index -DestinationPrefix $range -NextHop 'fe80::77' -ErrorAction SilentlyContinue | Out-Null }
 }
 
 function Start-Capture {

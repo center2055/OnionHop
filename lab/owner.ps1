@@ -22,7 +22,14 @@ $machine = Get-Machine
 Add-TestIPv6 $machine
 $allow = (Find-RunnerPrograms | ForEach-Object { "--lab-program $(Quote $_)" }) -join ' '
 $let = "--program $Core\sing-box.exe --spare-routes $allow"
-$dogs = Start-Watchdogs 840
+$dogs = Start-Watchdogs 960
+# A public server that answers the question "which address do you see?", as programs for calls ask it.
+$live = $null
+foreach ($server in @('stun.l.google.com', 19302), @('stun.cloudflare.com', 3478)) {
+    if (-not $live) { $live = @(Resolve-DnsName $server[0] -Type A -ErrorAction SilentlyContinue | Where-Object IPAddress | ForEach-Object IPAddress)[0]; $livePort = $server[1] }
+}
+Say "a server that answers: $([bool]$live), port $livePort"
+[IO.File]::WriteAllText("$Lab\range.txt", "$live/32")
 [IO.File]::WriteAllText("$Lab\logs\owners.log", '')
 $mine = '198.19.255.1'
 
@@ -64,24 +71,41 @@ function Strangers([string]$rules, [string]$kind) {
     $script:said[$name] = @(Get-Content $log -ErrorAction SilentlyContinue)[0]
     Say "  $($script:said[$name])"
 }
-function Again([string]$rules, [string]$name, [int]$first) {
+# What the tunnel program wrote about these ports, without addresses. Only for the parts of the experiment without Tor.
+function Show-Sessions([int]$epoch, [int]$first, [int]$last) {
+    $ids = @{}; $seen = @{}
+    foreach ($line in [IO.File]::ReadLines("$Lab\logs\sing-box-$epoch.log")) {
+        if ($line -notmatch '\[(\d+) [^\]]*\] (.*)$') { continue }
+        $id = $Matches[1]; $text = $Matches[2]
+        if ($text -match 'inbound (?:packet connection|DNS packet) from [\d.]+:(\d+)$' -and [int]$Matches[1] -ge $first -and [int]$Matches[1] -le $last) { $ids[$id] = $true }
+        if ($ids.ContainsKey($id)) {
+            $plain = $text -replace '\d+\.\d+\.\d+\.\d+(:\d+)?', 'ADDRESS' -replace 'q\d+\.', 'q.'
+            if ($plain.Length -gt 200) { $plain = $plain.Substring(0, 200) }
+            $seen[$plain] = 1 + $seen[$plain]
+        }
+    }
+    Say "sing-box about the ports $first to $last`: $($ids.Count) sessions; $(($seen.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 12 | ForEach-Object { "$($_.Value) x $($_.Key)" }) -join '; ')"
+}
+function Again([string]$name, [int]$first, [string]$to) {
     Phase "(session) $name"
-    $one = Start-AsUser "$Lab\holder\marker.exe" "session --log $Lab\logs\session-$first.txt --first $first --count 300"
-    [void](Wait-For "$Lab\logs\session-$first.txt" '^done' 20)
-    Start-Sleep 1
+    $one = Start-AsUser "$Lab\holder\marker.exe" "session --log $Lab\logs\session-$first.txt --first $first --count 100 $to"
+    [void](Wait-For "$Lab\logs\session-$first.txt" '^done' 60)
+    $script:said["(session) $name"] = @(Get-Content "$Lab\logs\session-$first.txt" -ErrorAction SilentlyContinue)[0]
     Phase $name
-    $two = Start-AsUser "$Lab\marker\marker.exe" "reuse --log $Lab\logs\reuse-$first.txt --first $first --count 300"
+    $two = Start-AsUser "$Lab\marker\marker.exe" "reuse --log $Lab\logs\reuse-$first.txt --first $first --count 100"
     [void](Wait-For "$Lab\logs\reuse-$first.txt" '^done' 20)
     Start-Sleep 1
     Phase "(end) $name"
     $script:said[$name] = @(Get-Content "$Lab\logs\reuse-$first.txt" -ErrorAction SilentlyContinue)[0]
+    Show-Sessions $script:Epoch $first ($first + 99)
 }
 function Both([string]$name, [int]$number) {
     Phase $name
-    $one = Start-AsUser "$Lab\marker\marker.exe" "mixed --log $Lab\logs\mixed-$number.txt --router $($machine.Router) --count 100"
-    [void](Wait-For "$Lab\logs\mixed-$number.txt" '^done' 20)
+    $one = Start-AsUser "$Lab\marker\marker.exe" "mixed --log $Lab\logs\mixed-$number.txt --live $live --live-port $livePort --count 100"
+    [void](Wait-For "$Lab\logs\mixed-$number.txt" '^done' 60)
     Start-Sleep 1
     Phase "(end) $name"
+    $script:said[$name] = @(Get-Content "$Lab\logs\mixed-$number.txt" -ErrorAction SilentlyContinue)[0]
 }
 
 Tunnel 'all'
@@ -95,14 +119,16 @@ Start-Sleep 1
 Phase '(end) COUNTER all'
 Tunnel 'tcp'
 foreach ($kind in 'four', 'own') { Strangers 'tcp' $kind }
-Tunnel 'tcp,udp,home'
-foreach ($kind in 'six', 'four', 'own', 'churn') { Strangers 'tcp,udp,home' $kind }
-Again 'tcp,udp,home' 'port used again, as sing-box does it by itself' 31000
-Both 'home first, as sing-box does it by itself' 1
-Tunnel 'tcp,udp,home,apart'
-foreach ($kind in 'four', 'own') { Strangers 'tcp,udp,home,apart' $kind }
-Again 'tcp,udp,home,apart' 'port used again, UDP kept apart' 32000
-Both 'home first, UDP kept apart' 2
+Tunnel 'tcp,udp,home,range'
+foreach ($kind in 'six', 'four', 'own', 'churn') { Strangers 'tcp,udp,home,range' $kind }
+$answering = "--live $live --live-port $livePort"
+Again 'port used again after a dead server, one session per port' 31000 ''
+Again 'port used again after a server that answers, one session per port' 32000 $answering
+Both 'second target, one session per port' 1
+Tunnel 'tcp,udp,home,range,apart'
+Again 'port used again after a dead server, one session per target' 33000 ''
+Again 'port used again after a server that answers, one session per target' 34000 $answering
+Both 'second target, one session per target' 2
 
 # ---------------------------------------------------------------- 2. all four ways with these rules
 $pages = @{}; $tors = @{}
@@ -114,7 +140,7 @@ function First-Page([string]$file, [double]$from) {
     }
     return 0
 }
-Tunnel 'tcp,udp,apart'
+Tunnel 'tcp,udp'
 Phase 'four ways, rules of the second plan'
 $from = Now
 foreach ($way in $ways) {
@@ -125,7 +151,7 @@ $limit = (Get-Date).AddSeconds(120)
 while ((Get-Date) -lt $limit -and @($ways | Where-Object { -not (First-Page "page-$_.log" $from) }).Count) { Start-Sleep 1 }
 foreach ($way in $ways) {
     $page = First-Page "page-$way.log" $from
-    Case "Tor $way, only TCP by path, names by list, UDP from port 1024 for the bridge program, UDP kept apart" '100 %, then a page out of Tor' "$(Get-Bootstrap $way) %, page $(if ($page) { "after $([int]($page - $from)) s" } else { 'not within 120 s' })" ([bool]$page)
+    Case "Tor $way, only TCP by path, names by list, UDP from port 1024 for the bridge program" '100 %, then a page out of Tor' "$(Get-Bootstrap $way) %, page $(if ($page) { "after $([int]($page - $from)) s" } else { 'not within 120 s' })" ([bool]$page)
 }
 $sockets = (Run "$Lab\marker\marker.exe" "table --program lyrebird --own4 $mine --real4 $($machine.Own)" 20).Text
 Say "lyrebird: $sockets"
@@ -160,10 +186,10 @@ function Snowflakes([string]$rules, [int]$base, [int]$seconds) {
     Phase "(end) Snowflake with $rules"
     return $times
 }
-$apart = @(Snowflakes 'tcp,udp,apart' 10 100)
-Case 'Three new Snowflakes, UDP kept apart' 'a page for each' "seconds: $($apart -join ', ')" (@($apart | Where-Object { $_ -match 'no page' }).Count -eq 0)
-$plain = @(Snowflakes 'tcp,udp' 20 100)
-Case 'Three new Snowflakes, UDP as sing-box does it by itself' 'a page for each' "seconds: $($plain -join ', ')" (@($plain | Where-Object { $_ -match 'no page' }).Count -eq 0)
+$plain = @(Snowflakes 'tcp,udp' 20 110)
+Case 'Three new Snowflakes, one UDP session per port (default)' 'a page for each' "seconds: $($plain -join ', ')" (@($plain | Where-Object { $_ -match 'no page' }).Count -eq 0)
+$apart = @(Snowflakes 'tcp,udp,apart' 10 110)
+Case 'Three new Snowflakes, one UDP session per target' 'fact' "seconds: $($apart -join ', ')" $true
 $script:Epoch = -1   # epoch 7 would hold the address of the tunnel itself
 $none = @(Snowflakes 'tcp' 30 45)
 Case 'COUNTER TEST: three new Snowflakes without any UDP' 'no page' "seconds: $($none -join ', ')" (@($none | Where-Object { $_ -match 'no page' }).Count -eq 3)
@@ -187,22 +213,29 @@ if ($capture) {
     $c = Outside 'COUNTER all' $order
     Case 'COUNTER TEST: the program that is let out sends the same' 'they are seen outside' "$($c.Text)" ($c.Sum -gt 1000)
     $words = @{ six = '4000 IPv6 sockets'; four = '4000 sockets on any address'; own = "4000 sockets on the tunnel's address"; churn = '400 sockets, always new ones' }
-    foreach ($rules in 'all', 'tcp', 'tcp,udp,home', 'tcp,udp,home,apart') {
+    foreach ($rules in 'all', 'tcp', 'tcp,udp,home,range') {
         foreach ($kind in 'six', 'four', 'own', 'churn') {
             $name = "$rules, $kind"
             if (-not $said.ContainsKey($name)) { continue }
             $c = Outside $name $order
-            Case "Stranger next to a bridge program with $($words[$kind]), rules: $rules" $(if ($rules -eq 'all') { 'fact' } else { '0 of 300 each' }) "outside: $($c.Text). It said: $($said[$name])" ($rules -eq 'all' -or ($c.Sum -eq 0 -and $said[$name] -match '^gone: sent 600'))
+            # An ordinary program gets a port from Windows. The same port as the other program it only gets by asking for it.
+            $asked = Outside $name 'same open', 'question same open', 'same gone', 'question same gone'
+            $given = $c.Sum - $asked.Sum
+            Case "Stranger next to a bridge program with $($words[$kind]), rules: $rules" $(if ($rules -eq 'all') { 'fact' } else { '0 of 300 each, with a port from Windows' }) "outside: $given with a port from Windows, $($asked.Sum) with exactly the port of the other program; $($c.Text). It said: $($said[$name])" ($rules -eq 'all' -or ($given -eq 0 -and $said[$name] -match '^gone: sent 600'))
         }
     }
-    foreach ($how in 'as sing-box does it by itself', 'UDP kept apart') {
-        $expected = if ($how -eq 'UDP kept apart') { '0 of 300 each' } else { 'fact' }
-        $c = Outside "port used again, $how" 'port used again', 'question from a port used again'
-        $s = Outside "(session) port used again, $how" @('session of the bridge program')
-        Case "Stranger gets a port that the bridge program used for UDP just before, $how" $expected "outside: $($c.Text) (before: $($s.Text)). It said: $($said["port used again, $how"])" ($how -ne 'UDP kept apart' -or ($c.Sum -eq 0 -and $s.Sum -gt 0))
-        $c = Outside "home first, $how" 'after home', 'after another home network'
-        $s = Outside "home first, $how" 'lan-udp', 'another home network'
-        Case "One socket, first to the home network, then to the internet, $how" $(if ($how -eq 'UDP kept apart') { '0 of 100 each' } else { 'fact' }) "outside: $($c.Text) (home: $($s.Text))" ($how -ne 'UDP kept apart' -or ($c.Sum -eq 0 -and $s.Sum -gt 0))
+    foreach ($how in 'one session per port', 'one session per target') {
+        $wanted = $how -eq 'one session per target'
+        foreach ($server in 'a dead server', 'a server that answers') {
+            $name = "port used again after $server, $how"
+            $c = Outside $name 'port used again', 'question from a port used again'
+            $s = Outside "(session) $name" @('session of the bridge program')
+            Case "Stranger gets a port that the bridge program just used for UDP to $server, $how" $(if ($wanted) { '0 of 100 each' } else { 'fact' }) "outside: $($c.Text). Before: $($s.Sum) seen, it said: $($said["(session) $name"]). The stranger said: $($said[$name])" (-not $wanted -or ($c.Sum -eq 0 -and $said[$name] -match '^sent 100'))
+        }
+        $name = "second target, $how"
+        $c = Outside $name 'second target', 'question as second target', 'second target after a dead one'
+        $s = Outside $name @('dead first target')
+        Case "One socket: first a server that a rule lets out, then another target, $how" $(if ($wanted) { '0 of 100 each' } else { 'fact' }) "outside: $($c.Text). First target: $($s.Text), $($said[$name])" (-not $wanted -or ($c.Sum -eq 0 -and $said[$name] -match '^answers [1-9]'))
     }
     $c = Outside 'real Snowflake runs' $order
     Case 'Stranger next to the real Snowflake' '0 of 300 each' "outside: $($c.Text). It said: $(@(Get-Content "$Lab\logs\strangers-real.txt")[0]). lyrebird: $sockets" ($c.Sum -eq 0)

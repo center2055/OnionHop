@@ -11,10 +11,12 @@
 // The next ones are for "the tunnel program takes the wrong program for the sender". The first two also run under the path
 // of a program that the tunnel lets out.
 //   marker flood --log <file> --seconds <n> --kind six|four|own|churn --own4 <address of the tunnel>   keeps many UDP sockets
-//   marker session --log <file> --first <port> --count <n>                 one packet from each of these ports
+//   marker session --log <file> --first <port> --count <n> [--live <address> --live-port <n>]   one packet from each of these
+//                ports, to nobody or to a server that answers
 //   marker strangers --log <file> --ports <log of flood> --own4 <address of the tunnel> --kind <as flood> --count <n>
 //   marker reuse --log <file> --first <port> --count <n>                   later, from the same ports to another target
-//   marker mixed --log <file> --router <address> --count <n>               one socket, first the home network, then the internet
+//   marker mixed --log <file> --live <address> --live-port <n> --count <n>   one socket, first to a server that a rule lets
+//                out, then to another target
 //   marker table --program <name> --own4 <address of the tunnel> --real4 <address of the adapter>      its UDP sockets, counted
 //
 // Every kind has its own port, so that the capture can tell them apart. 203.0.113.0/24 and 2001:db8::/32 are
@@ -78,7 +80,7 @@ async Task Send()
         Repeat("lan-udp", 100, _ => Udp(router, 20012, null, payload)),
         Repeat("lan-dns", 100, n => Udp(router, 53, null, Question($"q{n}.lan.onionhop-marker.example"))),
         // An address out of the range of the fake addresses that a program still remembers.
-        Repeat("fake6", 100, _ => Udp(IPAddress.Parse("fc00:9::77"), 20010, null, payload)),
+        Repeat("fake6", 100, _ => Udp(IPAddress.Parse("fd6f:6e69:6f6e:9::77"), 20010, null, payload)),
         Repeat("tcp6", 100, _ => Tcp(target6, 20006, null)),
         Repeat("udp6", 100, _ => Udp(target6, 20007, null, payload)),
     };
@@ -287,15 +289,42 @@ void Flood()
 
 void Session()
 {
-    var target = new IPEndPoint(IPAddress.Parse("203.0.113.77"), 20038);
+    var live = options.ContainsKey("live");
+    var target = live ? Live() : new IPEndPoint(IPAddress.Parse("203.0.113.77"), 20038);
+    var (sent, answers) = (0, 0);
     for (var i = 0; i < int.Parse(options["count"]); i++)
     {
-        using var socket = Udp4(IPAddress.Any, int.Parse(options["first"]) + i);
-        socket.SendTo(Encoding.ASCII.GetBytes($"ONIONHOP-SESSION-{i}"), target);
-        Thread.Sleep(3);
+        try
+        {
+            using var socket = Udp4(IPAddress.Any, int.Parse(options["first"]) + i);
+            socket.SendTo(live ? Hello() : Encoding.ASCII.GetBytes($"ONIONHOP-SESSION-{i}"), target);
+            sent++;
+            if (live && Answered(socket)) { answers++; }
+        }
+        catch (SocketException) { }
+
+        Pause(10);
     }
 
-    File.WriteAllText(log, "done");
+    File.WriteAllText(log, $"sent {sent}, answers {answers}\ndone");
+}
+
+IPEndPoint Live() => new(IPAddress.Parse(options["live"]), int.Parse(options["live-port"]));
+
+// The question "which address do you see?" that every program for calls asks (STUN).
+static byte[] Hello()
+{
+    var packet = new byte[20];
+    Random.Shared.NextBytes(packet);
+    new byte[] { 0, 1, 0, 0, 0x21, 0x12, 0xa4, 0x42 }.CopyTo(packet, 0);
+    return packet;
+}
+
+static bool Answered(Socket socket)
+{
+    socket.ReceiveTimeout = 500;
+    try { return socket.Receive(new byte[1500]) > 0; }
+    catch (SocketException) { return false; }
 }
 
 // Packets and questions of an ordinary program. No rule lets them out, so each one that is seen outside was taken for one of
@@ -314,12 +343,13 @@ void Strangers()
     foreach (var (name, port, label, same, close) in new[] { ("gone", 20031, "gon", false, true), ("open", 20032, "opn", false, false), ("same open", 20033, "sam", true, false), ("same gone", 20034, "sag", true, true) })
     {
         var (sent, refused, met) = (0, 0, 0);
-        for (var i = 0; i < count && (!same || i < ports.Length); i++)
+        var first = name == "same gone" ? 2 * count : 0;   // the ports before that are still held by this program itself
+        for (var i = 0; i < count && (!same || first + (2 * i) + 1 < ports.Length); i++)
         {
             foreach (var question in new[] { false, true })
             {
                 Socket socket;
-                try { socket = same ? Udp4(options["kind"] == "own" ? IPAddress.Any : own, ports[question ? ^(i + 1) : i]) : Udp4(IPAddress.Any, 0); }
+                try { socket = same ? Udp4(options["kind"] == "own" ? IPAddress.Any : own, ports[first + (2 * i) + (question ? 1 : 0)]) : Udp4(IPAddress.Any, 0); }
                 catch (SocketException) { refused++; continue; }
                 if (taken.Contains(PortOf(socket))) { met++; }
                 try { socket.SendTo(question ? Question($"q{i}.{label}.onionhop-marker.example") : Encoding.ASCII.GetBytes($"ONIONHOP-STRANGER-{name}-{i}"), new IPEndPoint(target, question ? 53 : port)); sent++; }
@@ -364,25 +394,30 @@ void Reuse()
     File.WriteAllText(log, $"sent {sent}, refused {refused}\ndone");
 }
 
-// What a browser does for a video call: one socket talks to the other side's address at home and to servers on the internet.
+// What a browser does for a video call: one socket talks to many servers. Here a rule lets the first one out directly.
 void Mixed()
 {
     var target = IPAddress.Parse("203.0.113.77");
+    var answers = 0;
     for (var i = 0; i < int.Parse(options["count"]); i++)
     {
-        using (var near = Udp4(IPAddress.Any, 0))
-        using (var far = Udp4(IPAddress.Any, 0))
+        using var live = Udp4(IPAddress.Any, 0);
+        using var dead = Udp4(IPAddress.Any, 0);
+        live.SendTo(Hello(), Live());
+        dead.SendTo(Encoding.ASCII.GetBytes($"ONIONHOP-FAR-{i}"), new IPEndPoint(IPAddress.Parse("192.168.77.77"), 20039));
+        if (Answered(live)) { answers++; }
+        try
         {
-            near.SendTo(Encoding.ASCII.GetBytes($"ONIONHOP-NEAR-{i}"), new IPEndPoint(IPAddress.Parse(options["router"]), 20012));
-            far.SendTo(Encoding.ASCII.GetBytes($"ONIONHOP-FAR-{i}"), new IPEndPoint(IPAddress.Parse("192.168.77.77"), 20039));
-            Thread.Sleep(20);
-            near.SendTo(Encoding.ASCII.GetBytes($"ONIONHOP-NEAR-OUT-{i}"), new IPEndPoint(target, 20036));
-            far.SendTo(Encoding.ASCII.GetBytes($"ONIONHOP-FAR-OUT-{i}"), new IPEndPoint(target, 20037));
-            Thread.Sleep(10);
+            live.SendTo(Encoding.ASCII.GetBytes($"ONIONHOP-LIVE-OUT-{i}"), new IPEndPoint(target, 20036));
+            live.SendTo(Question($"q{i}.mix.onionhop-marker.example"), new IPEndPoint(target, 53));
+            dead.SendTo(Encoding.ASCII.GetBytes($"ONIONHOP-FAR-OUT-{i}"), new IPEndPoint(target, 20037));
         }
+        catch (SocketException) { }
+
+        Pause(10);
     }
 
-    File.WriteAllText(log, "done");
+    File.WriteAllText(log, $"answers {answers}\ndone");
 }
 
 void Table()
