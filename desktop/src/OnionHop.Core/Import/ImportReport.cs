@@ -94,6 +94,9 @@ public enum ImportReason
     LinkOnHome,
     TellsOthersAboutTor,
     UdpNeverLeaves,
+
+    /// <summary>Without it Windows asks the network for names as well.</summary>
+    StrictRouteStaysOn,
     ColoursHaveAMeaning,
     RefreshesItself,
     HelperStartsWhenNeeded,

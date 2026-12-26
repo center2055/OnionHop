@@ -36,7 +36,7 @@ internal static class PlanningSamples
 
     public static ConnectionRequest Request(BridgeChoice bridges, TimeSpan? timePerTry = null, RouteChoice? route = null) => new(
         new Coverage.PortOnly(), bridges, route ?? new RouteChoice(null, null), TorEngineKind.Classic, false, null, null, [],
-        new ExpertOptions(9050, 8118, timePerTry, new TorOptions(null, null, 10, []), new TunnelOptions(StackKind.Mixed, null, true, true)));
+        new ExpertOptions(9050, 8118, timePerTry, new TorOptions(null, null, 10, []), new TunnelOptions(null, null, true)));
 
     public static PlanInput Input(string? country, BridgeChoice? choice = null) =>
         new(Request(choice ?? Automatic), country, Countries, NoAdvice, Known, BridgeTestResult.None, NetworkPast.None);

@@ -33,6 +33,7 @@ public sealed class FormsTests
     [InlineData("upstreamProxy.login", "jane:pass:word 1", "jane:pass:word 1")]
     [InlineData("bridges.fronts", "front.example\noff second.example", "on front.example\noff second.example")]
     [InlineData("apps.rules", "direct name:steam.exe\nTOR name:Google Chrome", "direct name:steam.exe\ntor name:Google Chrome")]
+    [InlineData("apps.rules", "tor store:Mozilla.Firefox_n80bbvh6b1yt2\ndirect snap:firefox", "tor store:Mozilla.Firefox_n80bbvh6b1yt2\ndirect snap:firefox")]
     [InlineData("sites.rules", "blocked country:DE\ndirect domain:Bücher.example\ndirect range:198.51.100.0/24", "blocked country:de\ndirect domain:xn--bcher-kva.example\ndirect range:198.51.100.0/24")]
     public void A_right_value_is_taken(string key, string text, string expected) =>
         Assert.Equal(expected, New.WithText(SettingsRegistry.Find(key)!, text)?.TextOf(SettingsRegistry.Find(key)!));
@@ -62,6 +63,9 @@ public sealed class FormsTests
     [InlineData("bridges.fronts", "https://front.example")]
     [InlineData("apps.rules", "direct steam.exe")]
     [InlineData("apps.rules", "around name:steam.exe")]
+    [InlineData("apps.rules", "tor store:Mozilla.Firefox")]
+    [InlineData("apps.rules", "tor snap:Fire/fox")]
+    [InlineData("sites.rules", "tor domain:bank.example")]
     [InlineData("apps.rules", "direct name:C:\\Games\\steam.exe")]
     [InlineData("apps.rules", "direct path:steam.exe")]
     [InlineData("sites.rules", "direct domain:not a site")]

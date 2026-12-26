@@ -1,0 +1,192 @@
+# Where everything goes while the tunnel stands. The order of the rules is their meaning, so these tables say what has to
+# come out. RuleOrderTests.cs walks through the rules, and ci/tunnel-lab.py asks the real sing-box on GitHub.
+#
+# [L] and [W] stand behind what was measured with the real program on Linux and on Windows before this code was written.
+# The rest follows from the rules, and since then the lab tries it on Linux.
+#
+# The plan is "everything" in TunnelCases.cs. Its programs:
+#   tor, bridge   Tor and a bridge program, with Snowflake allowed
+#   mail, notes   through Tor, mail with a login of its own
+#   chat, game    direct, and blocked
+#   other         no rule
+#   nobody        a program that has closed its socket already, so that nobody can say which one it was. The same is
+#                 true for every ping, also for one of a Tor program
+
+== addresses
+site.example             | 192.0.2.7
+front.example            | 192.0.2.10
+bank.example             | 192.0.2.20
+country.example          | 198.51.100.7
+badcountry.example       | 198.51.100.200
+tracker.example          | 192.0.2.30
+ads.example              | 192.0.2.31
+check.example            | 198.51.100.40
+range.example            | 203.0.113.9
+badrange.example         | 203.0.113.200
+printer                  | 192.168.1.9
+printer.lan              | 192.168.1.9
+printer.corp.example     | 192.168.1.9
+_ipp._tcp.printer.lan    | 192.168.1.9
+9.1.168.192.in-addr.arpa | 192.168.1.9
+9.0.20.172.in-addr.arpa  | 192.168.1.9
+1.2.0.192.in-addr.arpa   | 192.0.2.1
+
+== lists
+geoip-xx    | 198.51.100.0/25
+geoip-yy    | 198.51.100.128/25
+geosite-ads | ads.example
+geosite-ads | ads.bank.example
+
+# program | target (name in the first packet) | way | whole computer | only some apps
+== connections
+tor     | 192.0.2.1                    | tcp 443  | direct [LW]           | direct
+tor     | 192.0.2.1                    | tcp 53   | direct [LW]           | direct [L]
+tor     | 192.168.1.9                  | tcp 9001 | direct                | direct
+bridge  | tracker.example              | tcp 443  | direct [L]            | direct
+bridge  | front.example                | tcp 443  | direct [LW]           | direct
+bridge  | 192.0.2.1                    | udp 3478 | direct [L]            | direct
+bridge  | 192.0.2.1                    | udp 443  | refused [L]           | direct
+bridge  | 192.0.2.8                    | udp 53   | tunnel answers [LW]   | tunnel answers [L]
+mail    | site.example                 | tcp 443  | Tor, login a1B2 [LW]  | Tor, login a1B2 [LW]
+mail    | site.example                 | udp 443  | refused [LW]          | refused [LW]
+mail    | 192.0.2.1                    | tcp 443  | Tor, login a1B2 [LW]  | Tor, login a1B2 [L]
+mail    | 192.0.2.1                    | udp 443  | refused               | refused
+mail    | 2001:db8::1                  | tcp 443  | Tor, login a1B2 [L]   | Tor, login a1B2
+mail    | 192.0.2.1                    | tcp 853  | Tor, login a1B2       | Tor, login a1B2
+notes   | site.example                 | tcp 443  | Tor                   | Tor
+notes   | 192.0.2.1                    | udp 443  | refused               | refused
+chat    | site.example                 | tcp 443  | direct [LW]           | direct [L]
+chat    | site.example                 | udp 443  | direct [LW]           | direct
+chat    | 2001:db8::1                  | tcp 443  | direct [L]            | direct
+game    | site.example                 | tcp 443  | refused [LW]          | refused [LW]
+game    | 192.0.2.1                    | tcp 443  | refused [W]           | refused
+game    | 192.0.2.1                    | udp 443  | refused               | refused
+other   | site.example                 | tcp 443  | Tor [LW]              | direct [LW]
+other   | site.example                 | udp 443  | refused [LW]          | direct [LW]
+other   | 192.0.2.1                    | tcp 443  | Tor                   | direct
+nobody  | 192.0.2.1                    | tcp 443  | Tor                   | direct
+nobody  | 192.0.2.1                    | udp 443  | refused               | refused [LW]
+nobody  | 192.0.2.1                    | icmp     | refused [LW]          | direct [LW]
+nobody  | 192.168.1.9                  | icmp     | direct                | direct
+
+mail    | 192.0.2.8                    | tcp 53   | tunnel answers [LW]   | tunnel answers
+mail    | 192.0.2.8                    | udp 53   | tunnel answers [L]    | tunnel answers
+chat    | 192.0.2.8                    | udp 53   | tunnel answers        | tunnel answers
+game    | 192.0.2.8                    | udp 53   | tunnel answers        | tunnel answers
+other   | 192.168.1.1                  | udp 53   | tunnel answers        | tunnel answers
+mail    | 192.168.1.1                  | tcp 53   | tunnel answers [L]    | tunnel answers
+mail    | 192.168.1.1                  | tcp 853  | refused               | refused
+chat    | 192.168.1.1                  | udp 853  | refused               | refused
+mail    | 198.19.255.2                 | udp 53   | tunnel answers [LW]   | tunnel answers [L]
+mail    | 198.19.255.77                | tcp 443  | refused [LW]          | refused [L]
+chat    | 198.18.200.1                 | tcp 443  | refused               | refused
+mail    | 198.18.200.1                 | tcp 443  | refused [LW]          | refused [L]
+mail    | fd6f:6e69:6f6e:5::1          | tcp 443  | refused [LW]          | refused [L]
+
+mail    | printer.lan                  | tcp 631  | direct [L]            | direct
+mail    | 192.168.1.9                  | tcp 631  | direct [L]            | direct
+mail    | 192.168.1.9                  | udp 161  | direct                | direct
+mail    | 192.168.1.66                 | tcp 631  | refused               | refused
+other   | 192.168.1.9                  | tcp 631  | direct                | direct
+game    | 192.168.1.9                  | tcp 631  | refused [L]           | refused
+
+mail    | abc.onion                    | tcp 80   | Tor, login a1B2 [LW]  | Tor, login a1B2
+notes   | abc.onion                    | tcp 80   | Tor                   | Tor
+chat    | abc.onion                    | tcp 80   | Tor [L]               | Tor
+other   | abc.onion                    | tcp 80   | Tor [L]               | Tor [LW]
+game    | abc.onion                    | tcp 80   | refused               | refused
+mail    | abc.onion                    | udp 443  | refused               | refused
+chat    | abc.onion                    | udp 443  | refused               | refused
+nobody  | abc.onion                    | icmp     | refused               | refused
+
+mail    | tracker.example              | tcp 443  | refused [L]           | refused
+chat    | tracker.example              | tcp 443  | refused [L]           | refused
+chat    | a.tracker.example            | udp 443  | refused               | refused
+mail    | ads.example                  | tcp 443  | refused [LW]          | refused
+chat    | ads.example                  | tcp 443  | refused [W]           | refused
+other   | ads.example                  | tcp 443  | refused               | refused [LW]
+mail    | bank.example                 | tcp 443  | direct [LW]           | direct
+other   | bank.example                 | tcp 443  | direct                | direct
+game    | bank.example                 | tcp 443  | refused               | refused
+mail    | ads.bank.example             | tcp 443  | refused [LW]          | refused
+mail    | country.example              | tcp 443  | direct [LW]           | direct [LW]
+chat    | country.example              | tcp 443  | direct [LW]           | direct
+mail    | country.example              | udp 443  | direct [L]            | direct
+mail    | badcountry.example           | tcp 443  | refused [L]           | refused
+chat    | badcountry.example           | udp 443  | refused [L]           | refused
+other   | badcountry.example           | tcp 443  | refused               | refused [L]
+mail    | range.example                | tcp 443  | direct [LW]           | direct
+chat    | badrange.example             | tcp 443  | refused [LW]          | refused
+mail    | 203.0.113.200                | tcp 81   | refused [LW]          | refused [L]
+mail    | 198.51.100.7                 | tcp 443  | direct [W]            | direct
+
+chat    | check.example                | tcp 443  | Tor, login c4D5 [LW]  | Tor, login c4D5 [L]
+tor     | check.example                | tcp 443  | Tor, login c4D5       | Tor, login c4D5
+chat    | check.example                | tcp 80   | direct                | direct
+mail    | check.example                | udp 443  | refused               | refused
+other   | 192.0.2.80                   | tcp 3128 | direct                | direct
+other   | 192.0.2.80                   | udp 3128 | refused               | direct
+other   | 192.0.2.80                   | tcp 443  | Tor                   | direct
+mail    | 192.0.2.80                   | tcp 3128 | Tor, login a1B2       | Tor, login a1B2
+
+mail    | 192.0.2.1 (tracker.example)  | tcp 443  | refused [LW]          | refused [L]
+mail    | 192.0.2.1 (bank.example)     | tcp 443  | direct                | direct
+mail    | 192.0.2.1 (site.example)     | tcp 443  | Tor, login a1B2 [LW]  | Tor, login a1B2 [L]
+mail    | 192.0.2.1 (tracker.example)  | tcp 22   | Tor, login a1B2       | Tor, login a1B2
+mail    | 203.0.113.9 (ads.example)    | tcp 443  | refused               | refused
+chat    | 192.0.2.1 (tracker.example)  | udp 443  | direct                | direct
+
+# case in configs | program | where it goes with "site.example, tcp 443", on Linux
+== programs
+program-by-name | /usr/lib/FireFox/FIREFOX                    | Tor, login a1B2
+program-by-name | /usr/bin/telegram-desktop                   | direct
+program-by-name | /opt/firefox/helper                         | Tor
+program-folder  | /opt/google/chrome/chrome_crashpad          | Tor, login a1B2
+program-folder  | /opt/google/chrome-beta/chrome              | Tor
+snap            | /snap/firefox/9387/usr/lib/firefox/firefox  | Tor, login a1B2
+snap            | /snap/firefox-esr/1/usr/lib/firefox/firefox | Tor
+strange-letters | /opt/Größe ^a+b.c$ (x86) {2} 'q' "z" \w 測試  | Tor, login a1B2
+strange-letters | /opt/Größe ^aab.c$ (x86) {2} 'q' "z" \w 測試  | Tor
+program-twice   | /opt/suite/office                           | Tor, login a1B2
+program-twice   | /opt/suite/tools/clock                      | direct
+program-twice   | /opt/suite/tools/mail                       | Tor, login e6F7
+program-twice   | /opt/suite/tools/notes                      | Tor
+program-twice   | /opt/suite/games/chess                      | refused
+program-twice   | /snap/firefox/1/firefox                     | Tor, login a1B2
+program-twice   | /snap/chat/1/chat                           | direct
+
+# program | name | type | Linux | Windows, where the system itself asks for all programs
+# fake: a made-up address. network, through-tor: this server is asked. empty: there is no such thing. not there: no such name.
+== questions
+mail    | site.example                       | A     | fake [L]           | fake [W]
+mail    | site.example                       | AAAA  | empty [L]          | empty [W]
+mail    | site.example                       | HTTPS | empty [L]          | empty [W]
+mail    | site.example                       | TXT   | through-tor [L]    | through-tor [W]
+chat    | site.example                       | TXT   | through-tor [L]    | through-tor
+mail    | site.example                       | MX    | through-tor [L]    | through-tor
+mail    | nothing.example                    | TXT   | through-tor        | empty [W]
+game    | site.example                       | A     | refused [L]        | refused
+game    | site.example                       | TXT   | refused [L]        | refused
+mail    | country.example                    | A     | through-tor [L]    | through-tor [W]
+mail    | range.example                      | A     | through-tor [L]    | through-tor [W]
+mail    | bank.example                       | A     | fake [L]           | fake [W]
+mail    | ads.example                        | AAAA  | fake               | fake [W]
+mail    | printer                            | A     | network [L]        | network [W]
+mail    | printer.lan                        | A     | network [L]        | network [W]
+mail    | printer.corp.example               | A     | network [L]        | network
+mail    | _ipp._tcp.printer.lan              | SRV   | network            | network [W]
+mail    | gone.lan                           | A     | network            | empty [W]
+mail    | a.printer.lan                      | A     | not there          | empty [W]
+mail    | wpad                               | A     | not there          | empty
+mail    | wpad.corp.example                  | A     | not there          | empty
+mail    | site.example.corp.example          | MX    | not there [L]      | empty
+mail    | site.example.lan                   | TXT   | not there          | empty [W]
+mail    | 9.1.168.192.in-addr.arpa           | PTR   | network [L]        | network [W]
+mail    | 9.0.20.172.in-addr.arpa            | PTR   | network            | network
+mail    | 1.2.0.192.in-addr.arpa             | PTR   | through-tor [L]    | through-tor
+mail    | abc.onion                          | A     | fake [L]           | fake [W]
+mail    | abc.onion                          | TXT   | not there [L]      | empty [W]
+mail    | a.abc.onion                        | A     | fake               | fake
+bridge  | front.example                      | A     | network [L]        | network [W]
+game    | front.example                      | A     | network            | network
+mail    | check.example                      | A     | fake [L]           | fake [W]

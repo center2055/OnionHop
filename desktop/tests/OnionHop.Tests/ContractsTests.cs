@@ -66,8 +66,8 @@ public sealed class ContractsTests
         ["LocalPorts.Socks"] = 9050,
         ["LocalPorts.Http"] = 9080,
 
-        ["TunnelAdapter.LinuxName"] = "OnionHop",
-        ["TunnelAdapter.WindowsPrefix"] = "OnionHop",
+        ["TunnelAdapter.Name"] = "OnionHop",
+        ["TunnelAdapter.OldWindowsPrefix"] = "OnionHop",
 
         ["Releases.Repository"] = "https://github.com/center2055/OnionHop",
         ["Releases.TagPrefix"] = "v",

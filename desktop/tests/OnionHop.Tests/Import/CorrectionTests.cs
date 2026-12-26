@@ -46,8 +46,7 @@ public sealed class CorrectionTests
     [InlineData(SystemKind.Linux, "Mixed (recommended)", null, "gvisor", ImportReason.TunnelStackWasNoChoice)]
     [InlineData(SystemKind.Linux, "Mixed (recommended)", 1, "mixed", null)]
     [InlineData(SystemKind.Linux, "System", null, "system", null)]
-    [InlineData(SystemKind.Windows, "Mixed (recommended)", null, "mixed", null)]
-    [InlineData(SystemKind.Windows, "gVisor", null, "gvisor", null)]
+    [InlineData(SystemKind.Windows, "System", 1, "gvisor", null)]
     [InlineData(SystemKind.MacOS, "System", null, "system", null)]
     public Task An_old_mixed_stack_is_changed_once_on_Linux_issue_97(SystemKind system, string stack, int? mark, string expected, ImportReason? reason) =>
         CheckAsync(system, SettingsRegistry.TunnelStack, expected, reason, ("TunStackMode", stack), ("TunStackDefaultsVersion", mark));

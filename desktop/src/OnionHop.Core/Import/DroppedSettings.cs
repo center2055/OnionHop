@@ -33,6 +33,7 @@ internal static class DroppedSettings
         new("EnableDiscordStatus", ImportReason.TellsOthersAboutTor, "false"),
         new("HybridBlockQuicForTorApps", ImportReason.UdpNeverLeaves, "true"),
         new("BlockUdpTraffic", ImportReason.UdpNeverLeaves, "true"),
+        new("TunStrictRoute", ImportReason.StrictRouteStaysOn, "true"),
         new("AccentColor", ImportReason.ColoursHaveAMeaning, "violet"),
         new("RelayRefreshInterval", ImportReason.RefreshesItself, "12h"),
         new("PersistentAdminHelperEnabled", ImportReason.HelperStartsWhenNeeded, "false"),

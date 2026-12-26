@@ -33,7 +33,7 @@ internal sealed class ConnectionBench : IAsyncDisposable
         Share: null,
         UpstreamProxy: null,
         Sites: [],
-        new ExpertOptions(9050, 9080, null, new TorOptions(null, null, 10, []), new TunnelOptions(StackKind.Mixed, null, true, true)));
+        new ExpertOptions(9050, 9080, null, new TorOptions(null, null, 10, []), new TunnelOptions(null, null, true)));
 
     public CallLog Calls { get; } = new();
 

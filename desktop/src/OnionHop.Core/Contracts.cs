@@ -142,13 +142,13 @@ public static class Contracts
         public const int Http = 9080;
     }
 
-    /// <summary>People wrote firewall rules for the interface on Linux. On Windows old adapters are found by the prefix.</summary>
+    /// <summary>People wrote firewall rules for the interface on Linux.</summary>
     public static class TunnelAdapter
     {
-        public const string LinuxName = "OnionHop";
+        public const string Name = "OnionHop";
 
-        /// <summary>Followed by four characters that change with every connect: Windows keeps the name of a removed adapter for a while.</summary>
-        public const string WindowsPrefix = "OnionHop";
+        /// <summary>3.x put four characters behind it that changed with every connect. By this its old adapters are found.</summary>
+        public const string OldWindowsPrefix = "OnionHop";
     }
 
     /// <summary>

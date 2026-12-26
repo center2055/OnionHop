@@ -225,16 +225,13 @@ public static class SettingsRegistry
 
     // Tunnel
 
-    /// <summary>On Linux ufw and firewalld block what the other two hand to the system (#97).</summary>
+    /// <summary>
+    /// On Linux ufw and firewalld block what the other two hand to the system (#97). On Windows it is always the same one.
+    /// </summary>
     public static Setting<StackKind> TunnelStack { get; } = new(
         "tunnel.stack",
         Forms.Word<StackKind>(),
-        system => system switch
-        {
-            SystemKind.Linux => StackKind.Gvisor,
-            SystemKind.MacOS => StackKind.System,
-            _ => StackKind.Mixed,
-        })
+        system => system == SystemKind.MacOS ? StackKind.System : StackKind.Gvisor)
     {
         FromV3 = OldWords.TunnelStack,
     };
@@ -244,11 +241,6 @@ public static class SettingsRegistry
         {
             FromV3 = old => old.Text("TunMtu"),
         };
-
-    public static Setting<bool> StrictRoute { get; } = new("tunnel.strictRoute", Forms.Switch, true)
-    {
-        FromV3 = old => old.Switch("TunStrictRoute"),
-    };
 
     public static Setting<bool> TunnelIpv6 { get; } = new("tunnel.ipv6", Forms.Switch, true)
     {
@@ -310,7 +302,7 @@ public static class SettingsRegistry
         Bridges, TryFirst, Fronts, BridgeCountry, AmpCache,
         ExitCountry, EntryCountry, EntryRelay, ExitRelay, ExitMayChange, Timeout, AllowedPorts,
         ProxyScope, SocksPort, HttpPort, ShareLan, ShareInterface, UpstreamType, UpstreamAddress, UpstreamLogin,
-        TunnelStack, TunnelMtu, StrictRoute, TunnelIpv6,
+        TunnelStack, TunnelMtu, TunnelIpv6,
         Engine, TorIpv6, TorPadding, CircuitMinutes,
         UpdateNotice, UpdateChannel, Volunteer, VolunteerCapacity,
     ];

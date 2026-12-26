@@ -118,9 +118,9 @@ internal static class OldWords
     {
         var stack = old.Text("TunStackMode")?.ToLowerInvariant();
         var wasChosen = old.HasMark(Contracts.OldVersion.TunnelStackMark);
-        if (stack is null || old.System == SystemKind.MacOS) return null;
+        if (stack is null || old.System != SystemKind.Linux) return null;
         if (stack is "system" or "gvisor") return stack;
-        return old.System == SystemKind.Linux && !wasChosen
+        return !wasChosen
             ? new OldValue(Forms.WordOf(StackKind.Gvisor), ImportReason.TunnelStackWasNoChoice)
             : Forms.WordOf(StackKind.Mixed);
     }

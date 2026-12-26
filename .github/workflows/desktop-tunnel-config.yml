@@ -1,0 +1,87 @@
+# Shows the stored configurations of the tunnel (desktop/tests/OnionHop.Tests/Tunnel/configs) to the real sing-box of
+# desktop/versions.json. On Linux it then runs some of them between two network namespaces and compares every row of
+# routes.txt with what happens.
+#
+# The result is in the summary of the run, GREEN or RED. The run itself never fails, because that would only send a mail.
+name: Desktop tunnel configuration
+
+on:
+  push:
+    branches: ["ci/v4-tunnel**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  # The scripts change the machine they run on and refuse to start without this.
+  ONIONHOP_DISPOSABLE_MACHINE: 1
+
+jobs:
+  sing-box:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, programs: linux-x64, box: vpn/sing-box, configs: linux macos, python: sudo --preserve-env=ONIONHOP_DISPOSABLE_MACHINE python3 }
+          - { os: windows-2025, programs: win-x64, box: vpn/sing-box.exe, configs: windows, python: python }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    continue-on-error: true
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          global-json-file: desktop/global.json
+
+      - name: Fetch the bundled programs
+        timeout-minutes: 10
+        continue-on-error: true
+        working-directory: desktop
+        run: |
+          mkdir -p "$RUNNER_TEMP/results"
+          dotnet run --project tools/OnionHop.Fetch -c Release -- fetch ${{ matrix.programs }} "$RUNNER_TEMP/programs"
+
+      - name: Check every stored configuration
+        timeout-minutes: 5
+        continue-on-error: true
+        run: ${{ matrix.python }} desktop/ci/check-tunnel-configs.py "$RUNNER_TEMP/programs/${{ matrix.box }}" "$RUNNER_TEMP/results/check.md" ${{ matrix.configs }}
+
+      - name: Compare the real sing-box with routes.txt
+        if: runner.os == 'Linux'
+        timeout-minutes: 20
+        continue-on-error: true
+        run: |
+          command -v tcpdump || sudo apt-get install -y -qq tcpdump
+          ${{ matrix.python }} desktop/ci/tunnel-lab.py "$RUNNER_TEMP/programs/${{ matrix.box }}" "$RUNNER_TEMP/results/lab"
+          sudo chmod -R a+rX "$RUNNER_TEMP/results"
+
+      - name: Result
+        if: always()
+        timeout-minutes: 2
+        continue-on-error: true
+        run: |
+          for result in check.md ${{ runner.os == 'Linux' && 'lab/result.md' || '' }}; do
+            cat "$RUNNER_TEMP/results/$result" >> "$GITHUB_STEP_SUMMARY" || echo "## RED: there is no $result, see the log" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        timeout-minutes: 3
+        continue-on-error: true
+        with:
+          name: tunnel-${{ matrix.programs }}
+          path: ${{ runner.temp }}/results
+          retention-days: 7

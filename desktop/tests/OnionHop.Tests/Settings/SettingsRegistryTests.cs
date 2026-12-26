@@ -67,7 +67,6 @@ public sealed class SettingsRegistryTests
             upstreamProxy.login
             tunnel.stack system|gvisor|mixed
             tunnel.mtu
-            tunnel.strictRoute on|off
             tunnel.ipv6 on|off
             tor.engine classic|artihop
             tor.ipv6 auto|on|off
@@ -111,7 +110,7 @@ public sealed class SettingsRegistryTests
 
     [Theory]
     [InlineData(SystemKind.Linux, StackKind.Gvisor)]
-    [InlineData(SystemKind.Windows, StackKind.Mixed)]
+    [InlineData(SystemKind.Windows, StackKind.Gvisor)]
     [InlineData(SystemKind.MacOS, StackKind.System)]
     public void Linux_starts_with_the_stack_that_firewalls_let_through_issue_97(SystemKind system, StackKind expected) =>
         Assert.Equal(expected, AppSettings.New(system).Get(SettingsRegistry.TunnelStack));

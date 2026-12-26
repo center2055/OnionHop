@@ -14,7 +14,8 @@ internal static class RuleForms
     private static readonly ValueForm<TrafficPath> Way = Forms.Word<TrafficPath>();
 
     private static readonly ValueForm<MatchKind> AppKind = Forms.Named(
-        (MatchKind.Name, "name"), (MatchKind.ExactPath, "path"), (MatchKind.AppFolder, "folder"), (MatchKind.MacBundle, "bundle"));
+        (MatchKind.Name, "name"), (MatchKind.ExactPath, "path"), (MatchKind.AppFolder, "folder"), (MatchKind.MacBundle, "bundle"),
+        (MatchKind.StorePackage, "store"), (MatchKind.Snap, "snap"));
 
     private static readonly ValueForm<SiteKind> PlaceKind = Forms.Named(
         (SiteKind.Domain, "domain"), (SiteKind.AddressRange, "range"), (SiteKind.Country, "country"), (SiteKind.Category, "category"));
@@ -37,7 +38,8 @@ internal static class RuleForms
         {
             var (path, rest) = Forms.Split(text, ' ');
             var (word, value) = Forms.Split(rest, ':');
-            rule = Way.TryRead(path, out var way) && PlaceKind.TryRead(word, out var kind) && AsInPlan(kind, value) is { } clean && PlanCheck.IsSite(kind, clean)
+            // "Tor" is the way of the program that asks, so no site can have it for itself.
+            rule = Way.TryRead(path, out var way) && way != TrafficPath.Tor && PlaceKind.TryRead(word, out var kind) && AsInPlan(kind, value) is { } clean && PlanCheck.IsSite(kind, clean)
                 ? new SiteRule(kind, clean, way)
                 : null;
             return rule is not null;
