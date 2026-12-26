@@ -1,0 +1,70 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:OnionHop.App.Controls">
+  <ControlTheme x:Key="{x:Type c:StartButton}" TargetType="c:StartButton">
+    <Setter Property="Width" Value="{DynamicResource StartSize}" />
+    <Setter Property="Height" Value="{DynamicResource StartSize}" />
+    <Setter Property="Background" Value="{DynamicResource DiscBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource EdgeBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource VioletBrush}" />
+    <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Ellipse Margin="-6" Stroke="{DynamicResource TextBrush}" StrokeThickness="3" />
+      </FocusAdornerTemplate>
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Ellipse Fill="{TemplateBinding Background}" />
+          <!-- The ring fills the way a clock runs, also where people read from right to left. -->
+          <Viewbox FlowDirection="LeftToRight">
+            <Canvas Width="100" Height="100">
+              <Ellipse Canvas.Left=".3" Canvas.Top=".3" Width="99.4" Height="99.4" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="2.6" />
+              <Arc Name="Done" Canvas.Left=".3" Canvas.Top=".3" Width="99.4" Height="99.4" IsVisible="False" StartAngle="-90" Stroke="{DynamicResource RunBrush}" StrokeLineCap="Round" StrokeThickness="2.6" SweepAngle="{TemplateBinding Sweep}" />
+              <c:Icon Canvas.Left="32" Canvas.Top="21" Width="36" Height="36" Data="{StaticResource PowerSign}" Field="100" Line="9" />
+            </Canvas>
+          </Viewbox>
+          <!-- The circle is narrower where the word stands. A long word gets smaller letters instead of leaving it. -->
+          <Viewbox MaxWidth="{DynamicResource StartWordWidth}" Margin="{DynamicResource StartWordPlace}" VerticalAlignment="Top" StretchDirection="DownOnly">
+            <TextBlock Name="Word" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" LineHeight="24" Text="{TemplateBinding Content}" />
+          </Viewbox>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource InsetBrush}" />
+    </Style>
+    <Style Selector="^:begun /template/ Arc#Done">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="^:protected">
+      <Setter Property="Foreground" Value="{DynamicResource GreenBrush}" />
+      <Style Selector="^ /template/ Arc#Done">
+        <Setter Property="Stroke" Value="{DynamicResource GreenBrush}" />
+      </Style>
+    </Style>
+    <Style Selector="^:trouble">
+      <Setter Property="Foreground" Value="{DynamicResource WarmBrush}" />
+      <Style Selector="^ /template/ Arc#Done">
+        <Setter Property="Stroke" Value="{DynamicResource WarmBrush}" />
+      </Style>
+    </Style>
+    <Style Selector="^:ready:not(:disabled)">
+      <Setter Property="Background" Value="{DynamicResource StrongBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource StrongEdgeBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource SignOnStrongBrush}" />
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource StrongHoverBrush}" />
+      </Style>
+      <Style Selector="^ /template/ TextBlock#Word">
+        <Setter Property="Foreground" Value="{DynamicResource OnStrongBrush}" />
+      </Style>
+    </Style>
+    <Style Selector="^:pressed">
+      <Setter Property="RenderTransform" Value="scale(.98)" />
+    </Style>
+    <Style Selector="^:disabled /template/ TextBlock#Word">
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Foreground" Value="{DynamicResource FaintBrush}" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

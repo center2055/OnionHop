@@ -1,0 +1,21 @@
+{
+  "nav.home": "آنا صفحه",
+  "nav.settings": "آیارلار",
+  "nav.relays": "رله‌لر",
+  "nav.logs": "لاقلار",
+  "nav.about": "هاققیندا",
+  "start.connect": "باغلان",
+  "start.cancel": "وازگئچ",
+  "start.disconnect": "آیریل",
+  "state.off": "باغلانتی کسیلیب",
+  "state.connecting": "باغلانیر",
+  "state.connected": "باغلی",
+  "state.disconnecting": "باغلانتی کسیلیر",
+  "tray.quit": "چیخ",
+  "common.close": "باغلا",
+  "edit.cut": "کس",
+  "edit.copy": "کوپیالا",
+  "edit.paste": "یاپیشدیر",
+  "edit.delete": "سیل",
+  "edit.selectAll": "هامیسینی سئچ"
+}

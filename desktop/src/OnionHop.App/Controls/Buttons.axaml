@@ -1,0 +1,114 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:OnionHop.App.Controls">
+  <ControlTheme x:Key="{x:Type Button}" TargetType="Button">
+    <Setter Property="Background" Value="{DynamicResource ButtonBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="BorderThickness" Value="1.5" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="MinHeight" Value="34" />
+    <Setter Property="Padding" Value="12.5,2.5" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BackgroundSizing="OuterBorderEdge"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter Name="PART_ContentPresenter"
+                            Margin="{TemplateBinding Padding}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource HairBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource FaintBrush}" />
+    </Style>
+
+    <!-- The one that matters most on a page. -->
+    <Style Selector="^.go:not(:disabled)">
+      <Setter Property="Background" Value="{DynamicResource StrongBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnStrongBrush}" />
+    </Style>
+    <Style Selector="^.go:pointerover:not(:disabled)">
+      <Setter Property="Background" Value="{DynamicResource StrongEdgeBrush}" />
+    </Style>
+
+    <!-- The one that helps after a failure: marked, but quieter than Connect. -->
+    <Style Selector="^.next:not(:disabled)">
+      <Setter Property="BorderBrush" Value="{DynamicResource RunBrush}" />
+    </Style>
+
+    <!-- Only a sign. It needs a name and a tip. -->
+    <Style Selector="^.icon">
+      <Setter Property="Width" Value="30" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource SoftBrush}" />
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      </Style>
+      <Style Selector="^:disabled">
+        <Setter Property="Foreground" Value="{DynamicResource EdgeBrush}" />
+      </Style>
+    </Style>
+
+    <!-- Leads somewhere else and stands among text. -->
+    <Style Selector="^.link">
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource VioletTextBrush}" />
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type c:Switch}" TargetType="c:Switch">
+    <Setter Property="Width" Value="44" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Background="Transparent">
+          <Rectangle Name="Frame" RadiusX="12" RadiusY="12" Stroke="{DynamicResource FaintBrush}" StrokeThickness="1.5" />
+          <Ellipse Name="Knob" Width="14" Height="14" Margin="5.5,0" HorizontalAlignment="Left" Fill="{DynamicResource SoftBrush}" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:checked">
+      <Style Selector="^ /template/ Rectangle#Frame">
+        <Setter Property="Fill" Value="{DynamicResource RunBrush}" />
+        <Setter Property="Stroke" Value="{DynamicResource RunBrush}" />
+      </Style>
+      <Style Selector="^ /template/ Ellipse#Knob">
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="Fill" Value="{DynamicResource KnobBrush}" />
+      </Style>
+    </Style>
+    <Style Selector="^:disabled">
+      <Style Selector="^ /template/ Rectangle#Frame">
+        <Setter Property="Fill" Value="{x:Null}" />
+        <Setter Property="Stroke" Value="{DynamicResource FaintBrush}" />
+        <Setter Property="StrokeThickness" Value="1" />
+        <Setter Property="StrokeDashArray" Value="3,3" />
+      </Style>
+      <Style Selector="^ /template/ Ellipse#Knob">
+        <Setter Property="Fill" Value="{DynamicResource RestBrush}" />
+      </Style>
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

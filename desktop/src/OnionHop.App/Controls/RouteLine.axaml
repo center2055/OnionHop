@@ -1,0 +1,82 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:OnionHop.App.Controls">
+  <ControlTheme x:Key="{x:Type c:RouteLine}" TargetType="c:RouteLine">
+    <Setter Property="Height" Value="{DynamicResource RouteHeight}" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid RowDefinitions="*,*">
+          <c:RouteRail Name="Rail" Grid.RowSpan="2" Drawing="{Binding Route.Drawing, RelativeSource={RelativeSource TemplatedParent}}" RelaySize="{DynamicResource RelaySize}" StartsAtButton="{DynamicResource RouteStartsAtButton}" />
+          <Grid ColumnDefinitions="1*,9*">
+            <TextBlock Grid.Column="1" Margin="{DynamicResource RouteNotePlace}" VerticalAlignment="Bottom" Foreground="{DynamicResource SoftBrush}" Text="{Binding Route.Note, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" />
+          </Grid>
+          <ItemsControl Grid.Row="1" Margin="{DynamicResource RouteStopsPlace}" VerticalAlignment="Top" ClipToBounds="False" ItemsSource="{Binding Route.Stops, RelativeSource={RelativeSource TemplatedParent}}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <Grid ColumnDefinitions="*,*,*,*,*" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemContainerTheme>
+              <ControlTheme x:DataType="c:RouteStop" TargetType="ContentPresenter">
+                <Setter Property="Grid.Column" Value="{Binding Place}" />
+                <Setter Property="Grid.ColumnSpan" Value="{Binding Width}" />
+              </ControlTheme>
+            </ItemsControl.ItemContainerTheme>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="c:RouteStop">
+                <Button Classes.internet="{Binding IsInternet}"
+                        Classes.plan="{Binding IsPlan}"
+                        Classes.warm="{Binding IsWarm}"
+                        AutomationProperties.ControlTypeOverride="{Binding Kind}"
+                        AutomationProperties.HelpText="{Binding Tip}"
+                        AutomationProperties.Name="{Binding Name}"
+                        Command="{Binding $parent[c:RouteLine].StopCommand}"
+                        CommandParameter="{Binding}"
+                        Content="{Binding}"
+                        Focusable="{Binding CanChoose}"
+                        Theme="{StaticResource RouteStopButton}"
+                        ToolTip.Tip="{Binding Tip}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <ControlTheme x:Key="RouteStopButton" x:DataType="c:RouteStop" TargetType="Button">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Padding="4,2,4,4" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+          <StackPanel>
+            <Viewbox StretchDirection="DownOnly">
+              <TextBlock Name="Label" FontSize="13" Foreground="{DynamicResource SoftBrush}" LineHeight="{DynamicResource RouteLineHeight}" Text="{Binding Label}" />
+            </Viewbox>
+            <TextBlock Name="Value" FontSize="{DynamicResource RouteValueSize}" FontWeight="SemiBold" LineHeight="{DynamicResource RouteLineHeight}" MaxLines="2" Text="{Binding Value}" TextAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource InsetBrush}" />
+    </Style>
+    <Style Selector="^.plan /template/ TextBlock#Value">
+      <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+    <Style Selector="^.internet /template/ TextBlock#Value">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Foreground" Value="{DynamicResource SoftBrush}" />
+      <Setter Property="LineHeight" Value="17" />
+      <Setter Property="MaxLines" Value="3" />
+    </Style>
+    <Style Selector="^.warm">
+      <Style Selector="^ /template/ TextBlock">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource WarmTextBrush}" />
+      </Style>
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

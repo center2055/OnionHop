@@ -1,0 +1,26 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="OnionHop.App.App"
+             Name="OnionHop">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <MergeResourceInclude Source="/Look/Colours.axaml" />
+        <MergeResourceInclude Source="/Look/Icons.axaml" />
+        <MergeResourceInclude Source="/Controls/Scrolling.axaml" />
+        <MergeResourceInclude Source="/Controls/Popups.axaml" />
+        <MergeResourceInclude Source="/Controls/Buttons.axaml" />
+        <MergeResourceInclude Source="/Controls/Fields.axaml" />
+        <MergeResourceInclude Source="/Controls/Lists.axaml" />
+        <MergeResourceInclude Source="/Controls/Rows.axaml" />
+        <MergeResourceInclude Source="/Controls/StartButton.axaml" />
+        <MergeResourceInclude Source="/Controls/RouteLine.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="/Look/Common.axaml" />
+    <StyleInclude Source="/Look/Movement.axaml" />
+  </Application.Styles>
+</Application>

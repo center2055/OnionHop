@@ -1,0 +1,21 @@
+{
+  "nav.home": "سەرەتا",
+  "nav.settings": "ڕێکخستنەکان",
+  "nav.relays": "ریلەیەکان",
+  "nav.logs": "تۆمارەکان",
+  "nav.about": "دەربارە",
+  "start.connect": "پەیوەندی کردن",
+  "start.cancel": "هەڵوەشاندنەوە",
+  "start.disconnect": "قەتاندنەوە",
+  "state.off": "قەتاوە",
+  "state.connecting": "پەیوەندی دەکرێت",
+  "state.connected": "پەیوەندی هەیە",
+  "state.disconnecting": "پەیوەندی دەپچڕێت",
+  "tray.quit": "دەرچوون",
+  "common.close": "داخستن",
+  "edit.cut": "بڕین",
+  "edit.copy": "لەبەرگرتنەوە",
+  "edit.paste": "لکاندن",
+  "edit.delete": "سڕینەوە",
+  "edit.selectAll": "هەمووی هەڵبژێرە"
+}
