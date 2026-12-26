@@ -16,7 +16,7 @@ public sealed class SessionChangeTests : SessionTests
         var before = await RouteOfCheckAsync(session, "1");
         Assert.Null(await session.TakeNewRouteAsync(Cancel));
         Assert.Equal(0, await Bench.AskAsync("example.org", password: "1"));
-        await ClassicTorEngineTests.UntilAsync(() => session.ReadRouteAsync(Cancel).Result != before);
+        await EngineBench.UntilAsync(() => session.ReadRouteAsync(Cancel).Result != before);
     }
 
     /// <summary>The tunnel was started again, so everything that was open is dead.</summary>

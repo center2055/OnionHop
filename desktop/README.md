@@ -43,6 +43,9 @@ GitHub.
 GitHub builds every push to `v4` and `master` that changes this folder. On `v4` a red job does not fail the run, so
 look at the summary of the run.
 
+The engines are tried with the real programs only on machines of GitHub: `.github/workflows/desktop-real-tor.yml` runs
+`ci/real-tor.sh` when it is started by hand, or for a push to a branch `ci/v4-tor-*`.
+
 ## Rules
 
 - Small and plain. No class above 600 lines. An interface only for two real implementations or for a fake at the edge of

@@ -1,0 +1,59 @@
+name: Desktop with the real Tor
+
+# Runs the engines of OnionHop V4 with the real programs in the real Tor network: directly, through every kind of bridge,
+# with a change of the exit country, and when OnionHop is killed. Start it from the Actions tab after a change of the
+# engines or of desktop/versions.json, or push the change to a ci/v4-tor branch. macOS only runs when it is started by hand.
+#
+# It always ends green, because public bridges die and GitHub sends a mail for every failed run. Look at the summary.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "ci/v4-tor**"
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  tor:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-24.04", "ubuntu-24.04-arm", "windows-2025", "macos-15-intel"]' || '["ubuntu-24.04", "ubuntu-24.04-arm", "windows-2025"]') }}
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        continue-on-error: true
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        continue-on-error: true
+        with:
+          global-json-file: desktop/global.json
+
+      # The same tests as in "Desktop V4", also on the processors that it does not have.
+      - name: Build and test
+        continue-on-error: true
+        shell: bash
+        timeout-minutes: 15
+        run: bash desktop/ci/build-and-test.sh
+
+      - name: Real Tor
+        continue-on-error: true
+        shell: bash
+        timeout-minutes: 60
+        run: bash desktop/ci/real-tor.sh
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        continue-on-error: true
+        with:
+          name: result-${{ matrix.os }}
+          path: desktop/artifacts/real-tor-result.txt
+          if-no-files-found: ignore
+          retention-days: 7

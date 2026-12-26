@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using FakeTor.Scripts;
@@ -35,9 +34,9 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
     public async Task WebTunnel_goes_through_lyrebird_from_a_folder_with_a_blank_51_88()
     {
         var session = await _bench.ConnectedAsync(WithTransport, Starts.Direct(_bench.Port).With(Starts.WebTunnel));
-        await UntilAsync(() => _bench.Running() == 2);
+        await EngineBench.UntilAsync(() => _bench.Running() == 2);
         await session.DisposeAsync();
-        await UntilAsync(() => _bench.Running() == 0);
+        await EngineBench.UntilAsync(() => _bench.Running() == 0);
         Assert.DoesNotContain(_bench.Log, line => line.Contains("anaged proxy", StringComparison.Ordinal));
     }
 
@@ -145,10 +144,10 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
         var script = new TorScript().With(new ScriptedAnswer("AUTHENTICATE", ""));
         using var user = new CancellationTokenSource();
         var starting = _bench.StartAsync(script, cancel: user.Token);
-        await UntilAsync(() => _bench.Log.Any(line => line.Contains("Opened Control listener", StringComparison.Ordinal)));
+        await EngineBench.UntilAsync(() => _bench.Log.Any(line => line.Contains("Opened Control listener", StringComparison.Ordinal)));
         await user.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => starting);
-        await UntilAsync(() => _bench.Running() == 0);
+        await EngineBench.UntilAsync(() => _bench.Running() == 0);
     }
 
     [Theory]
@@ -158,7 +157,7 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
     {
         var error = await Assert.ThrowsAsync<ReasonException>(() => _bench.StartAsync(new TorScript().With(new ScriptedAnswer(command, answer))));
         Assert.Equal(code, error.Reason.Code);
-        await UntilAsync(() => _bench.Running() == 0);
+        await EngineBench.UntilAsync(() => _bench.Running() == 0);
     }
 
     [Fact]
@@ -190,7 +189,7 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
         var session = await _bench.ConnectedAsync(script);
         Assert.Null(await session.ReadTrafficAsync(Cancel));
         Assert.Equal(ReasonCode.EngineStopped, (await session.Exited.WaitAsync(FakeTorLab.Patience, Cancel)).Code);
-        await UntilAsync(() => _bench.Running() == 0);
+        await EngineBench.UntilAsync(() => _bench.Running() == 0);
         Assert.Contains(_bench.Log, line => line.Contains("Owning controller connection has closed", StringComparison.Ordinal));
     }
 
@@ -207,14 +206,4 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
 
     /// <summary>A file that no system takes for a program.</summary>
     private static Task MakeUselessAsync(string file) => File.WriteAllBytesAsync(file, [0, 1, 2, 3, 4, 5, 6, 7], Cancel);
-
-    internal static async Task UntilAsync(Func<bool> condition)
-    {
-        var started = Stopwatch.GetTimestamp();
-        while (!condition())
-        {
-            Assert.True(Stopwatch.GetElapsedTime(started) < FakeTorLab.Patience, "It never happened.");
-            await Task.Delay(10, Cancel);
-        }
-    }
 }

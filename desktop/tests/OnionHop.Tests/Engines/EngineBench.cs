@@ -92,7 +92,9 @@ internal sealed class EngineBench : IAsyncDisposable
     }
 
     /// <summary>How many programs run from the folders of this test.</summary>
-    public int Running()
+    public int Running() => Running(_folder);
+
+    public static int Running(string folder)
     {
         var count = 0;
         foreach (var process in Process.GetProcesses())
@@ -101,7 +103,7 @@ internal sealed class EngineBench : IAsyncDisposable
             {
                 try
                 {
-                    if (process.ProcessName is "tor" or "lyrebird" or "artihop" && process.MainModule?.FileName.StartsWith(_folder, StringComparison.OrdinalIgnoreCase) == true) count++;
+                    if (process.ProcessName is "tor" or "lyrebird" or "artihop" && process.MainModule?.FileName.StartsWith(folder, StringComparison.OrdinalIgnoreCase) == true) count++;
                 }
                 catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
                 {
@@ -117,6 +119,18 @@ internal sealed class EngineBench : IAsyncDisposable
     {
         foreach (var session in _sessions) await session.DisposeAsync();
         await DeleteAsync(_folder);
+    }
+
+    /// <param name="condition">Looked at again and again.</param>
+    /// <param name="limit">Null: as long as FakeTor may need.</param>
+    public static async Task UntilAsync(Func<bool> condition, TimeSpan? limit = null)
+    {
+        var started = Stopwatch.GetTimestamp();
+        while (!condition())
+        {
+            Assert.True(Stopwatch.GetElapsedTime(started) < (limit ?? FakeTorLab.Patience), "It never happened.");
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
     }
 
     /// <summary>On macOS the usual name of the temporary folder is a link, and programs are found by their real path.</summary>
