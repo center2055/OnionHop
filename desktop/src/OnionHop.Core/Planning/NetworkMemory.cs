@@ -59,8 +59,9 @@ internal sealed class NetworkMemory
 
     public string? CountryAt(DateTimeOffset now) => _country is not null && IsFresh(_country.At, now, CountryCounts) ? _country.Code : null;
 
+    /// <summary>What is seen now replaces what was there, also an entry that a wrong clock has put into the future.</summary>
     public NetworkMemory WithSuccess(string? network, Transport transport, DateTimeOffset now) => network is null ? this
-        : new NetworkMemory(_worked.Append(new(network, transport, now)), Without(_failed, network, transport), _country);
+        : new NetworkMemory(_worked.Where(entry => entry.Network != network).Append(new(network, transport, now)), Without(_failed, network, transport), _country);
 
     /// <summary>
     /// Only a reason that comes from the network says something about it: a declined question or a missing file does not (#89).
@@ -68,7 +69,7 @@ internal sealed class NetworkMemory
     /// </summary>
     public NetworkMemory WithFailure(string? network, Transport transport, ReasonCode reason, DateTimeOffset now) =>
         network is null || !ReasonTable.Of(reason).Remember ? this
-            : new NetworkMemory(Without(_worked, network, transport), _failed.Append(new(network, transport, now)), _country);
+            : new NetworkMemory(Without(_worked, network, transport), Without(_failed, network, transport).Append(new(network, transport, now)), _country);
 
     /// <summary>Only for a country that the user named. A guess must not become the reason for the next guess.</summary>
     public NetworkMemory WithCountry(string? country, DateTimeOffset now) =>
