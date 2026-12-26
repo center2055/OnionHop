@@ -199,7 +199,7 @@ public sealed partial class RealTorTests : IAsyncLifetime
     public async Task Nothing_is_left_when_OnionHop_is_killed_87(TorEngineKind kind)
     {
         SkipWithoutArtiHop(kind);
-        using var owner = KilledOwnerTests.Start(kind, _bench.Folders.Root, _bench.Port);
+        using var owner = KilledOwner.Start(kind, _bench.Folders.Root, _bench.Port);
         await EngineBench.UntilAsync(() => _bench.Running() > 1, TimeSpan.FromSeconds(60));
         owner.Kill();
         await owner.WaitForExitAsync(Cancel);
