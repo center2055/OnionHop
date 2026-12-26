@@ -701,7 +701,7 @@ def third(part):
     found = OUT.parent / "rtc.jsonl"        # holds addresses of the machine, stays outside of 'out'
     rtc.serve(9300, str(found), True)
     fake = subprocess.Popen([sys.executable, str(LAB / "common.py"), "fakesocks", "127.0.0.1", "9250", str(OUT / "socks-third.jsonl")], stdout=subprocess.DEVNULL, stderr=open(OUT / "fakesocks.err", "w"))
-    chosen, other, chrome = install("Chosen App", "Chosen App.exe"), install("Other App", "Other App.exe"), app_path("chrome.exe")
+    chosen, other, chrome, fox = install("Chosen App", "Chosen App.exe"), install("Other App", "Other App.exe"), app_path("chrome.exe"), app_path("firefox.exe")
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
         probe.connect(("8.8.8.8", 53))
         own = probe.getsockname()[0]
@@ -717,10 +717,14 @@ def third(part):
         except subprocess.TimeoutExpired:
             return "took too long"
 
-    def video(case, target, perm):
-        job = subprocess.Popen([chrome, "--headless=new", "--no-first-run", "--disable-gpu", f"--user-data-dir={WORK}\\{case}", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
-                                "--timeout=30000", f"http://127.0.0.1:9300/rtc?perm={perm}&stun={target}:3478&case={case}"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        until = time.time() + 25
+    def video(browser, case, target, perm):
+        """The page reports after 8 seconds. No option --timeout: with it Chrome ends before that (run 2 of the second look)."""
+        (WORK / case).mkdir()
+        (WORK / case / "user.js").write_text(rtc.FIREFOX)
+        command = ["-headless", "-wait-for-browser", "-no-remote", "-profile", str(WORK / case)] if browser == fox else [
+            "--headless=new", "--no-first-run", "--disable-gpu", f"--user-data-dir={WORK / case}", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"]
+        job = subprocess.Popen([browser, *command, f"http://127.0.0.1:9300/rtc?perm={perm}&stun={target}:3478&case={case}"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        until = time.time() + 40
         while time.time() < until and "did not report" in rtc.result(str(found), case, own):
             time.sleep(0.5)
         tree(job.pid)
@@ -730,11 +734,13 @@ def third(part):
         ("Chosen program, 50 UDP sockets, not tied", lambda ip, n: program(chosen, "-udpports", "udp4", ip, 7002, 30000 + 100 * n, 50, 100, "a"), False),
         ("Chosen program, 50 UDP sockets tied to the computer's address", lambda ip, n: program(chosen, "-bound", own, ip, 7002, 50, "b"), True),
         ("Chosen program, 3 TCP connections tied to the computer's address", lambda ip, n: program(chosen, "-boundtcp", own, ip, 8001, 3), True),
-        ("Chrome as chosen program, page with WebRTC, no microphone allowed", lambda ip, n: video(f"n{n}", ip, 0), None),
-        ("Chrome as chosen program, page with WebRTC, microphone allowed, as in a video call", lambda ip, n: video(f"y{n}", ip, 1), None),
+        ("Chrome as chosen program, page with WebRTC, no microphone allowed", lambda ip, n: video(chrome, f"n{n}", ip, 0), None),
+        ("Chrome as chosen program, page with WebRTC, microphone allowed, as in a video call", lambda ip, n: video(chrome, f"y{n}", ip, 1), None),
+        ("Firefox as chosen program, page with WebRTC, no microphone allowed", lambda ip, n: video(fox, f"fn{n}", ip, 0), None),
+        ("Firefox as chosen program, page with WebRTC, microphone allowed", lambda ip, n: video(fox, f"fy{n}", ip, 1), None),
         ("COUNTER TEST: other program, 50 UDP sockets tied to the address", lambda ip, n: program(other, "-bound", own, ip, 7002, 50, "c"), "both"),
         ("COUNTER TEST: other program, 50 UDP sockets, not tied", lambda ip, n: program(other, "-udpports", "udp4", ip, 7002, 40000 + 100 * n, 50, 100, "d"), "both")]
-    folders = [pattern(chosen.parent), pattern(Path(chrome).parent)]
+    folders = [pattern(chosen.parent), pattern(Path(chrome).parent), pattern(Path(fox).parent)]
     log = WORK / "third.log"
     config = whole_config(log, True)
     config["log"]["level"] = "debug"
@@ -746,13 +752,13 @@ def third(part):
     run("pktmon", "filter", "remove")
     say("filter:", run("pktmon", "filter", "add", "lab", "-i", "203.0.113.0/24"))
     say("start:", run("pktmon", "start", "--capture", "--comp", "nics", "--pkt-size", "100", "--file-name", WORK / "wire.etl")[0])
-    core = start_tunnel(config, log, "third", 500)
+    core = start_tunnel(config, log, "third", 700)
     said, text = {}, ""
     try:
         for n in (0, 1):
             if n:
                 quote = lambda path: "'" + str(path).replace("'", "''") + "'"
-                say("firewall rules:", shell(f"foreach ($p in {quote(chosen)}, {quote(chrome)}) {{ New-NetFirewallRule -DisplayName 'lab third' -Direction Outbound -Action Block -Program $p -InterfaceAlias {quote(card)} | Out-Null }}; "
+                say("firewall rules:", shell(f"foreach ($p in {quote(chosen)}, {quote(chrome)}, {quote(fox)}) {{ New-NetFirewallRule -DisplayName 'lab third' -Direction Outbound -Action Block -Program $p -InterfaceAlias {quote(card)} | Out-Null }}; "
                                             "Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Allow; (Get-NetFirewallRule -DisplayName 'lab third').Count"))
                 time.sleep(2)
             for k, (title, job, _) in enumerate(kinds):

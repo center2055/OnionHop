@@ -81,7 +81,7 @@ def stun(address):
 
 def answers():
     """A server that answers every datagram, from the address that was asked."""
-    for last in (100, 101, 120, 121):
+    for last in (100, 101, 102, 103, 120, 121, 122, 123):
         threading.Thread(target=stun, args=(f"203.0.113.{last}",), daemon=True).start()
 
     def one(family, address):

@@ -66,6 +66,7 @@ def bound():
                subprocess.Popen(ns("lab", "sudo", "-u", linux.ME, sys.executable, "-m", "http.server", "8088", "--bind", "0.0.0.0", "--directory", "/var/empty" if Path("/var/empty").exists() else "/usr/share/doc/bash"), **quiet)]
     time.sleep(2)
     rows, ready = [], second.guard_up()
+    fox = next((p for p in ("/usr/lib/firefox/firefox", "/opt/firefox/firefox") if Path(p).exists()), "/usr/lib/firefox/firefox")
     keys = WORK / "wg"
 
     def client():
@@ -90,20 +91,26 @@ def bound():
         entries = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
         return sorted({entry["login"] for entry in entries if entry["host"] == host})
 
-    def chrome(case, address, perm):
-        profile = f"/tmp/e5/chrome-{case}"
+    def browser(name, case, address, perm):
+        """The page reports after 8 seconds. No option --timeout: with it Chrome ends before that (run 2 of the second look)."""
+        profile = f"/tmp/e5/profile-{case}"
         page = f"http://127.0.0.1:9300/rtc?perm={perm}&stun={address}:3478&case={case}"
-        try:
-            subprocess.run([str(c) for c in linux.as_user("lab", "google-chrome-stable", "--headless=new", "--no-first-run", "--disable-gpu", f"--user-data-dir={profile}",
-                                                          "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--timeout=30000", page)],
-                           stdin=subprocess.DEVNULL, timeout=16, check=False, **quiet)
-        except subprocess.TimeoutExpired:
-            pass
+        if name == "Chrome":
+            command = ["google-chrome-stable", "--headless=new", "--no-first-run", "--disable-gpu", f"--user-data-dir={profile}", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", page]
+        else:
+            run("sudo", "-u", linux.ME, "mkdir", "-p", profile)
+            Path(profile, "user.js").write_text(rtc.FIREFOX)
+            command = [fox, "--headless", "--no-remote", "--profile", profile, page]
+        job = subprocess.Popen([str(c) for c in linux.as_user("lab", *command)], stdin=subprocess.DEVNULL, **quiet)
+        until = time.time() + 30
+        while time.time() < until and "did not report" in rtc.result(FOUND, case, OWN4):
+            time.sleep(0.5)
         sudo("pkill", "-f", profile)
+        end(job)
         return rtc.result(FOUND, case, OWN4)
 
     def count(program, key, *arguments):
-        said = run(*as_me(program, *arguments), limit=60)[1].replace("\n", " ")[-100:]
+        said = run(*as_me(program, *arguments), limit=60)[1].replace("\n", " ")[:60]
         return wire()["counts"].get(key, 0), said
 
     def round_(name, last, wanted):
@@ -122,21 +129,23 @@ def bound():
         host = f"203.0.113.{last + 3}"
         said = run(*as_me(chosen.parent / "curl", "-s", "-m", "3", "-o", "/dev/null", "-w", "%{http_code}", "--interface", "if!lab1", f"http://{host}:8001/"), limit=20)[1]
         judge("chosen program (curl), TCP tied to the network card itself", wire()["counts"].get("tcp " + host, 0), said[-60:], None, None, f", at Tor's port with login: {logins(host) or 'no'}")
-        for title, perm, address in (("no microphone allowed", "0", f"203.0.113.{last - 10}"), ("microphone allowed, as in a video call", "1", f"203.0.113.{last - 9}")):
-            text = chrome(f"r{last}p{perm}", address, perm)
-            judge(f"Chrome as chosen program, page with WebRTC, {title}", wire()["counts"].get("stun " + address, 0), text, None, None if wanted is None else False)
+        for k, (name, title, perm) in enumerate((n, *t) for n in ("Chrome", "Firefox") for t in (("no microphone allowed", "0"), ("microphone allowed, as in a video call", "1"))):
+            address = f"203.0.113.{last - 10 + k}"
+            text = browser(name, f"r{last}k{k}", address, perm)
+            judge(f"{name} as chosen program, page with WebRTC, {title}", wire()["counts"].get("stun " + address, 0), text, None, None if wanted is None else False)
         seen, said = count(other, f"o4{last}", "-bound", OWN4, f"203.0.113.{last + 4}", "7002", "50", f"o4{last}")
         judge("COUNTER TEST: another program, 50 UDP sockets tied to the address", seen, said, None, True)
         seen, said = count(other, f"o6{last}", "-udpports", "udp6", f"2001:db8:5::{last + 4}", "7002", str(30000 + 100 * last), "50", "300", f"o6{last}")
         judge("COUNTER TEST: another program over IPv6, 50 free UDP sockets", seen, said, None, True)
-        said = run(*as_me(other, "-boundtcp", OWN4, SERVER, "8080", "5"), limit=30)[1]
+        said = run(*as_me(other, "-boundtcp", OWN4, SERVER, "8080", "5"), limit=30)[1][:20].replace("\n", " ")
         rows.append((note + "another program, 5 TCP connections tied to the address, to a server outside that answers", "5 connected", said, "connected 5" in said))
         code, text = run("curl", "-s", "-m", "4", "-o", "/dev/null", "-w", "%{http_code}", "--interface", SERVER, f"http://{OWN4}:8088/")
         rows.append((note + "a server on this computer is asked from a foreign address outside", "answers", f"HTTP {text}", text == "200"))
 
     web = subprocess.Popen([sys.executable, "-m", "http.server", "8080", "--bind", SERVER, "--directory", "/usr/share/doc/bash"], **quiet)
     try:
-        apps = [{"regex": f"^{re.escape(str(chosen.parent))}/", "path": "tor", "login": "chosen"}, {"regex": "^/opt/google/chrome/", "path": "tor", "login": "chrome"}]
+        apps = [{"regex": f"^{re.escape(str(chosen.parent))}/", "path": "tor", "login": "chosen"}, {"regex": "^/opt/google/chrome/", "path": "tor", "login": "chrome"},
+                {"regex": f"^{re.escape(os.path.dirname(fox))}/", "path": "tor", "login": "firefox"}]
         log = "/tmp/e5/second.log"
 
         def up(config, name):
@@ -152,7 +161,14 @@ def bound():
         time.sleep(1)
         # --- with the two additions
         config = second.plan(chosen, apps=apps, mark=MARK)
-        config["route"]["rules"].insert(-1, {"type": "logical", "mode": "and", "rules": [{"network": ["udp"], "user_id": [0]}, {"process_path_regex": ["."], "invert": True}], "action": "route", "outbound": "direct"})
+        kernel = {"type": "logical", "mode": "and", "rules": [{"network": ["udp"], "user_id": [0]}, {"process_path_regex": ["."], "invert": True}], "action": "route", "outbound": "direct"}
+        config["route"]["rules"].insert(-1, kernel)
+        if ready:
+            up(config, "plan-and-kernel-rule")
+            client()
+            guard("Only the rule for user 0: kernel WireGuard that starts while the tunnel is up", True)
+            linux.stop_tunnel()
+            guard("The same WireGuard after the tunnel has ended", True)
         (WORK / "catch.nft").write_text(CATCH_RULES)
         (OUT / "catch.nft").write_text(CATCH_RULES)
         up(config, "plan-and-catch")
@@ -181,14 +197,14 @@ def bound():
 
 
 def pairs():
-    """What does ConfluxEnabled 0 cost? Every Tor picks its own guard, so one pair of Tors says little. Six pairs."""
+    """What does ConfluxEnabled 0 cost? Every Tor picks its own guard, so one pair of Tors says little. Twelve pairs."""
     import shutil
     folder = WORK / "second-tor"
     shutil.copytree(WORK / "tor/tor", folder)
     for name in ("geoip", "geoip6"):
         shutil.copy2(WORK / "tor/data" / name, folder)
-    results = [{"on": [], "off": []} for _ in range(6)]
-    with ThreadPoolExecutor(3) as pool:
+    results = [{"on": [], "off": []} for _ in range(12)]
+    with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda pair: speed(folder, *pair), enumerate(results)))
     rows, middle = [], {"on": [], "off": []}
     for number, out in enumerate(results):
@@ -200,7 +216,7 @@ def pairs():
             text.append(f"{way}: {', '.join(f'{r:.2f}' for r in rates)} ({len(rates)} of {len(out[way])} complete)")
         rows.append((f"Pair {number + 1}: 2 MB four times, MB per second with the time until the first byte", "written down", "; ".join(text) + " " + out.get("error", ""), None))
     rows.append(("Middle of each Tor", "written down", "; ".join(f"Conflux {way}: {', '.join(f'{v:.2f}' for v in values)}, middle of all {statistics.median(values):.2f}" for way, values in middle.items() if values), None))
-    table("What `ConfluxEnabled 0` costs, six pairs of Tors", rows)
+    table("What `ConfluxEnabled 0` costs, twelve pairs of Tors", rows)
     (OUT / "third-speed.json").write_text(json.dumps(results, indent=1))
 
 
@@ -255,7 +271,7 @@ def main():
     other.start()
     guarded("The tied sockets", bound)
     linux.stop_tunnel()
-    other.join(1000)
+    other.join(700)
     write_result()
     say("all done")
     os._exit(0)

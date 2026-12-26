@@ -17,6 +17,10 @@ PAGE = """<!doctype html><title>lab</title><script>
 </script>"""
 
 
+# Firefox gives a page a microphone without a question and without a device only with these settings in its profile.
+FIREFOX = 'user_pref("media.navigator.permission.disabled", true);\nuser_pref("media.navigator.streams.fake", true);\nuser_pref("browser.shell.checkDefaultBrowser", false);\n'
+
+
 class Handler(BaseHTTPRequestHandler):
     out = None
 
