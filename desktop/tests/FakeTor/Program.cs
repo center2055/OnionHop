@@ -21,7 +21,9 @@ switch (args)
     case ["--version"]:
         Console.WriteLine($"Tor version {new TorScript().Version}.");
         return 0;
+    // Without arguments, but with what Tor tells a transport: a copy of this program that is called lyrebird.
     case ["--transport"]:
+    case [] when Environment.GetEnvironmentVariable("TOR_PT_CLIENT_TRANSPORTS") is not null:
         PretendTransport();
         return 0;
     case ["-f", "-"]:

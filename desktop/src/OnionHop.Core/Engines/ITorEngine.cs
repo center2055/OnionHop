@@ -52,8 +52,29 @@ public interface ITorSession : IAsyncDisposable
     /// <summary>Done when the engine is gone, with the reason that its last words give. Never fails.</summary>
     Task<Reason> Exited { get; }
 
-    /// <summary>Takes another exit while connected. Null: it does.</summary>
+    /// <summary>
+    /// Takes another exit while connected, for new connections. Null: it does. This and the next three changes never fail
+    /// otherwise: any reason means that the engine goes on as before, and has to start again to do what is wanted.
+    /// </summary>
     Task<Reason?> ChangeExitAsync(RelayPin? wanted, CancellationToken cancel);
+
+    /// <summary>Takes other bridges. Only an engine that was started with bridges can.</summary>
+    Task<Reason?> ChangeBridgesAsync(ImmutableArray<BridgeLine> bridges, CancellationToken cancel);
+
+    /// <summary>New connections go over other relays. Open ones stay as they are.</summary>
+    Task<Reason?> TakeNewRouteAsync(CancellationToken cancel);
+
+    /// <summary>
+    /// Has to be called after the tunnel was started again. All connections of the engine died with the old one, and by
+    /// itself it notices that only after minutes. This closes the open connections of all programs.
+    /// </summary>
+    Task<Reason?> ConnectAgainAsync(CancellationToken cancel);
+
+    /// <summary>The relays that the newest check request went over.</summary>
+    Task<RouteInfo> ReadRouteAsync(CancellationToken cancel);
+
+    /// <summary>Null: the engine does not count, or is gone.</summary>
+    Task<TrafficCount?> ReadTrafficAsync(CancellationToken cancel);
 }
 
 /// <summary>

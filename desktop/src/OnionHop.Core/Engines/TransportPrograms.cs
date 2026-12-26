@@ -1,0 +1,81 @@
+using System.Collections.Concurrent;
+using System.Collections.Immutable;
+using System.ComponentModel;
+using OnionHop.Core.Bridges;
+using OnionHop.Core.Connecting;
+using OnionHop.Core.Runtime;
+
+namespace OnionHop.Core.Engines;
+
+/// <summary>
+/// Which program carries which kind of bridge. In code and not in a file of the user as in 3.x, where an old file kept old
+/// programs alive.
+/// </summary>
+internal static class TransportPrograms
+{
+    /// <summary>One program for all, also for WebTunnel: only this one can go through an upstream proxy (#88).</summary>
+    private const string Lyrebird = "lyrebird";
+
+    /// <summary>Tor's folder is the work folder, or Tor looks there first (Windows).</summary>
+    private const string Folder = "pluggable_transports";
+
+    private static readonly TimeSpan TimeForTrial = TimeSpan.FromSeconds(3);
+
+    private static readonly IReadOnlyList<Transport> Kinds = [Transport.Meek, Transport.Obfs4, Transport.Snowflake, Transport.WebTunnel];
+
+    /// <summary>Tor's names of all kinds that the program knows.</summary>
+    public static IEnumerable<string> Names => Kinds.Select(kind => kind.TorName()!);
+
+    /// <summary>
+    /// Always all kinds, so that a running Tor can take bridges of another kind. The path is relative, because Tor cuts this
+    /// line at every blank and knows no quotes here (#51).
+    /// </summary>
+    public static string PluginLine(SystemKind system)
+    {
+        var separator = system == SystemKind.Windows ? '\\' : '/';
+        return $"{string.Join(',', Names)} exec {Folder}{separator}{system.ProgramFile(Lyrebird)}";
+    }
+
+    public static string FullPath(EngineFolders folders, SystemKind system) => Path.Combine(folders.Tor, Folder, system.ProgramFile(Lyrebird));
+
+    /// <summary>
+    /// What would keep Tor at 0 percent forever: with a kind that has no program it waits without an error. Null: all fits.
+    /// </summary>
+    public static Reason? WhyNot(ImmutableArray<BridgeLine> bridges, EngineFolders folders, SystemKind system)
+    {
+        var needed = bridges.Select(bridge => bridge.Transport).Where(kind => kind != Transport.Plain).ToHashSet();
+        if (needed.Count == 0) return null;
+        if (needed.Except(Kinds).ToList() is [var kind, ..]) return new Reason(ReasonCode.TransportDidNotStart, $"There is no program for {kind}");
+        return File.Exists(FullPath(folders, system)) ? null : new Reason(ReasonCode.TransportDidNotStart, "The file is gone. A virus scanner may have taken it");
+    }
+
+    /// <summary>
+    /// Finds out why the bridge program does not start, after Tor has said only that it does not (#74). It is started once
+    /// in the same way, and ends by itself because its input is closed.
+    /// </summary>
+    public static async Task<Reason> WhyFailedAsync(EngineFolders folders, SystemKind system, TimeProvider time, CancellationToken cancel)
+    {
+        var words = new ConcurrentQueue<string>();
+        var start = new ProgramStart(FullPath(folders, system), [], folders.Tor)
+        {
+            Environment = new Dictionary<string, string?>
+            {
+                ["TOR_PT_MANAGED_TRANSPORT_VER"] = "1",
+                ["TOR_PT_STATE_LOCATION"] = Path.Combine(folders.Data, "pt_state"),
+                ["TOR_PT_EXIT_ON_STDIN_CLOSE"] = "1",
+                ["TOR_PT_CLIENT_TRANSPORTS"] = string.Join(',', Names),
+            },
+        };
+        try
+        {
+            var program = EngineProcess.Start(start, tieToUs: null, words.Enqueue, time);
+            await using (program.ConfigureAwait(false)) await program.WaitAsync(TimeForTrial).WaitAsync(cancel).ConfigureAwait(false);
+            var error = words.FirstOrDefault(line => line.Contains("ERROR", StringComparison.Ordinal));
+            return new Reason(ReasonCode.TransportDidNotStart, error ?? "It starts, but Tor cannot talk to it");
+        }
+        catch (Win32Exception error)
+        {
+            return new Reason(ReasonCode.TransportDidNotStart, EngineProcess.WhyNotStarted(error));
+        }
+    }
+}

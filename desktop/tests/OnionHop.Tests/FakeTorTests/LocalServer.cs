@@ -38,8 +38,9 @@ public sealed class LocalServer : IAsyncDisposable
                 talks.Add(EchoAsync(client));
             }
         }
-        catch (Exception e) when (e is SocketException or ObjectDisposedException)
+        catch (Exception e) when (e is SocketException or InvalidOperationException)
         {
+            // The second one is what a listener says that is closed between two calls.
             await Task.WhenAll(talks).WaitAsync(FakeTorLab.Patience);
         }
     }

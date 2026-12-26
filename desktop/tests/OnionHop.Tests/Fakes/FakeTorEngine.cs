@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using System.Threading.Channels;
+using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Engines;
 
@@ -46,6 +48,13 @@ internal sealed class FakeTorSession(CallLog calls, Func<Task> onStop) : ITorSes
     /// <summary>What a change of the exit answers. Null: it works.</summary>
     public Reason? AnswerToChangeOfExit { get; set; }
 
+    /// <summary>The same for other bridges, a new route and connecting again.</summary>
+    public Reason? AnswerToOtherChanges { get; set; }
+
+    public RouteInfo Route { get; set; } = RouteInfo.Unknown;
+
+    public TrafficCount? Traffic { get; set; } = new(0, 0);
+
     public void Report(int percent, ReasonCode? problem = null) =>
         _progress.Writer.TryWrite(new BootstrapProgress(percent, problem is { } code ? new Reason(code) : null));
 
@@ -62,11 +71,27 @@ internal sealed class FakeTorSession(CallLog calls, Func<Task> onStop) : ITorSes
         return Task.FromResult(AnswerToChangeOfExit);
     }
 
+    public Task<Reason?> ChangeBridgesAsync(ImmutableArray<BridgeLine> bridges, CancellationToken cancel) => ChangeAsync($"take {bridges.Length} other bridges");
+
+    public Task<Reason?> TakeNewRouteAsync(CancellationToken cancel) => ChangeAsync("take a new route");
+
+    public Task<Reason?> ConnectAgainAsync(CancellationToken cancel) => ChangeAsync("connect again");
+
+    public Task<RouteInfo> ReadRouteAsync(CancellationToken cancel) => Task.FromResult(Route);
+
+    public Task<TrafficCount?> ReadTrafficAsync(CancellationToken cancel) => Task.FromResult(Traffic);
+
     public async ValueTask DisposeAsync()
     {
         calls.Add("stop Tor");
         await onStop();
         Exit(ReasonCode.EngineStopped);
         calls.Add("Tor is gone");
+    }
+
+    private Task<Reason?> ChangeAsync(string what)
+    {
+        calls.Add(what);
+        return Task.FromResult(AnswerToOtherChanges);
     }
 }
