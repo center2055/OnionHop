@@ -8,7 +8,7 @@ using OnionHop.Platform.Windows;
 
 namespace OnionHop.Tests.Platform;
 
-/// <summary>What happens to the proxy of the system, the same on all of them (3.7.5, 3.13).</summary>
+/// <summary>What happens to the proxy of the system, the same on all of them (3.7.5, 3.8.3, 3.13).</summary>
 public sealed class SystemProxyTests : IDisposable
 {
     private static readonly ProxyState None = new(null, null, null);
@@ -263,6 +263,22 @@ public sealed class SystemProxyTests : IDisposable
         await proxy.RestoreAsync();
 
         Assert.Equal(new Reason(ReasonCode.SystemProxyNotSet, "macOS lets only an administrator of this Mac change the proxy."), reason);
+    }
+
+    /// <summary>macOS lets people switch a script on and leave its address empty, and then does not take that address back.</summary>
+    [Fact]
+    public async Task On_a_Mac_a_script_without_an_address_is_no_problem()
+    {
+        var mac = new FakeMac();
+        mac.SetByHand(new ProxyState(null, null, ""));
+        var settings = mac.Settings;
+        var proxy = Start(mac);
+
+        Assert.Null(await proxy.SetAsync(Ports, socksOnly: false, Cancel));
+        Assert.Equal(Ours, mac.Shown);
+        await proxy.RestoreAsync();
+
+        Assert.Equal(settings, mac.Settings);
     }
 
     /// <summary>Whatever macOS does not take, a proxy that leads nowhere would mean no internet after disconnecting.</summary>

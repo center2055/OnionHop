@@ -137,8 +137,9 @@ public sealed class RealSystemProxyTests : IAsyncDisposable
         start.Environment[FolderOfTheVictim] = _folder;
         using (var victim = Process.Start(start)!)
         {
-            await victim.StandardOutput.ReadToEndAsync(Cancel);
-            await victim.WaitForExitAsync(Cancel);
+            var limit = TimeSpan.FromMinutes(1);
+            await victim.StandardOutput.ReadToEndAsync(Cancel).WaitAsync(limit, Cancel);
+            await victim.WaitForExitAsync(Cancel).WaitAsync(limit, Cancel);
         }
 
         Assert.NotEqual(settings, await RealDesktop.SettingsAsync());

@@ -4,7 +4,10 @@ using OnionHop.Platform.Proxy;
 
 namespace OnionHop.Tests.Platform;
 
-/// <summary>networksetup of a Mac with two services that are on and one that is off. Programs see every change at once.</summary>
+/// <summary>
+/// networksetup of a Mac with two services that are on and one that is off. Programs see every change at once. Its answers
+/// are those of macOS 15.8.
+/// </summary>
 internal sealed class FakeMac : FakeTools
 {
     private const string Thunderbolt = "Thunderbolt Bridge";
@@ -20,7 +23,7 @@ internal sealed class FakeMac : FakeTools
     /// <summary>The user of this Mac is not its administrator.</summary>
     public bool Refuses { get; set; }
 
-    /// <summary>A macOS that does not take an empty address.</summary>
+    /// <summary>macOS 15 takes an empty address. Nobody promises that for the next one.</summary>
     public bool RefusesEmpty { get; set; }
 
     public void Unplug() => _services.Remove(Thunderbolt);
@@ -58,7 +61,7 @@ internal sealed class FakeMac : FakeTools
 
         Changing();
         if (Refuses) return new ToolAnswer(14, "** Error: Command requires admin privileges.\n", "");
-        if (RefusesEmpty && arguments[2] == "") return new ToolAnswer(4, "** Error: The parameters were not valid.\n", "");
+        if (arguments[2] == "" && (RefusesEmpty || arguments[0] == "-setautoproxyurl")) return new ToolAnswer(4, "** Error: The parameters were not valid.\n", "");
         service.Write(arguments[0]["-set".Length..], arguments[2..]);
         return Good();
     }

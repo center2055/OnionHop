@@ -100,9 +100,11 @@ internal sealed class MacProxyStore(IToolRunner tools) : IProxyStore
 
         if (setting == AutoDetect) return [[$"-set{setting}", service, value]];
         string[] words = value.Split(' ');
-        string[] address = words.Length > 1 ? words[1..] : setting == AutoConfig ? [""] : ["", ""];
-        string[] change = [$"-set{setting}", service, .. address];
         string[] turn = [setting == AutoConfig ? "-setautoproxystate" : $"-set{setting}state", service, words[0]];
+
+        // It takes an empty address for a proxy, but not for a script. So a script without one is only switched.
+        if (setting == AutoConfig && words.Length == 1) return [turn];
+        string[] change = [$"-set{setting}", service, .. words.Length > 1 ? words[1..] : ["", ""]];
         return words[0] == Off ? [turn, change, turn] : [change, turn];
     }
 
