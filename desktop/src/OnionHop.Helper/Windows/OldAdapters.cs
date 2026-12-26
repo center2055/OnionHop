@@ -23,9 +23,12 @@ internal static class OldAdapters
     public static IReadOnlyList<string> OnThisComputer() =>
         LeftBehind(Known(), [.. Present().Select(adapter => adapter.Name)]);
 
-    /// <summary>Windows also names those whose program or device is gone, and keeps on doing so.</summary>
+    /// <summary>
+    /// .NET also names those that are gone and that Windows only remembers, some of them as "down" like an unplugged cable.
+    /// What sets them apart is that they carry no IP any more.
+    /// </summary>
     public static IEnumerable<NetworkInterface> Present() =>
-        NetworkInterface.GetAllNetworkInterfaces().Where(adapter => adapter.OperationalStatus != OperationalStatus.NotPresent);
+        NetworkInterface.GetAllNetworkInterfaces().Where(adapter => adapter.Supports(NetworkInterfaceComponent.IPv4) || adapter.Supports(NetworkInterfaceComponent.IPv6));
 
     /// <summary>Without those that are present: a 3.x may be connected right now.</summary>
     internal static IReadOnlyList<string> LeftBehind(IEnumerable<KnownAdapter> known, IReadOnlyCollection<string> present) =>

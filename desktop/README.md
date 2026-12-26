@@ -10,7 +10,7 @@ finished. The program people use today is OnionHop 3 in the folder `OnionHop/`, 
 | `src/OnionHop.Tunnel` | Plan of the routes, configuration of sing-box, messages to the helper. Pure functions. |
 | `src/OnionHop.Helper` | The only program that ever runs as administrator or root. Small on purpose. |
 | `src/OnionHop.Core` | Connecting, bridges, Tor, settings, updates. Knows no window and no operating system. |
-| `src/OnionHop.Platform` | What differs between Windows, Linux and macOS: system proxy, automatic start, list of apps. |
+| `src/OnionHop.Platform` | What differs between Windows, Linux and macOS: system proxy, start of the helper, automatic start, list of apps. |
 | `src/OnionHop.App` | The window. The file is still called `OnionHopV3`, because firewall rules and scripts of the users name it. |
 | `src/OnionHop.Cli` | The command line. |
 | `tests/OnionHop.Tests` | Tests of everything without a window. `Guards/` checks the rules below. |
@@ -19,6 +19,7 @@ finished. The program people use today is OnionHop 3 in the folder `OnionHop/`, 
 | `tools/OnionHop.Fetch` | Loads the bundled programs and checks them. |
 | `docs/lessons.md` | What OnionHop 3 taught us, with issue numbers. Read the part you work on before you start. |
 | `docs/old-bugs.md` | Known bugs of OnionHop 3 and what V4 does about them. |
+| `docs/volunteer-helper-windows.md` | What only a person at a real Windows can try: the question for administrator rights. |
 
 Helper references only Tunnel. Core references Tunnel, Platform references Core, App and Cli reference both. Nobody
 references App, Cli or Helper, and nothing here references the old folder `OnionHop/`.
@@ -52,6 +53,13 @@ for each row. The workflow `desktop-tunnel-config.yml` shows the stored files to
 with it (`ci/check-tunnel-configs.py`, `ci/tunnel-lab.py`). Start it after a new version of sing-box or a change of the
 rules, by hand or by a push to a branch such as `ci/v4-tunnel-1`. The run is always green, so read its summary. The
 scripts change the machine and refuse to run anywhere else.
+
+The workflow `desktop-helper.yml` starts the real helper with the real sing-box on a Windows Server: up and down, programs
+ended by force, a changed sing-box, a second user (`ci/helper-lab.ps1`, `RealHelperTests.cs`). Start it after a change of
+the helper, by hand or by a push to a branch such as `ci/v4-helper-1`. It is always green too, so read its summary.
+
+A new version of sing-box needs its own checksum in `versions.json`, for the archive and for the program inside. The
+helper starts nothing else. `OnionHop.Fetch` says which value it has found.
 
 GitHub builds every push to `v4` and `master` that changes this folder. On `v4` a red job does not fail the run, so
 look at the summary of the run.

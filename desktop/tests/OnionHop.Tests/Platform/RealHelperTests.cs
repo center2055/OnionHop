@@ -300,9 +300,9 @@ public sealed class RealHelperTests : IAsyncDisposable
     /// <summary>How often Tor was asked for the page. The computer itself asks it for other things all the time.</summary>
     private static int Pages(ProxyLab lab) => lab.Tor.Requests.Count(request => request.Host == ProxyLab.Page);
 
-    /// <summary>Windows also lists adapters that are gone.</summary>
+    /// <summary>One that is gone stays in this list, but without IP.</summary>
     private static bool HasAdapter() =>
-        NetworkInterface.GetAllNetworkInterfaces().Any(adapter => adapter.Name == "OnionHop" && adapter.OperationalStatus != OperationalStatus.NotPresent);
+        NetworkInterface.GetAllNetworkInterfaces().Any(adapter => adapter.Name == "OnionHop" && adapter.Supports(NetworkInterfaceComponent.IPv4));
 
     private static async Task<string> LookAsync(params string[] parts) =>
         string.Join(' ', (await AdminSide.AskAsync("look")).Split(' ').Where(part => parts.Contains(part.Split('=')[0])));
