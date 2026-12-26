@@ -9,8 +9,15 @@ namespace OnionHop.Core.Bridges;
 /// </summary>
 internal static class PublicInternet
 {
+    /// <summary>
+    /// While the tunnel runs, names can turn out to be one of these. They lead nowhere from here. The same ranges as in
+    /// MadeUpAddresses of the tunnel, a test compares them.
+    /// </summary>
+    internal static readonly ImmutableArray<IPNetwork> MadeUpByTunnel = [IPNetwork.Parse("198.18.0.0/15"), IPNetwork.Parse("fd6f:6e69:6f6e::/48")];
+
     private static readonly ImmutableArray<IPNetwork> Reserved =
     [
+        .. MadeUpByTunnel,
         .. new[]
         {
             "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.0.2.0/24",
@@ -24,4 +31,6 @@ internal static class PublicInternet
         var real = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
         return !Reserved.Any(network => network.Contains(real));
     }
+
+    public static bool IsMadeUp(IPAddress address) => MadeUpByTunnel.Any(network => network.Contains(address));
 }

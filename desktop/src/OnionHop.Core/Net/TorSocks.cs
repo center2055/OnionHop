@@ -1,20 +1,11 @@
 using System.Net;
 using System.Net.Sockets;
-using System.Text;
 
 namespace OnionHop.Core.Net;
 
-/// <summary>
-/// Opens connections through the SOCKS port of Tor. Names go there as names: to look one up here would tell the network
-/// which site is visited.
-/// </summary>
+/// <summary>Opens connections through the SOCKS port of Tor for the HTTP proxy.</summary>
 internal static class TorSocks
 {
-    private const byte Version = 5;
-    private const byte NoLogin = 0;
-    private const byte WithLogin = 2;
-    private const byte TimedOut = 6;
-
     /// <param name="port">The port of Tor on this computer.</param>
     /// <param name="site">A name or an address in the internet.</param>
     /// <param name="device">
@@ -30,63 +21,15 @@ internal static class TorSocks
         {
             await socket.ConnectAsync(new IPEndPoint(IPAddress.Loopback, port), cancel).ConfigureAwait(false);
             var tor = new NetworkStream(socket, ownsSocket: true);
-            await GreetAsync(tor, device, cancel).ConfigureAwait(false);
-            await tor.WriteAsync(Request(site), cancel).ConfigureAwait(false);
-            await ReadAnswerAsync(tor, cancel).ConfigureAwait(false);
+            await Socks5.ConnectAsync(tor, site, device is null ? null : SocksLogin.Of("device", device.ToString()), cancel).ConfigureAwait(false);
             return tor;
         }
         catch (Exception error)
         {
             socket.Dispose();
+            if (error is SocksException { Answer: { } answer }) throw new RefusedException(answer == SocksException.TimedOut ? ErrorPage.NoAnswer : ErrorPage.NotReached);
             if (error is SocketException or IOException) throw new RefusedException(ErrorPage.NoTor);
             throw;
         }
     }
-
-    private static async Task GreetAsync(NetworkStream tor, IPAddress? device, CancellationToken cancel)
-    {
-        var method = device is null ? NoLogin : WithLogin;
-        await tor.WriteAsync(new byte[] { Version, 1, method }, cancel).ConfigureAwait(false);
-        var answer = await ReadAsync(tor, 2, cancel).ConfigureAwait(false);
-        if (answer[0] != Version || answer[1] != method) throw new RefusedException(ErrorPage.NoTor);
-        if (device is null) return;
-
-        await tor.WriteAsync((byte[])[1, .. Text("device"), .. Text(device.ToString())], cancel).ConfigureAwait(false);
-        answer = await ReadAsync(tor, 2, cancel).ConfigureAwait(false);
-        if (answer[1] != 0) throw new RefusedException(ErrorPage.NoTor);
-    }
-
-    private static byte[] Request(Destination site)
-    {
-        const byte connect = 1, version4 = 1, name = 3, version6 = 4;
-        byte[] host = site.Address is { } address
-            ? [address.AddressFamily == AddressFamily.InterNetwork ? version4 : version6, .. address.GetAddressBytes()]
-            : [name, .. Text(site.Host)];
-        return [Version, connect, 0, .. host, (byte)(site.Port >> 8), (byte)site.Port];
-    }
-
-    private static async Task ReadAnswerAsync(NetworkStream tor, CancellationToken cancel)
-    {
-        var answer = await ReadAsync(tor, 4, cancel).ConfigureAwait(false);
-        if (answer[0] != Version) throw new RefusedException(ErrorPage.NoTor);
-        if (answer[1] != 0) throw new RefusedException(answer[1] == TimedOut ? ErrorPage.NoAnswer : ErrorPage.NotReached);
-
-        // The address of the other end and its port. Nobody needs them, but they have to be out of the way.
-        var length = answer[3] switch
-        {
-            1 => 4,
-            3 => (await ReadAsync(tor, 1, cancel).ConfigureAwait(false))[0],
-            _ => 16,
-        };
-        await ReadAsync(tor, length + 2, cancel).ConfigureAwait(false);
-    }
-
-    private static async Task<byte[]> ReadAsync(NetworkStream tor, int count, CancellationToken cancel)
-    {
-        var bytes = new byte[count];
-        await tor.ReadExactlyAsync(bytes, cancel).ConfigureAwait(false);
-        return bytes;
-    }
-
-    private static byte[] Text(string text) => [(byte)text.Length, .. Encoding.ASCII.GetBytes(text)];
 }

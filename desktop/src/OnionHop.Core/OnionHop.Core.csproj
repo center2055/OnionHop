@@ -5,4 +5,9 @@
   <ItemGroup>
     <ProjectReference Include="../OnionHop.Tunnel/OnionHop.Tunnel.csproj" />
   </ItemGroup>
+  <!-- Inside of the program, so that no file can be missing or be older than the program. BundledData reads them. -->
+  <ItemGroup>
+    <EmbeddedResource Include="../../data/*.json" Exclude="../../data/bridge-cases.json" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../data/bridges/*.txt" LogicalName="bridges/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>
