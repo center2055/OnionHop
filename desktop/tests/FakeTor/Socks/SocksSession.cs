@@ -203,6 +203,8 @@ internal sealed class SocksSession(FakeTorProcess tor, Socket socket, PortLine p
                 var part = read.Buffer.Slice(0, Math.Min(read.Buffer.Length, PartSize(site)));
                 int count = (int)part.Length;
                 bool isLast = read.IsCompleted && count == read.Buffer.Length;
+                // Before it goes on, so whoever has an answer already also finds it counted.
+                tor.Network.Count(0, count);
                 try
                 {
                     foreach (var memory in part)
@@ -213,7 +215,6 @@ internal sealed class SocksSession(FakeTorProcess tor, Socket socket, PortLine p
                     // Also if the circuit closes in the middle: the rest is read later, and the pipe allows that only after this.
                     from.AdvanceTo(part.End);
                 }
-                tor.Network.Count(0, count);
                 if (isLast)
                     return StreamEnd.Done;
                 await SlowDownAsync(site, count, cancel);
@@ -242,9 +243,9 @@ internal sealed class SocksSession(FakeTorProcess tor, Socket socket, PortLine p
                 int count = await from.ReadAsync(buffer.AsMemory(0, (int)Math.Min(left, buffer.Length)), cancel);
                 if (count == 0)
                     break;
+                tor.Network.Count(count, 0);
                 await to.WriteAsync(buffer.AsMemory(0, count), cancel);
                 left -= count;
-                tor.Network.Count(count, 0);
                 await SlowDownAsync(site, count, cancel);
             }
             return new("DONE", Remote: true);
