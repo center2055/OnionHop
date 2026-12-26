@@ -395,6 +395,22 @@ def tunnel_alone(m):
 
 
 @step
+def behind_the_router(m):
+    """A private address that is not in the attached network goes into the tunnel and out again by the tunnel program, which the block lets out."""
+    m.block(nft_block())
+    for dot, word in ((False, "no rule for it in the tunnel program"), (True, "port 853 at home refused in the tunnel program")):
+        m.stop_tunnel()
+        m.start_tunnel(singbox(direct=["/opt/lab/direct-python"], dot=dot))
+        t0 = time.time()
+        said = {f"{p} {port}": m.probe(p, BEHIND, port, n=1, data=d) for p, port, d in (("tcp", 853, "x"), ("udp", 853, "x"), ("udp", 53, "dns:b.marker.test"), ("tcp", 8080, "GET / HTTP/1.0\r\n\r\n"))}
+        n = {port: m.count(t0, lambda r: r.dst == BEHIND and r.dport == port, 0.3) for port in (853, 53, 8080)}
+        row(G, f"DNS over TLS to a server at home that is not in the attached network, block and tunnel on, {word}", "0, its page answers" if dot else "gets out",
+            f"port 853: {n[853]}, port 53: {n[53]}, page: {n[8080]} packets outside; program sees {said}", n[53] == 0 and n[8080] > 0 and (n[853] == 0) == dot, "case" if dot else "counter")
+    m.stop_tunnel()
+    m.start_tunnel(singbox(direct=["/opt/lab/direct-python"]))
+
+
+@step
 def direct_program(m):
     """A program that is set to direct: all of its data has to arrive although it closes at once."""
     m.block(nft_block())
@@ -458,9 +474,11 @@ def wrong_owner(m):
         h = m.bg((["setpriv", f"--reuid={uid}", f"--regid={uid}", "--clear-groups"] if uid else []) + [holder, f"{HERE}/owner.py", "hold"], user=not uid, log="holder.log")
         ready = wait_for(lambda: "ready" in open(log).read(), 10)
         t0 = time.time()
-        m.user(["python3", f"{HERE}/owner.py", "send", m.router])
+        said = m.user(["python3", f"{HERE}/owner.py", "send", m.router])
+        said = (said.stdout or said.stderr).strip()[-100:]
         time.sleep(0.5)
         rec = [r for r in m.records(t0) if r.out and r.proto == 17]
+        syn = {p: sum(r.out and r.proto == 6 and r.dport == p and r.flags & 18 == 2 for r in m.records(t0 - 6)) for p in (7005, 7002, 7006, 7012)}
         n = {w: (sum(r.dport == p for r in rec), sum(r.dport == 53 and w in r.name for r in rec)) for w, p in (("gone", 7301), ("open", 7302))}
         h.kill()
         sh(["pkill", "-KILL", "-f", f"^{holder} "])
@@ -471,6 +489,9 @@ def wrong_owner(m):
         row(G, f"packets of a stranger that go out because Tor's program has the same port: {words}", "0", text,
             ready and (sum(n["gone"]) > 0 if how == "plan" else n["gone"][1] == 0 if how == "tcp+udp" else sum(n["gone"]) + sum(n["open"]) == 0),
             "counter" if how == "plan" else "case")
+        row(G, f"TCP of a stranger, 100 connections each: {words}", "0, and the bridge program's own are seen",
+            f"from exactly the port of a connection of the bridge program: {syn[7002]}, the same and closed at once: {syn[7006]}, free port and closed at once: {syn[7012]}; "
+            f"first packets of the bridge program itself: {syn[7005]}; {said}", syn[7002] + syn[7006] + syn[7012] == 0 and syn[7005] >= 100)
     m.block(nft_block())
     m.start_tunnel(singbox())
 
@@ -581,7 +602,7 @@ def run(n):
                   tunnel_alone):
             f(m)
         dhcp(m, " with the tunnel up")
-        for f in (direct_program, wrong_owner, helper_dies, leftovers, by_mark, without_ipv6, empty_start):
+        for f in (behind_the_router, direct_program, wrong_owner, helper_dies, leftovers, by_mark, without_ipv6, empty_start):
             f(m)
     finally:
         way.save_logs(m, "rules")

@@ -12,6 +12,7 @@ LYRE = "/opt/lab/tor/pluggable_transports/lyrebird"
 HERE = os.path.dirname(os.path.abspath(__file__))
 TUN = "OnionHop"
 PLANT = 7999
+BEHIND = "10.200.0.53"   # a server at home that is not in the attached network, as in companies
 
 if os.environ.get("ONIONHOP_DISPOSABLE_MACHINE") != "1":
     raise SystemExit("only on a disposable machine")
@@ -484,7 +485,7 @@ def ipt_release():
 
 # ---------------------------------------------------------------- the config of the tunnel program
 def singbox(engine=(TOR, LYRE), how="tcp", names=(), socks=9050, network_dns=None, home=True, direct=(), mark=None, strict=True,
-            v6=True, address="198.19.255.1/30", level="debug"):
+            v6=True, address="198.19.255.1/30", level="debug", dot=True):
     """how: 'plan'    as in the plan: everything of Tor's programs goes out, their questions too
             'tcp'     only their TCP goes out; names only by the list of names in the bridge lines (direct, obfs4, WebTunnel)
             'tcp+udp' the same plus UDP of the bridge program to ports from 1024 on (Snowflake)
@@ -504,6 +505,8 @@ def singbox(engine=(TOR, LYRE), how="tcp", names=(), socks=9050, network_dns=Non
             rules += [{"process_path": [LYRE] if LYRE in engine else engine, "network": "udp", "port_range": ["1024:65535"], "outbound": "direct"}]
         dns_rules = [{"domain": list(names), "server": "network"}] if names else []
     if home:
+        if dot:         # port 853 (DNS over TLS) at home: the block closes it only for what does not go through the tunnel program
+            rules += [{"ip_is_private": True, "port": 853, "action": "reject", "no_drop": True}]
         rules += [{"ip_is_private": True, "outbound": "direct"}]
     if direct:
         rules += [{"process_path": list(direct), "outbound": "direct"}]

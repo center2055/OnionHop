@@ -7,19 +7,19 @@ out = sys.argv[1]
 only = set(sys.argv[2:])
 way.OUTDIR = out
 sh("modprobe ip_tables; modprobe ip6_tables; modprobe iptable_filter; modprobe ip6table_filter; modprobe br_netfilter 2>/dev/null; true")
-sh(f"ip link add marker0 type dummy; ip addr add {MARK4}/32 dev marker0; ip -6 addr add {MARK6}/128 dev marker0 nodad; ip link set marker0 up; "
+sh(f"ip link add marker0 type dummy; ip addr add {MARK4}/32 dev marker0; ip -6 addr add {MARK6}/128 dev marker0 nodad; ip addr add {BEHIND}/32 dev marker0; ip link set marker0 up; "
    "sysctl -qw net.ipv4.ip_forward=1; "
    "iptables -I FORWARD 1 -s 10.77.0.0/16 -j ACCEPT; iptables -I FORWARD 1 -d 10.77.0.0/16 -j ACCEPT; "
    "iptables -t nat -A POSTROUTING -s 10.77.0.0/16 ! -d 10.77.0.0/16 -j MASQUERADE")
 bg(["python3", f"{HERE}/services.py", f"{W}/sink.log"], f"{W}/services.log")
 
 jobs = [
-    ("m1", way.run, 1, "direct", "nft"),
-    ("m2", way.run, 2, "obfs4", "nft"),
-    ("m3", way.run, 3, "webtunnel", "nft"),
+    ("m1", way.run, 1, "direct", "nft", False, False, True),
+    ("m2", way.run, 2, "obfs4", "nft", False, False, True),
+    ("m3", way.run, 3, "webtunnel", "nft", False, False, True, False),
     ("m4", way.run, 4, "snowflake", "nft", False, False, True),
-    ("m5", way.run, 5, "webtunnel", "iptables", True),
-    ("m6", way.run, 6, "snowflake", "iptables-legacy", True),
+    ("m5", way.run, 5, "webtunnel", "iptables", True, False, True),
+    ("m6", way.run, 6, "snowflake", "iptables-legacy", True, False, True, False),
     ("m7", way.run, 7, "obfs4", "iptables", False, False, True),
     ("m12", way.run, 12, "snowflake", "nft", True, True),
     ("m8", way.control, 8),

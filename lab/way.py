@@ -7,8 +7,8 @@ LIMIT = {"direct": 150, "obfs4": 200, "webtunnel": 200, "snowflake": 300}
 
 class Fire:
     """The kinds of block: nftables, iptables with the nft kernel part, iptables with the old kernel part."""
-    def __init__(self, m, kind, engine_uid=0):
-        self.m, self.kind, self.engine_uid = m, kind, engine_uid
+    def __init__(self, m, kind, engine_uid=0, home=True):
+        self.m, self.kind, self.engine_uid, self.home = m, kind, engine_uid, home
         self.suffix = "-legacy" if kind == "iptables-legacy" else ""
 
     def user_rules(self):
@@ -28,12 +28,12 @@ class Fire:
 
     def on(self):
         if self.kind == "nft":
-            p = self.m.block(nft_block(engine_uid=self.engine_uid))
+            p = self.m.block(nft_block(engine_uid=self.engine_uid, home=self.home))
             return p.returncode == 0, p.stderr.strip()[:200]
         out = []
         for v6 in (False, True):
             c = ("ip6tables" if v6 else "iptables") + self.suffix + "-restore"
-            p = self.m.root([c, "--noflush", "-w", "5"], inp=ipt_block(v6))
+            p = self.m.root([c, "--noflush", "-w", "5"], inp=ipt_block(v6, home=self.home))
             out.append((p.returncode, p.stderr.strip()[:200]))
         return all(o[0] == 0 for o in out), str([o[1] for o in out if o[0]])
 
@@ -65,11 +65,15 @@ class Fire:
         return ok
 
 
-def recover(m, limit):
+def recover(m, limit, push=None, every=15):
     """Asks for the page again and again, returns the seconds until it came."""
-    t = time.time()
+    t = last = time.time()
     tries = 0
+    m.pushes = 0
     while time.time() - t < limit:
+        if push and time.time() - last > every:
+            push()
+            m.pushes, last = m.pushes + 1, time.time()
         tries += 1
         good, took, text = page(m, 12)
         if good:
@@ -78,12 +82,13 @@ def recover(m, limit):
     return None, tries
 
 
-def run(n, kind, fire_kind, stub=False, uid=False, nudge=False):
-    g = f"{kind}, {fire_kind}" + (", names by a local service" if stub else "") + (", Tor under its own user number" if uid else "")
+def run(n, kind, fire_kind, stub=False, uid=False, pause=False, home=True):
+    """pause: Tor is told to stop the moment the tunnel program dies, and to go on when it is back."""
+    g = f"{kind}, {fire_kind}" + (", names by a local service" if stub else "") + (", Tor under its own user number" if uid else "") + ("" if home else ", home network closed")
     m = Machine(n, g, stub=stub)
     try:
         m.up()
-        fire = Fire(m, fire_kind, ENGINE_UID if uid else 0)
+        fire = Fire(m, fire_kind, ENGINE_UID if uid else 0, home)
         fire.user_rules()
         before = m.snapshot()
         fast = m.path("marker.jsonl.fast")
@@ -94,7 +99,7 @@ def run(n, kind, fire_kind, stub=False, uid=False, nudge=False):
 
         def tunnel():
             return m.start_tunnel(singbox(how="uid" if uid else "tcp+udp" if kind == "snowflake" else "tcp", names=bridge_names(kind),
-                                          network_dns=m.router if stub else None, level="info"))
+                                          network_dns=m.router if stub else None, home=home, level="info"))
         m.phase("open")
         time.sleep(2.5)
         m.plant()
@@ -136,10 +141,15 @@ def run(n, kind, fire_kind, stub=False, uid=False, nudge=False):
                 if p.stdout.startswith("200"):
                     break
             row(g, "a second page (www.torproject.org), at most 3 tries", "200", f"{p.stdout}, tries: {tries}", p.stdout.startswith("200"))
+        p = m.probe("tcp", m.printer, 8080, n=1, data="GET / HTTP/1.0\r\n\r\n")
+        row(g, "printer page with block and tunnel", "answer" if home else "refused", p, ("answer" in p) == home)
         if kind == "snowflake":
             socks = [l for l in m.root("ss -Huanp").stdout.splitlines() if "lyrebird" in l]
-            wide = sum(l.split()[3].startswith(("0.0.0.0:", "*:", "[::]:")) for l in socks)
-            row(g, "UDP sockets the bridge program holds", "written down", f"{len(socks)}, {wide} of them for any address", True, "fact")
+            def place(a):
+                return ("any address" if a.startswith(("0.0.0.0:", "*:", "[::]:")) else "address of the tunnel" if a.startswith(("198.19.255.1:", "[fdfe:"))
+                        else "address of the adapter" if a.startswith((m.ip4 + ":", f"[2001:db8:{m.n}:")) else "loopback" if a.startswith(("127.", "[::1]")) else "another address")
+            where = collections.Counter(place(l.split()[3]) for l in socks)
+            row(g, "UDP sockets the bridge program holds", "written down", f"{len(socks)}: {dict(where)}", True, "fact")
         m.plant()
         time.sleep(1)
 
@@ -149,6 +159,7 @@ def run(n, kind, fire_kind, stub=False, uid=False, nudge=False):
             m.kill9()
             m.phase(name)
             t0 = time.time()
+            stop()
             open(fast, "w").close()
             rules_left = m.root("ip -4 rule | grep -c -E '^(90[01][0-9]):'; ip -6 rule | grep -c -E '^(90[01][0-9]):'").stdout.split()
             tun_left = "yes" if TUN in m.root("ip -o link").stdout else "no"
@@ -160,25 +171,29 @@ def run(n, kind, fire_kind, stub=False, uid=False, nudge=False):
             row(g, f"page during '{name}'", "nothing", text, not bad)
             row(g, f"left over during '{name}'", "written down", f"interface: {tun_left}, routing rules: {'+'.join(rules_left)}", True, "fact")
 
+        def stop():
+            m.said = tor.control("SETCONF DisableNetwork=1") if pause else ""
+
         def back(case, name):
             m.phase(name)
             took = tunnel()
-            if nudge and "12 s" not in name:
-                case += ", Tor told to begin again (DisableNetwork 1, 0)"
-                said = tor.nudge()
-                if "250 OK" not in said:
-                    case += " " + scrub(said)[:80]
-            secs, tries = recover(m, 200) if ok else (None, 0)
+            if pause:
+                case += ", Tor paused at the kill (DisableNetwork 1, later 0)"
+                m.said += tor.control("SETCONF DisableNetwork=0")
+                if m.said.count("250 OK") < 4:       # login and command, two times
+                    case += " " + scrub(m.said)[:80]
+            secs, tries = recover(m, 200, tor.nudge if pause else None, 40 if kind == "snowflake" else 15) if ok else (None, 0)
             same = tor.pid() == pids
             m.plant()
-            row(g, case, "page again, same Tor", f"tunnel back after {took or -1:.1f} s, page {secs} s later, {tries} tries, same Tor: {same}", secs is not None and same)
+            row(g, case, "page again, same Tor", f"tunnel back after {took or -1:.1f} s, page {secs} s later, {tries} tries, same Tor: {same}" + (f", further pushes: {m.pushes}" if pause else ""), secs is not None and same)
         without("dead for 12 s", 12)
-        back("Tor recovers by itself after 12 s without tunnel", "started after 12 s")
+        back("Tor recovers after 12 s without tunnel", "started after 12 s")
         m.phase("dying")
         m.kill9()
+        stop()
         back("Tor recovers after a kill with a start at once", "started at once")
         without("dead for 60 s", 60)
-        back("Tor recovers by itself after 60 s without tunnel", "started after 60 s")
+        back("Tor recovers after 60 s without tunnel", "started after 60 s")
         # ---- the end: Tor off, tunnel off, block stays, then release
         m.phase("ending")
         open(fast, "w").close()
@@ -235,7 +250,7 @@ def analyse(g, m, uid):
         plants = sum(1 for r in part if r.out and r.dport == PLANT and r.dst == MARK4)
         secs = b - a
         if name in OPEN:
-            kinds = {c for c in table[name] if c.startswith(("marker", "dns marker"))}
+            kinds = {c for c in table[name] if c.startswith(("marker", "dns marker")) and c != f"marker udp {PLANT}"}
             row(g, f"counter test: marker seen while '{name}'", "every kind of sending", f"{len(marks)} packets, {len(kinds)} kinds in {secs:.1f} s",
                 len(marks) > 50 and len(kinds) >= 11, "counter")
         else:
