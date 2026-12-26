@@ -1,0 +1,175 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:OnionHop.App.Controls"
+             xmlns:s="using:OnionHop.App.Shell"
+             x:Class="OnionHop.App.Shell.ShellView"
+             x:DataType="s:ShellViewModel"
+             Classes.folded="{Binding IsMenuFolded}"
+             Classes.over="{Binding IsMenuOver}"
+             Focusable="False">
+  <UserControl.Resources>
+    <ControlTheme x:Key="MenuButton" TargetType="ContentControl">
+      <Setter Property="Height" Value="36" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <Border Background="{TemplateBinding Background}" CornerRadius="6">
+              <ContentPresenter Name="PART_ContentPresenter" VerticalAlignment="Center" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+            </Border>
+            <Border Name="Mark" Width="3" Margin="0,10" HorizontalAlignment="Left" Background="{DynamicResource PageMarkBrush}" CornerRadius="2" IsVisible="False" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+      </Style>
+      <Style Selector="^:selected">
+        <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Style Selector="^ /template/ Border#Mark">
+          <Setter Property="IsVisible" Value="True" />
+        </Style>
+      </Style>
+    </ControlTheme>
+    <ControlTheme x:Key="MenuAction" BasedOn="{StaticResource MenuButton}" TargetType="Button" />
+    <ControlTheme x:Key="MenuPage" x:DataType="s:PageChoice" BasedOn="{StaticResource MenuButton}" TargetType="ListBoxItem">
+      <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
+      <Setter Property="ToolTip.Tip" Value="{Binding Tip}" />
+      <Setter Property="ToolTip.Placement" Value="Right" />
+    </ControlTheme>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <!-- The focus stays inside, so that the edge of the menu does not cut it off. -->
+    <Style Selector="Border#Menu ListBoxItem, Border#Menu Button">
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border BorderBrush="{DynamicResource TextBrush}" BorderThickness="2" CornerRadius="6" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Border#Menu c|Icon">
+      <Setter Property="Width" Value="20" />
+      <Setter Property="Height" Value="20" />
+      <Setter Property="Margin" Value="10,0,14,0" />
+      <Setter Property="Line" Value="0" />
+    </Style>
+    <Style Selector="Border#Menu TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <Style Selector="Border#Menu, Panel#MenuPlace">
+      <Setter Property="Width" Value="{DynamicResource MenuWidth}" />
+    </Style>
+    <Style Selector="s|ShellView.folded Border#Menu, s|ShellView.folded Panel#MenuPlace">
+      <Setter Property="Width" Value="48" />
+    </Style>
+    <Style Selector="s|ShellView.folded:not(.over) Border#Menu TextBlock">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="s|ShellView.folded:not(.over) Border#Menu c|Icon">
+      <Setter Property="Margin" Value="10,0,0,0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="s|ShellView.over Border#Menu">
+      <Setter Property="Width" Value="208" />
+      <Setter Property="BorderThickness" Value="0,0,1,0" />
+    </Style>
+
+    <Style Selector="Button#State">
+      <Setter Property="Height" Value="44" />
+      <Setter Property="Foreground" Value="{DynamicResource SoftBrush}" />
+    </Style>
+    <Style Selector="Button#State.working">
+      <Setter Property="Foreground" Value="{DynamicResource RunBrush}" />
+    </Style>
+    <Style Selector="Button#State.protected">
+      <Setter Property="Foreground" Value="{DynamicResource GreenBrush}" />
+    </Style>
+    <Style Selector="Button#State.trouble">
+      <Setter Property="Foreground" Value="{DynamicResource WarmBrush}" />
+    </Style>
+    <Style Selector="Button#State TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="LineHeight" Value="18" />
+      <Setter Property="MaxLines" Value="2" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid ColumnDefinitions="Auto,*">
+    <Panel Name="MenuPlace" />
+    <DockPanel Grid.Column="1">
+      <!-- The window is moved by this bar, if it has no bar of the system. -->
+      <Panel Name="PageBar" Height="{DynamicResource PageBarHeight}" Background="Transparent" DockPanel.Dock="Top">
+        <TextBlock Name="PageTitle" MaxWidth="1216" Margin="{DynamicResource PageTitlePlace}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="1" Classes="title" Text="{Binding PageTitle}" TextTrimming="CharacterEllipsis" />
+      </Panel>
+      <ScrollViewer Name="PageScroll" Classes="page" Focusable="False" HorizontalScrollBarVisibility="Disabled">
+        <Panel MaxWidth="1216" Margin="{DynamicResource PagePlace}">
+          <Border VerticalAlignment="Top" Classes="card" IsVisible="{Binding IsHome}">
+            <StackPanel Spacing="20">
+              <c:StartButton Name="StartButton"
+                             HorizontalAlignment="Left"
+                             Command="{Binding PressCommand}"
+                             Content="{Binding StartText}"
+                             IsEnabled="{Binding Start.CanPress}"
+                             Look="{Binding Start.Look}"
+                             Percent="{Binding Start.Percent}" />
+              <TextBlock Classes="soft" Text="{DynamicResource home.later}" />
+            </StackPanel>
+          </Border>
+          <Border VerticalAlignment="Top" Classes="card" IsVisible="{Binding !IsHome}">
+            <TextBlock Classes="empty" Text="{DynamicResource page.later}" />
+          </Border>
+        </Panel>
+      </ScrollViewer>
+    </DockPanel>
+    <Border Name="Outside" Grid.ColumnSpan="2" Background="Transparent" IsVisible="{Binding IsMenuOver}" />
+    <Border Name="Menu" Grid.ColumnSpan="2" Padding="4" HorizontalAlignment="Left" Background="{DynamicResource MenuBrush}" BorderBrush="{DynamicResource EdgeBrush}">
+      <DockPanel>
+        <Button Name="FoldButton" Height="40" Margin="0,0,0,4" AutomationProperties.Name="{DynamicResource nav.fold}" Command="{Binding FoldCommand}" DockPanel.Dock="Top" Theme="{StaticResource MenuAction}" ToolTip.Placement="Right" ToolTip.Tip="{DynamicResource nav.fold}">
+          <DockPanel>
+            <c:Icon Data="{StaticResource MenuSign}" />
+            <TextBlock FontSize="16" FontWeight="SemiBold" Text="OnionHop" />
+          </DockPanel>
+        </Button>
+        <Button Name="State"
+                Classes.protected="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static s:StateTone.Protected}}"
+                Classes.trouble="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static s:StateTone.Trouble}}"
+                Classes.working="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static s:StateTone.Working}}"
+                AutomationProperties.LiveSetting="Polite"
+                AutomationProperties.Name="{Binding StateText}"
+                Command="{Binding OpenCommand}"
+                CommandParameter="{x:Static s:PageKind.Home}"
+                DockPanel.Dock="Bottom"
+                IsVisible="{Binding !IsHome}"
+                Theme="{StaticResource MenuAction}"
+                ToolTip.Placement="Right"
+                ToolTip.Tip="{Binding StateText}">
+          <DockPanel>
+            <c:Icon Data="{StaticResource PowerSign}" Field="100" Line="10" />
+            <TextBlock Text="{Binding StateText}" />
+          </DockPanel>
+        </Button>
+        <c:ChoiceList Name="PageList" AutomationProperties.Name="OnionHop" ItemContainerTheme="{StaticResource MenuPage}" ItemsSource="{Binding Pages}" TakenCommand="{Binding CloseMenuCommand}" Value="{Binding Page}">
+          <c:ChoiceList.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="4" />
+            </ItemsPanelTemplate>
+          </c:ChoiceList.ItemsPanel>
+          <c:ChoiceList.ItemTemplate>
+            <DataTemplate x:DataType="s:PageChoice">
+              <DockPanel>
+                <c:Icon Data="{Binding Sign}" />
+                <TextBlock Text="{Binding Text}" />
+              </DockPanel>
+            </DataTemplate>
+          </c:ChoiceList.ItemTemplate>
+        </c:ChoiceList>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

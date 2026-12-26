@@ -1,9 +1,14 @@
+using OnionHop.App.Start;
 using OnionHop.Core;
+using OnionHop.Platform;
 
 namespace OnionHop.App;
 
 internal static class Program
 {
+    /// <summary>The other OnionHop may first have to undo its connection.</summary>
+    private static readonly TimeSpan PatienceWithOther = TimeSpan.FromSeconds(30);
+
     [STAThread]
     public static int Main(string[] args)
     {
@@ -14,7 +19,20 @@ internal static class Program
             return Contracts.ExitCodes.Success;
         }
 
-        // There is no window in this version yet, so a normal start is a failed start.
-        return Contracts.ExitCodes.Failure;
+        var order = StartOrders.Of(args);
+
+        // Whoever calls these must hear that nothing was undone, because V4 cannot do it yet.
+        if (order is StartOrder.DisableTorOnlyMode or StartOrder.RemoveLeftovers) return Contracts.ExitCodes.Failure;
+
+        using var instance = SingleInstance.OfThisUser();
+        if (order == StartOrder.ShutdownExisting)
+        {
+            return instance.ShutDownOther(PatienceWithOther) == Entry.NoAnswer ? Contracts.ExitCodes.Failure : Contracts.ExitCodes.Success;
+        }
+
+        FrontWindow.LetAnotherProgramHaveIt();
+
+        // If the other one hangs, a second window is better than none.
+        return instance.Open() == Entry.Done ? Contracts.ExitCodes.Success : AppStart.Run(instance, isInTray: order == StartOrder.OpenInTray);
     }
 }

@@ -1,0 +1,104 @@
+using Avalonia;
+using Avalonia.Headless;
+using Avalonia.Media.Imaging;
+using Microsoft.Extensions.Time.Testing;
+using OnionHop.App.Shell;
+using OnionHop.App.Start;
+using OnionHop.App.Tests.Look;
+using OnionHop.Core.Runtime;
+using OnionHop.Core.Settings;
+using OnionHop.Core.Storage;
+
+namespace OnionHop.App.Tests.Start;
+
+/// <summary>The whole app in memory, with a connection that connects to nothing and files in a folder of its own.</summary>
+internal sealed class AppBench : IAsyncDisposable
+{
+    private readonly DirectoryInfo _folder;
+
+    private AppBench(DirectoryInfo folder, UserData data)
+    {
+        (_folder, Data) = (folder, data);
+        Ending = new Ending(Connection.DisposeAsync, () => App!.SaveAsync(), Time, Log.Add);
+        App = new RunningApp(
+            Application.Current!,
+            new AppParts(Data, Connection, () => [], SetAutoStart, RepairAutoStart, () => Task.FromResult(HasTray), Ending.RunAsync, () => HasLeft = true, Time, Log.Add));
+    }
+
+    public UserData Data { get; }
+
+    public FakeConnection Connection { get; } = new();
+
+    public FakeTimeProvider Time { get; } = new();
+
+    public List<string> Log { get; } = [];
+
+    public Ending Ending { get; }
+
+    public RunningApp App { get; }
+
+    public MainWindow Window => App.Window;
+
+    public bool HasTray { get; set; } = true;
+
+    /// <summary>The program would have ended.</summary>
+    public bool HasLeft { get; private set; }
+
+    /// <summary>What the system was told about the start with the computer.</summary>
+    public List<string> AutoStart { get; } = [];
+
+    public static async Task<AppBench> OpenAsync(AppSettings? settings = null, WindowPlace? place = null)
+    {
+        var folder = Directory.CreateTempSubdirectory("onionhop-app-");
+        var data = await UserData.OpenAsync(folder.FullName, Systems.Current, new NoProtection(), TimeProvider.System, _ => { });
+        data.Settings.Update(_ => settings ?? Stage.Settings());
+        if (place is not null) data.Remember(place);
+        return new AppBench(folder, data);
+    }
+
+    /// <summary>Shows a state of the connection at once.</summary>
+    public void Tell(Core.Connecting.Snapshot snapshot)
+    {
+        Connection.Tell(snapshot);
+        Settle();
+    }
+
+    /// <summary>Also lets the pause between two states pass.</summary>
+    public void Settle()
+    {
+        Time.Advance(SnapshotSource.Pause);
+        Stage.Settle();
+    }
+
+    public WriteableBitmap Picture()
+    {
+        Settle();
+        return Window.CaptureRenderedFrame()!;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await Ending.RunAsync();
+        App.Dispose();
+        _folder.Delete(recursive: true);
+    }
+
+    private Task SetAutoStart(StartWithComputer choice)
+    {
+        AutoStart.Add($"{choice}");
+        return Task.CompletedTask;
+    }
+
+    private Task RepairAutoStart(StartWithComputer choice)
+    {
+        AutoStart.Add($"repair {choice}");
+        return Task.CompletedTask;
+    }
+
+    private sealed class NoProtection : ISecretProtection
+    {
+        public string? Protect(string secret) => secret;
+
+        public string? Unprotect(string stored) => stored;
+    }
+}
