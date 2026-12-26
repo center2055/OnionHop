@@ -18,6 +18,7 @@ public sealed partial class SystemChangeGuard
         ["src/OnionHop.Platform/Linux/KdeProxyStore.cs"] = "The proxy belongs to the user, and KDE changes it without an administrator.",
         ["src/OnionHop.Platform/MacOS/MacProxyStore.cs"] = "macOS lets the administrator of the Mac change the proxy without a password, and the helper is only for the tunnel.",
         ["tests/OnionHop.Tests/Platform/Fake"] = "Stands in for the tools of the desktops and never runs them.",
+        ["tests/OnionHop.Tests/Platform/RealDesktop.cs"] = "Runs only on machines of GitHub that are thrown away afterwards.",
         ["tests/OnionHop.Tests/Platform/OnlyMyBrowserTests.cs"] = "Proves that these tools would be an error, and never runs them.",
         ["tests/OnionHop.Tests/Guards/"] = "Holds the words themselves and never runs them.",
     };

@@ -96,7 +96,10 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
         }
     }, cancel);
 
-    /// <summary>Also for the start of the program: then it removes what a crashed OnionHop has left, V4 or 3.x.</summary>
+    /// <summary>
+    /// Also for the start of the program: it removes what a crashed OnionHop has left, V4 or 3.x. That is needed at the end
+    /// too, if such a proxy was what stood there before.
+    /// </summary>
     /// <exception cref="IOException">Something of ours is still set. The note stays, so that the next call tries it again.</exception>
     public Task RestoreAsync() => TakeTurnAsync(async () =>
     {
@@ -140,10 +143,9 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
             if (await store.ReadAsync(cancel).ConfigureAwait(false) is not { } now) return "There is no desktop here with a proxy setting.";
 
             var own = store.With(now, socksPort, httpPort);
-            var before = IsLeftBehind(store, now) ? store.Without(now) : now;
             note.Add(
             [
-                .. from pair in before.Zip(own)
+                .. from pair in now.Zip(own)
                    where pair.First != pair.Second && !note.Values.Any(noted => IsAbout(noted, store, pair.First))
                    select new NotedValue(store.Name, pair.First.Part, pair.First.Name, pair.First.Value, pair.Second.Value),
             ]);

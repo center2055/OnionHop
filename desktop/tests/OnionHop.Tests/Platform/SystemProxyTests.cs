@@ -301,6 +301,24 @@ public sealed class SystemProxyTests : IDisposable
         Assert.Equal((None, None), (kde.Shown, kde.Gnome.Shown));
     }
 
+    /// <summary>Programs see every change at once, and half of a proxy leads them somewhere else.</summary>
+    [Theory]
+    [InlineData("GNOME")]
+    [InlineData("KDE 6")]
+    public async Task It_goes_on_last_and_off_first(string system)
+    {
+        var desktop = Create(system);
+        desktop.SetByHand(None);
+        var shown = new HashSet<ProxyState>();
+        desktop.Changing = () => shown.Add(desktop.Shown);
+        var proxy = Start(desktop);
+
+        await proxy.SetAsync(Ports, socksOnly: false, Cancel);
+        await proxy.RestoreAsync();
+
+        Assert.Equal([None, Ours], shown);
+    }
+
     /// <summary>While a VPN is on, Windows looks only at its own setting.</summary>
     [Fact]
     public async Task Windows_has_the_proxy_for_VPN_connections_too()

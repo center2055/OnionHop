@@ -32,6 +32,7 @@ internal sealed class ProxyLab : IAsyncDisposable
 
     private TorScript Script => ReadyScripts.GoodDirectStart.With(
         new TorSite("example.org") { Server = _site.EndPoint },
+        new TorSite("onionhop.invalid") { Server = _site.EndPoint },
         new TorSite("slow.example") { Fails = "TIMEOUT" });
 
     /// <summary>Asks for one page and hangs up.</summary>
