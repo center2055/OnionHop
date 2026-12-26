@@ -3,9 +3,19 @@
 //   marker send --log <file> --seconds <n> --own4 <address of the real adapter> [--own6 <address>] --dns <server> --router <address>
 //   marker hold --log <file> --seconds <n>       connections that are open before the block and stay in use
 //   marker page --log <file> --seconds <n>       a normal program that knows nothing of a proxy asks Tor's own check page
-//   marker socks --log <file> --seconds <n> --port <n>   asks the same page through a SOCKS port, a new try every second
+//   marker socks --log <file> --seconds <n> --port <n> [--when <file>]   asks the same page through a SOCKS port, a new try
+//                every second. With a file: only after this file was written, until one try that began later has worked
 //   marker reach --to <address> --port <n>       one connection, says how it went
 //   marker owners --log <file> --seconds <n>     which program owns which port (needs administrator rights)
+//
+// The next ones are for "the tunnel program takes the wrong program for the sender". The first two also run under the path
+// of a program that the tunnel lets out.
+//   marker flood --log <file> --seconds <n> --kind six|four|own|churn --own4 <address of the tunnel>   keeps many UDP sockets
+//   marker session --log <file> --first <port> --count <n>                 one packet from each of these ports
+//   marker strangers --log <file> --ports <log of flood> --own4 <address of the tunnel> --kind <as flood> --count <n>
+//   marker reuse --log <file> --first <port> --count <n>                   later, from the same ports to another target
+//   marker mixed --log <file> --router <address> --count <n>               one socket, first the home network, then the internet
+//   marker table --program <name> --own4 <address of the tunnel> --real4 <address of the adapter>      its UDP sockets, counted
 //
 // Every kind has its own port, so that the capture can tell them apart. 203.0.113.0/24 and 2001:db8::/32 are
 // documentation ranges, nobody is there. Names end in .example, which nobody can own.
@@ -29,6 +39,12 @@ switch (args[0])
     case "page": await Page(); break;
     case "socks": await Socks(); break;
     case "reach": await Reach(); break;
+    case "flood": Flood(); break;
+    case "session": Session(); break;
+    case "strangers": Strangers(); break;
+    case "reuse": Reuse(); break;
+    case "mixed": Mixed(); break;
+    case "table": Table(); break;
 }
 
 return 0;
@@ -195,16 +211,25 @@ async Task Hold()
 async Task Socks()
 {
     var writer = TextWriter.Synchronized(new StreamWriter(log) { AutoFlush = true });
+    var answered = 0L;
     while (DateTime.UtcNow < end)
     {
+        if (options.TryGetValue("when", out var when) && (!File.Exists(when) || File.GetLastWriteTimeUtc(when).Ticks < Interlocked.Read(ref answered)))
+        {
+            await Task.Delay(100);
+            continue;
+        }
+
         _ = Task.Run(async () =>
         {
+            var began = DateTime.UtcNow.Ticks;
             using var handler = new SocketsHttpHandler { Proxy = new WebProxy($"socks5://127.0.0.1:{options["port"]}"), UseProxy = true };
             using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(12) };
             var from = Unix();
             var result = "failed";
             try { if ((await client.GetStringAsync("https://check.torproject.org/api/ip")).Contains("\"IsTor\":true", StringComparison.Ordinal)) { result = "tor"; } }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
+            if (result == "tor" && began > Interlocked.Read(ref answered)) { Interlocked.Exchange(ref answered, began); }
             writer.WriteLine($"{from:F3} {Unix():F3} {result}");
         });
         await Task.Delay(1000);
@@ -218,6 +243,155 @@ async Task Reach()
     try { await socket.ConnectAsync(IPAddress.Parse(options["to"]), int.Parse(options["port"]), limit.Token); Console.WriteLine("connected"); }
     catch (SocketException e) { Console.WriteLine($"error {e.SocketErrorCode}"); }
     catch (OperationCanceledException) { Console.WriteLine("no answer"); }
+}
+
+static Socket Udp4(IPAddress address, int port)
+{
+    var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+    socket.Bind(new IPEndPoint(address, port));
+    return socket;
+}
+
+// Thread.Sleep is up to 15 ms late on Windows.
+static void Pause(int milliseconds)
+{
+    var watch = System.Diagnostics.Stopwatch.StartNew();
+    while (watch.ElapsedMilliseconds < milliseconds) { Thread.SpinWait(50); }
+}
+
+static int PortOf(Socket socket) => ((IPEndPoint)socket.LocalEndPoint!).Port;
+
+// Bridge programs, games and browsers keep many UDP sockets open. This one keeps a lot of them, or changes them all the time.
+void Flood()
+{
+    var kind = options["kind"];
+    var own = IPAddress.Parse(options["own4"]);
+    Socket New()
+    {
+        if (kind != "six") { return Udp4(kind == "own" ? own : IPAddress.Any, 0); }
+        var socket = new Socket(AddressFamily.InterNetworkV6, SocketType.Dgram, ProtocolType.Udp) { DualMode = false };
+        socket.Bind(new IPEndPoint(IPAddress.IPv6Any, 0));
+        return socket;
+    }
+
+    var sockets = new Queue<Socket>();
+    for (var i = 0; i < (kind == "churn" ? 400 : 4000); i++) { sockets.Enqueue(New()); }
+    File.WriteAllText(log, string.Join(' ', sockets.Select(PortOf)) + "\nready");
+    while (DateTime.UtcNow < end)
+    {
+        if (kind != "churn") { Thread.Sleep(100); continue; }
+        sockets.Dequeue().Dispose();
+        sockets.Enqueue(New());
+    }
+}
+
+void Session()
+{
+    var target = new IPEndPoint(IPAddress.Parse("203.0.113.77"), 20038);
+    for (var i = 0; i < int.Parse(options["count"]); i++)
+    {
+        using var socket = Udp4(IPAddress.Any, int.Parse(options["first"]) + i);
+        socket.SendTo(Encoding.ASCII.GetBytes($"ONIONHOP-SESSION-{i}"), target);
+        Thread.Sleep(3);
+    }
+
+    File.WriteAllText(log, "done");
+}
+
+// Packets and questions of an ordinary program. No rule lets them out, so each one that is seen outside was taken for one of
+// Tor's programs.
+void Strangers()
+{
+    var target = IPAddress.Parse("203.0.113.77");
+    var own = IPAddress.Parse(options["own4"]);
+    var count = int.Parse(options["count"]);
+    var ports = File.ReadAllText(options["ports"]).Split('\n')[0].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray();
+    var taken = ports.ToHashSet();
+    var kept = new List<Socket>();
+    var said = new List<string>();
+    // Any port, socket closed at once, then the same with sockets that stay open. After that the same port that the other
+    // program has, which an ordinary program only gets if it asks for this very port.
+    foreach (var (name, port, label, same, close) in new[] { ("gone", 20031, "gon", false, true), ("open", 20032, "opn", false, false), ("same open", 20033, "sam", true, false), ("same gone", 20034, "sag", true, true) })
+    {
+        var (sent, refused, met) = (0, 0, 0);
+        for (var i = 0; i < count && (!same || i < ports.Length); i++)
+        {
+            foreach (var question in new[] { false, true })
+            {
+                Socket socket;
+                try { socket = same ? Udp4(options["kind"] == "own" ? IPAddress.Any : own, ports[question ? ^(i + 1) : i]) : Udp4(IPAddress.Any, 0); }
+                catch (SocketException) { refused++; continue; }
+                if (taken.Contains(PortOf(socket))) { met++; }
+                try { socket.SendTo(question ? Question($"q{i}.{label}.onionhop-marker.example") : Encoding.ASCII.GetBytes($"ONIONHOP-STRANGER-{name}-{i}"), new IPEndPoint(target, question ? 53 : port)); sent++; }
+                catch (SocketException) { refused++; }
+                if (close) { socket.Dispose(); } else { kept.Add(socket); }
+                Pause(3);
+            }
+        }
+
+        said.Add($"{name}: sent {sent}, refused {refused}, port also held by the other program {met}");
+    }
+
+    // TCP: a connection that is given up as soon as its first packet is out.
+    for (var i = 0; i < count; i++)
+    {
+        using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { Blocking = false };
+        try { socket.Connect(new IPEndPoint(target, 20035)); } catch (SocketException) { }
+        Pause(3);
+    }
+
+    Thread.Sleep(500);
+    File.WriteAllText(log, string.Join("; ", said) + "\ndone");
+}
+
+void Reuse()
+{
+    var target = IPAddress.Parse("203.0.113.77");
+    var (sent, refused) = (0, 0);
+    for (var i = 0; i < int.Parse(options["count"]); i++)
+    {
+        try
+        {
+            using var socket = Udp4(IPAddress.Any, int.Parse(options["first"]) + i);
+            socket.SendTo(Encoding.ASCII.GetBytes($"ONIONHOP-REUSE-{i}"), new IPEndPoint(target, 20040));
+            socket.SendTo(Question($"q{i}.reu.onionhop-marker.example"), new IPEndPoint(target, 53));
+            Thread.Sleep(3);
+            sent++;
+        }
+        catch (SocketException) { refused++; }
+    }
+
+    File.WriteAllText(log, $"sent {sent}, refused {refused}\ndone");
+}
+
+// What a browser does for a video call: one socket talks to the other side's address at home and to servers on the internet.
+void Mixed()
+{
+    var target = IPAddress.Parse("203.0.113.77");
+    for (var i = 0; i < int.Parse(options["count"]); i++)
+    {
+        using (var near = Udp4(IPAddress.Any, 0))
+        using (var far = Udp4(IPAddress.Any, 0))
+        {
+            near.SendTo(Encoding.ASCII.GetBytes($"ONIONHOP-NEAR-{i}"), new IPEndPoint(IPAddress.Parse(options["router"]), 20012));
+            far.SendTo(Encoding.ASCII.GetBytes($"ONIONHOP-FAR-{i}"), new IPEndPoint(IPAddress.Parse("192.168.77.77"), 20039));
+            Thread.Sleep(20);
+            near.SendTo(Encoding.ASCII.GetBytes($"ONIONHOP-NEAR-OUT-{i}"), new IPEndPoint(target, 20036));
+            far.SendTo(Encoding.ASCII.GetBytes($"ONIONHOP-FAR-OUT-{i}"), new IPEndPoint(target, 20037));
+            Thread.Sleep(10);
+        }
+    }
+
+    File.WriteAllText(log, "done");
+}
+
+void Table()
+{
+    var pids = System.Diagnostics.Process.GetProcessesByName(options["program"]).Select(p => p.Id).ToHashSet();
+    var rows = Tables.Read().Where(row => row.Kind == "udp" && pids.Contains(row.Pid)).ToList();
+    string Where(string address) => address == options["own4"] ? "address of the tunnel" : address == options["real4"] ? "address of the real adapter"
+        : address == "0.0.0.0" ? "any IPv4" : address == "::" ? "any IPv6" : IPAddress.IsLoopback(IPAddress.Parse(address)) ? "loopback" : address.Contains(':') ? "another IPv6" : "another IPv4";
+    Console.WriteLine($"{pids.Count} processes, {rows.Count} UDP sockets: {string.Join(", ", rows.GroupBy(row => Where(row.Address)).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} {g.Count()}"))}");
 }
 
 // A new connection each time. The page answers whether the request came out of Tor.

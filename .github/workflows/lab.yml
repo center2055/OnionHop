@@ -85,3 +85,28 @@ jobs:
           name: lab-recover
           path: out
           retention-days: 14
+  owner:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        continue-on-error: true
+      - name: Run the experiment
+        continue-on-error: true
+        timeout-minutes: 18
+        env:
+          ONIONHOP_DISPOSABLE_MACHINE: "1"
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File lab/owner.ps1
+      - name: Result
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: mkdir -p out; cat out/result.md 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || echo "NO RESULT FILE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: lab-owner
+          path: out
+          retention-days: 14

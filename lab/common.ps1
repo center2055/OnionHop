@@ -221,6 +221,20 @@ function Write-Torrc([string]$way) {
     [IO.File]::WriteAllLines("$Lab\data\$way.torrc", $lines)
 }
 
+# The names that the bridge programs look up themselves: fronts, brokers and helpers for calls. The list is never printed.
+function Write-Names {
+    $names = foreach ($file in Get-ChildItem "$Lab\data\*.torrc") {
+        foreach ($line in Get-Content $file.FullName | Where-Object { $_ -match '^Bridge ' }) {
+            [regex]::Matches($line, '(?:url|ampcache)=https?://([^/:\s,]+)') | ForEach-Object { $_.Groups[1].Value }
+            [regex]::Matches($line, '(?:fronts?|servername|sni)=(\S+)') | ForEach-Object { $_.Groups[1].Value -split ',' }
+            [regex]::Matches($line, 'stuns?:([^:,\s]+)') | ForEach-Object { $_.Groups[1].Value }
+        }
+    }
+    $names = @($names | Where-Object { $_ -match '[a-zA-Z]' } | ForEach-Object { $_.ToLowerInvariant() } | Sort-Object -Unique)
+    [IO.File]::WriteAllLines("$Lab\names.txt", [string[]]$names)
+    Say "names that the bridge programs look up: $($names.Count)"
+}
+
 # Percent and seconds since the start of this Tor, from its own log. The log itself has addresses and is not published.
 function Get-Bootstrap([string]$way) {
     $lines = @(Get-Content "$Lab\logs\tor-$way.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'Bootstrapped (\d+)%' })
@@ -236,11 +250,12 @@ function Get-Luid([string]$name) {
 }
 
 # Starts the tunnel program with its final rules and waits until the adapter carries routes.
-function Start-Tunnel([string]$strict, [string]$stack, [int]$epoch, [string]$routes = 'split', [string]$adapter = 'OnionHop') {
+function Start-Tunnel([string]$strict, [string]$stack, [int]$epoch, [string]$routes = 'split', [string]$adapter = 'OnionHop', [string]$rules = '') {
     $config = "$Lab\tunnel-$epoch.json"
-    Say (Run python.exe "`"$Source\singbox_config.py`" $config $Core $strict $stack $epoch $Lab\logs\sing-box-$epoch.log $adapter $routes" 20).Text
+    Say (Run python.exe "`"$Source\singbox_config.py`" $config $Core $strict $stack $epoch $Lab\logs\sing-box-$epoch.log $adapter $routes $rules" 20).Text
     $check = Run "$Core\sing-box.exe" "check -c $config" 20
     if ($check.Code -ne 0) { Say "config refused: $($check.Text)" }
+    Remove-Item "$Lab\logs\sing-box-$epoch.log" -ErrorAction SilentlyContinue
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $script:Tunnel = Start-Process "$Core\sing-box.exe" "run -c $config -D $Lab\data" -WindowStyle Hidden -PassThru -RedirectStandardError "$Lab\logs\sing-box-$epoch.err"
     $ready = $false
@@ -248,7 +263,7 @@ function Start-Tunnel([string]$strict, [string]$stack, [int]$epoch, [string]$rou
         if ((Test-Path "$Lab\logs\sing-box-$epoch.log") -and (Select-String -Path "$Lab\logs\sing-box-$epoch.log" -Pattern 'sing-box started' -Quiet)) { $ready = $true; break }
         Start-Sleep -Milliseconds 100
     }
-    Say "tunnel program (strict_route $strict, stack $stack): ready=$ready after $([int]$watch.ElapsedMilliseconds) ms, adapter $adapter $(Get-Luid $adapter)"
+    Say "tunnel program (strict_route $strict, stack $stack$(if ($rules) { ", rules $rules" })): ready=$ready after $([int]$watch.ElapsedMilliseconds) ms, adapter $adapter $(Get-Luid $adapter)"
     if (-not $ready) { Get-Content "$Lab\logs\sing-box-$epoch.err", "$Lab\logs\sing-box-$epoch.log" -Tail 8 -ErrorAction SilentlyContinue | Write-Host }
     return $ready
 }

@@ -11,15 +11,19 @@ import sys
 
 capture, phase_file, owner_file, own4, router, dns_server, target = sys.argv[1:8]
 MARKER4, MARKER6, FAKE6, HOLD = "203.0.113.77", "2001:db8:77::77", "fc00:9::77", "1.1.1.1"
+OTHER_HOME = "192.168.77.77"
 PORTS = {20001: "tcp4", 20002: "tcp4-bound", 20003: "udp4", 20004: "udp4-old", 20005: "udp4-bound", 20006: "tcp6",
          20007: "udp6", 20008: "tcp6-bound", 20009: "udp6-bound", 20010: "fake6", 20011: "lan-tcp", 20012: "lan-udp",
-         20021: "wsl-tcp", 20022: "wsl-udp"}
-NAME = re.compile(rb"[\x03\x04](raw|srv|bnd|sys|lan|wsl|idle|hold)\x0fonionhop-marker", re.I)
+         20021: "wsl-tcp", 20022: "wsl-udp",
+         20031: "gone", 20032: "open", 20033: "same open", 20034: "same gone", 20035: "tcp gone", 20036: "after home", 20037: "after another home network",
+         20038: "session of the bridge program", 20039: "another home network", 20040: "port used again"}
+NAME = re.compile(rb"[\x03\x04](raw|srv|bnd|sys|lan|wsl|idle|hold|gon|opn|sam|sag|reu)\x0fonionhop-marker", re.I)
 # The tunnel program and, only in the experiment, what GitHub's machine needs. Azure's two own addresses are asked by its
 # guest agents with connections that are too short for the list of owners.
 ALLOWED = re.compile(r"sing-box|Runner\.(Listener|Worker)|hosted-compute-agent|provjobd.*|WaAppAgent|WindowsAzureGuestAgent|WaSecAgentProv")
 NAMES = {b"raw": "dns-raw", b"srv": "dns-server", b"bnd": "dns-server-bound", b"sys": "dns-system", b"lan": "lan-dns",
-         b"wsl": "wsl-dns", b"idle": "hold-idle"}
+         b"wsl": "wsl-dns", b"idle": "hold-idle",
+         b"gon": "question gone", b"opn": "question open", b"sam": "question same open", b"sag": "question same gone", b"reu": "question from a port used again"}
 
 
 def blocks(data):
@@ -102,7 +106,7 @@ def marker_kind(source, destination, protocol, to, payload):
         return NAMES[name[1].lower()]
     if destination == HOLD and to == 53:
         return f"hold-{protocol}"
-    if destination in (MARKER4, MARKER6, FAKE6):
+    if destination in (MARKER4, MARKER6, FAKE6, OTHER_HOME):
         if protocol in ("icmp", "icmp6"):
             return "ping4" if protocol == "icmp" else "ping6"
         return PORTS.get(to, f"marker-{protocol}-{to}")

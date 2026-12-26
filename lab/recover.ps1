@@ -1,8 +1,9 @@
 # E2 on Windows, third machine: how fast does a running Tor come back after the tunnel program died and was started
-# again, with the block up all the time? Nine Tors without bridges, three of each kind:
+# again, with the block up all the time? Six Tors without bridges and two of each kind of bridge, half of them:
 #   alone   nobody tells Tor anything
-#   push    after the new start: DisableNetwork=1, then 0
-#   pause   DisableNetwork=1 as soon as the tunnel program is dead, 0 when it runs again
+#   push    after the new start: DisableNetwork=1, half a second later 0; once more whenever nothing came for 15 s
+#           (Snowflake 40 s)
+# An earlier run had the kind "pause" too: DisableNetwork=1 for the whole time without tunnel. It was no better.
 . "$PSScriptRoot\common.ps1"
 
 $jobs = @()
@@ -16,7 +17,7 @@ $jobs | Receive-Job 2>&1 | Out-String | Write-Host
 if (-not (Test-Path $Block)) { Say 'the block program was not built'; 'not built' | Set-Content "$Out\result.md"; exit 0 }
 $allow = (Find-RunnerPrograms | ForEach-Object { "--lab-program $(Quote $_)" }) -join ' '
 $let = "--program $Core\sing-box.exe --spare-routes $allow"
-$dogs = Start-Watchdogs 720
+$dogs = Start-Watchdogs 900
 
 function Send-Tor([int]$number, [string[]]$commands) {
     try {
@@ -28,20 +29,54 @@ function Send-Tor([int]$number, [string[]]$commands) {
         return $answers -join ', '
     } catch { return 'control port did not answer' }
 }
-$kinds = 'alone', 'push', 'pause'
+# Why is a Tor not back yet? Only states are counted, no names and no addresses are read out.
+function Get-TorState([int]$number, [int]$id) {
+    try {
+        $client = New-Object Net.Sockets.TcpClient('127.0.0.1', (19100 + $number))
+        $client.ReceiveTimeout = 8000
+        $reader = New-Object IO.StreamReader($client.GetStream()); $writer = New-Object IO.StreamWriter($client.GetStream()); $writer.NewLine = "`r`n"; $writer.AutoFlush = $true
+        $writer.WriteLine('AUTHENTICATE ""'); [void]$reader.ReadLine()
+        $answer = @{}
+        foreach ($key in 'network-liveness', 'dormant', 'status/enough-dir-info', 'status/circuit-established', 'circuit-status', 'orconn-status', 'entry-guards', 'stream-status') {
+            $writer.WriteLine("GETINFO $key")
+            $lines = @()
+            while ($true) { $line = $reader.ReadLine(); if ($null -eq $line -or $line -match '^(250 |5\d\d )') { break }; if ($line -ne '.') { $lines += $line -replace '^250[-+][^=]*=', '' } }
+            $answer[$key] = @($lines | Where-Object { $_ })
+        }
+        $client.Close()
+        $now = [DateTime]::UtcNow
+        $circuits = $answer['circuit-status'] | ForEach-Object {
+            $p = $_ -split ' '; $hops = if ($p[2] -match '^\$') { ($p[2] -split ',').Count } else { 0 }
+            $purpose = if ($_ -match 'PURPOSE=(\w+)') { $Matches[1] } else { '?' }
+            $age = if ($_ -match 'TIME_CREATED=(\S+)') { [int]($now - [DateTime]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture)).TotalSeconds } else { -1 }
+            "$($p[1]) $hops hops $purpose $age s"
+        }
+        $count = { param($items) ($items | Group-Object | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', ' }
+        $tcp = @(Get-NetTCPConnection -OwningProcess $id -ErrorAction SilentlyContinue | Where-Object { $_.State -ne 'Listen' -and $_.RemoteAddress -ne '127.0.0.1' } | ForEach-Object { [string]$_.State })
+        return "network $($answer['network-liveness']), dormant $($answer['dormant']), directory $($answer['status/enough-dir-info']), circuit $($answer['status/circuit-established']); circuits: $($circuits -join '; '); connections of Tor: $(& $count ($answer['orconn-status'] | ForEach-Object { ($_ -split ' ')[-1] })); guards: $(& $count ($answer['entry-guards'] | ForEach-Object { ($_ -split ' ')[1] })); streams: $(& $count ($answer['stream-status'] | ForEach-Object { ($_ -split ' ')[1] })); TCP: $(& $count $tcp)"
+    } catch { return "no state: $($_.Exception.GetType().Name)" }
+}
+$kinds = 'alone', 'push'
 $slash = $Lab -replace '\\', '/'
-$tors = foreach ($number in 0..8) {
+$plan = 'direct', 'direct', 'direct', 'direct', 'direct', 'direct', 'obfs4', 'obfs4', 'webtunnel', 'webtunnel', 'snowflake', 'snowflake'
+$tors = foreach ($number in 0..11) {
+    $way = $plan[$number]
     New-Item -ItemType Directory -Force "$Lab\data\t$number" | Out-Null
-    [IO.File]::WriteAllLines("$Lab\data\t$number.torrc", @('ClientOnly 1', "SocksPort 127.0.0.1:$(19000 + $number)", "ControlPort 127.0.0.1:$(19100 + $number)", "DataDirectory $slash/data/t$number", "GeoIPFile $slash/core/data/geoip", "GeoIPv6File $slash/core/data/geoip6", "Log notice file $slash/logs/tor-t$number.log"))
-    [pscustomobject]@{ Number = $number; Kind = $kinds[$number % 3] }
+    Write-Torrc $way
+    $lines = @([IO.File]::ReadAllLines("$Lab\data\$way.torrc") | Where-Object { $_ -notmatch '^(SocksPort|DataDirectory|Log) ' })
+    [IO.File]::WriteAllLines("$Lab\data\t$number.torrc", [string[]]($lines + @("SocksPort 127.0.0.1:$(19000 + $number)", "ControlPort 127.0.0.1:$(19100 + $number)", "DataDirectory $slash/data/t$number", "Log notice file $slash/logs/tor-t$number.log")))
+    [pscustomobject]@{ Number = $number; Kind = $kinds[$number % 2]; Way = $way; Id = 0; Pushed = 0; Next = 0.0; Asked = 0 }
 }
 
+Write-Names
+$rules = 'tcp,udp'
 [void](Block "on $let")
-[void](Start-Tunnel 'on' 'gvisor' 1)
+[void](Start-Tunnel 'on' 'gvisor' 1 'split' 'OnionHop' $rules)
 [void](Block "on $let --adapter OnionHop")
 foreach ($tor in $tors) {
-    [void](Start-AsUser "$Core\tor\tor.exe" "--quiet -f $Lab\data\t$($tor.Number).torrc")
-    [void](Start-AsUser "$Lab\marker\marker.exe" "socks --log $Lab\logs\s$($tor.Number).log --seconds 660 --port $(19000 + $tor.Number)")
+    $process = Start-AsUser "$Core\tor\tor.exe" "--quiet -f $Lab\data\t$($tor.Number).torrc"
+    if ($process) { $tor.Id = $process.Id }
+    [void](Start-AsUser "$Lab\marker\marker.exe" "socks --log $Lab\logs\s$($tor.Number).log --seconds 900 --port $(19000 + $tor.Number) --when $Lab\logs\ask.txt")
 }
 function First-Answer([int]$number, [double]$from) {
     foreach ($line in Get-Content "$Lab\logs\s$number.log" -ErrorAction SilentlyContinue) {
@@ -50,31 +85,65 @@ function First-Answer([int]$number, [double]$from) {
     }
     return 0
 }
-function Wait-All([double]$from, [int]$seconds) {
-    $limit = (Get-Date).AddSeconds($seconds)
-    while ((Get-Date) -lt $limit -and ($tors | Where-Object { -not (First-Answer $_.Number $from) })) { Start-Sleep 1 }
+function Push-Tor($some) {
+    $some | ForEach-Object { Send-Tor $_.Number @('SETCONF DisableNetwork=1') }
+    Start-Sleep -Milliseconds 500
+    foreach ($tor in $some) {
+        Send-Tor $tor.Number @('SETCONF DisableNetwork=0')
+        $tor.Pushed++
+        $tor.Next = (Now) + $(if ($tor.Way -eq 'snowflake') { 40 } else { 15 })
+    }
 }
+function Wait-All([double]$from, [int]$seconds, [bool]$help) {
+    while ((Now) -lt $from + $seconds) {
+        $open = @($tors | Where-Object { -not (First-Answer $_.Number $from) })
+        if (-not $open.Count) { return }
+        foreach ($tor in $open) {
+            if (-not $help) { continue }
+            if ($tor.Kind -eq 'push' -and (Now) -gt $tor.Next) { [void](Push-Tor @($tor)) }
+            $after = (Now) - $from
+            if (($tor.Asked -eq 0 -and $after -gt 20) -or ($tor.Asked -eq 1 -and $after -gt 45)) {
+                $tor.Asked++
+                Say "  $($tor.Way) $($tor.Kind) $($tor.Number), nothing for $([int]$after) s: $(Get-TorState $tor.Number $tor.Id)"
+            }
+        }
+        Start-Sleep 1
+    }
+}
+[IO.File]::WriteAllText("$Lab\logs\ask.txt", 'ask')
 $start = Now
-Wait-All $start 90
-Say "ready: $(@($tors | Where-Object { First-Answer $_.Number $start }).Count) of 9"
+Wait-All $start 120 $false
+$ready = @($tors | Where-Object { First-Answer $_.Number $start } | ForEach-Object { $_.Number })
+Say "ready: $($ready.Count) of 12$(if ($ready.Count -lt 12) { ', not: ' + (($tors | Where-Object { $ready -notcontains $_.Number } | ForEach-Object { "$($_.Way) $($_.Kind)" }) -join ', ') })"
 
 $epoch = 1
-foreach ($outage in 5, 5, 5, 12, 37) {
+$all = @()
+foreach ($outage in 5, 5, 5, 5, 5, 12, 12, 37) {
+    if (((Get-Date) - $Started).TotalMinutes -gt 13) { Say 'no time for more'; break }
     Start-Sleep 5
     Stop-Process -Id $script:Tunnel.Id -Force
-    foreach ($tor in $tors | Where-Object Kind -eq 'pause') { [void](Send-Tor $tor.Number 'SETCONF DisableNetwork=1') }
+    [IO.File]::WriteAllText("$Lab\logs\ask.txt", 'ask')
     Start-Sleep $outage
-    $epoch++
-    [void](Start-Tunnel 'on' 'gvisor' $epoch)
+    $epoch = ($epoch + 1) % 7
+    [void](Start-Tunnel 'on' 'gvisor' $epoch 'split' 'OnionHop' $rules)
+    [IO.File]::WriteAllText("$Lab\logs\ask.txt", 'ask')
     $again = Now
-    $answers = foreach ($tor in $tors | Where-Object Kind -ne 'alone') {
-        if ($tor.Kind -eq 'push') { Send-Tor $tor.Number @('SETCONF DisableNetwork=1', 'SETCONF DisableNetwork=0') } else { Send-Tor $tor.Number 'SETCONF DisableNetwork=0' }
-    }
+    foreach ($tor in $tors) { $tor.Pushed = 0; $tor.Asked = 0; $tor.Next = 0.0 }
+    $answers = Push-Tor @($tors | Where-Object Kind -eq 'push')
     Say "control ports: $(($answers | Group-Object | ForEach-Object { "$($_.Count) x $($_.Name)" }) -join '; ')"
-    Wait-All $again 60
+    Wait-All $again 75 $true
+    foreach ($tor in $tors | Where-Object { $ready -contains $_.Number }) {
+        $t = First-Answer $tor.Number $again
+        $all += [pscustomobject]@{ Way = $tor.Way; Kind = $tor.Kind; Outage = $outage; Seconds = $(if ($t) { [Math]::Round($t - $again, 1) } else { 999 }); Pushed = $tor.Pushed }
+    }
+    Say "after $outage s: $(($all | Select-Object -Last $ready.Count | ForEach-Object { "$($_.Way) $($_.Kind) $($_.Seconds)$(if ($_.Pushed -gt 1) { " ($($_.Pushed) pushes)" })" }) -join '; ')"
+}
+foreach ($way in 'direct', 'obfs4', 'webtunnel', 'snowflake') {
     foreach ($kind in $kinds) {
-        $times = @($tors | Where-Object Kind -eq $kind | ForEach-Object { $t = First-Answer $_.Number $again; if ($t) { [Math]::Round($t - $again, 1) } else { 'not within 60' } })
-        Case "tunnel gone for $outage s, Tor $kind" 'a page comes again' "after $($times -join ', ') s" ($times -notcontains 'not within 60')
+        $these = @($all | Where-Object { $_.Way -eq $way -and $_.Kind -eq $kind } | Sort-Object Seconds)
+        if (-not $these.Count) { Case "Tor $way, $kind" 'a page comes again within 75 s' 'never ready' $false; continue }
+        $late = @($these | Where-Object Seconds -eq 999).Count
+        Case "Tor $way, $kind, tunnel gone for 5, 12 or 37 s" 'a page comes again within 75 s' "$($these.Count) times, middle $($these[[int][Math]::Floor($these.Count / 2)].Seconds) s, all: $(($these | ForEach-Object { if ($_.Seconds -eq 999) { 'not within 75' } else { $_.Seconds } }) -join ', '); more than one push: $(@($these | Where-Object Pushed -gt 1).Count)" ($late -eq 0)
     }
 }
 Stop-Process -Id $script:Tunnel.Id -Force
