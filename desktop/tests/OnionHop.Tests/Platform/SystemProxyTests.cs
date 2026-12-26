@@ -1,27 +1,12 @@
-using System.Collections.Immutable;
 using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
-using OnionHop.Core.Covering;
-using OnionHop.Platform.Linux;
 using OnionHop.Platform.Proxy;
-using OnionHop.Platform.Windows;
 
 namespace OnionHop.Tests.Platform;
 
 /// <summary>What happens to the proxy of the system, the same on all of them (3.7.5, 3.8.3, 3.13).</summary>
-public sealed class SystemProxyTests : IDisposable
+public sealed class SystemProxyTests : SystemProxyBench
 {
-    private static readonly ProxyState None = new(null, null, null);
-    private static readonly ProxyState Ours = new("127.0.0.1:9080", "127.0.0.1:9050", null);
-    private static readonly ProxyState OfCompany = new("proxy.example:3128", null, null);
-    private static readonly ProxyState WithScript = new(null, null, "http://proxy.example/x.pac");
-    private static readonly LocalPorts Ports = new(9050, 9080, []);
-
-    private readonly string _folder = Directory.CreateTempSubdirectory("proxy-").FullName;
-    private readonly List<SystemProxy> _programs = [];
-
-    public static TheoryData<string> Systems => ["Windows", "macOS", "GNOME", "KDE 5", "KDE 6"];
-
     public static TheoryData<string, bool, string> SystemsWithSettings =>
     [
         .. from system in Systems
@@ -29,14 +14,6 @@ public sealed class SystemProxyTests : IDisposable
            from before in (string[])["fresh", "nothing", "company", "script"]
            select new TheoryDataRow<string, bool, string>(system.Data, socksOnly, before),
     ];
-
-    private static CancellationToken Cancel => TestContext.Current.CancellationToken;
-
-    public void Dispose()
-    {
-        _programs.ForEach(program => program.Dispose());
-        Directory.Delete(_folder, recursive: true);
-    }
 
     [Theory]
     [MemberData(nameof(SystemsWithSettings))]
@@ -78,7 +55,7 @@ public sealed class SystemProxyTests : IDisposable
             {
                 if (changesUntilCrash-- == 0) throw new InvalidOperationException("Crash.");
             };
-            using (var crashed = new SystemProxy(PlacesOf(desktop), _folder, _ => false))
+            using (var crashed = new SystemProxy(PlacesOf(desktop), Folder, _ => false))
             {
                 try
                 {
@@ -99,7 +76,6 @@ public sealed class SystemProxyTests : IDisposable
         Assert.True(crashes > 2, "It has to crash between two changes.");
     }
 
-    /// <summary>The same for a crash while everything is put back.</summary>
     [Theory]
     [MemberData(nameof(Systems))]
     public async Task What_could_not_be_put_back_is_said_and_tried_again(string system)
@@ -113,6 +89,58 @@ public sealed class SystemProxyTests : IDisposable
 
         await Assert.ThrowsAsync<IOException>(proxy.RestoreAsync);
         desktop.Changing = () => { };
+        await proxy.RestoreAsync();
+
+        Assert.Equal(settings, desktop.Settings);
+    }
+
+    /// <summary>On a Mac an address of ours can stay behind then, but it is switched off.</summary>
+    [Theory]
+    [MemberData(nameof(Systems))]
+    public async Task A_crash_while_it_is_put_back_is_undone_at_the_next_start(string system)
+    {
+        foreach (var before in new[] { OfCompany, WithScript, None })
+        {
+            var crashed = true;
+            for (var changes = 0; crashed; changes++)
+            {
+                var desktop = Create(system);
+                desktop.SetByHand(before);
+                var changesUntilCrash = changes;
+                using (var proxy = new SystemProxy(PlacesOf(desktop), Folder, _ => false))
+                {
+                    await proxy.SetAsync(Ports, socksOnly: false, Cancel);
+                    desktop.Changing = () =>
+                    {
+                        if (changesUntilCrash-- == 0) throw new InvalidOperationException("Crash.");
+                    };
+                    crashed = await Record.ExceptionAsync(proxy.RestoreAsync) is InvalidOperationException;
+                }
+
+                desktop.Changing = () => { };
+                await Start(desktop).RestoreAsync();
+
+                Assert.Equal(before, desktop.Shown);
+            }
+        }
+    }
+
+    /// <summary>The user disconnects while it is being set.</summary>
+    [Theory]
+    [InlineData("macOS")]
+    [InlineData("GNOME")]
+    [InlineData("KDE 6")]
+    public async Task A_cancel_in_the_middle_can_be_undone(string system)
+    {
+        var desktop = Create(system);
+        desktop.SetByHand(OfCompany);
+        var settings = desktop.Settings;
+        var proxy = Start(desktop);
+        using var cancel = new CancellationTokenSource();
+        desktop.Changing = cancel.Cancel;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => proxy.SetAsync(Ports, socksOnly: false, cancel.Token));
+        Assert.NotEqual(settings, desktop.Settings);
         await proxy.RestoreAsync();
 
         Assert.Equal(settings, desktop.Settings);
@@ -197,6 +225,24 @@ public sealed class SystemProxyTests : IDisposable
         Assert.Equal(None, desktop.Shown);
     }
 
+    /// <summary>
+    /// The crashed 3.x mostly had the same ports as we have now. At the end our Tor still listens there, because it stops
+    /// after the proxy, and that must not make the old one look alive.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Systems))]
+    public async Task An_old_proxy_at_our_own_ports_does_not_come_back_either(string system)
+    {
+        var desktop = Create(system);
+        desktop.SetByHand(Ours);
+        var proxy = Start(desktop, 9050, 9080);
+
+        await proxy.SetAsync(Ports, socksOnly: false, Cancel);
+        await proxy.RestoreAsync();
+
+        Assert.Equal(None, desktop.Shown);
+    }
+
     [Theory]
     [MemberData(nameof(Systems))]
     public async Task A_second_OnionHop_leaves_the_proxy_of_the_first_alone(string system)
@@ -253,99 +299,6 @@ public sealed class SystemProxyTests : IDisposable
         Assert.Equal(new Reason(ReasonCode.SystemProxyNotSet, "There is no desktop here with a proxy setting."), reason);
     }
 
-    [Fact]
-    public async Task On_a_Mac_of_somebody_else_the_answer_says_what_is_needed()
-    {
-        var mac = new FakeMac { Refuses = true };
-        var proxy = Start(mac);
-
-        var reason = await proxy.SetAsync(Ports, socksOnly: false, Cancel);
-        await proxy.RestoreAsync();
-
-        Assert.Equal(new Reason(ReasonCode.SystemProxyNotSet, "macOS lets only an administrator of this Mac change the proxy."), reason);
-    }
-
-    /// <summary>macOS lets people switch a script on and leave its address empty, and then does not take that address back.</summary>
-    [Fact]
-    public async Task On_a_Mac_a_script_without_an_address_is_no_problem()
-    {
-        var mac = new FakeMac();
-        mac.SetByHand(new ProxyState(null, null, ""));
-        var settings = mac.Settings;
-        var proxy = Start(mac);
-
-        Assert.Null(await proxy.SetAsync(Ports, socksOnly: false, Cancel));
-        Assert.Equal(Ours, mac.Shown);
-        await proxy.RestoreAsync();
-
-        Assert.Equal(settings, mac.Settings);
-    }
-
-    /// <summary>Whatever macOS does not take, a proxy that leads nowhere would mean no internet after disconnecting.</summary>
-    [Fact]
-    public async Task On_a_Mac_the_proxy_is_off_afterwards_even_if_its_address_stays()
-    {
-        var mac = new FakeMac { RefusesEmpty = true };
-        var proxy = Start(mac);
-        await proxy.SetAsync(Ports, socksOnly: false, Cancel);
-
-        await Assert.ThrowsAsync<IOException>(proxy.RestoreAsync);
-
-        Assert.Equal(None, mac.Shown);
-    }
-
-    /// <summary>Chrome and the programs of KDE read KDE's setting, Firefox reads GNOME's.</summary>
-    [Fact]
-    public async Task On_KDE_both_settings_are_changed_and_KDE_decides()
-    {
-        var kde = new FakeKde(6);
-        var gnome = kde.Gnome.Settings;
-        var proxy = Start(kde);
-
-        Assert.Null(await proxy.SetAsync(Ports, socksOnly: false, Cancel));
-        Assert.Equal((Ours, Ours), (kde.Shown, kde.Gnome.Shown));
-        await proxy.RestoreAsync();
-        Assert.Equal(("", gnome), (kde.Settings, kde.Gnome.Settings));
-
-        kde.Gnome.IsInstalled = false;
-        Assert.Null(await proxy.SetAsync(Ports, socksOnly: false, Cancel));
-        await proxy.RestoreAsync();
-
-        kde.IsReadOnly = true;
-        Assert.Equal(ReasonCode.SystemProxyNotSet, (await proxy.SetAsync(Ports, socksOnly: false, Cancel))?.Code);
-    }
-
-    [Fact]
-    public async Task A_problem_in_one_place_does_not_keep_the_others_from_being_put_back()
-    {
-        var kde = new FakeKde(6);
-        var gnome = kde.Gnome.Settings;
-        var proxy = Start(kde);
-        await proxy.SetAsync(Ports, socksOnly: false, Cancel);
-        kde.IsReadOnly = true;
-
-        var error = await Assert.ThrowsAsync<IOException>(proxy.RestoreAsync);
-
-        Assert.Equal("KDE did not take the proxy setting. The file cannot be written.", error.Message);
-        Assert.Equal(gnome, kde.Gnome.Settings);
-    }
-
-    /// <summary>The user crashed in KDE and starts GNOME the next time. KDE would still have the dead proxy.</summary>
-    [Fact]
-    public async Task What_was_left_in_another_desktop_is_cleaned_up_too()
-    {
-        var kde = new FakeKde(5);
-        using (var crashed = new SystemProxy(LinuxDesktops.Places(kde, "KDE"), _folder, _ => false))
-        {
-            await crashed.SetAsync(Ports, socksOnly: false, Cancel);
-        }
-
-        using var next = new SystemProxy(LinuxDesktops.Places(kde, "ubuntu:GNOME"), _folder, _ => false);
-        await next.RestoreAsync();
-
-        Assert.Equal((None, None), (kde.Shown, kde.Gnome.Shown));
-    }
-
     /// <summary>Programs see every change at once, and half of a proxy leads them somewhere else.</summary>
     [Theory]
     [InlineData("GNOME")]
@@ -364,97 +317,34 @@ public sealed class SystemProxyTests : IDisposable
         Assert.Equal([None, Ours], shown);
     }
 
-    /// <summary>
-    /// While a VPN is on, Windows looks only at its own setting. With "socks" beside the others, Edge and Chrome look up the
-    /// names of WebSockets outside Tor.
-    /// </summary>
-    [Fact]
-    public async Task Windows_has_the_proxy_for_VPN_connections_too()
-    {
-        var windows = new FakeWindows();
-        await Start(windows).SetAsync(Ports, socksOnly: false, Cancel);
-
-        Assert.Equal("http=127.0.0.1:9080;https=127.0.0.1:9080", windows.ForVpn.Server);
-        Assert.Equal(windows.ForOthers, windows.ForVpn);
-    }
-
-    /// <summary>3.x set the proxy only for all other networks, and the VPN has the one of the company.</summary>
-    [Fact]
-    public async Task What_3x_has_left_is_removed_only_where_it_stands()
-    {
-        var windows = new FakeWindows();
-        windows.SetByHand(OfCompany);
-        var vpn = windows.ForVpn;
-        windows.Write(null, windows.ForOthers with { Server = "http=127.0.0.1:9081;https=127.0.0.1:9081;socks=127.0.0.1:9051" });
-
-        await Start(windows).RestoreAsync();
-
-        Assert.Equal(vpn, windows.ForVpn);
-        Assert.Null(windows.ForOthers.Server);
-    }
-
-    /// <summary>A fresh Windows does, and in some companies nothing works without it. 3.x did not touch that (3.13).</summary>
-    [Fact]
-    public async Task Windows_still_searches_for_a_proxy_when_the_one_of_3x_is_removed()
-    {
-        var windows = new FakeWindows();
-        var fresh = windows.ForOthers;
-        windows.Write(null, fresh with { Flags = fresh.Flags | ProxyFlags.Server, Server = "http=127.0.0.1:9081;https=127.0.0.1:9081;socks=127.0.0.1:9051" });
-
-        await Start(windows).RestoreAsync();
-
-        Assert.Equal(fresh, windows.ForOthers);
-    }
-
-    [Fact]
-    public async Task A_Mac_still_searches_for_a_proxy_when_the_one_of_3x_is_removed()
-    {
-        var mac = new FakeMac();
-        mac.SetByHand(new ProxyState("127.0.0.1:9081", "127.0.0.1:9051", null));
-        mac.SearchForProxies();
-
-        await Start(mac).RestoreAsync();
-
-        Assert.Equal(new ProxyState(null, null, SystemProxyGuard.Searched), mac.Shown);
-    }
-
-    /// <summary>A network adapter that was pulled out comes back with the settings that it had.</summary>
-    [Fact]
-    public async Task What_is_missing_at_the_end_is_put_back_when_it_returns()
-    {
-        var windows = new FakeWindows();
-        var before = windows.Settings;
-        using (var first = new SystemProxy(PlacesOf(windows), _folder, _ => false))
-        {
-            await first.SetAsync(Ports, socksOnly: false, Cancel);
-            windows.HasVpn = false;
-            await first.RestoreAsync();
-        }
-
-        windows.HasVpn = true;
-        Assert.NotEqual(before, windows.Settings);
-        await Start(windows).RestoreAsync();
-
-        Assert.Equal(before, windows.Settings);
-    }
-
     [Fact]
     public async Task A_note_that_was_cut_off_does_no_harm()
     {
         var gnome = new FakeGnome();
         gnome.SetByHand(OfCompany);
         var settings = gnome.Settings;
-        using (var crashed = new SystemProxy(PlacesOf(gnome), _folder, _ => false))
+        using (var crashed = new SystemProxy(PlacesOf(gnome), Folder, _ => false))
         {
             await crashed.SetAsync(Ports, socksOnly: false, Cancel);
         }
 
-        var note = Path.Combine(_folder, SystemProxy.NoteFile);
+        var note = Path.Combine(Folder, SystemProxy.NoteFile);
         await File.AppendAllTextAsync(note, "{\"Place\":\"GNOME\",\"Pa", Cancel);
         await Start(gnome).RestoreAsync();
 
         Assert.Equal(settings, gnome.Settings);
         Assert.Empty(await File.ReadAllTextAsync(note, Cancel));
+    }
+
+    /// <summary>For example because OnionHop once ran as root. Without the note nothing is changed.</summary>
+    [Fact]
+    public async Task A_note_that_cannot_be_written_is_said_and_nothing_is_changed()
+    {
+        // Nobody can open a folder as a file.
+        Directory.CreateDirectory(Path.Combine(Folder, SystemProxy.NoteFile));
+        var proxy = Start(new FakeGnome { Changing = () => Assert.Fail("Nothing may be changed.") });
+
+        Assert.Equal(ReasonCode.SystemProxyNotSet, (await proxy.SetAsync(Ports, socksOnly: false, Cancel))?.Code);
     }
 
     /// <summary>A proxy setting can hold a password.</summary>
@@ -466,7 +356,7 @@ public sealed class SystemProxyTests : IDisposable
 
         if (!OperatingSystem.IsWindows())
         {
-            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(_folder, SystemProxy.NoteFile)));
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(Folder, SystemProxy.NoteFile)));
         }
     }
 
@@ -481,27 +371,9 @@ public sealed class SystemProxyTests : IDisposable
 
         await Start(mac).RestoreAsync();
 
-        Assert.Empty(Directory.GetFiles(_folder));
+        Assert.Empty(Directory.GetFiles(Folder));
     }
-
-    internal static FakeDesktop Create(string system) => system switch
-    {
-        "Windows" => new FakeWindows(),
-        "macOS" => new FakeMac(),
-        "GNOME" => new FakeGnome(),
-        _ => new FakeKde(system[^1] - '0'),
-    };
-
-    internal static ImmutableArray<ProxyPlace> PlacesOf(FakeDesktop desktop) => [new ProxyPlace(desktop.Store, PlaceRole.Decides)];
 
     /// <summary>Windows gets the SOCKS port only if there is nothing else.</summary>
     private static ProxyState OursOn(string system) => system == "Windows" ? Ours with { Socks = null } : Ours;
-
-    private SystemProxy Start(FakeDesktop desktop, int? listening = null)
-    {
-        var places = desktop is FakeKde kde ? LinuxDesktops.Places(kde, "KDE") : PlacesOf(desktop);
-        var proxy = new SystemProxy(places, _folder, port => port == listening);
-        _programs.Add(proxy);
-        return proxy;
-    }
 }

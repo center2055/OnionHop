@@ -29,7 +29,8 @@ internal sealed class WindowsProxyStore(IWinInet windows) : IProxyStore
 
     public Task<ImmutableArray<ProxyValue>?> ReadAsync(CancellationToken cancel)
     {
-        string[] parts = [AllOthers, .. windows.ListDialUps()];
+        // Two can have the same name, one for this user and one for all. Windows keeps one proxy for both.
+        string[] parts = [AllOthers, .. windows.ListDialUps().Distinct(StringComparer.OrdinalIgnoreCase)];
         return Task.FromResult<ImmutableArray<ProxyValue>?>([.. parts.SelectMany(part => ToValues(part, windows.Read(ToDialUp(part))))]);
     }
 

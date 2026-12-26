@@ -92,7 +92,7 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
 
             return null;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (IOException error)
         {
             return NotSet(error.Message);
         }
@@ -105,15 +105,16 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
     /// <exception cref="IOException">Something of ours is still set. The note stays, so that the next call tries it again.</exception>
     public Task RestoreAsync() => TakeTurnAsync(async () =>
     {
+        var own = _own;
+
         // False: it is the proxy of another OnionHop that is running, and none of our business.
         if (!await PutBackAsync().ConfigureAwait(false)) return false;
-        foreach (var store in _places.Select(place => place.Store))
+        await InEachStoreAsync(async store =>
         {
-            if (await store.ReadAsync(CancellationToken.None).ConfigureAwait(false) is not { } now) continue;
-            var clean = now.GroupBy(value => value.Part).SelectMany(part => WithoutLeftover(store, [.. part]));
+            if (await store.ReadAsync(CancellationToken.None).ConfigureAwait(false) is not { } now) return;
+            var clean = now.GroupBy(value => value.Part).SelectMany(part => WithoutLeftover(store, [.. part], own));
             await WriteAsync(store, now, clean.Reverse(), CancellationToken.None).ConfigureAwait(false);
-        }
-
+        }).ConfigureAwait(false);
         return true;
     }, CancellationToken.None);
 
@@ -170,21 +171,7 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
         {
             // What is not there right now, such as another desktop or a network service, can come back with our proxy in it.
             var missing = ImmutableArray.CreateBuilder<NotedValue>();
-            IOException? problem = null;
-            foreach (var store in _places.Select(place => place.Store))
-            {
-                try
-                {
-                    missing.AddRange(await PutBackAsync(store, note).ConfigureAwait(false));
-                }
-                catch (IOException error)
-                {
-                    // The others are put back all the same.
-                    problem ??= error;
-                }
-            }
-
-            if (problem is not null) throw new IOException(problem.Message, problem);
+            await InEachStoreAsync(async store => missing.AddRange(await PutBackAsync(store, note).ConfigureAwait(false))).ConfigureAwait(false);
             note.KeepOnly(missing.ToImmutable());
             (_own, _set, _note) = (null, [], null);
             return true;
@@ -194,6 +181,25 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
             // Kept only if it is the note of this session and something of it is still to be done.
             if (_note is null) note.Dispose();
         }
+    }
+
+    /// <summary>A problem in one of them does not keep the others from being cleaned up. It is thrown at the end.</summary>
+    private async Task InEachStoreAsync(Func<IProxyStore, Task> work)
+    {
+        IOException? problem = null;
+        foreach (var store in _places.Select(place => place.Store))
+        {
+            try
+            {
+                await work(store).ConfigureAwait(false);
+            }
+            catch (IOException error)
+            {
+                problem ??= error;
+            }
+        }
+
+        if (problem is not null) throw new IOException(problem.Message, problem);
     }
 
     /// <returns>What could not be put back, because it is not there.</returns>
@@ -240,8 +246,18 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
     private static bool IsAbout(NotedValue noted, IProxyStore store, ProxyValue value) =>
         noted.Place == store.Name && noted.Part == value.Part && noted.Name == value.Name;
 
-    private ImmutableArray<ProxyValue> WithoutLeftover(IProxyStore store, ImmutableArray<ProxyValue> part) =>
-        store.Describe(part).All(state => SystemProxyGuard.OwnerOf(state, own: null, _isListening) == ProxyOwner.OwnOld) ? store.Without(part) : part;
+    /// <param name="store">Where it stands.</param>
+    /// <param name="part">What stands there now.</param>
+    /// <param name="own">
+    /// The proxy of the session that ends. Its ports are open until Tor is gone, which is a moment later, so they do not
+    /// count: a crashed 3.x mostly had the same ones.
+    /// </param>
+    private ImmutableArray<ProxyValue> WithoutLeftover(IProxyStore store, ImmutableArray<ProxyValue> part, OwnProxy? own)
+    {
+        return store.Describe(part).All(state => SystemProxyGuard.OwnerOf(state, own: null, IsAlive) == ProxyOwner.OwnOld) ? store.Without(part) : part;
+
+        bool IsAlive(int port) => port != own?.SocksPort && port != own?.HttpPort && _isListening(port);
+    }
 
     private sealed record OwnProxy(ProxyState State, int SocksPort, int? HttpPort);
 

@@ -14,12 +14,15 @@ internal sealed record Destination(string Host, int Port)
         SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-_");
 
     /// <summary>Null for a name. Other ways to write an address, such as 127.1, are found here as well.</summary>
-    public IPAddress? Address => IPAddress.TryParse(Host, out var address) ? address : null;
+    public IPAddress? Address => IPAddress.TryParse(Host.TrimEnd('.'), out var address) ? address : null;
 
-    /// <summary>Tor cannot go there. This also keeps a request from coming back to this proxy.</summary>
+    /// <summary>
+    /// Tor cannot go there. This also keeps a request from coming back to this proxy, and the names of devices at home from
+    /// the exit of Tor, which would be asked for them.
+    /// </summary>
     public bool IsAtHome => Address is { } address
         ? HomeNetwork.IsBeyondTor(address)
-        : Host.TrimEnd('.').Split('.')[^1].ToUpperInvariant() is "LOCALHOST" or "LOCAL";
+        : Host.TrimEnd('.').ToUpperInvariant().Split('.') is [_] or [.., "LOCALHOST" or "LOCAL" or "LAN"] or [.., "HOME", "ARPA"];
 
     /// <summary>Reads example.org, example.org:443 and [2001:db8::1]:443.</summary>
     public static Destination Parse(string text, int usualPort)

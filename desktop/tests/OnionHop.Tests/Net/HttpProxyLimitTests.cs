@@ -13,7 +13,11 @@ public sealed class HttpProxyLimitTests
     [InlineData("localhost")]
     [InlineData("printer.LOCALHOST.")]
     [InlineData("printer.local")]
+    [InlineData("printer.lan")]
+    [InlineData("printer.home.arpa")]
+    [InlineData("printer")]
     [InlineData("127.0.0.1")]
+    [InlineData("127.0.0.1.")]
     [InlineData("127.1")]
     [InlineData("0x7f000001")]
     [InlineData("0.0.0.0")]
@@ -23,6 +27,8 @@ public sealed class HttpProxyLimitTests
     [InlineData("169.254.1.1")]
     [InlineData("100.64.0.1")]
     [InlineData("[::1]")]
+    [InlineData("[::1%1]")]
+    [InlineData("[::127.0.0.1]")]
     [InlineData("[::]")]
     [InlineData("[::ffff:192.168.1.1]")]
     [InlineData("[fe80::1]")]
@@ -180,25 +186,55 @@ public sealed class HttpProxyLimitTests
         Assert.Empty(lab.Tor.Requests);
     }
 
+    /// <summary>The one too many is closed at once, the others stay, and a place that is free again can be taken.</summary>
     [Fact]
-    public async Task One_device_cannot_take_all_places()
+    public async Task When_all_places_are_taken_nobody_else_comes_in()
     {
+        const string request = "GET http://example.org/ HTTP/1.0\r\n\r\n";
         await using var lab = new ProxyLab();
         var greedy = new List<Visitor>();
-        for (var i = 0; i < LocalHttpProxy.MostPerDevice; i++) greedy.Add(await Visitor.CallAsync(lab.Address));
+        for (var i = 0; i < Places.ForThisComputer; i++) greedy.Add(await Visitor.CallAsync(lab.Address));
 
-        // The one too many is closed at once, the others stay.
         using (var oneMore = await Visitor.CallAsync(lab.Address)) Assert.Empty(await oneMore.ReadToEndAsync());
-        if (!OperatingSystem.IsMacOS())
-        {
-            using var neighbour = await Visitor.CallAsync(lab.Address, IPAddress.Parse("127.0.0.2"));
-            await neighbour.SendAsync("GET http://example.org/ HTTP/1.0\r\n\r\n");
-            Assert.StartsWith("HTTP/1.1 200 ", await neighbour.ReadToEndAsync(), StringComparison.Ordinal);
-        }
 
-        await greedy[0].SendAsync("GET http://example.org/ HTTP/1.0\r\n\r\n");
+        await greedy[0].SendAsync(request);
         Assert.StartsWith("HTTP/1.1 200 ", await greedy[0].ReadToEndAsync(), StringComparison.Ordinal);
         greedy.ForEach(app => app.Dispose());
+        await lab.Time.RunUntilAsync(UntilThereIsAPlaceAsync());
+
+        async Task UntilThereIsAPlaceAsync()
+        {
+            while (await AskAsync() == "") await Task.Yield();
+        }
+
+        async Task<string> AskAsync()
+        {
+            try
+            {
+                return await lab.AskAsync(request);
+            }
+            catch (IOException)
+            {
+                return "";
+            }
+        }
+    }
+
+    /// <summary>
+    /// Browsers close many connections in a minute, and the proxy cannot know at once that nobody waits for the answer any
+    /// more. With 200 places for this computer no page opened after a while.
+    /// </summary>
+    [Fact]
+    public async Task Programs_that_hang_up_leave_room_for_others()
+    {
+        await using var lab = new ProxyLab(async visitor => await visitor.ReadToEndAsync());
+
+        for (var i = 0; i < Places.ForOneDevice + 50; i++)
+        {
+            using var app = await Visitor.CallAsync(lab.Address);
+            await app.SendAsync("CONNECT example.org:443 HTTP/1.1\r\n\r\n");
+            Assert.StartsWith("HTTP/1.1 200 ", await app.ReadHeadAsync(), StringComparison.Ordinal);
+        }
     }
 
     [Fact]

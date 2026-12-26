@@ -63,7 +63,7 @@ public sealed class SystemProxyGuardTests
 
     // Of a session that has crashed. Ports up to 30 further mean that the first ones were in use then.
     [InlineData("127.0.0.1:9081", "127.0.0.1:9051", null, ProxyOwner.OwnOld)]
-    [InlineData("127.0.0.1:9111", "127.0.0.1:9081", null, ProxyOwner.OwnOld)]
+    [InlineData("127.0.0.1:9110", "127.0.0.1:9080", null, ProxyOwner.OwnOld)]
     [InlineData("127.0.0.1:9081", "127.0.0.1:9051", SystemProxyGuard.Searched, ProxyOwner.OwnOld)]
     [InlineData(null, "127.0.0.1:9051", null, ProxyOwner.OwnOld)]
 
@@ -76,6 +76,8 @@ public sealed class SystemProxyGuardTests
     [InlineData("proxy.example:8080", null, null, ProxyOwner.Foreign)]
     [InlineData("127.0.0.1:8080", "127.0.0.1:1080", null, ProxyOwner.Foreign)]
     [InlineData("127.0.0.1:9081", null, null, ProxyOwner.Foreign)]
+    [InlineData("127.0.0.1:9111", "127.0.0.1:9051", null, ProxyOwner.Foreign)]
+    [InlineData("127.0.0.1:9081", "127.0.0.1:9081", null, ProxyOwner.Foreign)]
     [InlineData("127.0.0.1:9081", "127.0.0.1:9150", null, ProxyOwner.Foreign)]
     [InlineData("127.0.0.1:9081 proxy.example:8080", "127.0.0.1:9051", null, ProxyOwner.Foreign)]
     [InlineData("127.0.0.1:9080", "127.0.0.1:9050", "http://proxy.example/x.pac", ProxyOwner.Foreign)]

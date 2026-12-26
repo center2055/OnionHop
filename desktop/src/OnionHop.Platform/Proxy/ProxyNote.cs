@@ -26,20 +26,25 @@ internal sealed class ProxyNote : IDisposable
     public ImmutableArray<NotedValue> Values { get; private set; }
 
     /// <summary>Null: an OnionHop that is running holds it.</summary>
+    /// <exception cref="IOException">It cannot be written, for example because OnionHop once ran as root.</exception>
     public static ProxyNote? TryOpen(string path)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var options = new FileStreamOptions { Mode = FileMode.OpenOrCreate, Access = FileAccess.ReadWrite, Share = FileShare.None };
 
         // The proxy of a company can have a name and a password in it.
         if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         try
         {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             return new ProxyNote(new FileStream(path, options));
         }
         catch (IOException error) when (IsInUse(error))
         {
             return null;
+        }
+        catch (UnauthorizedAccessException error)
+        {
+            throw new IOException(error.Message, error);
         }
     }
 

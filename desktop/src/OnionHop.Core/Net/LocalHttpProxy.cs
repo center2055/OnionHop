@@ -11,10 +11,6 @@ namespace OnionHop.Core.Net;
 /// </summary>
 internal sealed class LocalHttpProxy : IAsyncDisposable
 {
-    /// <summary>A browser needs about a hundred. One device at home cannot take the places of all others.</summary>
-    internal const int MostConnections = 500;
-    internal const int MostPerDevice = 200;
-
     internal static readonly TimeSpan TimeForHead = TimeSpan.FromSeconds(30);
 
     /// <summary>Tor gives up by itself after two minutes.</summary>
@@ -28,8 +24,7 @@ internal sealed class LocalHttpProxy : IAsyncDisposable
     private readonly TimeProvider _time;
     private readonly Action<string> _log;
     private readonly CancellationTokenSource _stop = new();
-    private readonly Lock _lock = new();
-    private readonly List<IPAddress> _connected = [];
+    private readonly Places _places = new();
     private readonly ImmutableArray<TcpListener> _listeners;
     private readonly Task _accepting;
 
@@ -99,13 +94,9 @@ internal sealed class LocalHttpProxy : IAsyncDisposable
         IPAddress? device = null;
         try
         {
-            device = ((IPEndPoint)socket.RemoteEndPoint!).Address;
-            if (!TryEnter(device))
-            {
-                device = null;
-                return;
-            }
-
+            var caller = ((IPEndPoint)socket.RemoteEndPoint!).Address;
+            if (!_mayConnect(caller) || !_places.TryTake(caller)) return;
+            device = caller;
             socket.NoDelay = true;
 
             // Finds out within minutes that a device has left without a word, as phones do.
@@ -132,7 +123,7 @@ internal sealed class LocalHttpProxy : IAsyncDisposable
         }
         finally
         {
-            if (device is not null) Leave(device);
+            if (device is not null) _places.Free(device);
         }
     }
 
@@ -197,21 +188,5 @@ internal sealed class LocalHttpProxy : IAsyncDisposable
         while (await client.ReadAsync(rest, cancel).ConfigureAwait(false) > 0)
         {
         }
-    }
-
-    private bool TryEnter(IPAddress device)
-    {
-        if (!_mayConnect(device)) return false;
-        lock (_lock)
-        {
-            if (_connected.Count >= MostConnections || _connected.Count(device.Equals) >= MostPerDevice) return false;
-            _connected.Add(device);
-            return true;
-        }
-    }
-
-    private void Leave(IPAddress device)
-    {
-        lock (_lock) _connected.Remove(device);
     }
 }

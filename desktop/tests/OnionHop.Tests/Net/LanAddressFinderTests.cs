@@ -18,7 +18,9 @@ public sealed class LanAddressFinderTests
     [InlineData("vEthernet (Default Switch)", "")]
     [InlineData("Ethernet 3", "VMware Virtual Ethernet Adapter for VMnet8")]
     [InlineData("Ethernet 4", "VirtualBox Host-Only Ethernet Adapter")]
+    [InlineData("vmnet8", "")]
     [InlineData("docker0", "")]
+    [InlineData("br-0123456789ab", "")]
     [InlineData("OnionHop1a2b", "sing-tun Tunnel")]
     [InlineData("tun9", "Wintun Userspace Tunnel")]
     public void Virtual_adapters_are_left_out(string name, string description) => Assert.Equal(
@@ -38,8 +40,8 @@ public sealed class LanAddressFinderTests
     /// <summary>#89: a small router with one side to the internet and one to its own Wi-Fi.</summary>
     [Fact]
     public void A_router_shows_both_sides_and_first_the_one_to_the_internet() => Assert.Equal(
-        ["eth0 10.24.7.15", "wlan0 192.168.4.1"],
-        Find(Card("wlan0", "192.168.4.1"), Card("docker0", "172.17.0.1"), Card("eth0", "10.24.7.15", hasGateway: true)));
+        ["eth0 10.24.7.15", "br-lan 192.168.4.1"],
+        Find(Card("br-lan", "192.168.4.1"), Card("docker0", "172.17.0.1"), Card("eth0", "10.24.7.15", hasGateway: true)));
 
     [Theory]
     [InlineData("wlan0", "192.168.4.1")]

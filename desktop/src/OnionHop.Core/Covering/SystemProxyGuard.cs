@@ -58,7 +58,7 @@ public static class SystemProxyGuard
     private const string Here = "127.0.0.1:";
 
     /// <summary>3.x took the next free port when one was in use, at most so many further.</summary>
-    private const int MostStepsOfOldVersion = 31;
+    private const int MostStepsOfOldVersion = 30;
 
     /// <param name="moment">What happens right now.</param>
     /// <param name="owner">What was found.</param>

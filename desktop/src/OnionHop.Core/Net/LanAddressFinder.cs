@@ -17,7 +17,7 @@ public static class LanAddressFinder
 {
     /// <summary>Words in the names of adapters that no other device can reach: our tunnel, those of others, and virtual machines.</summary>
     private static readonly IReadOnlyList<string> NotForOthers =
-        ["onionhop", "vmware", "virtualbox", "vbox", "virbr", "hyper-v", "vethernet", "wsl", "docker", "wintun", "sing-box", "singbox", "xray"];
+        ["onionhop", "vmware", "vmnet", "virtualbox", "vbox", "virbr", "hyper-v", "vethernet", "wsl", "docker", "podman", "lxcbr", "lxdbr", "wintun", "sing-box", "singbox", "xray"];
 
     /// <summary>
     /// All of them, because a router has one on each side. The one towards the internet comes first: at home it is the
@@ -77,8 +77,10 @@ public static class LanAddressFinder
         return cards.ToImmutable();
     }
 
+    /// <summary>Docker names its other networks br- with 12 letters. A router has its own Wi-Fi in br-lan.</summary>
     private static bool IsNotForOthers(NetworkCard card) =>
-        NotForOthers.Any(word => card.Name.Contains(word, StringComparison.OrdinalIgnoreCase) || card.Description.Contains(word, StringComparison.OrdinalIgnoreCase));
+        card.Name is ['b', 'r', '-', .. { Length: 12 }]
+        || NotForOthers.Any(word => card.Name.Contains(word, StringComparison.OrdinalIgnoreCase) || card.Description.Contains(word, StringComparison.OrdinalIgnoreCase));
 
     private static bool IsIPv4(IPAddress address) => address.AddressFamily == AddressFamily.InterNetwork;
 }
