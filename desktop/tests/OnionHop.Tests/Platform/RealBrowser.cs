@@ -5,7 +5,7 @@ namespace OnionHop.Tests.Platform;
 /// <summary>A browser as people have it, without a window and with a fresh profile. It follows the proxy of the system.</summary>
 internal static class RealBrowser
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
     /// <summary>Null: it is not installed here.</summary>
     public static string? Find(string name) => ((string[])(name switch

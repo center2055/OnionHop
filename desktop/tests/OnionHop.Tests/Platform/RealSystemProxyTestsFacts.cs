@@ -9,19 +9,27 @@ using OnionHop.Tests.Net;
 namespace OnionHop.Tests.Platform;
 
 /// <summary>Only on the test branch: writes down what systems and browsers really do.</summary>
+[Collection("The proxy of this computer")]
 public sealed class RealSystemProxyTestsFacts
 {
     public RealSystemProxyTestsFacts() => Assert.SkipUnless(RealDesktop.IsDisposable, "Changes the proxy of the computer.");
 
+    public static TheoryData<string, string> Forms
+    {
+        get
+        {
+            var data = new TheoryData<string, string>();
+            foreach (var browser in (string[])["edge", "firefox", "powershell", "pwsh"])
+            {
+                foreach (var form in (string[])["socks=127.0.0.1:{0}", "socks=socks5://127.0.0.1:{0}", "socks5://127.0.0.1:{0}", "http={1};https={1};socks=127.0.0.1:{0}", "http={1};https={1};socks=socks5://127.0.0.1:{0}", "http={1};https={1}"]) data.Add(browser, form);
+            }
+
+            return data;
+        }
+    }
+
     [Theory]
-    [InlineData("edge", "socks=127.0.0.1:{0}")]
-    [InlineData("edge", "socks=socks5://127.0.0.1:{0}")]
-    [InlineData("firefox", "socks=127.0.0.1:{0}")]
-    [InlineData("firefox", "socks=socks5://127.0.0.1:{0}")]
-    [InlineData("edge", "http={1};https={1};socks=127.0.0.1:{0}")]
-    [InlineData("edge", "http={1};https={1};socks=socks5://127.0.0.1:{0}")]
-    [InlineData("firefox", "http={1};https={1};socks=127.0.0.1:{0}")]
-    [InlineData("firefox", "http={1};https={1};socks=socks5://127.0.0.1:{0}")]
+    [MemberData(nameof(Forms))]
     public async Task Facts_about_browsers_on_Windows(string browser, string form)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows only.");
@@ -32,11 +40,21 @@ public sealed class RealSystemProxyTestsFacts
         var before = windows.Read(null);
         windows.Write(null, new ConnectionProxy(ProxyFlags.Direct | ProxyFlags.Server, string.Format(System.Globalization.CultureInfo.InvariantCulture, form, spy.EndPoint.Port, lab.Address), null, null));
         windows.Notify();
-        Say($"{browser} with {form}");
         try
         {
-            await RealBrowser.OpenAsync(browser, "http://onionhop.invalid/");
-            await RealBrowser.OpenAsync(browser, "http://example.org/");
+            // A name that DNS knows shows whether the browser looks it up. The other one shows whether it opens at all.
+            foreach (var url in (string[])["http://onionhop.invalid/", "http://example.org/"])
+            {
+                if (browser.StartsWith('p'))
+                {
+                    var answer = await new ToolRunner(TimeProvider.System).RunAsync(browser, ["-NoProfile", "-Command", $"$ProgressPreference='SilentlyContinue'; (Invoke-WebRequest -UseBasicParsing -TimeoutSec 8 {url}).Content.Length"], CancellationToken.None);
+                    Say($"{browser} {url}: {answer?.Output.Trim()} {answer?.Errors.Trim().Split('\n')[0]}");
+                }
+                else
+                {
+                    await RealBrowser.OpenAsync(browser, url);
+                }
+            }
         }
         catch (Exception error)
         {
@@ -45,8 +63,8 @@ public sealed class RealSystemProxyTestsFacts
 
         windows.Write(null, before);
         windows.Notify();
-        Say("at the SOCKS port: " + string.Join(" | ", seen.Distinct()));
-        Say("at Tor through HTTP: " + string.Join(" | ", lab.Tor.Requests.Select(request => $"{request.Host}:{request.Port}").Distinct()));
+        Say($"{browser} with {form}, at the SOCKS port: {string.Join(" | ", seen.Distinct())}");
+        Say($"{browser} with {form}, at Tor through HTTP: {string.Join(" | ", lab.Tor.Requests.Select(request => $"{request.Host}:{request.Port}").Where(host => host.Contains("example", StringComparison.Ordinal) || host.Contains("invalid", StringComparison.Ordinal)).Distinct())}");
     }
 
     [Theory]

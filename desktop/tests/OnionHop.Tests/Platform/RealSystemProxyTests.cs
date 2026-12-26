@@ -10,6 +10,7 @@ namespace OnionHop.Tests.Platform;
 /// The proxy of the system on real desktops, with real browsers and a FakeTor. Runs only on machines of GitHub that are
 /// thrown away afterwards, see .github/workflows/desktop-system-proxy.yml.
 /// </summary>
+[Collection("The proxy of this computer")]
 public sealed class RealSystemProxyTests : IDisposable
 {
     private const string FolderOfTheVictim = "ONIONHOP_VICTIM";

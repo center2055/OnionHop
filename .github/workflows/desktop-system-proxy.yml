@@ -75,14 +75,14 @@ jobs:
 
       - name: Test on Windows
         if: runner.os == 'Windows'
-        timeout-minutes: 15
+        timeout-minutes: 22
         continue-on-error: true
         run: bash desktop/ci/system-proxy.sh "${{ matrix.desktop }}"
 
       # The settings live in a session of the user, as on a real desktop.
       - name: Test on Linux
         if: runner.os == 'Linux'
-        timeout-minutes: 15
+        timeout-minutes: 22
         continue-on-error: true
         env:
           XDG_CURRENT_DESKTOP: ${{ matrix.kde && 'KDE' || 'GNOME' }}
@@ -124,7 +124,7 @@ jobs:
           global-json-file: desktop/global.json
 
       - name: Test on macOS
-        timeout-minutes: 15
+        timeout-minutes: 22
         continue-on-error: true
         run: bash desktop/ci/system-proxy.sh macOS
 
