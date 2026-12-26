@@ -8,6 +8,9 @@ public sealed record RoutingPlan(
     // Everything without a rule: Tor for the whole computer, Direct for only some programs.
     TrafficPath Default,
     IPEndPoint TorSocks,
+    // Windows refuses names that end with .onion by itself. A proxy file sends browsers with such a name to this port on
+    // this computer. Null: no such port. Other systems never get one.
+    int? OnionProxyPort,
     ImmutableArray<AppRoute> Apps,
     ImmutableArray<SiteRoute> Sites,
     // Tor, the bridge programs and OnionHop itself, as full paths. They go out before every other rule, but only with TCP:

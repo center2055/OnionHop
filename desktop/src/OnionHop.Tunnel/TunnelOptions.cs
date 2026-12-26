@@ -2,10 +2,10 @@ namespace OnionHop.Tunnel;
 
 /// <summary>What some people have to change before the tunnel works on their computer (#31).</summary>
 public sealed record TunnelOptions(
-    StackKind Stack,
+    // Null: the one that fits the system. On Windows it is always the same one.
+    StackKind? Stack,
     // Null: the tunnel program decides.
     int? PacketSize,
-    bool StrictRoute,
     // Whether the tunnel gets an IPv6 address. Some computers refuse one (#81).
     bool Ipv6);
 

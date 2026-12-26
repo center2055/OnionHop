@@ -9,10 +9,13 @@ internal static class Plans
     public static RoutingPlan Full { get; } = new(
         TrafficPath.Tor,
         IPEndPoint.Parse("127.0.0.1:9050"),
+        OnionProxyPort: 9081,
         [
             new(new(MatchKind.ExactPath, @"C:\Program Files\Mail\mail.exe"), TrafficPath.Tor, "a1B2"),
             new(new(MatchKind.AppFolder, "/opt/chat"), TrafficPath.Direct, null),
             new(new(MatchKind.MacBundle, "/Applications/Some Browser.app"), TrafficPath.Tor, null),
+            new(new(MatchKind.StorePackage, "Some.Video-App_0123456789abc"), TrafficPath.Tor, "e6F7"),
+            new(new(MatchKind.Snap, "some-browser_two"), TrafficPath.Blocked, null),
             new(new(MatchKind.Name, "Epic Games Launcher.exe"), TrafficPath.Blocked, null),
         ],
         [
@@ -28,5 +31,5 @@ internal static class Plans
         new("check.example", 443, "c4D5"),
         AllowLocalNetwork: true,
         FakeAddressEpoch: 3,
-        new(StackKind.Gvisor, PacketSize: 1400, StrictRoute: true, Ipv6: false));
+        new(StackKind.Gvisor, PacketSize: 1400, Ipv6: false));
 }

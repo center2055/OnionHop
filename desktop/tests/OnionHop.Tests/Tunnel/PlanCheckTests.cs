@@ -18,6 +18,17 @@ public sealed class PlanCheckTests
     public void Tor_is_on_this_computer_and_on_a_port_for_programs(string address) =>
         Refused(PlanProblem.TorSocks, Good with { TorSocks = IPEndPoint.Parse(address) });
 
+    [Theory]
+    [InlineData(1023)]
+    [InlineData(65536)]
+    [InlineData(-9081)]
+    [InlineData(9050)]
+    public void The_port_for_onion_names_is_free_for_programs_and_not_the_one_of_tor(int port) =>
+        Refused(PlanProblem.OnionProxyPort, Good with { OnionProxyPort = port });
+
+    [Fact]
+    public void A_plan_without_a_port_for_onion_names_is_fine() => Assert.Null(PlanCheck.Check(Good with { OnionProxyPort = null }));
+
     [Fact]
     public void Blocked_is_no_default() => Refused(PlanProblem.DefaultPath, Good with { Default = TrafficPath.Blocked });
 
@@ -40,6 +51,10 @@ public sealed class PlanCheckTests
     [InlineData("")]
     [InlineData("C:tor.exe")]
     [InlineData("/opt/tor\n")]
+    [InlineData("/opt/other/../tor")]
+    [InlineData(@"C:\Tor\.\tor.exe")]
+    [InlineData("/opt//tor")]
+    [InlineData("/")]
     [InlineData(null)]
     public void Tor_and_the_bridge_programs_come_with_full_paths(string? path) =>
         Refused(PlanProblem.EnginePath, Good with { EnginePaths = [path!] });
@@ -51,6 +66,18 @@ public sealed class PlanCheckTests
     [InlineData(MatchKind.ExactPath, "mail.exe")]
     [InlineData(MatchKind.AppFolder, "chat")]
     [InlineData(MatchKind.MacBundle, "/Applications/Mail")]
+    [InlineData(MatchKind.StorePackage, "Some.App")]
+    [InlineData(MatchKind.StorePackage, "Some.App_0123456789ab")]
+    [InlineData(MatchKind.StorePackage, "Some.App_1.0_0123456789abc")]
+    [InlineData(MatchKind.StorePackage, "Some.App_0123456789a*c")]
+    [InlineData(MatchKind.StorePackage, "Some App_0123456789abc")]
+    [InlineData(MatchKind.StorePackage, "_0123456789abc")]
+    [InlineData(MatchKind.Snap, "Firefox")]
+    [InlineData(MatchKind.Snap, "fire/fox")]
+    [InlineData(MatchKind.Snap, "fire.*")]
+    [InlineData(MatchKind.Snap, "firefox_")]
+    [InlineData(MatchKind.Snap, "fire_fox_two")]
+    [InlineData(MatchKind.Snap, "")]
     [InlineData(MatchKind.Name, "/opt/mail")]
     [InlineData(MatchKind.Name, @"..\mail.exe")]
     [InlineData(MatchKind.Name, "")]
@@ -65,6 +92,17 @@ public sealed class PlanCheckTests
 
         Assert.Null(PlanCheck.Check(With(512)));
         Refused(PlanProblem.App, With(513));
+    }
+
+    [Fact]
+    public void Names_of_packages_and_snaps_have_the_length_that_the_stores_allow()
+    {
+        RoutingPlan With(MatchKind kind, string value) => Good with { Apps = [new(new(kind, value), TrafficPath.Tor, null)] };
+
+        Assert.Null(PlanCheck.Check(With(MatchKind.StorePackage, new string('a', 50) + "_0123456789abc")));
+        Refused(PlanProblem.App, With(MatchKind.StorePackage, new string('a', 51) + "_0123456789abc"));
+        Assert.Null(PlanCheck.Check(With(MatchKind.Snap, new string('a', 51))));
+        Refused(PlanProblem.App, With(MatchKind.Snap, new string('a', 52)));
     }
 
     [Theory]
@@ -94,6 +132,10 @@ public sealed class PlanCheckTests
     [InlineData(SiteKind.Category, "../secret")]
     public void A_site_is_written_as_its_kind_says(SiteKind kind, string value) =>
         Refused(PlanProblem.Site, Good with { Sites = [new(kind, value, TrafficPath.Direct, [])] });
+
+    [Fact]
+    public void No_plan_can_promise_a_site_through_tor() =>
+        Refused(PlanProblem.Site, Good with { Sites = [new(SiteKind.Domain, "site.example", TrafficPath.Tor, [])] });
 
     [Theory]
     [InlineData("192.0.2.7")]

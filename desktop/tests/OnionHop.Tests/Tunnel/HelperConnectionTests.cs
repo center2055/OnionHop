@@ -6,7 +6,7 @@ namespace OnionHop.Tests.Tunnel;
 
 public sealed class HelperConnectionTests
 {
-    private static readonly HelperState State = new(TunnelState.Running, Blocking: true, TorOnly: false);
+    private static readonly HelperState State = new(TunnelState.Running, BlockState.Damaged, TorOnly: false);
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
@@ -85,7 +85,7 @@ public sealed class HelperConnectionTests
         Assert.Equal(Plans.Full.AlwaysDirect, plan.AlwaysDirect.AsEnumerable());
         Assert.Equal(Plans.Full.Names.EngineNames, plan.Names.EngineNames.AsEnumerable());
         Assert.Equal((Plans.Full.TorSocks, Plans.Full.Names.DnsThroughTor, Plans.Full.Check), (plan.TorSocks, plan.Names.DnsThroughTor, plan.Check));
-        Assert.Equal((Plans.Full.Options, Plans.Full.FakeAddressEpoch), (plan.Options, plan.FakeAddressEpoch));
+        Assert.Equal((Plans.Full.Options, Plans.Full.FakeAddressEpoch, Plans.Full.OnionProxyPort), (plan.Options, plan.FakeAddressEpoch, plan.OnionProxyPort));
         Assert.Equal((Plans.Full.AllowLocalNetwork, Plans.Full.EngineUdp), (plan.AllowLocalNetwork, plan.EngineUdp));
     }
 

@@ -16,6 +16,7 @@ namespace OnionHop.Tunnel;
     typeof(EnumAsName<SiteKind>),
     typeof(EnumAsName<StackKind>),
     typeof(EnumAsName<TunnelState>),
+    typeof(EnumAsName<BlockState>),
     typeof(EnumAsName<CoreProblem>),
     typeof(EnumAsName<HelperProblem>),
 ])]

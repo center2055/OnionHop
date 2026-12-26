@@ -43,10 +43,20 @@ public abstract record HelperEvent
 
 public sealed record HelperState(
     TunnelState Tunnel,
-    // The block stands and was read back.
-    bool Blocking,
+    BlockState Blocking,
     // Read from the Windows firewall, never remembered.
     bool TorOnly);
+
+public enum BlockState
+{
+    Off,
+
+    /// <summary>The block stands and was read back.</summary>
+    On,
+
+    /// <summary>A part of it is missing. Most of the network is closed, but something may get out. The app calls this neither on nor off.</summary>
+    Damaged,
+}
 
 public enum TunnelState
 {

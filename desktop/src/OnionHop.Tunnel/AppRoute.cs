@@ -24,6 +24,12 @@ public enum MatchKind
     /// <summary>Everything inside an .app folder: browsers on macOS send their traffic from helper programs in there.</summary>
     MacBundle,
 
+    /// <summary>Windows: a program of the store by its package family name, such as "Some.App_0123456789abc". Its folder has another name after every update.</summary>
+    StorePackage,
+
+    /// <summary>Linux: everything of one snap by the name of the snap. Its folder has another number after every update.</summary>
+    Snap,
+
     /// <summary>The file name alone, in any folder and in any case, as 3.x saved it.</summary>
     Name,
 }
