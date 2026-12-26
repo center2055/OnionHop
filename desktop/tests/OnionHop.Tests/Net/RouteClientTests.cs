@@ -128,6 +128,28 @@ public sealed class RouteClientTests
         Assert.Equal("The address is not protected by https", (await FailsAsync(way, $"http://{Site}/")).Message);
     }
 
+    /// <summary>.NET would fetch it by itself, past Tor and without protection.</summary>
+    [Fact]
+    public async Task A_missing_part_of_a_certificate_is_not_fetched_from_anywhere()
+    {
+        byte[] issuer = [];
+        await using var elsewhere = new LocalService(async (visitor, over) =>
+        {
+            await visitor.ReadAtLeastAsync(new byte[4096], 1, throwOnEndOfStream: false, over);
+            await visitor.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: application/pkix-cert\r\nContent-Length: {issuer.Length}\r\nConnection: close\r\n\r\n"), over);
+            await visitor.WriteAsync(issuer, over);
+        });
+        var certificate = TlsSite.Incomplete(Site, new Uri($"http://{elsewhere.EndPoint}/{Guid.NewGuid()}.cer"), out issuer);
+        await using var site = TlsSite.Start(certificate, async visit =>
+        {
+            await visit.ReadHeadAsync();
+            await visit.SendAsync("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
+        });
+        await using var tor = new FakeSocks(_ => site.EndPoint);
+        Assert.Equal("The certificate of the site is wrong", (await FailsAsync(new WebWay.ThroughTor(tor.Port, "a", "b"), $"https://{Site}/")).Message);
+        Assert.Equal(0, elsewhere.Visits);
+    }
+
     [Theory]
     [InlineData("/next", "GET", false, true)]
     [InlineData("https://lists.example/next", "GET", false, true)]

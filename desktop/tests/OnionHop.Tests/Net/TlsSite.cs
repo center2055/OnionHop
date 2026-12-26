@@ -39,7 +39,9 @@ internal static class TlsSite
     public static LocalService Start(X509Certificate2 certificate, Func<TlsVisit, Task> serve) => new(async (visitor, over) =>
     {
         await using var secure = new SslStream(visitor);
-        await secure.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = certificate }, over);
+
+        // Offline, or .NET would look for the parts that a test has left out on purpose.
+        await secure.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificateContext = SslStreamCertificateContext.Create(certificate, null, offline: true) }, over);
         await serve(new TlsVisit(secure, secure.TargetHostName));
     });
 
@@ -52,15 +54,36 @@ internal static class TlsSite
     });
 
     /// <summary>A certificate for this name, by <see cref="Root"/>.</summary>
-    public static X509Certificate2 For(string name, int startsInDays = -1, int endsInDays = 30)
+    public static X509Certificate2 For(string name, int startsInDays = -1, int endsInDays = 30) => Signed(Root, name, startsInDays, endsInDays);
+
+    /// <summary>
+    /// A certificate by somebody whom <see cref="Root"/> trusts, but the website does not say who that is. It only names the
+    /// address where that could be read.
+    /// </summary>
+    /// <param name="name">Of the website.</param>
+    /// <param name="address">Where to find out more.</param>
+    /// <param name="issuer">What would have to be there.</param>
+    public static X509Certificate2 Incomplete(string name, Uri address, out byte[] issuer)
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = new CertificateRequest("CN=Somebody in between", key, HashAlgorithmName.SHA256);
+        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
+        using var signed = request.Create(Root, DateTimeOffset.UtcNow.AddDays(-2), DateTimeOffset.UtcNow.AddDays(40), RandomNumberGenerator.GetBytes(8));
+        issuer = signed.Export(X509ContentType.Cert);
+        using var between = signed.CopyWithPrivateKey(key);
+        return Signed(between, name, -1, 30, new X509AuthorityInformationAccessExtension(null, [address.AbsoluteUri]));
+    }
+
+    private static X509Certificate2 Signed(X509Certificate2 issuer, string name, int startsInDays, int endsInDays, X509Extension? more = null)
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var request = new CertificateRequest($"CN={name}", key, HashAlgorithmName.SHA256);
         var names = new SubjectAlternativeNameBuilder();
         names.AddDnsName(name);
         request.CertificateExtensions.Add(names.Build());
+        if (more is not null) request.CertificateExtensions.Add(more);
         var now = DateTimeOffset.UtcNow;
-        using var signed = request.Create(Root, now.AddDays(startsInDays), now.AddDays(endsInDays), RandomNumberGenerator.GetBytes(8));
+        using var signed = request.Create(issuer, now.AddDays(startsInDays), now.AddDays(endsInDays), RandomNumberGenerator.GetBytes(8));
         return Usable(signed.CopyWithPrivateKey(key));
     }
 
