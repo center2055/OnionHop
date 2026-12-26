@@ -11,7 +11,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   linux:
-    if: false       # settled in run 51681331860
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     continue-on-error: true
@@ -23,7 +22,7 @@ jobs:
         timeout-minutes: 45
         env:
           ONIONHOP_DISPOSABLE_MACHINE: "1"
-        run: bash lab/run.sh
+        run: bash lab/run.sh second.py
       - name: Result
         if: always()
         continue-on-error: true
@@ -44,16 +43,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [prep-1, prep-2, prep-3, prep-4, prep-5, prep-6, prep-7, prep-8, prep-9, prep-10, prep-11, prep-12, prep-13, prep-14, power-1, power-2, power-3, restart-1]
+        part: [second-1, second-2, second-3]
     steps:
       - uses: actions/checkout@v4
         continue-on-error: true
-      - name: Start the reporter
-        continue-on-error: true
-        timeout-minutes: 3
-        uses: ./lab/reporter
-        with:
-          part: ${{ matrix.part }}
       - name: Run the experiment
         continue-on-error: true
         timeout-minutes: 30

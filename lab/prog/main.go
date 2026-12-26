@@ -192,6 +192,45 @@ func main() {
 			time.Sleep(20 * time.Millisecond)
 		}
 		time.Sleep(2 * time.Second)
+	case "-udpports": // udp4|udp6 HOST PORT FIRST COUNT MILLISECONDS LABEL: one datagram from each of COUNT fixed ports; 0 = the socket is closed at once
+		first, _ := strconv.Atoi(args[4])
+		count, _ := strconv.Atoi(args[5])
+		pause, _ := strconv.Atoi(args[6])
+		target, _ := net.ResolveUDPAddr(args[1], net.JoinHostPort(args[2], args[3]))
+		var wait sync.WaitGroup
+		var lock sync.Mutex
+		sent, answers := 0, 0
+		for i := 0; i < count; i++ {
+			conn, err := net.ListenUDP(args[1], &net.UDPAddr{Port: first + i})
+			if err != nil {
+				fmt.Println("error", err)
+				continue
+			}
+			if _, err = conn.WriteToUDP([]byte("LAB:"+args[7]+":"), target); err == nil {
+				sent++
+			}
+			if pause == 0 {
+				conn.Close()
+				time.Sleep(20 * time.Millisecond)
+				continue
+			}
+			wait.Add(1)
+			time.Sleep(10 * time.Millisecond)
+			go func() {
+				defer wait.Done()
+				defer conn.Close()
+				until := time.Now().Add(time.Duration(pause) * time.Millisecond)
+				conn.SetReadDeadline(until)
+				if n, _, err := conn.ReadFromUDP(make([]byte, 100)); err == nil && n > 0 {
+					lock.Lock()
+					answers++
+					lock.Unlock()
+				}
+				time.Sleep(time.Until(until))
+			}()
+		}
+		wait.Wait()
+		fmt.Printf("sent %d answers %d\n", sent, answers)
 	case "-tcpexit": // HOST PORT: one request, and the program is gone without waiting for the answer
 		if conn, err := net.DialTimeout("tcp", net.JoinHostPort(args[1], args[2]), 10*time.Second); err == nil {
 			fmt.Fprintf(conn, "GET /cli HTTP/1.0\r\n\r\n")

@@ -603,6 +603,96 @@ def whole(part):
     SECTIONS.append("\n".join(lines) + "\n")
 
 
+def second(part):
+    """Second look. The old question for a name took "this name does not exist" as a sign that names work, but Windows may say the same
+    when no server answers. Here the name exists (every name below github.io has an address), and the counter test takes the server away."""
+    github = (socket.getaddrinfo("github.com", 443, socket.AF_INET)[0][4][0], 443)
+    own4, own6, quarters = "198.19.255.1/30", "fdfe:dcba:9876::1/126", ["0.0.0.0/2", "64.0.0.0/2", "128.0.0.0/2", "192.0.0.0/2", "::/2", "4000::/2", "8000::/2", "c000::/2"]
+
+    def works():
+        try:
+            socket.create_connection(github, 0.7).close()
+            return True
+        except OSError:
+            return False
+
+    def ask():
+        """(an address came, error number, seconds)"""
+        began = time.time()
+        try:
+            found = socket.getaddrinfo(f"{os.urandom(5).hex()}.github.io", 443, socket.AF_INET)
+            return bool(found), 0, round(time.time() - began, 2)
+        except socket.gaierror as error:
+            return False, error.errno, round(time.time() - began, 2)
+
+    def since(began, test, most=60):
+        while time.time() - began < most:
+            if test():
+                return round(time.time() - began, 2)
+            time.sleep(0.03)
+        return None
+
+    def shell(text):
+        return run("powershell", "-NoProfile", "-Command", text, limit=60)
+
+    lines = [f"### {part}: is there a network after the end of the tunnel? With a question for a name that exists", "", "| Case | Expected | Seen | |", "|---|---|---|---|"]
+    plain = [ask() for _ in range(5)]
+    lines.append(f"| No tunnel, five new names | an address each time | {plain} | {'yes' if all(a[0] for a in plain) else 'NO'} |")
+    code, name = shell("(Add-DnsClientNrptRule -Namespace '.github.io' -NameServers '192.0.2.1' -PassThru).Name; Clear-DnsClientCache")
+    dead = [ask() for _ in range(3)]
+    say("rule for a dead name server:", code, name[-60:], dead)
+    shell(f"Remove-DnsClientNrptRule -Name '{name.split()[-1] if name.split() else ''}' -Force; Clear-DnsClientCache")
+    lines.append(f"| COUNTER TEST: the name server for these names is an address where nobody answers | no address | (address, error number, seconds) {dead}. The old test counts 11001 and 11004 as 'names work': **{sum(a[1] in (11001, 11004) for a in dead)} of 3** | {'yes' if not any(a[0] for a in dead) else 'NO'} |")
+    again = [ask() for _ in range(3)]
+    lines.append(f"| The server is back | an address | {again} | {'yes' if all(a[0] for a in again) else 'NO'} |")
+
+    def setup(kind, log):
+        config = whole_config(log, True)
+        if kind == "plan":      # adapter, routes and stack as in the shared plan (oneplan.py); everything goes out directly, so that GitHub's own programs keep their connection
+            config["inbounds"][0].update(address=[own4, own6], stack="gvisor", route_address=quarters)
+        return config
+
+    def left():
+        return sum(run("route", "print", family)[1].count(text) for family, text in (("-4", "172.19.0."), ("-4", "198.19.255."), ("-6", "fdfe:dcba:9876")))
+
+    results, began, failed = collections.defaultdict(list), time.time(), []
+    while time.time() - began < 660:
+        for kind in ("plan", "first"):
+            for clean in (False, True):
+                log = WORK / "second.log"
+                log.unlink(missing_ok=True)
+                try:
+                    core = start_tunnel(setup(kind, log), log, "second-" + kind, 60)
+                except RuntimeError as error:
+                    failed.append(str(error)[-300:])
+                    since(time.time(), works)
+                    continue
+                inside, name = works() or works(), ask()
+                text = log.read_text(encoding="utf-8", errors="replace")
+                stopped, answer = time.time(), {}
+                if clean:
+                    alone = stop_tunnel(core, kind, True)
+                    stopped = time.time()       # a clean end takes its time, the network is asked for from its end on
+                else:
+                    core.kill()
+                    alone = False
+                asks = [threading.Thread(target=lambda: answer.update(address=since(stopped, works))), threading.Thread(target=lambda: answer.update(name=since(stopped, lambda: ask()[0])))]
+                [t.start() for t in asks]
+                [t.join() for t in asks]
+                core.wait()
+                results[kind, clean].append({**answer, "ended by itself": alone, "inside": inside, "name inside": name[0], "through": github[0] in text, "left": left()})
+        say("round", len(results["plan", False]), json.dumps({f"{key}": value[-1] for key, value in results.items()}))
+    lines += ["", "| Tunnel | End | Times | While it ran: connection, name, went through the tunnel | Network back: by address, middle and longest | A new name got its address, middle and longest | Never back within 60 s | Own addresses left in the routes |", "|---|---|---|---|---|---|---|---|"]
+    for (kind, clean), rows in results.items():
+        spans = {key: sorted(row[key] for row in rows if row[key] is not None) for key in ("address", "name")}
+        text = {key: f"{values[len(values) // 2]:.2f} s, {values[-1]:.2f} s" if values else "never" for key, values in spans.items()}
+        lines.append(f"| {'as in the shared plan: gvisor, quarters, 198.19.255.1/30' if kind == 'plan' else 'as in run 8 to 10: mixed, halves, 172.19.0.1/30'}, strict_route on | {'clean (Ctrl+Break)' if clean else 'hard (TerminateProcess)'} | {len(rows)} | "
+                     f"{sum(row['inside'] for row in rows)}, {sum(row['name inside'] for row in rows)}, {sum(row['through'] for row in rows)} | {text['address']} | {text['name']} | {sum(row['address'] is None or row['name'] is None for row in rows)} | {sum(bool(row['left']) for row in rows)} |")
+    (OUT / "result-second.json").write_text(json.dumps({f"{k[0]}, clean {k[1]}": v for k, v in results.items()}, indent=1), encoding="utf-8")
+    lines += ["", f"Did not start: {len(failed)} times. {' / '.join(sorted(set(failed)))[:600]}"]
+    SECTIONS.append("\n".join(lines) + "\n")
+
+
 def alone(part):
     """IPv6 (six) or many connections (stress), each with the tunnel on a machine of its own: run 3 lost the machine there."""
     log, socks = str(WORK / f"{part}.log"), OUT / f"socks-{part}.jsonl"
@@ -722,7 +812,8 @@ def write_result():
 def main():
     WORK.mkdir()
     part = re.sub(r"-\d+$", "", os.environ.get("LAB_PART", "main"))
-    subprocess.Popen([sys.executable, str(LAB / "guard.py")], creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP, close_fds=True)
+    if part != "second":
+        subprocess.Popen([sys.executable, str(LAB / "guard.py")], creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP, close_fds=True)
     if part == "restart":
         time.sleep(45)
         run(sys.executable, LAB / "guard.py", "restart")
@@ -737,7 +828,7 @@ def main():
         if "loop" in part and "whole" not in part:
             build("linux", WORK / "labprog-linux")
         try:
-            (whole if "whole" in part else loops if "loop" in part else alone)(part)
+            (second if part == "second" else whole if "whole" in part else loops if "loop" in part else alone)(part)
         except Exception:
             traceback.print_exc()
             SECTIONS.append(f"Part {part} stopped: " + traceback.format_exc()[-800:])

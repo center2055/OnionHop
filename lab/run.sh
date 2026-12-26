@@ -7,8 +7,8 @@ if [ "${ONIONHOP_DISPOSABLE_MACHINE:-}" != "1" ]; then
 fi
 cd "$(dirname "$0")/.." || exit 0
 mkdir -p out
-timeout --signal=INT --kill-after=30 1500 python3 lab/linux.py > out/run.log 2>&1 < /dev/null
-echo "linux.py ended with $?" >> out/run.log
+timeout --signal=INT --kill-after=30 1500 python3 "lab/${1:-linux.py}" > out/run.log 2>&1 < /dev/null
+echo "the script ended with $?" >> out/run.log
 sudo pkill -x sing-box; sudo pkill -x tor
 sudo chown -R "$(id -u)" out 2>/dev/null
 tail -n 150 out/run.log
