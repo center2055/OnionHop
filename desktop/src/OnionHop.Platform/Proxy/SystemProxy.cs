@@ -107,10 +107,9 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
         if (!await PutBackAsync().ConfigureAwait(false)) return false;
         foreach (var store in _places.Select(place => place.Store))
         {
-            if (await store.ReadAsync(CancellationToken.None).ConfigureAwait(false) is { } now && IsLeftBehind(store, now))
-            {
-                await WriteAsync(store, now, store.Without(now).Reverse(), CancellationToken.None).ConfigureAwait(false);
-            }
+            if (await store.ReadAsync(CancellationToken.None).ConfigureAwait(false) is not { } now) continue;
+            var clean = now.GroupBy(value => value.Part).SelectMany(part => WithoutLeftover(store, [.. part]));
+            await WriteAsync(store, now, clean.Reverse(), CancellationToken.None).ConfigureAwait(false);
         }
 
         return true;
@@ -169,7 +168,21 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
         {
             // What is not there right now, such as another desktop or a network service, can come back with our proxy in it.
             var missing = ImmutableArray.CreateBuilder<NotedValue>();
-            foreach (var store in _places.Select(place => place.Store)) missing.AddRange(await PutBackAsync(store, note).ConfigureAwait(false));
+            IOException? problem = null;
+            foreach (var store in _places.Select(place => place.Store))
+            {
+                try
+                {
+                    missing.AddRange(await PutBackAsync(store, note).ConfigureAwait(false));
+                }
+                catch (IOException error)
+                {
+                    // The others are put back all the same.
+                    problem ??= error;
+                }
+            }
+
+            if (problem is not null) throw new IOException(problem.Message, problem);
             note.KeepOnly(missing.ToImmutable());
             (_own, _set, _note) = (null, [], null);
             return true;
@@ -225,8 +238,8 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
     private static bool IsAbout(NotedValue noted, IProxyStore store, ProxyValue value) =>
         noted.Place == store.Name && noted.Part == value.Part && noted.Name == value.Name;
 
-    private bool IsLeftBehind(IProxyStore store, ImmutableArray<ProxyValue> now) =>
-        store.Describe(now).Any(state => SystemProxyGuard.OwnerOf(state, own: null, _isListening) == ProxyOwner.OwnOld);
+    private ImmutableArray<ProxyValue> WithoutLeftover(IProxyStore store, ImmutableArray<ProxyValue> part) =>
+        store.Describe(part).All(state => SystemProxyGuard.OwnerOf(state, own: null, _isListening) == ProxyOwner.OwnOld) ? store.Without(part) : part;
 
     /// <summary>One after the other, and never on the thread of the caller: every system can take its time here.</summary>
     private Task<T> TakeTurnAsync<T>(Func<Task<T>> work, CancellationToken cancel) => Task.Run(async () =>

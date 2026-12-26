@@ -13,11 +13,9 @@ internal static class LinuxDesktops
     /// <param name="desktop">What the session says about itself, such as ubuntu:GNOME. Null outside of one.</param>
     public static ImmutableArray<ProxyPlace> Places(IToolRunner tools, string? desktop)
     {
-        var isKde = (desktop ?? "").Split(':').Contains("KDE", StringComparer.OrdinalIgnoreCase);
-        return
-        [
-            new ProxyPlace(new KdeProxyStore(tools), isKde ? PlaceRole.Decides : PlaceRole.OnlyCleanedUp),
-            new ProxyPlace(new GnomeProxyStore(tools), isKde ? PlaceRole.AlsoSet : PlaceRole.Decides),
-        ];
+        var (kde, gnome) = (new KdeProxyStore(tools), new GnomeProxyStore(tools));
+        return (desktop ?? "").Split(':').Contains("KDE", StringComparer.OrdinalIgnoreCase)
+            ? [new ProxyPlace(kde, PlaceRole.Decides), new ProxyPlace(gnome, PlaceRole.AlsoSet)]
+            : [new ProxyPlace(gnome, PlaceRole.Decides), new ProxyPlace(kde, PlaceRole.OnlyCleanedUp)];
     }
 }
