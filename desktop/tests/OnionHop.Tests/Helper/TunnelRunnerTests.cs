@@ -60,6 +60,7 @@ public sealed class TunnelRunnerTests
     [Fact]
     public async Task A_program_is_also_known_by_the_short_form_of_its_path()
     {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows has short forms of a path.");
         await using var lab = new HelperLab();
         await lab.WelcomeAsync();
         const string known = @"C:\Program Files\Mail\mail.exe", odd = @"C:\Tools\notes.exe";
