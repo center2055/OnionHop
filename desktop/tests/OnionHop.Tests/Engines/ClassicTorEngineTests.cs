@@ -128,13 +128,14 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
         Assert.Empty(_bench.Log);
     }
 
-    /// <summary>Windows would open it, and then the apps of this computer would reach the other program.</summary>
+    /// <summary>Windows would open it for ArtiHop, and then the apps of this computer would reach the other program.</summary>
     [Fact]
     public async Task A_port_that_is_busy_only_on_this_computer_cannot_be_shared()
     {
         using var other = new TcpListener(IPAddress.Loopback, _bench.Port);
         other.Start();
         Assert.Equal(ReasonCode.PortBusy, (await RefusedAsync(Starts.Direct(_bench.Port) with { Share = new LanShare(null) })).Code);
+        Assert.Empty(_bench.Log);
     }
 
     /// <summary>In 3.x it looked shared and was not (#89).</summary>
