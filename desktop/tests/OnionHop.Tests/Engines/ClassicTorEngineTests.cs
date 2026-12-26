@@ -11,6 +11,9 @@ namespace OnionHop.Tests.Engines;
 /// <summary>How Tor starts and why it does not.</summary>
 public sealed class ClassicTorEngineTests : IAsyncLifetime
 {
+    private const string IsMissing = Complaint + "PT_MISSING COUNT=2\r\n";
+    private const string Complaint = "650 STATUS_CLIENT WARN BOOTSTRAP PROGRESS=50 TAG=loading_descriptors SUMMARY=\"x\" WARNING=\"x\" REASON=";
+
     private static readonly TorScript WithTransport = ReadyScripts.GoodBridgeStart with { StartsTransports = true };
 
     private readonly EngineBench _bench = new();
@@ -48,8 +51,9 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
         await using var server = new LocalServer();
         var session = await _bench.ConnectedAsync(WithTransport.Reaches("example.org", server.EndPoint), Starts.Direct(_bench.Port).With(Starts.Obfs4));
         await EngineBench.UntilAsync(() => _bench.Running() == 2);
-        Assert.Null(await session.ConnectAgainAsync(Cancel));
+        Assert.Null(await session.SetNetworkAsync(enabled: false, Cancel));
         await EngineBench.UntilAsync(() => _bench.Log.Any(line => line.Contains("Managed proxy \"N/A\"", StringComparison.Ordinal)));
+        Assert.Null(await session.SetNetworkAsync(enabled: true, Cancel));
         await EngineBench.UntilAsync(() => _bench.Running() == 2);
         Assert.Equal(0, await _bench.AskAsync("example.org"));
         await session.DisposeAsync();
@@ -59,11 +63,30 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
     [Fact]
     public async Task A_bridge_program_that_is_not_back_yet_does_not_end_Tor()
     {
-        const string missing = "650 STATUS_CLIENT WARN BOOTSTRAP PROGRESS=50 TAG=loading_descriptors SUMMARY=\"x\" WARNING=\"Can't connect to bridge\" REASON=PT_MISSING COUNT=1\r\n";
-        var script = new TorScript().Then(new Phase("loading_descriptors")).With(new ScriptedAnswer("SETCONF DisableNetwork=1", missing + "250 OK\r\n"));
-        var session = await _bench.StartAsync(script, Starts.Direct(_bench.Port).With(Starts.Obfs4));
-        Assert.Null(await session.ConnectAgainAsync(Cancel));
+        var session = await PausedAsync(whilePaused: IsMissing, later: Complaint + "IOERROR COUNT=1\r\n" + IsMissing);
         await Assert.ThrowsAsync<TimeoutException>(() => session.Exited.WaitAsync(TimeSpan.FromSeconds(1), Cancel));
+    }
+
+    /// <summary>The pause excuses it only until Tor gets further.</summary>
+    [Fact]
+    public async Task A_bridge_program_that_is_missing_long_after_a_pause_ends_Tor()
+    {
+        var session = await PausedAsync(whilePaused: "", later: "650 STATUS_CLIENT NOTICE BOOTSTRAP PROGRESS=75 TAG=enough_dirinfo SUMMARY=\"x\"\r\n" + IsMissing);
+        Assert.Equal(ReasonCode.TransportDidNotStart, (await session.Exited.WaitAsync(FakeTorLab.Patience, Cancel)).Code);
+    }
+
+    /// <summary>A Tor at 50 percent that was paused and goes on. NEWNYM only gives the script a moment to speak.</summary>
+    private async Task<ITorSession> PausedAsync(string whilePaused, string later)
+    {
+        var script = new TorScript().Then(new Phase("loading_descriptors")).With(
+            new ScriptedAnswer("SETCONF DisableNetwork=1", whilePaused + "250 OK\r\n"),
+            new ScriptedAnswer("SIGNAL NEWNYM", "250 OK\r\n" + later));
+        var session = await _bench.StartAsync(script, Starts.Direct(_bench.Port).With(Starts.Obfs4));
+        await EngineBench.ReachesAsync(session, 50);
+        Assert.Null(await session.SetNetworkAsync(enabled: false, Cancel));
+        Assert.Null(await session.SetNetworkAsync(enabled: true, Cancel));
+        Assert.Null(await session.TakeNewRouteAsync(Cancel));
+        return session;
     }
 
     /// <summary>Everybody on the computer can read the arguments of a program.</summary>

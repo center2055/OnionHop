@@ -33,6 +33,8 @@ internal sealed class ArtiHopSession : ITorSession
 
     public Task<Reason> Exited { get; }
 
+    private static Task<Reason?> HasNoWordForThat => Task.FromResult<Reason?>(new Reason(ReasonCode.ConfigRefused, "ArtiHop has no word for that"));
+
     public async Task<Reason?> ChangeExitAsync(RelayPin? wanted, CancellationToken cancel)
     {
         if (wanted is RelayPin.Relay) return new Reason(ReasonCode.PinnedExitUnavailable, "ArtiHop can be told a country and no single relay");
@@ -45,8 +47,9 @@ internal sealed class ArtiHopSession : ITorSession
 
     public Task<Reason?> TakeNewRouteAsync(CancellationToken cancel) => AskAsync("NEWNYM", cancel);
 
-    public Task<Reason?> ConnectAgainAsync(CancellationToken cancel) =>
-        Task.FromResult<Reason?>(new Reason(ReasonCode.ConfigRefused, "ArtiHop has no word for that"));
+    public Task<Reason?> TakeNewRouteOfAsync(string login, CancellationToken cancel) => HasNoWordForThat;
+
+    public Task<Reason?> SetNetworkAsync(bool enabled, CancellationToken cancel) => HasNoWordForThat;
 
     public Task<RouteInfo> ReadRouteAsync(CancellationToken cancel) =>
         Task.FromResult(new RouteInfo(RouteKnowledge.EngineDoesNotTell, null, _withBridges, null, null));

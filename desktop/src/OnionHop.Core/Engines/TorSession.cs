@@ -30,7 +30,8 @@ internal sealed class TorSession : ITorSession
     private readonly Lock _lock = new();
     private BootstrapProgress _now = new(0);
     private volatile RelayPin? _exit;
-    private volatile bool _wasSwitchedOff;
+    private volatile bool _isPaused;
+    private volatile bool _missesItsProgram;
 
     public TorSession(RunningTor tor, Func<string, bool> hasExit)
     {
@@ -49,12 +50,15 @@ internal sealed class TorSession : ITorSession
     {
         // Tor takes a country without exits without a word, and then nothing gets through any more.
         if (ClassicTorEngine.WhyNoExit(wanted, _hasExit) is { } none) return none;
-        // Nothing about ConfluxEnabled here: a RESETCONF of it would not go back to the 0 of our configuration (measured).
-        var command = wanted is null ? "RESETCONF ExitNodes StrictNodes" : $"SETCONF ExitNodes={TorrcWriter.Relays(wanted)} StrictNodes=1";
+        // Conflux goes off with the change, for the reason in TorrcWriter, and stays off until Tor starts again.
+        var command = wanted is null ? "RESETCONF ExitNodes StrictNodes" : $"SETCONF ConfluxEnabled=0 ExitNodes={TorrcWriter.Relays(wanted)} StrictNodes=1";
         if (await _relays.WhyNotAsync(wanted, asExit: true, cancel).ConfigureAwait(false) is { } gone) return gone;
 
+        // First, because Tor may have the list of relays before it answers. Then the new exit is checked and not the old one.
+        var before = _exit;
+        _exit = wanted;
         var refusal = await DoAsync(command, cancel).ConfigureAwait(false);
-        if (refusal is null) _exit = wanted;
+        if (refusal is not null) _exit = before;
         return refusal;
     });
 
@@ -74,13 +78,25 @@ internal sealed class TorSession : ITorSession
 
     public Task<Reason?> TakeNewRouteAsync(CancellationToken cancel) => DoAsync("SIGNAL NEWNYM", cancel);
 
-    public async Task<Reason?> ConnectAgainAsync(CancellationToken cancel)
+    public Task<Reason?> TakeNewRouteOfAsync(string login, CancellationToken cancel) => TryAsync(async () =>
     {
-        cancel.ThrowIfCancellationRequested();
-        _wasSwitchedOff = true;
-        // From here on without the token: Tor must not stay switched off because somebody has lost patience.
-        var off = await DoAsync("SETCONF DisableNetwork=1", CancellationToken.None).ConfigureAwait(false);
-        return await DoAsync("SETCONF DisableNetwork=0", CancellationToken.None).ConfigureAwait(false) ?? off;
+        const string key = "circuit-status";
+        var answer = await _tor.Control.AskAsync($"GETINFO {key}", cancel).ConfigureAwait(false);
+        foreach (var circuit in (answer.Value(key) ?? "").Split('\n').Select(ControlWords.Read).Where(words => words["SOCKS_PASSWORD"] == login))
+        {
+            // Always all: of a pair the other one can go on alone (measured). One that is not there any more is fine.
+            await _tor.Control.AskAsync($"CLOSECIRCUIT {circuit.Plain[0]}", cancel).ConfigureAwait(false);
+        }
+
+        return null;
+    });
+
+    public Task<Reason?> SetNetworkAsync(bool enabled, CancellationToken cancel)
+    {
+        _isPaused = !enabled;
+        // A pause ends the bridge program too, and Tor complains about that until it gets further again (measured).
+        if (_isPaused) _missesItsProgram = true;
+        return DoAsync($"SETCONF DisableNetwork={(enabled ? 0 : 1)}", cancel);
     }
 
     public async Task<RouteInfo> ReadRouteAsync(CancellationToken cancel)
@@ -159,9 +175,9 @@ internal sealed class TorSession : ITorSession
             _route.Take(words);
             if (TorMessages.Bootstrap(words) is not { } report) continue;
 
+            if (report.Percent > _now.Percent && !_isPaused) _missesItsProgram = false;
             Tell(report.Percent, report.Problem is { } problem ? problem with { Detail = _tor.Filter.Clean(problem.Detail ?? "") } : null);
-            // Switched on again, Tor misses the bridge program until that runs again.
-            if (!_wasSwitchedOff && report.Problem is { Code: ReasonCode.TransportDidNotStart } missing) await EndWithoutTransportAsync(missing).ConfigureAwait(false);
+            if (!_missesItsProgram && report.Problem is { Code: ReasonCode.TransportDidNotStart } missing) await EndWithoutTransportAsync(missing).ConfigureAwait(false);
             if (report.Percent < ListIsLoaded || pinsAreChecked) continue;
             pinsAreChecked = true;
             await CheckPinsAsync().ConfigureAwait(false);

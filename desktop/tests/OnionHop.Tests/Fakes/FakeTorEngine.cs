@@ -48,7 +48,7 @@ internal sealed class FakeTorSession(CallLog calls, Func<Task> onStop) : ITorSes
     /// <summary>What a change of the exit answers. Null: it works.</summary>
     public Reason? AnswerToChangeOfExit { get; set; }
 
-    /// <summary>The same for other bridges, a new route and connecting again.</summary>
+    /// <summary>The same for other bridges, a new route and the pause.</summary>
     public Reason? AnswerToOtherChanges { get; set; }
 
     public RouteInfo Route { get; set; } = RouteInfo.Unknown;
@@ -75,7 +75,9 @@ internal sealed class FakeTorSession(CallLog calls, Func<Task> onStop) : ITorSes
 
     public Task<Reason?> TakeNewRouteAsync(CancellationToken cancel) => ChangeAsync("take a new route");
 
-    public Task<Reason?> ConnectAgainAsync(CancellationToken cancel) => ChangeAsync("connect again");
+    public Task<Reason?> TakeNewRouteOfAsync(string login, CancellationToken cancel) => ChangeAsync($"take a new route for {login}");
+
+    public Task<Reason?> SetNetworkAsync(bool enabled, CancellationToken cancel) => ChangeAsync(enabled ? "let Tor go on" : "pause Tor");
 
     public Task<RouteInfo> ReadRouteAsync(CancellationToken cancel) => Task.FromResult(Route);
 

@@ -50,7 +50,8 @@ public sealed class ArtiHopEngineTests : SessionTests
         var session = await Bench.StartArtiHopAsync();
         Assert.Equal(RouteKnowledge.EngineDoesNotTell, (await session.ReadRouteAsync(Cancel)).Knowledge);
         Assert.Null(await session.ReadTrafficAsync(Cancel));
-        Assert.NotNull(await session.ConnectAgainAsync(Cancel));
+        Assert.NotNull(await session.SetNetworkAsync(enabled: false, Cancel));
+        Assert.NotNull(await session.TakeNewRouteOfAsync("token", Cancel));
         Assert.NotNull(await session.ChangeBridgesAsync([Starts.Obfs4], Cancel));
         Assert.Equal(ReasonCode.PinnedExitUnavailable, (await session.ChangeExitAsync(new RelayPin.Relay(Starts.Print), Cancel))!.Code);
     }

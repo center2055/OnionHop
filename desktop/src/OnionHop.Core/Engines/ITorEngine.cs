@@ -53,7 +53,7 @@ public interface ITorSession : IAsyncDisposable
     Task<Reason> Exited { get; }
 
     /// <summary>
-    /// Takes another exit while connected, for new connections. Null: it does. This and the next three changes never fail
+    /// Takes another exit while connected, for new connections. Null: it does. This and the next four changes never fail
     /// otherwise: any reason means that the engine goes on as before, and has to start again to do what is wanted.
     /// </summary>
     Task<Reason?> ChangeExitAsync(RelayPin? wanted, CancellationToken cancel);
@@ -65,10 +65,15 @@ public interface ITorSession : IAsyncDisposable
     Task<Reason?> TakeNewRouteAsync(CancellationToken cancel);
 
     /// <summary>
-    /// Has to be called after the tunnel was started again. All connections of the engine died with the old one, and by
-    /// itself it notices that only after minutes. This closes the open connections of all programs.
+    /// The same for one program, by its password at the SOCKS port. Its open connections break, those of all others go on.
     /// </summary>
-    Task<Reason?> ConnectAgainAsync(CancellationToken cancel);
+    Task<Reason?> TakeNewRouteOfAsync(string login, CancellationToken cancel);
+
+    /// <summary>
+    /// Off as soon as the tunnel is gone, on when it is back. An engine that is left on loses all its connections, blames its
+    /// relays, and can need minutes. Off closes the open connections of all programs.
+    /// </summary>
+    Task<Reason?> SetNetworkAsync(bool enabled, CancellationToken cancel);
 
     /// <summary>The relays that the newest check request went over.</summary>
     Task<RouteInfo> ReadRouteAsync(CancellationToken cancel);

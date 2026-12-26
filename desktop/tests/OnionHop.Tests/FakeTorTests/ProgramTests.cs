@@ -95,7 +95,7 @@ public sealed class ProgramTests : IAsyncDisposable
         var relay = ReadyScripts.GoodDirectStart.Relays[0];
         Assert.Equal(relay.Country, await control.InfoAsync("ip-to-country/" + relay.Address));
 
-        Assert.Equal("250 OK\r\n", await control.AskAsync("SETCONF ExitNodes={de} StrictNodes=1"));
+        Assert.Equal("250 OK\r\n", await control.AskAsync("SETCONF ConfluxEnabled=0 ExitNodes={de} StrictNodes=1"));
         Assert.Equal("250 OK\r\n", await control.AskAsync("RESETCONF ExitNodes StrictNodes"));
         Assert.Equal("250 OK\r\n", await control.AskAsync("SIGNAL HALT"));
         Assert.Equal(0, await ExitCodeAsync(tor));

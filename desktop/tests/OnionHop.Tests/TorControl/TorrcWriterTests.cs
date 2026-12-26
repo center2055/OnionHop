@@ -22,7 +22,6 @@ public sealed class TorrcWriterTests
         HashedControlPassword 16:HASH
         SocksPort 127.0.0.1:9050
         ClientOnly 1
-        ConfluxEnabled 0
         AvoidDiskWrites 1
         DormantCanceledByStartup 1
         Log notice stdout
@@ -107,7 +106,7 @@ public sealed class TorrcWriterTests
     public void A_chosen_exit_and_first_relay_are_written_as_Tor_wants_them()
     {
         var route = new RouteChoice(new RelayPin.Country("NL"), new RelayPin.Country("de"));
-        Assert.Contains("EntryNodes {nl}\nExitNodes {de}\nStrictNodes 1\n", (Starts.Direct() with { Route = route }).Torrc(), StringComparison.Ordinal);
+        Assert.Contains("EntryNodes {nl}\nConfluxEnabled 0\nExitNodes {de}\nStrictNodes 1\n", (Starts.Direct() with { Route = route }).Torrc(), StringComparison.Ordinal);
         Assert.Contains($"ExitNodes ${Starts.Print}\n", (Starts.Direct() with { Route = new RouteChoice(null, Relay) }).Torrc(), StringComparison.Ordinal);
     }
 
@@ -136,7 +135,7 @@ public sealed class TorrcWriterTests
     public void Options_that_the_user_has_not_touched_are_left_to_Tor()
     {
         var untouched = Starts.Direct().Torrc();
-        foreach (var name in new[] { "ClientUseIPv6", "ConnectionPadding", "MaxCircuitDirtiness", "ReachableAddresses", "ExitNodes", "Proxy" })
+        foreach (var name in new[] { "ClientUseIPv6", "ConnectionPadding", "MaxCircuitDirtiness", "ReachableAddresses", "ExitNodes", "Conflux", "Proxy" })
         {
             Assert.DoesNotContain(name, untouched, StringComparison.Ordinal);
         }

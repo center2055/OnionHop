@@ -19,27 +19,52 @@ public sealed class SessionChangeTests : SessionTests
         await EngineBench.UntilAsync(() => session.ReadRouteAsync(Cancel).Result != before);
     }
 
-    /// <summary>The tunnel was started again, so everything that was open is dead.</summary>
     [Fact]
-    public async Task Connecting_again_closes_what_was_open_and_goes_on()
+    public async Task A_new_route_for_one_program_leaves_all_others_alone()
+    {
+        var session = await Bench.ConnectedAsync(Site);
+        using var one = await ConnectedAsync("token one");
+        using var again = await ConnectedAsync("token one");
+        using var other = await ConnectedAsync("token two");
+        Assert.Null(await session.TakeNewRouteOfAsync("token one", Cancel));
+        Assert.Empty(await one.ReadToEndAsync());
+        Assert.Empty(await again.ReadToEndAsync());
+        Assert.Equal("still here", await other.EchoAsync("still here"));
+        Assert.Null(await session.TakeNewRouteOfAsync("token of nobody", Cancel));
+        Assert.Equal(0, await Bench.AskAsync("example.org", password: "token one"));
+
+        async Task<RawSocks> ConnectedAsync(string token)
+        {
+            var app = await RawSocks.ConnectAsync(new IPEndPoint(IPAddress.Loopback, Bench.Port));
+            await app.ConnectToAsync("example.org", 443, "app", token);
+            return app;
+        }
+    }
+
+    /// <summary>Of a pair of circuits both have to go, and one of them can be gone already.</summary>
+    [Fact]
+    public async Task A_new_route_closes_every_circuit_of_the_program()
+    {
+        const string closed = "250 OK\r\n650 STATUS_CLIENT WARN BOOTSTRAP PROGRESS=100 TAG=done SUMMARY=\"x\" WARNING=\"closed\" REASON=CLOCK_SKEW\r\n";
+        var session = await Bench.ConnectedAsync(Good.With(
+            new ScriptedAnswer("GETINFO circuit-status", "250+circuit-status=\r\n4 BUILT $A~a SOCKS_USERNAME=\"x\" SOCKS_PASSWORD=\"mine\"\r\n5 BUILT $A~a SOCKS_PASSWORD=\"other\"\r\n6 LAUNCHED SOCKS_PASSWORD=\"mine\"\r\n.\r\n250 OK\r\n"),
+            new ScriptedAnswer("CLOSECIRCUIT 4", "552 Unknown circuit \"4\"\r\n"),
+            new ScriptedAnswer("CLOSECIRCUIT 5", "", ThenClose: true),
+            new ScriptedAnswer("CLOSECIRCUIT 6", closed)));
+        Assert.Null(await session.TakeNewRouteOfAsync("mine", Cancel));
+        Assert.Equal("closed", (await EngineBench.ReachesAsync(session, 100, withProblem: true)).Problem!.Detail);
+    }
+
+    /// <summary>The tunnel is started again, so everything that was open is dead.</summary>
+    [Fact]
+    public async Task A_pause_closes_what_was_open_and_then_Tor_goes_on()
     {
         var session = await Bench.ConnectedAsync(Site);
         using var app = await RawSocks.ConnectAsync(new IPEndPoint(IPAddress.Loopback, Bench.Port));
         await app.ConnectToAsync("example.org", 443, "browser", "x");
-        Assert.Null(await session.ConnectAgainAsync(Cancel));
+        Assert.Null(await session.SetNetworkAsync(enabled: false, Cancel));
         Assert.Empty(await app.ReadToEndAsync());
-        Assert.Equal(0, await Bench.AskAsync("example.org"));
-    }
-
-    /// <summary>A Tor that stays switched off looks connected and carries nothing.</summary>
-    [Fact]
-    public async Task Tor_is_switched_on_again_also_after_a_cancel()
-    {
-        var session = await Bench.ConnectedAsync(Site);
-        using var user = new CancellationTokenSource();
-        var again = session.ConnectAgainAsync(user.Token);
-        await user.CancelAsync();
-        Assert.Null(await again);
+        Assert.Null(await session.SetNetworkAsync(enabled: true, Cancel));
         Assert.Equal(0, await Bench.AskAsync("example.org"));
     }
 

@@ -16,6 +16,15 @@ public sealed class TorSessionTests : SessionTests
         Assert.Equal(ReasonCode.ClockWrong, progress.Problem!.Code);
     }
 
+    /// <summary>The reason is shown and gets into reports.</summary>
+    [Fact]
+    public async Task What_Tor_complains_about_names_no_bridge_98()
+    {
+        var script = ReadyScripts.StuckAt10.Then(new ControlEvent("STATUS_CLIENT", "WARN BOOTSTRAP PROGRESS=14 TAG=handshake SUMMARY=\"x\" WARNING=\"Clock skew 9 from 192.0.2.10:443\" REASON=CLOCK_SKEW"));
+        var session = await Bench.StartAsync(script, Starts.Direct(Bench.Port).With(Starts.Obfs4));
+        Assert.Equal("Clock skew 9 from [hidden]", (await EngineBench.ReachesAsync(session, 14, withProblem: true)).Problem!.Detail);
+    }
+
     /// <summary>At 2 percent the bridge program runs and the bridges are dead. 3.x blamed the program (#89), or one dead bridge (#44).</summary>
     [Fact]
     public async Task Dead_bridges_are_not_the_fault_of_the_bridge_program_89_44()

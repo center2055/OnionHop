@@ -46,7 +46,7 @@ public sealed partial class RealTorTests : IAsyncLifetime
         Assert.NotNull(route.Exit?.Country);
 
         Assert.Null(await session.TakeNewRouteAsync(Cancel));
-        Assert.Null(await session.ConnectAgainAsync(Cancel));
+        await PauseAsync(session);
         await _bench.OpenPageAsync();
         var traffic = await session.ReadTrafficAsync(Cancel);
         Assert.True(traffic?.Down > 10_000 && traffic.Up > 1_000, $"{traffic}");
@@ -83,7 +83,7 @@ public sealed partial class RealTorTests : IAsyncLifetime
 
         if (kind == Transport.Obfs4)
         {
-            Assert.Null(await session.ConnectAgainAsync(Cancel));
+            await PauseAsync(session);
             await _bench.OpenPageAsync();
             Assert.Null(await session.ChangeBridgesAsync([.. RealBench.Bundled(Transport.WebTunnel).Take(BridgeLimits.PerAttempt)], Cancel));
             await _bench.OpenPageAsync();
@@ -97,13 +97,16 @@ public sealed partial class RealTorTests : IAsyncLifetime
     [Fact]
     public async Task After_a_change_no_request_leaves_in_the_old_country()
     {
-        string[] countries = ["de", "nl", "us", "de", "nl", "us", "de"];
-        var session = await _bench.ConnectAsync(_bench.Classic, Direct.Exit(countries[0]), TimeForDirect);
+        var session = await _bench.ConnectAsync(_bench.Classic, Direct.Exit("nl"), TimeForDirect);
         await _bench.OpenPageAsync();
-        Assert.Equal(countries[0], (await session.ReadRouteAsync(Cancel)).Exit?.Country, ignoreCase: true);
+        Assert.Equal("NL", (await session.ReadRouteAsync(Cancel)).Exit?.Country);
+        await _bench.StopAsync(session);
 
+        // From here on Tor starts with any exit, so there are pairs of circuits when the first change comes.
+        session = await _bench.ConnectAsync(_bench.Classic, Direct, TimeForDirect);
+        for (var i = 0; i < 3; i++) await _bench.OpenPageAsync();
         var (left, asSeen) = (new List<string>(), 0);
-        foreach (var country in countries.Skip(1))
+        foreach (var country in new[] { "de", "nl", "us", "de", "nl", "us" })
         {
             Assert.Null(await session.ChangeExitAsync(new RelayPin.Country(country), Cancel));
             for (var i = 0; i < 5; i++)
@@ -231,6 +234,14 @@ public sealed partial class RealTorTests : IAsyncLifetime
                 await session.DisposeAsync();
             }
         }
+    }
+
+    /// <summary>As when the tunnel is gone for a moment.</summary>
+    private static async Task PauseAsync(ITorSession session)
+    {
+        Assert.Null(await session.SetNetworkAsync(enabled: false, Cancel));
+        await Task.Delay(500, Cancel);
+        Assert.Null(await session.SetNetworkAsync(enabled: true, Cancel));
     }
 
     [GeneratedRegex("16:[0-9A-F]{58}")]

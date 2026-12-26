@@ -36,13 +36,14 @@ internal static class TorrcWriter
             $"HashedControlPassword {place.PasswordHash}",
         ]);
         lines.AddRange(SocksListeners.Of(start).Select(listener => $"SocksPort {listener}"));
-        // Tor would send one connection over two circuits, and after a change of the exit still leave through the old one (measured).
-        lines.AddRange(["ClientOnly 1", "ConfluxEnabled 0", "AvoidDiskWrites 1", "DormantCanceledByStartup 1", "Log notice stdout"]);
+        lines.AddRange(["ClientOnly 1", "AvoidDiskWrites 1", "DormantCanceledByStartup 1", "Log notice stdout"]);
         lines.AddRange(PathLines(place));
         lines.AddRange(OptionLines(start.Options, bridges));
         if (start.UpstreamProxy is { } proxy) lines.AddRange(ProxyLines(proxy, TransportPrograms.AreNeeded(start.Bridges)));
         if (start.Route.First is { } first) lines.Add($"EntryNodes {Relays(first)}");
-        if (start.Route.Exit is { } exit) lines.AddRange([$"ExitNodes {Relays(exit)}", "StrictNodes 1"]);
+        // Conflux is quicker, but one connection then has two circuits, and one request in ten still leaves in the old country
+        // after a change (measured). So it is off only for those who choose an exit.
+        if (start.Route.Exit is { } exit) lines.AddRange(["ConfluxEnabled 0", $"ExitNodes {Relays(exit)}", "StrictNodes 1"]);
         if (bridges) lines.Add($"ClientTransportPlugin {TransportPrograms.PluginLine(start, place.System)}");
         lines.AddRange(start.Bridges.Select(bridge => $"Bridge {bridge.Raw}"));
         return string.Join('\n', lines) + "\n";
@@ -82,7 +83,7 @@ internal static class TorrcWriter
         if (options.Padding is { } padding) yield return $"ConnectionPadding {OnOff(padding)}";
         if (options.CircuitMinutes > 0) yield return $"MaxCircuitDirtiness {Text(options.CircuitMinutes * 60)}";
 
-        // Not with bridges: Tor would compare the address of the line, and that of Snowflake or WebTunnel is made up.
+        // With bridges Tor goes only to their addresses, and those have to be allowed on any port. New ones can come while it runs.
         if (bridges || options.AllowedPorts.IsDefaultOrEmpty) yield break;
         Refuse(options.AllowedPorts.Any(port => port is < 1 or > 65535), ReasonCode.ConfigRefused, "A port has to be between 1 and 65535");
         yield return $"ReachableAddresses {string.Join(',', options.AllowedPorts.Distinct().Select(port => $"*:{Text(port)}"))}";
