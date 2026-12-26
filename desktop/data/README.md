@@ -3,7 +3,8 @@
 The program starts from these files, because in a censored network it cannot get anything before Tor runs. They were
 taken once from the Android app in `android/`, only the numbers of the exit countries from OnionHop 3.13.
 `AndroidCopyTests` compares both sides and fails when one of them is changed alone. A wanted difference is listed there
-with its reason. All files are UTF-8 without a byte order mark and end their lines with LF.
+with its reason. All of them except this one and `bridge-cases.json` are built into `OnionHop.Core.dll`, where
+`Bridges/Supply/BundledData.cs` reads them. All files are UTF-8 without a byte order mark and end their lines with LF.
 
 ## countries.json
 

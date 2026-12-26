@@ -153,6 +153,7 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
     [Theory]
     [InlineData("IR", true)]
     [InlineData("EG", true)]
+    [InlineData("KZ", true)] // Not in Tor's map.
     [InlineData("DE", false)]
     [InlineData(null, false)]
     public async Task Only_where_Tor_is_blocked_bridges_for_the_country_are_fetched_by_itself(string? country, bool isAsked)

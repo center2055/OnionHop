@@ -102,6 +102,16 @@ public sealed class RouteClientTests
         Assert.Empty(requests);
     }
 
+    /// <summary>Without the login Tor would put this request on the same route as those of the programs.</summary>
+    [Fact]
+    public async Task A_server_that_wants_no_login_is_not_our_Tor()
+    {
+        await using var site = TlsSite.Page(Site, "hello");
+        await using var other = new FakeSocks(_ => site.EndPoint, method: 0);
+        await FailsAsync(new WebWay.ThroughTor(other.Port, "a", "b"), $"https://{Site}/");
+        Assert.Empty(other.Questions);
+    }
+
     /// <summary>The second one is good for another name, the third one is from an authority that nobody knows.</summary>
     [Fact]
     public async Task The_certificate_is_always_checked()

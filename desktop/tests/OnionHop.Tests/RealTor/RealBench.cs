@@ -34,12 +34,14 @@ internal sealed class RealBench : IAsyncDisposable
     private RealBench(string folder, EnginePlace place)
     {
         (_folder, _place) = (folder, place);
-        var parts = new EngineParts(place.Folders, ChildPrograms.TieToUs, TimeProvider.System, _log.Enqueue);
-        (Classic, ArtiHop) = (new ClassicTorEngine(parts, _ => true), new ArtiHopEngine(parts, _ => true));
+        Parts = new EngineParts(place.Folders, ChildPrograms.TieToUs, TimeProvider.System, _log.Enqueue);
+        (Classic, ArtiHop) = (new ClassicTorEngine(Parts, _ => true), new ArtiHopEngine(Parts, _ => true));
     }
 
     /// <summary>The folder that OnionHop.Fetch has filled. Null: these tests do not run.</summary>
     public static string? Package => Environment.GetEnvironmentVariable("ONIONHOP_REAL_TOR");
+
+    public EngineParts Parts { get; }
 
     public ClassicTorEngine Classic { get; }
 

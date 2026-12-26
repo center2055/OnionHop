@@ -196,14 +196,31 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         Assert.Equal(2, _internet.Contacted.Count);
     }
 
-    [Theory]
-    [InlineData(2, true)]
-    [InlineData(1, false)]
-    public async Task Certificates_of_another_time_everywhere_mean_a_wrong_clock(int fronts, bool isClockWrong)
+    /// <summary>The same front can stand before two hosts and pass on only one of them.</summary>
+    [Fact]
+    public async Task A_front_is_dead_only_if_it_passes_nothing_on()
     {
-        string[] names = ["a1.example", "b1.example"];
-        foreach (var (index, name) in names.Take(fronts).Index()) _internet.Site(name, $"198.51.100.{index + 1}", Servers.Website(name, "HTTP/1.1 200 OK\r\n\r\n", startsInDays: -20, endsInDays: -10));
-        var report = await _internet.TestAsync([Sample.Line(Sample.Snowflake())]);
+        _internet.Site("c1.example", "198.51.100.1", TlsSite.Start(TlsSite.For("c1.example"), async visit =>
+            await visit.SendAsync((await visit.ReadHeadAsync()).Contains("Host: meek.example\r\n", StringComparison.Ordinal) ? "HTTP/1.1 200 OK\r\n\r\n" : "HTTP/1.1 404 X\r\n\r\n")));
+        var report = await _internet.TestAsync([Sample.Line(Sample.Meek()), Sample.Line(Sample.Meek().Replace("meek.example", "gone.example", StringComparison.Ordinal))]);
+        Assert.Equal([TestAnswer.Works, TestAnswer.Silent], report.Bridges.Select(tested => tested.Answer));
+        Assert.Empty(report.DeadFronts);
+    }
+
+    /// <summary>One front alone can really have let its certificate expire, and one with a good date shows that the clock is right.</summary>
+    [Theory]
+    [InlineData("old", "old", true)]
+    [InlineData("old", "good", false)]
+    [InlineData("old", "", false)]
+    public async Task Certificates_of_another_time_everywhere_mean_a_wrong_clock(string one, string other, bool isClockWrong)
+    {
+        foreach (var (name, date, address) in new[] { ("a1.example", one, "198.51.100.1"), ("b1.example", other, "198.51.100.2") })
+        {
+            _internet.Site(name, address, Servers.Website(name, "HTTP/1.1 404 X\r\n\r\n", startsInDays: date == "old" ? -20 : -1, endsInDays: date == "old" ? -10 : 30));
+        }
+
+        var line = other.Length > 0 ? Sample.Snowflake() : Sample.Snowflake().Replace(",b1.example", "", StringComparison.Ordinal);
+        var report = await _internet.TestAsync([Sample.Line(line)]);
         Assert.Equal(isClockWrong ? ReasonCode.ClockWrong : null, report.Problem?.Code);
         Assert.Equal(TestAnswer.Silent, Assert.Single(report.Bridges).Answer);
     }
