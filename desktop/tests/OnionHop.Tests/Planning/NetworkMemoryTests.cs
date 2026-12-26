@@ -55,6 +55,18 @@ public sealed class NetworkMemoryTests
         Assert.Equal((null, 0, null), (memory.In(Home, before).Worked, memory.In(Home, before).Failed.Count, memory.CountryAt(before)));
     }
 
+    /// <summary>Else nothing could be remembered for this network until that day comes.</summary>
+    [Fact]
+    public void What_is_seen_now_replaces_an_entry_from_the_future()
+    {
+        var ahead = Now.AddYears(3);
+        var memory = NetworkMemory.Empty.WithSuccess(Home, Transport.WebTunnel, ahead).WithFailure(Home, Transport.Obfs4, FromNetwork, ahead)
+            .WithSuccess(Home, Transport.Snowflake, Now).WithFailure(Home, Transport.Obfs4, FromNetwork, Now);
+
+        Assert.Equal(Transport.Snowflake, memory.In(Home, Now).Worked);
+        Assert.Equal([Transport.Obfs4], memory.In(Home, Now).Failed);
+    }
+
     [Fact]
     public void A_success_forgives_the_failure_of_the_same_kind()
     {
@@ -132,6 +144,7 @@ public sealed class NetworkMemoryTests
     [InlineData("{\"worked\":[{\"network\":null,\"transport\":\"obfs4\",\"at\":\"2026-01-15T12:00:00+00:00\"}]}")]
     [InlineData("{\"worked\":[{\"transport\":\"obfs4\",\"at\":\"2026-01-15T12:00:00+00:00\"}]}")]
     [InlineData("{\"worked\":[{\"network\":\"x\"")]
+    [InlineData("""{"worked":[{"network":"\ud800","transport":"obfs4","at":"2026-01-15T12:00:00+00:00"}]}""")]
     public void A_damaged_text_is_seen(string json) => Assert.Null(NetworkMemory.Parse(json));
 
     [Fact]
@@ -178,6 +191,9 @@ public sealed class NetworkMemoryTests
         var failedHere = NetworkMemory.Empty.WithOldVersion(winners, null, null).WithFailure(Home, Transport.Snowflake, FromNetwork, Now);
 
         Assert.Null(NetworkMemory.Empty.WithOldVersion(winners, failures, null).In(Home, Now).Worked);
+
+        var failedBefore = NetworkMemory.Empty.WithOldVersion(winners, failures.Replace("T11", "T09", StringComparison.Ordinal), null).In(Home, Now);
+        Assert.Equal((Transport.Snowflake, 0), (failedBefore.Worked, failedBefore.Failed.Count));
         Assert.Null(failedHere.WithOldVersion(winners, null, null).In(Home, Now).Worked);
     }
 
@@ -187,6 +203,7 @@ public sealed class NetworkMemoryTests
     [InlineData("null")]
     [InlineData("[1]")]
     [InlineData("{\"IR/gw:192.0.2.1\": 5}")]
+    [InlineData("""{"\ud800/gw:192.0.2.1|obfs4": "2026-01-15T12:00:00+00:00", "Country": "\ud800"}""")]
     public void A_missing_or_damaged_file_of_3x_adds_nothing(string? text) =>
         Assert.Equal(NetworkMemory.Empty.ToJson(), NetworkMemory.Empty.WithOldVersion(text, text, text).ToJson());
 }

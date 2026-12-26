@@ -74,7 +74,8 @@ public static partial class BridgeText
         if (json is not (['[', .., ']'] or ['{', .., '}'])) return null;
 
         var bytes = Encoding.UTF8.GetBytes(json);
-        var linesAbove = pasted.AsSpan(0, pasted.IndexOf(json[0], StringComparison.Ordinal)).Count('\n');
+        var line = pasted.AsSpan(0, pasted.IndexOf(json[0], StringComparison.Ordinal)).Count('\n') + 1;
+        var counted = 0;
         var reader = new Utf8JsonReader(bytes);
         var texts = new List<TextLine>();
         var isNamed = false;
@@ -84,7 +85,10 @@ public static partial class BridgeText
             {
                 if (reader.TokenType == JsonTokenType.String && reader.GetString() is { } text && (!isNamed || BridgeStart().IsMatch(text)))
                 {
-                    texts.Add(new TextLine(linesAbove + bytes.AsSpan(0, (int)reader.TokenStartIndex).Count((byte)'\n') + 1, text));
+                    var start = (int)reader.TokenStartIndex;
+                    line += bytes.AsSpan(counted..start).Count((byte)'\n');
+                    counted = start;
+                    texts.Add(new TextLine(line, text));
                 }
 
                 isNamed = reader.TokenType == JsonTokenType.PropertyName;
@@ -128,7 +132,8 @@ public static partial class BridgeText
     [GeneratedRegex("""^\[ *(?:'(?<entry>[^']+)'|"(?<entry>[^"]+)") *(?:, *(?:'(?<entry>[^']+)'|"(?<entry>[^"]+)") *)*\]\z""")]
     private static partial Regex QuotedList();
 
-    [GeneratedRegex(@"(?<![\w:=,/.-])(?<kind>(?:obfs4|webtunnel|snowflake|meek(?:_lite|-azure)?|dnstt|conjure|vanilla)\s+)?(?:[0-9]{1,3}(?:\.[0-9]{1,3}){3}|\[[0-9a-f:.]+\]):[0-9]{1,5}(?=\s)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    /// <summary>A name begins a bridge also right behind a sign or a word of another script. An address could be a part of something longer.</summary>
+    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_])(?<kind>(?:obfs4|webtunnel|snowflake|meek(?:_lite|-azure)?|dnstt|conjure|vanilla)\s+)|(?<![\p{L}\p{Nd}_:=,/.-]))(?:[0-9]{1,3}(?:\.[0-9]{1,3}){3}|\[[0-9a-f:.]+\]):[0-9]{1,5}(?=\s)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BridgeStart();
 
     [GeneratedRegex(@"\bbridges?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

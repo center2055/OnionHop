@@ -91,6 +91,22 @@ public sealed class BridgeValidatorTests
     public void A_dnstt_line_needs_its_key_and_its_name(string arguments) =>
         Assert.Equal(BridgeProblem.Argument, Sample.ProblemOf($"dnstt 192.0.2.4:1 {Sample.Fingerprint} doh=https://dns.example/q {arguments}"));
 
+    /// <summary>The bridge programs refuse such an address.</summary>
+    [Theory]
+    [InlineData("https://a.example/%zz")]
+    [InlineData("https://a.example/x%2")]
+    [InlineData("ftp://a.example/x")]
+    public void A_damaged_web_address_is_refused(string url) =>
+        Assert.Equal(BridgeProblem.Url, Sample.ProblemOf($"webtunnel [2001:db8::1]:443 {Sample.Fingerprint} url={url} ver=0.0.3"));
+
+    /// <summary>Else an obfs4 bridge that lost its name would become a plain one.</summary>
+    [Fact]
+    public void Only_a_name_without_settings_is_cut_off_behind_a_dash()
+    {
+        Assert.Equal(Sample.Line(Sample.Plain()), Sample.Line($"{Sample.Plain()} - My bridge"));
+        Assert.NotNull(Sample.ProblemOf($"{Sample.Plain()} - cert={Sample.Cert} iat-mode=0"));
+    }
+
     [Theory] // (3.9)
     [InlineData("meek")]
     [InlineData("meek_lite")]

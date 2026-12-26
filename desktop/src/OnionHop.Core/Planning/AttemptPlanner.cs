@@ -14,6 +14,7 @@ internal sealed class AttemptPlanner
     private readonly Random _random;
     private readonly BridgeChoice _choice;
     private readonly ImmutableArray<KindAdvice> _advice;
+    private readonly ImmutableArray<BridgeLine> _known;
     private readonly ImmutableArray<string> _fronts;
     private readonly Risk _risk;
 
@@ -23,6 +24,7 @@ internal sealed class AttemptPlanner
         _random = random;
         _choice = input.Request.Bridges;
         _advice = input.Advice.For(input.Country);
+        _known = [.. input.Known.Where(GetsOut)];
         _fronts = [.. _choice.Fronts.Where(FrontRules.IsFront)];
 
         // The table is a lower limit, and Tor lists only countries where the direct way does not work well.
@@ -89,12 +91,11 @@ internal sealed class AttemptPlanner
     {
         if (kind == Transport.Direct) return [Try(Way.Direct, origin, [])];
 
-        var fromTor = _advice.FirstOrDefault(advice => advice.Transport == kind)?.Lines ?? [];
-        var known = _input.Known;
+        ImmutableArray<BridgeLine> fromTor = [.. _advice.FirstOrDefault(advice => advice.Transport == kind)?.Lines.Where(GetsOut) ?? []];
         (BridgeOrigin From, IEnumerable<BridgeLine> Bridges)[] tries = ChangesLines(kind)
             // Tor chose fronts that work in this country, so its lines stay as they are and get a try of their own.
-            ? [(BridgeOrigin.Known, Best(kind, [], known).Select(Changed).OfType<BridgeLine>()), (BridgeOrigin.TorForCountry, Best(kind, fromTor, []))]
-            : [(fromTor.IsEmpty ? BridgeOrigin.Known : BridgeOrigin.TorForCountry, Best(kind, fromTor, known))];
+            ? [(BridgeOrigin.Known, Best(kind, [], _known).Select(Changed).OfType<BridgeLine>()), (BridgeOrigin.TorForCountry, Best(kind, fromTor, []))]
+            : [(fromTor.IsEmpty ? BridgeOrigin.Known : BridgeOrigin.TorForCountry, Best(kind, fromTor, _known))];
 
         return
             from each in tries
@@ -106,15 +107,16 @@ internal sealed class AttemptPlanner
     private ImmutableArray<BridgeLine> Best(Transport kind, ImmutableArray<BridgeLine> first, ImmutableArray<BridgeLine> others) =>
         HasProgram(kind) ? BridgePicker.ForOneTry(kind, first, others, _input.Test.Answered, _random) : [];
 
-    /// <summary>
-    /// The user's own bridges exactly as they are, until all of them had a try. The kinds take turns. Plain ones come last,
-    /// because they show the provider that Tor is used.
-    /// </summary>
+    /// <summary>Tor uses no bridge on a port that it was told not to use. The other kinds only have made-up addresses in their lines.</summary>
+    private bool GetsOut(BridgeLine line) =>
+        _input.Request.Expert.Tor.AllowedPorts is not { IsEmpty: false } ports || line.Transport is not (Transport.Obfs4 or Transport.Plain) || ports.Contains(line.Port);
+
+    /// <summary>The user's own bridges exactly as they are, until all of them had a try. The kinds take turns.</summary>
     private IEnumerable<PlannedAttempt> TriesWithOwn(ImmutableArray<Transport> kinds) =>
         from kind in kinds
         where HasProgram(kind)
         from round in BridgePicker.ForManyTries(kind, _choice.Own, _input.Test.Answered, _random).Index()
-        orderby kind == Transport.Plain, round.Index
+        orderby round.Index
         select Try(new Way(kind, BridgeOrigin.Own, round.Item.All(line => line.UsesAmpCache())), AttemptOrigin.Chosen, round.Item);
 
     /// <summary>
@@ -134,7 +136,7 @@ internal sealed class AttemptPlanner
             .ThenBy(attempt => _input.Test.Silent.Contains(attempt.Way.Transport))
             .Select(attempt => Leads(attempt.Way.Transport) && attempt.Origin != AttemptOrigin.Chosen ? attempt with { Origin = AttemptOrigin.WorkedHereBefore } : attempt);
 
-        // One success of a plain bridge must not keep those that hide Tor from being tried again.
+        // Plain bridges show the provider that Tor is used, so even a success does not put them before those that hide it.
         bool Leads(Transport kind) => kind == _input.Past.Worked && !(kind == Transport.Plain && hidesTor);
         bool IsLast(Transport kind) => kind == Transport.Plain && hidesTor || kind == Transport.Direct && _risk >= Risk.Restricted;
     }

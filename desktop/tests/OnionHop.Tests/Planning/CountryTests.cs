@@ -47,6 +47,7 @@ public sealed class CountryTests
     [Theory] // From 3.13, all of them without asking anybody (3.9).
     [InlineData("Iran Standard Time", "en-US", "IR")]
     [InlineData("Asia/Tehran", "fa-IR", "IR")]
+    [InlineData("asia/tehran", "en-US", "IR")]
     [InlineData("Europe/Moscow", "de-DE", "RU")]
     [InlineData("Russia Time Zone 11", "en-US", "RU")]
     [InlineData("China Standard Time", "zh-Hant-HK", "HK")]
@@ -82,6 +83,15 @@ public sealed class CountryTests
         Assert.Equal(new CountryGuess("CN", CountrySource.TimeZone), Guess(null, null, "Asia/Shanghai", "fa-IR"));
         Assert.Equal(new CountryGuess("FR", CountrySource.Remembered), Guess(null, "FR", "Europe/Berlin", "de-DE"));
     }
+
+    [Theory]
+    [InlineData(" ir ", "IR")]
+    [InlineData("\u0418\u0420", null)]
+    [InlineData("I\u0307", null)]
+    [InlineData("98", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void Only_two_plain_letters_are_a_country(string? text, string? code) => Assert.Equal(code, CountryTable.CodeOf(text));
 
     private static CountryGuess? Guess(string? chosen, string? remembered, string? timeZone, params string[] cultures) =>
         CountryGuess.From(new CountrySignals(chosen, remembered, timeZone, [.. cultures]), Countries);

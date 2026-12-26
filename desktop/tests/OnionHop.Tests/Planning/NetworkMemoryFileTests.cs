@@ -7,7 +7,7 @@ public sealed class NetworkMemoryFileTests : IDisposable
 {
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("onionhop-test-");
 
-    private string FilePath => Path.Combine(_folder.FullName, "new", "networks.json");
+    private string FilePath => Path.Combine(_folder.FullName, "new \u0646\u0648 \u0131\u0130", "networks.json");
 
     private static NetworkMemory Memory { get; } = NetworkMemory.Empty.WithSuccess("DE/gw:192.0.2.1", Transport.Obfs4, PlanningSamples.Now);
 
@@ -49,6 +49,18 @@ public sealed class NetworkMemoryFileTests : IDisposable
         Assert.Equal(Memory.ToJson(), file.Load().ToJson());
         Assert.True(file.Save(NetworkMemory.Empty));
         Assert.Equal(NetworkMemory.Empty.ToJson(), file.Load().ToJson());
+    }
+
+    /// <summary>Else a power cut in the middle would cost both.</summary>
+    [Fact]
+    public void A_save_that_does_not_come_to_its_end_leaves_the_last_one_alone()
+    {
+        var file = new NetworkMemoryFile(FilePath);
+        file.Save(Memory);
+        Directory.CreateDirectory(FilePath + ".new");
+
+        Assert.False(file.Save(NetworkMemory.Empty));
+        Assert.Equal(Memory.ToJson(), file.Load().ToJson());
     }
 
     [Fact]

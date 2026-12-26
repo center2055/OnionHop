@@ -72,6 +72,8 @@ public sealed class CircumventionMapTests
     [InlineData("""{"ir":{"settings":[{"bridges":{"source":"builtin"}}]}}""")]
     [InlineData("""{"ir":{"settings":[]}}""")]
     [InlineData("""{"ir":{"settings":[{"bridges":{"type":"obfs4"}}]},"IR":{"settings":[{"bridges":{"type":"obfs4"}}]}}""")]
+    [InlineData("""{"ir":{"settings":[{"bridges":{"type":"\ud800"}}]}}""")]
+    [InlineData("""{"\ud800":{"settings":[{"bridges":{"type":"obfs4"}}]}}""")]
     public void A_damaged_or_empty_map_is_no_map(string json) => Assert.Null(CircumventionMap.Parse(json, Now));
 
     [Fact]

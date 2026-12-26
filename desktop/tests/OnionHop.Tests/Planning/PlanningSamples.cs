@@ -28,6 +28,10 @@ internal static class PlanningSamples
            select Sample.Line(text),
     ];
 
+    /// <summary>The lists that come with the program.</summary>
+    public static ImmutableArray<BridgeLine> Bundled { get; } =
+        BridgeList.Read(string.Join('\n', new[] { "builtin", "obfs4", "webtunnel", "vanilla" }.Select(name => Data.Read($"bridges/{name}.txt"))));
+
     public static BridgeChoice Automatic { get; } = new(BridgePolicy.Automatic, null, [], [], false, null);
 
     public static ConnectionRequest Request(BridgeChoice bridges, TimeSpan? timePerTry = null, RouteChoice? route = null) => new(
