@@ -110,7 +110,6 @@
       "sha256": "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51",
       "packages": ["app", "cli"],
       "files": [
-        { "from": "wintun/bin/amd64/wintun.dll", "to": "vpn/wintun.dll", "program": "Wintun" },
         { "from": "wintun/LICENSE.txt", "to": "licences/wintun.txt", "program": "Wintun" }
       ]
     },
