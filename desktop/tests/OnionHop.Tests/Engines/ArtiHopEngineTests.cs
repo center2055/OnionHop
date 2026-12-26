@@ -103,6 +103,17 @@ public sealed class ArtiHopEngineTests : SessionTests
         Assert.False(File.Exists(Config));
     }
 
+    /// <summary>The port for commands opens only at the end of the start.</summary>
+    [Fact]
+    public async Task A_question_that_comes_too_early_ends_with_ArtiHop()
+    {
+        var session = await Bench.StartArtiHopAsync(null, "INFO artihop::tor_client: bootstrap progress: 15%: fetching a consensus percent=15");
+        var asked = session.TakeNewRouteAsync(Cancel);
+        await session.DisposeAsync();
+        // Its own time limit is longer.
+        Assert.Equal(ReasonCode.EngineStopped, (await asked.WaitAsync(TimeSpan.FromSeconds(3), Cancel))!.Code);
+    }
+
     [Fact]
     public async Task Only_the_user_reads_the_file_with_the_bridges_98()
     {

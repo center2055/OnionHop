@@ -25,6 +25,24 @@ public sealed class TorSessionTests : SessionTests
         Assert.Equal("Clock skew 9 from [hidden]", (await EngineBench.ReachesAsync(session, 14, withProblem: true)).Problem!.Detail);
     }
 
+    [Fact]
+    public async Task A_complaint_stays_until_Tor_gets_further()
+    {
+        const string stuck = "WARN BOOTSTRAP PROGRESS=14 TAG=handshake SUMMARY=\"x\" WARNING=\"x\" REASON=";
+        var script = ReadyScripts.StuckAt10.Then(
+            new ControlEvent("STATUS_CLIENT", stuck + "CLOCK_SKEW"), new ControlEvent("STATUS_CLIENT", stuck + "TIMEOUT"),
+            new ControlEvent("STATUS_CLIENT", "NOTICE BOOTSTRAP PROGRESS=15 TAG=handshake_done SUMMARY=\"x\""));
+        var seen = new List<BootstrapProgress>();
+        await foreach (var progress in (await Bench.StartAsync(script)).Progress.WithCancellation(Cancel))
+        {
+            seen.Add(progress);
+            if (progress.Percent == 15) break;
+        }
+
+        Assert.Equal(ReasonCode.ClockWrong, seen[^2].Problem?.Code);
+        Assert.Null(seen[^1].Problem);
+    }
+
     /// <summary>At 2 percent the bridge program runs and the bridges are dead. 3.x blamed the program (#89), or one dead bridge (#44).</summary>
     [Fact]
     public async Task Dead_bridges_are_not_the_fault_of_the_bridge_program_89_44()

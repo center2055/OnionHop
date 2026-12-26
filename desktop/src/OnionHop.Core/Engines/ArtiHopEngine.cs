@@ -34,8 +34,7 @@ public sealed class ArtiHopEngine(EngineParts parts, Func<string, bool> hasExit)
     public Task<ITorSession> StartAsync(EngineStart start, CancellationToken cancel)
     {
         cancel.ThrowIfCancellationRequested();
-        var program = Path.Combine(parts.Folders.ArtiHop, System.ProgramFile("artihop"));
-        var reason = File.Exists(program) ? null : new Reason(ReasonCode.EngineMissing, "ArtiHop is gone. A virus scanner may have taken it");
+        var reason = File.Exists(ProgramIn(parts.Folders, System)) ? null : new Reason(ReasonCode.EngineMissing, "ArtiHop is gone. A virus scanner may have taken it");
         reason ??= WhatItCannotDo(start) ?? ClassicTorEngine.WhyNoExit(start.Route.Exit, hasExit)
             ?? TransportPrograms.WhyNot(start.Bridges, parts.Folders, System) ?? SocksListeners.WhyNot(start);
         if (reason is not null) throw new ReasonException(reason);
@@ -46,7 +45,7 @@ public sealed class ArtiHopEngine(EngineParts parts, Func<string, bool> hasExit)
         try
         {
             WriteConfig(start, file);
-            var process = EngineProcess.Start(Describe(program, [.. ArtiHopConfig.Arguments(start, file)]), parts.TieToUs, output.Take, parts.Time);
+            var process = EngineProcess.Start(Describe(parts.Folders, ArtiHopConfig.Arguments(start, file), System), parts.TieToUs, output.Take, parts.Time);
             return Task.FromResult<ITorSession>(new ArtiHopSession(start, process, output, file, hasExit, parts.Time));
         }
         catch (Exception error) when (error is Win32Exception or IOException or UnauthorizedAccessException)
@@ -79,10 +78,13 @@ public sealed class ArtiHopEngine(EngineParts parts, Func<string, bool> hasExit)
         writer.Write(ArtiHopConfig.Write(start, data, TransportPrograms.FullPath(parts.Folders, System)));
     }
 
-    private ProgramStart Describe(string program, string[] arguments)
+    private static string ProgramIn(EngineFolders folders, SystemKind system) => Path.Combine(folders.ArtiHop, system.ProgramFile("artihop"));
+
+    internal static ProgramStart Describe(EngineFolders folders, IEnumerable<string> arguments, SystemKind system)
     {
-        var windows = System == SystemKind.Windows;
-        return new ProgramStart(windows ? program : "/bin/sh", windows ? [.. arguments] : ["-c", EndsWithUs, program, .. arguments], parts.Folders.Data)
+        var windows = system == SystemKind.Windows;
+        var program = ProgramIn(folders, system);
+        return new ProgramStart(windows ? program : "/bin/sh", windows ? [.. arguments] : ["-c", EndsWithUs, program, .. arguments], folders.Data)
         {
             EndsWithInput = !windows,
             // The first would change what it prints, and with colors nothing in a line is found.

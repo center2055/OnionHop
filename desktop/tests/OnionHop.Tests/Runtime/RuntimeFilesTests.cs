@@ -96,6 +96,16 @@ public sealed class RuntimeFilesTests : IAsyncDisposable
         Assert.Equal("lyrebird 1", Read("tor/pluggable_transports/lyrebird"));
     }
 
+    /// <summary>As after a power cut.</summary>
+    [Fact]
+    public async Task Half_a_copy_from_an_earlier_start_is_in_nobodys_way()
+    {
+        Put("tor/tor.v4-new", "to");
+        (await PrepareAsync()).Dispose();
+        Assert.Equal("tor 1", Read("tor/tor"));
+        Assert.False(File.Exists(Path.Combine(Root, "tor", "tor.v4-new")));
+    }
+
     /// <summary>After an update of the app the old Tor may still run (#93).</summary>
     [Fact]
     public async Task A_file_in_use_is_replaced_at_the_next_start_93()
@@ -149,6 +159,16 @@ public sealed class RuntimeFilesTests : IAsyncDisposable
         var error = await Assert.ThrowsAsync<ReasonException>(PrepareAsync);
         Assert.Equal(ReasonCode.EngineMissing, error.Reason.Code);
         Assert.DoesNotContain(Path.GetFileName(_folder), error.Reason.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task After_a_failure_the_data_folder_is_free_for_the_next_try()
+    {
+        Put("tor", "a file and no folder");
+        Assert.Equal(ReasonCode.EngineMissing, (await Assert.ThrowsAsync<ReasonException>(PrepareAsync)).Reason.Code);
+        File.Delete(Path.Combine(Root, "tor"));
+        using var place = await PrepareAsync();
+        Assert.Equal("tor-data-4", place.Folders.DataName);
     }
 
     /// <summary>Never by the name alone: the other one could be that of Tor Browser (#74).</summary>

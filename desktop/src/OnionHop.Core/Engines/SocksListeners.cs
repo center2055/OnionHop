@@ -32,7 +32,7 @@ internal static class SocksListeners
             try
             {
                 using var probe = new Socket(listener.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
-                // Without this, Windows lets two programs share a port and one of them gets nothing.
+                // Without this, Windows gives us all addresses while another program has 127.0.0.1, and the apps here reach that one.
                 if (OperatingSystem.IsWindows()) probe.ExclusiveAddressUse = true;
                 // Not Listen: that would already make the Windows firewall ask.
                 probe.Bind(listener);

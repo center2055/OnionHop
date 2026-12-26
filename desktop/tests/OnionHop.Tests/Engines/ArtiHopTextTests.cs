@@ -1,6 +1,7 @@
 using System.Net;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Engines;
+using OnionHop.Core.Runtime;
 
 namespace OnionHop.Tests.Engines;
 
@@ -56,6 +57,19 @@ public sealed class ArtiHopTextTests
         Assert.DoesNotContain(arguments, argument => argument.Contains("192.0.2.7", StringComparison.Ordinal));
         Assert.Equal("de", arguments[7]);
         Assert.Equal($"{new IPEndPoint(IPAddress.Any, 9050)}", arguments[3]);
+    }
+
+    /// <summary>RUST_LOG from the user's own settings would take away the lines that we read.</summary>
+    [Theory]
+    [InlineData(SystemKind.Windows)]
+    [InlineData(SystemKind.Linux)]
+    public void It_prints_the_same_for_everybody_and_ends_with_us(SystemKind system)
+    {
+        var start = ArtiHopEngine.Describe(new EngineFolders("root"), ["--mode"], system);
+        Assert.Null(start.Environment["RUST_LOG"]);
+        Assert.Equal("1", start.Environment["NO_COLOR"]);
+        Assert.Equal("--mode", start.Arguments[^1]);
+        Assert.Equal(system == SystemKind.Linux, start.EndsWithInput);
     }
 
     /// <summary>The number decides about the reason when it gets stuck, so it has to mean the same as with Tor (#89).</summary>

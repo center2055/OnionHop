@@ -1,4 +1,6 @@
 using OnionHop.Core.Engines;
+using OnionHop.Core.Runtime;
+using OnionHop.Core.TorControl;
 using OnionHop.Tests.FakeTorTests;
 
 namespace OnionHop.Tests.Engines;
@@ -39,6 +41,27 @@ public sealed class EngineProcessTests
         }, TimeProvider.System);
         Assert.Equal(0, await process.Exited.WaitAsync(FakeTorLab.Patience, TestContext.Current.CancellationToken));
         Assert.Equal("3000", last);
+    }
+
+    /// <summary>A complaint from hours ago does not explain an end, and a long session would fill the memory.</summary>
+    [Fact]
+    public void Only_the_newest_lines_are_kept()
+    {
+        var output = new EngineOutput("Tor", "port ", new LineFilter(new EngineFolders("root"), null, []), _ => { });
+        output.Take("[warn] Address already in use");
+        for (var i = 0; i < 30; i++) output.Take($"[notice] {i}");
+        Assert.Equal(["[notice] 0", "[notice] 29"], [output.LastLines[0], output.LastLines[^1]]);
+    }
+
+    /// <summary>Tor's bridge program has the same output, and can outlive a Tor that breaks down.</summary>
+    [Fact]
+    public async Task A_child_that_keeps_the_output_open_does_not_hide_the_end()
+    {
+        var start = OperatingSystem.IsWindows()
+            ? new ProgramStart("cmd.exe", ["/c", "start /b ping -n 9 127.0.0.1"], Path.GetTempPath())
+            : new ProgramStart("/bin/sh", ["-c", "sleep 8 & exit 0"], Path.GetTempPath());
+        await using var process = EngineProcess.Start(start, OnionHop.Platform.ChildPrograms.TieToUs, _ => { }, TimeProvider.System);
+        Assert.Equal(0, await process.Exited.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
     }
 
     /// <summary>On a Chinese Windows the lines were unreadable, because the console there speaks another language.</summary>
