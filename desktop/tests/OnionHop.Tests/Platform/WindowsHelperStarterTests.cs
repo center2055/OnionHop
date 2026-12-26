@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO.Pipes;
 using System.Runtime.Versioning;
 using OnionHop.Core.Connecting;
@@ -45,10 +46,16 @@ public sealed class WindowsHelperStarterTests
     {
         var starter = new WindowsHelperStarter(_ => Task.FromResult(Task.FromResult(1)), _clock);
 
-        var error = await Assert.ThrowsAsync<ReasonException>(() => starter.StartAsync("c3D4", Cancel));
+        var error = await Assert.ThrowsAsync<ReasonException>(() => starter.StartAsync("c3D4", Cancel).WaitAsync(FakeTorLab.Patience, Cancel));
 
         Assert.Equal(new Reason(ReasonCode.HelperDidNotStart, "The helper ended at once with code 1."), error.Reason);
     }
+
+    [Theory]
+    [InlineData(1223, ReasonCode.AdminDeclined)]
+    [InlineData(2, ReasonCode.HelperDidNotStart)]
+    public void A_no_of_the_user_is_told_apart_from_a_missing_file(int windows, ReasonCode expected) =>
+        Assert.Equal(expected, WindowsHelperStarter.ReasonOf(new Win32Exception(windows)).Code);
 
     /// <summary>The time only counts from the answer of the user on.</summary>
     [Fact]

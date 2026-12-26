@@ -95,9 +95,10 @@ internal sealed class HelperLab : IAsyncDisposable
 
     public async Task<IReadOnlyList<HelperEvent>> HearUntilAsync(Predicate<HelperEvent> isLast)
     {
+        const int most = 200;
         var heard = new List<HelperEvent>();
         do heard.Add(await HearAsync());
-        while (!isLast(heard[^1]));
+        while (!isLast(heard[^1]) && heard.Count < most);
         return [.. heard.Where(happened => happened is not HelperEvent.LogLine)];
     }
 

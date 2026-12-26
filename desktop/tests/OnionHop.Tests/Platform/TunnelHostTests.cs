@@ -101,11 +101,31 @@ public sealed class TunnelHostTests
             if (happened is HelperEvent.LogLine) cancel.Cancel();
         };
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => host.StartAsync(HelperLab.Plan(), block: false, cancel.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => host.StartAsync(HelperLab.Plan(), block: false, cancel.Token).WaitAsync(FakeTorLab.Patience, Cancel));
 
         lab.NothingIsLeft();
         lab.Computer.NamesComeFromTunnel = true;
         Assert.Null(await host.StartAsync(HelperLab.Plan(), block: false, Cancel));
+    }
+
+    [Fact]
+    public async Task Whoever_waits_for_a_helper_that_is_gone_gets_an_answer()
+    {
+        await using var lab = new HelperLab();
+        await using var host = new TunnelHost(new Starter(lab), lab.Clock);
+        await host.AskPermissionAsync(Cancel);
+        lab.Computer.NamesComeFromTunnel = false;
+        var starts = new TaskCompletionSource();
+        host.Happened += happened =>
+        {
+            if (happened is HelperEvent.LogLine) starts.TrySetResult();
+        };
+        var starting = host.StartAsync(HelperLab.Plan(), block: false, Cancel);
+        await starts.Task.WaitAsync(FakeTorLab.Patience, Cancel);
+
+        await lab.EndAppAsync();
+
+        Assert.Equal(ReasonCode.TunnelStopped, (await starting.WaitAsync(FakeTorLab.Patience, Cancel))!.Code);
     }
 
     /// <summary>A broken network without a word was the worst of it (3.13).</summary>

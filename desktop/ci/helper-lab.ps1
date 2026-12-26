@@ -94,6 +94,14 @@ function Answer([string]$question) {
             Start-Sleep -Seconds 2
             return Get-KnownAdapters
         }
+        'start another sing-box' {
+            New-Item -ItemType Directory -Force "$Lab\other" | Out-Null
+            Copy-Item "$Programs\vpn\sing-box.exe" "$Lab\other"
+            [IO.File]::WriteAllText("$Lab\other.json", '{"inbounds":[{"type":"socks","listen":"127.0.0.1","listen_port":20801}]}')
+            $script:OtherBox = Start-Process "$Lab\other\sing-box.exe" "run -c $Lab\other.json" -WindowStyle Hidden -PassThru
+            return 'done'
+        }
+        'other sing-box' { return $(if ($script:OtherBox.HasExited) { 'ended' } else { 'runs' }) }
         'versions' { return (Get-ChildItem $Core -Directory | Sort-Object Name | ForEach-Object Name) -join ' ' }
         'other user *' {
             $pipe = $rest.Substring('user '.Length)
@@ -102,6 +110,7 @@ function Answer([string]$question) {
             return [IO.File]::ReadAllText("$Lab\temp-other\visit.txt").Trim()
         }
         'clean up' {
+            if ($script:OtherBox) { $script:OtherBox | Stop-Process -Force -ErrorAction SilentlyContinue; $script:OtherBox = $null }
             if ($script:Old) { $script:Old | Stop-Process -Force -ErrorAction SilentlyContinue; $script:Old = $null }
             $open = @($Helpers.Values | Where-Object { -not $_.HasExited -and -not $_.WaitForExit(5000) })
             $seen = Look

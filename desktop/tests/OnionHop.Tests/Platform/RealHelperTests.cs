@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Net;
 using System.Net.NetworkInformation;
 using System.Runtime.Versioning;
 using OnionHop.Core.Connecting;
@@ -70,17 +71,32 @@ public sealed class RealHelperTests : IAsyncDisposable
         {
             await TimeAsync($"up, round {round}", () => WorksAsync(_host.StartAsync(Plan(lab), block: false, Cancel)));
             Assert.Equal("programs=1 adapters=1 rules=3", await LookAsync("programs", "adapters", "rules"));
-            Assert.True(HasAdapter());
+            Assert.Equal("home.example", Adapter()?.GetIPProperties().DnsSuffix);
 
             await TimeAsync($"down, round {round}", () => WorksAsync(_host.StopAsync(keepBlock: false)));
-            Assert.False(HasAdapter());
+            Assert.Null(Adapter());
             Assert.Equal(Clean, await AdminSide.AskAsync("look"));
         }
 
         Assert.Empty(Heard<HelperEvent.CoreExited>());
+        Assert.DoesNotContain(Heard<HelperEvent.LogLine>(), line => line.Text.StartsWith("The tunnel runs without", StringComparison.Ordinal));
 
         // Windows remembers an adapter after its end. It has to be the same one each time and not one more.
         Assert.Equal("OnionHop", await AdminSide.AskAsync("known adapters"));
+    }
+
+    /// <summary>The program runs as administrator, and the journal and the site lists are nobody's business.</summary>
+    [Fact]
+    public async Task A_normal_user_cannot_write_into_the_protected_folders()
+    {
+        await using var lab = new ProxyLab();
+        await WorksAsync(_host.AskPermissionAsync(Cancel));
+        await WorksAsync(_host.StartAsync(Plan(lab), block: false, Cancel));
+        var folders = new ProtectedFolders(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
+
+        Assert.True(File.Exists(Path.Combine(folders.CoreOfThisVersion, ProtectedFolders.TunnelProgramName)));
+        Assert.Throws<UnauthorizedAccessException>(() => File.WriteAllText(Path.Combine(folders.CoreOfThisVersion, "new.txt"), ""));
+        Assert.Throws<UnauthorizedAccessException>(() => Directory.GetFiles(folders.HelperData));
     }
 
     [Fact]
@@ -207,14 +223,18 @@ public sealed class RealHelperTests : IAsyncDisposable
         await AdminSide.AskAsync("end helper");
 
         Assert.Equal(ReasonCode.TunnelStopped, (await _lost.Task.WaitAsync(Patience, Cancel)).Code);
-        await TimeAsync("tunnel gone with the helper", () => UntilAsync(() => !HasAdapter()));
+        await TimeAsync("tunnel gone with the helper", () => UntilAsync(() => Adapter() is null));
         var left = await AdminSide.AskAsync("look");
         Say(left);
         Assert.Contains("programs=0", left, StringComparison.Ordinal);
         Assert.Contains("rules=3", left, StringComparison.Ordinal);
 
+        await AdminSide.AskAsync("start another sing-box");
         await TimeAsync("repaired by a new helper", () => WorksAsync(_host.RepairAsync(Cancel)));
         Assert.Equal(Clean, await AdminSide.AskAsync("look"));
+
+        // It could belong to another VPN.
+        Assert.Equal("runs", await AdminSide.AskAsync("other sing-box"));
     }
 
     [Fact]
@@ -281,6 +301,7 @@ public sealed class RealHelperTests : IAsyncDisposable
         TorSocks = lab.Tor.SocksPort,
         EnginePaths = [Environment.ProcessPath!],
         Apps = [new(new(MatchKind.ExactPath, TorCurl), TrafficPath.Tor, "a1B2")],
+        Names = new(IPEndPoint.Parse("192.0.2.53:53"), HomeSuffixes: ["home.example"], EngineNames: []),
         Sites =
         [
             .. lists.Select(list => new SiteRoute(
@@ -301,8 +322,8 @@ public sealed class RealHelperTests : IAsyncDisposable
     private static int Pages(ProxyLab lab) => lab.Tor.Requests.Count(request => request.Host == ProxyLab.Page);
 
     /// <summary>One that is gone stays in this list, but without IP.</summary>
-    private static bool HasAdapter() =>
-        NetworkInterface.GetAllNetworkInterfaces().Any(adapter => adapter.Name == "OnionHop" && adapter.Supports(NetworkInterfaceComponent.IPv4));
+    private static NetworkInterface? Adapter() =>
+        NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(adapter => adapter.Name == "OnionHop" && adapter.Supports(NetworkInterfaceComponent.IPv4));
 
     private static async Task<string> LookAsync(params string[] parts) =>
         string.Join(' ', (await AdminSide.AskAsync("look")).Split(' ').Where(part => parts.Contains(part.Split('=')[0])));

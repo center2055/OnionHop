@@ -35,6 +35,10 @@ internal sealed class WindowsHelperStarter(
         return File.Exists(protectedOne) ? protectedOne : Path.Combine(appFolder, ProtectedFolders.HelperName);
     }
 
+    /// <summary>Windows reports a "no" of the user as an error of the start.</summary>
+    internal static Reason ReasonOf(Win32Exception error) =>
+        error.NativeErrorCode == DeclinedByUser ? new Reason(ReasonCode.AdminDeclined) : new Reason(ReasonCode.HelperDidNotStart, error.Message);
+
     public async Task<Stream> StartAsync(string code, CancellationToken cancel)
     {
         var start = new HelperStart($"OnionHop-{Guid.NewGuid():N}", code, Environment.ProcessId);
@@ -90,9 +94,7 @@ internal sealed class WindowsHelperStarter(
         }
         catch (Win32Exception error)
         {
-            throw new ReasonException(error.NativeErrorCode == DeclinedByUser
-                ? new Reason(ReasonCode.AdminDeclined)
-                : new Reason(ReasonCode.HelperDidNotStart, error.Message));
+            throw new ReasonException(ReasonOf(error));
         }
 
         static async Task<int> EndAsync(Process process)
