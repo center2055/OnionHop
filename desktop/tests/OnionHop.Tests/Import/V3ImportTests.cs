@@ -280,6 +280,20 @@ public sealed class V3ImportTests
         Assert.Equal(130, settings.Get(SettingsRegistry.TextSize));
     }
 
+    /// <summary>3.x can still run and have the file open for writing.</summary>
+    [Fact]
+    public async Task An_open_3_x_does_not_stop_the_import()
+    {
+        using var lab = new ImportLab();
+        lab.WithSettings("3.13");
+        await using var held = new FileStream(Path.Combine(lab.OldFolder, "settings.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+
+        var (report, settings) = await lab.RunAsync();
+
+        Assert.Empty(report.DamagedFiles);
+        Assert.True(settings.Get(SettingsRegistry.ConnectAtStart));
+    }
+
     /// <summary>JSON allows half of a sign, but no text can have it.</summary>
     [Fact]
     public async Task Half_a_sign_in_a_value_does_not_stop_the_import()
