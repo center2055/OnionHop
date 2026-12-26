@@ -44,7 +44,7 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
 
     // All three only while the proxy is set.
     private ProxyNote? _note;
-    private ProxyState? _own;
+    private OwnProxy? _own;
     private ImmutableArray<IProxyStore> _set = [];
 
     internal SystemProxy(ImmutableArray<ProxyPlace> places, string folder, Func<int, bool> isListening) =>
@@ -59,22 +59,24 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
     /// <summary>While our proxy is set: ours only if it stands everywhere, else the first one that is different.</summary>
     public Task<ProxyState> ReadAsync(CancellationToken cancel) => TakeTurnAsync(async () =>
     {
-        var expected = _own ?? None;
         var stores = _own is null ? _places.Where(place => place.Role == PlaceRole.Decides).Select(place => place.Store) : _set;
         foreach (var store in stores)
         {
             var values = await store.ReadAsync(cancel).ConfigureAwait(false) ?? [];
+
+            // Not every system gets both addresses, so it is compared with what this one looks like with our proxy.
+            var expected = _own is null ? None : store.Describe(store.With(values, _own.SocksPort, _own.HttpPort)).FirstOrDefault();
             if (store.Describe(values).FirstOrDefault(state => state != expected) is { } other) return other;
         }
 
-        return expected;
+        return _own?.State ?? None;
     }, cancel);
 
     public Task<Reason?> SetAsync(LocalPorts ports, bool socksOnly, CancellationToken cancel) => TakeTurnAsync(async () =>
     {
         try
         {
-            var own = SystemProxyGuard.Own(ports, socksOnly);
+            var own = new OwnProxy(SystemProxyGuard.Own(ports, socksOnly), ports.Socks, socksOnly ? null : ports.Http);
 
             // With other ports than before, or after a crash, the old values must not count as those of the user.
             if (_own != own && !await PutBackAsync().ConfigureAwait(false)) return NotSet(HeldByAnother);
@@ -84,7 +86,7 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
             _own = own;
             foreach (var place in _places.Where(place => place.Role != PlaceRole.OnlyCleanedUp))
             {
-                var problem = await SetAsync(place.Store, _note, ports.Socks, own.Http is null ? null : ports.Http, cancel).ConfigureAwait(false);
+                var problem = await SetAsync(place.Store, _note, own, cancel).ConfigureAwait(false);
                 if (problem is not null && place.Role == PlaceRole.Decides) return NotSet(problem);
             }
 
@@ -135,13 +137,13 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
     private static Reason NotSet(string detail) => new(ReasonCode.SystemProxyNotSet, detail);
 
     /// <summary>Null: it is set and was read back.</summary>
-    private async Task<string?> SetAsync(IProxyStore store, ProxyNote note, int socksPort, int? httpPort, CancellationToken cancel)
+    private async Task<string?> SetAsync(IProxyStore store, ProxyNote note, OwnProxy proxy, CancellationToken cancel)
     {
         try
         {
             if (await store.ReadAsync(cancel).ConfigureAwait(false) is not { } now) return "There is no desktop here with a proxy setting.";
 
-            var own = store.With(now, socksPort, httpPort);
+            var own = store.With(now, proxy.SocksPort, proxy.HttpPort);
             note.Add(
             [
                 .. from pair in now.Zip(own)
@@ -240,6 +242,8 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
 
     private ImmutableArray<ProxyValue> WithoutLeftover(IProxyStore store, ImmutableArray<ProxyValue> part) =>
         store.Describe(part).All(state => SystemProxyGuard.OwnerOf(state, own: null, _isListening) == ProxyOwner.OwnOld) ? store.Without(part) : part;
+
+    private sealed record OwnProxy(ProxyState State, int SocksPort, int? HttpPort);
 
     /// <summary>One after the other, and never on the thread of the caller: every system can take its time here.</summary>
     private Task<T> TakeTurnAsync<T>(Func<Task<T>> work, CancellationToken cancel) => Task.Run(async () =>

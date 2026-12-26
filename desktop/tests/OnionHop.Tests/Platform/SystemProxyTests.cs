@@ -1,8 +1,10 @@
 using System.Collections.Immutable;
 using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Covering;
 using OnionHop.Platform.Linux;
 using OnionHop.Platform.Proxy;
+using OnionHop.Platform.Windows;
 
 namespace OnionHop.Tests.Platform;
 
@@ -47,9 +49,8 @@ public sealed class SystemProxyTests : IDisposable
 
         Assert.Null(await proxy.SetAsync(Ports, socksOnly, Cancel));
 
-        var ours = socksOnly ? Ours with { Http = null } : Ours;
-        Assert.Equal(ours, desktop.Shown);
-        Assert.Equal(ours, await proxy.ReadAsync(Cancel));
+        Assert.Equal(socksOnly ? Ours with { Http = null } : OursOn(system), desktop.Shown);
+        Assert.Equal(socksOnly ? Ours with { Http = null } : Ours, await proxy.ReadAsync(Cancel));
         Assert.Equal(desktop.Settings, desktop.SeenByPrograms);
         Assert.DoesNotContain("company.example", desktop.Settings, StringComparison.Ordinal);
 
@@ -211,7 +212,7 @@ public sealed class SystemProxyTests : IDisposable
 
         Assert.Equal(ReasonCode.SystemProxyNotSet, reason?.Code);
         Assert.Contains("Another OnionHop", reason?.Detail, StringComparison.Ordinal);
-        Assert.Equal(Ours, desktop.Shown);
+        Assert.Equal(OursOn(system), desktop.Shown);
 
         await first.RestoreAsync();
         Assert.Equal(settings, desktop.Settings);
@@ -334,14 +335,17 @@ public sealed class SystemProxyTests : IDisposable
         Assert.Equal([None, Ours], shown);
     }
 
-    /// <summary>While a VPN is on, Windows looks only at its own setting.</summary>
+    /// <summary>
+    /// While a VPN is on, Windows looks only at its own setting. With "socks" beside the others, Edge and Chrome look up the
+    /// names of WebSockets outside Tor.
+    /// </summary>
     [Fact]
     public async Task Windows_has_the_proxy_for_VPN_connections_too()
     {
         var windows = new FakeWindows();
         await Start(windows).SetAsync(Ports, socksOnly: false, Cancel);
 
-        Assert.Equal("http=127.0.0.1:9080;https=127.0.0.1:9080;socks=127.0.0.1:9050", windows.ForVpn.Server);
+        Assert.Equal("http=127.0.0.1:9080;https=127.0.0.1:9080", windows.ForVpn.Server);
         Assert.Equal(windows.ForOthers, windows.ForVpn);
     }
 
@@ -358,6 +362,31 @@ public sealed class SystemProxyTests : IDisposable
 
         Assert.Equal(vpn, windows.ForVpn);
         Assert.Null(windows.ForOthers.Server);
+    }
+
+    /// <summary>A fresh Windows does, and in some companies nothing works without it. 3.x did not touch that (3.13).</summary>
+    [Fact]
+    public async Task Windows_still_searches_for_a_proxy_when_the_one_of_3x_is_removed()
+    {
+        var windows = new FakeWindows();
+        var fresh = windows.ForOthers;
+        windows.Write(null, fresh with { Flags = fresh.Flags | ProxyFlags.Server, Server = "http=127.0.0.1:9081;https=127.0.0.1:9081;socks=127.0.0.1:9051" });
+
+        await Start(windows).RestoreAsync();
+
+        Assert.Equal(fresh, windows.ForOthers);
+    }
+
+    [Fact]
+    public async Task A_Mac_still_searches_for_a_proxy_when_the_one_of_3x_is_removed()
+    {
+        var mac = new FakeMac();
+        mac.SetByHand(new ProxyState("127.0.0.1:9081", "127.0.0.1:9051", null));
+        mac.SearchForProxies();
+
+        await Start(mac).RestoreAsync();
+
+        Assert.Equal(new ProxyState(null, null, SystemProxyGuard.Searched), mac.Shown);
     }
 
     /// <summary>A network adapter that was pulled out comes back with the settings that it had.</summary>
@@ -435,6 +464,9 @@ public sealed class SystemProxyTests : IDisposable
     };
 
     internal static ImmutableArray<ProxyPlace> PlacesOf(FakeDesktop desktop) => [new ProxyPlace(desktop.Store, PlaceRole.Decides)];
+
+    /// <summary>Windows gets the SOCKS port only if there is nothing else.</summary>
+    private static ProxyState OursOn(string system) => system == "Windows" ? Ours with { Socks = null } : Ours;
 
     private SystemProxy Start(FakeDesktop desktop, int? listening = null)
     {

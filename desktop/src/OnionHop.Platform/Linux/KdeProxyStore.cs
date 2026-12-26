@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using OnionHop.Core.Computer;
+using OnionHop.Core.Covering;
 using OnionHop.Platform.Proxy;
 
 namespace OnionHop.Platform.Linux;
@@ -71,7 +72,7 @@ internal sealed class KdeProxyStore(IToolRunner tools) : IProxyStore
             case null or "" or Off:
                 return [new ProxyState(null, null, null)];
             case WithScript or Search:
-                return [new ProxyState(null, null, byName[Type] == WithScript ? byName[Script] : "wpad")];
+                return [new ProxyState(null, null, byName[Type] == WithScript ? byName[Script] : SystemProxyGuard.Searched)];
         }
 
         var (http, https) = (Address(byName["httpProxy"]), Address(byName["httpsProxy"]));

@@ -52,6 +52,9 @@ public enum ProxyStep
 /// </summary>
 public static class SystemProxyGuard
 {
+    /// <summary>Stands for the address of a script when the system searches the network for a proxy by itself.</summary>
+    public const string Searched = "wpad";
+
     private const string Here = "127.0.0.1:";
 
     /// <summary>3.x took the next free port when one was in use, at most so many further.</summary>
@@ -92,10 +95,11 @@ public static class SystemProxyGuard
 
     /// <summary>
     /// 3.x wrote down nothing about its proxy, so a crashed one is known by its ports only. People also set such an
-    /// address by hand, for example for a Tor of their own, so it counts only if nobody listens there.
+    /// address by hand, for example for a Tor of their own, so it counts only if nobody listens there. It never switched
+    /// off that Windows searches for a proxy by itself, which a fresh Windows does.
     /// </summary>
     private static bool IsLeftByOldVersion(ProxyState now, Func<int, bool> isListening) =>
-        now.AutoConfigUrl is null
+        now.AutoConfigUrl is null or Searched
         && PortOf(now.Socks, Contracts.LocalPorts.Socks) is { } socks && !isListening(socks)
         && (now.Http is null || (PortOf(now.Http, Contracts.LocalPorts.Http) is { } http && !isListening(http)));
 

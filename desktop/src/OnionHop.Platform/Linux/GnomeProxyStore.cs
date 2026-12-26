@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using OnionHop.Core.Computer;
+using OnionHop.Core.Covering;
 using OnionHop.Platform.Proxy;
 
 namespace OnionHop.Platform.Linux;
@@ -67,7 +68,7 @@ internal sealed class GnomeProxyStore(IToolRunner tools) : IProxyStore
         if (values.IsEmpty) return [];
         var byName = values.ToDictionary(value => value.Name, value => value.Value!.Trim('\''));
         if (byName[Mode] == "none") return [new ProxyState(null, null, null)];
-        if (byName[Mode] == "auto") return [new ProxyState(null, null, byName[AutoConfigUrl] is { Length: > 0 } url ? url : "wpad")];
+        if (byName[Mode] == "auto") return [new ProxyState(null, null, byName[AutoConfigUrl] is { Length: > 0 } url ? url : SystemProxyGuard.Searched)];
 
         var (http, https) = (Of("http"), Of("https"));
         return [new ProxyState(http == https ? http : $"{http} {https}", Of("socks"), null)];

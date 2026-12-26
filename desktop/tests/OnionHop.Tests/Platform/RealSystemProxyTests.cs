@@ -1,4 +1,7 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Net;
+using System.Text;
 using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
 using OnionHop.Platform.Proxy;
@@ -34,10 +37,13 @@ public sealed class RealSystemProxyTests : IDisposable
     [InlineData("proxy.example:3128", "proxy.example:1080", null)]
     public async Task Everything_is_as_before_afterwards(string? http, string? socks, string? autoConfigUrl)
     {
-        var before = new ProxyState(http, socks, autoConfigUrl);
-        await RealDesktop.SetByHandAsync(before);
+        await RealDesktop.SetByHandAsync(new ProxyState(http, socks, autoConfigUrl));
         var (settings, dns) = (await RealDesktop.SettingsAsync(), RealDesktop.DnsServers());
         using var proxy = SystemProxy.OfThisComputer(_folder, TimeProvider.System);
+
+        // A fresh Windows also searches for a proxy by itself, and says so here.
+        var before = await proxy.ReadAsync(Cancel);
+        Assert.Equal(new ProxyState(http, socks, autoConfigUrl), before with { AutoConfigUrl = autoConfigUrl });
 
         foreach (var socksOnly in (bool[])[false, true])
         {
@@ -55,26 +61,47 @@ public sealed class RealSystemProxyTests : IDisposable
         await RealDesktop.SetByHandAsync(new ProxyState(null, null, null));
     }
 
-    /// <summary>An onion address opens only if the browser leaves the name to Tor.</summary>
+    /// <summary>
+    /// An onion address opens only if the browser leaves the name to Tor. The page opens WebSockets too: browsers send them
+    /// another way than pages, and on Windows they once went to a SOCKS entry and looked up the names themselves.
+    /// </summary>
     [Theory]
-    [InlineData("edge", false)]
-    [InlineData("edge", true)]
-    [InlineData("chrome", false)]
-    [InlineData("chrome", true)]
-    [InlineData("firefox", false)]
-    [InlineData("firefox", true)]
-    public async Task A_browser_opens_onion_addresses_through_Tor(string browser, bool socksOnly)
+    [InlineData("edge")]
+    [InlineData("chrome")]
+    [InlineData("firefox")]
+    public async Task A_browser_opens_onion_addresses_and_WebSockets_through_Tor(string browser)
     {
         Assert.SkipWhen(RealBrowser.Find(browser) is null, "It is not installed here.");
-        await using var lab = new ProxyLab();
-        using var proxy = SystemProxy.OfThisComputer(_folder, TimeProvider.System);
-        Assert.Null(await proxy.SetAsync(new LocalPorts(lab.Tor.SocksPort.Port, lab.Address.Port, []), socksOnly, Cancel));
+        var atSocksPort = new ConcurrentQueue<string>();
+        await using var socksPort = new ScriptedSite(visitor => FromBrowserAsync(() => NoteNameAsync(visitor, atSocksPort)));
+        await using var lab = new ProxyLab(visitor => FromBrowserAsync(() => ServePageWithWebSocketsAsync(visitor)));
 
-        await RealBrowser.OpenAsync(browser, $"http://{ProxyLab.Onion}/");
-        await proxy.RestoreAsync();
+        await OpenAsync(browser, new LocalPorts(socksPort.EndPoint.Port, lab.Address.Port, []), socksOnly: false);
 
-        Assert.Contains(ProxyLab.Onion, lab.Tor.Requests.Select(request => request.Host));
+        var throughHttp = lab.Tor.Requests.Select(request => request.Host).ToHashSet();
+        Say($"Through HTTP: {string.Join(' ', throughHttp)}. At the SOCKS port: {string.Join(' ', atSocksPort.Distinct())}");
+        Assert.Contains(ProxyLab.Onion, throughHttp);
+        string[] names = [.. throughHttp, .. atSocksPort];
+        Assert.Contains("plain.example", names);
+        Assert.Contains("secret.example", names);
         Assert.DoesNotContain(lab.Tor.Requests, request => !request.IsByName);
+    }
+
+    [Theory]
+    [InlineData("edge")]
+    [InlineData("chrome")]
+    [InlineData("firefox")]
+    public async Task With_SOCKS_only_the_browser_leaves_names_to_Tor_too(string browser)
+    {
+        Assert.SkipWhen(RealBrowser.Find(browser) is null, "It is not installed here.");
+        Assert.SkipWhen(OperatingSystem.IsWindows() && browser != "firefox", "Looks up names itself: a SOCKS proxy of Windows is one of version 4.");
+        var names = new ConcurrentQueue<string>();
+        await using var socksPort = new ScriptedSite(visitor => FromBrowserAsync(() => NoteNameAsync(visitor, names)));
+
+        await OpenAsync(browser, new LocalPorts(socksPort.EndPoint.Port, null, []), socksOnly: true);
+
+        Say($"At the SOCKS port: {string.Join(' ', names.Distinct())}");
+        Assert.Contains(ProxyLab.Onion, names);
     }
 
     /// <summary>The process is killed, as by the task manager or a power cut. The next start puts everything back.</summary>
@@ -126,5 +153,58 @@ public sealed class RealSystemProxyTests : IDisposable
         await proxy.RestoreAsync();
 
         Assert.Equal(new ProxyState(null, null, null), await proxy.ReadAsync(Cancel));
+    }
+
+    private static void Say(string text) => TestContext.Current.TestOutputHelper?.WriteLine(text);
+
+    /// <summary>Browsers also open connections that they never use, or end them in the middle.</summary>
+    private static async Task FromBrowserAsync(Func<Task> answer)
+    {
+        try
+        {
+            await answer();
+        }
+        catch (Exception error) when (error is IOException or TimeoutException)
+        {
+            Say($"One connection was not used to the end: {error.GetType().Name}");
+        }
+    }
+
+    /// <summary>The page takes three seconds, so that the browser has time for its WebSockets.</summary>
+    private static async Task ServePageWithWebSocketsAsync(Visitor visitor)
+    {
+        const string page = "<script>new WebSocket('ws://plain.example/');new WebSocket('wss://secret.example/');</script><img src='/slow'>";
+        var head = await visitor.ReadHeadAsync();
+        if (head.StartsWith("GET /slow", StringComparison.Ordinal)) await Task.Delay(TimeSpan.FromSeconds(3), Cancel);
+        await visitor.SendAsync($"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {page.Length}\r\nConnection: close\r\n\r\n{page}");
+    }
+
+    /// <summary>
+    /// Where a real Tor would listen. FakeTor does not know the old version 4 of SOCKS, with which Firefox follows a system:
+    /// there the address 0.0.0.1 means that the name comes last. Any other address was looked up by the browser itself.
+    /// </summary>
+    private static async Task NoteNameAsync(Visitor visitor, ConcurrentQueue<string> names)
+    {
+        var version = (await visitor.ReadBytesAsync(1))[0];
+        if (version == 4)
+        {
+            var address = new IPAddress((await visitor.ReadBytesAsync(7))[3..]);
+            await visitor.ReadUntilAsync("\0");
+            names.Enqueue(address.Equals(IPAddress.Parse("0.0.0.1")) ? (await visitor.ReadUntilAsync("\0"))[..^1] : $"only an address, {address}");
+            return;
+        }
+
+        await visitor.ReadBytesAsync((await visitor.ReadBytesAsync(1))[0]);
+        await visitor.SendAsync("\u0005\0");
+        var isName = (await visitor.ReadBytesAsync(4))[3] == 3;
+        names.Enqueue(isName ? Encoding.ASCII.GetString(await visitor.ReadBytesAsync((await visitor.ReadBytesAsync(1))[0])) : "only an address");
+    }
+
+    private async Task OpenAsync(string browser, LocalPorts ports, bool socksOnly)
+    {
+        using var proxy = SystemProxy.OfThisComputer(_folder, TimeProvider.System);
+        Assert.Null(await proxy.SetAsync(ports, socksOnly, Cancel));
+        await RealBrowser.OpenAsync(browser, $"http://{ProxyLab.Onion}/");
+        await proxy.RestoreAsync();
     }
 }

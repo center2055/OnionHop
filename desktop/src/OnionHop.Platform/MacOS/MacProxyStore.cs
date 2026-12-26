@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using OnionHop.Core.Computer;
+using OnionHop.Core.Covering;
 using OnionHop.Platform.Proxy;
 
 namespace OnionHop.Platform.MacOS;
@@ -53,7 +54,7 @@ internal sealed class MacProxyStore(IToolRunner tools) : IProxyStore
     ];
 
     public ImmutableArray<ProxyValue> Without(ImmutableArray<ProxyValue> now) =>
-        [.. now.Select(value => value.Name == NotFor ? value : value with { Value = SwitchedOff(value.Value) })];
+        [.. now.Select(value => value.Name is Socks or Web or SecureWeb ? value with { Value = SwitchedOff(value.Value) } : value)];
 
     public ImmutableArray<ProxyState> Describe(ImmutableArray<ProxyValue> values) =>
     [
@@ -61,7 +62,7 @@ internal sealed class MacProxyStore(IToolRunner tools) : IProxyStore
         {
             var byName = service.ToDictionary(value => value.Name, value => value.Value!);
             var (http, https) = (Address(byName[Web]), Address(byName[SecureWeb]));
-            var automatic = byName[AutoDetect] == On ? "wpad" : byName[AutoConfig].StartsWith(On + " ", StringComparison.Ordinal) ? byName[AutoConfig][3..] : null;
+            var automatic = byName[AutoDetect] == On ? SystemProxyGuard.Searched : byName[AutoConfig].StartsWith(On + " ", StringComparison.Ordinal) ? byName[AutoConfig][3..] : null;
             return new ProxyState(http == https ? http : $"{http} {https}", Address(byName[Socks]), automatic);
         }),
     ];

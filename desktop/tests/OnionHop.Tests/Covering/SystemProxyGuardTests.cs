@@ -64,6 +64,7 @@ public sealed class SystemProxyGuardTests
     // Of a session that has crashed. Ports up to 30 further mean that the first ones were in use then.
     [InlineData("127.0.0.1:9081", "127.0.0.1:9051", null, ProxyOwner.OwnOld)]
     [InlineData("127.0.0.1:9111", "127.0.0.1:9081", null, ProxyOwner.OwnOld)]
+    [InlineData("127.0.0.1:9081", "127.0.0.1:9051", SystemProxyGuard.Searched, ProxyOwner.OwnOld)]
     [InlineData(null, "127.0.0.1:9051", null, ProxyOwner.OwnOld)]
 
     // Somebody listens at 9060 and 9090: another OnionHop, or a Tor that the user runs.

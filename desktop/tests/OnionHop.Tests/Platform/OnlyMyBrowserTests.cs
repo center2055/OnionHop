@@ -25,7 +25,7 @@ public sealed class OnlyMyBrowserTests
             await using var bench = new ConnectionBench(proxy);
 
             await bench.ConnectedAsync();
-            Assert.Equal("127.0.0.1:9050", desktop.Shown.Socks);
+            Assert.StartsWith("127.0.0.1:", desktop.Shown.Http ?? desktop.Shown.Socks, StringComparison.Ordinal);
             await bench.DisconnectAsync();
 
             Assert.Equal(before, desktop.Settings);

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using OnionHop.Core.Computer;
+using OnionHop.Core.Covering;
 using OnionHop.Platform.Proxy;
 
 namespace OnionHop.Platform.Windows;
@@ -32,15 +33,18 @@ internal sealed class WindowsProxyStore(IWinInet windows) : IProxyStore
         return Task.FromResult<ImmutableArray<ProxyValue>?>([.. parts.SelectMany(part => ToValues(part, windows.Read(ToDialUp(part))))]);
     }
 
+    /// <summary>
+    /// For Windows "socks" means the old version 4. Edge and Chrome then look up names themselves, outside Tor, and with all
+    /// three entries they do so for each WebSocket. So the SOCKS port is named only if there is nothing else.
+    /// </summary>
     public ImmutableArray<ProxyValue> With(ImmutableArray<ProxyValue> now, int socksPort, int? httpPort)
     {
-        var socks = $"socks=127.0.0.1:{socksPort}";
-        var server = httpPort is null ? socks : $"http=127.0.0.1:{httpPort};https=127.0.0.1:{httpPort};{socks}";
+        var server = httpPort is null ? $"socks=127.0.0.1:{socksPort}" : $"http=127.0.0.1:{httpPort};https=127.0.0.1:{httpPort}";
         return Change(now, proxy => proxy with { Flags = Manual, Server = server, Bypass = ThisComputer });
     }
 
     public ImmutableArray<ProxyValue> Without(ImmutableArray<ProxyValue> now) =>
-        Change(now, proxy => proxy with { Flags = ProxyFlags.Direct, Server = null, Bypass = null });
+        Change(now, proxy => proxy with { Flags = proxy.Flags & ~ProxyFlags.Server, Server = null, Bypass = null });
 
     public ImmutableArray<ProxyState> Describe(ImmutableArray<ProxyValue> values) => [.. ByPart(values).Select(part => Describe(ToProxy(part)))];
 
@@ -63,7 +67,7 @@ internal sealed class WindowsProxyStore(IWinInet windows) : IProxyStore
         if (!proxy.Flags.HasFlag(ProxyFlags.Server) || proxy.Server is null) return new ProxyState(null, null, automatic);
 
         // Windows searches for a proxy in the network first and takes the one that is set only if there is none.
-        if (proxy.Flags.HasFlag(ProxyFlags.AutoDetect)) automatic ??= "wpad";
+        if (proxy.Flags.HasFlag(ProxyFlags.AutoDetect)) automatic ??= SystemProxyGuard.Searched;
 
         var servers = proxy.Server.Split([';', ' '], StringSplitOptions.RemoveEmptyEntries);
         var plain = servers.FirstOrDefault(server => !server.Contains('='));

@@ -22,6 +22,11 @@ internal sealed class FakeMac : FakeTools
 
     public void Unplug() => _services.Remove(Thunderbolt);
 
+    public void SearchForProxies()
+    {
+        foreach (var service in _services.Values) service.Searches = true;
+    }
+
     public override void SetByHand(ProxyState proxy)
     {
         foreach (var service in _services.Where(service => service.Key[0] != '*').Select(service => service.Value))
