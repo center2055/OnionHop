@@ -89,6 +89,16 @@ public sealed class HelperConnectionTests
         Assert.Equal((Plans.Full.AllowLocalNetwork, Plans.Full.EngineUdp), (plan.AllowLocalNetwork, plan.EngineUdp));
     }
 
+    /// <summary>A number would mean something else as soon as somebody adds a word in the middle.</summary>
+    [Fact]
+    public void Every_choice_is_sent_as_a_word()
+    {
+        var choices = typeof(HelperEvent).Assembly.GetTypes().Where(type => type.IsEnum && type.Namespace == typeof(HelperEvent).Namespace && type != typeof(PlanProblem)).ToList();
+
+        Assert.Contains(typeof(BlockState), choices);
+        Assert.All(choices, type => Assert.StartsWith("EnumAsName", HelperJson.Default.Options.GetConverter(type).GetType().Name, StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("""{"$type":"RunProgram","Path":"/bin/sh"}""")]
     [InlineData("""{"KeepBlock":true}""")]

@@ -63,6 +63,38 @@ internal static class TunnelCases
         },
     };
 
+    /// <summary>One of every rule. Where its traffic goes is written in routes.txt.</summary>
+    public static RoutingPlan Everything(TunnelSystem system) => WholeComputer(system) with
+    {
+        EngineUdp = true,
+        Apps =
+        [
+            Through(MatchKind.ExactPath, Program(system, "mail"), "a1B2"),
+            Through(MatchKind.ExactPath, Program(system, "notes"), null),
+            App(MatchKind.ExactPath, Program(system, "chat"), TrafficPath.Direct),
+            App(MatchKind.ExactPath, Program(system, "game"), TrafficPath.Blocked),
+        ],
+        Sites =
+        [
+            Site(SiteKind.Domain, "bank.example", TrafficPath.Direct),
+            Site(SiteKind.Domain, "tracker.example", TrafficPath.Blocked),
+            Listed(SiteKind.Category, "ads", TrafficPath.Blocked, "geosite-ads"),
+            Site(SiteKind.AddressRange, "203.0.113.0/25", TrafficPath.Direct),
+            Site(SiteKind.AddressRange, "203.0.113.128/25", TrafficPath.Blocked),
+            Listed(SiteKind.Country, "xx", TrafficPath.Direct, "geoip-xx"),
+            Listed(SiteKind.Country, "yy", TrafficPath.Blocked, "geoip-yy"),
+        ],
+        AlwaysDirect = [IPEndPoint.Parse("192.0.2.80:3128")],
+        Names = new NamePlan(IPEndPoint.Parse("192.0.2.53:53"), ["corp.example"], ["front.example"]),
+    };
+
+    public static string Program(TunnelSystem system, string name) => name switch
+    {
+        "tor" => WholeComputer(system).EnginePaths[0],
+        "bridge" => WholeComputer(system).EnginePaths[1],
+        _ => system == TunnelSystem.Windows ? $@"C:\Programs\{name}.exe" : $"/opt/programs/{name}",
+    };
+
     private static Dictionary<string, (RoutingPlan, TunnelEnvironment)> Build()
     {
         const TunnelSystem windows = TunnelSystem.Windows, linux = TunnelSystem.Linux, mac = TunnelSystem.MacOS;
@@ -75,6 +107,12 @@ internal static class TunnelCases
 
         Add("whole-computer", plan => plan, windows, linux, mac);
         foreach (var system in (TunnelSystem[])[windows, linux, mac]) Add("some-apps", _ => SomeApps(system), system);
+
+        foreach (var system in (TunnelSystem[])[windows, linux])
+        {
+            Add("everything", _ => Everything(system), system);
+            Add("everything-some-apps", _ => Everything(system) with { Default = TrafficPath.Direct }, system);
+        }
 
         Add("country", plan => plan with { Sites = [Listed(SiteKind.Country, "xx", TrafficPath.Direct, "geoip-xx"), Listed(SiteKind.Country, "yy", TrafficPath.Blocked, "geoip-yy")] }, windows, linux);
         Add("range", plan => plan with { Sites = [Site(SiteKind.AddressRange, "203.0.113.0/25", TrafficPath.Direct), Site(SiteKind.AddressRange, "2001:db8:bad::/48", TrafficPath.Blocked)] }, linux);

@@ -40,6 +40,18 @@ output is in `artifacts/`. A warning is an error.
 No test changes the computer it runs on: no network settings, no firewall, no real Tor. Tests that need this run only on
 GitHub.
 
+The configurations of the tunnel are stored in `tests/OnionHop.Tests/Tunnel/configs`, one file per case of
+`TunnelCases.cs`. If you change them on purpose, write them anew and read the difference in git:
+
+```
+ONIONHOP_WRITE_CONFIGS=1 bash ci/build-and-test.sh StoredConfig
+```
+
+`tests/OnionHop.Tests/Tunnel/routes.txt` says where every kind of connection has to go. A test walks through the rules
+for each row. The workflow `desktop-tunnel-config.yml` shows the stored files to the real sing-box and tries the rows
+with it (`ci/check-tunnel-configs.py`, `ci/tunnel-lab.py`). Start it by hand after a new version of sing-box or a change
+of the rules. Its scripts change the machine and refuse to run anywhere else.
+
 GitHub builds every push to `v4` and `master` that changes this folder. On `v4` a red job does not fail the run, so
 look at the summary of the run.
 

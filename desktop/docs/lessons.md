@@ -115,7 +115,7 @@ the end of this page. A test makes sure that every issue the old program mention
 - [17] If Windows refuses the tunnel an IPv6 address, it starts once more without it, at the start and later. (#81)
 - [18] The app gives a hint when parts of IPv6 are switched off in Windows. (#81)
 - [16, 24] Without IPv6 in the tunnel no IPv6 leaves the computer.
-- [16] The stack, the packet size and the strict route of the tunnel stay adjustable. (#31)
+- [16] The packet size of the tunnel stays adjustable, and its stack on Linux and macOS. The strict route is always on. (#31)
 - [6, 20] Linux uses the gVisor stack, because ufw and firewalld block the other ones. An old "Mixed" is changed once. (#97)
 - [17] The adapter has a new name at every connect on Windows, and OnionHop's old adapters are removed.
 - [17] Only programs started by OnionHop are stopped, never those of another VPN.

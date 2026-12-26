@@ -71,8 +71,14 @@ public sealed class SingBoxConfigTests
         var tunnel = Built(plan => plan with { Options = plan.Options with { PacketSize = size } }).GetProperty("inbounds")[0];
 
         Assert.Equal(size, tunnel.TryGetProperty("mtu", out var written) ? written.GetInt32() : null);
-        Assert.True(tunnel.GetProperty("strict_route").GetBoolean());
     }
+
+    [Theory]
+    [InlineData(TunnelSystem.Windows)]
+    [InlineData(TunnelSystem.Linux)]
+    [InlineData(TunnelSystem.MacOS)]
+    public void Nobody_can_choose_that_programs_get_past_the_tunnel(TunnelSystem system) =>
+        Assert.True(Built(plan => plan, system).GetProperty("inbounds")[0].GetProperty("strict_route").GetBoolean());
 
     [Fact]
     public void The_port_for_onion_names_exists_only_on_windows_and_only_on_this_computer()
@@ -152,7 +158,7 @@ public sealed class SingBoxConfigTests
     {
         string[] with = [.. TunnelCases.All.Where(item => JsonDocument.Parse(SingBoxConfig.Build(item.Value.Plan, item.Value.Environment)).RootElement.TryGetProperty("experimental", out _)).Select(item => item.Key)];
 
-        Assert.Equal(["country.windows", "country.linux", "range.linux"], with);
+        Assert.Equal(["country", "everything", "everything-some-apps", "range"], with.Select(name => name.Split('.')[0]).Distinct().Order());
         Assert.Equal(with, TunnelCases.All.Where(item => SingBoxConfig.NeedsTorReady(item.Value.Plan)).Select(item => item.Key));
     }
 

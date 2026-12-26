@@ -1,0 +1,450 @@
+"""Compares what the real sing-box does with every row of tests/OnionHop.Tests/Tunnel/routes.txt.
+
+    python3 tunnel-lab.py <sing-box> <folder for the results>          (as root)
+
+It builds a computer and an outside world of their own in two network namespaces, so nothing reaches a real network:
+
+    pc     the test programs, sing-box with a stored configuration and a stand-in for Tor's SOCKS port
+    out    the router with its DNS server, a printer behind it, and the internet
+
+The test programs are copies of Python with this file, because sing-box tells programs apart by their path. It runs only
+on a throwaway machine of GitHub and always ends well: the result is in result.md.
+"""
+import json
+import os
+import pathlib
+import shutil
+import socket
+import ssl
+import struct
+import subprocess
+import sys
+import threading
+import time
+
+TUNNEL_TESTS = pathlib.Path(__file__).resolve().parent.parent / "tests" / "OnionHop.Tests" / "Tunnel"
+WORK = pathlib.Path("/opt/programs")
+LAB = WORK / "lab" / "ci" / "tunnel-lab.py"
+ROUTER, TOR_PORT, DNS_BEHIND_TOR = "192.168.7.1", 9050, "192.0.2.53"
+TYPES = {"A": 1, "PTR": 12, "MX": 15, "TXT": 16, "AAAA": 28, "SRV": 33, "HTTPS": 65}
+KINDS = {"tcp": socket.SOCK_STREAM, "udp": socket.SOCK_DGRAM}
+
+
+def read_tables():
+    tables, current = {}, None
+    for line in (TUNNEL_TESTS / "routes.txt").read_text(encoding="utf-8").splitlines():
+        if line.startswith("== "):
+            current = tables.setdefault(line[3:], [])
+        elif line.strip() and not line.startswith("#"):
+            # The mark in brackets says where a row was measured before.
+            current.append([cell.split("[")[0].strip() for cell in line.split("|")])
+    return tables
+
+
+TABLES = read_tables()
+ADDRESSES = dict(TABLES["addresses"])
+
+
+# --- questions and answers of DNS ----------------------------------------------------------------------------------
+
+def pack_name(name):
+    return b"".join(bytes([len(part)]) + part.encode() for part in name.split(".")) + b"\0"
+
+
+def read_question(data):
+    parts, place = [], 12
+    while data[place]:
+        parts.append(data[place + 1:place + 1 + data[place]].decode())
+        place += 1 + data[place]
+    return ".".join(parts).lower(), struct.unpack("!H", data[place + 1:place + 3])[0], place + 5
+
+
+def answer_question(data, who, log):
+    """The router and the server behind Tor know the same names, so only the log tells them apart."""
+    name, number, end = read_question(data)
+    log(f"asked {who} {name} {number}")
+    known = ADDRESSES.get(name)
+    records = {
+        1: socket.inet_aton(known or "0.0.0.0"), 12: pack_name("some.example"), 15: b"\0\1" + pack_name("mail.example"),
+        16: b"\4text", 33: struct.pack("!HHH", 0, 0, 631) + pack_name("some.example"),
+    }
+    record = records.get(number) if known else None
+    head = data[:2] + struct.pack("!HHHHH", 0x8180 | (0 if known else 3), 1, 1 if record else 0, 0, 0)
+    return head + data[12:end] + (b"\xc0\x0c" + struct.pack("!HHIH", number, 1, 60, len(record)) + record if record else b"")
+
+
+def ask(server, name, kind, protocol="udp"):
+    """What came back: a made-up address, a real one, or why there is none."""
+    question = struct.pack("!HHHHHH", 7, 0x0100, 1, 0, 0, 0) + pack_name(name) + struct.pack("!HH", TYPES[kind], 1)
+    with socket.socket(socket.AF_INET, KINDS[protocol]) as sock:
+        sock.settimeout(6)
+        try:
+            sock.connect((server, 53))
+            sock.sendall(question if protocol == "udp" else struct.pack("!H", len(question)) + question)
+            data = sock.recv(2000)[0 if protocol == "udp" else 2:]
+        except TimeoutError:
+            return "no answer"
+        except OSError:
+            return "refused"
+    if len(data) < 12:
+        return "refused"
+    code, count = data[3] & 15, struct.unpack("!H", data[6:8])[0]
+    if code:
+        return {3: "not there", 5: "refused"}.get(code, f"error {code}")
+    if not count:
+        return "empty"
+    made_up = kind == "A" and data[-4] == 198 and data[-3] in (18, 19) or kind == "AAAA" and data[-16:-14] == b"\xfd\x6f"
+    return "fake" if made_up else "real"
+
+
+# --- the test programs ---------------------------------------------------------------------------------------------
+
+def hello(name):
+    """The first packet of an encrypted connection, which says the name of the site."""
+    out = ssl.MemoryBIO()
+    try:
+        ssl.create_default_context().wrap_bio(ssl.MemoryBIO(), out, server_hostname=name).do_handshake()
+    except ssl.SSLWantReadError:
+        return out.read()
+
+
+def ping(address):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_ICMP) as sock:
+        sock.settimeout(3)
+        sock.setsockopt(socket.IPPROTO_IP, 11, 1)  # IP_RECVERR: a refusal becomes an error
+        try:
+            sock.connect((address, 0))
+            sock.send(struct.pack("!BBHHH", 8, 0, 0xF7FE, 0, 1))
+            sock.recv(1000)
+            return "direct"
+        except TimeoutError:
+            return "no answer"
+        except OSError:
+            return "refused"
+
+
+def attempt(target, protocol, port, says):
+    if port == 53:
+        return {"fake": "tunnel answers", "real": "direct"}.get(found := ask(target, "site.example", "A", protocol), found)
+    try:
+        family = socket.AF_INET if protocol == "icmp" else socket.AF_UNSPEC
+        address = socket.getaddrinfo(target, port or None, family, KINDS.get(protocol, socket.SOCK_DGRAM))[0]
+    except socket.gaierror as error:
+        return "refused" if error.errno == socket.EAI_AGAIN else "no address"
+    if protocol == "icmp":
+        return ping(address[4][0])
+    with socket.socket(address[0], address[1]) as sock:
+        sock.settimeout(6)
+        try:
+            sock.connect(address[4])
+            sock.sendall(hello(says) if says else b"question")
+            return sock.recv(1000).decode() or "refused"
+        except TimeoutError:
+            return "no answer"
+        except OSError:
+            return "refused"
+
+
+def fire(target, port):
+    """One packet per socket, which is closed at once: sing-box then finds no program for it."""
+    for _ in range(20):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.sendto(b"gone", (target, port))
+        time.sleep(0.02)
+    return ""
+
+
+# --- the other sides -----------------------------------------------------------------------------------------------
+
+def serve(role, log_file):
+    out = open(log_file, "a", buffering=1, encoding="utf-8")
+
+    def log(line):
+        out.write(line + "\n")
+
+    def start(work, *values):
+        threading.Thread(target=work, args=values, daemon=True).start()
+
+    def take(sock, size):
+        data = b""
+        while len(data) < size and (part := sock.recv(size - len(data))):
+            data += part
+        return data
+
+    def questions(sock, who):
+        while len(size := take(sock, 2)) == 2:
+            answer = answer_question(take(sock, struct.unpack("!H", size)[0]), who, log)
+            sock.sendall(struct.pack("!H", len(answer)) + answer)
+
+    def tcp(sock, port):
+        with sock:
+            if port == 53:
+                questions(sock, "network")
+            elif sock.recv(4000):
+                sock.sendall(b"direct")
+
+    def udp(address, port):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.bind((address, port))
+        while True:
+            data, sender = sock.recvfrom(4000)
+            log(f"udp {address} {port} {'gone' if data == b'gone' else ''}")
+            sock.sendto(answer_question(data, "network", log) if port == 53 else b"direct", sender)
+
+    def socks(sock):
+        """Tor's side of SOCKS 5: takes the login, writes down what is wanted and lets nothing out."""
+        with sock:
+            methods, login = take(sock, take(sock, 2)[1]), ""
+            sock.sendall(b"\5\2" if 2 in methods else b"\5\0")
+            if 2 in methods:
+                user = take(sock, take(sock, 2)[1]).decode()
+                login = f", login {take(sock, take(sock, 1)[0]).decode()}" + ("" if user == "<torS0X>0" else f" as {user}")
+                sock.sendall(b"\1\0")
+            _, command, _, kind = take(sock, 4)
+            if kind == 3:
+                host = take(sock, take(sock, 1)[0]).decode()
+            else:
+                host = socket.inet_ntop(*((socket.AF_INET, take(sock, 4)) if kind == 1 else (socket.AF_INET6, take(sock, 16))))
+            port = struct.unpack("!H", take(sock, 2))[0]
+            log(f"tor {host} {port}{login}{'' if command == 1 else ' NOT A CONNECTION'}")
+            sock.sendall(b"\5\0\0\1\0\0\0\0\0\0" if command == 1 else b"\5\7\0\1\0\0\0\0\0\0")
+            if (host, port) == (DNS_BEHIND_TOR, 53):
+                questions(sock, "through-tor")
+            elif sock.recv(4000):
+                sock.sendall(f"Tor{login} to {host}".encode())
+
+    def listen(work, family, address, port, *values):
+        server = socket.create_server((address, port), family=family, backlog=128, dualstack_ipv6=family == socket.AF_INET6)
+        while True:
+            start(work, server.accept()[0], *values)
+
+    if role == "tor":
+        listen(socks, socket.AF_INET, "127.0.0.1", TOR_PORT)
+    targets = {(row[1].split(" ")[0], *row[2].split(" ")) for row in TABLES["connections"]}
+    for port in {int(way[1]) for _, *way in targets if way[0] == "tcp"}:
+        start(listen, tcp, socket.AF_INET6, "::", port, port)
+    for address, port in {(ADDRESSES.get(target, target), int(way[1])) for target, *way in targets if way[0] == "udp"} | {(ROUTER, 53)}:
+        if address[0].isdigit() and not address.startswith("198.1"):
+            start(udp, address, port)
+    threading.Event().wait()
+
+
+# --- the computer --------------------------------------------------------------------------------------------------
+
+class Lab:
+    def __init__(self, box, results):
+        self.box, self.results = box, pathlib.Path(results)
+        self.log, self.wire = self.results / "outside.log", self.results / "wire.txt"
+        self.lines, self.running = [], []
+
+    def say(self, line):
+        print(line, flush=True)
+        self.lines.append(line)
+
+    def inside(self, name, *command, **options):
+        return subprocess.Popen(["ip", "netns", "exec", name, *map(str, command)], stdin=subprocess.DEVNULL, **options)
+
+    def build(self):
+        def sh(text):
+            subprocess.run(["bash", "-ec", text], check=True, timeout=60)
+
+        sh(f"""
+            mkdir -p /etc/netns/pc; printf 'search corp.example\\nnameserver {ROUTER}\\n' > /etc/netns/pc/resolv.conf
+            for n in pc out; do ip netns add $n; ip netns exec $n sysctl -qw net.ipv6.conf.all.accept_dad=0 net.ipv6.conf.default.accept_dad=0 net.ipv4.conf.all.rp_filter=0 net.ipv4.conf.default.rp_filter=0; ip -n $n link set lo up; done
+            ip netns exec pc sysctl -qw net.ipv4.ping_group_range='0 2147483647'
+            ip link add eth0 netns pc type veth peer name lan0 netns out
+            ip -n out addr add {ROUTER}/24 dev lan0; ip -n out addr add fd77::1/64 dev lan0 nodad; ip -n out link set lan0 up
+            ip -n pc addr add 192.168.7.10/24 dev eth0; ip -n pc addr add fd77::10/64 dev eth0 nodad; ip -n pc link set eth0 up
+            ip -n pc route add default via {ROUTER}; ip -n pc -6 route add default via fd77::1
+            for net in 192.168.1.0/24 192.0.2.0/24 198.51.100.0/24 203.0.113.0/24; do ip -n out route add local $net dev lo; done
+            ip -n out -6 route add local 2001:db8::/32 dev lo""")
+        self.start(self.inside("out", sys.executable, __file__, "serve", "out", self.log))
+        self.start(self.inside("pc", sys.executable, __file__, "serve", "tor", self.log))
+
+    def start(self, process):
+        self.running.append(process)
+        return process
+
+    def program(self, name):
+        """Where the stored configurations expect the program."""
+        path = pathlib.Path(self.engine[["tor", "bridge"].index(name)]) if name in ("tor", "bridge") else WORK / name
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(os.path.realpath(sys.executable), path)
+        return path
+
+    def run(self, name, *command):
+        done = subprocess.run(["ip", "netns", "exec", "pc", "setpriv", "--reuid=65534", "--regid=65534", "--clear-groups", self.program(name), LAB, *map(str, command)],
+                              capture_output=True, text=True, timeout=60, env={"PYTHONHOME": "/usr", "PATH": "/usr/sbin:/usr/bin"})
+        return done.stdout.strip() if done.returncode == 0 else f"the test program failed: {done.stderr.strip()[-200:]}"
+
+    def tunnel(self, name, change=None):
+        """Starts sing-box with a stored configuration. "change" takes a rule away to see whether that is found."""
+        config = json.loads((TUNNEL_TESTS / "configs" / f"{name}.linux.json").read_text(encoding="utf-8"))
+        self.engine = next(rule["process_path"] for rule in config["route"]["rules"] if "process_path" in rule)
+        if change:
+            change(config)
+        for entry in config["route"].get("rule_set", []):
+            wanted = [value for tag, value in TABLES["lists"] if tag == entry["tag"]]
+            source = pathlib.Path(entry["path"]).with_suffix(".json")
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_text(json.dumps({"version": 2, "rules": [{"ip_cidr" if "/" in wanted[0] else "domain_suffix": wanted}]}))
+            subprocess.run([self.box, "rule-set", "compile", source, "-o", entry["path"]], check=True, timeout=30)
+        file, output = self.results / "running.json", self.results / f"{name}.log"
+        file.write_text(json.dumps(config))
+        # Without this, sing-box finds the name service of the real machine and changes its settings.
+        hidden = ["sh", "-c", 'mount -t tmpfs tmpfs /run/dbus && exec "$@"', "sh"]
+        with open(output, "w") as log:
+            box = self.start(self.inside("pc", *hidden, self.box, "run", "--disable-color", "-c", file, stdout=log, stderr=subprocess.STDOUT))
+        for _ in range(100):
+            if "sing-box started" in output.read_text() or box.poll() is not None:
+                break
+            time.sleep(0.1)
+        if box.poll() is not None:
+            raise RuntimeError(f"sing-box did not start with {name}: {output.read_text()[-500:]}")
+        time.sleep(1)
+        if control := config.get("experimental", {}).get("clash_api"):
+            self.say(f"- {name}: before Tor is ready country.example gives **{self.run('mail', 'ask', ROUTER, 'country.example', 'A')}** (expected fake)")
+            script = f"import urllib.request as u; print(u.urlopen(u.Request('http://{control['external_controller']}/configs', b'{{\"mode\":\"ready\"}}', {{'Authorization': 'Bearer {control['secret']}'}}, method='PATCH')).status)"
+            done = subprocess.run(["ip", "netns", "exec", "pc", sys.executable, "-c", script], capture_output=True, text=True, timeout=20)
+            self.say(f"- {name}: the switch \"Tor is ready\" answers {done.stdout.strip() or done.stderr[-200:]} (expected 204)")
+        return box
+
+    def stop(self, process):
+        process.terminate()
+        process.wait(20)
+        time.sleep(0.5)
+
+    # --- the tables ---
+
+    def connection(self, row, column):
+        """None, or what is not as the table says."""
+        program, target, way, expected = row[0], row[1], row[2].split(" "), row[column]
+        target, _, says = target.partition(" (")
+        port = int(way[1]) if len(way) > 1 else 0
+        if program == "nobody" and way[0] == "udp":
+            before = self.count_gone(target, port)
+            self.run("mail", "fire", target, port)
+            time.sleep(1)
+            got = "refused" if self.count_gone(target, port) == before else "direct"
+        else:
+            got = self.run("mail" if program == "nobody" else program, "attempt", target, way[0], port, says.rstrip(")"))
+        way_out, _, host = got.partition(" to ")
+        # Tor must get the name and never an address that was looked up elsewhere.
+        fits = way_out == expected and (not host or host == target)
+        return None if fits else f"{program} to {row[1]}, {row[2]}: expected {expected}, but {got}"
+
+    def count_gone(self, target, port):
+        return self.log.read_text().splitlines().count(f"udp {target} {port} gone")
+
+    def question(self, row):
+        program, name, kind, expected = row[:4]
+        # In capitals, because the tunnel must find its rules for them too.
+        got = self.run(program, "ask", ROUTER, name.upper(), kind)
+        if got != "fake":
+            asked = [line.split(" ")[1] for line in self.log.read_text().splitlines() if line.startswith("asked ") and line.split(" ")[2:] == [name, str(TYPES[kind])]]
+            got = asked[-1] if asked and got in ("real", "not there") else got
+        return None if got == expected else f"{program} asks for {name} {kind}: expected {expected}, but {got}"
+
+    def capture(self, rows, column):
+        """Runs rows while everything on the network card is written down. Returns what was wrong and the packets."""
+        with open(self.wire, "w") as file:
+            card = self.inside("pc", "tcpdump", "-i", "eth0", "-nn", "-l", "--immediate-mode", "ip or (ip6 and not icmp6)", stdout=file, stderr=subprocess.DEVNULL)
+            time.sleep(2)
+            wrong = [problem for row in rows if (problem := self.connection(row, column))]
+            time.sleep(1)
+            self.stop(card)
+        return wrong, self.wire.read_text().splitlines()
+
+    def table(self, name, column):
+        box = self.tunnel(name)
+        # A TCP connection always has a sender.
+        rows = [row for row in TABLES["connections"] if not (row[0] == "nobody" and row[2].startswith("tcp"))]
+        silent = [row for row in rows if row[0] == "mail" and row[column] != "direct"]
+        wrong, packets = self.capture(silent, column)
+        wrong += [problem for row in rows if row not in silent and (problem := self.connection(row, column))]
+        questions = TABLES["questions"] if column == 3 else []
+        wrong += [problem for row in questions if (problem := self.question(row))]
+        self.say(f"- {name}: **{len(rows) + len(questions) - len(wrong)} of {len(rows) + len(questions)}** rows as in the table, {len(TABLES['connections']) - len(rows)} rows cannot be tried here")
+        self.say(f"- {name}: **{len(packets)} packets** on the network card during {len(silent)} rows of the Tor program (expected 0)")
+        self.stop(box)
+        return [f"{name}: {problem}" for problem in wrong + packets[:5]]
+
+    def fault(self, title, leave_out, rows):
+        """A rule is missing. The rows that belong to it have to notice."""
+        def change(config):
+            rules = config["route"]["rules"]
+            left = [rule for rule in rules if not leave_out(rule)]
+            if len(left) != len(rules) - 1:
+                raise RuntimeError(f"{title}: {len(rules) - len(left)} rules instead of one")
+            config["route"]["rules"] = left
+
+        box = self.tunnel("everything-some-apps", change)
+        wrong, packets = self.capture([row for row in TABLES["connections"] if rows(row)], 4)
+        self.stop(box)
+        self.say(f"- planted fault, {title}: {len(wrong)} rows wrong and {len(packets)} packets on the network card (expected both above 0)")
+        return [] if wrong and packets else [f"The planted fault was not found: {title}"]
+
+    def without_ipv6(self):
+        subprocess.run(["ip", "netns", "exec", "pc", "sysctl", "-qw", "net.ipv6.conf.all.disable_ipv6=1"], check=True, timeout=20)
+        expected = {"AAAA": "empty", "A": "fake"}
+        box = self.tunnel("no-ipv6")
+        got = {kind: self.run("other", "ask", ROUTER, "site.example", kind) for kind in expected}
+        way, _, seconds = self.run("other", "timed", "site.example", "tcp", 443, "").rpartition(" ")
+        self.stop(box)
+        self.say(f"- no-ipv6 on a computer without IPv6: {got}, a site goes to \"{way}\" after {seconds} s")
+        box = self.tunnel("no-ipv6", lambda config: config["dns"]["rules"].pop(0))
+        self.say(f"- for comparison without the rule for AAAA: {self.run('other', 'ask', ROUTER, 'site.example', 'AAAA')}, a site after {self.run('other', 'timed', 'site.example', 'tcp', 443, '').rpartition(' ')[2]} s")
+        self.stop(box)
+        return [] if got == expected and way == "Tor to site.example" and float(seconds) < 1 else [f"no-ipv6: {got}, {way}, {seconds} s"]
+
+    def everything(self):
+        self.build()
+        time.sleep(2)
+        problems = self.table("everything", 3) + self.table("everything-some-apps", 4)
+        problems += self.fault("the way of the Tor program is missing", lambda rule: rule.get("outbound") == "tor-app1" and "domain_suffix" not in rule,
+                               lambda row: row[0] == "mail" and row[4].startswith("Tor") and "onion" not in row[1])
+        problems += self.fault("packets without a program are not refused", lambda rule: rule.get("type") == "logical" and rule["action"] == "reject",
+                               lambda row: row[0] == "nobody" and row[2].startswith("udp"))
+        return problems + self.without_ipv6()
+
+
+def main(box, results):
+    if os.environ.get("ONIONHOP_DISPOSABLE_MACHINE") != "1":
+        sys.exit("This changes network settings. It runs only on a throwaway machine.")
+    pathlib.Path(results).mkdir(parents=True, exist_ok=True)
+    WORK.mkdir(parents=True, exist_ok=True)
+    lab = Lab(box, results)
+    try:
+        # The test programs run as nobody, who cannot read the folder of the repository.
+        for file, place in ((__file__, LAB), (TUNNEL_TESTS / "routes.txt", LAB.parent.parent / "tests" / "OnionHop.Tests" / "Tunnel" / "routes.txt")):
+            place.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(file, place)
+        problems = lab.everything()
+    except Exception as error:
+        problems = [f"The lab broke off: {type(error).__name__}: {error}"]
+    finally:
+        for process in lab.running:
+            if process.poll() is None:
+                process.terminate()
+    text = [f"## {'RED' if problems else 'GREEN'}: the real sing-box and routes.txt", *lab.lines, *(f"- WRONG {problem}" for problem in problems)]
+    (lab.results / "result.md").write_text("\n".join(text) + "\n", encoding="utf-8")
+    print("\n".join(text))
+
+
+if __name__ == "__main__":
+    command, *values = sys.argv[1:]
+    if command == "serve":
+        serve(*values)
+    elif command == "ask":
+        print(ask(*values))
+    elif command == "attempt":
+        print(attempt(values[0], values[1], int(values[2]), values[3]))
+    elif command == "timed":
+        begin = time.monotonic()
+        found = attempt(values[0], values[1], int(values[2]), values[3])
+        print(found, round(time.monotonic() - begin, 2))
+    elif command == "fire":
+        print(fire(values[0], int(values[1])))
+    else:
+        main(command, *values)
