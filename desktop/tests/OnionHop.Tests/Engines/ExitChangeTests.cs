@@ -86,6 +86,19 @@ public sealed class ExitChangeTests : SessionTests
         await Assert.ThrowsAsync<TimeoutException>(() => session.Exited.WaitAsync(TimeSpan.FromSeconds(1), Cancel));
     }
 
+    /// <summary>A choice can come from the command line, and what is no country could be a command of its own.</summary>
+    [Fact]
+    public async Task What_is_neither_a_country_nor_a_relay_is_refused_while_connected()
+    {
+        var session = await Bench.ConnectedAsync(Good);
+        foreach (var pin in new RelayPin[] { new RelayPin.Country("de}\r\nSIGNAL HALT"), new RelayPin.Relay("Jane") })
+        {
+            Assert.Equal(ReasonCode.ConfigRefused, (await session.ChangeExitAsync(pin, Cancel))!.Code);
+        }
+
+        Assert.Null(await session.TakeNewRouteAsync(Cancel));
+    }
+
     [Fact]
     public async Task A_refused_change_during_the_start_leaves_the_old_exit()
     {
