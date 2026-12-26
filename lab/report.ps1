@@ -489,8 +489,17 @@ function Report-FinalMore {
     Row $g 'no rule for the own DNS server, its range refused by the rule for old addresses' 'answer all the same: the tunnel takes these questions before the rules' "names ready after $($late.readyMs) ms (-1 = never); own question: $(Txt $R.gd2); site: $(Txt $R.gd3)" ($late.started -and $late.readyMs -ge 0 -and (Fake4 $R.gd2) -and (IsTor $R.gd3))
 
     $g = 'Shared plan, whole computer, port for .onion in the same configuration'
-    Row $g 'proxy file (PAC) for .onion only, .NET program' 'Tor gets the name' ("$($R.ow1); Tor: $(TorText 'ow1')" + (Leak 'ow1')) (@(TorSaw 'ow1' | Where-Object { $_.atyp -eq 'name' }).Count -gt 0 -and (NoLeak 'ow1'))
-    Row $g 'the same program, ordinary name' 'as always: through the tunnel' ("$($R.ow2); Tor: $(TorText 'ow2')" + (Leak 'ow2')) (@(TorConnects 'ow2').Count -gt 0 -and (NoLeak 'ow2'))
+    function Named([string]$id) { return @(TorSaw $id | Where-Object { $_.atyp -eq 'name' -and $_.host -like '*.onion' }) }
+    Row $g 'proxy file (PAC) for .onion only, .NET program started afterwards' 'Tor gets the name' ("$($R.ow1); Tor: $(TorText 'ow1')" + (Leak 'ow1')) (@(Named 'ow1').Count -gt 0 -and (NoLeak 'ow1'))
+    Row $g '.NET program that used the web before, only the registry value is written' 'fact' ("before: $($R.ow0); now: $($R.ow4); Tor: $(TorText 'ow4')" + (Leak 'ow4')) 'info'
+    Row $g 'the same, after Windows was told about the change (InternetSetOption)' 'fact' ("told: $($R.pactoldok); $($R.ow5); Tor: $(TorText 'ow5')" + (Leak 'ow5')) 'info'
+    foreach ($b in 'chrome', 'edge', 'firefox') {
+        $first = @(Named "y$b" | Sort-Object t)[0]
+        $when = if ($first) { "first .onion at Tor $([Math]::Round($first.t - $R.pacset, 1)) s after the registry value, $([Math]::Round($first.t - $R.pactold, 1)) s after Windows was told" } else { 'no .onion at Tor' }
+        $used = @(TorSaw "y$b" | Where-Object { $_.host -like '*.names.example' }).Count -gt 0
+        Row $g "$b that is open already and used the web before the proxy file was set" 'Tor gets the name' ("installed: $($R["y$b"]); used the tunnel before: $used; $when" + (Leak "y$b")) $(if ($R["y$b"] -and $used) { $first -and $first.t -gt $R.pacset -and (NoLeak "y$b") } else { 'info' })
+    }
+    Row $g 'ordinary name while the proxy file is set' 'as always: through the tunnel' ("$($R.ow2); Tor: $(TorText 'ow2')" + (Leak 'ow2')) (@(TorConnects 'ow2').Count -gt 0 -and (NoLeak 'ow2'))
     foreach ($b in 'chrome', 'edge', 'firefox') { Row $g "proxy file (PAC) for .onion only, $b" 'Tor gets the name' ("installed: $($R["x$b"]); Tor: $(TorText "x$b")" + (Leak "x$b")) $(if ($R["x$b"]) { @(TorSaw "x$b" | Where-Object { $_.atyp -eq 'name' }).Count -gt 0 -and (NoLeak "x$b") } else { 'info' }) }
 
     $g = 'Shared plan without a country rule'
@@ -510,6 +519,13 @@ function Report-FinalMore {
     Row $g 'TXT question / TXT question for a name that does not exist' 'through Tor / known at once' "$(Way 'gb12') / $(Way 'gb13')" (@($R.gb12.ans).Count -gt 0 -and (NoLeak 'gb12') -and $R.gb13.ms -lt $quick -and @($R.gb13.ans).Count -eq 0 -and (NoLeak 'gb13'))
     Row $g 'HTTPS question' 'empty, nobody is asked' (Way 'gb16') ($R.gb16 -and @($R.gb16.ans).Count -eq 0 -and @(TorSaw 'gb16').Count -eq 0 -and (NoLeak 'gb16'))
     Row $g 'the check of OnionHop itself, asked by a program that goes direct' 'Tor, login check' (Way 'gb14') ((IsTor $R.gb14 'check') -and (NoLeak 'gb14'))
+
+    $g = 'Shared plan, attached network and the network DNS server in route_address too, beside the quarters'
+    Row $g 'blocked program, address in the attached network' 'refused' (Txt $R.gr1) ($R.gr1.err -like '*Refused*')
+    Row $g 'direct program, site by name' 'direct' (Way 'gr3') ((IsNet $R.gr3) -and @(TorSaw 'gr3').Count -eq 0)
+    Row $g 'Tor program, site by name' 'Tor gets the name, own login' (Way 'gr6') (ToTor 'gr6' 'app1')
+    Row $g 'own question of a direct program to the network DNS server' 'caught' (Way 'gr4') ((Fake4 $R.gr4) -and (NoLeak 'gr4'))
+    Row $g 'own question of a Tor program to the network DNS server' 'caught' (Way 'gr5') ((Fake4 $R.gr5) -and (NoLeak 'gr5'))
 
     $g = 'One packet per socket, 40 sockets: how many leave the computer'
     Row $g 'whole computer, Tor program' '0' "$(Left 4483) of $($R.gf2.sent)" ((Left 4483) -eq 0 -and $R.gf2.sent -eq 40)

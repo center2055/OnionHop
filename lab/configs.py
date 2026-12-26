@@ -242,6 +242,7 @@ def main():
         "final-some": oneplan.build({**final, "default": "direct"}),
         "final-some-open": oneplan.build({**final, "default": "direct", "test_unknown_open": True}),
         "final-plain": oneplan.build({**final, "sites": final_sites[:4]}),       # no country, no range
+        "final-attached": oneplan.build({**final, "sites": final_sites[:4], "attached": env["lanRoutes"]}),
         "final-front": oneplan.build({**final, "test_dns": "front"}),
         "final-late": oneplan.build({**final, "test_dns": "late"}),
         "final-real": oneplan.build({**final, "socks": 19150, "sites": final_sites[:1] + final_sites[4:5], "engine_names": ["@ENGINENAMES@"],

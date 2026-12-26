@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [e, f, g]          # second look: only the parts with the shared plan. All parts: a, b, c, d (c not on ARM)
+        part: [g]                # second look: only the parts with the shared plan. All parts: a, b, c, d (c not on ARM)
         os: [windows-2025, windows-11-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35

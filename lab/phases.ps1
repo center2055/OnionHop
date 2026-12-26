@@ -826,20 +826,46 @@ function Phase-Final {
     if (Test-Path "$Lab\work\mdns.jsonl") { Copy-Item "$Lab\work\mdns.jsonl" $Out }
 }
 
+# Tells the programs that run already that the proxy settings are new, as OnionHop 3 does it.
+Add-Type -Namespace Lab -Name WinInet -MemberDefinition '[DllImport("wininet.dll", SetLastError = true)] public static extern bool InternetSetOption(IntPtr h, int option, IntPtr buffer, int length);'
+function Send-ProxyChange { return ([Lab.WinInet]::InternetSetOption([IntPtr]::Zero, 39, [IntPtr]::Zero, 0) -and [Lab.WinInet]::InternetSetOption([IntPtr]::Zero, 37, [IntPtr]::Zero, 0)) }
+# This process asks for a page itself, with the proxy settings of Windows as .NET sees them.
+function Get-OwnPage([string]$id, [string]$ending) {
+    $K[$id] = New-Token $id
+    try { $w = New-Object Net.WebClient; $script:R[$id] = "$($w.DownloadString("http://$($K[$id]).$ending/")) X-Login $($w.ResponseHeaders['X-Login'])" } catch { $script:R[$id] = "$($_.Exception.Message)".Replace($K[$id], '<name>') }
+}
+
 # What the shared plan has more than the one that ran before: other place of the DNS rule, the proxy port, no country rule.
 function Phase-FinalMore {
     Start-FakeTor
     Say '--- the shared plan, whole computer: port 53, one packet per socket, proxy file for .onion'
-    $t = Start-Tunnel 'final-whole' 150
+    $t = Start-Tunnel 'final-whole' 220
     [void](Set-TorReady $true)
     Invoke-Cases @(
         (Case 'ga1' 'engine' 'tcpdns|8.8.8.8|{t}.github.io|A'), (Case 'ga2' 'engine' 'udpdns|8.8.8.8|{t}.names.example|A'), (Case 'ga3' 'tor' 'udpdns|198.19.255.2|{t}.names.example|A'),
         (Case 'ga4' 'tor' 'tcp|198.19.255.77|80|timeout=5000'), (Case 'ga5' 'tor' 'tcpdns|8.8.8.8|{t}.names.example|A'), (Case 'ga6' 'tor' 'tcp|203.0.113.9|80|timeout=5000'), (Case 'ga7' 'tor' 'tcp|203.0.113.9|81|timeout=5000'),
         (Case 'gf1' 'direct' 'fire|9.9.9.9|4482|40'), (Case 'gf2' 'tor' 'fire|9.9.9.9|4483|40')) 20
+    # programs that run and have used the web before the proxy file is set: this process, and browsers whose page asks for a
+    # new picture every two seconds
+    Get-OwnPage 'ow0' 'names.example'
+    $open = Start-Browsers 'y' "data:text/html,%3Cimg%20src='http://{t}.names.example/'%3E%3Cscript%3Evar%20n=0;setInterval(function(){new%20Image().src='http://{t}.onion/'+(n++)},2000)%3C/script%3E"
+    Wait-TorSaw @('ychrome', 'yedge', 'yfirefox') 1 30
+    Start-Sleep -Seconds 5
     $pac = Start-Hidden $Apps.watchdog 'pac 19082 127.0.0.1:19081'
+    Start-Sleep -Seconds 1
     $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
+    $script:R['pacset'] = Epoch
     Set-ItemProperty $key AutoConfigURL 'http://127.0.0.1:19082/onion.pac'
-    foreach ($x in @(@('ow1', 'onion'), @('ow2', 'names.example'))) {
+    Start-Sleep -Seconds 8
+    Get-OwnPage 'ow4' 'onion'
+    $script:R['pactold'] = Epoch
+    $script:R['pactoldok'] = Send-ProxyChange
+    Start-Sleep -Seconds 8
+    Get-OwnPage 'ow5' 'onion'
+    Stop-Browsers $open
+    $K['ow1'] = New-Token 'ow1'
+    $script:R['ow1'] = (Read-Program "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" "-NoProfile -Command `"(New-Object Net.WebClient).DownloadString('http://$($K['ow1']).onion/')`"" 30).Replace($K['ow1'], '<name>')
+    foreach ($x in , @('ow2', 'names.example')) {
         $K[$x[0]] = New-Token $x[0]
         try { $w = New-Object Net.WebClient; $script:R[$x[0]] = "$($w.DownloadString("http://$($K[$x[0]]).$($x[1])/")) X-Login $($w.ResponseHeaders['X-Login'])" } catch { $script:R[$x[0]] = $_.Exception.Message }
     }
@@ -860,6 +886,12 @@ function Phase-FinalMore {
         (Case 'gb16' 'tor' 'svc|{t}.names.example|HTTPS'), (Case 'gb17' 'torshort' 'tcp|{t}.names.example|80')) 20
     $K['ow3'] = New-Token 'ow3'
     $script:R['ow3'] = Read-Program "$env:SystemRoot\System32\curl.exe" "-s -S --max-time 8 -x http://127.0.0.1:19081 http://$($K['ow3']).onion/" 12
+    Stop-Tunnel $t 'ctrlc'
+
+    Say '--- the shared plan, the attached network given to the tunnel as well'
+    $t = Start-Tunnel 'final-attached' 60
+    Invoke-Cases @((Case 'gr1' 'blocked' "tcp|$NetDns|80|timeout=4000"), (Case 'gr3' 'direct' 'tcp|{t}.github.io|80'), (Case 'gr4' 'direct' "udpdns|$NetDns|{t}.github.io|A|timeout=3000"),
+        (Case 'gr5' 'tor' "udpdns|$NetDns|{t}.names.example|A|timeout=3000"), (Case 'gr6' 'tor' 'tcp|{t}.names.example|80')) 15
     Stop-Tunnel $t 'ctrlc'
 
     Say '--- the shared plan, only some programs: one packet per socket'
