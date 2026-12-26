@@ -1,0 +1,9 @@
+name: Reporter of experiment E5
+description: Uploads the trace of this throwaway machine every few seconds, so that a machine that disappears still leaves something behind.
+inputs:
+  part:
+    description: Name of the job, part of the names of the uploads
+    required: true
+runs:
+  using: node20
+  main: start.js

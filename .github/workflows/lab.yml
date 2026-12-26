@@ -7,10 +7,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: v4-lab-e5
+  group: v4-lab-e5-${{ github.run_id }}
   cancel-in-progress: false
 jobs:
   linux:
+    if: false       # settled in run 51681331860
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     continue-on-error: true
@@ -38,15 +39,21 @@ jobs:
   windows:
     name: windows (${{ matrix.part }})
     runs-on: windows-2025
-    timeout-minutes: 40
+    timeout-minutes: 120        # GitHub notices a lost machine after 45 minutes. That has to come first: a job that runs into its limit counts as cancelled.
     continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
-        part: [main, main-2, main-3, six, stress, together, apps, loop-wsl-1, loop-wsl-2, loop-tunnel-1, loop-tunnel-2, loop-both-1, loop-both-2]
+        part: [main-1, main-2, main-3, main-4, main-5, main-6, main-7, main-8, main-9, main-10, main-11, main-12, whole-1, whole-2, whole-3, restart-1]
     steps:
       - uses: actions/checkout@v4
         continue-on-error: true
+      - name: Start the reporter
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: ./lab/reporter
+        with:
+          part: ${{ matrix.part }}
       - name: Run the experiment
         continue-on-error: true
         timeout-minutes: 30

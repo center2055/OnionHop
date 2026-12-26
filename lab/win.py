@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -37,8 +38,16 @@ SECTIONS, START = [], time.time()
 TOGETHER = os.environ.get("LAB_PART") == "together"
 
 
+TRACE = Path(r"C:\e5r")
+
+
 def say(*words):
     print(f"{time.time() - START:6.1f}", *words, flush=True)
+    if (TRACE / "trace").exists():      # the same straight to the disk, for a machine that disappears
+        with open(TRACE / "trace" / "steps.txt", "a", encoding="utf-8") as file:
+            file.write(time.strftime("%H:%M:%S", time.gmtime()) + f" {time.time() - START:6.1f} " + " ".join(map(str, words))[:400] + "\n")
+            file.flush()
+            os.fsync(file.fileno())
 
 
 def run(*command, limit=120, **options):
@@ -145,17 +154,35 @@ def start_tunnel(config, log, name, most):
     path = OUT / f"config-{name}.json"
     path.write_text(json.dumps(config, indent=1))
     say("check:", run(WORK / "sing-box.exe", "check", "-c", path))
-    process = subprocess.Popen([WORK / "sing-box.exe", "run", "--disable-color", "-c", str(path)], stdout=subprocess.DEVNULL, stderr=open(OUT / f"singbox-{name}.err", "w"))
+    process = subprocess.Popen([WORK / "sing-box.exe", "run", "--disable-color", "-c", str(path)], stdout=subprocess.DEVNULL, stderr=open(OUT / f"singbox-{name}.err", "w"), creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
     subprocess.Popen([sys.executable, __file__, "watchdog", str(most), str(process.pid)], creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP, close_fds=True)
     for _ in range(80):
         time.sleep(0.5)
         if Path(log).exists() and "sing-box started" in Path(log).read_text(errors="replace"):
             time.sleep(2)
+            say("tunnel started:", name)
             return process
         if process.poll() is not None:
             break
     process.kill()
     raise RuntimeError("the tunnel did not start: " + (OUT / f"singbox-{name}.err").read_text()[-600:])
+
+
+def stop_tunnel(process, name="", clean=False):
+    """Hard (TerminateProcess), or clean (Ctrl+Break, the program takes its adapter and routes away itself)."""
+    say("tunnel stops:", name, "clean" if clean else "hard")
+    alone = False
+    if clean:
+        try:
+            process.send_signal(signal.CTRL_BREAK_EVENT)
+            process.wait(15)
+            alone = True
+        except (subprocess.TimeoutExpired, OSError) as error:
+            say("clean end did not work:", type(error).__name__)
+    process.kill()
+    process.wait()
+    say("tunnel stopped:", name)
+    return alone
 
 
 def tree(pid):
@@ -308,6 +335,7 @@ def part_a():
     core = start_tunnel(config, log, "a", 290 if TOGETHER else 170)
     began, jobs = time.time(), {}
     for ident, command in starts:
+        say("starts", ident)
         jobs[ident] = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=open(WORK / f"out-{ident}.txt", "wb"), stderr=subprocess.STDOUT)
     waiting.stdin.write(f"{ip_renamed} 8001-8008\n")
     waiting.stdin.flush()
@@ -319,8 +347,7 @@ def part_a():
             tree(job.pid)
     if stress:
         common.run_stress(stress, [], None, say)
-    core.kill()
-    core.wait()
+    stop_tunnel(core)
     fake.kill()
     if stress:
         SECTIONS.append(common.tally(stress, log, socks)[1])
@@ -345,35 +372,6 @@ def four(config):
 
 
 # ------------------------------------------------------------------ two parts that run on machines of their own
-
-def pulse(stop):
-    """Does this machine itself still reach the internet? One line for every change."""
-    last, lost = None, 0
-    addresses = [a[4][0] for a in socket.getaddrinfo("github.com", 443, socket.AF_INET)]
-    while not stop.is_set():
-        try:
-            socket.create_connection((addresses[0], 443), 3).close()
-            direct = "connects"
-        except OSError as error:
-            direct = type(error).__name__
-        try:
-            socket.getaddrinfo(f"{os.urandom(3).hex()}.github.com", 443)
-            names = "answer"
-        except socket.gaierror as error:
-            names = "answer" if error.errno in (11001, 11004) else str(error.errno)
-        if (now := (direct, names)) != last:
-            say("pulse: github.com by address", direct, "| names", names)
-            last = now
-        # A machine that lost its network cannot tell anybody. So first take the tunnel away, then renew the adapter, and write down which of both helped.
-        lost = 0 if direct == "connects" else lost + 1
-        if lost == 5:
-            say("no network:", run("route", "print", "-4")[1][-3000:])
-            say("ends the tunnel:", run("taskkill", "/F", "/IM", "sing-box.exe"))
-        elif lost == 15:
-            say("still no network:", run("powershell", "-NoProfile", "-Command", "Get-NetAdapter | Out-String; Get-NetIPAddress -AddressFamily IPv4 | Out-String")[1][-3000:])
-            say("restarts the adapter:", run("powershell", "-NoProfile", "-Command", "Get-NetAdapter -Physical | Restart-NetAdapter -Confirm:$false; ipconfig /renew"))
-        stop.wait(1)
-
 
 def only_some_apps(fake, stop):
     """'Only some apps' as a whole. What really leaves the computer, with and without the rule for datagrams without a program?
@@ -419,8 +417,7 @@ def only_some_apps(fake, stop):
             except subprocess.TimeoutExpired:
                 tree(job.pid)
         time.sleep(2)
-        core.kill()
-        core.wait()
+        stop_tunnel(core)
         time.sleep(2)
     say("stop:", run("pktmon", "stop")[0], "text:", run("pktmon", "etl2txt", WORK / "wire.etl", "--out", WORK / "wire.txt")[0])
     fake.kill()
@@ -472,14 +469,79 @@ def loops(part):
                     config["route"]["rules"].insert(0, {"port": 53, "action": "hijack-dns"})
                 core = start_tunnel(config, log, "loop", 60)
                 run(program, common.NET + "9", "8001-8008", limit=30)
-                core.kill()
-                core.wait()
+                stop_tunnel(core)
         say("round", rounds)
         if linux:
             tree(linux.pid)
     fake.kill()
     stop.set()
     SECTIONS.append(f"### {part}\n\n{rounds} rounds in {time.time() - began:.0f} s, the machine still has its network.\n")
+
+
+def whole(part):
+    """The tunnel takes the whole computer, as in the product: started and ended again and again, hard and clean, strict_route on and off.
+    How long is the computer without network after each end, and does it ever stay without?"""
+    github = (socket.getaddrinfo("github.com", 443, socket.AF_INET)[0][4][0], 443)
+
+    def works(limit=0.7):
+        try:
+            socket.create_connection(github, limit).close()
+            return True
+        except OSError:
+            return False
+
+    def name_works():
+        try:
+            socket.getaddrinfo(f"{os.urandom(4).hex()}.github.com", 443)
+        except socket.gaierror as error:
+            return error.errno in (11001, 11004)
+        return True
+
+    def until(test, most=60):
+        began = time.time()
+        while time.time() - began < most:
+            if test():
+                return time.time() - began
+            time.sleep(0.05)
+        return None
+
+    adapters = lambda: run("route", "print", "-4")[1].count("172.19.0.")
+    results, began, failed = collections.defaultdict(list), time.time(), []
+    while time.time() - began < 420:
+        for strict in (True, False):
+            for clean in (False, True):
+                log = WORK / "whole.log"
+                log.unlink(missing_ok=True)
+                config = {
+                    "log": {"level": "info", "output": str(log), "timestamp": True},
+                    "dns": {"servers": [{"type": "local", "tag": "network"}]},
+                    "inbounds": [{"type": "tun", "tag": "tun-in", "address": ["172.19.0.1/30", "fdfe:dcba:9876::1/126"], "auto_route": True, "strict_route": strict, "stack": "mixed",
+                                  "route_address": ["0.0.0.0/1", "128.0.0.0/1", "::/1", "8000::/1"]}],
+                    "outbounds": [{"type": "direct", "tag": "direct"}],
+                    "route": {"auto_detect_interface": True, "default_domain_resolver": "network", "rules": [{"port": 53, "action": "hijack-dns"}], "final": "direct"},
+                }
+                try:
+                    core = start_tunnel(config, log, "whole", 60)
+                except RuntimeError as error:
+                    failed.append(str(error)[-300:])
+                    say("did not start:", failed[-1])
+                    until(works)
+                    continue
+                inside = until(works, 20)
+                through = github[0] in log.read_text(encoding="utf-8", errors="replace")
+                alone = stop_tunnel(core, f"strict_route {strict}", clean)
+                results[strict, clean].append({"ended by itself": alone, "while it runs": inside, "through the tunnel": through, "address": until(works), "name": until(name_works), "leftover": adapters()})
+        say("round", len(results[True, True]), json.dumps({f"{key}": value[-1] for key, value in results.items()}))
+    lines = [f"### {part}: the whole computer in the tunnel, started and ended again and again", "",
+             "| strict_route | End | Times | Ended by itself | A connection worked while it ran, and went through the tunnel | Network back after the end: by address, middle and longest | by name, middle and longest | Never back within 60 s | Tunnel addresses left in the routes |", "|---|---|---|---|---|---|---|---|---|"]
+    for (strict, clean), rows in results.items():
+        spans = {kind: sorted(row[kind] for row in rows if row[kind] is not None) for kind in ("address", "name")}
+        text = {kind: f"{values[len(values) // 2]:.2f} s, {values[-1]:.2f} s" if values else "never" for kind, values in spans.items()}
+        lines.append(f"| {'on' if strict else 'off'} | {'clean (Ctrl+Break)' if clean else 'hard (TerminateProcess)'} | {len(rows)} | {sum(row['ended by itself'] for row in rows)} | {sum(row['while it runs'] is not None and row['through the tunnel'] for row in rows)} | "
+                     f"{text['address']} | {text['name']} | {sum(row['address'] is None or row['name'] is None for row in rows)} | {sum(bool(row['leftover']) for row in rows)} |")
+    (OUT / "result-whole.json").write_text(json.dumps({f"strict {k[0]}, clean {k[1]}": v for k, v in results.items()}, indent=1), encoding="utf-8")
+    lines += ["", f"Did not start: {len(failed)} times. {' / '.join(sorted(set(failed)))[:600]}"]
+    SECTIONS.append("\n".join(lines) + "\n")
 
 
 def alone(part):
@@ -503,8 +565,7 @@ def alone(part):
                 job.wait(20)
             except subprocess.TimeoutExpired:
                 tree(job.pid)
-        core.kill()
-        core.wait()
+        stop_tunnel(core)
         rows = common.evaluate(cases, log, socks)
         (OUT / "result-six.json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
         (OUT / "log-six.txt").write_text("".join(common.lab_lines(log, [c["ip"] for c in cases])), encoding="utf-8")
@@ -514,8 +575,7 @@ def alone(part):
         config = four(common.build_config(cases, ("127.0.0.1", 9250), {"stack": "mixed", "strict_route": False, "route_address": [common.NET + "0/24"]}, log))
         core = start_tunnel(config, log, part, 420)
         common.run_stress(cases, [], None, say)
-        core.kill()
-        core.wait()
+        stop_tunnel(core)
         numbers, text = common.tally(cases, log, socks)
         (OUT / "result-stress.json").write_text(json.dumps(numbers, indent=1), encoding="utf-8")
         (OUT / "log-stress.txt").write_text("".join(common.lab_lines(log, [c["ip"] for c in cases], 60000)[-3000:]), encoding="utf-8")
@@ -586,8 +646,7 @@ def end_to_end():
     run("nslookup.exe", site, "172.19.0.2", limit=20)
     text = torlab("apps", "Part B, Windows: four programs through the tunnel to the same Tor", "result-b-e2e", 150,
                   plan={"apps": apps, "prefix": [], "kill": ["taskkill", "/F", "/T", "/PID"], "limit": 70, "pages": False})
-    core.kill()
-    core.wait()
+    stop_tunnel(core)
     asked = collections.Counter((common.base(c["path"]) if c["path"] else "(no program)") for c in common.read_log(log).values() if any("hijack-dns" in m for m in c["match"]))
     text += f"\nPrograms that sent the name questions into the tunnel: {dict(asked)}\n\nWhile the tunnel was up: github.com got {'a real' if during[0].strip() and '198.18.' not in during[0] else 'NO real'} address, "
     text += f"check.torproject.org got {'a fake' if '198.18.' in during[-1] else 'NO fake'} one.\n"
@@ -603,16 +662,20 @@ def write_result():
 
 def main():
     WORK.mkdir()
-    part = re.sub(r"-\d$", "", os.environ.get("LAB_PART", "main"))
-    threading.Thread(target=pulse, args=(threading.Event(),), daemon=True).start()
+    part = re.sub(r"-\d+$", "", os.environ.get("LAB_PART", "main"))
+    subprocess.Popen([sys.executable, str(LAB / "guard.py")], creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP, close_fds=True)
+    if part == "restart":
+        time.sleep(45)
+        run(sys.executable, LAB / "guard.py", "restart")
+        time.sleep(600)
     if part not in ("main", "together"):
         jobs = [threading.Thread(target=guarded, args=(name, job)) for name, job in (("singbox", get_singbox), ("program", lambda: build("windows", WORK / "labprog.exe")))]
         [t.start() for t in jobs]
         [t.join() for t in jobs]
-        if "loop" in part:
+        if "loop" in part and "whole" not in part:
             build("linux", WORK / "labprog-linux")
         try:
-            (loops if "loop" in part else alone)(part)
+            (whole if "whole" in part else loops if "loop" in part else alone)(part)
         except Exception:
             traceback.print_exc()
             SECTIONS.append(f"Part {part} stopped: " + traceback.format_exc()[-800:])
@@ -624,6 +687,7 @@ def main():
     jobs["tor"].join(250)
     tor, answer = None, {}
     if "tor" not in FAILED:
+        say("tor starts")
         tor = start_tor()
         part_b = threading.Thread(target=lambda: answer.update(text=torlab("main", "Part B, Windows: one Tor with ConfluxEnabled 0, many logins", "result-b", 420)), daemon=True)
         part_b.start()
@@ -653,4 +717,8 @@ def main():
     say("all done")
 
 
-main()
+try:
+    main()
+finally:
+    if TRACE.exists():
+        (TRACE / "done").write_text("done")
