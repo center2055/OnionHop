@@ -35,7 +35,7 @@ BUNDLE = "tor-expert-bundle-windows-x86_64-16.0.4.tar.gz"
 SING = "sing-box-1.14.9-windows-amd64.zip"
 SING_SHA = "51fe912f6b357aca1863a747e9e521603c922fdc1557eecbef5f1271186c76f1"
 SECTIONS, START = [], time.time()
-TOGETHER = os.environ.get("LAB_PART") == "together"
+TOGETHER = os.environ.get("LAB_PART", "").startswith("together")
 
 
 TRACE = Path(r"C:\e5r")
@@ -362,7 +362,48 @@ def part_a():
             row["path_ok"] = bool(row["seen_paths"]) and all(p.startswith("(no program") for p in row["seen_paths"])
             row["seen_paths"] = sorted({re.sub(r" for [\d.:]+", "", p) for p in row["seen_paths"]})
     (OUT / "result-a.json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
+    AGAIN.update(config=config, starts=starts)
     SECTIONS.append(common.table(rows, f"Part A, Windows ({must('cmd.exe', '/c', 'ver')}, sing-box 1.14.9, tunnel for 203.0.113.0/24 only)"))
+
+
+AGAIN = {}
+
+
+def again(until_second):
+    """Three of 14 machines disappeared in the main part and nowhere else. So: all programs through the tunnel, and the tunnel ended hard, again and again on the same machine."""
+    if not AGAIN:
+        return
+    github = (socket.getaddrinfo("github.com", 443, socket.AF_INET)[0][4][0], 443)
+    fake = subprocess.Popen([sys.executable, str(LAB / "common.py"), "fakesocks", "127.0.0.1", "9250", str(WORK / "socks-again.jsonl")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    rounds, back, began = 0, [], time.time()
+    while time.time() - START < until_second:
+        Path(AGAIN["config"]["log"]["output"]).unlink(missing_ok=True)
+        core = start_tunnel(AGAIN["config"], AGAIN["config"]["log"]["output"], "again", 100)
+        jobs = [subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for _, command in AGAIN["starts"]]
+        end = time.time() + 32
+        while time.time() < end and any(job.poll() is None for job in jobs):
+            time.sleep(0.5)
+        # every second time the tunnel ends while the programs still have their connections
+        if rounds % 2 == 0:
+            stop_tunnel(core)
+        for job in jobs:
+            if job.poll() is None:
+                tree(job.pid)
+        if rounds % 2:
+            stop_tunnel(core)
+        stopped = time.time()
+        while time.time() - stopped < 60:
+            try:
+                socket.create_connection(github, 1).close()
+                back.append(time.time() - stopped)
+                break
+            except OSError:
+                time.sleep(0.05)
+        rounds += 1
+        say("again, round", rounds, f"network after {back[-1]:.2f} s" if len(back) == rounds else "NO NETWORK for 60 s")
+    fake.kill()
+    SECTIONS.append(f"### All programs through the tunnel again and again\n\n{rounds} rounds in {time.time() - began:.0f} s, network back after {len(back)} of {rounds} hard ends"
+                    + (f", longest {max(back):.2f} s" if back else "") + ".\n")
 
 
 def four(config):
@@ -713,6 +754,13 @@ def main():
             SECTIONS.append("End to end stopped: " + traceback.format_exc()[-800:])
             run("taskkill", "/F", "/IM", "sing-box.exe")
         tor.kill()
+    write_result()
+    try:
+        again(930)
+    except Exception:
+        traceback.print_exc()
+        SECTIONS.append("The rounds stopped: " + traceback.format_exc()[-800:])
+        run("taskkill", "/F", "/IM", "sing-box.exe")
     write_result()
     say("all done")
 
