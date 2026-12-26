@@ -122,6 +122,13 @@ echo "real name list, a name of it has ${#LAB_REAL_ADS} letters; real country li
   echo "- Tor: $(LD_LIBRARY_PATH=/opt/onionhop/tor /opt/onionhop/tor/tor --version 2>/dev/null | head -1)"
   echo "- System: $(. /etc/os-release; echo "$PRETTY_NAME"), kernel $(uname -r), $(systemctl --version | head -1)"
 } > "$OUT/versions.txt"
+# How many relays of the real network listen on port 53? Only the numbers are kept.
+get "https://onionoo.torproject.org/details?type=relay&running=true&fields=or_addresses,flags" "$DL/relays.json" && python3 -I - "$DL/relays.json" >> "$OUT/versions.txt" <<'PY'
+import json, sys
+relays = json.load(open(sys.argv[1]))["relays"]
+on53 = [r for r in relays if any(a.rsplit(":", 1)[1] == "53" for a in r.get("or_addresses", []))]
+print(f"- Relays of the real network that run now: {len(relays)}, with port 53: {len(on53)}, of them with the flag Guard: {sum('Guard' in r.get('flags', []) for r in on53)}")
+PY
 cat "$OUT/versions.txt"
 
 sudo -E env LAB_OUT="$OUT" LAB_REAL_COUNTRY="$LAB_REAL_COUNTRY" LAB_REAL_COUNTRY_NET="$LAB_REAL_COUNTRY_NET" LAB_REAL_ADS="$LAB_REAL_ADS" PYTHONDONTWRITEBYTECODE=1 \
@@ -129,7 +136,7 @@ sudo -E env LAB_OUT="$OUT" LAB_REAL_COUNTRY="$LAB_REAL_COUNTRY" LAB_REAL_COUNTRY
 echo "lab.py ended with $?"
 sudo chown -R "$(id -u):$(id -g)" "$OUT" 2>/dev/null
 # Nothing of the real world leaves this machine but the results: no capture, no log with real addresses.
-rm -f "$OUT"/real/*.log "$OUT"/real/*.jsonl
+rm -f "$OUT"/real/*.log "$OUT"/real/*.jsonl "$OUT"/orea/*.log "$OUT"/orea/*.jsonl
 for file in "$OUT"/*/*.log; do
   [ -f "$file" ] && [ "$(stat -c %s "$file")" -gt 3000000 ] && { head -c 1500000 "$file"; echo "... cut ..."; tail -c 500000 "$file"; } > "$file.cut" && mv "$file.cut" "$file"
 done

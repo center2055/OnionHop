@@ -15,6 +15,7 @@ HOME_REVERSE = [".10.in-addr.arpa", ".168.192.in-addr.arpa", ".254.169.in-addr.a
 
 
 MARK = 0x4F48
+CHECK = "e1check.web.example"        # stands for the site that OnionHop asks itself
 # What the experiment recommends. Everything else in this file that can be switched exists for the comparison.
 RECOMMENDED = {"country": "dns4", "gate": True, "mark": MARK, "blocked_before_home": True, "engine_names": ["fronted.front.example"], "log": "debug"}
 
@@ -32,7 +33,28 @@ def both(*rules, **action):
     return {"type": "logical", "mode": "and", "rules": list(rules), **action}
 
 
+def one(options):
+    """The plan that serves Windows and Linux (oneplan.py), with the lists and programs of this lab."""
+    import oneplan
+    get = options.get
+    sites = [{"kind": k, "value": v, "path": p, **({"tag": v} if k in ("category", "country") else {})} for k, v, p in [
+        ("domain", "siteb.example", "blocked"), ("domain", "both.example", "blocked"), ("domain", "both.example", "direct"), ("domain", "sited.example", "direct"),
+        ("category", "lab-ads", "blocked"), ("category", "lab-catd", "direct"), *[("category", c, "blocked") for c in get("real_categories", [])],
+        *([] if get("country", "dns4") == "none" else [
+            ("country", "lab-yy", "blocked"), ("country", "lab-both", "blocked"), ("country", "lab-xx", "direct"), *[("country", c, "direct") for c in get("real_countries", [])],
+            ("range", "45.10.30.0/24", "blocked"), ("range", "2001:db8:11::/48", "blocked"), ("range", "45.10.20.0/24", "direct"), ("range", "2001:db8:10::/48", "direct")])]]
+    apps = [{"paths": ["/opt/apps/torapp"], "path": "tor", "login": "app1"}, {"paths": ["/opt/apps/directapp"], "path": "direct"},
+            {"regex": r"(?i)(^|[\\/])NamedApp$", "path": "direct"}, {"paths": ["/opt/apps/blockedapp"], "path": "blocked"}]
+    return oneplan.build({
+        "system": "linux", "default": "tor" if get("coverage", "whole") == "whole" else "direct", "apps": apps, "sites": sites, "lists": "/opt/lab/lists",
+        "engine": ENGINE, "engine_udp": get("engine_udp", True), "engine_names": ["fronted.front.example"], "check": get("check", {"name": CHECK, "port": 80, "login": "check"}),
+        "search": ["corp.internal"], "socks": 19050, "dns": get("tor_dns", "9.9.9.9"), "mark": MARK, "switch_port": 19090, "switch_secret": "lab", "epoch": get("epoch", 6),
+        **{k: options[k] for k in ("test_dns", "test_unknown_open") if k in options}})
+
+
 def build(plan):
+    if plan.get("one"):
+        return one(plan)
     get = plan.get
     whole = get("coverage", "whole") == "whole"
     ipv6 = get("ipv6", True)

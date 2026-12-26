@@ -22,6 +22,8 @@ jobs:
         timeout-minutes: 45
         env:
           ONIONHOP_DISPOSABLE_MACHINE: "1"
+          # Second look: only the worlds with the shared plan. Leave empty for all the others.
+          LAB_WORLDS: "full fres osom osre onon cont orea"
         run: bash lab/run.sh
       - name: Result
         if: always()

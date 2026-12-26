@@ -205,8 +205,12 @@ class World:
                 child.kill()
 
     # --- programs ---
+    container = ""  # the network namespace of a container, when a program shall run in one
+
     def command(self, program, op, args, more=None, **extra):
         call = {"op": op, "args": list(args), "more": more or {}, **extra}
+        if self.container:
+            return ["ip", "netns", "exec", self.container, "env", "PYTHONHOME=/usr", f"PYTHONPATH={OPT}", PROGRAMS[program], f"{OPT}/probe.py", json.dumps(call)]
         return self.enter() + ["setpriv", "--reuid=65534", "--regid=65534", "--clear-groups", "env", "PYTHONHOME=/usr", f"PYTHONPATH={OPT}",
                                PROGRAMS[program], f"{OPT}/probe.py", json.dumps(call)]
 
@@ -232,7 +236,17 @@ class World:
         token = self.token(letter)
         name = name.replace("{}", token)
         got = self.probe(program, op, name, *[a.replace("{}", token) if isinstance(a, str) else a for a in args], more=more, **extra)
-        return self.keep(title, program, got, expect or {}, token, counter, group, name)
+        return self.keep(title, program, got, self.first(program, op, name, args, expect or {}), token, counter, group, name)
+
+    asks_first = False  # with a country rule and Tor ready, the A question of every name that no rule by name decides goes through Tor first
+
+    def first(self, program, op, name, args, expect):
+        kind = name.split(".")[-2] if name.endswith(".example") and name.count(".") >= 2 else ""
+        if not self.asks_first or expect.get("tordns") is not False or kind not in ("web", "front", "v4only", "v6only"):
+            return expect
+        if (op == "dns" and args[0] != "A") or (program == "blocked" and self.resolver == "plain"):
+            return expect
+        return {**expect, "tordns": True}
 
     skip = ()  # what is not looked at in this part, such as the question to the server behind Tor in every lookup of way 'dns4'
 

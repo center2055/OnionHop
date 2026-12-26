@@ -151,10 +151,32 @@ def listen(port, seconds):
         return {"way": "", "err": error_name(ex)}
 
 
-def udp(name, token, connected=True, count=1, limit=3.0, family=0):
+def fire(address, token, count=40):
+    """One packet per socket, and the socket is closed at once. The tunnel program then finds no owner."""
+    for number in range(count):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.sendto(f"{token} packet {number}".encode(), (address, 9000))
+        sock.close()
+        time.sleep(0.02)
+    return {"way": "", "err": "", "sent": count}
+
+
+def trace():
+    """Where the connection comes out, as Cloudflare sees it. T1 = Tor. Nothing else of the answer is kept."""
+    import urllib.request
     start = time.monotonic()
     try:
-        targets = find(name, 9000, socket.SOCK_DGRAM)
+        with urllib.request.urlopen(urllib.request.Request("https://www.cloudflare.com/cdn-cgi/trace", headers={"User-Agent": "curl/8"}), timeout=40) as page:
+            found = re.search(r"^loc=(\w+)", page.read(5000).decode("latin1"), re.M)
+            return {"loc": found.group(1) if found else "none", "ms": ms(start)}
+    except Exception as ex:
+        return {"loc": "", "err": type(getattr(ex, "reason", ex)).__name__, "ms": ms(start)}
+
+
+def udp(name, token, connected=True, count=1, limit=3.0, family=0, port=9000):
+    start = time.monotonic()
+    try:
+        targets = find(name, port, socket.SOCK_DGRAM)
     except OSError as ex:
         return {"way": "", "err": "NAME:" + error_name(ex), "ms": ms(start)}
     if family:
@@ -282,7 +304,7 @@ def webs(*urls):
 
 if __name__ == "__main__":
     call = json.loads(sys.argv[1])
-    function = {"http": http, "resolve": resolve, "dns": dns, "udp": udp, "ping": ping, "bound": bound, "stream": stream, "until": until, "web": web, "search": search, "listen": listen, "webs": webs}.get(call["op"])
+    function = {"http": http, "resolve": resolve, "dns": dns, "udp": udp, "ping": ping, "bound": bound, "stream": stream, "until": until, "web": web, "search": search, "listen": listen, "webs": webs, "fire": fire, "trace": trace}.get(call["op"])
     if call["op"] == "literal":
         address, port, name = call["args"][:3]
         first = hello(name) if call.get("tls") else None

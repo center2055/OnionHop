@@ -66,6 +66,8 @@ def dns_answer(data, pool, how, peer):
                 return out.recv(4096)
             except OSError:
                 continue
+    while pool == "tor" and os.path.exists(LOG.name + ".hang"):  # also on a connection that was open before
+        time.sleep(0.1)
     if (pool == "tor" and ".slow." in name) or (pool != "tor" and ".slownet." in name):
         time.sleep(4)
     rcode, records = zone.lookup(name, qtype, pool)
