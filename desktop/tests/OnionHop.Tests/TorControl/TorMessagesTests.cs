@@ -16,6 +16,9 @@ public sealed class TorMessagesTests
     [InlineData("Received NETINFO cell with skewed time: It seems that our clock is ahead by 3 days", ReasonCode.ClockWrong)]
     [InlineData("Socks5Proxy failed to parse or resolve. Please fix.", ReasonCode.UpstreamProxyFailed)]
     [InlineData("Failed to parse/validate config: You cannot set both UseBridges and EntryNodes.", ReasonCode.ConfigRefused)]
+    // Both are there every time the network is switched off and on again.
+    [InlineData("Managed proxy \"N/A\" having PID 12 terminated with status code 0", null)]
+    [InlineData("We were supposed to connect to bridge '[hidden]:443' using pluggable transport 'obfs4', but we can't find a pluggable transport proxy supporting 'obfs4'.", null)]
     [InlineData("Tried for 120 seconds to get a connection to [scrubbed]:443. Giving up.", null)]
     [InlineData("Problem bootstrapping. Stuck at 2% (conn_done_pt): Connected to pluggable transport. (DONE; DONE; count 1)", null)]
     public void Words_of_Tor_have_a_meaning(string line, ReasonCode? code) => Assert.Equal(code, TorMessages.ProblemIn(line, withBridges: true));
@@ -24,9 +27,8 @@ public sealed class TorMessagesTests
     [Theory]
     [InlineData("Managed proxy failed to configure the pluggable transport's outgoing proxy. (proxy test failure:EOF)", true)]
     [InlineData("Managed proxy at 'pluggable_transports/lyrebird' failed at launch.", true)]
-    [InlineData("Managed proxy \"N/A\" having PID 12 terminated with status code 1", true)]
     [InlineData("Managed proxy \"pluggable_transports/lyrebird\" having PID 12 terminated with status code 1", false)]
-    public void Tor_forgets_a_bridge_program_that_never_worked(string line, bool gone) => Assert.Equal(gone, TorMessages.SaysThatBridgeProgramIsGone(line));
+    public void Tor_does_not_go_on_without_a_bridge_program_that_never_worked(string line, bool gone) => Assert.Equal(gone, TorMessages.SaysThatBridgeProgramIsGone(line));
 
     /// <summary>With bridges this is said about every single one that is dead, while others work (#44).</summary>
     [Theory]

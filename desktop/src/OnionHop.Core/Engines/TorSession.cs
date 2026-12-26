@@ -37,6 +37,7 @@ internal sealed class TorSession : ITorSession
     private readonly Lock _lock = new();
     private BootstrapProgress _now = new(0);
     private Task _pairsAreBack = Task.CompletedTask;
+    private volatile bool _wasSwitchedOff;
 
     public TorSession(RunningTor tor, Func<string, bool> hasExit)
     {
@@ -97,6 +98,7 @@ internal sealed class TorSession : ITorSession
     public async Task<Reason?> ConnectAgainAsync(CancellationToken cancel)
     {
         cancel.ThrowIfCancellationRequested();
+        _wasSwitchedOff = true;
         // From here on without the token: Tor must not stay switched off because somebody has lost patience.
         var off = await DoAsync("SETCONF DisableNetwork=1", CancellationToken.None).ConfigureAwait(false);
         return await DoAsync("SETCONF DisableNetwork=0", CancellationToken.None).ConfigureAwait(false) ?? off;
@@ -179,7 +181,8 @@ internal sealed class TorSession : ITorSession
             if (TorMessages.Bootstrap(words) is not { } report) continue;
 
             Tell(report.Percent, report.Problem is { } problem ? problem with { Detail = _tor.Filter.Clean(problem.Detail ?? "") } : null);
-            if (report.Problem is { Code: ReasonCode.TransportDidNotStart } missing) await EndWithoutTransportAsync(missing).ConfigureAwait(false);
+            // Switched on again, Tor misses the bridge program until that runs again.
+            if (!_wasSwitchedOff && report.Problem is { Code: ReasonCode.TransportDidNotStart } missing) await EndWithoutTransportAsync(missing).ConfigureAwait(false);
             if (report.Percent < ListIsLoaded || pinsAreChecked) continue;
             pinsAreChecked = true;
             await CheckPinsAsync().ConfigureAwait(false);

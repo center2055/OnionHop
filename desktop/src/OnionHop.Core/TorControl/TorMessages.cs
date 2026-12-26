@@ -21,7 +21,6 @@ internal static class TorMessages
         ("failed the configuration protocol", ReasonCode.TransportDidNotStart),
         ("terminated with status code", ReasonCode.TransportDidNotStart),
         ("managed proxy encountered a method error", ReasonCode.TransportDidNotStart),
-        ("can't find a pluggable transport proxy supporting", ReasonCode.TransportDidNotStart),
         ("ur clock is", ReasonCode.ClockWrong),
         ("Proxy failed to parse or resolve", ReasonCode.UpstreamProxyFailed),
         ("another Tor process is running with the same data directory", ReasonCode.EngineStopped),
@@ -42,19 +41,23 @@ internal static class TorMessages
     ];
 
     /// <summary>
-    /// After these Tor has forgotten its bridge program and stays at 0 percent without another word. If the program breaks
-    /// down later, Tor says its name instead of N/A and starts it again.
+    /// N/A is a bridge program that Tor itself has ended, after a complaint that is in the log already, or because the
+    /// network was switched off (measured).
+    /// </summary>
+    private const string EndedByTor = "Managed proxy \"N/A\"";
+
+    /// <summary>
+    /// After these Tor stays at 0 percent without another word. A program that breaks down later is started again by Tor.
     /// </summary>
     private static readonly IReadOnlyList<string> BridgeProgramIsGone =
-    [
-        RefusedTheProxy, "failed at launch", "failed the configuration protocol", "Managed proxy \"N/A\"",
-    ];
+        [RefusedTheProxy, "failed at launch", "failed the configuration protocol"];
 
     public static bool SaysThatBridgeProgramIsGone(string line) => BridgeProgramIsGone.Any(words => line.Contains(words, StringComparison.Ordinal));
 
     /// <summary>What a line of the log complains about. Null: nothing that would end a connection.</summary>
     public static ReasonCode? ProblemIn(string line, bool withBridges)
     {
+        if (line.Contains(EndedByTor, StringComparison.Ordinal)) return null;
         foreach (var (words, code) in Known)
         {
             if (line.Contains(words, StringComparison.Ordinal)) return code;

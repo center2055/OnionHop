@@ -8,21 +8,38 @@ internal static class TransportProgram
 {
     private static readonly TimeSpan TimeToEnd = TimeSpan.FromSeconds(1);
 
-    /// <summary>Starts every program that a bridge of the torrc needs, as soon as the network is on.</summary>
+    /// <summary>
+    /// Starts every program that a bridge of the torrc needs, as soon as the network is on. With DisableNetwork they end, and
+    /// afterwards they are started again (measured).
+    /// </summary>
     public static async Task RunAllAsync(FakeTorProcess tor, CancellationToken cancel)
     {
-        await tor.Network.WaitUntilOnAsync(cancel);
-        var needed = tor.Config.Bridges.Select(bridge => bridge.Transport).ToHashSet();
-        await Task.WhenAll(tor.Config.Transports
-            .Where(line => line.Command.Count > 0 && line.Names.Any(needed.Contains))
-            .Select(line => RunAsync(tor, line, cancel)));
+        while (true)
+        {
+            await tor.Network.WaitUntilOnAsync(cancel);
+            int timesOff = tor.Network.TimesSwitchedOff;
+            using var off = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            var needed = tor.Config.Bridges.Select(bridge => bridge.Transport).ToHashSet();
+            var programs = Task.WhenAll(tor.Config.Transports
+                .Where(line => line.Command.Count > 0 && line.Names.Any(needed.Contains))
+                .Select(line => RunAsync(tor, line, off.Token, cancel)));
+            try
+            {
+                await tor.Network.WaitUntilAsync(() => tor.Network.TimesSwitchedOff > timesOff, cancel);
+            }
+            finally
+            {
+                await off.CancelAsync();
+                await programs;
+            }
+        }
     }
 
-    private static async Task RunAsync(FakeTorProcess tor, TransportLine line, CancellationToken cancel)
+    private static async Task RunAsync(FakeTorProcess tor, TransportLine line, CancellationToken off, CancellationToken torEnds)
     {
         string program = line.Command[0];
         using var process = new Process { StartInfo = DescribeStart(tor, line) };
-        var refusesProxy = false;
+        var endedByTor = false;
         try
         {
             process.Start();
@@ -35,19 +52,25 @@ internal static class TransportProgram
 
         try
         {
-            while (await process.StandardOutput.ReadLineAsync(cancel) is { } text)
+            while (await process.StandardOutput.ReadLineAsync(off) is { } text)
             {
-                refusesProxy |= text.StartsWith("PROXY-ERROR ", StringComparison.Ordinal);
+                endedByTor |= text.StartsWith("PROXY-ERROR ", StringComparison.Ordinal);
                 Take(text, tor);
             }
-            await process.WaitForExitAsync(cancel);
-            // After an answer that it does not like, Tor has already forgotten the name.
-            tor.Log.Warn($"Managed proxy \"{(refusesProxy ? "N/A" : program)}\" having PID {process.Id} terminated with status code {process.ExitCode}");
+            await process.WaitForExitAsync(off);
+        }
+        catch (OperationCanceledException)
+        {
+            endedByTor = true;
         }
         finally
         {
             await EndAsync(process);
         }
+
+        // Of a program that it has ended itself, Tor no longer knows the name.
+        if (!torEnds.IsCancellationRequested)
+            tor.Log.Warn($"Managed proxy \"{(endedByTor ? "N/A" : program)}\" having PID {process.Id} terminated with status code {process.ExitCode}");
     }
 
     /// <summary>The program hears all names of its line, also of those that no bridge needs (measured with Tor 0.4.9).</summary>

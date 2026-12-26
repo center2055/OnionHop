@@ -40,6 +40,31 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
         Assert.DoesNotContain(_bench.Log, line => line.Contains("anaged proxy", StringComparison.Ordinal));
     }
 
+    /// <summary>Tor ends its bridge program with the network and starts it again. That is no failure (measured).</summary>
+    [Fact]
+    public async Task Bridges_go_on_after_the_tunnel_was_started_again()
+    {
+        await using var server = new LocalServer();
+        var session = await _bench.ConnectedAsync(WithTransport.Reaches("example.org", server.EndPoint), Starts.Direct(_bench.Port).With(Starts.Obfs4));
+        await EngineBench.UntilAsync(() => _bench.Running() == 2);
+        Assert.Null(await session.ConnectAgainAsync(Cancel));
+        await EngineBench.UntilAsync(() => _bench.Log.Any(line => line.Contains("Managed proxy \"N/A\"", StringComparison.Ordinal)));
+        await EngineBench.UntilAsync(() => _bench.Running() == 2);
+        Assert.Equal(0, await _bench.AskAsync("example.org"));
+        await session.DisposeAsync();
+        Assert.Equal(new Reason(ReasonCode.EngineStopped, "OnionHop has ended it"), await session.Exited);
+    }
+
+    [Fact]
+    public async Task A_bridge_program_that_is_not_back_yet_does_not_end_Tor()
+    {
+        const string missing = "650 STATUS_CLIENT WARN BOOTSTRAP PROGRESS=50 TAG=loading_descriptors SUMMARY=\"x\" WARNING=\"Can't connect to bridge\" REASON=PT_MISSING COUNT=1\r\n";
+        var script = new TorScript().Then(new Phase("loading_descriptors")).With(new ScriptedAnswer("SETCONF DisableNetwork=1", missing + "250 OK\r\n"));
+        var session = await _bench.StartAsync(script, Starts.Direct(_bench.Port).With(Starts.Obfs4));
+        Assert.Null(await session.ConnectAgainAsync(Cancel));
+        await Assert.ThrowsAsync<TimeoutException>(() => session.Exited.WaitAsync(TimeSpan.FromSeconds(1), Cancel));
+    }
+
     /// <summary>Everybody on the computer can read the arguments of a program.</summary>
     [Fact]
     public async Task No_secret_stands_in_the_arguments_or_the_log_81_98()
