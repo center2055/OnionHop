@@ -59,6 +59,23 @@ look at the summary of the run.
 The engines are tried with the real programs only on machines of GitHub: `.github/workflows/desktop-real-tor.yml` runs
 `ci/real-tor.sh` when it is started by hand, or for a push to a branch `ci/v4-tor-*`.
 
+The command line is tried there as people use it, as a service and with the real Tor: `.github/workflows/desktop-cli.yml`
+runs `ci/command-line.sh` when it is started by hand, or for a push to a branch `ci/v4-cli-*`.
+
+## The command line
+
+`OnionHopV3.Cli help` shows all commands and options. They are tables in `Command.cs` and `ConnectOptions.cs`, and every
+name and value of 3.13 is still in them. What V4 does not have any more is accepted with one line that says so.
+
+- Results go to the output, everything else to the errors. With `--json` or `json on` the output has only JSON, one object
+  in each line.
+- It ends with 0 after a connection that the user ended, 1 if something did not work, 2 after a typing mistake and 130 if
+  it was stopped before it was connected.
+- `status`, `watch`, `newnym`, `exit-country` and `proxy` work at the prompt that holds the connection.
+- The options are laid over the saved settings, and `Settings/RequestFrom.cs` in Core makes the connection out of them, as
+  in the app. A choice that cannot count is said.
+- Every line of a log goes through `Log/Redactor.cs`.
+
 ## Rules
 
 - Small and plain. No class above 600 lines. An interface only for two real implementations or for a fake at the edge of
