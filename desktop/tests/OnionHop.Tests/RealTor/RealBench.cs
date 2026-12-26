@@ -138,6 +138,27 @@ internal sealed class RealBench : IAsyncDisposable
         }
     }
 
+    /// <summary>An open connection of one program, by its password at the SOCKS port.</summary>
+    public async Task<RawSocks> OpenAsync(string token)
+    {
+        for (var tries = 0; tries < 10; tries++)
+        {
+            var app = await RawSocks.ConnectAsync(new IPEndPoint(IPAddress.Loopback, Port));
+            try
+            {
+                if ((await app.ConnectToAsync("check.torproject.org", 443, "app", token))[1] == 0) return app;
+            }
+            catch (TimeoutException)
+            {
+                // Finding relays took longer than this app waits.
+            }
+
+            app.Dispose();
+        }
+
+        throw new TimeoutException("No exit opened the connection.");
+    }
+
     /// <summary>The last lines as OnionHop itself writes them, so without bridges and addresses.</summary>
     private void SayLog()
     {

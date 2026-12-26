@@ -45,8 +45,19 @@ public sealed partial class RealTorTests : IAsyncLifetime
         Assert.NotNull(route.Middle?.Country);
         Assert.NotNull(route.Exit?.Country);
 
-        Assert.Null(await session.TakeNewRouteAsync(Cancel));
-        await PauseAsync(session);
+        using (var one = await _bench.OpenAsync("token one"))
+        using (var other = await _bench.OpenAsync("token two"))
+        {
+            Assert.Null(await session.TakeNewRouteOfAsync("token one", Cancel));
+            Assert.Empty(await one.ReadToEndAsync());
+            var goesOn = other.ReadToEndAsync();
+            await Task.Delay(1000, Cancel);
+            Assert.False(goesOn.IsCompleted);
+            Assert.Null(await session.TakeNewRouteAsync(Cancel));
+            await PauseAsync(session);
+            Assert.Empty(await goesOn);
+        }
+
         await _bench.OpenPageAsync();
         var traffic = await session.ReadTrafficAsync(Cancel);
         Assert.True(traffic?.Down > 10_000 && traffic.Up > 1_000, $"{traffic}");
