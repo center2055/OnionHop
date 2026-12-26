@@ -126,9 +126,9 @@ public sealed class SingBoxConfigTests
         Assert.Equal("mozilla", config.GetProperty("certificate").GetProperty("store").GetString());
     }
 
-    /// <summary>Linux programs ask again after 5 seconds, and some give up. Three round trips through a slow Tor have to fit.</summary>
+    /// <summary>Linux asks again after 5 seconds. Three round trips through a slow Tor have to fit.</summary>
     [Fact]
-    public void The_wait_for_a_real_address_ends_before_programs_ask_again()
+    public void The_wait_for_a_real_address_ends_before_Linux_asks_again()
     {
         var rules = Built(plan => plan with { Sites = [new(SiteKind.AddressRange, "203.0.113.0/24", TrafficPath.Direct, [])] }).GetProperty("dns").GetProperty("rules");
         var wait = Assert.Single(rules.EnumerateArray(), rule => rule.TryGetProperty("timeout", out _)).GetProperty("timeout").GetString()!;

@@ -17,7 +17,8 @@ internal static class NameRules
     /// How long a program waits for the real address, before the site goes through Tor like all others. The first answer
     /// needs three round trips through Tor (connection, encryption, question), each later one only one. If the limit comes
     /// first, the tunnel program closes the connection and the next question begins anew. So a shorter limit would switch
-    /// these rules off for good on a slow way. A longer one is no use: Linux programs ask again after 5 seconds.
+    /// these rules off for good on a slow way. With a longer one every name waits longer behind a silent server, and after
+    /// 5 seconds Linux asks a second time. Windows does so after 1 second, but still takes the first answer.
     /// </summary>
     private const string LongestWait = "4500ms";
 
