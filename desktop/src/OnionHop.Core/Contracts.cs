@@ -205,6 +205,9 @@ public static class Contracts
         public const string SocksPort = "socks";
         public const string SharedWithNetwork = "lan";
 
+        /// <summary>New in V4: the name of a <see cref="Connecting.ReasonCode"/>, or null while nothing is wrong.</summary>
+        public const string Reason = "reason";
+
         /// <summary>scan.</summary>
         public const string BridgeType = "type";
         public const string Scanned = "scanned";

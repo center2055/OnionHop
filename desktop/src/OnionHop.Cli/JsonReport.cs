@@ -1,0 +1,49 @@
+using System.Buffers;
+using System.Text;
+using System.Text.Json;
+using OnionHop.Core;
+using OnionHop.Core.Connecting;
+
+namespace OnionHop.Cli;
+
+/// <summary>The four words of 3.13 for the state. Scripts compare them.</summary>
+internal static class StatusWords
+{
+    public static string Of(ConnectionState state) => state switch
+    {
+        ConnectionState.Connected => "Connected",
+        ConnectionState.Off or ConnectionState.Failed => "Disconnected",
+        ConnectionState.Disconnecting => "Disconnecting...",
+        _ => "Connecting...",
+    };
+}
+
+/// <summary>A snapshot as one line of JSON. The first five fields are those of 3.13.</summary>
+internal static class JsonReport
+{
+    public static string Line(Snapshot now)
+    {
+        var connected = now.State as ConnectionState.Connected;
+        var reason = now.State switch
+        {
+            ConnectionState.Failed failed => failed.Report.Main,
+            ConnectionState.Reconnecting again => again.Cause,
+            _ => null,
+        };
+
+        var bytes = new ArrayBufferWriter<byte>();
+        using (var json = new Utf8JsonWriter(bytes))
+        {
+            json.WriteStartObject();
+            json.WriteBoolean(Contracts.JsonFields.Connected, connected is not null);
+            json.WriteString(Contracts.JsonFields.Status, StatusWords.Of(now.State));
+            json.WriteString(Contracts.JsonFields.ExitAddress, connected?.Exit?.Address.ToString() ?? "--");
+            json.WriteNumber(Contracts.JsonFields.SocksPort, now.Ports?.Socks ?? Contracts.LocalPorts.Socks);
+            json.WriteBoolean(Contracts.JsonFields.SharedWithNetwork, connected is not null && now.Ports?.Shared is { IsDefaultOrEmpty: false });
+            json.WriteString(Contracts.JsonFields.Reason, reason?.Code.ToString());
+            json.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(bytes.WrittenSpan);
+    }
+}

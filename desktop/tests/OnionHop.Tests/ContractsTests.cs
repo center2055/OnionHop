@@ -98,6 +98,7 @@ public sealed class ContractsTests
         ["JsonFields.ExitAddress"] = "ip",
         ["JsonFields.SocksPort"] = "socks",
         ["JsonFields.SharedWithNetwork"] = "lan",
+        ["JsonFields.Reason"] = "reason",
         ["JsonFields.BridgeType"] = "type",
         ["JsonFields.Scanned"] = "scanned",
         ["JsonFields.Reachable"] = "reachable",

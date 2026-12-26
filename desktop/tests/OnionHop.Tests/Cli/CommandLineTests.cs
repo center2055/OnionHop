@@ -1,0 +1,327 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using OnionHop.Core.Connecting;
+using OnionHop.Tests.Bridges;
+using static OnionHop.Core.Contracts;
+
+namespace OnionHop.Tests.Cli;
+
+public sealed class CommandLineTests : IDisposable
+{
+    private readonly CliBench _bench = new();
+
+    public void Dispose() => _bench.Dispose();
+
+    [Fact]
+    public async Task Connect_stays_until_a_signal_and_undoes_everything_then_89()
+    {
+        var run = _bench.StartAsync("connect");
+        await _bench.SeesAsync("Connected. Press Ctrl+C");
+        Assert.False(run.IsCompleted);
+
+        _bench.Stop();
+        Assert.Equal(ExitCodes.Success, await run);
+        Assert.Equal(["start Tor", "set proxy to 9050, SOCKS only", "restore proxy", "proxy is as before", "stop Tor", "Tor is gone", "close"], _bench.Calls.All);
+        Assert.EndsWith("Disconnected.\n", _bench.Output, StringComparison.Ordinal);
+        Assert.Empty(_bench.Errors);
+    }
+
+    /// <summary>A script sees by this that it never was connected.</summary>
+    [Fact]
+    public async Task A_signal_while_connecting_ends_with_130()
+    {
+        _bench.Engine.Script = session => session.Report(10);
+        var run = _bench.StartAsync("connect");
+        await _bench.SeesAsync("10 percent");
+        _bench.Stop();
+        Assert.Equal(ExitCodes.Stopped, await run);
+        Assert.Equal(["start Tor", "stop Tor", "Tor is gone", "close"], _bench.Calls.All);
+    }
+
+    [Fact]
+    public async Task A_failed_connect_ends_with_1_and_says_why()
+    {
+        _bench.Engine.OnStart = _ => throw new ReasonException(new Reason(ReasonCode.PortBusy, "9050"));
+        Assert.Equal(ExitCodes.Failure, await _bench.RunAsync("connect"));
+        Assert.Equal("Not connected. Another program uses the port. (9050)\n", _bench.Errors);
+    }
+
+    /// <summary>A service has to start again then.</summary>
+    [Fact]
+    public async Task A_connection_that_ends_by_itself_ends_with_1()
+    {
+        var run = _bench.StartAsync("connect");
+        await _bench.SeesAsync("Connected. Press Ctrl+C");
+        _bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+        Assert.Equal(ExitCodes.Failure, await run);
+        Assert.Contains("Not connected. Tor ended by itself.", _bench.Errors, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Without_hold_it_only_tries_whether_it_connects()
+    {
+        Assert.Equal(ExitCodes.Success, await _bench.RunAsync("connect", "--hold", "off"));
+        Assert.Contains("Connected via direct", _bench.Output, StringComparison.Ordinal);
+        Assert.Contains("Tor is gone", _bench.Calls.All);
+    }
+
+    /// <summary>The service of the README does not start again after 2 (3.13).</summary>
+    [Theory]
+    [InlineData("connect --mode vpn")]
+    [InlineData("connect -mode tun")]
+    [InlineData("connect --lan off --lan-interface wlan0")]
+    [InlineData("conect")]
+    [InlineData("--mode tun")]
+    [InlineData("help nonsense")]
+    [InlineData("exit-country")]
+    [InlineData("exit-country Germany")]
+    [InlineData("proxy")]
+    [InlineData("proxy onn")]
+    [InlineData("watch often")]
+    [InlineData("json maybe")]
+    public async Task A_typing_mistake_ends_with_2_and_touches_nothing(string words)
+    {
+        Assert.Equal(ExitCodes.WrongUsage, await _bench.RunAsync(words.Split(' ')));
+        Assert.Empty(_bench.Calls.All);
+        Assert.Empty(_bench.Output);
+        Assert.NotEmpty(_bench.Errors);
+    }
+
+    /// <summary>3.13 answered as if nothing were connected, although a service held a connection.</summary>
+    [Theory]
+    [InlineData("status")]
+    [InlineData("watch")]
+    [InlineData("newnym")]
+    [InlineData("exit-country de")]
+    [InlineData("proxy off")]
+    public async Task Nobody_pretends_to_know_the_connection_of_another_window(string words)
+    {
+        Assert.Equal(ExitCodes.Failure, await _bench.RunAsync(words.Split(' ')));
+        Assert.Contains("cannot be reached", _bench.Errors, StringComparison.Ordinal);
+        Assert.Empty(_bench.Output);
+        Assert.Empty(_bench.Calls.All);
+    }
+
+    [Fact]
+    public async Task What_is_not_there_yet_says_so()
+    {
+        Assert.Equal(ExitCodes.Failure, await _bench.RunAsync("scan", "obfs4"));
+        Assert.StartsWith("`scan` is not in this preview", _bench.Errors, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("version")]
+    [InlineData("-v")]
+    [InlineData("--VERSION")]
+    public async Task The_version_names_the_build(string word)
+    {
+        Assert.Equal(ExitCodes.Success, await _bench.RunAsync(word));
+        Assert.Equal("OnionHop CLI 3.99.0  (build 0123456789)\n", _bench.Output);
+    }
+
+    [Fact]
+    public async Task Disconnect_cleans_up_after_a_crash()
+    {
+        Assert.Equal(ExitCodes.Success, await _bench.RunAsync("disconnect"));
+        Assert.Equal(["clean up"], _bench.Calls.All);
+
+        _bench.OnCleanUp = () => throw new IOException("The proxy cannot be written in /home/jane/x");
+        Assert.Equal(ExitCodes.Failure, await _bench.RunAsync("disconnect"));
+        Assert.Equal("It did not work: The proxy cannot be written in ~/x\n", _bench.Errors);
+    }
+
+    [Fact]
+    public async Task The_prompt_works_from_a_script()
+    {
+        _bench.With = open => open with { ChangeExitCountry = (_, _) => Task.FromResult<Reason?>(new Reason(ReasonCode.CountryHasNoExit)) };
+        Assert.Equal(ExitCodes.Success, await _bench.TypeAsync(
+            "", "nonsense", "newnym", "connect --smart off", "connect", "status", "newnym", "exit-country nl", "proxy off", "json on", "status", "json off", "disconnect", "status", "quit", "connect"));
+
+        Assert.DoesNotContain("onionhop>", _bench.Output, StringComparison.Ordinal);
+        Assert.Equal(
+            """
+            Unknown command: nonsense. Type `help` for the list.
+            There is no connection. Type connect first.
+            There is a connection already. Type disconnect first.
+            Tor has no exit in this country right now.
+            json is on.
+            json is off.
+
+            """.ReplaceLineEndings("\n"),
+            _bench.Errors);
+        Assert.Contains("  SOCKS       : 127.0.0.1:9050\n", _bench.Output, StringComparison.Ordinal);
+        Assert.Contains("""{"connected":true,"status":"Connected","ip":"--","socks":9050,"lan":false,"reason":null}""" + "\n", _bench.Output, StringComparison.Ordinal);
+        Assert.Contains("Disconnected.\n  State       : Disconnected\n", _bench.Output, StringComparison.Ordinal);
+        Assert.Equal(["new route", "proxy off"], _bench.Calls.All.Where(call => call is "new route" or "proxy off"));
+        Assert.Single(_bench.Calls.All, "start Tor");
+    }
+
+    /// <summary>Nobody reads a last "disconnect" in a script that has none.</summary>
+    [Fact]
+    public async Task The_end_of_the_script_ends_the_connection()
+    {
+        Assert.Equal(ExitCodes.Success, await _bench.TypeAsync("connect"));
+        Assert.Equal(["Tor is gone", "close"], _bench.Calls.All.TakeLast(2));
+    }
+
+    [Fact]
+    public async Task A_signal_at_the_prompt_does_not_wait_for_a_line_89()
+    {
+        using var reader = new SilentReader();
+        _bench.Input = reader;
+        var run = _bench.StartAsync();
+        await reader.Asked;
+        _bench.Stop();
+        Assert.Equal(ExitCodes.Success, await run.WaitAsync(TimeSpan.FromSeconds(20), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_person_sees_whose_turn_it_is()
+    {
+        using var bench = new CliBench { HasPerson = true };
+        await bench.TypeAsync("connect", "quit");
+        Assert.StartsWith("OnionHop CLI 3.99.0  (build 0123456789). Type help for the commands, or quit to leave.\nonionhop> ", bench.Output, StringComparison.Ordinal);
+        Assert.Contains("onionhop [connected]> ", bench.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>A closed window or a full disk must not leave the proxy of the system behind.</summary>
+    [Fact]
+    public async Task A_missing_terminal_does_not_keep_it_from_cleaning_up()
+    {
+        using var broken = new BrokenWriter();
+        using var bench = new CliBench { BrokenOutput = broken };
+        var run = bench.StartAsync("connect");
+        while (!bench.Calls.All.Contains("set proxy to 9050, SOCKS only")) await Task.Delay(5, TestContext.Current.CancellationToken);
+        bench.Stop();
+        await run;
+        Assert.Contains("proxy is as before", bench.Calls.All);
+        Assert.True(broken.Tries > 0);
+    }
+
+    [Fact]
+    public async Task Json_has_one_object_for_each_change_and_nothing_else()
+    {
+        var run = _bench.StartAsync("connect", "--json");
+        await _bench.SeesAsync("\"connected\":true");
+        _bench.Stop();
+        Assert.Equal(ExitCodes.Success, await run);
+
+        var lines = _bench.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(["Connecting...", "Connected", "Disconnecting...", "Disconnected"], lines.Select(line => JsonDocument.Parse(line).RootElement.GetProperty(JsonFields.Status).GetString()));
+        Assert.Equal(lines.Distinct(), lines);
+    }
+
+    [Fact]
+    public async Task Watch_writes_a_line_each_time_until_somebody_ends_it()
+    {
+        _bench.Input = new StringReader("json on\nconnect\nwatch 5\n");
+        var run = _bench.StartAsync();
+        for (var count = 2; count < 5; count++)
+        {
+            // Every line is the same, and connect has written one too.
+            while (_bench.Output.Split("\"connected\":true").Length - 1 < count) await Task.Delay(5, TestContext.Current.CancellationToken);
+            _bench.Time.Advance(TimeSpan.FromSeconds(4.9));
+            Assert.Equal(count, _bench.Output.Split("\"connected\":true").Length - 1);
+            _bench.Time.Advance(TimeSpan.FromSeconds(0.1));
+        }
+
+        _bench.Stop();
+        Assert.Equal(ExitCodes.Success, await run);
+    }
+
+    [Fact]
+    public async Task What_is_saved_in_the_app_counts_here_too_89()
+    {
+        await File.WriteAllTextAsync(
+            Path.Combine(_bench.Folder, SettingsFiles.Preferences), """{"proxy.scope":"local","proxy.socksPort":"9150","route.entryCountry":"NL"}""", TestContext.Current.CancellationToken);
+        Assert.Equal(ExitCodes.Success, await _bench.RunAsync("connect", "--hold", "off"));
+        Assert.DoesNotContain(_bench.Calls.All, call => call.StartsWith("set proxy", StringComparison.Ordinal));
+        Assert.Contains("SOCKS 127.0.0.1:9150", _bench.Output, StringComparison.Ordinal);
+        Assert.Equal("The country of the first relay (--entry) counts only without a bridge: with one, the bridge is the first relay.\n", _bench.Errors);
+    }
+
+    /// <summary>With the defaults instead, Tor could be tried directly where that is dangerous.</summary>
+    [Fact]
+    public async Task Settings_that_cannot_be_read_stop_the_connect()
+    {
+        await using var held = new FileStream(Path.Combine(_bench.Folder, SettingsFiles.Preferences), FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+        var run = _bench.StartAsync("connect", "--hold", "off");
+        while (!run.IsCompleted) _bench.Time.Advance(TimeSpan.FromMilliseconds(100)); // It waits for a while, in case another program saves.
+        Assert.Equal(ExitCodes.Failure, await run);
+        Assert.Contains($"cannot be read right now ({SettingsFiles.Preferences})", _bench.Errors, StringComparison.Ordinal);
+        Assert.Empty(_bench.Calls.All);
+    }
+
+    [Fact]
+    public async Task A_wrong_adapter_names_the_right_ones_89()
+    {
+        Assert.Equal(ExitCodes.Failure, await _bench.RunAsync("connect", "--lan-interface", "eth7"));
+        Assert.Contains("  This computer has wlan0 with 192.168.4.1\n", _bench.Errors, StringComparison.Ordinal);
+        Assert.Empty(_bench.Calls.All);
+    }
+
+    /// <summary>Today's connection cannot do everything yet. It must never connect with less than was asked for.</summary>
+    [Fact]
+    public async Task What_the_connection_cannot_do_is_said()
+    {
+        Assert.Equal(ExitCodes.Failure, await _bench.RunAsync("connect", "--mode", "tun"));
+        Assert.Contains("Nothing was connected.", _bench.Errors, StringComparison.Ordinal);
+        Assert.DoesNotContain("start Tor", _bench.Calls.All);
+    }
+
+    [Fact]
+    public async Task The_log_is_only_shown_on_request_and_without_bridges_81()
+    {
+        using var reader = new SilentReader("connect", "logs on", "logs off");
+        _bench.Input = reader;
+        var run = _bench.StartAsync();
+        await reader.Asked;
+        _bench.Log("now off");
+
+        reader.Type("logs on");
+        await _bench.SeesAsync("logs is on.\nlogs is off.\nlogs is on.");
+        _bench.Log($"Tor: new bridge {Sample.Obfs4()}");
+        await _bench.SeesAsync("Tor: new bridge obfs4 [ip] [relay]");
+        _bench.Stop();
+        await run;
+        Assert.DoesNotContain("now off", _bench.Errors, StringComparison.Ordinal);
+        Assert.DoesNotContain(Sample.Fingerprint, _bench.Errors, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Something_that_could_not_be_put_back_is_said_at_the_end()
+    {
+        _bench.Proxy.OnRestore = () => throw new IOException("no");
+        Assert.Equal(ExitCodes.Success, await _bench.RunAsync("connect", "--hold", "off"));
+        Assert.EndsWith("`onionhop disconnect` tries it again.\n", _bench.Errors, StringComparison.Ordinal);
+    }
+
+    /// <summary>Gives these lines and then waits, as a person does.</summary>
+    private sealed class SilentReader(params string[] lines) : TextReader
+    {
+        private readonly BlockingCollection<string> _lines = new(new ConcurrentQueue<string>(lines));
+        private readonly TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>All lines were read and it waits for the next.</summary>
+        public Task Asked => _asked.Task;
+
+        public void Type(string line) => _lines.Add(line);
+
+        public override string? ReadLine()
+        {
+            if (_lines.Count == 0) _asked.TrySetResult();
+            return _lines.Take();
+        }
+    }
+
+    private sealed class BrokenWriter : StringWriter
+    {
+        public int Tries { get; private set; }
+
+        public override void Write(string? value)
+        {
+            Tries++;
+            throw new IOException("The terminal is gone.");
+        }
+    }
+}

@@ -4,7 +4,12 @@
     <AssemblyName>OnionHopV3.Cli</AssemblyName>
     <RootNamespace>OnionHop.Cli</RootNamespace>
     <AssemblyTitle>OnionHop CLI</AssemblyTitle>
+    <!-- Many servers and routers have no libicu, and .NET does not start without it (#89). Numbers are then the same everywhere. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OnionHop.Tests" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../OnionHop.Core/OnionHop.Core.csproj" />
     <ProjectReference Include="../OnionHop.Platform/OnionHop.Platform.csproj" />
