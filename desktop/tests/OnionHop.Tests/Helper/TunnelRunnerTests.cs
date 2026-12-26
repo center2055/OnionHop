@@ -56,6 +56,26 @@ public sealed class TunnelRunnerTests
         Assert.Equal(2, lab.Computer.Configs.Count);
     }
 
+    /// <summary>Windows starts some programs under the short form of their path, and a rule for the long one alone would miss them.</summary>
+    [Fact]
+    public async Task A_program_is_also_known_by_the_short_form_of_its_path()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        const string known = @"C:\Program Files\Mail\mail.exe", odd = @"C:\Tools\notes.exe";
+        lab.Computer.ShortPaths[known] = @"C:\PROGRA~1\Mail\mail.exe";
+        lab.Computer.ShortPaths[odd] = @"C:\Another\Tools\NOTES~1.EXE";
+
+        await lab.AskAsync(Start(HelperLab.Plan() with
+        {
+            Apps = [new(new(MatchKind.ExactPath, known), TrafficPath.Direct, null), new(new(MatchKind.ExactPath, odd), TrafficPath.Direct, null)],
+        }));
+
+        var config = Assert.Single(lab.Computer.Configs).GetRawText();
+        Assert.Contains("PROGRA~1", config, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("NOTES~1", config, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public async Task A_refused_IPv6_address_is_left_out_at_the_next_try_issue_81()
     {

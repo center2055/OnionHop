@@ -13,6 +13,7 @@ public sealed partial class SystemChangeGuard
     private static readonly IReadOnlyDictionary<string, string> AllowedPlaces = new Dictionary<string, string>
     {
         ["src/OnionHop.Helper/"] = "The one program that runs as administrator or root.",
+        ["ci/helper-lab.ps1"] = "Looks at the rules that the helper has left, on a machine that is thrown away afterwards.",
         ["src/OnionHop.Platform/Windows/WindowsHelperStarter.cs"] = "Asks the user for the helper, the only place that does.",
         ["src/OnionHop.Platform/Windows/WinInet.cs"] = "The proxy belongs to the user, and Windows changes it without an administrator.",
         ["src/OnionHop.Platform/Linux/GnomeProxyStore.cs"] = "The proxy belongs to the user, and GNOME changes it without an administrator.",
