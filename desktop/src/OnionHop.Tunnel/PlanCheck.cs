@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 
 namespace OnionHop.Tunnel;
 
@@ -41,6 +42,9 @@ public static class PlanCheck
     public const int FakeAddressEpochs = 7;
 
     private const int MaxNameLength = 253;
+
+    // It becomes the name of a file, which can have 255 characters at most.
+    private const int MaxListNameLength = 100;
     private const int MaxTokenLength = 64;
     private const int FirstPortForPrograms = 1024;
     private const int SmallestPacket = 576;
@@ -58,7 +62,7 @@ public static class PlanCheck
         if (plan.OnionProxyPort is < FirstPortForPrograms or > IPEndPoint.MaxPort || plan.OnionProxyPort == plan.TorSocks.Port) return PlanProblem.OnionProxyPort;
         if (plan.Default == TrafficPath.Blocked) return PlanProblem.DefaultPath;
         if (plan.Apps.Length + plan.Sites.Length > MaxEntries || plan.AlwaysDirect.Length > MaxEntries) return PlanProblem.TooManyEntries;
-        if (plan.AlwaysDirect.Any(address => address is null || address.Port == 0)) return PlanProblem.DirectAddress;
+        if (plan.AlwaysDirect.Any(server => server is null || server.Port == 0 || !IsPlain(server.Address))) return PlanProblem.DirectAddress;
         if (plan.FakeAddressEpoch >= FakeAddressEpochs) return PlanProblem.FakeAddressEpoch;
         if (plan.Options.PacketSize is < SmallestPacket or > LargestPacket) return PlanProblem.PacketSize;
 
@@ -83,7 +87,7 @@ public static class PlanCheck
 
         // A server on this computer or without an address cannot be reached through Tor.
         var server = names.DnsThroughTor;
-        if (server.Port == 0 || IPAddress.IsLoopback(server.Address) || server.Address.Equals(IPAddress.Any) || server.Address.Equals(IPAddress.IPv6Any)) return PlanProblem.Dns;
+        if (server.Port == 0 || !IsPlain(server.Address) || IPAddress.IsLoopback(server.Address) || server.Address.Equals(IPAddress.Any) || server.Address.Equals(IPAddress.IPv6Any)) return PlanProblem.Dns;
         return names.HomeSuffixes.All(IsDomain) && names.EngineNames.All(IsDomain) ? null : PlanProblem.Name;
     }
 
@@ -101,15 +105,16 @@ public static class PlanCheck
 
     private static PlanProblem? CheckSites(ImmutableArray<SiteRoute> sites)
     {
-        var bytes = 0L;
+        var (lists, bytes) = (0, 0L);
         foreach (var site in sites)
         {
             // The tunnel has no rule for a site through Tor. Left out in silence, it would go out directly.
             if (site is null || !IsSite(site) || site.Path == TrafficPath.Tor) return PlanProblem.Site;
-            if (site.Lists.Length > MaxEntries) return PlanProblem.TooManyEntries;
+            lists += site.Lists.Length;
+            if (lists > MaxEntries) return PlanProblem.TooManyEntries;
             foreach (var list in site.Lists)
             {
-                if (list is null || !IsListName(list.Name) || list.Content.IsEmpty) return PlanProblem.SiteList;
+                if (list is null || !IsListName(list.Name, site.Kind) || list.Content.IsEmpty) return PlanProblem.SiteList;
                 bytes += list.Content.Length;
                 if (list.Content.Length > SiteList.MaxBytes || bytes > MaxBytesOfAllLists) return PlanProblem.SiteListTooLarge;
             }
@@ -124,7 +129,7 @@ public static class PlanCheck
         MatchKind.MacBundle => IsFullPath(matcher.Value) && matcher.Value.EndsWith(".app", StringComparison.OrdinalIgnoreCase),
         MatchKind.StorePackage => IsStorePackage(matcher.Value),
         MatchKind.Snap => IsSnap(matcher.Value),
-        MatchKind.Name => IsText(matcher.Value) && matcher.Value.AsSpan().IndexOfAny('/', '\\') < 0,
+        MatchKind.Name => IsText(matcher.Value) && matcher.Value.AsSpan().IndexOfAny('/', '\\') < 0 && matcher.Value.Trim() == matcher.Value,
         _ => false,
     };
 
@@ -133,20 +138,32 @@ public static class PlanCheck
         SiteKind.Domain => IsDomain(site.Value) && site.Lists.IsEmpty,
         SiteKind.AddressRange => IsAddressRange(site.Value) && site.Lists.IsEmpty,
         SiteKind.Country => site.Value.Length == 2 && site.Value.All(char.IsAsciiLetter),
-        SiteKind.Category => IsListName(site.Value),
+        SiteKind.Category => site.Value is { Length: > 0 and <= MaxListNameLength } && site.Value.All(IsListLetter),
         _ => false,
     };
 
-    private static bool IsText(string text) => text is { Length: > 0 and <= MaxTextLength } && !text.Any(char.IsControl);
+    /// <summary>Half a letter of a name in another script also becomes the replacement sign on its way, and then fits nothing.</summary>
+    private static bool IsText(string text) =>
+        text is { Length: > 0 and <= MaxTextLength } && !text.EnumerateRunes().Any(letter => Rune.IsControl(letter) || letter == Rune.ReplacementChar);
 
     /// <summary>
-    /// Knows the paths of all systems on every system: plans are tested everywhere. A path with ".." never fits a running
-    /// program, so its rule would do nothing without a word.
+    /// Knows the paths of all systems on every system: plans are tested everywhere. What no running program can have, such as
+    /// "..", two separators or the prefix \\?\, is refused, because its rule would do nothing without a word.
     /// </summary>
-    private static bool IsFullPath(string path) =>
-        IsText(path)
-        && (path[0] == '/' || path.StartsWith(@"\\", StringComparison.Ordinal) || (path.Length > 2 && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] is '\\' or '/'))
-        && path.Trim('/', '\\').Split('/', '\\').All(part => part is not ("" or "." or ".."));
+    private static bool IsFullPath(string path)
+    {
+        if (!IsText(path)) return false;
+        var isDrive = path.Length > 2 && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] is '\\' or '/';
+        var isShare = path.StartsWith(@"\\", StringComparison.Ordinal);
+        if (!isDrive && !isShare && path[0] != '/') return false;
+
+        var parts = path[(isDrive ? 0 : isShare ? 2 : 1)..].TrimEnd('/', '\\').Split('/', '\\');
+        if (parts.Any(part => part is "" or "." or "..")) return false;
+        return isDrive ? parts.Skip(1).All(IsWindowsName) : !isShare || (parts.Length > 1 && parts.All(IsWindowsName));
+    }
+
+    /// <summary>Windows takes blanks and dots away from the end.</summary>
+    private static bool IsWindowsName(string part) => !part.Any("<>:\"|?*".Contains) && part[^1] is not (' ' or '.');
 
     /// <summary>The package family name: the name of the program, one underscore and the short form of the publisher.</summary>
     private static bool IsStorePackage(string name) =>
@@ -164,12 +181,19 @@ public static class PlanCheck
     private static bool IsDomain(string name) =>
         name is { Length: > 0 and <= MaxNameLength }
         && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.')
-        && name.Split('.').All(label => label.Length > 0);
+        && name.Split('.').All(label => label.Length > 0)
+        && !IPAddress.TryParse(name, out _);
 
-    private static bool IsListName(string name) =>
-        name is { Length: > 0 and <= MaxNameLength } && name.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-');
+    /// <summary>The beginning says what is in the list. It also keeps away names such as "con", which Windows takes for a device.</summary>
+    private static bool IsListName(string name, SiteKind kind) =>
+        name is { Length: <= MaxListNameLength } && name.StartsWith(kind == SiteKind.Country ? "geoip-" : "geosite-", StringComparison.Ordinal) && name.All(IsListLetter);
+
+    private static bool IsListLetter(char letter) => char.IsAsciiLetterLower(letter) || char.IsAsciiDigit(letter) || letter == '-';
 
     private static bool IsToken(string token) => token is { Length: > 0 and <= MaxTokenLength } && token.All(char.IsAsciiLetterOrDigit);
+
+    /// <summary>The tunnel program refuses an address with the number of an adapter, and an IPv4 address in the form of IPv6 fits no connection.</summary>
+    private static bool IsPlain(IPAddress address) => address.AddressFamily == AddressFamily.InterNetwork || (address.ScopeId == 0 && !address.IsIPv4MappedToIPv6);
 
     private static bool IsAddressRange(string text)
     {
@@ -180,7 +204,7 @@ public static class PlanCheck
         // .NET also reads "10.1", "010.0.0.1", "[::1]:80" and "::1%3". The tunnel program does not, and would refuse the whole plan.
         if (!address.All(c => char.IsAsciiHexDigit(c) || c is '.' or ':') || !IPAddress.TryParse(address, out var parsed)) return false;
         var isIpv4 = parsed.AddressFamily == AddressFamily.InterNetwork;
-        if (isIpv4 && parsed.ToString() != address) return false;
+        if (isIpv4 ? parsed.ToString() != address : address.Contains('.', StringComparison.Ordinal) || !IsPlain(parsed)) return false;
         if (slash < 0) return true;
 
         // It refuses "/08" as well.
