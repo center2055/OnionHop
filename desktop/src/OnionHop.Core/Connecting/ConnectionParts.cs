@@ -1,14 +1,87 @@
+using System.Collections.Immutable;
+using System.Net;
+using OnionHop.Core.Bridges;
 using OnionHop.Core.Computer;
 using OnionHop.Core.Engines;
+using OnionHop.Core.Net;
+using OnionHop.Core.Planning;
+using OnionHop.Core.Runtime;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Core.Connecting;
 
-/// <summary>Everything a connection needs from outside.</summary>
-public sealed record ConnectionParts(
-    ITorEngine Engine,
-    ISystemProxy SystemProxy,
-    // Whether real data comes through these ports. Null: it does (#98).
-    Func<LocalPorts, CancellationToken, Task<Reason?>> CheckTraffic,
-    TimeProvider Time,
-    // Takes any text and cleans it. Never fails, because it is also called while everything is being undone.
-    Action<string> Log);
+/// <summary>Everything a connection needs from outside. <see cref="RealParts"/> has the real ones, the tests have fakes.</summary>
+internal sealed record ConnectionParts
+{
+    /// <summary>OnionHop 3 uses the same programs and ports, so both at once only disturb each other.</summary>
+    public required Func<bool> IsOldVersionOpen { get; init; }
+
+    public required Func<CancellationToken, Task<EnginePlace>> PrepareFiles { get; init; }
+
+    public required Func<TorEngineKind, EngineFolders, ITorEngine> CreateEngine { get; init; }
+
+    public required BridgeKnowledge Bridges { get; init; }
+
+    public required NetworkParts Network { get; init; }
+
+    /// <summary>Whether real data comes through Tor at this port, and from which address (#98).</summary>
+    public required Func<int, CancellationToken, Task<CheckResult>> CheckTraffic { get; init; }
+
+    public required ISystemProxy SystemProxy { get; init; }
+
+    /// <summary>Whether any program on this computer listens at this port.</summary>
+    public required Func<int, bool> IsListening { get; init; }
+
+    public required TunnelParts Tunnel { get; init; }
+
+    public required TimeProvider Time { get; init; }
+
+    public required Random Random { get; init; }
+
+    /// <summary>Takes any text and cleans it. Never fails, because it is also called while everything is being undone.</summary>
+    public required Action<string> Log { get; init; }
+}
+
+/// <summary>What is known about bridges and countries.</summary>
+internal sealed record BridgeKnowledge(
+    // The public lists, all kinds together.
+    Func<ImmutableArray<BridgeLine>> Known,
+    Func<CircumventionMap> Advice,
+    // Asks the bridges that the plan can use which of them answer in this network.
+    Func<BridgeTestOrder, CancellationToken, Task<BridgeTestResult>> Test,
+    CountryTable Countries,
+    // What this computer says about where it is. Nobody is asked.
+    Func<CountrySignals> Signals);
+
+/// <summary>What a test of bridges has to know: the plan, what it was made from, and where the bridge program is.</summary>
+internal sealed record BridgeTestOrder(AttemptPlan Plan, PlanInput Input, EngineFolders Folders);
+
+/// <summary>The network this computer is in.</summary>
+internal sealed record NetworkParts(
+    INetworkFacts Facts,
+    NetworkMemoryFile Memory,
+    Func<IReadOnlyCollection<NetworkCard>> ReadCards,
+    // Whether anybody in the internet answers, asked past Tor.
+    Func<CancellationToken, Task<bool>> AnybodyAnswers);
+
+/// <summary>What leads programs into Tor that do not ask the system for a proxy.</summary>
+internal sealed record TunnelParts(
+    ITunnelHost Host,
+    Func<TunnelNeeds, RoutingPlan> Plan,
+    // Whether requests really arrive in Tor through the tunnel.
+    Func<RoutingPlan, CancellationToken, Task<TunnelCarrying>> Check);
+
+/// <summary>What the plan of the tunnel is made from.</summary>
+internal sealed record TunnelNeeds(
+    ConnectionRequest Request,
+    EngineFolders Folders,
+    // The names that the bridge programs of all planned tries look up.
+    ImmutableArray<string> EngineNames,
+    // Snowflake does not work without UDP.
+    bool WithSnowflake,
+    string? SearchDomain);
+
+/// <summary>What the check request has shown.</summary>
+/// <param name="Problem">Null: real data came through.</param>
+/// <param name="Exit">The address that the sites saw.</param>
+internal sealed record CheckResult(Reason? Problem, IPAddress? Exit);

@@ -1,39 +1,75 @@
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
+using System.Net;
+using System.Net.NetworkInformation;
 using Microsoft.Extensions.Time.Testing;
+using OnionHop.Core.Bridges;
 using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Net;
+using OnionHop.Core.Planning;
+using OnionHop.Core.Runtime;
 using OnionHop.Tests.Fakes;
+using OnionHop.Tests.Planning;
 using OnionHop.Tunnel;
 
 namespace OnionHop.Tests.Connecting;
 
-/// <summary>A connection service among fakes, and a list of everything it has shown.</summary>
+/// <summary>A connection service among fakes, and a list of everything it has shown. Only the HTTP proxy is real, on any free port.</summary>
 internal sealed class ConnectionBench : IAsyncDisposable
 {
     /// <summary>Only so that a broken test ends. Nothing here waits for real time.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
     private readonly ConcurrentQueue<Snapshot> _shown = new();
+    private readonly string _folder = Directory.CreateTempSubdirectory("connection-").FullName;
+    private int _filesInUse;
+    private bool _isDeleted;
 
     /// <param name="systemProxy">Instead of the fake one.</param>
     public ConnectionBench(ISystemProxy? systemProxy = null)
     {
         Engine = new FakeTorEngine(Calls);
         Proxy = new FakeSystemProxy(Calls);
-        Service = new ConnectionService(new ConnectionParts(Engine, systemProxy ?? Proxy, CheckTrafficAsync, Time, Log.Enqueue));
+        Helper = new FakeTunnelHost(Calls);
+        Memory = new NetworkMemoryFile(Path.Combine(_folder, "networks.json"));
+        Service = new ConnectionService(new ConnectionParts
+        {
+            IsOldVersionOpen = () => IsOldVersionOpen,
+            PrepareFiles = PrepareFilesAsync,
+            CreateEngine = (kind, _) =>
+            {
+                EngineKinds.Enqueue(kind);
+                return Engine;
+            },
+            Bridges = new BridgeKnowledge(() => Known, () => Advice, TestBridgesAsync, PlanningSamples.Countries, () => new CountrySignals(null, null, null, [])),
+            Network = new NetworkParts(Network, Memory, () => Cards, cancel => OnInternet(cancel)),
+            CheckTraffic = CheckTrafficAsync,
+            SystemProxy = systemProxy ?? Proxy,
+            IsListening = _ => false,
+            Tunnel = new TunnelParts(Helper, PlanTunnel, CheckTunnelAsync),
+            Time = Time,
+            Random = new Random(1),
+            Log = Log.Enqueue,
+        });
         Service.Changed += _shown.Enqueue;
     }
 
+    /// <summary>The system proxy and one direct try.</summary>
     public static ConnectionRequest Request { get; } = new(
         new Coverage.Browser(),
-        new BridgeChoice(BridgePolicy.Automatic, null, [], [], ViaAmpCache: false, Country: null),
+        new BridgeChoice(BridgePolicy.Never, null, [], [], ViaAmpCache: false, Country: null),
         new RouteChoice(null, null),
         TorEngineKind.Classic,
         Block: false,
         Share: null,
         UpstreamProxy: null,
         Sites: [],
-        new ExpertOptions(9050, 9080, null, new TorOptions(null, null, 10, []), new TunnelOptions(null, null, true)));
+        new ExpertOptions(9050, HttpPort: 0, null, new TorOptions(null, null, 10, []), new TunnelOptions(null, null, true)));
+
+    public static ConnectionRequest OnlyPorts { get; } = Request with { Coverage = new Coverage.PortOnly() };
+
+    public static IPAddress ExitAddress { get; } = IPAddress.Parse("192.0.2.7");
 
     public CallLog Calls { get; } = new();
 
@@ -43,9 +79,41 @@ internal sealed class ConnectionBench : IAsyncDisposable
 
     public FakeTorEngine Engine { get; }
 
+    public ConcurrentQueue<TorEngineKind> EngineKinds { get; } = new();
+
     public FakeSystemProxy Proxy { get; }
 
+    public FakeTunnelHost Helper { get; }
+
+    public FakeNetwork Network { get; } = new();
+
+    public NetworkMemoryFile Memory { get; }
+
+    public bool IsOldVersionOpen { get; set; }
+
+    public bool AreFilesInUse => _filesInUse > 0;
+
+    public ImmutableArray<BridgeLine> Known { get; set; } = PlanningSamples.Known;
+
+    public CircumventionMap Advice { get; set; } = PlanningSamples.NoAdvice;
+
+    public ImmutableArray<NetworkCard> Cards { get; set; } =
+        [new("Ethernet", "Ethernet", NetworkInterfaceType.Ethernet, IsUp: true, HasGateway: true, [IPAddress.Parse("192.168.1.20")])];
+
+    /// <summary>What the plan of the tunnel was made from, each time.</summary>
+    public ConcurrentQueue<TunnelNeeds> TunnelNeeds { get; } = new();
+
+    public ImmutableArray<AppRoute> TunnelApps { get; set; } = [];
+
+    public Func<CancellationToken, Task> OnFiles { get; set; } = _ => Task.CompletedTask;
+
     public Func<CancellationToken, Task<Reason?>> OnCheck { get; set; } = _ => Task.FromResult<Reason?>(null);
+
+    public Func<BridgeTestOrder, CancellationToken, Task<BridgeTestResult>> OnTest { get; set; } = (_, _) => Task.FromResult(BridgeTestResult.None);
+
+    public Func<CancellationToken, Task<bool>> OnInternet { get; set; } = _ => Task.FromResult(true);
+
+    public Func<CancellationToken, Task<TunnelCarrying>> OnTunnelCheck { get; set; } = _ => Task.FromResult(TunnelCarrying.Yes);
 
     public ConnectionService Service { get; }
 
@@ -95,13 +163,35 @@ internal sealed class ConnectionBench : IAsyncDisposable
 
     public Task<Snapshot> UntilAsync<TState>() where TState : ConnectionState => UntilAsync(shot => shot.State is TState);
 
+    /// <summary>Lets the fake time run until something is so. For what needs many timers one after the other.</summary>
+    public async Task<Snapshot> RunUntilAsync(Func<Snapshot, bool> isIt, double step = 1, int most = 300)
+    {
+        for (var steps = 0; steps < most; steps++)
+        {
+            if (Service.Current is var shot && isIt(shot)) return shot;
+            Time.Advance(TimeSpan.FromSeconds(step));
+            await Task.Delay(1, TestContext.Current.CancellationToken);
+        }
+
+        throw new TimeoutException($"Not in {most * step} seconds. It stays at {Service.Current}");
+    }
+
+    /// <summary>Lets the fake time run in small steps, to see that something does not happen.</summary>
+    public async Task RunForAsync(double seconds)
+    {
+        for (var end = Time.GetUtcNow().AddSeconds(seconds); Time.GetUtcNow() < end; await Task.Delay(1, TestContext.Current.CancellationToken))
+        {
+            Time.Advance(TimeSpan.FromSeconds(1));
+        }
+    }
+
     public Task ConnectAsync(ConnectionRequest? request = null) => Service.ConnectAsync(request ?? Request).WaitAsync(Patience, CancellationToken.None);
 
     public Task DisconnectAsync() => Service.DisconnectAsync().WaitAsync(Patience, CancellationToken.None);
 
-    public async Task<Snapshot> ConnectedAsync()
+    public async Task<Snapshot> ConnectedAsync(ConnectionRequest? request = null)
     {
-        await ConnectAsync();
+        await ConnectAsync(request);
         return await UntilAsync<ConnectionState.Connected>();
     }
 
@@ -115,11 +205,50 @@ internal sealed class ConnectionBench : IAsyncDisposable
     public async Task<Reason> FailureAsync() =>
         ((ConnectionState.Failed)(await UntilAsync<ConnectionState.Failed>()).State).Report.Main;
 
-    public async ValueTask DisposeAsync() => await Service.DisposeAsync().AsTask().WaitAsync(Patience, CancellationToken.None);
+    public async ValueTask DisposeAsync()
+    {
+        await Service.DisposeAsync().AsTask().WaitAsync(Patience, CancellationToken.None);
+        if (Interlocked.Exchange(ref _isDeleted, true)) return;
+        Directory.Delete(_folder, recursive: true);
+    }
 
-    private Task<Reason?> CheckTrafficAsync(LocalPorts ports, CancellationToken cancel)
+    private async Task<EnginePlace> PrepareFilesAsync(CancellationToken cancel)
+    {
+        await OnFiles(cancel);
+        Interlocked.Increment(ref _filesInUse);
+        return new EnginePlace(new EngineFolders("engines"), new Lease(() => Interlocked.Decrement(ref _filesInUse)));
+    }
+
+    private async Task<CheckResult> CheckTrafficAsync(int port, CancellationToken cancel)
     {
         Calls.Add("check traffic");
-        return OnCheck(cancel);
+        var problem = await OnCheck(cancel);
+        return new CheckResult(problem, problem is null ? ExitAddress : null);
+    }
+
+    private Task<BridgeTestResult> TestBridgesAsync(BridgeTestOrder order, CancellationToken cancel)
+    {
+        Calls.Add("test bridges");
+        return OnTest(order, cancel);
+    }
+
+    private RoutingPlan PlanTunnel(TunnelNeeds needs)
+    {
+        TunnelNeeds.Enqueue(needs);
+        var tor = new IPEndPoint(IPAddress.Loopback, needs.Request.Expert.SocksPort);
+        return new RoutingPlan(
+            needs.Request.Coverage is Coverage.WholeComputer ? TrafficPath.Tor : TrafficPath.Direct, tor, null, TunnelApps, [], [], needs.WithSnowflake, [],
+            new NamePlan(tor, [], needs.EngineNames), new TunnelCheck("check.example", 443, "check"), needs.Request.AllowHomeNetwork, 0, needs.Request.Expert.Tunnel);
+    }
+
+    private Task<TunnelCarrying> CheckTunnelAsync(RoutingPlan plan, CancellationToken cancel)
+    {
+        Calls.Add("check tunnel");
+        return OnTunnelCheck(cancel);
+    }
+
+    private sealed class Lease(Action end) : IDisposable
+    {
+        public void Dispose() => end();
     }
 }

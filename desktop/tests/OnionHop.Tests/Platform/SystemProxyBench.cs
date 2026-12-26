@@ -39,7 +39,10 @@ public abstract class SystemProxyBench : IDisposable
     };
 
     private protected static ImmutableArray<ProxyPlace> PlacesOf(FakeDesktop desktop) =>
-        desktop is FakeKde kde ? LinuxDesktops.Places(kde, "KDE") : [new ProxyPlace(desktop.Store, PlaceRole.Decides)];
+        desktop is FakeKde kde ? LinuxDesktops.Places(kde, Session("KDE")) : [new ProxyPlace(desktop.Store, PlaceRole.Decides)];
+
+    /// <summary>The variables of a session with this desktop.</summary>
+    private protected static Func<string, string?> Session(string? desktop) => name => name == "XDG_CURRENT_DESKTOP" ? desktop : null;
 
     /// <summary>One start of OnionHop. In between a program can end without a word, which only closes its note.</summary>
     /// <param name="desktop">The system it runs on.</param>

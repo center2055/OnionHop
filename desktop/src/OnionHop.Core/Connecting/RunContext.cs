@@ -1,0 +1,35 @@
+using System.Threading.Channels;
+using OnionHop.Core.Covering;
+
+namespace OnionHop.Core.Connecting;
+
+/// <summary>What all parts of one running connection share.</summary>
+internal sealed class RunContext
+{
+    // More than one part waits at it, one after the other, and a wait that was given up may still stand for a moment.
+    private readonly Channel<RunEvent> _inbox = Channel.CreateUnbounded<RunEvent>();
+
+    /// <param name="parts">What comes from outside.</param>
+    /// <param name="tell">Changes what is shown.</param>
+    /// <param name="isBlocked">Whether the block of an earlier connection still stands.</param>
+    public RunContext(ConnectionParts parts, Action<Func<Snapshot, Snapshot>> tell, bool isBlocked)
+    {
+        (Parts, Tell) = (parts, tell);
+        Ways = new WayFinder(parts.Bridges, parts.Network, parts.Random, parts.Time, parts.Log);
+        Cover = new Cover(parts, Engine, tell, Post, isBlocked);
+    }
+
+    public ConnectionParts Parts { get; }
+
+    public Action<Func<Snapshot, Snapshot>> Tell { get; }
+
+    public EngineSlot Engine { get; } = new();
+
+    public WayFinder Ways { get; }
+
+    public Cover Cover { get; }
+
+    public ChannelReader<RunEvent> Inbox => _inbox.Reader;
+
+    public void Post(RunEvent said) => _inbox.Writer.TryWrite(said);
+}

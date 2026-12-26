@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Core.Connecting;
 
@@ -15,13 +16,18 @@ public sealed class ConnectionService : IAsyncDisposable
 
     // From here on only the loop reads and writes.
     private readonly List<TaskCompletionSource> _waitingForTheEnd = [];
+    private readonly List<TaskCompletionSource> _waitingForCleanUp = [];
+
+    /// <summary>Null: nothing is going on. Everything that takes time has one, also what is no connection.</summary>
     private CancellationTokenSource? _stop;
-    private Task _run = Task.CompletedTask;
+
+    private ConnectionRun? _run;
+    private Task _work = Task.CompletedTask;
     private Task _cancel = Task.CompletedTask;
     private ConnectionRequest? _next;
     private bool _closing;
 
-    public ConnectionService(ConnectionParts parts)
+    internal ConnectionService(ConnectionParts parts)
     {
         _parts = parts;
         _loop = LoopAsync();
@@ -33,24 +39,40 @@ public sealed class ConnectionService : IAsyncDisposable
     /// <summary>Can be read from any thread.</summary>
     public Snapshot Current => _current;
 
-    /// <summary>
-    /// Begins to connect, or does nothing if a connection stands or is on its way. Done when the wish has been taken; the
-    /// rest is told by <see cref="Changed"/>.
-    /// </summary>
-    public Task ConnectAsync(ConnectionRequest request)
-    {
-        // Never connect with less than was asked for: people would believe that they are covered.
-        if (request.Coverage is not (Coverage.PortOnly or Coverage.Browser) || request.Block || request.Share is not null
-            || request.Bridges.Policy is not (BridgePolicy.Automatic or BridgePolicy.Never) || request.Engine != _parts.Engine.Kind)
-        {
-            throw new NotSupportedException("This connection cannot be made as it was asked for.");
-        }
+    /// <summary>A connection stands or is on its way. One that is being undone only makes room for the next.</summary>
+    private bool TakesWishes => _run is not null && Current.State is not ConnectionState.Disconnecting;
 
-        return SendAsync(done => new Command.Connect(request, done));
+    /// <summary>
+    /// Begins to connect. If a connection stands or is on its way, it takes the new wishes instead. Done when the wish has
+    /// been taken; the rest is told by <see cref="Changed"/>.
+    /// </summary>
+    public Task ConnectAsync(ConnectionRequest request) => SendAsync<bool>(done => new Command.Connect(request, done));
+
+    /// <summary>
+    /// Changes a connection that stands or is on its way, without letting programs out past Tor meanwhile. Does nothing while
+    /// off. Null: it is taken. Otherwise the connection goes on as before.
+    /// </summary>
+    public Task<Reason?> ApplyAsync(ConnectionRequest request) => SendAsync<Reason?>(done => new Command.Apply(request, done));
+
+    /// <summary>New relays for new connections.</summary>
+    /// <param name="app">Null: for everything. A program needs a rule of its own that leads it through Tor.</param>
+    public Task<NewRouteResult> NewRouteAsync(AppMatcher? app = null) => SendAsync<NewRouteResult>(done => new Command.NewRoute(app, done));
+
+    /// <summary>Also cancels. Done only when everything on this computer is as before and the engine is gone.</summary>
+    public Task DisconnectAsync() => SendAsync(done => new Command.Disconnect(done, ForGood: false));
+
+    /// <summary>The button that lets everything out again, past Tor. This also disconnects. Null: nothing is blocked any more.</summary>
+    public async Task<Reason?> ReleaseTrafficAsync()
+    {
+        await DisconnectAsync().ConfigureAwait(false);
+        return Current.TrafficBlocked ? new Reason(ReasonCode.BlockNotReleased) : null;
     }
 
-    /// <summary>Also cancels. Done only when the system proxy is as before and the engine is gone.</summary>
-    public Task DisconnectAsync() => SendAsync(done => new Command.Disconnect(done, ForGood: false));
+    /// <summary>
+    /// Puts the system proxy back where an OnionHop that is gone has left it, or where this one could not. Once at the start
+    /// of the program, and when the user wants it. A connection waits for it.
+    /// </summary>
+    public Task CleanUpAsync() => SendAsync(done => new Command.CleanUp(done));
 
     public async ValueTask DisposeAsync()
     {
@@ -73,11 +95,18 @@ public sealed class ConnectionService : IAsyncDisposable
         return done.Task;
     }
 
+    private Task<T> SendAsync<T>(Func<TaskCompletionSource<T>, Command> command)
+    {
+        var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        ObjectDisposedException.ThrowIf(!_commands.Writer.TryWrite(command(done)), this);
+        return done.Task;
+    }
+
     private async Task LoopAsync()
     {
         await foreach (var command in _commands.Reader.ReadAllAsync().ConfigureAwait(false))
         {
-            if (command is Command.Ended) await RunIsOverAsync().ConfigureAwait(false);
+            if (command is Command.Ended) await WorkIsOverAsync().ConfigureAwait(false);
             try
             {
                 Handle(command);
@@ -90,12 +119,12 @@ public sealed class ConnectionService : IAsyncDisposable
         }
     }
 
-    /// <summary>To tell its end was the last act of the run, so this does not keep the loop waiting.</summary>
-    private async Task RunIsOverAsync()
+    /// <summary>To tell its end was the last act of the work, so this does not keep the loop waiting.</summary>
+    private async Task WorkIsOverAsync()
     {
         try
         {
-            await Task.WhenAll(_run, _cancel).ConfigureAwait(false);
+            await Task.WhenAll(_work, _cancel).ConfigureAwait(false);
         }
         catch (Exception error)
         {
@@ -113,26 +142,34 @@ public sealed class ConnectionService : IAsyncDisposable
 
             case Command.Connect connect:
                 if (_stop is null) Start(connect.Request);
-                else if (Current.State is ConnectionState.Disconnecting) _next = connect.Request;
-                connect.Taken.SetResult();
+                else if (TakesWishes) _run!.Post(new RunEvent.Change(connect.Request, new TaskCompletionSource<Reason?>()));
+                else _next = connect.Request;
+                connect.Taken.SetResult(true);
+                break;
+
+            case Command.Apply apply:
+                if (_next is not null) _next = apply.Request;
+                if (TakesWishes) _run!.Post(new RunEvent.Change(apply.Request, apply.Answer));
+                else apply.Answer.SetResult(null);
+                break;
+
+            case Command.NewRoute route:
+                if (_run is null) route.Answer.SetResult(new NewRouteResult.NotConnected());
+                else _run.Post(new RunEvent.NewRoute(route.App, route.Answer));
+                break;
+
+            case Command.CleanUp cleanUp:
+                // A connection has cleaned up by itself, or does so at its end.
+                if (_run is not null || _closing) cleanUp.Done.SetResult();
+                else _waitingForCleanUp.Add(cleanUp.Done);
+                if (_stop is null && !_closing) Begin(_ => TidyAsync("system proxy", RestoreSystemProxyAsync));
                 break;
 
             case Command.Disconnect disconnect:
                 _next = null;
                 _closing |= disconnect.ForGood;
                 _waitingForTheEnd.Add(disconnect.Gone);
-                if (_stop is null)
-                {
-                    Rest(new ConnectionState.Off());
-                }
-                else if (!_stop.IsCancellationRequested)
-                {
-                    Show(Current with { State = new ConnectionState.Disconnecting() });
-
-                    // Not on the loop: whatever hears the cancel goes on at once, and an undo can block.
-                    _cancel = _stop.CancelAsync();
-                }
-
+                Stop();
                 break;
 
             case Command.News news:
@@ -142,26 +179,84 @@ public sealed class ConnectionService : IAsyncDisposable
                 break;
 
             case Command.Ended(var end):
-                var byUser = _stop!.IsCancellationRequested;
-                _stop.Dispose();
-                _stop = null;
-                _parts.Log($"Connection over: {end.Reason}");
-                Show(Current with { CleanUpNeeded = Current.CleanUpNeeded || !end.Clean });
-                Rest(byUser ? new ConnectionState.Off() : new ConnectionState.Failed(FailureReport.Of(end.Reason)));
+                Finish(end);
                 break;
         }
+    }
+
+    private void Stop()
+    {
+        if (_stop is not null)
+        {
+            if (_stop.IsCancellationRequested) return;
+            if (_run is not null) Show(Current with { State = new ConnectionState.Disconnecting() });
+
+            // Not on the loop: whatever hears the cancel goes on at once, and an undo can block.
+            _cancel = _stop.CancelAsync();
+        }
+        else if (Current.TrafficBlocked)
+        {
+            // A connection has failed and left the block, so that nothing got out until now.
+            Show(Current with { State = new ConnectionState.Disconnecting() });
+            Begin(_ => TidyAsync("block", ReleaseBlockAsync));
+        }
+        else
+        {
+            Rest(new ConnectionState.Off());
+        }
+    }
+
+    private void Finish(RunEnd end)
+    {
+        var (run, byUser) = (_run, _run is null || _stop!.IsCancellationRequested);
+        _stop!.Dispose();
+        (_stop, _run) = (null, null);
+        run?.AnswerTheRest(end.Reason);
+        foreach (var done in _waitingForCleanUp) done.SetResult();
+        _waitingForCleanUp.Clear();
+        _parts.Log(run is null ? "Cleaned up" : $"Connection over: {end.Reason}");
+        Show(Current with { CleanUpNeeded = Current.CleanUpNeeded || !end.Clean });
+        Rest(byUser ? new ConnectionState.Off() : new ConnectionState.Failed(FailureReport.Of(end.Reason)));
     }
 
     private void Start(ConnectionRequest request)
     {
         Show(AtRest() with { State = new ConnectionState.Preparing(PrepareStep.Files), Coverage = request.Coverage });
+        var run = new ConnectionRun(request, _parts, Tell, isBlocked: Current.TrafficBlocked);
+        _run = run;
+        Begin(run.RunAsync);
+    }
+
+    private void Begin(Func<CancellationToken, Task<RunEnd>> work)
+    {
         _stop = new CancellationTokenSource();
         _cancel = Task.CompletedTask;
         var stop = _stop.Token;
-        var run = new ConnectionRun(request, _parts, change => _commands.Writer.TryWrite(new Command.News(change)));
 
         // On a thread of its own, so that a step that blocks cannot keep the loop from hearing a cancel.
-        _run = Task.Run(async () => _commands.Writer.TryWrite(new Command.Ended(await run.RunAsync(stop).ConfigureAwait(false))), CancellationToken.None);
+        _work = Task.Run(async () => _commands.Writer.TryWrite(new Command.Ended(await work(stop).ConfigureAwait(false))), CancellationToken.None);
+    }
+
+    private void Tell(Func<Snapshot, Snapshot> change) => _commands.Writer.TryWrite(new Command.News(change));
+
+    /// <summary>Puts one thing back while there is no connection.</summary>
+    private async Task<RunEnd> TidyAsync(string what, Func<Task> undo)
+    {
+        var steps = new UndoStack(_parts.Log);
+        steps.Push(what, undo);
+        return new RunEnd(new Reason(ReasonCode.Canceled), await steps.RunAsync().ConfigureAwait(false));
+    }
+
+    private async Task RestoreSystemProxyAsync()
+    {
+        await _parts.SystemProxy.RestoreAsync().ConfigureAwait(false);
+        Tell(now => now with { SystemProxyOn = false, CleanUpNeeded = false });
+    }
+
+    private async Task ReleaseBlockAsync()
+    {
+        if (await _parts.Tunnel.Host.ReleaseBlockAsync().ConfigureAwait(false) is { } problem) throw new ReasonException(problem);
+        Tell(now => now with { TrafficBlocked = false });
     }
 
     /// <summary>Nothing runs any more. A failure keeps its tries, because Home shows them.</summary>
@@ -177,8 +272,13 @@ public sealed class ConnectionService : IAsyncDisposable
         Start(request);
     }
 
-    /// <summary>What could not be put back stays true after the end.</summary>
-    private Snapshot AtRest() => Snapshot.Off with { SystemProxyOn = Current.SystemProxyOn, CleanUpNeeded = Current.CleanUpNeeded };
+    /// <summary>What could not be put back stays true after the end, and the block stays until the user takes it away.</summary>
+    private Snapshot AtRest() => Snapshot.Off with
+    {
+        SystemProxyOn = Current.SystemProxyOn,
+        TrafficBlocked = Current.TrafficBlocked,
+        CleanUpNeeded = Current.CleanUpNeeded,
+    };
 
     private void Show(Snapshot next)
     {
@@ -203,9 +303,15 @@ public sealed class ConnectionService : IAsyncDisposable
 
     private abstract record Command
     {
-        public sealed record Connect(ConnectionRequest Request, TaskCompletionSource Taken) : Command;
+        public sealed record Connect(ConnectionRequest Request, TaskCompletionSource<bool> Taken) : Command;
+
+        public sealed record Apply(ConnectionRequest Request, TaskCompletionSource<Reason?> Answer) : Command;
+
+        public sealed record NewRoute(AppMatcher? App, TaskCompletionSource<NewRouteResult> Answer) : Command;
 
         public sealed record Disconnect(TaskCompletionSource Gone, bool ForGood) : Command;
+
+        public sealed record CleanUp(TaskCompletionSource Done) : Command;
 
         public sealed record News(Func<Snapshot, Snapshot> Change) : Command;
 

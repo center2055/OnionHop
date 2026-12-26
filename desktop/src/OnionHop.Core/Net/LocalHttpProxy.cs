@@ -6,8 +6,8 @@ using System.Net.Sockets;
 namespace OnionHop.Core.Net;
 
 /// <summary>
-/// The HTTP proxy beside the SOCKS port, for programs that know only HTTP (#28). It passes everything on to Tor and
-/// nothing to anybody else. It can go on while Tor starts again, so its port stays the same.
+/// The HTTP proxy beside the SOCKS port, for programs that know only HTTP (#28). It passes everything on to Tor, and at
+/// most devices at home are reached without it. It can go on while Tor starts again, so its port stays the same.
 /// </summary>
 internal sealed class LocalHttpProxy : IAsyncDisposable
 {
@@ -23,6 +23,7 @@ internal sealed class LocalHttpProxy : IAsyncDisposable
     private readonly Func<IPAddress, bool> _mayConnect;
     private readonly TimeProvider _time;
     private readonly Action<string> _log;
+    private readonly bool _leadsHome;
     private readonly CancellationTokenSource _stop = new();
     private readonly Places _places;
     private readonly ImmutableArray<TcpListener> _listeners;
@@ -33,6 +34,7 @@ internal sealed class LocalHttpProxy : IAsyncDisposable
     /// <param name="mayConnect">Whether a device may use the proxy.</param>
     /// <param name="time">Gives the time limits.</param>
     /// <param name="log">Gets no address and no name.</param>
+    /// <param name="leadsHome">Whether programs on this computer may reach devices at home through it, past Tor.</param>
     /// <param name="placesForThisComputer">How many connections programs on this computer can have at the same time.</param>
     /// <exception cref="SocketException">A port is in use. Everything else works without this proxy (#28).</exception>
     public LocalHttpProxy(
@@ -41,9 +43,11 @@ internal sealed class LocalHttpProxy : IAsyncDisposable
         Func<IPAddress, bool> mayConnect,
         TimeProvider time,
         Action<string> log,
+        bool leadsHome = false,
         int placesForThisComputer = Places.ForThisComputer)
     {
-        (_socksPort, _mayConnect, _time, _log, _places) = (socksPort, mayConnect, time, log, new Places(placesForThisComputer));
+        (_socksPort, _mayConnect, _time, _log, _leadsHome) = (socksPort, mayConnect, time, log, leadsHome);
+        _places = new Places(placesForThisComputer);
 
         // Otherwise Windows lets two programs have the same port, and the browser could reach the other one.
         _listeners = [.. listenOn.Select(address => new TcpListener(address) { ExclusiveAddressUse = true })];
@@ -144,13 +148,11 @@ internal sealed class LocalHttpProxy : IAsyncDisposable
 
         var request = head.Method == "CONNECT" ? null : SiteRequest.From(head);
         var site = request?.Site ?? Destination.Parse(head.Target, usualPort: 443);
-        if (site.IsAtHome) throw new RefusedException(ErrorPage.AtHome);
-
         var otherDevice = IPAddress.IsLoopback(device) ? null : device;
-        var tor = await InTimeAsync(TimeForTor, ErrorPage.NoAnswer, cancel => TorSocks.ConnectAsync(_socksPort, site, otherDevice, cancel)).ConfigureAwait(false);
-        await using (tor.ConfigureAwait(false))
+        var far = await InTimeAsync(TimeForTor, ErrorPage.NoAnswer, cancel => ConnectAsync(site, otherDevice, cancel)).ConfigureAwait(false);
+        await using (far.ConfigureAwait(false))
         {
-            var relay = new TcpRelay(client, fromClient, tor, _time);
+            var relay = new TcpRelay(client, fromClient, far, _time);
             if (request is null) await client.WriteAsync("HTTP/1.1 200 Connection established\r\n\r\n"u8.ToArray(), _stop.Token).ConfigureAwait(false);
             await relay.RunAsync(request is null ? relay.SendAllAsync : SendAsync, _stop.Token).ConfigureAwait(false);
 
@@ -163,6 +165,17 @@ internal sealed class LocalHttpProxy : IAsyncDisposable
                 await DropAsync(client, cancel).ConfigureAwait(false);
             }
         }
+    }
+
+    /// <summary>
+    /// A name at home is refused although it could be looked up: any website can give a name of its own the address of a
+    /// router, and would then get a browser past Tor. A device that shares this proxy finds the others by itself.
+    /// </summary>
+    private Task<NetworkStream> ConnectAsync(Destination site, IPAddress? otherDevice, CancellationToken cancel)
+    {
+        if (!site.IsAtHome) return TorSocks.ConnectAsync(_socksPort, site, otherDevice, cancel);
+        if (!_leadsHome || otherDevice is not null || site.Address is not { } address || !HomeNetwork.IsPrivate(address)) throw new RefusedException(ErrorPage.AtHome);
+        return HomeNetwork.ConnectAsync(new IPEndPoint(address, site.Port), cancel);
     }
 
     private async Task<T> InTimeAsync<T>(TimeSpan limit, ErrorPage ifTooSlow, Func<CancellationToken, Task<T>> step)

@@ -11,8 +11,8 @@ public sealed record Attempt(
     int Percent,
     BootstrapStage Reached,
     int BridgesOffered,
-    int BridgesAnswered,
-    int TransportFailures,
+    // How many of them answered the test before. Null: they were not tested.
+    int? BridgesAnswered,
     AttemptResult Result,
     Reason? Reason);
 

@@ -19,7 +19,7 @@ public sealed class ConnectionEndTests
 
     public static TheoryData<Moment> Moments => [.. Enum.GetValues<Moment>()];
 
-    public static TheoryData<Moment> MomentsWithAnEngine => [.. Enum.GetValues<Moment>().Skip(1)];
+    public static TheoryData<Moment> MomentsWithAnEngine => [Moment.Bootstrapping, Moment.CheckingTraffic, Moment.SettingTheProxy];
 
     [Theory]
     [MemberData(nameof(Moments))]
@@ -79,40 +79,52 @@ public sealed class ConnectionEndTests
     }
 
     [Theory]
-    [InlineData(0, ReasonCode.NothingAnswered)]
-    [InlineData(5, ReasonCode.NoConnectionToBridge)]
-    [InlineData(14, ReasonCode.HandshakeNotFinished)]
-    [InlineData(30, ReasonCode.DownloadStalled)]
-    public async Task A_try_that_takes_too_long_names_the_step_where_it_stopped(int percent, ReasonCode reason) // (#89)
+    [InlineData(0, 30, ReasonCode.NothingAnswered)]
+    [InlineData(5, 30, ReasonCode.NoConnectionToBridge)]
+    [InlineData(14, 90, ReasonCode.HandshakeNotFinished)]
+    [InlineData(30, 90, ReasonCode.DownloadStalled)]
+    public async Task A_try_that_takes_too_long_names_the_step_where_it_stopped(int percent, int seconds, ReasonCode reason) // (#89)
     {
         await using var bench = new ConnectionBench();
         bench.Engine.Script = session => session.Report(percent);
         await bench.ConnectAsync();
-        await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting { Now: var now } && now.Percent == percent && bench.Engine.Session is not null);
-        bench.Time.Advance(TimeSpan.FromSeconds(89));
-        bench.Engine.Session.Report(percent);
-        await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting { Now.Elapsed.TotalSeconds: 89 });
-        bench.Time.Advance(TimeSpan.FromSeconds(1));
+        await bench.Engine.Followed;
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting { Now: var now } && now.Percent == percent);
+        bench.Time.Advance(TimeSpan.FromSeconds(seconds));
 
-        Assert.Equal(reason, (await bench.FailureAsync()).Code);
-        var attempt = Assert.Single(bench.Service.Current.Attempts);
-        Assert.Equal((AttemptResult.Failed, reason, TimeSpan.FromSeconds(90)), (attempt.Result, attempt.Reason?.Code, attempt.Elapsed));
-        Assert.Equal(TorUndone, bench.Calls.All[^2..]);
+        var isOver = await bench.UntilAsync(shot => shot is { State: ConnectionState.Failed } or { Attempts.Length: > 1 });
+        var first = isOver.Attempts[0];
+
+        Assert.Equal((reason, TimeSpan.FromSeconds(seconds)), (first.Reason?.Code, first.Elapsed));
+        Assert.Equal(TorUndone, bench.Calls.All.SkipWhile(call => call != "stop Tor").Take(2));
     }
 
     [Fact]
     public async Task A_time_set_by_the_user_is_exact()
     {
         await using var bench = new ConnectionBench();
-        bench.Engine.Script = session => session.Report(30);
+        bench.Engine.Script = session => session.Report(5);
         await bench.ConnectAsync(ConnectionBench.Request with { Expert = ConnectionBench.Request.Expert with { TimePerTry = TimeSpan.FromMinutes(5) } });
-        await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting { Now.Percent: 30 });
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting { Now.Percent: 5 });
         bench.Time.Advance(TimeSpan.FromSeconds(299));
-        bench.Engine.Session.Report(30);
-        await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting { Now.Elapsed.TotalSeconds: 299 });
+        bench.Engine.Session.Report(6);
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting { Now: { Percent: 6, Elapsed.TotalSeconds: 299 } });
         bench.Time.Advance(TimeSpan.FromSeconds(1));
 
-        Assert.Equal(ReasonCode.DownloadStalled, (await bench.FailureAsync()).Code);
+        Assert.Equal(ReasonCode.NoConnectionToBridge, (await bench.FailureAsync()).Code);
+    }
+
+    /// <summary>Also a slow start of the engine is part of the time that the user has set.</summary>
+    [Fact]
+    public async Task An_engine_that_never_starts_does_not_hold_up_the_connect()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.OnStart = cancel => ConnectionBench.HangAsync(cancel);
+        await bench.ConnectAsync(ConnectionBench.Request with { Expert = ConnectionBench.Request.Expert with { TimePerTry = TimeSpan.FromSeconds(20) } });
+
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed);
+
+        Assert.Equal((ReasonCode.EngineStopped, 20), ((await bench.FailureAsync()).Code, Assert.Single(bench.Service.Current.Attempts).Elapsed.TotalSeconds));
     }
 
     [Fact]
@@ -142,15 +154,15 @@ public sealed class ConnectionEndTests
             session.Report(20);
         };
         await bench.ConnectAsync();
-        await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting { Now.Percent: 20 });
-        bench.Time.Advance(TimeSpan.FromSeconds(90));
+
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed, step: 10);
 
         Assert.Equal(ReasonCode.DownloadStalled, (await bench.FailureAsync()).Code);
     }
 
     [Theory]
     [MemberData(nameof(MomentsWithAnEngine))]
-    public async Task An_engine_that_ends_by_itself_is_a_failure_with_its_reason(Moment moment) // (#81)
+    public async Task An_engine_that_ends_before_the_connection_stands_is_a_failure_with_its_reason(Moment moment) // (#81)
     {
         await using var bench = new ConnectionBench();
         await StopAtAsync(bench, moment);
@@ -292,14 +304,15 @@ public sealed class ConnectionEndTests
         await using var bench = new ConnectionBench();
         var gate = new TaskCompletionSource();
         bench.Engine.OnStop = () => gate.Task;
-        await bench.ConnectedAsync();
-        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+        bench.Proxy.OnSet = _ => Task.FromResult<Reason?>(new Reason(ReasonCode.SystemProxyNotSet));
+        await bench.ConnectAsync();
         await bench.UntilAsync<ConnectionState.Disconnecting>();
+        bench.Proxy.OnSet = _ => Task.FromResult<Reason?>(null);
         await bench.ConnectAsync();
         gate.SetResult();
-        await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, Version: > 10 });
+        await bench.UntilAsync<ConnectionState.Connected>();
 
-        Assert.Equal(["Connected", "Disconnecting", "Failed", "Preparing", "Connecting", "Checking", "Connected"], bench.States[^7..]);
+        Assert.Equal(["Checking", "Disconnecting", "Failed", "Preparing", "Connecting", "Checking", "Connected"], bench.States[^7..]);
     }
 
     [Fact]
@@ -315,17 +328,18 @@ public sealed class ConnectionEndTests
     }
 
     [Fact]
-    public async Task An_engine_that_fails_on_the_cancel_does_not_stop_the_undo()
+    public async Task A_step_that_fails_on_the_cancel_does_not_stop_the_undo()
     {
         await using var bench = new ConnectionBench();
-        bench.Engine.OnStart = cancel =>
+        var checking = new TaskCompletionSource();
+        bench.OnCheck = cancel =>
         {
             cancel.Register(() => throw new InvalidOperationException("already gone"));
-            return Task.CompletedTask;
+            checking.SetResult();
+            return ConnectionBench.HangAsync(cancel);
         };
-        bench.Engine.Script = session => session.Report(30);
         await bench.ConnectAsync();
-        await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting { Now.Percent: 30 });
+        await checking.Task;
         await bench.DisconnectAsync();
 
         Assert.Equal("Off", bench.States[^1]);

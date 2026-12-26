@@ -9,6 +9,8 @@ namespace OnionHop.Tests.Fakes;
 /// <summary>An engine without a program. Each session does by itself what the script says; the rest is up to the test.</summary>
 internal sealed class FakeTorEngine(CallLog calls) : ITorEngine
 {
+    private readonly TaskCompletionSource _followed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public TorEngineKind Kind { get; init; } = TorEngineKind.Classic;
 
     public EngineCapabilities Can { get; init; } = ~EngineCapabilities.None;
@@ -25,23 +27,33 @@ internal sealed class FakeTorEngine(CallLog calls) : ITorEngine
 
     public FakeTorSession Session { get; private set; } = null!;
 
+    /// <summary>Done when somebody listens to the first session. From then on its time counts.</summary>
+    public Task Followed => _followed.Task;
+
     public async Task<ITorSession> StartAsync(EngineStart start, CancellationToken cancel)
     {
         Starts.Add(start);
         calls.Add("start Tor");
         await OnStart(cancel);
-        Session = new FakeTorSession(calls, OnStop);
+        Session = new FakeTorSession(calls, OnStop, () => _followed.TrySetResult());
         Script(Session);
         return Session;
     }
 }
 
-internal sealed class FakeTorSession(CallLog calls, Func<Task> onStop) : ITorSession
+internal sealed class FakeTorSession(CallLog calls, Func<Task> onStop, Action onFollowed) : ITorSession
 {
     private readonly Channel<BootstrapProgress> _progress = Channel.CreateUnbounded<BootstrapProgress>();
     private readonly TaskCompletionSource<Reason> _exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public IAsyncEnumerable<BootstrapProgress> Progress => _progress.Reader.ReadAllAsync();
+    public IAsyncEnumerable<BootstrapProgress> Progress
+    {
+        get
+        {
+            onFollowed();
+            return _progress.Reader.ReadAllAsync();
+        }
+    }
 
     public Task<Reason> Exited => _exited.Task;
 

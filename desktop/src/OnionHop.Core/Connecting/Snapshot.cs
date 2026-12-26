@@ -12,17 +12,37 @@ public sealed record Snapshot(
     // What was asked for. What really stands is told by the fields below. Null while off.
     Coverage? Coverage,
     RouteInfo Route,
-    // Null while no engine listens there.
+    // Null until an engine listens there. They stay the same while it starts again.
     LocalPorts? Ports,
     TunnelCarrying Tunnel,
     bool TrafficBlocked,
     TrafficCount? Traffic,
     bool SystemProxyOn,
     // Something on this computer could not be put back.
-    bool CleanUpNeeded)
+    bool CleanUpNeeded,
+    ConnectionNotices Notices)
 {
     public static Snapshot Off { get; } = new(
-        0, new ConnectionState.Off(), [], null, RouteInfo.Unknown, null, TunnelCarrying.NotApplicable, false, null, false, false);
+        0, new ConnectionState.Off(), [], null, RouteInfo.Unknown, null, TunnelCarrying.NotApplicable, false, null, false, false, ConnectionNotices.None);
+}
+
+/// <summary>What is different from what was asked for although the connection stands. Never silent: Home has a sentence for each.</summary>
+[Flags]
+public enum ConnectionNotices
+{
+    None = 0,
+
+    /// <summary>A server or a service: there is no system proxy that could be set, so every program has to be told the ports.</summary>
+    NoDesktop = 1,
+
+    /// <summary>Somebody else has changed the system proxy. What follows it does not go through Tor any more.</summary>
+    SystemProxyTakenAway = 2,
+
+    /// <summary>The chosen exit relay is gone. The user has allowed that another one is used meanwhile.</summary>
+    OtherExit = 4,
+
+    /// <summary>A part of the block is missing, so something may get out.</summary>
+    BlockDamaged = 8,
 }
 
 /// <summary>Bytes since the engine started, as it counts them. Whoever shows a speed works it out.</summary>

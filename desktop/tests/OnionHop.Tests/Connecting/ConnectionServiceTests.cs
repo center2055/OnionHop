@@ -1,4 +1,3 @@
-using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Engines;
 
@@ -127,11 +126,9 @@ public sealed class ConnectionServiceTests
         await using var bench = new ConnectionBench();
         await bench.ConnectedAsync();
         await bench.ConnectAsync();
-        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
-        await bench.FailureAsync();
         await bench.DisconnectAsync();
 
-        Assert.Equal(["Connected", "Disconnecting", "Failed", "Off"], bench.States[^4..]);
+        Assert.Equal(["Connected", "Disconnecting", "Off"], bench.States[^3..]);
         Assert.Single(bench.Engine.Starts);
     }
 
@@ -227,25 +224,5 @@ public sealed class ConnectionServiceTests
 
         Assert.Same(bench.Service.Current, last);
         Assert.Contains(bench.Log, line => line.Contains("broken page", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void Never_connects_with_less_than_was_asked_for()
-    {
-        var good = ConnectionBench.Request;
-        ConnectionRequest[] more =
-        [
-            good with { Coverage = new Coverage.WholeComputer([]) },
-            good with { Coverage = new Coverage.SomeApps([]) },
-            good with { Block = true },
-            good with { Share = new LanShare(null) },
-            good with { Engine = TorEngineKind.ArtiHop },
-            good with { Bridges = good.Bridges with { Policy = BridgePolicy.Always } },
-            good with { Bridges = good.Bridges with { Policy = BridgePolicy.Own } },
-            good with { Bridges = good.Bridges with { Policy = BridgePolicy.OnlyKind, Kind = Transport.Obfs4 } },
-        ];
-        var bench = new ConnectionBench();
-
-        Assert.All(more, request => Assert.Throws<NotSupportedException>(() => { _ = bench.Service.ConnectAsync(request); }));
     }
 }

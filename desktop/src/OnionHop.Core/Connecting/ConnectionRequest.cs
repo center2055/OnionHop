@@ -11,12 +11,15 @@ public sealed record ConnectionRequest(
     BridgeChoice Bridges,
     RouteChoice Route,
     TorEngineKind Engine,
-    // Nothing leaves this computer past Tor, also while there is no connection.
+    // Nothing leaves this computer past Tor, also while there is no connection. Only the helper of the tunnel can do that, so
+    // it counts only with a tunnel.
     bool Block,
     LanShare? Share,
     UpstreamProxy? UpstreamProxy,
     ImmutableArray<SiteRule> Sites,
-    ExpertOptions Expert);
+    ExpertOptions Expert,
+    // Whether programs may reach devices at home without Tor, such as a printer.
+    bool AllowHomeNetwork = true);
 
 /// <summary>What goes through Tor.</summary>
 public abstract record Coverage

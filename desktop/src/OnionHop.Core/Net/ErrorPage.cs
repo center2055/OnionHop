@@ -16,7 +16,11 @@ internal sealed record ErrorPage(int Code, string Phrase, string Text)
         new(400, "Bad Request", "This is the HTTP proxy of OnionHop and not a website. Enter this address in the proxy settings of a program.");
 
     public static ErrorPage AtHome { get; } =
-        new(403, "Forbidden", "This address is on this computer or in your own network. Tor cannot reach it.");
+        new(403, "Forbidden", "This address is on this computer or in your own network, and Tor cannot reach it. OnionHop opens it past Tor only if "
+            + "\"Only my browser\" is chosen, your home network is allowed, and the device is written as an address and not as a name.");
+
+    public static ErrorPage NobodyAtHome { get; } =
+        new(502, "Bad Gateway", "The device in your own network does not answer.");
 
     public static ErrorPage TooSlow { get; } =
         new(408, "Request Timeout", "The request did not arrive in time.");

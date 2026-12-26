@@ -118,12 +118,12 @@ public sealed class OneSystemProxyTests : SystemProxyBench
     public async Task What_was_left_in_another_desktop_is_cleaned_up_too()
     {
         var kde = new FakeKde(5);
-        using (var crashed = new SystemProxy(LinuxDesktops.Places(kde, "KDE"), Folder, _ => false))
+        using (var crashed = new SystemProxy(LinuxDesktops.Places(kde, Session("KDE")), Folder, _ => false))
         {
             await crashed.SetAsync(Ports, socksOnly: false, Cancel);
         }
 
-        using var next = new SystemProxy(LinuxDesktops.Places(kde, "ubuntu:GNOME"), Folder, _ => false);
+        using var next = new SystemProxy(LinuxDesktops.Places(kde, Session("ubuntu:GNOME")), Folder, _ => false);
         await next.RestoreAsync();
 
         Assert.Equal((None, None), (kde.Shown, kde.Gnome.Shown));

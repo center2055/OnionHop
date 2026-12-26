@@ -19,11 +19,11 @@ internal sealed class ProxyLab : IAsyncDisposable
     private readonly FakeTorLab _lab = new();
     private readonly ScriptedSite _site;
 
-    public ProxyLab(Func<Visitor, Task>? site = null, Func<IPAddress, bool>? mayConnect = null, IPAddress? listenOn = null, int places = Places.ForThisComputer)
+    public ProxyLab(Func<Visitor, Task>? site = null, Func<IPAddress, bool>? mayConnect = null, IPAddress? listenOn = null, bool leadsHome = false, int places = Places.ForThisComputer)
     {
         _site = new ScriptedSite(site ?? AnswerAsync);
         Tor = _lab.Start(Script);
-        Proxy = new LocalHttpProxy([new IPEndPoint(listenOn ?? IPAddress.Loopback, 0)], Tor.SocksPort.Port, mayConnect ?? (_ => true), Time, Log.Enqueue, places);
+        Proxy = new LocalHttpProxy([new IPEndPoint(listenOn ?? IPAddress.Loopback, 0)], Tor.SocksPort.Port, mayConnect ?? (_ => true), Time, Log.Enqueue, leadsHome, places);
     }
 
     public FastClock Time { get; } = new();

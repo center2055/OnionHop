@@ -1,0 +1,20 @@
+using System.Diagnostics;
+
+namespace OnionHop.Core.Computer;
+
+/// <summary>What a connection needs from the computer it runs on. OnionHop.Platform gives the real one.</summary>
+public sealed record ComputerParts(
+    // Holds the folders tor and artihop as they come with OnionHop.
+    string Package,
+    // Where the engines run, see ProgramsFolder.
+    string Programs,
+    ISystemProxy SystemProxy,
+    INetworkFacts Network,
+    // Whether any program on this computer listens at a port.
+    Func<int, bool> IsListening,
+    Func<bool> IsOldVersionOpen,
+    // Makes the system end a program together with OnionHop. Null where it cannot do that.
+    Func<Process, IDisposable>? TieToUs,
+    TimeProvider Time,
+    // Takes any text and cleans it.
+    Action<string> Log);
