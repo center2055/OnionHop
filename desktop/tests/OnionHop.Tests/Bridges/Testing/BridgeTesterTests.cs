@@ -61,9 +61,7 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         Assert.Equal(TestAnswer.Silent, await _internet.TestOneAsync(WebTunnel(1)));
     }
 
-    /// <summary>
-    /// The conditions of the bridge program. On GitHub one public bridge in twelve worked in our test and not with the program.
-    /// </summary>
+    /// <summary>What the bridge program sends, and what it wants to hear.</summary>
     [Theory]
     [InlineData("HTTP/1.1 101 Switching Protocols\r\nserver: x\r\nconnection: Upgrade\r\nupgrade: WebSocket\r\n\r\n", TestAnswer.Works)]
     [InlineData("HTTP/1.1 101 Web Socket Protocol Handshake\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n", TestAnswer.Silent)]
@@ -404,6 +402,18 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         var report = await _internet.TestAsync([.. Enumerable.Range(1, obfs4).Select(Obfs4), .. Enumerable.Range(1, webTunnel).Select(WebTunnel)]);
         Assert.Equal(expected, report.Problem?.Code);
         Assert.Equal(webTunnel, report.Answered.Count());
+    }
+
+    /// <summary>The real program refuses some connections by chance.</summary>
+    [Fact]
+    public async Task One_refusal_by_chance_is_no_firewall()
+    {
+        _internet.Site("site1.example", "198.51.100.1", Servers.Website("site1.example", Servers.Switching));
+        _internet.GoodForProgram.Add("2001:db8::1");
+        _internet.RefusedOnceByProgram = "2001:db8::1";
+        var report = await _internet.TestAsync([.. Enumerable.Range(1, 3).Select(Obfs4), WebTunnel(1)]);
+        Assert.Null(report.Problem);
+        Assert.Equal(3, _internet.ProgramQuestions.Count(question => question.Host == "2001:db8::1"));
     }
 
     [Fact]

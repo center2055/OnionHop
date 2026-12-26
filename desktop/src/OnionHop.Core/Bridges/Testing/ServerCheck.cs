@@ -33,8 +33,7 @@ internal sealed class ServerCheck(TestDoor door, X509Certificate2? root = null)
         var site = url.Scheme == Uri.UriSchemeHttps ? await SecureAsync(connection, shown, owner, cancel).ConfigureAwait(false) : connection;
         await using (site.ConfigureAwait(false))
         {
-            // Exactly the request and the conditions of the bridge program. With the key of a real WebSocket in it, some
-            // websites said yes here and no to the program.
+            // The request and the conditions are exactly those of the bridge program, so that both say the same.
             var head = await AskAsync(site, $"GET {url.PathAndQuery} HTTP/1.1\r\nHost: {url.Authority}\r\nUser-Agent: Go-http-client/1.1\r\nConnection: upgrade\r\nUpgrade: websocket\r\n\r\n", cancel).ConfigureAwait(false);
             if (StatusOf(head) != "101 Switching Protocols" || !Says("Upgrade", "websocket") || !Says("Connection", "upgrade")) throw new IOException("There is no bridge behind the website");
 

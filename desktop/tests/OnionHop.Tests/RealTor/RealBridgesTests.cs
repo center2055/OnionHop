@@ -1,10 +1,8 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Bridges.Testing;
-using OnionHop.Core.Engines;
 using OnionHop.Core.Net;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Storage;
@@ -12,7 +10,6 @@ using OnionHop.Tests.Bridges;
 using OnionHop.Tests.Bridges.Testing;
 using OnionHop.Tests.Engines;
 using OnionHop.Tests.Fakes;
-using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Net;
 using OnionHop.Tests.Planning;
 
@@ -75,62 +72,27 @@ public sealed class RealBridgesTests : IAsyncLifetime
         RealBench.Say($"  the plan has {next.Attempts.Length} tries, silent kinds: {string.Join(", ", report.ForPlan().Silent)}");
     }
 
-    /// <summary>Our own look at a WebTunnel bridge has to say the same as the real bridge program.</summary>
+    /// <summary>
+    /// Our own look at a WebTunnel bridge has to say the same as the real bridge program, which gets more than one try: by
+    /// chance it refuses some connections ("CurvePreferences includes unsupported curve", lyrebird 0.10).
+    /// </summary>
     [Fact]
     public async Task The_bridge_program_agrees_about_WebTunnel()
     {
         var report = await Tester.TestAsync(BundledData.Lists.Where(bridge => bridge.Transport == Transport.WebTunnel), TestLimits.EveryOne, null, Cancel);
-        var ports = new ConcurrentDictionary<string, int>();
-        var ready = new TaskCompletionSource();
-        var start = TransportPrograms.StartWithoutTor(_bench.Folders, Systems.Current, ["webtunnel"], null) with { Arguments = ["-enableLogging", "-logLevel", "DEBUG"], EndsWithInput = true };
-        var process = EngineProcess.Start(start, null, line =>
-        {
-            if (line.Split(' ') is ["CMETHOD", var name, _, var place]) ports[name] = IPEndPoint.Parse(place).Port;
-            if (line == "CMETHODS DONE") ready.TrySetResult();
-        }, TimeProvider.System);
-        await ready.Task.WaitAsync(FakeTorLab.Patience, Cancel);
-        await using var program = new BridgeProgram(ports, process);
+        await using var program = await BridgeProgram.StartAsync(_bench.Parts, null, Cancel);
         foreach (var answer in new[] { TestAnswer.Works, TestAnswer.Silent })
         {
-            var some = report.Bridges.Where(tested => tested.Answer == answer).Select(tested => tested.Bridge).ToList();
-            var refused = new List<BridgeLine>();
-            var times = new List<int>();
-            foreach (var bridge in some)
+            var all = report.Bridges.Where(tested => tested.Answer == answer).Select(tested => tested.Bridge).ToList();
+            var left = all;
+            for (var tries = 1; tries <= 3; tries++)
             {
-                var began = Stopwatch.GetTimestamp();
-                if (await ShakesHandsAsync(program, bridge, TimeSpan.FromSeconds(10))) continue;
-                refused.Add(bridge);
-                times.Add((int)Stopwatch.GetElapsedTime(began).TotalMilliseconds);
+                var refused = new List<BridgeLine>();
+                foreach (var bridge in left) if (!await ShakesHandsAsync(program, bridge, TimeSpan.FromSeconds(5))) refused.Add(bridge);
+                left = refused;
+                RealBench.Say($"WebTunnel that {answer} in our test: after {tries} tries the bridge program has reached {all.Count - left.Count} of {all.Count}");
             }
-
-            RealBench.Say($"WebTunnel that {answer} in our test: the bridge program reaches {some.Count - refused.Count} of {some.Count}");
-            if (answer != TestAnswer.Works) continue;
-            RealBench.Say($"  the refusals took {string.Join(", ", times)} ms");
-            RealBench.Say($"  with an address of the newer kind: refused {await NewerAsync(refused)} of {refused.Count}, reached {await NewerAsync(some.Except(refused))} of {some.Count - refused.Count}");
-            var again = 0;
-            foreach (var bridge in refused) again += await ShakesHandsAsync(program, bridge, TimeSpan.FromSeconds(10)) ? 1 : 0;
-            var ours = await Tester.TestAsync(refused, TestLimits.EveryOne, null, Cancel);
-            RealBench.Say($"  of the refused ones a second time: program {again}, our test {ours.Answered.Count()}");
-            RealBench.Say($"  ports {string.Join(", ", refused.CountBy(bridge => bridge.Args.Value("url")!.Count(c => c == ':')))}, versions {string.Join(", ", refused.CountBy(bridge => bridge.Args.Value("ver") ?? ""))}");
         }
-
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(_bench.Folders.Data, "pt_state"), "*.log"))
-        {
-            await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var reader = new StreamReader(stream);
-            var lines = (await reader.ReadToEndAsync(Cancel)).Split('\n').Select(OnlyWords).Where(line => line.Length > 0).CountBy(line => line).OrderByDescending(line => line.Value).Take(25);
-            foreach (var line in lines) RealBench.Say($"  log {line.Value} x {line.Key}");
-        }
-
-        static async Task<int> NewerAsync(IEnumerable<BridgeLine> bridges)
-        {
-            var count = 0;
-            foreach (var bridge in bridges) if ((await Dns.GetHostAddressesAsync(new Uri(bridge.Args.Value("url")!).IdnHost, Cancel)).Any(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)) count++;
-            return count;
-        }
-
-        // A name of a website always has a dot in it, and an address a dot or a colon, so neither is left.
-        static string OnlyWords(string line) => string.Join(' ', line.Split(' ').Where(word => System.Text.RegularExpressions.Regex.IsMatch(word, "^[a-zA-Z]+:?$")));
     }
 
     /// <summary>
@@ -170,6 +132,30 @@ public sealed class RealBridgesTests : IAsyncLifetime
         RealBench.Say($"Tor's service for {country ?? "nowhere"} after {Stopwatch.GetElapsedTime(began).TotalSeconds:0.0} s: {(answer is TorsAnswer.Bridges some ? $"{Kinds(some.Lines)}, clock wrong: {some.IsClockWrong}" : answer)}");
         Assert.False(Assert.IsType<TorsAnswer.Bridges>(answer).IsClockWrong);
         Assert.Equal(0, _bench.Running());
+    }
+
+    /// <summary>A click gets only one try, so it has to be a good one.</summary>
+    [Fact]
+    public async Task The_way_through_the_front_is_reliable()
+    {
+        await using var program = await BridgeProgram.StartAsync(_bench.Parts, null, Cancel);
+        var client = new RouteClient(TimeProvider.System);
+        var answers = 0;
+        for (var tries = 0; tries < 12; tries++)
+        {
+            try
+            {
+                await client.AskAsync(program.WayBehind(BridgeService.Targets), BridgeService.Map, Cancel);
+                answers++;
+            }
+            catch (WebFailure error)
+            {
+                RealBench.Say(error.Message);
+            }
+        }
+
+        RealBench.Say($"Tor's service answered {answers} of 12 times through the front");
+        Assert.True(answers > 0);
     }
 
     [Fact]

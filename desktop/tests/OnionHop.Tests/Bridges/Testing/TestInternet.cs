@@ -36,6 +36,9 @@ internal sealed class TestInternet : IAsyncDisposable
     /// <summary>Bridges from which the bridge program hears nothing.</summary>
     public HashSet<string> SilentForProgram { get; } = [];
 
+    /// <summary>A bridge that the bridge program does not reach the first time.</summary>
+    public string? RefusedOnceByProgram { get; set; }
+
     public ConcurrentQueue<SocksQuestion> ProgramQuestions { get; } = new();
 
     public int ProgramStarts { get; private set; }
@@ -104,7 +107,8 @@ internal sealed class TestInternet : IAsyncDisposable
             ProgramQuestions.Enqueue(question);
             Contacted.Enqueue(new IPEndPoint(IPAddress.Parse(question.Host), question.Port));
             if (SilentForProgram.Contains(question.Host)) await Task.Delay(Timeout.Infinite, over);
-            return GoodForProgram.Contains(question.Host) ? new MemoryStream() : null;
+            var isUnlucky = question.Host == RefusedOnceByProgram && ProgramQuestions.First(asked => asked.Host == question.Host) == question;
+            return !isUnlucky && GoodForProgram.Contains(question.Host) ? new MemoryStream() : null;
         });
         _toClose.Add(program);
         return Task.FromResult(new BridgeProgram(new Dictionary<string, int> { ["obfs4"] = program.Port, ["webtunnel"] = program.Port }, process: null));

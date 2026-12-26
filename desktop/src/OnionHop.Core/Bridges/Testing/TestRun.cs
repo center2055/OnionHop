@@ -18,6 +18,9 @@ internal sealed class TestRun(TestDoor door, ServerCheck servers, Func<Cancellat
     /// <summary>So many obfs4 bridges without an answer are a reason to look at the bridge program itself.</summary>
     private const int Suspicious = 3;
 
+    /// <summary>One is not enough: by chance lyrebird 0.10 refuses about one WebTunnel connection in ten (measured).</summary>
+    private const int TriesForProgram = 3;
+
     private Task<BridgeProgram>? _program;
     private Reason? _problem;
 
@@ -89,34 +92,32 @@ internal sealed class TestRun(TestDoor door, ServerCheck servers, Func<Cancellat
 
     /// <summary>
     /// If no obfs4 bridge answers the program, but WebTunnel bridges have just answered OnionHop itself, the program goes to
-    /// two of those. If it gets nothing there either, it is this computer that does not let it out (#74).
+    /// those. If it gets nothing there either, it is this computer that does not let it out (#74).
     /// </summary>
     private async Task<Reason?> WhyNoObfs4Async(ImmutableArray<TestedBridge> tested)
     {
         var obfs4 = tested.Where(one => one.Bridge.Transport == Transport.Obfs4 && one.Answer != TestAnswer.NotAsked).ToList();
-        var others = tested.Where(one => one.Bridge.Transport == Transport.WebTunnel && one.Answer == TestAnswer.Works).OrderBy(one => one.Milliseconds).Take(2).ToList();
+        var others = tested.Where(one => one.Bridge.Transport == Transport.WebTunnel && one.Answer == TestAnswer.Works).Select(one => one.Bridge).ToList();
         if (obfs4.Count < Suspicious || obfs4.Exists(one => one.Answer == TestAnswer.Works) || others.Count == 0) return null;
 
         var program = await ProgramAsync().ConfigureAwait(false);
         using var limit = new CancellationTokenSource(TimeForOne, time);
         using var both = CancellationTokenSource.CreateLinkedTokenSource(over, limit.Token);
-        foreach (var one in others)
-        {
-            try
-            {
-                await ShakeHandsAsync(program, one.Bridge, both.Token).ConfigureAwait(false);
-                return null;
-            }
-            catch (Exception error) when (error is OperationCanceledException or IOException or SocketException && !over.IsCancellationRequested)
-            {
-                // The next one shows whether it was only this bridge.
-            }
-            catch (Exception) when (over.IsCancellationRequested)
-            {
-                return null;
-            }
-        }
+        var tries = Enumerable.Range(0, TriesForProgram).Select(number => ReachesAsync(program, others[number % others.Count], both.Token));
+        var reached = await Task.WhenAll(tries).ConfigureAwait(false);
+        return reached.Contains(true) || over.IsCancellationRequested ? null : new Reason(ReasonCode.TransportBlockedLocally, "Bridges answer OnionHop, but not the bridge program");
+    }
 
-        return new Reason(ReasonCode.TransportBlockedLocally, "Bridges answer OnionHop, but not the bridge program");
+    private static async Task<bool> ReachesAsync(BridgeProgram program, BridgeLine bridge, CancellationToken cancel)
+    {
+        try
+        {
+            await ShakeHandsAsync(program, bridge, cancel).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception error) when (error is OperationCanceledException or IOException or SocketException)
+        {
+            return false;
+        }
     }
 }
