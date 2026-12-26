@@ -53,9 +53,10 @@ public sealed class WhileConnectedTests
         await using var bench = new ConnectionBench();
         await bench.ConnectedAsync();
         await bench.UntilAsync(shot => shot.State is ConnectionState.Connected { Exit: not null });
-        var asked = new TaskCompletionSource();
+        var (asked, isOver) = (new TaskCompletionSource(), false);
         bench.OnCheck = async cancel =>
         {
+            using var over = cancel.Register(() => isOver = true);
             asked.TrySetResult();
             return await ConnectionBench.HangAsync(cancel);
         };
@@ -63,7 +64,11 @@ public sealed class WhileConnectedTests
         Assert.IsType<NewRouteResult.Taken>(await bench.Service.NewRouteAsync());
         await asked.Task;
         Assert.Null(((ConnectionState.Connected)bench.Service.Current.State).Exit);
-        bench.OnCheck = _ => Task.FromResult<Reason?>(null);
+        bench.OnCheck = _ =>
+        {
+            Assert.True(isOver);
+            return Task.FromResult<Reason?>(null);
+        };
         bench.Time.Advance(TimeSpan.FromSeconds(10));
         Assert.IsType<NewRouteResult.Taken>(await bench.Service.NewRouteAsync());
 
@@ -82,7 +87,7 @@ public sealed class WhileConnectedTests
         Assert.Equal(new NewRouteResult.TooSoon(TimeSpan.FromSeconds(6)), await bench.Service.NewRouteAsync());
 
         bench.Engine.Session.Exit(ReasonCode.EngineStopped);
-        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected && bench.Engine.Starts.Count == 2);
+        await bench.UntilConnectedAsync(2);
 
         Assert.Equal(new NewRouteResult.TooSoon(TimeSpan.FromSeconds(6)), await bench.Service.NewRouteAsync());
         bench.Time.Advance(TimeSpan.FromSeconds(6));
@@ -155,7 +160,7 @@ public sealed class WhileConnectedTests
 
         // Also a new engine later has the exit that still counts.
         bench.Engine.Session.Exit(ReasonCode.EngineStopped);
-        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected && bench.Engine.Starts.Count == 2);
+        await bench.UntilConnectedAsync(2);
         Assert.Null(bench.Engine.Starts[1].Route.Exit);
     }
 
@@ -169,7 +174,7 @@ public sealed class WhileConnectedTests
 
         Assert.Null(await bench.Service.ApplyAsync(ConnectionBench.Request with { Route = new RouteChoice(null, Dutch) }));
 
-        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected && bench.Engine.Starts.Count == 2);
+        await bench.UntilConnectedAsync(2);
         Assert.Equal(Dutch, bench.Engine.Starts[1].Route.Exit);
     }
 
@@ -259,6 +264,27 @@ public sealed class WhileConnectedTests
 
         Assert.IsType<NewRouteResult.NotConnected>(await route.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
         await change.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>The question to Tor is cancelled together with everything else, and nobody is left to answer.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_answer_also_comes_if_the_connection_ends_while_Tor_is_asked(bool forRoute)
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        var asked = new TaskCompletionSource();
+        bench.Engine.Session.OnQuestion = async cancel =>
+        {
+            asked.TrySetResult();
+            await ConnectionBench.HangAsync(cancel);
+        };
+        Task answer = forRoute ? bench.Service.NewRouteAsync() : bench.Service.ApplyAsync(ConnectionBench.Request with { Route = new RouteChoice(null, Dutch) });
+        await asked.Task;
+        await bench.DisconnectAsync();
+
+        await answer.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
     }
 
     [Fact]

@@ -124,12 +124,12 @@ internal sealed class Watcher : IAsyncDisposable
             case RunEvent.NewRoute(var app, var answer):
                 var result = await _routes.TakeAsync(app, _over.Token).ConfigureAwait(false);
                 if (app is null && result is NewRouteResult.Taken) await LookForNewExitAsync().ConfigureAwait(false);
-                answer.SetResult(result);
+                _run.Answer(answer, result);
                 return null;
 
             case RunEvent.Change(var wanted, var answer):
                 var (problem, end) = await ChangeAsync(wanted).ConfigureAwait(false);
-                answer.SetResult(problem);
+                _run.Answer(answer, problem);
                 return end;
 
             case RunEvent.NetworkChanged:

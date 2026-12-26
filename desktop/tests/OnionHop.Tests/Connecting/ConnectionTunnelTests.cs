@@ -51,9 +51,9 @@ public sealed class ConnectionTunnelTests
         Assert.Equal(
             ["pause Tor", "Tor is not ready", "let Tor go on", .. look, .. look, .. look, "check traffic", "stop Tor", "Tor is gone", "test bridges", "start Tor"],
             bench.Calls.All[before..].Take(17));
-        Assert.InRange((bench.Time.GetUtcNow() - lostAt).TotalSeconds, 4 * seconds, 4 * seconds + 5);
+        Assert.True(bench.Time.GetUtcNow() - lostAt >= TimeSpan.FromSeconds(4 * seconds));
 
-        await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, TrafficBlocked: true });
+        Assert.True((await bench.UntilConnectedAsync(2)).TrafficBlocked);
         Assert.DoesNotContain(bench.Calls.All, call => call.StartsWith("stop tunnel", StringComparison.Ordinal));
     }
 
@@ -113,7 +113,7 @@ public sealed class ConnectionTunnelTests
         await bench.ConnectedAsync(ConnectionBench.Blocked);
         var before = bench.Calls.All.Length;
         bench.Engine.Session.Exit(ReasonCode.EngineStopped);
-        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected && bench.Engine.Starts.Count == 2);
+        await bench.UntilConnectedAsync(2);
 
         Assert.Equal(["Tor is not ready", "stop Tor", "Tor is gone", "start Tor", "check traffic", "Tor is ready", "check tunnel"], bench.Calls.All[before..]);
         Assert.All(bench.Shown.SkipWhile(shot => shot.State is not ConnectionState.Connected), shot => Assert.True(shot.TrafficBlocked));

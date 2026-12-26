@@ -61,7 +61,7 @@ internal sealed class WholeConnection : IAsyncDisposable
     }
 
     /// <summary>With the address of the exit, which a new connection does not know for a moment.</summary>
-    public Task<Snapshot> ConnectedAsync(TimeSpan limit) => UntilAsync(shot => shot.State is ConnectionState.Connected { Exit: not null } && shot.Route.Exit is not null, limit);
+    public Task<Snapshot> ConnectedAsync(TimeSpan limit) => UntilAsync(shot => shot is { State: ConnectionState.Connected { Exit: not null }, Route.Knowledge: not RouteKnowledge.Unknown }, limit);
 
     /// <summary>As a browser does that follows the proxy of the system.</summary>
     public async Task<string> OpenAsync(Uri page)
@@ -70,17 +70,7 @@ internal sealed class WholeConnection : IAsyncDisposable
         return await client.GetStringAsync(page, TestContext.Current.CancellationToken);
     }
 
-    /// <summary>Only the program that this connection has started, as a virus scanner or a crash ends it.</summary>
-    public void KillEngine()
-    {
-        foreach (var process in Process.GetProcessesByName("tor"))
-        {
-            using (process)
-            {
-                if (process.MainModule?.FileName.StartsWith(_computer.Programs, StringComparison.OrdinalIgnoreCase) == true) process.Kill();
-            }
-        }
-    }
+    public void KillEngine() => EngineBench.Kill(_computer.Programs);
 
     public async ValueTask DisposeAsync()
     {

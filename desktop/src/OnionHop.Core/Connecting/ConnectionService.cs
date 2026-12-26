@@ -18,6 +18,9 @@ public sealed class ConnectionService : IAsyncDisposable
     private readonly List<TaskCompletionSource> _waitingForTheEnd = [];
     private readonly List<TaskCompletionSource> _waitingForCleanUp = [];
 
+    /// <summary>What the run was asked, and what to answer if it ends before it has.</summary>
+    private readonly List<(Task Answer, Action<Reason> GiveUp)> _questions = [];
+
     /// <summary>Null: nothing is going on. Everything that takes time has one, also what is no connection.</summary>
     private CancellationTokenSource? _stop;
 
@@ -149,13 +152,13 @@ public sealed class ConnectionService : IAsyncDisposable
 
             case Command.Apply apply:
                 if (_next is not null) _next = apply.Request;
-                if (TakesWishes) _run!.Post(new RunEvent.Change(apply.Request, apply.Answer));
+                if (TakesWishes) Ask(new RunEvent.Change(apply.Request, apply.Answer), apply.Answer.Task, why => apply.Answer.TrySetResult(why));
                 else apply.Answer.SetResult(null);
                 break;
 
             case Command.NewRoute route:
-                if (_run is null) route.Answer.SetResult(new NewRouteResult.NotConnected());
-                else _run.Post(new RunEvent.NewRoute(route.App, route.Answer));
+                if (TakesWishes) Ask(new RunEvent.NewRoute(route.App, route.Answer), route.Answer.Task, _ => route.Answer.TrySetResult(new NewRouteResult.NotConnected()));
+                else route.Answer.SetResult(new NewRouteResult.NotConnected());
                 break;
 
             case Command.CleanUp cleanUp:
@@ -182,6 +185,13 @@ public sealed class ConnectionService : IAsyncDisposable
                 Finish(end);
                 break;
         }
+    }
+
+    private void Ask(RunEvent question, Task answer, Action<Reason> giveUp)
+    {
+        _questions.RemoveAll(asked => asked.Answer.IsCompleted);
+        _questions.Add((answer, giveUp));
+        _run!.Post(question);
     }
 
     private void Stop()
@@ -211,7 +221,8 @@ public sealed class ConnectionService : IAsyncDisposable
         var (run, byUser) = (_run, _run is null || _stop!.IsCancellationRequested);
         _stop!.Dispose();
         (_stop, _run) = (null, null);
-        run?.AnswerTheRest(end.Reason);
+        foreach (var question in _questions) question.GiveUp(end.Reason);
+        _questions.Clear();
         foreach (var done in _waitingForCleanUp) done.SetResult();
         _waitingForCleanUp.Clear();
         _parts.Log(run is null ? "Cleaned up" : $"Connection over: {end.Reason}");

@@ -88,16 +88,6 @@ internal sealed class ConnectionRun
         return new RunEnd(reason, await _undo.RunAsync().ConfigureAwait(false));
     }
 
-    /// <summary>Whoever still waits for an answer gets one. Only when the run is over and nothing more is posted.</summary>
-    public void AnswerTheRest(Reason why)
-    {
-        while (_run.Inbox.TryRead(out var said))
-        {
-            if (said is RunEvent.Change change) change.Answer.SetResult(why);
-            if (said is RunEvent.NewRoute route) route.Answer.SetResult(new NewRouteResult.NotConnected());
-        }
-    }
-
     /// <summary>Comes back when it is over for good.</summary>
     private async Task<Reason> ConnectAndStayAsync(CancellationToken stop)
     {
@@ -270,12 +260,12 @@ internal sealed class ConnectionRun
                 case RunEvent.Change(var wanted, var answer):
                     var change = RequestChange.Between(_request, wanted);
                     _request = wanted;
-                    answer.SetResult(null);
+                    _run.Answer(answer, null);
                     if (change is not { Engine: false, Exit: false, Cover: false }) (_cause, isOvertaken) = (null, true);
                     break;
 
                 case RunEvent.NewRoute(_, var answer):
-                    answer.SetResult(new NewRouteResult.NotConnected());
+                    _run.Answer(answer, new NewRouteResult.NotConnected());
                     break;
 
                 case RunEvent.NetworkChanged:

@@ -180,6 +180,13 @@ internal sealed class ConnectionBench : IAsyncDisposable
 
     public Task<Snapshot> UntilAsync<TState>() where TState : ConnectionState => UntilAsync(shot => shot.State is TState);
 
+    /// <summary>
+    /// Until it is connected for this many times. The count of the engines does not tell: a new one starts a moment before the
+    /// old connection stops being shown.
+    /// </summary>
+    public Task<Snapshot> UntilConnectedAsync(int times) =>
+        UntilAsync(shot => shot.State is ConnectionState.Connected && States.Count(state => state == nameof(ConnectionState.Connected)) == times);
+
     /// <summary>Lets the fake time run until something is so. For what needs many timers one after the other.</summary>
     public async Task<Snapshot> RunUntilAsync(Func<Snapshot, bool> isIt, double step = 1, int most = 300)
     {

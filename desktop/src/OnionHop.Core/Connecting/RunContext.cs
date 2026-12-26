@@ -32,4 +32,11 @@ internal sealed class RunContext
     public ChannelReader<RunEvent> Inbox => _inbox.Reader;
 
     public void Post(RunEvent said) => _inbox.Writer.TryWrite(said);
+
+    /// <summary>It takes the way of the news, so whoever gets the answer already sees what has changed.</summary>
+    public void Answer<T>(TaskCompletionSource<T> question, T answer) => Tell(now =>
+    {
+        question.SetResult(answer);
+        return now;
+    });
 }

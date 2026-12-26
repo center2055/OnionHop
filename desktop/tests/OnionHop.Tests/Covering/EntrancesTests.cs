@@ -105,21 +105,31 @@ public sealed class EntrancesTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData(true, true, "502")]
-    [InlineData(true, false, "403")]
-    [InlineData(false, true, "403")]
-    public async Task Only_my_browser_reaches_the_home_network_and_only_if_allowed(bool onlyBrowser, bool isAllowed, string answer)
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task There_is_no_way_home_in_other_modes_or_without_the_permission(bool onlyBrowser, bool isAllowed)
+    {
+        var request = (onlyBrowser ? ConnectionBench.Request : ConnectionBench.OnlyPorts) with { AllowHomeNetwork = isAllowed };
+
+        Assert.StartsWith("HTTP/1.1 403", await AskAsync(request, "192.168.1.1"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Only_my_browser_reaches_the_home_network()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "Elsewhere it takes seconds until a closed port is known to be closed.");
         var here = LanAddressFinder.ReadCards().SelectMany(card => card.Addresses).FirstOrDefault(HomeNetwork.IsPrivate);
         Assert.SkipWhen(here is null, "This computer is in no private network.");
-        var request = (onlyBrowser ? ConnectionBench.Request : ConnectionBench.OnlyPorts) with { AllowHomeNetwork = isAllowed };
+
+        Assert.StartsWith("HTTP/1.1 502", await AskAsync(ConnectionBench.Request, $"{here}:{FakeTorLab.FreePort()}"), StringComparison.Ordinal);
+    }
+
+    private async Task<string> AskAsync(ConnectionRequest request, string device)
+    {
         var ports = await _entrances.OpenAsync(request);
         using var app = await Visitor.CallAsync(new IPEndPoint(IPAddress.Loopback, ports.Http!.Value));
-
-        await app.SendAsync($"GET http://{here}:{FakeTorLab.FreePort()}/ HTTP/1.0\r\n\r\n");
-
-        Assert.StartsWith($"HTTP/1.1 {answer}", await app.ReadToEndAsync(), StringComparison.Ordinal);
+        await app.SendAsync($"GET http://{device}/ HTTP/1.0\r\n\r\n");
+        return await app.ReadToEndAsync();
     }
 
     private static ConnectionRequest With(int socksPort, int httpPort) =>

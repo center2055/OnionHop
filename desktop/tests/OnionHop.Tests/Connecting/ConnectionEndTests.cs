@@ -119,10 +119,15 @@ public sealed class ConnectionEndTests
     public async Task An_engine_that_never_starts_does_not_hold_up_the_connect()
     {
         await using var bench = new ConnectionBench();
-        bench.Engine.OnStart = cancel => ConnectionBench.HangAsync(cancel);
+        var starts = new TaskCompletionSource();
+        bench.Engine.OnStart = cancel =>
+        {
+            starts.SetResult();
+            return ConnectionBench.HangAsync(cancel);
+        };
         await bench.ConnectAsync(ConnectionBench.Request with { Expert = ConnectionBench.Request.Expert with { TimePerTry = TimeSpan.FromSeconds(20) } });
-
-        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed);
+        await starts.Task;
+        bench.Time.Advance(TimeSpan.FromSeconds(20));
 
         Assert.Equal((ReasonCode.EngineStopped, 20), ((await bench.FailureAsync()).Code, Assert.Single(bench.Service.Current.Attempts).Elapsed.TotalSeconds));
     }

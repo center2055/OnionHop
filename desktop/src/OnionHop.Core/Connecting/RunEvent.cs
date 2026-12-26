@@ -1,6 +1,9 @@
 namespace OnionHop.Core.Connecting;
 
-/// <summary>What a running connection hears from outside. All of it goes through one queue, so nothing overtakes anything.</summary>
+/// <summary>
+/// What a running connection hears from outside. All of it goes through one queue, so nothing overtakes anything. A question
+/// that is still open when the run is over is answered by <see cref="ConnectionService"/>.
+/// </summary>
 internal abstract record RunEvent
 {
     private RunEvent() { }

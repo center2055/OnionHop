@@ -97,22 +97,29 @@ internal sealed class EngineBench : IAsyncDisposable
     public static int Running(string folder)
     {
         var count = 0;
-        foreach (var process in Process.GetProcesses())
+        LookAt(folder, ["tor", "lyrebird", "artihop"], _ => count++);
+        return count;
+    }
+
+    /// <summary>As a virus scanner or a crash ends an engine. Never one that runs from another folder.</summary>
+    public static void Kill(string folder) => LookAt(folder, ["tor", "artihop"], engine => engine.Kill());
+
+    private static void LookAt(string folder, string[] names, Action<Process> look)
+    {
+        foreach (var process in names.SelectMany(Process.GetProcessesByName))
         {
             using (process)
             {
                 try
                 {
-                    if (process.ProcessName is "tor" or "lyrebird" or "artihop" && process.MainModule?.FileName.StartsWith(folder, StringComparison.OrdinalIgnoreCase) == true) count++;
+                    if (process.MainModule?.FileName.StartsWith(folder, StringComparison.OrdinalIgnoreCase) == true) look(process);
                 }
                 catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
                 {
-                    // It has just ended, or it belongs to somebody else.
+                    // It has just started or ended, or it belongs to somebody else.
                 }
             }
         }
-
-        return count;
     }
 
     public async ValueTask DisposeAsync()

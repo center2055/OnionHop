@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Tries the engines with the real programs in the real Tor network: bash ci/real-tor.sh
-# Gets the bundled programs of this system, builds ArtiHop, and runs RealTorTests. They print no addresses and no bridges.
+# Tries OnionHop with the real programs in the real Tor network: bash ci/real-tor.sh [class of tests]
+# Gets the bundled programs of this system, builds ArtiHop, and runs RealTorTests, or the class that is named. They print
+# no addresses and no bridges.
 # Never fails, because every failed run sends a mail: what came out is in the summary of the run and in real-tor-result.txt.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
+tests=${1:-RealTorTests}
 result="$PWD/artifacts/real-tor-result.txt"
 work=$(mktemp -d)
 mkdir -p artifacts
@@ -14,7 +16,7 @@ say() { printf '%s\n' "$@" | tee -a "$result"; }
 
 finish() {
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-    { echo "## Real Tor on $system: $1"; echo '```'; tail -c 30000 "$result"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+    { echo "## $tests on $system: $1"; echo '```'; tail -c 30000 "$result"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
   fi
   exit 0
 }
@@ -56,5 +58,5 @@ fi
 build_artihop "$package" || say "ArtiHop could not be built, so it was not tried."
 
 if [ "$system" = win-x64 ]; then package=$(cygpath -w "$package"); fi
-ONIONHOP_REAL_TOR="$package" dotnet artifacts/bin/OnionHop.Tests/release/OnionHop.Tests.dll -noLogo -noColor -showLiveOutput -class "*.RealTorTests" 2>&1 | tee -a "$result"
+ONIONHOP_REAL_TOR="$package" dotnet artifacts/bin/OnionHop.Tests/release/OnionHop.Tests.dll -noLogo -noColor -showLiveOutput -class "*.$tests" 2>&1 | tee -a "$result"
 if [ "${PIPESTATUS[0]}" = 0 ]; then finish GREEN; else finish RED; fi

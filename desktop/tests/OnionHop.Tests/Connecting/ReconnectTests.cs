@@ -73,7 +73,7 @@ public sealed class ReconnectTests
         bench.Engine.Session.Exit(ReasonCode.EngineStopped);
 
         if (pause > 0) Assert.Equal([pause], await PausesAsync(bench, 1));
-        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected && bench.Engine.Starts.Count == 3);
+        await bench.UntilConnectedAsync(3);
         Assert.Equal(pause > 0, bench.Shown.Any(shot => shot.State is ConnectionState.Reconnecting { NextTry: not null }));
     }
 
@@ -134,7 +134,7 @@ public sealed class ReconnectTests
         (bench.OnCheck, bench.OnInternet) = (_ => Task.FromResult<Reason?>(null), _ => Task.FromResult(true));
         bench.Network.MoveTo(new NetworkKey("home"));
 
-        Assert.Equal(since, Connected(await bench.RunUntilAsync(shot => shot.State is ConnectionState.Connected, most: 5)).Since);
+        Assert.Equal(since, Connected(await bench.RunUntilAsync(shot => shot.State is ConnectionState.Connected)).Since);
         Assert.Single(bench.Engine.Starts);
     }
 
@@ -167,12 +167,12 @@ public sealed class ReconnectTests
         // It comes as several pieces of news in a row.
         bench.Network.MoveTo(null);
         bench.Network.MoveTo(new NetworkKey("other"));
-        await bench.RunUntilAsync(_ => Checks(bench) > checks, most: 10);
+        await bench.RunUntilAsync(_ => Checks(bench) > checks);
+        await bench.UntilConnectedAsync(stillCarries ? 1 : 2);
         await bench.RunForAsync(5);
 
         Assert.Equal(stillCarries ? 1 : 2, bench.Engine.Starts.Count);
         Assert.Equal(checks + (stillCarries ? 1 : 2), Checks(bench));
-        Assert.IsType<ConnectionState.Connected>(bench.Service.Current.State);
     }
 
     /// <summary>A Tor that has died without a word says nothing. Only a page tells.</summary>
@@ -185,9 +185,9 @@ public sealed class ReconnectTests
         Assert.Equal(1, Checks(bench));
         bench.OnCheck = _ => Task.FromResult(bench.Engine.Starts.Count == 1 ? NoPage : null);
 
-        await bench.RunUntilAsync(_ => bench.Engine.Starts.Count == 2, most: 20);
+        await bench.RunUntilAsync(_ => bench.Engine.Starts.Count == 2);
 
-        await bench.UntilAsync<ConnectionState.Connected>();
+        await bench.UntilConnectedAsync(2);
         Assert.Contains(bench.Shown, shot => shot.State is ConnectionState.Reconnecting { Cause.Code: ReasonCode.NoTraffic });
     }
 
