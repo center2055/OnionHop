@@ -100,7 +100,7 @@ jobs:
     name: macOS
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15-intel
-    timeout-minutes: 25
+    timeout-minutes: 45
     continue-on-error: true
     steps:
       - name: Keep the name and the addresses of this machine out of the log
@@ -122,6 +122,19 @@ jobs:
         continue-on-error: true
         with:
           global-json-file: desktop/global.json
+
+      # With a proxy that leads nowhere this machine can no longer report to GitHub, and the run ends as cancelled.
+      - name: After ten minutes the proxy is off, whatever happens
+        continue-on-error: true
+        run: |
+          cat > "$RUNNER_TEMP/proxy-off.sh" <<'END'
+          sleep 600
+          pkill -f OnionHop.Tests.dll
+          networksetup -listallnetworkservices | tail -n +2 | while read -r service; do
+            for kind in webproxy securewebproxy socksfirewallproxy autoproxy; do networksetup "-set${kind}state" "$service" off; done
+          done
+          END
+          nohup bash "$RUNNER_TEMP/proxy-off.sh" > /dev/null 2>&1 &
 
       - name: Test on macOS
         timeout-minutes: 15

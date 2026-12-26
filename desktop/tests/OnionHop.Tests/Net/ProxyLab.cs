@@ -13,6 +13,9 @@ internal sealed class ProxyLab : IAsyncDisposable
     /// <summary>A name that no DNS server knows. Whoever opens it has left the name to Tor.</summary>
     public const string Onion = "exampleexampleexampleexampleexampleexampleexampleexample.onion";
 
+    /// <summary>No DNS server knows this one either. Browsers open it at once, and most other names first with HTTPS.</summary>
+    public const string Page = "page.invalid";
+
     private readonly FakeTorLab _lab = new();
     private readonly ScriptedSite _site;
 
@@ -36,6 +39,7 @@ internal sealed class ProxyLab : IAsyncDisposable
     private TorScript Script => ReadyScripts.GoodDirectStart.With(
         new TorSite("example.org") { Server = _site.EndPoint },
         new TorSite(Onion) { Server = _site.EndPoint },
+        new TorSite(Page) { Server = _site.EndPoint },
         new TorSite("slow.example") { Fails = "TIMEOUT" });
 
     /// <summary>Asks for one page and hangs up.</summary>

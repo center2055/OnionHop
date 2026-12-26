@@ -13,7 +13,7 @@ namespace OnionHop.Tests.Platform;
 /// The proxy of the system on real desktops, with real browsers and a FakeTor. Runs only on machines of GitHub that are
 /// thrown away afterwards, see .github/workflows/desktop-system-proxy.yml.
 /// </summary>
-public sealed class RealSystemProxyTests : IDisposable
+public sealed class RealSystemProxyTests : IAsyncDisposable
 {
     private const string FolderOfTheVictim = "ONIONHOP_VICTIM";
     private static readonly LocalPorts Ports = new(9050, 9080, []);
@@ -28,7 +28,12 @@ public sealed class RealSystemProxyTests : IDisposable
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
+    /// <summary>A proxy that leads nowhere would also cut off the program that reports to GitHub.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        await RealDesktop.SetByHandAsync(new ProxyState(null, null, null));
+        Directory.Delete(_folder, recursive: true);
+    }
 
     [Theory]
     [InlineData(null, null, null)]
@@ -58,33 +63,46 @@ public sealed class RealSystemProxyTests : IDisposable
         }
 
         Assert.Equal(dns, RealDesktop.DnsServers());
-        await RealDesktop.SetByHandAsync(new ProxyState(null, null, null));
+    }
+
+    /// <summary>An onion address opens only if the browser leaves the name to Tor.</summary>
+    [Theory]
+    [InlineData("edge")]
+    [InlineData("chrome")]
+    [InlineData("firefox")]
+    public async Task A_browser_opens_onion_addresses_through_Tor(string browser)
+    {
+        Assert.SkipWhen(RealBrowser.Find(browser) is null, "It is not installed here.");
+        await using var lab = new ProxyLab(visitor => FromBrowserAsync(() => ServePageWithWebSocketsAsync(visitor)));
+
+        await OpenAsync(browser, ProxyLab.Onion, new LocalPorts(lab.Tor.SocksPort.Port, lab.Address.Port, []), socksOnly: false);
+
+        Assert.Contains(ProxyLab.Onion, lab.Tor.Requests.Select(request => request.Host));
+        Assert.DoesNotContain(lab.Tor.Requests, request => !request.IsByName);
     }
 
     /// <summary>
-    /// An onion address opens only if the browser leaves the name to Tor. The page opens WebSockets too: browsers send them
-    /// another way than pages, and on Windows they once went to a SOCKS entry and looked up the names themselves.
+    /// Browsers send WebSockets another way than pages. With a SOCKS entry beside the others, those on Windows looked up the
+    /// names themselves.
     /// </summary>
     [Theory]
     [InlineData("edge")]
     [InlineData("chrome")]
     [InlineData("firefox")]
-    public async Task A_browser_opens_onion_addresses_and_WebSockets_through_Tor(string browser)
+    public async Task WebSockets_go_through_Tor_too(string browser)
     {
         Assert.SkipWhen(RealBrowser.Find(browser) is null, "It is not installed here.");
         var atSocksPort = new ConcurrentQueue<string>();
         await using var socksPort = new ScriptedSite(visitor => FromBrowserAsync(() => NoteNameAsync(visitor, atSocksPort)));
         await using var lab = new ProxyLab(visitor => FromBrowserAsync(() => ServePageWithWebSocketsAsync(visitor)));
 
-        await OpenAsync(browser, new LocalPorts(socksPort.EndPoint.Port, lab.Address.Port, []), socksOnly: false);
+        await OpenAsync(browser, ProxyLab.Page, new LocalPorts(socksPort.EndPoint.Port, lab.Address.Port, []), socksOnly: false);
 
         var throughHttp = lab.Tor.Requests.Select(request => request.Host).ToHashSet();
         Say($"Through HTTP: {string.Join(' ', throughHttp)}. At the SOCKS port: {string.Join(' ', atSocksPort.Distinct())}");
-        Assert.Contains(ProxyLab.Onion, throughHttp);
         string[] names = [.. throughHttp, .. atSocksPort];
         Assert.Contains("plain.example", names);
         Assert.Contains("secret.example", names);
-        Assert.DoesNotContain(lab.Tor.Requests, request => !request.IsByName);
     }
 
     [Theory]
@@ -98,7 +116,7 @@ public sealed class RealSystemProxyTests : IDisposable
         var names = new ConcurrentQueue<string>();
         await using var socksPort = new ScriptedSite(visitor => FromBrowserAsync(() => NoteNameAsync(visitor, names)));
 
-        await OpenAsync(browser, new LocalPorts(socksPort.EndPoint.Port, null, []), socksOnly: true);
+        await OpenAsync(browser, ProxyLab.Onion, new LocalPorts(socksPort.EndPoint.Port, null, []), socksOnly: true);
 
         Say($"At the SOCKS port: {string.Join(' ', names.Distinct())}");
         Assert.Contains(ProxyLab.Onion, names);
@@ -128,7 +146,6 @@ public sealed class RealSystemProxyTests : IDisposable
         await next.RestoreAsync();
 
         Assert.Equal(settings, await RealDesktop.SettingsAsync());
-        await RealDesktop.SetByHandAsync(new ProxyState(null, null, null));
     }
 
     /// <summary>Only for the test above, which starts it in a process of its own.</summary>
@@ -200,11 +217,11 @@ public sealed class RealSystemProxyTests : IDisposable
         names.Enqueue(isName ? Encoding.ASCII.GetString(await visitor.ReadBytesAsync((await visitor.ReadBytesAsync(1))[0])) : "only an address");
     }
 
-    private async Task OpenAsync(string browser, LocalPorts ports, bool socksOnly)
+    private async Task OpenAsync(string browser, string site, LocalPorts ports, bool socksOnly)
     {
         using var proxy = SystemProxy.OfThisComputer(_folder, TimeProvider.System);
         Assert.Null(await proxy.SetAsync(ports, socksOnly, Cancel));
-        await RealBrowser.OpenAsync(browser, $"http://{ProxyLab.Onion}/");
+        await RealBrowser.OpenAsync(browser, $"http://{site}/");
         await proxy.RestoreAsync();
     }
 }

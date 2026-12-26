@@ -21,7 +21,7 @@ internal static class RealBrowser
         var folder = Directory.CreateTempSubdirectory("browser-").FullName;
         string[] arguments = name == "firefox"
             ? ["-headless", "-no-remote", "-profile", folder, "-screenshot", Path.Combine(folder, "page.png"), url]
-            : ["--headless=new", "--no-sandbox", "--no-first-run", "--disable-background-networking", $"--user-data-dir={folder}", "--timeout=20000", "--dump-dom", url];
+            : ["--headless=new", "--no-sandbox", "--no-first-run", "--use-mock-keychain", "--disable-background-networking", $"--user-data-dir={folder}", "--timeout=20000", "--dump-dom", url];
         using var browser = Process.Start(new ProcessStartInfo(Find(name)!, arguments) { RedirectStandardOutput = true, RedirectStandardError = true })!;
         var output = browser.StandardOutput.ReadToEndAsync();
         var errors = browser.StandardError.ReadToEndAsync();
