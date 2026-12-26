@@ -285,6 +285,21 @@ public sealed class SystemProxyTests : IDisposable
         Assert.Equal(ReasonCode.SystemProxyNotSet, (await proxy.SetAsync(Ports, socksOnly: false, Cancel))?.Code);
     }
 
+    [Fact]
+    public async Task A_problem_in_one_place_does_not_keep_the_others_from_being_put_back()
+    {
+        var kde = new FakeKde(6);
+        var gnome = kde.Gnome.Settings;
+        var proxy = Start(kde);
+        await proxy.SetAsync(Ports, socksOnly: false, Cancel);
+        kde.IsReadOnly = true;
+
+        var error = await Assert.ThrowsAsync<IOException>(proxy.RestoreAsync);
+
+        Assert.Equal("KDE did not take the proxy setting. The file cannot be written.", error.Message);
+        Assert.Equal(gnome, kde.Gnome.Settings);
+    }
+
     /// <summary>The user crashed in KDE and starts GNOME the next time. KDE would still have the dead proxy.</summary>
     [Fact]
     public async Task What_was_left_in_another_desktop_is_cleaned_up_too()
@@ -328,6 +343,21 @@ public sealed class SystemProxyTests : IDisposable
 
         Assert.Equal("http=127.0.0.1:9080;https=127.0.0.1:9080;socks=127.0.0.1:9050", windows.ForVpn.Server);
         Assert.Equal(windows.ForOthers, windows.ForVpn);
+    }
+
+    /// <summary>3.x set the proxy only for all other networks, and the VPN has the one of the company.</summary>
+    [Fact]
+    public async Task What_3x_has_left_is_removed_only_where_it_stands()
+    {
+        var windows = new FakeWindows();
+        windows.SetByHand(OfCompany);
+        var vpn = windows.ForVpn;
+        windows.Write(null, windows.ForOthers with { Server = "http=127.0.0.1:9081;https=127.0.0.1:9081;socks=127.0.0.1:9051" });
+
+        await Start(windows).RestoreAsync();
+
+        Assert.Equal(vpn, windows.ForVpn);
+        Assert.Null(windows.ForOthers.Server);
     }
 
     /// <summary>A network adapter that was pulled out comes back with the settings that it had.</summary>

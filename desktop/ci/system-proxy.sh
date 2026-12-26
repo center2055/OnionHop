@@ -9,7 +9,7 @@ result=artifacts/system-proxy.txt
 mkdir -p artifacts
 
 if dotnet build tests/OnionHop.Tests -c Release -v quiet --nologo > "$result" 2>&1; then
-  dotnet artifacts/bin/OnionHop.Tests/release/OnionHop.Tests.dll -noLogo -showLiveOutput -method "*RealSystemProxyTests*" 2>&1 | tee "$result"
+  dotnet artifacts/bin/OnionHop.Tests/release/OnionHop.Tests.dll -noLogo -noColor -showLiveOutput -method "*RealSystemProxyTests*" 2>&1 | tee "$result"
 fi
 
 # Skipped tests are counted, because a run in which all of them are skipped proves nothing.
