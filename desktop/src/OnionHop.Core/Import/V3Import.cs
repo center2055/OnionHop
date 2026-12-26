@@ -23,7 +23,8 @@ public sealed class V3Import(string folder, SystemKind system, ISecretProtection
     /// <param name="installed">File names of the programs on this computer, for the browsers among them.</param>
     public async Task<ImportReport?> AtFirstStartAsync(UserData data, IReadOnlyCollection<string> installed)
     {
-        if (data.Settings.Current.HasV3Import) return null;
+        // While our own files cannot be read, nobody knows whether this is the first start and what is new.
+        if (data.Settings.Current.HasV3Import || !data.ClosedFiles.IsEmpty) return null;
         var report = await AgainAsync(data, installed).ConfigureAwait(false);
 
         // Also without anything of 3.x: whoever tries it later does not want its settings here all of a sudden.

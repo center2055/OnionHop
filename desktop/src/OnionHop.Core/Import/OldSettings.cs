@@ -57,8 +57,7 @@ internal sealed class OldSettings(
     public string? Text(string name) => Find(name) switch
     {
         null => null,
-        { ValueKind: JsonValueKind.String } value => value.GetString() is { } text && !string.IsNullOrWhiteSpace(text) ? text.Trim() : null,
-        { ValueKind: JsonValueKind.Number } value => value.GetRawText(),
+        { ValueKind: JsonValueKind.String or JsonValueKind.Number } value when TextOf(value) is { } text => text.Length > 0 ? text : null,
         _ => Damaged<string>(name),
     };
 
@@ -86,7 +85,20 @@ internal sealed class OldSettings(
     public string? Secret(string name) => Text(name) is { } stored ? secrets.Unprotect(stored) ?? Damaged<string>(name) : null;
 
     /// <summary>Whatever stands there, for the report. It does not count as asked for.</summary>
-    public string Raw(string name) => values.TryGetValue(name, out var value) && value.ValueKind != JsonValueKind.Null ? value.ToString().Trim() : "";
+    public string Raw(string name) => values.TryGetValue(name, out var value) ? TextOf(value) ?? "" : "";
+
+    /// <summary>Null: only half of a sign (such as "\ud800"), which JSON allows and no text can have.</summary>
+    private static string? TextOf(JsonElement value)
+    {
+        try
+        {
+            return value.ToString().Trim();
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
 
     private JsonElement? Find(string name)
     {

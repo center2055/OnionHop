@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using OnionHop.Core.Import;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
@@ -44,6 +45,17 @@ public sealed class OldRulesTests
     [InlineData(SystemKind.Linux, "Docker Desktop, Discord PTB", "Docker Desktop|Discord PTB")]
     public void Around_Tor_only_goes_what_was_meant(SystemKind system, string text, string expected) =>
         Assert.Equal(expected, string.Join('|', OldRules.Names(text, system, ["firefox.exe", "chrome.exe"])));
+
+    /// <summary>It took half a minute when the search began again at each blank.</summary>
+    [Fact]
+    public void A_long_row_of_blanks_takes_no_time()
+    {
+        var watch = Stopwatch.StartNew();
+
+        Assert.Contains("b.exe", OldRules.Names("a" + new string(' ', 200_000) + "b", SystemKind.Windows));
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"{watch.Elapsed}");
+    }
 
     [Fact]
     public async Task Browsers_get_lines_that_everybody_can_see_issue_92()

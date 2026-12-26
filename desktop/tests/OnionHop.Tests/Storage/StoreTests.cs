@@ -13,7 +13,10 @@ public sealed class StoreTests : IDisposable
     private volatile string? _disk = "a";
     private volatile bool _isFull;
     private volatile bool _isLocked;
+    private readonly FolderLock _turns;
     private Action _whileSaving = () => { };
+
+    public StoreTests() => _turns = new FolderLock(_folder.FullName, TimeProvider.System);
 
     public void Dispose() => _folder.Delete(recursive: true);
 
@@ -59,7 +62,9 @@ public sealed class StoreTests : IDisposable
         // The second change comes in the middle of the first save, so only now it is certainly saved too.
         Assert.True(await store.SavedAsync());
         Assert.Equal("abc", _disk);
-        Assert.Equal(["ab", "abc"], _changes);
+        Assert.Equal("abc", store.Current);
+        Assert.Equal(2, _changes.Count);
+        Assert.DoesNotContain("ab", _changes.Skip(1));
     }
 
     [Fact]
@@ -73,7 +78,8 @@ public sealed class StoreTests : IDisposable
 
         Assert.Equal("axb", _disk);
         Assert.Equal("axb", store.Current);
-        Assert.Equal(["ab", "axb"], _changes);
+        Assert.Equal(2, _changes.Count);
+        Assert.Equal("axb", _changes.Last());
     }
 
     [Fact]
@@ -93,7 +99,39 @@ public sealed class StoreTests : IDisposable
         Assert.All(_log, line => Assert.Contains("IOException", line, StringComparison.Ordinal));
     }
 
-    /// <summary>Such as a file that a virus scanner has open while OnionHop starts.</summary>
+    /// <summary>A full disk must not hold up the end of the program once for each change.</summary>
+    [Fact]
+    public async Task Many_changes_at_once_are_tried_together()
+    {
+        var saves = 0;
+        var store = Open();
+        _whileSaving = () => Interlocked.Increment(ref saves);
+        using (await _turns.EnterAsync())
+        {
+            for (var i = 0; i < 100; i++) store.Update(text => text + "b");
+        }
+
+        Assert.True(await store.SavedAsync());
+        Assert.Equal('a' + new string('b', 100), _disk);
+        Assert.InRange(saves, 1, 2);
+    }
+
+    /// <summary>A virus scanner looks into a file right after it was written. The last save has no next one that could try it again.</summary>
+    [Fact]
+    public async Task A_file_that_is_held_for_a_moment_costs_no_change()
+    {
+        var tries = 0;
+        _whileSaving = () =>
+        {
+            if (++tries < 4) throw new UnauthorizedAccessException();
+        };
+
+        await using (var store = Open()) store.Update(text => text + "b");
+
+        Assert.Equal("ab", _disk);
+        Assert.Empty(_log);
+    }
+
     [Fact]
     public async Task A_file_that_cannot_be_read_does_not_stop_the_start_and_is_not_overwritten()
     {
@@ -128,7 +166,7 @@ public sealed class StoreTests : IDisposable
     public async Task A_listener_that_throws_does_not_stop_the_saving()
     {
         var store = Open();
-        store.Changed += _ => throw new InvalidOperationException();
+        store.Changed += () => throw new InvalidOperationException();
         _disk = "ax";
 
         Assert.Throws<InvalidOperationException>(() => store.Update(text => text + "b"));
@@ -158,7 +196,7 @@ public sealed class StoreTests : IDisposable
     private Store<string> Open()
     {
         var store = new Store<string>(
-            new FolderLock(_folder.FullName, TimeProvider.System),
+            _turns,
             "",
             () => _isLocked ? throw new IOException() : _disk,
             text =>
@@ -167,7 +205,7 @@ public sealed class StoreTests : IDisposable
                 _disk = _isFull ? throw new IOException() : text;
             },
             _log.Enqueue);
-        store.Changed += _changes.Enqueue;
+        store.Changed += () => _changes.Enqueue(store.Current);
         return store;
     }
 }

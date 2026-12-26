@@ -8,7 +8,11 @@ namespace OnionHop.Core.Import;
 /// <param name="Name">As 3.x wrote it.</param>
 /// <param name="Reason">Null: nobody could see it or would miss it, so the report does not name it.</param>
 /// <param name="Unused">What stood there while nobody used it, as JSON has it. Then the report does not name it either.</param>
-internal sealed record DroppedSetting(string Name, ImportReason? Reason = null, string Unused = "");
+internal sealed record DroppedSetting(string Name, ImportReason? Reason = null, string Unused = "")
+{
+    /// <summary>A switch without which this one did nothing.</summary>
+    public string? OnlyWith { get; init; }
+}
 
 internal static class DroppedSettings
 {
@@ -22,6 +26,7 @@ internal static class DroppedSettings
         new("SelectedDnsProvider", ImportReason.NamesGoToTor, "Cloudflare (DoH)"),
         new("TunCoreMode", ImportReason.OnlyOneTunnelProgram, "sing-box"),
         new("OnionDnsProxyEnabled", ImportReason.WholeComputerDoesIt, "false"),
+        new("DnsLeakProtectionEnabled", ImportReason.WholeComputerDoesIt, "false") { OnlyWith = "SystemProxyEnabledByDefault" },
         new("ShowAdvancedHomeConnectionDetails", ImportReason.HomeShowsIt, "false"),
         new("OpenConnectedPageEnabled", ImportReason.LinkOnHome, "false"),
         new("OpenDisconnectedPageEnabled", ImportReason.LinkOnHome, "false"),
@@ -38,9 +43,6 @@ internal static class DroppedSettings
         new("ConnectedPageUrl"),
         new("DisconnectedPageUrl"),
 
-        // On for everybody, and without effect as long as .onion through DNS was off.
-        new("DnsLeakProtectionEnabled"),
-
         // Tor has nothing like it for these two, so the switches never did anything.
         new("StrictManualEntryNodeFingerprint"),
         new("StrictManualMiddleNodeFingerprint"),
@@ -54,7 +56,7 @@ internal static class DroppedSettings
     /// <summary>One row for each thing that was in use.</summary>
     public static IEnumerable<ImportRow> InUse(OldSettings old) =>
         from dropped in All
-        where dropped.Reason is not null
+        where dropped.Reason is not null && (dropped.OnlyWith is not { } other || old.Raw(other) == bool.TrueString)
         let value = old.Raw(dropped.Name)
         where value.Length > 0 && !value.Equals(dropped.Unused, StringComparison.OrdinalIgnoreCase)
         select new ImportRow(ImportOutcome.Gone, dropped.Name, dropped.Reason, value);

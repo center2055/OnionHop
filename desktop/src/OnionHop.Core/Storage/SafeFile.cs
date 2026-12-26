@@ -12,6 +12,8 @@ namespace OnionHop.Core.Storage;
 internal sealed class SafeFile(string path, Action<string> log, bool isSecret = false)
 {
     private readonly string _lastGood = path + ".last-good";
+    private readonly string _broken = path + ".broken";
+    private bool _isKnown;
 
     public string Name { get; } = Path.GetFileName(path);
 
@@ -21,7 +23,27 @@ internal sealed class SafeFile(string path, Action<string> log, bool isSecret = 
     /// <summary>Whether a damaged file was found since the program runs.</summary>
     public bool WasDamaged { get; private set; }
 
-    /// <summary>Null: there is no file, or nothing of it can be read any more. A damaged one is put aside.</summary>
+    /// <summary>It is there and cannot be opened right now: another program holds it, or it belongs to somebody else.</summary>
+    public bool IsClosed
+    {
+        get
+        {
+            try
+            {
+                if (File.Exists(path)) File.OpenRead(path).Dispose();
+                return false;
+            }
+            catch (Exception error) when (IsFromDisk(error))
+            {
+                return true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Null: there is no file, nothing of it can be read any more, or it was damaged while the program runs. Then the program
+    /// knows more than the copy. A damaged one is put aside.
+    /// </summary>
     /// <param name="parse">Gives null for a damaged text.</param>
     /// <exception cref="IOException">The file is there, but cannot be read right now.</exception>
     /// <exception cref="UnauthorizedAccessException">The file belongs to somebody else.</exception>
@@ -29,20 +51,29 @@ internal sealed class SafeFile(string path, Action<string> log, bool isSecret = 
     {
         // Without the file the copy does not count: deleting it is what people do to start again.
         if (!File.Exists(path)) return null;
-        if (parse(File.ReadAllText(path)) is { } content) return content;
-
-        WasDamaged = true;
-        File.Move(path, path + ".broken", overwrite: true);
-        var copy = File.Exists(_lastGood) ? File.ReadAllText(_lastGood) : null;
-        if (copy is null || parse(copy) is not { } before)
+        if (parse(File.ReadAllText(path)) is { } content)
         {
-            log($"{Name} was damaged and there is no good copy of it, so it starts again. The damaged one is kept.");
-            return null;
+            _isKnown = true;
+            return content;
         }
 
-        log($"{Name} was damaged. The content before the last change is used, and the damaged one is kept.");
-        Write(copy);
-        return before;
+        WasDamaged = true;
+        var copy = File.Exists(_lastGood) ? File.ReadAllText(_lastGood) : null;
+        var before = copy is null ? null : parse(copy);
+        log($"{Name} was damaged. {(before is null ? "There is no good copy of it" : "It gets the content before the last change")}, and the damaged one is kept.");
+        try
+        {
+            if (before is null) File.Move(path, _broken, overwrite: true);
+            else Swap(copy!, _broken);
+        }
+        catch (Exception error) when (IsFromDisk(error))
+        {
+            // A full disk is a good reason for a damaged file. The good copy still counts, and the next start tries again.
+            log($"{Name} could not be repaired ({error.GetType().Name}).");
+        }
+
+        // The copy of a secret file has the newest content.
+        return _isKnown && !isSecret ? null : before;
     }
 
     /// <summary>Comes back when the disk has it.</summary>
@@ -50,9 +81,19 @@ internal sealed class SafeFile(string path, Action<string> log, bool isSecret = 
     /// <exception cref="UnauthorizedAccessException">The folder cannot be written to.</exception>
     public void Write(string text)
     {
-        var exists = File.Exists(path);
-        if (exists && File.ReadAllText(path) == text) return;
+        if (File.Exists(path) && File.ReadAllText(path) == text) return;
+        Swap(text, isSecret ? null : _lastGood);
 
+        // Whoever removes a password does not expect it in a second file.
+        if (isSecret) File.Copy(path, _lastGood, overwrite: true);
+        _isKnown = true;
+    }
+
+    /// <summary>At every moment there is a whole file with this name or a good copy of it, also if the power fails in between.</summary>
+    /// <param name="text">The new content.</param>
+    /// <param name="old">Where the old content goes. Null: nowhere.</param>
+    private void Swap(string text, string? old)
+    {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
 
@@ -64,10 +105,7 @@ internal sealed class SafeFile(string path, Action<string> log, bool isSecret = 
             file.Flush(flushToDisk: true);
         }
 
-        if (exists && !isSecret) File.Copy(path, _lastGood, overwrite: true);
+        if (old is not null && File.Exists(path)) File.Copy(path, old, overwrite: true);
         File.Move(path + ".new", path, overwrite: true);
-
-        // Whoever removes a password does not expect it in a second file.
-        if (isSecret) File.Copy(path, _lastGood, overwrite: true);
     }
 }

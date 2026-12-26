@@ -19,6 +19,7 @@ public sealed class UserData : IAsyncDisposable
     private UserData(ImmutableArray<SafeFile> files, SafeFile window, SecretsFile secrets, NetworkMemoryFile networks, Store<AppSettings> settings, Store<OwnBridges> bridges, Store<OnionAddresses> onions)
     {
         _files = files;
+        ClosedFiles = [.. files.Where(file => file.IsClosed).Select(file => file.Name)];
         _window = window;
         _secrets = secrets;
         Networks = networks;
@@ -35,6 +36,12 @@ public sealed class UserData : IAsyncDisposable
 
     /// <summary>Names of files that were damaged. Their last good content is used if there was one.</summary>
     public ImmutableArray<string> DamagedFiles => [.. _files.Where(file => file.WasDamaged).Select(file => file.Name)];
+
+    /// <summary>
+    /// Names of files that could not be opened at the start. What the user has chosen there does not count now, and with
+    /// the default for the bridges Tor may be tried directly. So whoever connects has to ask before.
+    /// </summary>
+    public ImmutableArray<string> ClosedFiles { get; }
 
     internal NetworkMemoryFile Networks { get; }
 
@@ -54,14 +61,17 @@ public sealed class UserData : IAsyncDisposable
         var secretsFile = File(Contracts.SettingsFiles.Secrets, isSecret: true);
         var secrets = new SecretsFile(secretsFile, protection, log);
         var turns = new FolderLock(folder, time);
+        ImmutableArray<SafeFile> files = [settingsFile, bridgesFile, onionsFile, window, secretsFile];
 
         using var turn = await EnterAsync(turns).ConfigureAwait(false);
+        await turns.PatientlyAsync(() => !files.Any(file => file.IsClosed)).ConfigureAwait(false);
         var settings = new Store<AppSettings>(
             turns,
             AppSettings.New(system),
             () => settingsFile.Read(json => AppSettings.FromJson(json, system))?.WithSecrets(secrets.Read()),
             value =>
             {
+                // The secrets come first: if they cannot be saved, a new proxy must not get the old login at the next start.
                 secrets.Write(name => SettingsRegistry.Find(name) is not null, value.Secrets());
                 settingsFile.Write(value.ToJson());
             },
@@ -73,7 +83,8 @@ public sealed class UserData : IAsyncDisposable
             () => onionsFile.Read(OnionAddresses.FromJson) is { } addresses ? WithKeys(addresses, secrets.Read()) : null,
             value =>
             {
-                // A key without its address stays if the list was damaged: the file that was put aside still names it.
+                // The keys come first, because an address without its key is lost. A key without its address stays if the list
+                // was damaged: the file that was put aside still names it.
                 secrets.Write(
                     name => name.StartsWith(OnionKey, StringComparison.Ordinal) && !onionsFile.WasDamaged,
                     value.All.ToDictionary(address => OnionKey + address.Id, address => address.Key));
@@ -82,7 +93,7 @@ public sealed class UserData : IAsyncDisposable
             log);
 
         var networks = new NetworkMemoryFile(Path.Combine(folder, Contracts.SettingsFiles.Networks));
-        return new UserData([settingsFile, bridgesFile, onionsFile, window, secretsFile], window, secrets, networks, settings, bridges, onions);
+        return new UserData(files, window, secrets, networks, settings, bridges, onions);
     }
 
     /// <summary>Settings and ids of onion addresses whose secret is there but cannot be opened, so the user has to enter it again.</summary>

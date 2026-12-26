@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using OnionHop.Core.Bridges;
@@ -50,6 +51,7 @@ public sealed class V3ImportTests
         Changed updates.notify UpdateNoticeWasNoChoice
         Gone HardwareAccelerationMode GraphicsChooseThemselves
         Gone SelectedDnsProvider NamesGoToTor
+        Gone DnsLeakProtectionEnabled WholeComputerDoesIt
         Gone EnableDiscordStatus TellsOthersAboutTor
         """);
 
@@ -278,6 +280,56 @@ public sealed class V3ImportTests
         Assert.Equal(130, settings.Get(SettingsRegistry.TextSize));
     }
 
+    /// <summary>JSON allows half of a sign, but no text can have it.</summary>
+    [Fact]
+    public async Task Half_a_sign_in_a_value_does_not_stop_the_import()
+    {
+        using var lab = new ImportLab();
+        lab.Write("settings.json", """{ "HybridTorApps": "\ud800.exe", "MiddleNodeFingerprint": "\ud800", "AutoConnect": true }""");
+
+        var (report, settings) = await lab.RunAsync();
+
+        Assert.True(settings.Get(SettingsRegistry.ConnectAtStart));
+        Assert.Contains(new ImportRow(ImportOutcome.Unreadable, "HybridTorApps"), report.Rows);
+    }
+
+    /// <summary>Up to 3.12 it was on for everybody, but it did nothing without the system proxy.</summary>
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public async Task Only_who_had_a_use_of_the_dns_leak_protection_reads_about_it(bool isOn, bool systemProxy, bool isNamed)
+    {
+        using var lab = new ImportLab();
+        lab.WithSettings("3.13", ("DnsLeakProtectionEnabled", isOn), ("SystemProxyEnabledByDefault", systemProxy));
+
+        var (report, _) = await lab.RunAsync();
+
+        Assert.Equal(isNamed, report.Rows.Any(row => row is { Name: "DnsLeakProtectionEnabled", Reason: ImportReason.WholeComputerDoesIt }));
+    }
+
+    /// <summary>Otherwise it would bring back what the user has switched off here since the first import.</summary>
+    [Fact]
+    public async Task Nothing_is_imported_while_our_own_settings_cannot_be_read()
+    {
+        using var lab = new ImportLab { IsPreview = false };
+        lab.WithSettings("3.13");
+        await using (var data = await lab.OpenAsync())
+        {
+            await lab.Import().AtFirstStartAsync(data, []);
+            data.Settings.Update(settings => settings.With(SettingsRegistry.ConnectAtStart, false));
+        }
+
+        using (new FileStream(Path.Combine(lab.OldFolder, "preferences.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            await using var data = await lab.OpenAsync();
+            Assert.Null(await lab.Import().AtFirstStartAsync(data, []));
+        }
+
+        await using var again = await lab.OpenAsync();
+        Assert.False(again.Settings.Current.Get(SettingsRegistry.ConnectAtStart));
+    }
+
     [Fact]
     public async Task One_damaged_file_does_not_cost_the_others()
     {
@@ -310,7 +362,7 @@ public sealed class V3ImportTests
         Assert.True(data.Settings.Current.Get(SettingsRegistry.ConnectAtStart));
     }
 
-    /// <summary>The command line of 3.x wrote files with only a few names, and somebody may have edited one.</summary>
+    /// <summary>Older versions knew fewer names, and somebody may have edited the file by hand.</summary>
     [Fact]
     public async Task A_short_file_is_enough()
     {
@@ -321,6 +373,29 @@ public sealed class V3ImportTests
 
         Assert.Equal([SettingsRegistry.Bridges], SettingsRegistry.All.Where(settings.IsChanged));
         Assert.Equal(new ImportRow(ImportOutcome.Taken, "bridges.use", Value: "snowflake"), Assert.Single(report.Rows));
+    }
+
+    /// <summary>Turkish has another small I, and Persian other digits and signs.</summary>
+    [Theory]
+    [InlineData("tr-TR")]
+    [InlineData("fa-IR")]
+    public async Task The_language_of_the_computer_changes_nothing(string language)
+    {
+        Assert.Equal(await TextsAsync(), await InLanguageAsync());
+
+        async Task<string> InLanguageAsync()
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(language);
+            return await TextsAsync();
+        }
+
+        async Task<string> TextsAsync()
+        {
+            using var lab = new ImportLab { Installed = ["VIVALDI.EXE"] };
+            lab.WithSettings("3.9", ("UseHybridRouting", true), ("HybridTorApps", "MAIL.EXE\nWIN.EXE\nwin.exe"), ("BypassCountries", "IT,LI"), ("BlockRoutingRules", "INFO.EXAMPLE"), ("SelectedLocation", "li"));
+            var (report, settings) = await lab.RunAsync();
+            return string.Join('\n', SettingsRegistry.All.Select(setting => $"{setting.Key} {settings.TextOf(setting)}").Concat(report.Rows.Select(row => $"{row} {row.Value}")));
+        }
     }
 
     [Theory]

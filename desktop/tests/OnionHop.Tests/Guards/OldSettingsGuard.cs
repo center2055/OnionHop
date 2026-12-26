@@ -36,14 +36,18 @@ public sealed partial class OldSettingsGuard
             public string? New { get; set; }
             public int? Both { get; set; }
             public DateTimeOffset? Gone { get; set; }
+            public List<string>? Rules { get; set; } = [];
+            public required Dictionary<string, int[]> Weights { get; init; }
             // public bool Comment { get; set; }
+            public static bool Shared { get; set; }
+            public bool Computed => true;
             public static UserSettings Load() => new();
             """);
 
-        Assert.Equal(["AutoConnect", "New", "Both", "Gone"], names);
+        Assert.Equal(["AutoConnect", "New", "Both", "Gone", "Rules", "Weights"], names);
         Assert.Equal(
             ["New is neither imported nor dropped", "Both is imported and dropped", "Older is not in 3.x"],
-            Mistakes(names, ["AutoConnect", "Both"], ["Gone", "Both", "Older"]));
+            Mistakes(names, ["AutoConnect", "Both", "Rules"], ["Gone", "Both", "Weights", "Older"]));
     }
 
     private static List<string> Names(string source) => [.. Property().Matches(source).Select(match => match.Groups["name"].Value)];
@@ -62,6 +66,6 @@ public sealed partial class OldSettingsGuard
         return old.Asked;
     }
 
-    [GeneratedRegex(@"^\s*public [\w?]+ (?<name>\w+) \{ get; set; \}", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^\s*public (?!static )[^(){};]+ (?<name>\w+) \{ get; (set|init); \}", RegexOptions.Multiline)]
     private static partial Regex Property();
 }

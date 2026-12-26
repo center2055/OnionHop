@@ -9,12 +9,15 @@ namespace OnionHop.Core.Settings;
 /// </summary>
 public sealed record WindowPlace(int X, int Y, double Width, double Height, bool Maximized)
 {
+    /// <summary>More than any screen has. JSON can also name a number without an end.</summary>
+    private const double TooLong = 100_000;
+
     /// <summary>Null: damaged, or a window that nobody could see.</summary>
     internal static WindowPlace? FromJson(string json)
     {
         try
         {
-            return JsonSerializer.Deserialize(json, WindowPlaceJson.Default.WindowPlace) is { Width: > 0, Height: > 0 } place ? place : null;
+            return JsonSerializer.Deserialize(json, WindowPlaceJson.Default.WindowPlace) is { Width: > 0 and < TooLong, Height: > 0 and < TooLong } place ? place : null;
         }
         catch (JsonException)
         {

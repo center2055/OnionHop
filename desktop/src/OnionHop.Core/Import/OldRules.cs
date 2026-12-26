@@ -133,7 +133,7 @@ internal static partial class OldRules
     private static bool IsOtherBrowser(string file) =>
         OtherBrowsers.Contains(HasEnding(file) || file.EndsWith(".app", StringComparison.OrdinalIgnoreCase) ? file[..^4] : file, StringComparer.OrdinalIgnoreCase);
 
-    // A blank also ends a name if a whole path follows.
-    [GeneratedRegex("""[,;\t]+|(?<=\.exe"?)\s+|\s+(?=/)""", RegexOptions.IgnoreCase)]
+    // A blank also ends a name if a whole path follows. It must be the first of its row, or a long row takes forever.
+    [GeneratedRegex("""[,;\t]+|(?<=\.exe"?)\s+|(?<!\s)\s+(?=/)""", RegexOptions.IgnoreCase)]
     private static partial Regex Separators();
 }

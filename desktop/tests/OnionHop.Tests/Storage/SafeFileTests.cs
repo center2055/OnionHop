@@ -50,6 +50,43 @@ public sealed class SafeFileTests : IDisposable
         Assert.Single(_log);
     }
 
+    /// <summary>A full disk is what damages files in the first place, so the repair can fail for the same reason.</summary>
+    [Fact]
+    public void A_damaged_file_that_cannot_be_repaired_costs_no_more_than_one_that_can()
+    {
+        Open().Write("good 1");
+        Open().Write("good 2");
+        File.WriteAllText(FilePath, "bad");
+        Directory.CreateDirectory(FilePath + ".new"); // Now nothing can be written.
+
+        Assert.Equal("good 1", Open().Read(Good));
+        Assert.Equal("good 1", Open().Read(Good));
+
+        Directory.Delete(FilePath + ".new");
+        Assert.Equal("good 1", Open().Read(Good));
+        Assert.Equal("good 1", File.ReadAllText(FilePath));
+        Assert.Equal("bad", File.ReadAllText(FilePath + ".broken"));
+    }
+
+    /// <summary>Somebody edits the file while OnionHop runs. What the program knows is newer than the copy.</summary>
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(true, "good 2")]
+    public void The_old_copy_does_not_count_for_a_program_that_knows_more(bool isSecret, string? expected)
+    {
+        var file = Open(isSecret);
+        file.Write("good 1");
+        file.Write("good 2");
+        File.WriteAllText(FilePath, "bad");
+
+        Assert.Equal(expected, file.Read(Good));
+        file.Write("good 3");
+
+        Assert.Equal("good 3", Open(isSecret).Read(Good));
+        Assert.Equal(isSecret ? "good 3" : "good 1", File.ReadAllText(FilePath + ".last-good"));
+        Assert.Equal("bad", File.ReadAllText(FilePath + ".broken"));
+    }
+
     [Fact]
     public void Two_damaged_files_are_a_new_begin()
     {

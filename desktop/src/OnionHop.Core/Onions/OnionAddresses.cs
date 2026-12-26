@@ -42,7 +42,10 @@ public sealed class OnionAddresses(ImmutableArray<OnionAddress> all) : IEquatabl
         try
         {
             var file = JsonSerializer.Deserialize(json, OnionJson.Default.OnionFile);
-            return file is null || file.Addresses.IsDefault || file.Addresses.Any(address => address is null) ? null : new OnionAddresses(file.Addresses);
+            if (file is null || file.Addresses.IsDefault || file.Addresses.Any(address => address is null)) return null;
+
+            // Somebody who copies an entry by hand forgets its id. Two with the same one would share a key.
+            return Empty.Add(file.Addresses);
         }
         catch (JsonException)
         {

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Onions;
 using OnionHop.Core.Runtime;
@@ -30,7 +31,7 @@ public sealed class UserDataTests : IDisposable
         }
 
         await using var again = await OpenAsync();
-        Assert.False(again.Settings.Current.Get(SettingsRegistry.Block));
+        Assert.False(again.Settings.Current.IsChanged(SettingsRegistry.UpstreamAddress));
         Assert.Equal(new ProxyLogin("jane", "secret word"), again.Settings.Current.Get(SettingsRegistry.UpstreamLogin));
         Assert.Equal(Sample.Obfs4(), Assert.Single(again.Bridges.Current.Usable).Raw);
         Assert.Equal([Onion("1")], again.Onions.Current.All);
@@ -88,7 +89,7 @@ public sealed class UserDataTests : IDisposable
         {
             data.Onions.Update(onions => onions.Add([Onion("1"), Onion("2")]));
             await data.SavedAsync();
-            data.Onions.Update(onions => new OnionAddresses(onions.All.RemoveAt(0)));
+            data.Onions.Update(onions => new OnionAddresses(onions.All.RemoveAll(onion => onion.Id == "1")));
         }
 
         Assert.DoesNotContain("onion.1", File.ReadAllText(Path.Combine(Folder, "secrets.json")), StringComparison.Ordinal);
@@ -130,6 +131,118 @@ public sealed class UserDataTests : IDisposable
         Assert.True(again.Settings.Current.Get(SettingsRegistry.ShareLan));
     }
 
+    /// <summary>After a start with sudo, for example, the file belongs to somebody else.</summary>
+    [Fact]
+    public async Task Secrets_that_cannot_be_read_cost_no_other_setting()
+    {
+        await using (var data = await OpenAsync())
+        {
+            data.Settings.Update(settings => settings.With(SettingsRegistry.Bridges, BridgeUse.Always).With(SettingsRegistry.UpstreamLogin, new ProxyLogin("jane", "secret word")));
+            data.Onions.Update(onions => onions.Add([Onion("1")]));
+        }
+
+        using (Hold("secrets.json"))
+        {
+            await using var data = await OpenAsync();
+            Assert.Equal(["secrets.json"], data.ClosedFiles);
+            Assert.Equal(BridgeUse.Always, data.Settings.Current.Get(SettingsRegistry.Bridges));
+            Assert.Null(Assert.Single(data.Onions.Current.All).Key);
+
+            data.Settings.Update(settings => settings.With(SettingsRegistry.ShareLan, true));
+            Assert.True(await data.SavedAsync());
+            data.Settings.Update(settings => settings.With(SettingsRegistry.UpstreamAddress, new ProxyAddress("other.example", 1080)).With(SettingsRegistry.UpstreamLogin, new ProxyLogin("jane", "new word")));
+            Assert.False(await data.SavedAsync());
+        }
+
+        // Nobody has removed the key, it was only not there for a while. And the old login does not go to a new proxy.
+        await using var again = await OpenAsync();
+        Assert.Empty(again.ClosedFiles);
+        Assert.True(again.Settings.Current.Get(SettingsRegistry.ShareLan));
+        Assert.False(again.Settings.Current.IsChanged(SettingsRegistry.UpstreamAddress));
+        Assert.Equal(new ProxyLogin("jane", "secret word"), again.Settings.Current.Get(SettingsRegistry.UpstreamLogin));
+        Assert.Equal([Onion("1")], again.Onions.Current.All);
+    }
+
+    [Fact]
+    public async Task A_running_program_keeps_its_secrets_while_the_file_cannot_be_read()
+    {
+        await using var data = await OpenAsync();
+        data.Settings.Update(settings => settings.With(SettingsRegistry.UpstreamLogin, new ProxyLogin("jane", "secret word")));
+        await data.SavedAsync();
+
+        using (Hold("secrets.json"))
+        {
+            data.Settings.Update(settings => settings.With(SettingsRegistry.ShareLan, true));
+            Assert.True(await data.SavedAsync());
+        }
+
+        Assert.Equal(new ProxyLogin("jane", "secret word"), data.Settings.Current.Get(SettingsRegistry.UpstreamLogin));
+    }
+
+    /// <summary>With the defaults Tor may be tried directly, although the user has chosen bridges.</summary>
+    [Fact]
+    public async Task A_file_that_is_held_during_the_start_is_waited_for()
+    {
+        await using (var data = await OpenAsync()) data.Settings.Update(settings => settings.With(SettingsRegistry.Bridges, BridgeUse.Always));
+        var time = new FakeTimeProvider();
+        var held = Hold("preferences.json");
+
+        var opening = UserData.OpenAsync(Folder, SystemKind.Windows, _protection, time, _log.Add);
+        Assert.False(opening.IsCompleted);
+        held.Dispose();
+        while (!opening.IsCompleted) time.Advance(TimeSpan.FromMilliseconds(100));
+
+        await using var late = await opening;
+        Assert.Equal(BridgeUse.Always, late.Settings.Current.Get(SettingsRegistry.Bridges));
+        Assert.Empty(late.ClosedFiles);
+    }
+
+    [Fact]
+    public async Task A_file_that_stays_closed_is_named()
+    {
+        await using (var data = await OpenAsync()) data.Settings.Update(settings => settings.With(SettingsRegistry.Bridges, BridgeUse.Always));
+        using var held = Hold("preferences.json");
+
+        await using var late = await OpenAsync();
+
+        Assert.Equal(["preferences.json"], late.ClosedFiles);
+        Assert.Empty(late.DamagedFiles);
+    }
+
+    /// <summary>For example after somebody has edited it by hand.</summary>
+    [Fact]
+    public async Task A_file_that_is_damaged_while_the_program_runs_gets_everything_it_knows()
+    {
+        await using (var data = await OpenAsync())
+        {
+            data.Settings.Update(settings => settings.With(SettingsRegistry.Bridges, BridgeUse.Always));
+            await data.SavedAsync();
+            data.Settings.Update(settings => settings.With(SettingsRegistry.Block, false));
+            await data.SavedAsync();
+            File.AppendAllText(Path.Combine(Folder, "preferences.json"), "}");
+            data.Settings.Update(settings => settings.With(SettingsRegistry.ShareLan, true));
+        }
+
+        await using var again = await OpenAsync();
+        Assert.Equal(BridgeUse.Always, again.Settings.Current.Get(SettingsRegistry.Bridges));
+        Assert.False(again.Settings.Current.Get(SettingsRegistry.Block));
+        Assert.True(again.Settings.Current.Get(SettingsRegistry.ShareLan));
+    }
+
+    [Fact]
+    public async Task A_copied_address_without_an_id_of_its_own_does_not_stop_the_saving()
+    {
+        await using (var data = await OpenAsync()) data.Onions.Update(onions => onions.Add([Onion("1"), Onion("2")]));
+        var file = Path.Combine(Folder, "onion-addresses.json");
+        File.WriteAllText(file, File.ReadAllText(file).Replace("\"id\": \"2\"", "\"id\": \"1\"", StringComparison.Ordinal));
+
+        await using var again = await OpenAsync();
+        again.Onions.Update(onions => onions.Add([Onion("3")]));
+
+        Assert.True(await again.SavedAsync());
+        Assert.Equal(["1", "3"], again.Onions.Current.All.Select(onion => onion.Id));
+    }
+
     [Fact]
     public async Task Damaged_files_never_stop_the_start()
     {
@@ -148,6 +261,21 @@ public sealed class UserDataTests : IDisposable
         Assert.True(await data.SavedAsync());
     }
 
+    [Theory]
+    [InlineData("0", false)]
+    [InlineData("-700", false)]
+    [InlineData("1e999", false)]
+    [InlineData("700", true)]
+    public async Task A_window_that_nobody_could_see_does_not_count(string height, bool counts)
+    {
+        Directory.CreateDirectory(Folder);
+        File.WriteAllText(Path.Combine(Folder, "window-state.json"), $$"""{ "x": 1, "y": 2, "width": 900, "height": {{height}}, "maximized": false }""");
+
+        await using var data = await OpenAsync();
+
+        Assert.Equal(counts, data.WindowPlace() is not null);
+    }
+
     /// <summary>A file with the name of the folder: nothing can be read or written there.</summary>
     [Fact]
     public async Task Without_a_folder_the_settings_count_until_the_program_ends()
@@ -163,6 +291,9 @@ public sealed class UserDataTests : IDisposable
         Assert.Null(data.WindowPlace());
         Assert.Empty(data.LostSecrets());
     }
+
+    /// <summary>Windows closes the file for others, elsewhere .NET does it for programs like this one.</summary>
+    private FileStream Hold(string name) => new(Path.Combine(Folder, name), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
     private static OnionAddress Onion(string id) => new(id, "My site", 80, "127.0.0.1", 8080, "abc") { Key = $"key of {id}" };
 

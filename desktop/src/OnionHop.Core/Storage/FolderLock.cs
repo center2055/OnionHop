@@ -13,6 +13,11 @@ internal sealed class FolderLock(string folder, TimeProvider time)
 
     private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(20);
 
+    /// <summary>A virus scanner or a backup can hold a file for a moment, mostly right after it was written or when the computer starts.</summary>
+    private static readonly TimeSpan PauseForScanners = TimeSpan.FromMilliseconds(100);
+
+    private const int Tries = 10;
+
     /// <summary>Dispose the result to let go.</summary>
     /// <exception cref="IOException">Another program holds it for too long, or the folder cannot be written to.</exception>
     /// <exception cref="UnauthorizedAccessException">The folder cannot be written to.</exception>
@@ -32,5 +37,11 @@ internal sealed class FolderLock(string folder, TimeProvider time)
                 await Task.Delay(Pause, time).ConfigureAwait(false);
             }
         }
+    }
+
+    /// <summary>Asks again for about a second until the answer is yes.</summary>
+    public async Task PatientlyAsync(Func<bool> isDone)
+    {
+        for (var tries = 1; !isDone() && tries < Tries; tries++) await Task.Delay(PauseForScanners, time).ConfigureAwait(false);
     }
 }
