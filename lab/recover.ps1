@@ -1,5 +1,6 @@
 # E2 on Windows, third machine: how fast does a running Tor come back after the tunnel program died and was started
-# again, with the block up all the time? Run 13: three Tors without bridges and four of each kind of bridge, all with "pause":
+# again, with the block up all the time? Run 14: three Tors without bridges with "pause", and of obfs4 and WebTunnel two each with
+# "pause", "both" and "alone" (nobody tells it anything). Run 13: 3 without bridges, 4 of each kind of bridge, all with "pause":
 #   pause   DisableNetwork=1 as soon as the tunnel program is gone, DisableNetwork=0 when it runs again
 # Run 12: nine Tors without bridges and two of each kind of bridge, with all three:
 #   both    the same with ConfluxEnabled=0 (never two ways at once for one connection) until a page came
@@ -61,9 +62,9 @@ function Get-TorState([int]$number, [int]$id) {
         return "network $($answer['network-liveness']), dormant $($answer['dormant']), directory $($answer['status/enough-dir-info']), circuit $($answer['status/circuit-established']); circuits: $($circuits -join '; '); connections of Tor: $(& $count ($answer['orconn-status'] | ForEach-Object { ($_ -split ' ')[-1] })); guards: $(& $count ($answer['entry-guards'] | ForEach-Object { ($_ -split ' ')[1] })); streams: $(& $count ($answer['stream-status'] | ForEach-Object { ($_ -split ' ')[1] })); TCP: $(& $count $tcp)"
     } catch { return "no state: $($_.Exception.GetType().Name)" }
 }
-$kinds = @('pause')
+$kinds = 'pause', 'both', 'alone'
 $slash = $Lab -replace '\\', '/'
-$plan = @('direct pause') * 3 + @('obfs4 pause') * 4 + @('webtunnel pause') * 4 + @('snowflake pause') * 4
+$plan = @('direct pause') * 3 + @('obfs4 pause', 'obfs4 both', 'obfs4 alone', 'webtunnel pause', 'webtunnel both', 'webtunnel alone') * 2
 $tors = foreach ($number in 0..($plan.Count - 1)) {
     $way, $kind = $plan[$number] -split ' '
     New-Item -ItemType Directory -Force "$Lab\data\t$number" | Out-Null
@@ -116,7 +117,8 @@ function Wait-All([double]$from, [int]$seconds, [bool]$help) {
         if (-not $open.Count) { return }
         foreach ($tor in $open) {
             if (-not $help) { continue }
-            if ((Now) -gt $tor.Next) { [void](Push-Tor @($tor)) }
+            if (First-Answer $tor.Number $from) { continue }   # it came while the others were looked at
+            if ($tor.Kind -ne 'alone' -and (Now) -gt $tor.Next) { [void](Push-Tor @($tor)) }
             $after = (Now) - $from
             if (($tor.Asked -eq 0 -and $after -gt 20) -or ($tor.Asked -eq 1 -and $after -gt 45)) {
                 $tor.Asked++
@@ -134,12 +136,13 @@ Say "ready: $($ready.Count) of $($tors.Count)$(if ($ready.Count -lt $tors.Count)
 
 $epoch = 1
 $all = @()
-foreach ($outage in 0, 0, 5, 5, 5, 12, 12, 37) {
+foreach ($outage in 5, 37, 0, 12, 37, 5, 0, 12) {
     if (((Get-Date) - $Started).TotalMinutes -gt 13) { Say 'no time for more'; break }
     Start-Sleep 5
+    $bridgePrograms = @(Get-Process lyrebird -ErrorAction SilentlyContinue | ForEach-Object Id)
     $gone = [Diagnostics.Stopwatch]::StartNew()
     Stop-Process -Id $script:Tunnel.Id -Force
-    $answers = $tors | Where-Object Kind -ne 'period' | ForEach-Object { Stop-TorNetwork $_ }
+    $answers = $tors | Where-Object Kind -ne 'alone' | ForEach-Object { Stop-TorNetwork $_ }
     Say "paused after $($gone.ElapsedMilliseconds) ms: $(($answers | Group-Object | ForEach-Object { "$($_.Count) x $($_.Name)" }) -join '; ')"
     [IO.File]::WriteAllText("$Lab\logs\ask.txt", 'ask')
     Start-Sleep $outage
@@ -151,7 +154,9 @@ foreach ($outage in 0, 0, 5, 5, 5, 12, 12, 37) {
     $back = $gone.ElapsedMilliseconds
     $own = @(Select-String -Path "$Lab\logs\sing-box-$epoch.log" -Pattern '[a-z ]+ take too much time|sing-box started .*' | ForEach-Object { $_.Matches[0].Value.Trim() }) -join '; '
     Say "tunnel back $back ms after it was killed; its own log: $own"
-    $answers = @(Push-Tor @($tors | Where-Object Kind -ne 'period') $true) + @(Push-Tor @($tors | Where-Object Kind -eq 'period'))
+    $answers = @(Push-Tor @($tors | Where-Object Kind -ne 'alone') $true)
+    $now = @(Get-Process lyrebird -ErrorAction SilentlyContinue | ForEach-Object Id)
+    Say "bridge programs: $($bridgePrograms.Count) before the kill, $(@($bridgePrograms | Where-Object { $now -contains $_ }).Count) of them still run, $($now.Count) run now"
     Say "control ports: $(($answers | Group-Object | ForEach-Object { "$($_.Count) x $($_.Name)" }) -join '; ')"
     Wait-All $again 75 $true
     Restore-Conflux $again

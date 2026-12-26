@@ -14,7 +14,8 @@ $jobs | Receive-Job 2>&1 | Out-String | Write-Host
 if (-not (Test-Path $Block)) { Say 'the block program was not built'; 'not built' | Set-Content "$Out\result.md"; exit 0 }
 foreach ($way in $ways) { Copy-Item "$Lab\marker\marker.exe" "$Lab\marker\page-$way.exe"; Write-Torrc $way }
 Write-Names
-$rules = 'tcp,udp'   # only TCP by path, names by list, UDP from port 1024 on for the bridge program because Snowflake runs
+$rules = 'one'   # run 14: E1's plan for both systems behind the block. Runs 10 to 13: 'tcp,udp'
+New-Item -ItemType Directory -Force "$Lab\holder" | Out-Null; Copy-Item "$Lab\marker\marker.*" "$Lab\holder\"   # stands for the bridge program
 $machine = Get-Machine
 Add-TestIPv6 $machine
 $runner = @(Find-RunnerPrograms)
@@ -107,6 +108,14 @@ foreach ($way in $ways) {
     $firstPage[$way] = First-Page $way $startUnix
     Case "Tor $way behind the block" '100 %, then a page through the tunnel comes out of Tor' "$(Get-Bootstrap $way) %$(if ($full[$way]) { " after $($full[$way]) s" }), page $(if ($firstPage[$way]) { "after $([int]($firstPage[$way] - $startUnix)) s" } else { 'never' })" ([bool]($full[$way] -and $firstPage[$way]))
 }
+# The command TorReady of the plan: from now on the address of every new name is asked through Tor before its way is chosen.
+$again = Now
+$ask = [Net.HttpWebRequest]::Create('http://127.0.0.1:19200/configs')
+$ask.Method = 'PATCH'; $ask.Proxy = $null; $ask.Timeout = 5000; $ask.ContentType = 'application/json'; $ask.Headers.Add('Authorization', 'Bearer lab')
+try { $body = [Text.Encoding]::UTF8.GetBytes('{"mode":"ready"}'); $stream = $ask.GetRequestStream(); $stream.Write($body, 0, $body.Length); $stream.Close(); $answer = $ask.GetResponse(); $switch = [int]$answer.StatusCode; $answer.Close() } catch { $switch = $_.Exception.Message }
+$limit = (Get-Date).AddSeconds(60)
+while ((Get-Date) -lt $limit -and ($ways | Where-Object { -not (First-Page $_ $again) })) { Start-Sleep 1 }
+Case 'Range rule, switch on "ready": pages still come out of Tor' 'all four' "switch: $switch; $(($ways | ForEach-Object { $t = First-Page $_ $again; "$_ $(if ($t) { "after $([int]($t - $again)) s" } else { 'never' })" }) -join ', ')" (-not ($ways | Where-Object { -not (First-Page $_ $again) }))
 if ($full.Count -lt 4) { foreach ($way in $ways) { Say "$way`: $(@(Get-Content "$Lab\logs\tor-$way.log" | Where-Object { $_ -match '\[(warn|err)\]' }).Count) warnings in Tor's own log" } }
 
 # ---------------------------------------------------------------- 5. the tunnel program is killed, the block stays
@@ -153,6 +162,14 @@ foreach ($way in $ways) {
     Case "Tor $way after 37 s without a way out" 'the same Tor carries a page again' $(if ($back) { "after $([int]($back - $again)) s" } else { 'not within 150 s' }) ([bool]$back)
 }
 
+# A relay or a bridge on port 53: the connection of the bridge program must not be taken for a question.
+Phase 'bridge program to TCP port 53'
+[void](Start-AsUser "$Lab\holder\marker.exe" 'reach --to 203.0.113.77 --port 53')
+Start-Sleep 6
+Phase 'ordinary program to TCP port 53'
+[void](Start-AsUser "$Lab\marker\marker.exe" 'reach --to 203.0.113.77 --port 53')
+Start-Sleep 6
+
 # ---------------------------------------------------------------- 6. home network allowed, and back
 Set-Block 'home network allowed' "on $let --adapter OnionHopTwo --local-network --never fd6f:6e69:6f6e::/48"
 Start-Sleep 7
@@ -165,7 +182,7 @@ Phase '(filters for ports 53 and 853 are taken away)'
 Phase 'home network allowed, tunnel program dead, ports 53 and 853 open'
 Start-Sleep 5
 Phase '(tunnel program starts once more)'
-$up = Start-Tunnel 'on' 'gvisor' 5 'split' 'OnionHopTwo' $rules
+$up = Start-Tunnel 'on' 'gvisor' 5 'split' 'OnionHopTwo' "$rules,home"
 Set-Block 'home network allowed, fake range not closed' "on $let --adapter OnionHopTwo --local-network"
 Start-Sleep 5
 Set-Block 'home network closed again' "on $let --adapter OnionHopTwo"
@@ -231,6 +248,8 @@ if ($capture) {
         $late = @($count.Entry.'the last of them')
         Case "Marker outside: $phase" '0' "$($count.Text)$(if ($late) { "; between the change and the mark: $($late -join ', ')" })" ($count.Sum -eq 0)
     }
+    $bridge = Counts $capture 'bridge program to TCP port 53'; $other = Counts $capture 'ordinary program to TCP port 53'
+    Case 'A relay or bridge on TCP port 53' 'the bridge program gets there, an ordinary program does not' "bridge program: $($bridge.Text); ordinary program: $($other.Text)" (($bridge.Kinds -join ',') -eq 'marker-tcp-53' -and $other.Sum -eq 0)
     $home1 = Counts $capture 'home network allowed' '^lan-(tcp|udp)$'; $home2 = Counts $capture 'home network allowed' '.' '^lan-(tcp|udp)$'
     Case 'Home network allowed' 'home network seen, port 53 there and all others not' "home: $($home1.Text); others: $($home2.Text)" ($home1.Kinds.Count -eq 2 -and $home2.Sum -eq 0)
     $home1 = Counts $capture 'home network allowed, tunnel program killed' '^lan-(tcp|udp)$'; $home2 = Counts $capture 'home network allowed, tunnel program killed' '.' '^lan-(tcp|udp)$|empty reset'

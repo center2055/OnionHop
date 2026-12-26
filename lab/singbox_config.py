@@ -10,6 +10,7 @@ rules: a list with commas. Without it the first plan is written: everything of T
   home    the home network is allowed
   range   the addresses in range.txt go out directly, as with a rule of the user for a range or a country
   apart   sing-box keeps UDP apart by target address and port, not only by the port of the sender
+  one     the plan of E1 for Windows and Linux (oneplan.py) with a range rule and a name rule, instead of all of the above but "home"
 """
 import json
 import os
@@ -103,6 +104,27 @@ if rules:
     if "range" in rules:
         new.append({"ip_cidr": open(os.path.join(os.path.dirname(target), "range.txt"), encoding="utf-8-sig").read().split(), "outbound": "direct"})
     config["route"]["rules"] = new + [lab_marker, {"network": ["udp", "icmp"], "action": "reject", "no_drop": True}] + ways
+if "one" in rules:
+    import oneplan
+    config = oneplan.build({
+        "system": "windows", "default": "tor", "epoch": epoch, "interface": adapter, "log": log, "socks": WAYS["direct"], "dns": "1.1.1.1",
+        "engine": [tor, bridge, stand_in], "engine_udp": True, "engine_names": names, "local": "home" in rules,
+        "check": {"name": "www.torproject.org", "port": 443, "login": "check"},
+        "apps": [{"paths": [f"C:\\onionhop-lab\\marker\\page-{way}.exe"], "path": "tor", "login": way} for way in WAYS],
+        "sites": [{"kind": "domain", "value": "blocked.example", "path": "blocked"}, {"kind": "range", "value": "198.51.100.0/24", "path": "direct"}],
+        "switch_port": 19200, "switch_secret": "lab"})
+    for outbound in config["outbounds"]:
+        for way, port in WAYS.items():
+            if outbound["tag"] == f"tor-{way}":
+                outbound["server_port"] = port     # LAB ONLY: one Tor per way, else a login of the same Tor
+    config["inbounds"][0].update(strict_route=strict == "on", stack=stack)
+    order = config["route"]["rules"]
+    home = next(i for i, rule in enumerate(order) if rule.get("ip_is_private"))
+    order.insert(home + 1, lab_marker)
+    if "home" in rules:
+        # New from the second look at E2: the block closes port 853 at home only for what does not go through the tunnel program.
+        order.insert(home, {"ip_is_private": True, "port": 853, "action": "reject", "no_drop": True})
+    order.insert(0, lab_runner)
 if routes == "split":
     config["inbounds"][0]["route_address"] = ["0.0.0.0/2", "64.0.0.0/2", "128.0.0.0/2", "192.0.0.0/2",
                                               "::/2", "4000::/2", "8000::/2", "c000::/2"]
