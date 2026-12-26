@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Time.Testing;
+using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
 using OnionHop.Tests.Fakes;
 using OnionHop.Tunnel;
@@ -14,11 +15,12 @@ internal sealed class ConnectionBench : IAsyncDisposable
 
     private readonly ConcurrentQueue<Snapshot> _shown = new();
 
-    public ConnectionBench()
+    /// <param name="systemProxy">Instead of the fake one.</param>
+    public ConnectionBench(ISystemProxy? systemProxy = null)
     {
         Engine = new FakeTorEngine(Calls);
         Proxy = new FakeSystemProxy(Calls);
-        Service = new ConnectionService(new ConnectionParts(Engine, Proxy, CheckTrafficAsync, Time, Log.Enqueue));
+        Service = new ConnectionService(new ConnectionParts(Engine, systemProxy ?? Proxy, CheckTrafficAsync, Time, Log.Enqueue));
         Service.Changed += _shown.Enqueue;
     }
 
