@@ -72,10 +72,10 @@ public static class SettingsRegistry
     };
 
     /// <summary>In percent.</summary>
-    public static Setting<int> TextSize { get; } = new("look.textSize", Forms.OneOf(100, 115, 130, 150), 100)
+    public static Setting<int> TextSize { get; } = new("look.textSize", Forms.OneOf(100, 125, 150), 100)
     {
         IsSimple = true,
-        FromV3 = old => old.Text("TextScalePercent"),
+        FromV3 = OldWords.TextSize,
     };
 
     public static Setting<bool> ReduceMotion { get; } = new("look.reduceMotion", Forms.Switch, false);

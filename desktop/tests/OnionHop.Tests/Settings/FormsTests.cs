@@ -16,7 +16,7 @@ public sealed class FormsTests
     [Theory]
     [InlineData("coverage.mode", " Computer ", "computer")]
     [InlineData("protection.block", "OFF", "off")]
-    [InlineData("look.textSize", "130", "130")]
+    [InlineData("look.textSize", "125", "125")]
     [InlineData("look.language", "AUTO", "auto")]
     [InlineData("look.language", "ckb", "ckb")]
     [InlineData("route.exitCountry", "de", "DE")]

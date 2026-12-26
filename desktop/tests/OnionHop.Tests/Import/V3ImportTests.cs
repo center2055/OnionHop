@@ -99,7 +99,7 @@ public sealed class V3ImportTests
         start.connect: on
         window.closeToTray: off
         look.language: ckb
-        look.textSize: 130
+        look.textSize: 125
         protection.block: off
         privacy.clearOnDisconnect: on
         privacy.clearClipboard: on
@@ -267,6 +267,21 @@ public sealed class V3ImportTests
         Assert.All(report.Rows, row => Assert.DoesNotContain("pass", row.Value, StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(100, 100)]
+    [InlineData(115, 125)]
+    [InlineData(130, 125)]
+    [InlineData(150, 150)]
+    public async Task Every_text_size_of_3_x_has_one_here(int old, int now)
+    {
+        using var lab = new ImportLab();
+        lab.WithSettings("3.13", ("TextScalePercent", old));
+
+        var (_, settings) = await lab.RunAsync();
+
+        Assert.Equal(now, settings.Get(SettingsRegistry.TextSize));
+    }
+
     [Fact]
     public async Task One_damaged_value_does_not_cost_the_others()
     {
@@ -277,7 +292,7 @@ public sealed class V3ImportTests
 
         Assert.Equal(["AutoConnect", "SelectedEntryLocation", "proxy.socksPort"], report.Rows.Where(row => row.Outcome == ImportOutcome.Unreadable).Select(row => row.Name).Order(StringComparer.Ordinal));
         Assert.False(settings.Get(SettingsRegistry.ConnectAtStart));
-        Assert.Equal(130, settings.Get(SettingsRegistry.TextSize));
+        Assert.Equal(125, settings.Get(SettingsRegistry.TextSize));
     }
 
     /// <summary>3.x can still run and have the file open for writing.</summary>

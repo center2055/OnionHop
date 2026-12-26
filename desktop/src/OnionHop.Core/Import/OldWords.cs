@@ -36,6 +36,9 @@ internal static class OldWords
     /// <summary>Up to version 2 of the old window the switch was on for everybody.</summary>
     public static OldValue? SystemTitleBar(OldSettings old) => old.Number("UiSchemaVersion") >= 3 ? old.Switch("UseNativeTheme") : null;
 
+    /// <summary>3.x also had 115 and 130 percent. Both become 125, which looks the same to most people, so the report says nothing.</summary>
+    public static OldValue? TextSize(OldSettings old) => old.Text("TextScalePercent") is "115" or "130" ? "125" : old.Text("TextScalePercent");
+
     public static OldValue? Language(OldSettings old)
     {
         if (old.Text("LanguageCode")?.ToLowerInvariant() is not { } code) return null;

@@ -39,7 +39,7 @@ public sealed class SettingsRegistryTests
             window.systemTitleBar on|off
             look.language auto|en|de|fr|ru|zh|fa|ckb|azb
             look.theme system|light|dark
-            look.textSize 100|115|130|150
+            look.textSize 100|125|150
             look.reduceMotion on|off
             notifications.show on|off
             protection.block on|off
