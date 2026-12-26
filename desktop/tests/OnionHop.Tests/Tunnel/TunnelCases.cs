@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Net;
+using OnionHop.Core.Covering;
 using OnionHop.Tunnel;
 using OnionHop.Tunnel.SingBox;
 
@@ -45,7 +46,7 @@ internal static class TunnelCases
         },
         EngineUdp: false,
         AlwaysDirect: [],
-        new NamePlan(IPEndPoint.Parse("192.0.2.53:53"), HomeSuffixes: [], EngineNames: []),
+        new NamePlan(IPEndPoint.Parse("192.0.2.53:443"), HomeSuffixes: [], EngineNames: []),
         new TunnelCheck("check.example", 443, "c4D5"),
         AllowLocalNetwork: true,
         FakeAddressEpoch: 0,
@@ -89,8 +90,11 @@ internal static class TunnelCases
             Listed(SiteKind.Country, "yy", TrafficPath.Blocked, "geoip-yy"),
         ],
         AlwaysDirect = [IPEndPoint.Parse("192.0.2.80:3128")],
-        // The network says its search domains itself. With the last two it wants to hear the names of sites.
-        Names = new NamePlan(IPEndPoint.Parse("192.0.2.53:53"), ["corp.example", "abc.onion", "example"], ["front.example"]),
+        // With all but the first of its endings the network wants to hear the names of sites. The user has typed one as well.
+        Names = new NamePlan(
+            IPEndPoint.Parse("192.0.2.53:443"),
+            HomeEndings.For(fromRouter: ["fritz.box", "site.example", "example", "abc.onion"], fromUser: ["corp.example"]),
+            ["front.example"]),
     };
 
     public static string Program(TunnelSystem system, string name) => name switch

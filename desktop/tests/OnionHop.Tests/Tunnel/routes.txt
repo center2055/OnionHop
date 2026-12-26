@@ -26,6 +26,7 @@ badrange.example         | 203.0.113.200
 printer                  | 192.168.1.9
 printer.lan              | 192.168.1.9
 printer.corp.example     | 192.168.1.9
+printer.fritz.box        | 192.168.1.9
 _ipp._tcp.printer.lan    | 192.168.1.9
 9.1.168.192.in-addr.arpa | 192.168.1.9
 9.0.20.172.in-addr.arpa  | 192.168.1.9
@@ -84,6 +85,7 @@ mail    | 198.18.200.1                 | tcp 443  | refused [LW]          | refu
 mail    | fd6f:6e69:6f6e:5::1          | tcp 443  | refused [LW]          | refused [L]
 
 mail    | printer.lan                  | tcp 631  | direct [L]            | direct
+mail    | printer.fritz.box            | tcp 631  | direct                | direct
 mail    | 192.168.1.9                  | tcp 631  | direct [L]            | direct
 mail    | 192.168.1.9                  | udp 161  | direct                | direct
 mail    | 192.168.1.66                 | tcp 631  | refused               | refused
@@ -155,6 +157,28 @@ program-twice   | /opt/suite/games/chess                      | refused
 program-twice   | /snap/firefox/1/firefox                     | Tor, login a1B2
 program-twice   | /snap/chat/1/chat                           | direct
 
+# The DNS server behind Tor is asked over HTTPS. A bad exit can put itself in its place and answer with an address in a
+# country that goes out directly. Its answer must not count, and neither does one that comes too late.
+#
+# what answers there | program | target, tcp 443 | who is asked for its A | whole computer
+== server behind tor
+the right one                   | mail  | country.example     | through-tor | direct
+the right one                   | mail  | badcountry.example  | through-tor | refused
+the right one                   | mail  | site.example        | fake        | Tor, login a1B2
+an unknown certificate          | mail  | country.example     | fake        | Tor, login a1B2
+an unknown certificate          | mail  | range.example       | fake        | Tor, login a1B2
+an unknown certificate          | other | country.example     | fake        | Tor
+an unknown certificate          | chat  | country.example     | fake        | direct
+an unknown certificate          | mail  | bank.example        | fake        | direct
+the certificate of another site | mail  | country.example     | fake        | Tor, login a1B2
+the certificate of another site | mail  | range.example       | fake        | Tor, login a1B2
+the right one, but far away     | mail  | country.example     | fake        | Tor, login a1B2
+the right one, but far away     | mail  | range.example       | fake        | Tor, login a1B2
+nobody, and Tor says nothing    | mail  | country.example     | fake        | Tor, login a1B2
+nobody, and Tor says nothing    | other | badcountry.example  | fake        | Tor
+
+# The router says that its network ends with fritz.box, site.example, example and abc.onion. The user has typed corp.example.
+#
 # program | name | type | Linux | Windows, where the system itself asks for all programs
 # fake: a made-up address. network, through-tor: this server is asked. empty: there is no such thing. not there: no such name.
 == questions
@@ -174,6 +198,10 @@ mail    | ads.example                        | AAAA  | fake               | fake
 mail    | printer                            | A     | network [L]        | network [W]
 mail    | printer.lan                        | A     | network [L]        | network [W]
 mail    | printer.corp.example               | A     | network [L]        | network
+mail    | printer.fritz.box                  | A     | network            | network
+mail    | site.example.fritz.box             | A     | not there          | empty
+mail    | www.site.example                   | A     | fake               | fake
+mail    | www.site.example                   | TXT   | through-tor        | empty
 mail    | _ipp._tcp.printer.lan              | SRV   | network            | network [W]
 mail    | gone.lan                           | A     | network            | empty [W]
 mail    | a.printer.lan                      | A     | not there          | empty [W]

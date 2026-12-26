@@ -208,12 +208,12 @@ public sealed class PlanCheckTests
     }
 
     [Theory]
-    [InlineData("127.0.0.53:53")]
-    [InlineData("0.0.0.0:53")]
-    [InlineData("[::]:53")]
+    [InlineData("127.0.0.53:443")]
+    [InlineData("0.0.0.0:443")]
+    [InlineData("[::]:443")]
     [InlineData("192.0.2.53:0")]
-    [InlineData("[fe80::1%3]:53")]
-    [InlineData("[::ffff:192.0.2.53]:53")]
+    [InlineData("[fe80::1%3]:443")]
+    [InlineData("[::ffff:192.0.2.53]:443")]
     public void The_dns_server_behind_tor_can_be_reached_there(string server) =>
         Refused(PlanProblem.Dns, Good with { Names = Good.Names with { DnsThroughTor = IPEndPoint.Parse(server) } });
 

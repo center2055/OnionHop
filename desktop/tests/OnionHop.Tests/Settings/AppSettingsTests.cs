@@ -109,6 +109,7 @@ public sealed class AppSettingsTests
         "bridges.country" or "route.exitCountry" or "route.entryCountry" => "CH",
         "route.entryRelay" or "route.exitRelay" => "0123456789ABCDEF0123456789ABCDEF01234567",
         "connect.allowedPorts" => "443",
+        "names.ownEndings" => "corp.example",
         "sharing.interface" => "eth0",
         "upstreamProxy.address" => "proxy.example:1080",
         "upstreamProxy.login" => "jane",

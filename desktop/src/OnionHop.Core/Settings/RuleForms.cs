@@ -45,6 +45,10 @@ internal static class RuleForms
             return rule is not null;
         });
 
+    /// <summary>The ending of names at home, such as "corp.example". Many write it with a dot or "*." in front.</summary>
+    public static ValueForm<string> Ending { get; } = Forms.Text(text =>
+        AsInPlan(SiteKind.Domain, text.TrimStart('*').Trim('.')) is { } ending && PlanCheck.IsSite(SiteKind.Domain, ending) ? ending : null);
+
     /// <summary>The same program or the same site, whatever its way is.</summary>
     public static string IdentityOf(AppRule rule) => $"{rule.App.Kind}:{rule.App.Value.ToUpperInvariant()}";
 

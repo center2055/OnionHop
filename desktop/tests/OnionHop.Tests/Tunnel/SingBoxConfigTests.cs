@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using OnionHop.Tunnel;
@@ -105,7 +106,35 @@ public sealed class SingBoxConfigTests
         var server = config.GetProperty("dns").GetProperty("servers").EnumerateArray().Single(entry => entry.GetProperty("tag").GetString() == "through-tor");
         var way = config.GetProperty("outbounds").EnumerateArray().Single(entry => entry.GetProperty("tag").GetString() == server.GetProperty("detour").GetString());
 
-        Assert.Equal(("tcp", "socks", 9050), (server.GetProperty("type").GetString(), way.GetProperty("type").GetString(), way.GetProperty("server_port").GetInt32()));
+        Assert.Equal(("https", "socks", 9050), (server.GetProperty("type").GetString(), way.GetProperty("type").GetString(), way.GetProperty("server_port").GetInt32()));
+    }
+
+    /// <summary>
+    /// The tunnel program checks the certificate against "server" unless a field "tls" says something else. That it does so
+    /// is tried with the real program (ci/tunnel-lab.py).
+    /// </summary>
+    [Theory]
+    [InlineData("192.0.2.53:443", "192.0.2.53")]
+    [InlineData("[2001:db8::53]:443", "2001:db8::53")]
+    public void The_server_behind_tor_has_to_show_the_certificate_of_its_address(string address, string expected)
+    {
+        var config = Built(plan => plan with { Names = plan.Names with { DnsThroughTor = IPEndPoint.Parse(address) } });
+        var server = config.GetProperty("dns").GetProperty("servers").EnumerateArray().Single(entry => entry.GetProperty("tag").GetString() == "through-tor");
+
+        Assert.Equal((expected, 443), (server.GetProperty("server").GetString(), server.GetProperty("server_port").GetInt32()));
+        Assert.Equal(["type", "tag", "server", "server_port", "detour"], server.EnumerateObject().Select(field => field.Name));
+        Assert.Equal("mozilla", config.GetProperty("certificate").GetProperty("store").GetString());
+    }
+
+    /// <summary>Linux asks again after 5 seconds. Three round trips through a slow Tor have to fit.</summary>
+    [Fact]
+    public void The_wait_for_a_real_address_ends_before_Linux_asks_again()
+    {
+        var rules = Built(plan => plan with { Sites = [new(SiteKind.AddressRange, "203.0.113.0/24", TrafficPath.Direct, [])] }).GetProperty("dns").GetProperty("rules");
+        var wait = Assert.Single(rules.EnumerateArray(), rule => rule.TryGetProperty("timeout", out _)).GetProperty("timeout").GetString()!;
+
+        Assert.EndsWith("ms", wait, StringComparison.Ordinal);
+        Assert.InRange(int.Parse(wait[..^2], CultureInfo.InvariantCulture), 3 * 1300, 4900);
     }
 
     [Fact]

@@ -19,6 +19,9 @@ public static class SingBoxConfig
         var file = new ConfigFile(
             // These lines can hold sites. The app cleans them before it shows or saves one.
             new LogPart("info", Timestamp: true),
+            // The list inside the tunnel program, not the one of the computer: a state, a company or a virus scanner can have
+            // added itself there. Only the server behind Tor needs it, see NameRules.
+            new CertificatePart("mozilla"),
             NameRules.Build(plan, apps, sites, environment.System),
             Inbounds.Build(plan, environment),
             Outbounds.Build(plan),
