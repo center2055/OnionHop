@@ -35,8 +35,9 @@ internal sealed class ScriptedSite : IAsyncDisposable
         {
             while (true) visits.Add(ServeAsync(await _listener.AcceptSocketAsync()));
         }
-        catch (Exception error) when (error is SocketException or ObjectDisposedException)
+        catch (Exception error) when (error is SocketException or InvalidOperationException)
         {
+            // The listener was closed, while it waited or just before.
             await Task.WhenAll(visits);
         }
     }

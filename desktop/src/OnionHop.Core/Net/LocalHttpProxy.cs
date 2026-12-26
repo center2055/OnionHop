@@ -63,8 +63,8 @@ internal sealed class LocalHttpProxy : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _stop.CancelAsync().ConfigureAwait(false);
-        foreach (var listener in _listeners) listener.Dispose();
         await _accepting.ConfigureAwait(false);
+        foreach (var listener in _listeners) listener.Dispose();
     }
 
     private async Task AcceptAsync(TcpListener listener)
@@ -83,7 +83,7 @@ internal sealed class LocalHttpProxy : IAsyncDisposable
                 // A program that hung up while it waited, or no free handle at the moment. Neither ends the proxy.
                 await Task.Delay(PauseAfterMistake, _time, _stop.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
-            catch (Exception error) when (error is OperationCanceledException or ObjectDisposedException)
+            catch (OperationCanceledException)
             {
                 break;
             }
