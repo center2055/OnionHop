@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using OnionHop.Core.Bridges;
 
@@ -46,6 +47,7 @@ public sealed class BridgeTextTests
     [InlineData("\"{0}\",")]
     [InlineData("\u201c{0}\u201d")]
     [InlineData("4: '{0}';")]
+    [InlineData("\u25aa\ufe0f{0}")]
     [InlineData("Bridge: {0}")]
     [InlineData("bridge 2: {0}")]
     [InlineData("  \u200e{0}\u200f  ")]
@@ -70,6 +72,10 @@ public sealed class BridgeTextTests
     [InlineData("Jane Doe, [26.12.2025 10:12] {0}")]
     [InlineData("Try this one, it works for me: {0}")]
     [InlineData("10:12 Jane {0}")]
+    [InlineData("Jane:{0}")]
+    [InlineData("1.{0}")]
+    [InlineData("-{0}")]
+    [InlineData("\u7f51\u6865{0}")]
     public void A_bridge_with_a_kind_is_found_behind_the_words_of_a_chat(string format)
     {
         var text = format.Replace("{0}", Sample.Obfs4(), StringComparison.Ordinal);
@@ -82,7 +88,16 @@ public sealed class BridgeTextTests
     {
         Assert.Equal(BridgeProblem.UnknownTransport, Told(Assert.Single(BridgeText.Read($"Exit {Sample.Plain()}"))).Problem);
         Assert.NotNull(Told(Assert.Single(BridgeText.Read($"This relay is down: {Sample.Plain()}"))).Problem);
+        Assert.NotNull(Told(Assert.Single(BridgeText.Read($"x{Sample.Obfs4()}"))).Problem);
     }
+
+    [Theory]
+    [InlineData("1.")]
+    [InlineData("1")]
+    [InlineData("x=")]
+    [InlineData("https://")]
+    public void An_address_is_never_cut_out_of_something_longer(string front) =>
+        Assert.NotNull(Told(Assert.Single(BridgeText.Read(front + Sample.Plain()))).Problem);
 
     /// <summary>An address that lost its end can still be a valid one, but of nobody or of somebody else.</summary>
     [Fact]
@@ -151,6 +166,16 @@ public sealed class BridgeTextTests
         Assert.Equal(4, BridgeText.Read(JsonSerializer.Serialize(JsonDocument.Parse(answer))).Length);
     }
 
+    [Fact]
+    public void A_big_text_is_read_in_a_moment()
+    {
+        var json = "[" + string.Join(",\n", Enumerable.Repeat($"\"{new string('x', 60)}\"", 100_000)) + "]";
+        var watch = Stopwatch.StartNew();
+
+        Assert.Equal(100_000, BridgeText.Split(json)[^1].Number);
+        Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(3));
+    }
+
     /// <summary>Somebody who copies only a part of it still gets the bridges in that part.</summary>
     [Fact]
     public void A_piece_of_JSON_is_read_line_by_line() =>
@@ -164,6 +189,13 @@ public sealed class BridgeTextTests
         Assert.All(checks.OfType<BridgeCheck.Valid>(), check => Assert.Equal(Sample.Obfs4(), check.Line.Raw));
         Assert.NotEmpty(checks.OfType<BridgeCheck.Invalid>());
     }
+
+    [Theory]
+    [InlineData("&#xD800;")]
+    [InlineData("&#1114112;")]
+    [InlineData("&#0;")]
+    public void A_number_that_is_no_sign_is_an_error_in_the_line_and_not_in_the_program(string sign) =>
+        Assert.Equal((null, BridgeProblem.ForbiddenCharacter), Told(Assert.Single(BridgeText.Read(Sample.Obfs4() + sign))));
 
     [Theory]
     [InlineData("{}")]

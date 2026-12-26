@@ -102,7 +102,7 @@ public sealed class FrontRulesTests
     public void Reads_the_names_that_people_enter()
     {
         const string text = """
-            # from a friend
+            # not old.example
             a.example, B.example;c.example
             https://d.example/path?x=1 e.example:443
             f.example. a.EXAMPLE

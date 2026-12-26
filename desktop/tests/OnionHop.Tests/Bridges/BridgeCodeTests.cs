@@ -47,5 +47,15 @@ public sealed class BridgeCodeTests
     }
 
     [Fact]
+    public void The_longest_line_has_a_code_of_its_own()
+    {
+        var start = $"webtunnel [2001:0db8:0000:0000:0000:0000:0000:0001]:65535 {Sample.Fingerprint} ver=0.0.3 url=https://a.example/";
+        var longest = Sample.Line(start + new string('x', BridgeArguments.MostBytes - start[start.IndexOf("ver=", StringComparison.Ordinal)..].Length));
+
+        Assert.Equal([$"[\"{longest.Raw}\"]", $"[\"{Sample.Obfs4()}\"]"], BridgeCode.Write([longest, Sample.Line(Sample.Obfs4())]));
+        Assert.True(longest.Raw.Length > 600);
+    }
+
+    [Fact]
     public void Without_bridges_there_is_no_code() => Assert.Empty(BridgeCode.Write([]));
 }
