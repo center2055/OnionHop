@@ -1,3 +1,6 @@
+using System.Collections.Immutable;
+using OnionHop.Core.Bridges;
+
 namespace OnionHop.Core.Settings;
 
 // The names of the values are the words in the file and on the command line. A changed name loses what people have chosen.
@@ -70,4 +73,8 @@ public enum UpdateChannel
 }
 
 /// <summary>A harmless name under which snowflake and meek are seen by the provider, chosen by the user.</summary>
-public sealed record OwnFront(string Name, bool IsOn);
+public sealed record OwnFront(string Name, bool IsOn)
+{
+    /// <summary>All names in a text that somebody has pasted, also from web addresses. Everything else in it is left out.</summary>
+    public static ImmutableArray<OwnFront> Read(string text) => [.. FrontRules.ReadNames(text).Select(name => new OwnFront(name, IsOn: true))];
+}
