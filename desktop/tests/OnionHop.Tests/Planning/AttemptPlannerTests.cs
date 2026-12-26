@@ -326,6 +326,15 @@ public sealed class AttemptPlannerTests
     }
 
     [Fact]
+    public void Own_fronts_that_are_no_names_change_nothing()
+    {
+        var plan = PlanningSamples.Input("IR", PlanningSamples.Automatic with { Fronts = ["no name", "192.0.2.1"] }).Planned();
+
+        Assert.Equal([Transport.WebTunnel, Transport.Snowflake, Transport.Obfs4, Transport.Meek], plan.Kinds());
+        Assert.Subset(PlanningSamples.Known.ToHashSet(), plan.Attempts.SelectMany(attempt => attempt.Bridges).ToHashSet());
+    }
+
+    [Fact]
     public void The_AMP_switch_changes_Snowflake_and_wins_over_own_fronts() // (#45, #71, 3.9)
     {
         var plan = PlanningSamples.Input("IR", PlanningSamples.Automatic with { Fronts = ["x.example"], ViaAmpCache = true }).Planned();

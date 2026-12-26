@@ -91,6 +91,14 @@ public sealed class BridgeValidatorTests
     public void A_dnstt_line_needs_its_key_and_its_name(string arguments) =>
         Assert.Equal(BridgeProblem.Argument, Sample.ProblemOf($"dnstt 192.0.2.4:1 {Sample.Fingerprint} doh=https://dns.example/q {arguments}"));
 
+    [Theory] // (3.9)
+    [InlineData("meek")]
+    [InlineData("meek_lite")]
+    [InlineData("meek-azure")]
+    [InlineData("MEEK")]
+    public void All_names_of_meek_are_one_kind(string name) =>
+        Assert.Equal(Sample.Line(Sample.Meek()), Sample.Line(name + Sample.Meek()["meek_lite".Length..]));
+
     [Fact]
     public void Says_that_Conjure_is_gone() // (#64)
     {
