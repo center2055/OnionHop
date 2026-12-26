@@ -130,6 +130,9 @@ public static class Contracts
         public const string Networks = "networks.json";
         public const string OnionAddresses = "onion-addresses.json";
         public const string WindowState = "window-state.json";
+
+        /// <summary>The password of the proxy in front of Tor and the keys of the onion addresses, never in one of the others.</summary>
+        public const string Secrets = "secrets.json";
     }
 
     /// <summary>People typed these into their browsers and other programs.</summary>

@@ -1,0 +1,170 @@
+using OnionHop.Core.Bridges;
+using OnionHop.Core.Onions;
+using OnionHop.Core.Runtime;
+using OnionHop.Core.Settings;
+using OnionHop.Core.Storage;
+using OnionHop.Tests.Bridges;
+using OnionHop.Tests.Fakes;
+
+namespace OnionHop.Tests.Storage;
+
+public sealed class UserDataTests : IDisposable
+{
+    private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("onionhop-test-");
+    private readonly FakeSecretProtection _protection = new();
+    private readonly List<string> _log = [];
+
+    private string Folder => Path.Combine(_root.FullName, "OnionHop");
+
+    public void Dispose() => _root.Delete(recursive: true);
+
+    [Fact]
+    public async Task Everything_is_there_again_after_a_restart()
+    {
+        await using (var data = await OpenAsync())
+        {
+            data.Settings.Update(settings => settings.With(SettingsRegistry.Block, false).With(SettingsRegistry.UpstreamLogin, new ProxyLogin("jane", "secret word")));
+            data.Bridges.Update(bridges => bridges.Add(OwnBridges.Read(Sample.Obfs4())));
+            data.Onions.Update(onions => onions.Add([Onion("1")]));
+            data.Remember(new WindowPlace(-10, 20, 1100, 700.5, Maximized: true));
+        }
+
+        await using var again = await OpenAsync();
+        Assert.False(again.Settings.Current.Get(SettingsRegistry.Block));
+        Assert.Equal(new ProxyLogin("jane", "secret word"), again.Settings.Current.Get(SettingsRegistry.UpstreamLogin));
+        Assert.Equal(Sample.Obfs4(), Assert.Single(again.Bridges.Current.Usable).Raw);
+        Assert.Equal([Onion("1")], again.Onions.Current.All);
+        Assert.Equal(new WindowPlace(-10, 20, 1100, 700.5, Maximized: true), again.WindowPlace());
+        Assert.Empty(again.DamagedFiles);
+        Assert.Empty(again.LostSecrets());
+        Assert.Empty(_log);
+    }
+
+    [Fact]
+    public async Task Secrets_stand_in_one_file_only_and_never_as_they_are()
+    {
+        await using (var data = await OpenAsync())
+        {
+            data.Settings.Update(settings => settings.With(SettingsRegistry.UpstreamLogin, new ProxyLogin("jane", "secret word")));
+            data.Onions.Update(onions => onions.Add([Onion("1")]));
+        }
+
+        Assert.All(Directory.GetFiles(Folder), path =>
+        {
+            Assert.DoesNotContain("secret word", File.ReadAllText(path), StringComparison.Ordinal);
+            Assert.DoesNotContain("key of 1", File.ReadAllText(path), StringComparison.Ordinal);
+        });
+        Assert.Contains("onion.1", File.ReadAllText(Path.Combine(Folder, "secrets.json")), StringComparison.Ordinal);
+    }
+
+    /// <summary>For example after somebody has given the user a new Windows password.</summary>
+    [Fact]
+    public async Task A_secret_that_cannot_be_opened_is_named_and_kept()
+    {
+        await using (var data = await OpenAsync()) data.Onions.Update(onions => onions.Add([Onion("1"), Onion("2")]));
+        var before = File.ReadAllText(Path.Combine(Folder, "secrets.json"));
+        _protection.Refuses = true;
+
+        await using (var data = await OpenAsync())
+        {
+            Assert.Equal(["onion.1", "onion.2"], data.LostSecrets().Order(StringComparer.Ordinal));
+            Assert.All(data.Onions.Current.All, onion => Assert.Null(onion.Key));
+            data.Onions.Update(onions => onions.Add([Onion("3")]));
+            await data.SavedAsync();
+            Assert.Equal(before, File.ReadAllText(Path.Combine(Folder, "secrets.json")));
+            Assert.Equal("key of 3", data.Onions.Current.All[2].Key);
+        }
+
+        _protection.Refuses = false;
+        await using var again = await OpenAsync();
+        Assert.Equal(["key of 1", "key of 2", null], again.Onions.Current.All.Select(onion => onion.Key));
+        Assert.DoesNotContain(_log, line => line.Contains("key of", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_removed_address_takes_its_key_with_it()
+    {
+        await using (var data = await OpenAsync())
+        {
+            data.Onions.Update(onions => onions.Add([Onion("1"), Onion("2")]));
+            await data.SavedAsync();
+            data.Onions.Update(onions => new OnionAddresses(onions.All.RemoveAt(0)));
+        }
+
+        Assert.DoesNotContain("onion.1", File.ReadAllText(Path.Combine(Folder, "secrets.json")), StringComparison.Ordinal);
+        Assert.DoesNotContain("onion.1", File.ReadAllText(Path.Combine(Folder, "secrets.json.last-good")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Keys_outlive_a_damaged_list_of_addresses()
+    {
+        await using (var data = await OpenAsync()) data.Onions.Update(onions => onions.Add([Onion("1")]));
+        File.WriteAllText(Path.Combine(Folder, "onion-addresses.json"), "");
+
+        await using (var data = await OpenAsync())
+        {
+            Assert.Equal(["onion-addresses.json"], data.DamagedFiles);
+            data.Onions.Update(onions => onions.Add([Onion("2")]));
+        }
+
+        Assert.Contains("onion.1", File.ReadAllText(Path.Combine(Folder, "secrets.json")), StringComparison.Ordinal);
+    }
+
+    /// <summary>In 3.x the app and the command line overwrote each other's settings.</summary>
+    [Fact]
+    public async Task Two_programs_at_the_same_time_lose_nothing()
+    {
+        await using (var app = await OpenAsync())
+        await using (var commandLine = await OpenAsync())
+        {
+            Parallel.For(1, 41, number => (number % 2 == 0 ? app : commandLine).Bridges.Update(bridges => bridges.Add(OwnBridges.Read(Sample.Obfs4(number)))));
+            app.Settings.Update(settings => settings.With(SettingsRegistry.Block, false));
+            commandLine.Settings.Update(settings => settings.With(SettingsRegistry.ShareLan, true));
+            Assert.True(await app.SavedAsync());
+            Assert.True(await commandLine.SavedAsync());
+        }
+
+        await using var again = await OpenAsync();
+        Assert.Equal(40, again.Bridges.Current.All.Length);
+        Assert.False(again.Settings.Current.Get(SettingsRegistry.Block));
+        Assert.True(again.Settings.Current.Get(SettingsRegistry.ShareLan));
+    }
+
+    [Fact]
+    public async Task Damaged_files_never_stop_the_start()
+    {
+        Directory.CreateDirectory(Folder);
+        string[] names = ["preferences.json", "bridges.json", "onion-addresses.json", "secrets.json", "window-state.json", "networks.json"];
+        foreach (var name in names) File.WriteAllText(Path.Combine(Folder, name), "{ \"bridges\": 5");
+
+        await using var data = await OpenAsync();
+
+        Assert.Null(data.WindowPlace());
+        Assert.Empty(data.LostSecrets());
+        Assert.Equal(AppSettings.New(SystemKind.Windows), data.Settings.Current);
+        Assert.Equal(OwnBridges.Empty, data.Bridges.Current);
+        Assert.Equal(names.SkipLast(1).Order(StringComparer.Ordinal), data.DamagedFiles.Order(StringComparer.Ordinal));
+        data.Settings.Update(settings => settings.With(SettingsRegistry.Block, false));
+        Assert.True(await data.SavedAsync());
+    }
+
+    /// <summary>A file with the name of the folder: nothing can be read or written there.</summary>
+    [Fact]
+    public async Task Without_a_folder_the_settings_count_until_the_program_ends()
+    {
+        File.WriteAllText(Folder, "");
+
+        await using var data = await OpenAsync();
+        data.Settings.Update(settings => settings.With(SettingsRegistry.Block, false));
+
+        Assert.False(await data.SavedAsync());
+        Assert.False(data.Settings.Current.Get(SettingsRegistry.Block));
+        data.Remember(new WindowPlace(0, 0, 1, 1, Maximized: false));
+        Assert.Null(data.WindowPlace());
+        Assert.Empty(data.LostSecrets());
+    }
+
+    private static OnionAddress Onion(string id) => new(id, "My site", 80, "127.0.0.1", 8080, "abc") { Key = $"key of {id}" };
+
+    private Task<UserData> OpenAsync() => UserData.OpenAsync(Folder, SystemKind.Windows, _protection, TimeProvider.System, _log.Add);
+}

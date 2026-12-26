@@ -35,6 +35,8 @@ public static class PlanCheck
     public const int MaxEntries = 200;
     public const int MaxTextLength = 512;
     public const int MaxBytesOfAllLists = 8 * 1024 * 1024;
+    public const int SmallestPacket = 576;
+    public const int LargestPacket = 9000;
 
     /// <summary>How many ranges of made-up addresses there are. The eighth part of the space belongs to the tunnel's own address.</summary>
     public const int FakeAddressEpochs = 7;
@@ -42,8 +44,6 @@ public static class PlanCheck
     private const int MaxNameLength = 253;
     private const int MaxTokenLength = 64;
     private const int FirstPortForPrograms = 1024;
-    private const int SmallestPacket = 576;
-    private const int LargestPacket = 9000;
 
     /// <summary>Null: the plan can be used.</summary>
     public static PlanProblem? Check(RoutingPlan plan)
@@ -85,7 +85,7 @@ public static class PlanCheck
         foreach (var app in apps)
         {
             // The pipe can bring a null inside a list, whatever the type says.
-            if (app is null || !IsMatcher(app.Matcher)) return PlanProblem.App;
+            if (app is null || !IsApp(app.Matcher)) return PlanProblem.App;
             if (app.RouteToken is { } token && !(app.Path == TrafficPath.Tor && IsToken(token))) return PlanProblem.RouteToken;
         }
 
@@ -97,7 +97,7 @@ public static class PlanCheck
         var bytes = 0L;
         foreach (var site in sites)
         {
-            if (site is null || !IsSite(site)) return PlanProblem.Site;
+            if (site is null || !IsSite(site.Kind, site.Value) || !site.Lists.IsEmpty && !CanHaveLists(site.Kind)) return PlanProblem.Site;
             if (site.Lists.Length > MaxEntries) return PlanProblem.TooManyEntries;
             foreach (var list in site.Lists)
             {
@@ -110,7 +110,8 @@ public static class PlanCheck
         return null;
     }
 
-    private static bool IsMatcher(AppMatcher matcher) => matcher.Kind switch
+    /// <summary>Also for the settings, so that a rule that was accepted there never stops a connect.</summary>
+    public static bool IsApp(AppMatcher matcher) => matcher.Kind switch
     {
         MatchKind.ExactPath or MatchKind.AppFolder => IsFullPath(matcher.Value),
         MatchKind.MacBundle => IsFullPath(matcher.Value) && matcher.Value.EndsWith(".app", StringComparison.OrdinalIgnoreCase),
@@ -118,14 +119,17 @@ public static class PlanCheck
         _ => false,
     };
 
-    private static bool IsSite(SiteRoute site) => site.Kind switch
+    /// <summary>Also for the settings.</summary>
+    public static bool IsSite(SiteKind kind, string value) => kind switch
     {
-        SiteKind.Domain => IsDomain(site.Value) && site.Lists.IsEmpty,
-        SiteKind.AddressRange => IsAddressRange(site.Value) && site.Lists.IsEmpty,
-        SiteKind.Country => site.Value.Length == 2 && site.Value.All(char.IsAsciiLetter),
-        SiteKind.Category => IsListName(site.Value),
+        SiteKind.Domain => IsDomain(value),
+        SiteKind.AddressRange => IsAddressRange(value),
+        SiteKind.Country => value.Length == 2 && value.All(char.IsAsciiLetter),
+        SiteKind.Category => IsListName(value),
         _ => false,
     };
+
+    private static bool CanHaveLists(SiteKind kind) => kind is SiteKind.Country or SiteKind.Category;
 
     private static bool IsText(string text) => text is { Length: > 0 and <= MaxTextLength } && !text.Any(char.IsControl);
 

@@ -61,6 +61,7 @@ public sealed class ContractsTests
         ["SettingsFiles.Networks"] = "networks.json",
         ["SettingsFiles.OnionAddresses"] = "onion-addresses.json",
         ["SettingsFiles.WindowState"] = "window-state.json",
+        ["SettingsFiles.Secrets"] = "secrets.json",
 
         ["LocalPorts.Socks"] = 9050,
         ["LocalPorts.Http"] = 9080,
