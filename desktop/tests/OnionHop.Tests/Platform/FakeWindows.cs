@@ -13,7 +13,7 @@ internal sealed class FakeWindows : FakeDesktop, IWinInet
     /// <summary>How a fresh Windows has it.</summary>
     private static readonly ConnectionProxy Fresh = new(ProxyFlags.Direct | ProxyFlags.AutoDetect, null, null, null);
 
-    private readonly SortedDictionary<string, ConnectionProxy> _connections = new(StringComparer.OrdinalIgnoreCase) { [""] = Fresh, [Vpn] = Fresh };
+    private readonly SortedDictionary<string, ConnectionProxy> _connections = new(StringComparer.Ordinal) { [""] = Fresh, [Vpn] = Fresh };
     private string _seen = "";
 
     public override string Settings => string.Join('\n', _connections.Select(connection => $"{connection.Key}: {connection.Value}"));
@@ -46,7 +46,7 @@ internal sealed class FakeWindows : FakeDesktop, IWinInet
         _seen = Settings;
     }
 
-    public ImmutableArray<string> ListDialUps() => HasVpnForAllToo ? [Vpn, Vpn.ToUpperInvariant()] : HasVpn ? [Vpn] : [];
+    public ImmutableArray<string> ListDialUps() => HasVpnForAllToo ? [Vpn, Vpn] : HasVpn ? [Vpn] : [];
 
     public ConnectionProxy Read(string? dialUp) => _connections[dialUp ?? ""];
 

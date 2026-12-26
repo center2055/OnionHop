@@ -11,7 +11,7 @@ public sealed class PlacesTests
     [Fact]
     public void One_device_cannot_take_the_places_of_the_others()
     {
-        var places = new Places();
+        var places = new Places(Places.ForThisComputer);
         Take(places, Phone, Places.ForOneDevice);
 
         Assert.False(places.TryTake(IPAddress.Parse("192.168.1.20")));
@@ -24,7 +24,7 @@ public sealed class PlacesTests
     [Fact]
     public void All_devices_together_leave_the_places_of_this_computer_alone()
     {
-        var places = new Places();
+        var places = new Places(Places.ForThisComputer);
         for (var i = 0; i < Places.ForAllDevices; i++) Take(places, new IPAddress([10, 0, 0, (byte)(i / 100)]), 1);
 
         Assert.False(places.TryTake(Phone));
@@ -35,7 +35,7 @@ public sealed class PlacesTests
     [Fact]
     public void The_programs_here_leave_the_places_of_the_devices_alone()
     {
-        var places = new Places();
+        var places = new Places(Places.ForThisComputer);
         Take(places, IPAddress.Loopback, Places.ForThisComputer);
 
         Take(places, Phone, Places.ForOneDevice);

@@ -144,6 +144,45 @@ public sealed class HttpProxyLimitTests
         Assert.InRange(lab.Time.Passed, LocalHttpProxy.TimeForHead, 3 * LocalHttpProxy.TimeForHead);
     }
 
+    [Fact]
+    public async Task When_Tor_says_nothing_the_program_gets_an_answer_all_the_same()
+    {
+        await using var mute = new ScriptedSite(async tor => await tor.ReadToEndAsync());
+        var time = new FastClock();
+        await using var proxy = new LocalHttpProxy([new IPEndPoint(IPAddress.Loopback, 0)], mute.EndPoint.Port, _ => true, time, _ => { });
+        using var app = await Visitor.CallAsync(proxy.ListensOn[0]);
+        await app.SendAsync("GET http://example.org/ HTTP/1.1\r\n\r\n");
+
+        Assert.StartsWith("HTTP/1.1 504 ", await time.RunUntilAsync(app.ReadToEndAsync()), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Who_does_not_hang_up_after_the_error_page_is_cut_off()
+    {
+        await using var lab = new ProxyLab();
+        using var app = await Visitor.CallAsync(lab.Address);
+        await app.SendAsync("nonsense\r\n\r\n");
+        Assert.StartsWith("HTTP/1.1 400 ", await app.ReadToEndAsync(), StringComparison.Ordinal);
+
+        await lab.Time.RunUntilAsync(UntilCutOffAsync());
+
+        async Task UntilCutOffAsync()
+        {
+            try
+            {
+                while (true)
+                {
+                    await app.SendAsync("more");
+                    await Task.Delay(10, TestContext.Current.CancellationToken);
+                }
+            }
+            catch (IOException)
+            {
+                // Nobody is there any more.
+            }
+        }
+    }
+
     /// <summary>People post these pages when they ask for help, so no page and no line in the log says where they wanted to go.</summary>
     [Theory]
     [InlineData("CONNECT example.net:443 HTTP/1.1\r\n\r\n", "502", "example.net")]
@@ -186,54 +225,56 @@ public sealed class HttpProxyLimitTests
         Assert.Empty(lab.Tor.Requests);
     }
 
-    /// <summary>The one too many is closed at once, the others stay, and a place that is free again can be taken.</summary>
+    /// <summary>The one too many is closed at once, and the others stay.</summary>
     [Fact]
     public async Task When_all_places_are_taken_nobody_else_comes_in()
     {
-        const string request = "GET http://example.org/ HTTP/1.0\r\n\r\n";
-        await using var lab = new ProxyLab();
-        var greedy = new List<Visitor>();
-        for (var i = 0; i < Places.ForThisComputer; i++) greedy.Add(await Visitor.CallAsync(lab.Address));
+        await using var lab = new ProxyLab(places: 2);
+        using var first = await Visitor.CallAsync(lab.Address);
+        using var second = await Visitor.CallAsync(lab.Address);
 
         using (var oneMore = await Visitor.CallAsync(lab.Address)) Assert.Empty(await oneMore.ReadToEndAsync());
 
-        await greedy[0].SendAsync(request);
-        Assert.StartsWith("HTTP/1.1 200 ", await greedy[0].ReadToEndAsync(), StringComparison.Ordinal);
-        greedy.ForEach(app => app.Dispose());
-        await lab.Time.RunUntilAsync(UntilThereIsAPlaceAsync());
+        await first.SendAsync("GET http://example.org/ HTTP/1.0\r\n\r\n");
+        Assert.StartsWith("HTTP/1.1 200 ", await first.ReadToEndAsync(), StringComparison.Ordinal);
+    }
 
-        async Task UntilThereIsAPlaceAsync()
+    /// <summary>Even if the site does not notice that they are gone, as with a page that waits for news.</summary>
+    [Fact]
+    public async Task Programs_that_hang_up_give_their_places_back()
+    {
+        var news = new TaskCompletionSource();
+        await using var lab = new ProxyLab(_ => news.Task, places: 2);
+        try
         {
-            while (await AskAsync() == "") await Task.Yield();
+            Assert.True(await OpenAsync());
+            Assert.True(await OpenAsync());
+            Assert.False(await OpenAsync());
+
+            await lab.Time.RunUntilAsync(UntilThereIsAPlaceAsync());
+        }
+        finally
+        {
+            news.SetResult();
         }
 
-        async Task<string> AskAsync()
+        async Task<bool> OpenAsync()
         {
             try
             {
-                return await lab.AskAsync(request);
+                using var app = await Visitor.CallAsync(lab.Address);
+                await app.SendAsync("CONNECT example.org:443 HTTP/1.1\r\n\r\n");
+                return (await app.ReadHeadAsync()).StartsWith("HTTP/1.1 200 ", StringComparison.Ordinal);
             }
             catch (IOException)
             {
-                return "";
+                return false;
             }
         }
-    }
 
-    /// <summary>
-    /// Browsers close many connections in a minute, and the proxy cannot know at once that nobody waits for the answer any
-    /// more. With 200 places for this computer no page opened after a while.
-    /// </summary>
-    [Fact]
-    public async Task Programs_that_hang_up_leave_room_for_others()
-    {
-        await using var lab = new ProxyLab(async visitor => await visitor.ReadToEndAsync());
-
-        for (var i = 0; i < Places.ForOneDevice + 50; i++)
+        async Task UntilThereIsAPlaceAsync()
         {
-            using var app = await Visitor.CallAsync(lab.Address);
-            await app.SendAsync("CONNECT example.org:443 HTTP/1.1\r\n\r\n");
-            Assert.StartsWith("HTTP/1.1 200 ", await app.ReadHeadAsync(), StringComparison.Ordinal);
+            while (!await OpenAsync()) await Task.Delay(10, TestContext.Current.CancellationToken);
         }
     }
 
@@ -263,5 +304,21 @@ public sealed class HttpProxyLimitTests
 
         using var next = new TcpListener(free);
         next.Start();
+    }
+
+    /// <summary>
+    /// Windows gives one program the port on this computer and another one the same port on all addresses, if the second
+    /// does not object. With sharing on, the browser would then talk to the other program.
+    /// </summary>
+    [Fact]
+    public void A_port_that_another_program_has_only_here_is_in_use_too()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The rules of other systems are different.");
+        using var other = new TcpListener(IPAddress.Loopback, 0);
+        other.Start();
+        var everywhere = new IPEndPoint(IPAddress.Any, ((IPEndPoint)other.LocalEndpoint).Port);
+        using (var careless = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp)) careless.Bind(everywhere);
+
+        Assert.Throws<SocketException>(() => new LocalHttpProxy([everywhere], 9050, _ => true, TimeProvider.System, _ => { }));
     }
 }

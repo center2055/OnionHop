@@ -32,6 +32,30 @@ public sealed class TcpRelayTests
         Assert.Equal("answer".Length, await program.ReceiveAsync(new byte[100], TestContext.Current.CancellationToken));
     }
 
+    /// <summary>A minute without a word is the end, but not a slow answer that takes longer than that (#89).</summary>
+    [Fact]
+    public async Task A_slow_answer_is_not_cut_off_when_the_program_has_said_everything()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var (program, client) = await PairAsync();
+        var (tor, toTor) = await PairAsync();
+        using var ends = new Ends(program, tor);
+        await using var torStream = new NetworkStream(toTor, ownsSocket: true);
+        await using var clientStream = new NetworkStream(client, ownsSocket: true);
+        var time = new FastClock();
+        var running = new TcpRelay(clientStream, PipeReader.Create(clientStream), torStream, time).RunAsync(_ => Task.CompletedTask, cancel);
+
+        for (var part = 0; part < 4; part++)
+        {
+            await tor.SendAsync("x"u8.ToArray(), cancel);
+            Assert.Equal(1, await program.ReceiveAsync(new byte[1], cancel).AsTask().WaitAsync(FakeTorLab.Patience, cancel));
+            time.Advance(TcpRelay.LongestSilence * 0.7);
+        }
+
+        time.Advance(TcpRelay.LongestSilence);
+        await running.WaitAsync(FakeTorLab.Patience, cancel);
+    }
+
     private static async Task<(Socket One, Socket Other)> PairAsync()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);

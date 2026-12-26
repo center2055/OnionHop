@@ -6,11 +6,12 @@ namespace OnionHop.Core.Net;
 /// How many connections the HTTP proxy keeps at the same time. One device at home cannot take the places of the others, and
 /// all of them together cannot lock out the programs on this computer.
 /// </summary>
-internal sealed class Places
+/// <param name="forThisComputer">Normally <see cref="ForThisComputer"/>.</param>
+internal sealed class Places(int forThisComputer)
 {
     /// <summary>
     /// A browser needs about a hundred. But a connection that a program has closed can keep its place for another minute,
-    /// see <see cref="TcpRelay"/>, and all programs here share these.
+    /// see <see cref="TcpRelay"/>, and all programs here share these. With 200 no page opened after a while.
     /// </summary>
     internal const int ForThisComputer = 1000;
 
@@ -26,7 +27,7 @@ internal sealed class Places
         lock (_lock)
         {
             var isFull = IPAddress.IsLoopback(device)
-                ? _taken.Count(IPAddress.IsLoopback) >= ForThisComputer
+                ? _taken.Count(IPAddress.IsLoopback) >= forThisComputer
                 : _taken.Count(device.Equals) >= ForOneDevice || _taken.Count(other => !IPAddress.IsLoopback(other)) >= ForAllDevices;
             if (!isFull) _taken.Add(device);
             return !isFull;

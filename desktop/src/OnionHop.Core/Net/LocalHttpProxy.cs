@@ -24,7 +24,7 @@ internal sealed class LocalHttpProxy : IAsyncDisposable
     private readonly TimeProvider _time;
     private readonly Action<string> _log;
     private readonly CancellationTokenSource _stop = new();
-    private readonly Places _places = new();
+    private readonly Places _places;
     private readonly ImmutableArray<TcpListener> _listeners;
     private readonly Task _accepting;
 
@@ -33,11 +33,20 @@ internal sealed class LocalHttpProxy : IAsyncDisposable
     /// <param name="mayConnect">Whether a device may use the proxy.</param>
     /// <param name="time">Gives the time limits.</param>
     /// <param name="log">Gets no address and no name.</param>
+    /// <param name="placesForThisComputer">How many connections programs on this computer can have at the same time.</param>
     /// <exception cref="SocketException">A port is in use. Everything else works without this proxy (#28).</exception>
-    public LocalHttpProxy(IEnumerable<IPEndPoint> listenOn, int socksPort, Func<IPAddress, bool> mayConnect, TimeProvider time, Action<string> log)
+    public LocalHttpProxy(
+        IEnumerable<IPEndPoint> listenOn,
+        int socksPort,
+        Func<IPAddress, bool> mayConnect,
+        TimeProvider time,
+        Action<string> log,
+        int placesForThisComputer = Places.ForThisComputer)
     {
-        (_socksPort, _mayConnect, _time, _log) = (socksPort, mayConnect, time, log);
-        _listeners = [.. listenOn.Select(address => new TcpListener(address))];
+        (_socksPort, _mayConnect, _time, _log, _places) = (socksPort, mayConnect, time, log, new Places(placesForThisComputer));
+
+        // Otherwise Windows lets two programs have the same port, and the browser could reach the other one.
+        _listeners = [.. listenOn.Select(address => new TcpListener(address) { ExclusiveAddressUse = true })];
         try
         {
             foreach (var listener in _listeners) listener.Start();

@@ -72,6 +72,19 @@ public sealed class OneSystemProxyTests : SystemProxyBench
         Assert.Equal(ReasonCode.SystemProxyNotSet, (await proxy.SetAsync(Ports, socksOnly: false, Cancel))?.Code);
     }
 
+    /// <summary>KDE can use a proxy only for the hosts in the list. Everything else would go out without Tor.</summary>
+    [Fact]
+    public async Task On_KDE_our_proxy_is_not_only_for_some_hosts()
+    {
+        var kde = new FakeKde(6);
+        kde.SetByHand(OfCompany);
+        Assert.Contains("ReversedException=true", kde.Settings, StringComparison.Ordinal);
+
+        await Start(kde).SetAsync(Ports, socksOnly: false, Cancel);
+
+        Assert.Contains("ReversedException=false", kde.Settings, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_problem_in_one_place_does_not_keep_the_others_from_being_put_back()
     {

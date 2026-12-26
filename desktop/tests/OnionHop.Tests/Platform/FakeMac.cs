@@ -10,9 +10,7 @@ namespace OnionHop.Tests.Platform;
 /// </summary>
 internal sealed class FakeMac : FakeTools
 {
-    private const string Thunderbolt = "Thunderbolt Bridge";
-
-    private readonly SortedDictionary<string, Service> _services = new(StringComparer.Ordinal) { ["Wi-Fi"] = new(), [Thunderbolt] = new(), ["*Old modem"] = new() };
+    private readonly SortedDictionary<string, Service> _services = new(StringComparer.Ordinal) { ["Wi-Fi"] = new(), ["Thunderbolt Bridge"] = new(), ["*Old modem"] = new() };
 
     public override string Settings => string.Join('\n', _services.Select(service => $"{service.Key}: {service.Value.Show()}"));
 
@@ -25,8 +23,6 @@ internal sealed class FakeMac : FakeTools
 
     /// <summary>macOS 15 takes an empty address. Nobody promises that for the next one.</summary>
     public bool RefusesEmpty { get; set; }
-
-    public void Unplug() => _services.Remove(Thunderbolt);
 
     public void SearchForProxies()
     {
