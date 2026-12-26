@@ -9,8 +9,10 @@ namespace OnionHop.Tests.RealTor;
 /// <summary>A SOCKS5 proxy on this computer, as a company has one. It lets nobody through without the right password.</summary>
 internal sealed class ProxyWithPassword : IAsyncDisposable
 {
-    public const string User = "Jane";
-    public const string Password = "WordThatNobodySees";
+    public const string User = "Jane Doe";
+
+    /// <summary>With signs that mean something else in an address.</summary>
+    public const string Password = "Word/That:Nobody@Sees #1? 100%\u00e4";
 
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly CancellationTokenSource _over = new();
@@ -60,7 +62,7 @@ internal sealed class ProxyWithPassword : IAsyncDisposable
             await stream.WriteAsync(new byte[] { 5, 2 }, _over.Token);
             var user = await ReadAsync((await ReadAsync(2))[1]);
             var password = await ReadAsync((await ReadAsync(1))[0]);
-            var known = Encoding.ASCII.GetString(user) == User && Encoding.ASCII.GetString(password) == Password;
+            var known = Encoding.UTF8.GetString(user) == User && Encoding.UTF8.GetString(password) == Password;
             await stream.WriteAsync(new byte[] { 1, (byte)(known ? 0 : 1) }, _over.Token);
             if (!known) return;
 

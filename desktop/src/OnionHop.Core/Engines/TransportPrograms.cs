@@ -44,6 +44,9 @@ internal static class TransportPrograms
     /// </summary>
     public static bool HasSnowflake(EngineStart start) => start.UpstreamProxy is null || start.Bridges.Any(bridge => bridge.Transport == Transport.Snowflake);
 
+    /// <summary>If not, Tor itself goes to the bridges, also through the proxy of the user.</summary>
+    public static bool AreNeeded(ImmutableArray<BridgeLine> bridges) => bridges.Any(bridge => bridge.Transport != Transport.Plain);
+
     public static string FullPath(EngineFolders folders, SystemKind system) => Path.Combine(folders.Tor, Folder, system.ProgramFile(Lyrebird));
 
     /// <summary>
@@ -51,9 +54,8 @@ internal static class TransportPrograms
     /// </summary>
     public static Reason? WhyNot(ImmutableArray<BridgeLine> bridges, EngineFolders folders, SystemKind system)
     {
-        var needed = bridges.Select(bridge => bridge.Transport).Where(kind => kind != Transport.Plain).ToHashSet();
-        if (needed.Count == 0) return null;
-        if (needed.Except(Kinds).ToList() is [var kind, ..]) return new Reason(ReasonCode.TransportDidNotStart, $"There is no program for {kind}");
+        if (!AreNeeded(bridges)) return null;
+        if (bridges.Select(bridge => bridge.Transport).Except([.. Kinds, Transport.Plain]).ToList() is [var kind, ..]) return new Reason(ReasonCode.TransportDidNotStart, $"There is no program for {kind}");
         return File.Exists(FullPath(folders, system)) ? null : new Reason(ReasonCode.TransportDidNotStart, "The file is gone. A virus scanner may have taken it");
     }
 

@@ -93,7 +93,7 @@ public sealed partial class RealTorTests : IAsyncLifetime
         await _bench.StopAsync(session);
     }
 
-    /// <summary>Without the words of E4 about one request in ten came out in the old country, so 30 would show it.</summary>
+    /// <summary>With two circuits for one connection about one request in ten came out in the old country, so 30 would show it.</summary>
     [Fact]
     public async Task After_a_change_no_request_leaves_in_the_old_country()
     {
@@ -122,15 +122,24 @@ public sealed partial class RealTorTests : IAsyncLifetime
         await _bench.StopAsync(session);
     }
 
-    /// <summary>Tor hands the user name and the password on to lyrebird, the only bridge program that can do this (#88).</summary>
+    /// <summary>
+    /// Without bridges Tor itself logs in. With them it hands the login on to lyrebird, the only bridge program that can do
+    /// this (#88), and there every sign that is special in an address has to be escaped.
+    /// </summary>
     [Fact]
     public async Task Through_a_proxy_with_a_password_and_then_through_bridges_88()
     {
         await using var proxy = new ProxyWithPassword();
-        var bridges = RealBench.Bundled(Transport.Obfs4).Take(BridgeLimits.PerAttempt);
-        var session = await _bench.ConnectAsync(_bench.Classic, Behind(proxy).With([.. bridges]), TimeForBridges);
+        var session = await _bench.ConnectAsync(_bench.Classic, Behind(proxy), TimeForDirect);
         await _bench.OpenPageAsync();
-        Assert.True(proxy.LetThrough > 0);
+        var alone = proxy.LetThrough;
+        Assert.True(alone > 0);
+        await _bench.StopAsync(session);
+
+        var bridges = RealBench.Bundled(Transport.Obfs4).Take(BridgeLimits.PerAttempt);
+        session = await _bench.ConnectAsync(_bench.Classic, Behind(proxy).With([.. bridges]), TimeForBridges);
+        await _bench.OpenPageAsync();
+        Assert.True(proxy.LetThrough > alone);
         RealBench.Say($"{proxy.LetThrough} connections went through the proxy");
         await _bench.StopAsync(session);
 
@@ -151,7 +160,7 @@ public sealed partial class RealTorTests : IAsyncLifetime
         await using var proxy = new ProxyWithPassword();
         var bridges = RealBench.Bundled(Transport.Obfs4).Take(BridgeLimits.PerAttempt).ToArray();
         var secrets = bridges.SelectMany(bridge => bridge.Args.Select(arg => arg.Value).Append(bridge.Host).Append(bridge.Fingerprint!))
-            .Where(word => word.Length > 6).Append(ProxyWithPassword.Password).ToList();
+            .Where(word => word.Length > 6).Append(ProxyWithPassword.Password).Append(Uri.EscapeDataString(ProxyWithPassword.Password)).ToList();
         if (kind == TorEngineKind.Classic) await _bench.StartAsync(_bench.Classic, Behind(proxy).With([.. bridges]));
         else await _bench.StartAsync(_bench.ArtiHop, Direct.With([.. bridges]));
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Runtime;
@@ -21,6 +22,7 @@ public sealed class TorrcWriterTests
         HashedControlPassword 16:HASH
         SocksPort 127.0.0.1:9050
         ClientOnly 1
+        ConfluxEnabled 0
         AvoidDiskWrites 1
         DormantCanceledByStartup 1
         Log notice stdout
@@ -63,6 +65,20 @@ public sealed class TorrcWriterTests
         var start = Starts.Direct() with { UpstreamProxy = new UpstreamProxy(UpstreamProxyKind.Socks5, "192.0.2.1", 1080, "J\u00e4ne", "\u6d0b\u8471 #\\") };
         foreach (var system in Enum.GetValues<SystemKind>()) Assert.DoesNotContain(start.Torrc(system, "/home/\u6d0b\u8471"), c => c is not ('\n' or (>= ' ' and <= '~')));
         Assert.Contains("Socks5ProxyPassword \"\\346\\264\\213\\350\\221\\261 #\\\\\"\n", start.Torrc(), StringComparison.Ordinal);
+    }
+
+    /// <summary>Turkish has another small I, Persian another minus and comma. Tor has none of that.</summary>
+    [Theory]
+    [InlineData("tr-TR")]
+    [InlineData("fa-IR")]
+    public void The_text_is_the_same_in_every_language(string language)
+    {
+        var start = Starts.Direct().Exit("IE").Behind(UpstreamProxyKind.Https) with { Options = new TorOptions(false, true, 30, [80, 443]), Share = new LanShare(null) };
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        var expected = start.Torrc();
+        CultureInfo.CurrentCulture = new(language);
+        Assert.Equal(expected, start.Torrc());
+        Assert.Contains("ExitNodes {ie}\n", expected, StringComparison.Ordinal);
     }
 
     /// <summary>If the text is cut, Tor must not go out without the bridges.</summary>
@@ -159,6 +175,25 @@ public sealed class TorrcWriterTests
             (Starts.Direct() with { UpstreamProxy = new(kind, "proxy.example.org", 1080, user, password) }).Torrc();
     }
 
+    /// <summary>
+    /// lyrebird gets the login as a part of an address and ends if a sign in it is not escaped. To a plain bridge, and
+    /// without one, Tor sends the login itself, and there it has to stay as it is (#88).
+    /// </summary>
+    [Fact]
+    public void For_the_bridge_program_the_login_of_a_proxy_is_escaped_88()
+    {
+        const string Escaped = "Socks5ProxyUsername \"Jane%20Doe\"\nSocks5ProxyPassword \"a%2Fb%3Ac%40d%23e%3Ff%25%C3%A4\"\n";
+        const string AsItIs = "Socks5ProxyUsername \"Jane Doe\"\nSocks5ProxyPassword \"a/b:c@d#e?f%\\303\\244\"\n";
+        Assert.Contains(Escaped, Behind(UpstreamProxyKind.Socks5).With(Starts.Obfs4).Torrc(), StringComparison.Ordinal);
+        Assert.Contains(Escaped, Behind(UpstreamProxyKind.Socks5).With(Starts.Plain, Starts.Obfs4).Torrc(), StringComparison.Ordinal);
+        Assert.Contains(AsItIs, Behind(UpstreamProxyKind.Socks5).With(Starts.Plain).Torrc(), StringComparison.Ordinal);
+        Assert.Contains(AsItIs, Behind(UpstreamProxyKind.Socks5).Torrc(), StringComparison.Ordinal);
+        Assert.Contains("HTTPSProxyAuthenticator \"Jane%20Doe:a%2Fb%3Ac%40d%23e%3Ff%25%C3%A4\"\n", Behind(UpstreamProxyKind.Https).With(Starts.Obfs4).Torrc(), StringComparison.Ordinal);
+
+        static Core.Engines.EngineStart Behind(UpstreamProxyKind kind) =>
+            Starts.Direct() with { UpstreamProxy = new(kind, "192.0.2.1", 1080, "Jane Doe", "a/b:c@d#e?f%\u00e4") };
+    }
+
     [Theory]
     [InlineData(UpstreamProxyKind.Socks5, "", 1080, null, null)]
     [InlineData(UpstreamProxyKind.Socks5, "a b", 1080, null, null)]
@@ -176,6 +211,8 @@ public sealed class TorrcWriterTests
     {
         Assert.Contains("Socks5ProxyPassword", With(new string('x', 255)).Torrc(), StringComparison.Ordinal);
         Assert.Equal(ReasonCode.UpstreamProxyFailed, With(new string('\u00e4', 128)).Refusal().Code);
+        // Escaped it is three times as long, and Tor counts that.
+        Assert.Equal(ReasonCode.UpstreamProxyFailed, With(new string('/', 86)).With(Starts.Obfs4).Refusal().Code);
 
         static Core.Engines.EngineStart With(string password) => Starts.Direct() with { UpstreamProxy = new(UpstreamProxyKind.Socks5, "192.0.2.1", 1080, "jane", password) };
     }

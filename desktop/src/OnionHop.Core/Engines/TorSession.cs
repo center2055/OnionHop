@@ -16,12 +16,6 @@ internal sealed class TorSession : ITorSession
     /// <summary>A real Tor is gone after 0.3 seconds. Two of these and the time for a kill are less than ten.</summary>
     private static readonly TimeSpan TimeToStop = TimeSpan.FromSeconds(3);
 
-    /// <summary>
-    /// Tor sends large connections over two circuits at once. When it closes one of them for a new exit, it builds another
-    /// to the old exit, and one request in ten still came out there. So that is switched off for a moment (measured).
-    /// </summary>
-    private static readonly TimeSpan TimeWithoutPairs = TimeSpan.FromSeconds(4);
-
     /// <summary>From here on Tor has the list of relays.</summary>
     private const int ListIsLoaded = 50;
 
@@ -33,16 +27,16 @@ internal sealed class TorSession : ITorSession
     private readonly Channel<BootstrapProgress> _progress = Channel.CreateUnbounded<BootstrapProgress>(new UnboundedChannelOptions { SingleReader = true });
     private readonly TaskCompletionSource<Reason> _wantedEnd = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly CancellationTokenSource _over = new();
-    private readonly SemaphoreSlim _changing = new(1);
     private readonly Lock _lock = new();
     private BootstrapProgress _now = new(0);
-    private Task _pairsAreBack = Task.CompletedTask;
+    private volatile RelayPin? _exit;
     private volatile bool _wasSwitchedOff;
 
     public TorSession(RunningTor tor, Func<string, bool> hasExit)
     {
         (_tor, _hasExit) = (tor, hasExit);
         _withBridges = !tor.Start.Bridges.IsEmpty;
+        _exit = tor.Start.Route.Exit;
         _relays = new RelayFacts(tor.Control, tor.Parts.Time);
         Exited = LiveAsync();
     }
@@ -51,43 +45,28 @@ internal sealed class TorSession : ITorSession
 
     public Task<Reason> Exited { get; }
 
-    public async Task<Reason?> ChangeExitAsync(RelayPin? wanted, CancellationToken cancel)
+    public Task<Reason?> ChangeExitAsync(RelayPin? wanted, CancellationToken cancel) => TryAsync(async () =>
     {
         // Tor takes a country without exits without a word, and then nothing gets through any more.
         if (ClassicTorEngine.WhyNoExit(wanted, _hasExit) is { } none) return none;
-        var command = wanted is null ? "RESETCONF ExitNodes StrictNodes" : $"SETCONF ConfluxEnabled=0 ExitNodes={TorrcWriter.Relays(wanted)} StrictNodes=1";
+        // Nothing about ConfluxEnabled here: a RESETCONF of it would not go back to the 0 of our configuration (measured).
+        var command = wanted is null ? "RESETCONF ExitNodes StrictNodes" : $"SETCONF ExitNodes={TorrcWriter.Relays(wanted)} StrictNodes=1";
+        if (await _relays.WhyNotAsync(wanted, asExit: true, cancel).ConfigureAwait(false) is { } gone) return gone;
 
-        await _changing.WaitAsync(cancel).ConfigureAwait(false);
-        try
-        {
-            await _pairsAreBack.WaitAsync(cancel).ConfigureAwait(false);
-            if (await TryAsync(() => _relays.WhyNotAsync(wanted, asExit: true, cancel)).ConfigureAwait(false) is { } gone) return gone;
-
-            try
-            {
-                return await DoAsync(command, cancel).ConfigureAwait(false);
-            }
-            finally
-            {
-                // Also after a cancel, because Tor may have taken it all the same.
-                if (wanted is not null) _pairsAreBack = AllowPairsAsync();
-            }
-        }
-        finally
-        {
-            _changing.Release();
-        }
-    }
+        var refusal = await DoAsync(command, cancel).ConfigureAwait(false);
+        if (refusal is null) _exit = wanted;
+        return refusal;
+    });
 
     public async Task<Reason?> ChangeBridgesAsync(ImmutableArray<BridgeLine> bridges, CancellationToken cancel)
     {
         // Without a word Tor would go on without bridges, and that shows it to the network.
         if (bridges.IsEmpty || !_withBridges) return new Reason(ReasonCode.NoBridges, "Tor was started for the other way");
         if (TransportPrograms.WhyNot(bridges, _tor.Parts.Folders, Systems.Current) is { } reason) return reason;
-        if (!TransportPrograms.HasSnowflake(_tor.Start) && TransportPrograms.HasSnowflake(_tor.Start with { Bridges = bridges }))
-        {
-            return new Reason(ReasonCode.UpstreamProxyFailed, "Behind a proxy the bridge program has to start again for Snowflake");
-        }
+        var forSnowflake = !TransportPrograms.HasSnowflake(_tor.Start) && TransportPrograms.HasSnowflake(_tor.Start with { Bridges = bridges });
+        // The torrc has the login as either Tor itself or the bridge program needs it.
+        var forLogin = _tor.Start.UpstreamProxy?.User is { Length: > 0 } && TransportPrograms.AreNeeded(bridges) != TransportPrograms.AreNeeded(_tor.Start.Bridges);
+        if (forSnowflake || forLogin) return new Reason(ReasonCode.UpstreamProxyFailed, "Behind a proxy Tor has to start again for these bridges");
 
         _tor.Filter.Hide(bridges);
         return await DoAsync($"SETCONF {string.Join(' ', bridges.Select(bridge => $"Bridge={QuotedText.Write(bridge.Raw)}"))}", cancel).ConfigureAwait(false);
@@ -155,7 +134,7 @@ internal sealed class TorSession : ITorSession
         await _over.CancelAsync().ConfigureAwait(false);
         await _tor.Process.DisposeAsync().ConfigureAwait(false);
         await _tor.Control.DisposeAsync().ConfigureAwait(false);
-        await Task.WhenAll(events, lines, _pairsAreBack).ConfigureAwait(false);
+        await Task.WhenAll(events, lines).ConfigureAwait(false);
         _progress.Writer.Complete();
 
         if (wanted) return await _wantedEnd.Task.ConfigureAwait(false);
@@ -224,9 +203,8 @@ internal sealed class TorSession : ITorSession
 
     private async Task CheckPinsAsync()
     {
-        var route = _tor.Start.Route;
-        var gone = await TryAsync(() => _relays.WhyNotAsync(route.Exit, asExit: true, _over.Token)).ConfigureAwait(false)
-            ?? await TryAsync(() => _relays.WhyNotAsync(route.First, asExit: false, _over.Token)).ConfigureAwait(false);
+        var gone = await TryAsync(() => _relays.WhyNotAsync(_exit, asExit: true, _over.Token)).ConfigureAwait(false)
+            ?? await TryAsync(() => _relays.WhyNotAsync(_tor.Start.Route.First, asExit: false, _over.Token)).ConfigureAwait(false);
         if (gone?.Code is ReasonCode.PinnedExitUnavailable or ReasonCode.PinnedFirstRelayUnavailable) _wantedEnd.TrySetResult(gone);
     }
 
@@ -242,24 +220,22 @@ internal sealed class TorSession : ITorSession
         }
     }
 
-    private Task<Reason?> AllowPairsAsync() => TryAsync(async () =>
-    {
-        await Task.Delay(TimeWithoutPairs, _tor.Parts.Time, _over.Token).ConfigureAwait(false);
-        return await DoAsync("RESETCONF ConfluxEnabled", CancellationToken.None).ConfigureAwait(false);
-    });
-
     private Task<Reason?> DoAsync(string command, CancellationToken cancel) => TryAsync(async () =>
     {
         var answer = await _tor.Control.AskAsync(command, cancel).ConfigureAwait(false);
         return answer.IsOk ? null : new Reason(ReasonCode.ConfigRefused, _tor.Filter.Clean(answer.Text));
     });
 
-    /// <summary>Turns an end of Tor in the middle of a question into a reason.</summary>
+    /// <summary>Turns a refusal, or an end of Tor in the middle of a question, into a reason.</summary>
     private async Task<Reason?> TryAsync(Func<Task<Reason?>> step)
     {
         try
         {
             return await step().ConfigureAwait(false);
+        }
+        catch (ReasonException refusal)
+        {
+            return refusal.Reason;
         }
         catch (Exception error) when (error is IOException or TimeoutException || error is OperationCanceledException && _over.IsCancellationRequested)
         {

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using FakeTor;
 using FakeTor.Configuration;
 using FakeTor.Scripts;
@@ -85,8 +86,14 @@ static int PretendTransport()
 {
     string[] names = (Environment.GetEnvironmentVariable("TOR_PT_CLIENT_TRANSPORTS") ?? "").Split(',');
     Console.WriteLine("VERSION 1");
-    if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TOR_PT_PROXY")))
+    if (Environment.GetEnvironmentVariable("TOR_PT_PROXY") is { Length: > 0 } proxy)
     {
+        // The signs that the language of lyrebird allows in a login. Everything else has to be escaped.
+        if (!Regex.IsMatch(proxy, @"^[a-z0-9]+://(([\w.~!$&'()*+,;=:-]|%[0-9A-Fa-f]{2})+@)?[\w.\[\]:-]+$", RegexOptions.ECMAScript))
+        {
+            Console.WriteLine("PROXY-ERROR failed to parse proxy config: invalid userinfo");
+            return 1;
+        }
         if (names.Contains("snowflake"))
         {
             Console.WriteLine("PROXY-ERROR proxy test failure:EOF");

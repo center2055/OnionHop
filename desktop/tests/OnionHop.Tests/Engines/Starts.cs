@@ -22,6 +22,8 @@ internal static class Starts
         Transport.Snowflake, "192.0.2.3", 80, Print,
         [new("fingerprint", Print), new("url", "https://broker.example.net/"), new("fronts", "one.example.com,two.example.com"), new("ice", "stun:stun.example.org:3478")]);
 
+    public static BridgeLine Plain { get; } = new(Transport.Plain, "192.0.2.8", 443, Print, []);
+
     public static EngineStart Direct(int port = 9050) =>
         new(port, [], new RouteChoice(null, null), null, null, new TorOptions(null, null, 0, []));
 

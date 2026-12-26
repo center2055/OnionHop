@@ -36,10 +36,11 @@ internal static class TorrcWriter
             $"HashedControlPassword {place.PasswordHash}",
         ]);
         lines.AddRange(SocksListeners.Of(start).Select(listener => $"SocksPort {listener}"));
-        lines.AddRange(["ClientOnly 1", "AvoidDiskWrites 1", "DormantCanceledByStartup 1", "Log notice stdout"]);
+        // Tor would send one connection over two circuits, and after a change of the exit still leave through the old one (measured).
+        lines.AddRange(["ClientOnly 1", "ConfluxEnabled 0", "AvoidDiskWrites 1", "DormantCanceledByStartup 1", "Log notice stdout"]);
         lines.AddRange(PathLines(place));
         lines.AddRange(OptionLines(start.Options, bridges));
-        if (start.UpstreamProxy is { } proxy) lines.AddRange(ProxyLines(proxy));
+        if (start.UpstreamProxy is { } proxy) lines.AddRange(ProxyLines(proxy, TransportPrograms.AreNeeded(start.Bridges)));
         if (start.Route.First is { } first) lines.Add($"EntryNodes {Relays(first)}");
         if (start.Route.Exit is { } exit) lines.AddRange([$"ExitNodes {Relays(exit)}", "StrictNodes 1"]);
         if (bridges) lines.Add($"ClientTransportPlugin {TransportPrograms.PluginLine(start, place.System)}");
@@ -87,7 +88,7 @@ internal static class TorrcWriter
         yield return $"ReachableAddresses {string.Join(',', options.AllowedPorts.Distinct().Select(port => $"*:{Text(port)}"))}";
     }
 
-    private static IEnumerable<string> ProxyLines(UpstreamProxy proxy)
+    private static IEnumerable<string> ProxyLines(UpstreamProxy proxy, bool forProgram)
     {
         Refuse(Uri.CheckHostName(proxy.Host) == UriHostNameType.Unknown, ReasonCode.UpstreamProxyFailed, "The proxy has no valid name or address");
         Refuse(proxy.Port is < 1 or > 65535, ReasonCode.UpstreamProxyFailed, "The proxy has no valid port");
@@ -95,12 +96,14 @@ internal static class TorrcWriter
         var (user, password) = (proxy.User ?? "", proxy.Password ?? "");
         Refuse(user.Length == 0 && password.Length > 0, ReasonCode.UpstreamProxyFailed, "The proxy has a password without a user name");
         Refuse((user + password).Any(char.IsControl), ReasonCode.UpstreamProxyFailed, "The user name or password of the proxy has a sign that nobody can type");
+        Refuse(proxy.Kind == UpstreamProxyKind.Https && user.Contains(':', StringComparison.Ordinal), ReasonCode.UpstreamProxyFailed, "The user name of an HTTPS proxy cannot have a colon");
+        // Tor puts both as they are into the address that it gives the bridge program, and a sign such as / or % breaks that.
+        if (forProgram) (user, password) = (Uri.EscapeDataString(user), Uri.EscapeDataString(password));
 
         if (proxy.Kind == UpstreamProxyKind.Https)
         {
             yield return $"HTTPSProxy {host}";
             if (user.Length == 0) yield break;
-            Refuse(user.Contains(':', StringComparison.Ordinal), ReasonCode.UpstreamProxyFailed, "The user name of an HTTPS proxy cannot have a colon");
             Refuse(Bytes(user) + Bytes(password) > 510, ReasonCode.UpstreamProxyFailed, "The user name and password of the proxy are too long");
             yield return $"HTTPSProxyAuthenticator {QuotedText.Write($"{user}:{password}")}";
             yield break;

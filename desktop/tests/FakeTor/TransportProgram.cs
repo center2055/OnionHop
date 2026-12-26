@@ -86,10 +86,18 @@ internal static class TransportProgram
                 ["TOR_PT_MANAGED_TRANSPORT_VER"] = "1",
                 ["TOR_PT_STATE_LOCATION"] = Path.Combine(tor.Options["DataDirectory"]!, "pt_state"),
                 ["TOR_PT_CLIENT_TRANSPORTS"] = string.Join(',', line.Names),
-                ["TOR_PT_PROXY"] = tor.Options["Socks5Proxy"] is { } socks ? $"socks5://{socks}" : null,
+                ["TOR_PT_PROXY"] = ProxyAddress(tor.Options),
                 ["TOR_PT_EXIT_ON_STDIN_CLOSE"] = "1",
             },
         };
+
+    /// <summary>With the login as it stands in the torrc: Tor escapes nothing here.</summary>
+    private static string? ProxyAddress(TorOptions options)
+    {
+        if (options["HTTPSProxy"] is { } web) return $"http://{(options["HTTPSProxyAuthenticator"] is { } login ? $"{login}@" : "")}{web}";
+        if (options["Socks5Proxy"] is not { } socks) return null;
+        return $"socks5://{(options["Socks5ProxyUsername"] is { } user ? $"{user}:{options["Socks5ProxyPassword"]}@" : "")}{socks}";
+    }
 
     /// <summary>Lines such as "CMETHOD obfs4 socks5 192.0.2.1:1234". The program says with them which transports are ready.</summary>
     private static void Take(string text, FakeTorProcess tor)

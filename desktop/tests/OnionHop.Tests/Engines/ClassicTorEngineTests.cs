@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using FakeTor.Scripts;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Engines;
+using OnionHop.Core.Runtime;
 using OnionHop.Tests.FakeTorTests;
 
 namespace OnionHop.Tests.Engines;
@@ -221,6 +222,36 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
         var reason = await session.Exited.WaitAsync(FakeTorLab.Patience, Cancel);
         Assert.Equal(ReasonCode.UpstreamProxyFailed, reason.Code);
         Assert.Contains("proxy test failure", reason.Detail, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Any sign can be in a password. lyrebird refuses the whole proxy if one is not escaped for it, and then no bridge works.
+    /// </summary>
+    [Theory]
+    [InlineData(UpstreamProxyKind.Socks5)]
+    [InlineData(UpstreamProxyKind.Https)]
+    public async Task Bridges_work_behind_a_proxy_with_any_password_88(UpstreamProxyKind kind)
+    {
+        var start = Starts.Direct(_bench.Port).With(Starts.Obfs4) with { UpstreamProxy = new(kind, "192.0.2.1", 1080, "Jane Doe", "a/b:c@d#e?f%\u00e4") };
+        var session = await _bench.ConnectedAsync(WithTransport, start);
+        await EngineBench.UntilAsync(() => _bench.Running() == 2);
+        Assert.Equal(ReasonCode.UpstreamProxyFailed, (await session.ChangeBridgesAsync([Starts.Plain], Cancel))!.Code);
+        Assert.False(session.Exited.IsCompleted);
+    }
+
+    /// <summary>Everybody can read the arguments (#81). The Tor of Linux brings its own libraries.</summary>
+    [Theory]
+    [InlineData(SystemKind.Windows, "tor.exe", "tor-data-4", null)]
+    [InlineData(SystemKind.MacOS, "tor", "tor", null)]
+    [InlineData(SystemKind.Linux, "tor", "tor", "tor")]
+    public void Tor_is_started_without_anything_secret_and_without_the_settings_of_another_one_81(SystemKind system, string file, string workFolder, string? libraries)
+    {
+        var start = ClassicTorEngine.Describe(new EngineFolders("root"), "the torrc", system);
+        Assert.Equal(Path.Combine("root", "tor", file), start.File);
+        Assert.Equal(["-f", "-", "--defaults-torrc", "none"], start.Arguments);
+        Assert.Equal("the torrc", start.Input);
+        Assert.Equal(Path.Combine("root", workFolder), start.WorkFolder);
+        Assert.Equal(libraries is null ? null : Path.Combine("root", libraries), start.Environment.GetValueOrDefault("LD_LIBRARY_PATH"));
     }
 
     /// <summary>A crash of OnionHop cannot be played here, but this is what Tor sees of it: the control connection closes (#87).</summary>
