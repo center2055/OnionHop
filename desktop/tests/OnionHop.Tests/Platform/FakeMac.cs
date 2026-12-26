@@ -20,6 +20,9 @@ internal sealed class FakeMac : FakeTools
     /// <summary>The user of this Mac is not its administrator.</summary>
     public bool Refuses { get; set; }
 
+    /// <summary>A macOS that does not take an empty address.</summary>
+    public bool RefusesEmpty { get; set; }
+
     public void Unplug() => _services.Remove(Thunderbolt);
 
     public void SearchForProxies()
@@ -55,6 +58,7 @@ internal sealed class FakeMac : FakeTools
 
         Changing();
         if (Refuses) return new ToolAnswer(14, "** Error: Command requires admin privileges.\n", "");
+        if (RefusesEmpty && arguments[2] == "") return new ToolAnswer(4, "** Error: The parameters were not valid.\n", "");
         service.Write(arguments[0]["-set".Length..], arguments[2..]);
         return Good();
     }

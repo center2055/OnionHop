@@ -69,13 +69,27 @@ internal sealed class MacProxyStore(IToolRunner tools) : IProxyStore
 
     public async Task WriteAsync(ImmutableArray<ProxyValue> values, CancellationToken cancel)
     {
+        IOException? problem = null;
         foreach (var (service, setting, value) in values)
         {
-            foreach (var arguments in Commands(service, setting, value!)) await RunAsync(arguments, cancel).ConfigureAwait(false);
+            try
+            {
+                foreach (var arguments in Commands(service, setting, value!)) await RunAsync(arguments, cancel).ConfigureAwait(false);
+            }
+            catch (IOException error)
+            {
+                // The others are changed all the same: a proxy that stays on after disconnecting means no internet.
+                problem ??= error;
+            }
         }
+
+        if (problem is not null) throw new IOException(problem.Message, problem);
     }
 
-    /// <summary>To set an address also switches it on, so the switch comes after it.</summary>
+    /// <summary>
+    /// To set an address also switches it on, so the switch comes after it. What goes off is switched off before it too,
+    /// so that it is off even if macOS refuses the address.
+    /// </summary>
     private static IEnumerable<string[]> Commands(string service, string setting, string value)
     {
         if (setting == NotFor)
@@ -87,8 +101,9 @@ internal sealed class MacProxyStore(IToolRunner tools) : IProxyStore
         if (setting == AutoDetect) return [[$"-set{setting}", service, value]];
         string[] words = value.Split(' ');
         string[] address = words.Length > 1 ? words[1..] : setting == AutoConfig ? [""] : ["", ""];
-        var state = setting == AutoConfig ? "-setautoproxystate" : $"-set{setting}state";
-        return [[$"-set{setting}", service, .. address], [state, service, words[0]]];
+        string[] change = [$"-set{setting}", service, .. address];
+        string[] turn = [setting == AutoConfig ? "-setautoproxystate" : $"-set{setting}state", service, words[0]];
+        return words[0] == Off ? [turn, change, turn] : [change, turn];
     }
 
     private async Task<ProxyValue> ReadAsync(string service, string setting, CancellationToken cancel)

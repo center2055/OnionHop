@@ -265,6 +265,19 @@ public sealed class SystemProxyTests : IDisposable
         Assert.Equal(new Reason(ReasonCode.SystemProxyNotSet, "macOS lets only an administrator of this Mac change the proxy."), reason);
     }
 
+    /// <summary>Whatever macOS does not take, a proxy that leads nowhere would mean no internet after disconnecting.</summary>
+    [Fact]
+    public async Task On_a_Mac_the_proxy_is_off_afterwards_even_if_its_address_stays()
+    {
+        var mac = new FakeMac { RefusesEmpty = true };
+        var proxy = Start(mac);
+        await proxy.SetAsync(Ports, socksOnly: false, Cancel);
+
+        await Assert.ThrowsAsync<IOException>(proxy.RestoreAsync);
+
+        Assert.Equal(None, mac.Shown);
+    }
+
     /// <summary>Chrome and the programs of KDE read KDE's setting, Firefox reads GNOME's.</summary>
     [Fact]
     public async Task On_KDE_both_settings_are_changed_and_KDE_decides()
