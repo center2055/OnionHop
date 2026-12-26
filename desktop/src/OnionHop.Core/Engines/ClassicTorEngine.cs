@@ -1,19 +1,9 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.TorControl;
 
 namespace OnionHop.Core.Engines;
-
-/// <summary>What every engine needs from outside.</summary>
-public sealed record EngineParts(
-    EngineFolders Folders,
-    // Makes the system end a program together with OnionHop. Null where it cannot do that.
-    Func<Process, IDisposable>? TieToUs,
-    TimeProvider Time,
-    // Gets lines that are cleaned already.
-    Action<string> Log);
 
 /// <summary>The Tor of the Tor Project.</summary>
 /// <param name="parts">What it needs from outside.</param>
@@ -42,7 +32,7 @@ public sealed class ClassicTorEngine(EngineParts parts, Func<string, bool> hasEx
         var password = new TorPassword();
         var torrc = TorrcWriter.Write(start, new TorPlace(System, parts.Folders, Environment.ProcessId, password.Hash()));
         var filter = new LineFilter(parts.Folders, start.UpstreamProxy, start.Bridges);
-        var output = new TorOutput(filter, parts.Log);
+        var output = new EngineOutput("Tor", "Opened Control listener connection (ready) on 127.0.0.1:", filter, parts.Log);
         var process = Run(program, torrc, output);
         ControlConnection? control = null;
         try
@@ -73,7 +63,7 @@ public sealed class ClassicTorEngine(EngineParts parts, Func<string, bool> hasEx
     /// Nothing secret stands in the arguments. "none" is a file that does not exist: without it Tor would also read the
     /// settings of another Tor on this computer.
     /// </summary>
-    private EngineProcess Run(string program, string torrc, TorOutput output)
+    private EngineProcess Run(string program, string torrc, EngineOutput output)
     {
         var folders = parts.Folders;
         var windows = System == SystemKind.Windows;

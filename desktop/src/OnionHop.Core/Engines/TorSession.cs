@@ -9,7 +9,7 @@ using OnionHop.Core.TorControl;
 namespace OnionHop.Core.Engines;
 
 /// <summary>A Tor that has started and listens to us, with what is needed to talk to it and to end it.</summary>
-internal sealed record RunningTor(EngineStart Start, EngineParts Parts, EngineProcess Process, ControlConnection Control, TorOutput Output, LineFilter Filter);
+internal sealed record RunningTor(EngineStart Start, EngineParts Parts, EngineProcess Process, ControlConnection Control, EngineOutput Output, LineFilter Filter);
 
 internal sealed class TorSession : ITorSession
 {

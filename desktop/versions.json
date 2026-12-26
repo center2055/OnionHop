@@ -43,13 +43,6 @@
       "source": "https://location.ipfire.org/"
     },
     {
-      "name": "webtunnel",
-      "version": "0.0.7",
-      "licence": "MIT",
-      "licenceAddress": "https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/webtunnel/-/raw/v0.0.7/LICENSE",
-      "source": "https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/webtunnel"
-    },
-    {
       "name": "dnstt",
       "version": "1.20260501.0",
       "licence": "CC0-1.0",
@@ -285,75 +278,6 @@
     }
   ],
   "builds": [
-    {
-      "program": "webtunnel",
-      "reason": "Its makers publish only the source, and it is not in the bundle of the Tor Project. It is needed until lyrebird is proven to do the same (experiment E4).",
-      "sources": [
-        { "address": "https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/webtunnel.git", "commit": "11334a222c1beeb45759d436b7aef963a10600b2" }
-      ],
-      "targets": [
-        {
-          "system": "win-x64",
-          "packages": ["app", "cli"],
-          "files": ["tor/pluggable_transports/webtunnel-client.exe", "licences/webtunnel.txt"],
-          "commands": [
-            "cd webtunnel",
-            "CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags \"-s -w\" -o {folder}/tor/pluggable_transports/webtunnel-client.exe ./main/client",
-            "cp LICENSE {folder}/licences/webtunnel.txt"
-          ]
-        },
-        {
-          "system": "linux-x64",
-          "packages": ["app", "cli"],
-          "files": ["tor/pluggable_transports/webtunnel-client", "licences/webtunnel.txt"],
-          "commands": [
-            "cd webtunnel",
-            "CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags \"-s -w\" -o {folder}/tor/pluggable_transports/webtunnel-client ./main/client",
-            "cp LICENSE {folder}/licences/webtunnel.txt"
-          ]
-        },
-        {
-          "system": "linux-arm64",
-          "packages": ["app", "cli"],
-          "files": ["tor/pluggable_transports/webtunnel-client", "licences/webtunnel.txt"],
-          "commands": [
-            "cd webtunnel",
-            "CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags \"-s -w\" -o {folder}/tor/pluggable_transports/webtunnel-client ./main/client",
-            "cp LICENSE {folder}/licences/webtunnel.txt"
-          ]
-        },
-        {
-          "system": "linux-arm",
-          "packages": ["cli"],
-          "files": ["tor/pluggable_transports/webtunnel-client", "licences/webtunnel.txt"],
-          "commands": [
-            "cd webtunnel",
-            "CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -ldflags \"-s -w\" -o {folder}/tor/pluggable_transports/webtunnel-client ./main/client",
-            "cp LICENSE {folder}/licences/webtunnel.txt"
-          ]
-        },
-        {
-          "system": "osx-x64",
-          "packages": ["app", "cli"],
-          "files": ["tor/pluggable_transports/webtunnel-client", "licences/webtunnel.txt"],
-          "commands": [
-            "cd webtunnel",
-            "CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags \"-s -w\" -o {folder}/tor/pluggable_transports/webtunnel-client ./main/client",
-            "cp LICENSE {folder}/licences/webtunnel.txt"
-          ]
-        },
-        {
-          "system": "osx-arm64",
-          "packages": ["app", "cli"],
-          "files": ["tor/pluggable_transports/webtunnel-client", "licences/webtunnel.txt"],
-          "commands": [
-            "cd webtunnel",
-            "CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags \"-s -w\" -o {folder}/tor/pluggable_transports/webtunnel-client ./main/client",
-            "cp LICENSE {folder}/licences/webtunnel.txt"
-          ]
-        }
-      ]
-    },
     {
       "program": "dnstt",
       "reason": "Its maker publishes only the source.",

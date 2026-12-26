@@ -14,7 +14,7 @@ namespace OnionHop.Tests.Engines;
 /// </summary>
 internal sealed class EngineBench : IAsyncDisposable
 {
-    private readonly string _folder = Directory.CreateTempSubdirectory("onionhop-").FullName;
+    private readonly string _folder = NewFolder();
     private readonly List<ITorSession> _sessions = [];
 
     public EngineBench(TimeProvider? time = null)
@@ -25,7 +25,12 @@ internal sealed class EngineBench : IAsyncDisposable
         CopyFakeTor(Path.Combine(Folders.Tor, "pluggable_transports"), "lyrebird");
         File.WriteAllText(Path.Combine(Folders.Tor, "geoip"), "");
         File.WriteAllText(Path.Combine(Folders.Tor, "geoip6"), "");
-        Engine = new ClassicTorEngine(new EngineParts(Folders, TieToUs: null, time ?? TimeProvider.System, Log.Enqueue), country => country is not ("aq" or "AQ"));
+        CopyFakeTor(Folders.ArtiHop, "artihop");
+        var parts = new EngineParts(Folders, TieToUs: null, time ?? TimeProvider.System, Log.Enqueue);
+        Engine = new ClassicTorEngine(parts, HasExit);
+        ArtiHop = new ArtiHopEngine(parts, HasExit);
+
+        static bool HasExit(string country) => country is not ("aq" or "AQ");
     }
 
     public EngineFolders Folders { get; }
@@ -33,6 +38,8 @@ internal sealed class EngineBench : IAsyncDisposable
     public string Transport => Path.Combine(Folders.Tor, "pluggable_transports", Systems.Current.ProgramFile("lyrebird"));
 
     public ClassicTorEngine Engine { get; }
+
+    public ArtiHopEngine ArtiHop { get; }
 
     public ConcurrentQueue<string> Log { get; } = new();
 
@@ -42,6 +49,18 @@ internal sealed class EngineBench : IAsyncDisposable
     {
         await File.WriteAllTextAsync(Path.Combine(Folders.Data, "faketor.json"), script.ToJson(), TestContext.Current.CancellationToken);
         var session = await Engine.StartAsync(start ?? Starts.Direct(Port), cancel ?? TestContext.Current.CancellationToken);
+        _sessions.Add(session);
+        return session;
+    }
+
+    /// <param name="start">Null: the direct way.</param>
+    /// <param name="lines">What it prints at the start. None: a good start.</param>
+    public async Task<ITorSession> StartArtiHopAsync(EngineStart? start = null, params string[] lines)
+    {
+        var script = Path.Combine(Folders.Data, "artihop.script");
+        if (lines.Length > 0) await File.WriteAllLinesAsync(script, lines);
+        else File.Delete(script);
+        var session = await ArtiHop.StartAsync(start ?? Starts.Direct(Port), TestContext.Current.CancellationToken);
         _sessions.Add(session);
         return session;
     }
@@ -72,24 +91,21 @@ internal sealed class EngineBench : IAsyncDisposable
         return (await app.ConnectToAsync(host, 443, user, password))[1];
     }
 
-    /// <summary>The programs that still run from the folders of this test.</summary>
+    /// <summary>How many programs run from the folders of this test.</summary>
     public int Running()
     {
         var count = 0;
-        foreach (var name in new[] { "tor", "lyrebird" })
+        foreach (var process in Process.GetProcesses())
         {
-            foreach (var process in Process.GetProcessesByName(name))
+            using (process)
             {
-                using (process)
+                try
                 {
-                    try
-                    {
-                        if (process.MainModule?.FileName.StartsWith(_folder, StringComparison.OrdinalIgnoreCase) == true) count++;
-                    }
-                    catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
-                    {
-                        // It has just ended, or it belongs to somebody else.
-                    }
+                    if (process.ProcessName is "tor" or "lyrebird" or "artihop" && process.MainModule?.FileName.StartsWith(_folder, StringComparison.OrdinalIgnoreCase) == true) count++;
+                }
+                catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                    // It has just ended, or it belongs to somebody else.
                 }
             }
         }
@@ -100,11 +116,19 @@ internal sealed class EngineBench : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         foreach (var session in _sessions) await session.DisposeAsync();
+        await DeleteAsync(_folder);
+    }
+
+    /// <summary>On macOS the usual name of the temporary folder is a link, and programs are found by their real path.</summary>
+    public static string NewFolder() => (OperatingSystem.IsMacOS() ? "/private" : "") + Directory.CreateTempSubdirectory("onionhop-").FullName;
+
+    public static async Task DeleteAsync(string folder)
+    {
         for (var i = 0; ; i++)
         {
             try
             {
-                Directory.Delete(_folder, recursive: true);
+                Directory.Delete(folder, recursive: true);
                 return;
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException && i < 20)

@@ -26,6 +26,8 @@ switch (args)
     case [] when Environment.GetEnvironmentVariable("TOR_PT_CLIENT_TRANSPORTS") is not null:
         PretendTransport();
         return 0;
+    case ["--mode", ..]:
+        return await FakeArtiHop.RunAsync(args);
     case ["-f", "-"]:
         using (var input = new MemoryStream())
         {

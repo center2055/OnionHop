@@ -103,8 +103,9 @@ public sealed class TorSessionTests : SessionTests
         var script = (ReadyScripts.GoodBridgeStart with { StartsTransports = true }).With(new ScriptedAnswer("SIGNAL HALT", "250 OK\r\n"));
         var session = await Bench.ConnectedAsync(script, Starts.Direct(Bench.Port).With(Starts.Obfs4));
         await ClassicTorEngineTests.UntilAsync(() => Bench.Running() == 2);
-        await Clock.RunUntilAsync(session.DisposeAsync().AsTask(), secondsPerStep: 1);
+        var stopping = session.DisposeAsync().AsTask();
+        for (var second = 0; second < 9 && await Task.WhenAny(stopping, Task.Delay(300, Cancel)) != stopping; second++) Clock.Advance(TimeSpan.FromSeconds(1));
+        await stopping.WaitAsync(FakeTorLab.Patience, Cancel);
         await ClassicTorEngineTests.UntilAsync(() => Bench.Running() == 0);
-        Assert.True(Clock.Passed < TimeSpan.FromSeconds(10), $"{Clock.Passed}");
     }
 }

@@ -80,10 +80,24 @@ internal sealed class EngineProcess : IAsyncDisposable
     /// <summary>Waits for the end, but not longer than this.</summary>
     public Task WaitAsync(TimeSpan limit) => Task.WhenAny(Exited, Task.Delay(limit, _time));
 
+    /// <summary>For a program that was started with <see cref="ProgramStart.EndsWithInput"/>: asks it to end.</summary>
+    public void CloseInput()
+    {
+        try
+        {
+            _process.StandardInput.Close();
+        }
+        catch (IOException)
+        {
+            // It is gone.
+        }
+    }
+
     /// <summary>If the program still runs, it and all its children are killed.</summary>
     public async ValueTask DisposeAsync()
     {
         if (!Exited.IsCompleted) await KillAsync().ConfigureAwait(false);
+        CloseInput();
         _tie?.Dispose();
         _process.Dispose();
     }
