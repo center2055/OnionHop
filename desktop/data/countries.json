@@ -3,7 +3,8 @@
     "code": "IR",
     "risk": "severe",
     "order": ["webtunnel", "snowflake", "obfs4"],
-    "timeZones": ["Asia/Tehran", "Iran"]
+    "timeZones": ["Asia/Tehran", "Iran"],
+    "windowsTimeZones": ["Iran Standard Time"]
   },
   {
     "code": "CN",
@@ -12,13 +13,15 @@
     "timeZones": [
       "Asia/Shanghai", "Asia/Urumqi", "Asia/Chongqing", "Asia/Chungking", "Asia/Harbin",
       "Asia/Kashgar", "PRC"
-    ]
+    ],
+    "windowsTimeZones": ["China Standard Time"]
   },
   {
     "code": "TM",
     "risk": "severe",
     "order": ["snowflake", "obfs4", "meek_lite", "webtunnel"],
-    "timeZones": ["Asia/Ashgabat", "Asia/Ashkhabad"]
+    "timeZones": ["Asia/Ashgabat", "Asia/Ashkhabad"],
+    "windowsTimeZones": ["West Asia Standard Time"]
   },
   {
     "code": "RU",
@@ -31,37 +34,51 @@
       "Asia/Novokuznetsk", "Asia/Krasnoyarsk", "Asia/Irkutsk", "Asia/Chita", "Asia/Yakutsk",
       "Asia/Khandyga", "Asia/Vladivostok", "Asia/Ust-Nera", "Asia/Sakhalin", "Asia/Magadan",
       "Asia/Srednekolymsk", "Asia/Kamchatka", "Asia/Anadyr"
+    ],
+    "windowsTimeZones": [
+      "Russian Standard Time", "Kaliningrad Standard Time", "Russia Time Zone 3",
+      "Astrakhan Standard Time", "Saratov Standard Time", "Volgograd Standard Time",
+      "Ekaterinburg Standard Time", "Omsk Standard Time", "N. Central Asia Standard Time",
+      "Altai Standard Time", "Tomsk Standard Time", "North Asia Standard Time",
+      "North Asia East Standard Time", "Yakutsk Standard Time", "Transbaikal Standard Time",
+      "Vladivostok Standard Time", "Sakhalin Standard Time", "Magadan Standard Time",
+      "Russia Time Zone 10", "Russia Time Zone 11"
     ]
   },
   {
     "code": "BY",
     "risk": "restricted",
     "order": ["snowflake", "webtunnel", "obfs4"],
-    "timeZones": ["Europe/Minsk"]
+    "timeZones": ["Europe/Minsk"],
+    "windowsTimeZones": ["Belarus Standard Time"]
   },
   {
     "code": "MM",
     "risk": "restricted",
     "order": ["webtunnel", "obfs4", "snowflake"],
-    "timeZones": ["Asia/Yangon", "Asia/Rangoon"]
+    "timeZones": ["Asia/Yangon", "Asia/Rangoon"],
+    "windowsTimeZones": ["Myanmar Standard Time"]
   },
   {
     "code": "AZ",
     "risk": "restricted",
     "order": ["webtunnel", "snowflake", "obfs4"],
-    "timeZones": ["Asia/Baku"]
+    "timeZones": ["Asia/Baku"],
+    "windowsTimeZones": ["Azerbaijan Standard Time"]
   },
   {
     "code": "AE",
     "risk": "restricted",
     "order": ["webtunnel", "snowflake", "obfs4"],
-    "timeZones": ["Asia/Dubai"]
+    "timeZones": ["Asia/Dubai"],
+    "windowsTimeZones": ["Arabian Standard Time"]
   },
   {
     "code": "SY",
     "risk": "restricted",
     "order": ["webtunnel", "snowflake", "obfs4"],
-    "timeZones": ["Asia/Damascus"]
+    "timeZones": ["Asia/Damascus"],
+    "windowsTimeZones": ["Syria Standard Time"]
   },
   {
     "code": "KZ",
@@ -70,132 +87,156 @@
     "timeZones": [
       "Asia/Almaty", "Asia/Qyzylorda", "Asia/Qostanay", "Asia/Aqtobe", "Asia/Aqtau", "Asia/Atyrau",
       "Asia/Oral"
+    ],
+    "windowsTimeZones": [
+      "West Asia Standard Time", "Central Asia Standard Time", "Qyzylorda Standard Time"
     ]
   },
   {
     "code": "UZ",
     "risk": "restricted",
     "order": ["webtunnel", "snowflake", "obfs4"],
-    "timeZones": ["Asia/Tashkent", "Asia/Samarkand"]
+    "timeZones": ["Asia/Tashkent", "Asia/Samarkand"],
+    "windowsTimeZones": ["West Asia Standard Time"]
   },
   {
     "code": "TJ",
     "risk": "restricted",
     "order": ["webtunnel", "snowflake", "obfs4"],
-    "timeZones": ["Asia/Dushanbe"]
+    "timeZones": ["Asia/Dushanbe"],
+    "windowsTimeZones": ["West Asia Standard Time"]
   },
   {
     "code": "EG",
     "risk": "restricted",
     "order": ["obfs4", "snowflake", "webtunnel"],
-    "timeZones": ["Africa/Cairo", "Egypt"]
+    "timeZones": ["Africa/Cairo", "Egypt"],
+    "windowsTimeZones": ["Egypt Standard Time"]
   },
   {
     "code": "SA",
     "risk": "restricted",
     "order": ["obfs4", "snowflake", "webtunnel"],
-    "timeZones": ["Asia/Riyadh"]
+    "timeZones": ["Asia/Riyadh"],
+    "windowsTimeZones": ["Arab Standard Time"]
   },
   {
     "code": "VN",
     "risk": "restricted",
     "order": ["obfs4", "snowflake", "webtunnel"],
-    "timeZones": ["Asia/Ho_Chi_Minh", "Asia/Saigon"]
+    "timeZones": ["Asia/Ho_Chi_Minh", "Asia/Saigon"],
+    "windowsTimeZones": ["SE Asia Standard Time"]
   },
   {
     "code": "ET",
     "risk": "restricted",
     "order": ["obfs4", "snowflake", "webtunnel"],
-    "timeZones": ["Africa/Addis_Ababa"]
+    "timeZones": ["Africa/Addis_Ababa"],
+    "windowsTimeZones": ["E. Africa Standard Time"]
   },
   {
     "code": "CU",
     "risk": "restricted",
     "order": ["obfs4", "snowflake", "webtunnel"],
-    "timeZones": ["America/Havana", "Cuba"]
+    "timeZones": ["America/Havana", "Cuba"],
+    "windowsTimeZones": ["Cuba Standard Time"]
   },
   {
     "code": "HK",
     "risk": "moderate",
     "order": ["obfs4", "snowflake", "webtunnel"],
-    "timeZones": ["Asia/Hong_Kong", "Hongkong"]
+    "timeZones": ["Asia/Hong_Kong", "Hongkong"],
+    "windowsTimeZones": ["China Standard Time"]
   },
   {
     "code": "PK",
     "risk": "moderate",
     "order": ["obfs4", "snowflake", "webtunnel"],
-    "timeZones": ["Asia/Karachi"]
+    "timeZones": ["Asia/Karachi"],
+    "windowsTimeZones": ["Pakistan Standard Time"]
   },
   {
     "code": "TR",
     "risk": "moderate",
     "order": ["obfs4", "snowflake", "webtunnel"],
-    "timeZones": ["Europe/Istanbul", "Asia/Istanbul", "Turkey"]
+    "timeZones": ["Europe/Istanbul", "Asia/Istanbul", "Turkey"],
+    "windowsTimeZones": ["Turkey Standard Time"]
   },
   {
     "code": "IN",
     "risk": "moderate",
     "order": ["obfs4", "snowflake", "webtunnel"],
-    "timeZones": ["Asia/Kolkata", "Asia/Calcutta"]
+    "timeZones": ["Asia/Kolkata", "Asia/Calcutta"],
+    "windowsTimeZones": ["India Standard Time"]
   },
   {
     "code": "ID",
     "risk": "moderate",
     "order": ["obfs4", "snowflake", "webtunnel"],
-    "timeZones": ["Asia/Jakarta", "Asia/Pontianak", "Asia/Makassar", "Asia/Jayapura"]
+    "timeZones": ["Asia/Jakarta", "Asia/Pontianak", "Asia/Makassar", "Asia/Jayapura"],
+    "windowsTimeZones": ["SE Asia Standard Time"]
   },
   {
     "code": "BD",
     "risk": "moderate",
     "order": ["obfs4", "snowflake", "webtunnel"],
-    "timeZones": ["Asia/Dhaka", "Asia/Dacca"]
+    "timeZones": ["Asia/Dhaka", "Asia/Dacca"],
+    "windowsTimeZones": ["Bangladesh Standard Time"]
   },
   {
     "code": "QA",
     "risk": "moderate",
     "order": ["obfs4", "snowflake", "webtunnel"],
-    "timeZones": ["Asia/Qatar"]
+    "timeZones": ["Asia/Qatar"],
+    "windowsTimeZones": ["Arab Standard Time"]
   },
   {
     "code": "BH",
     "risk": "moderate",
     "order": ["obfs4", "snowflake", "webtunnel"],
-    "timeZones": ["Asia/Bahrain"]
+    "timeZones": ["Asia/Bahrain"],
+    "windowsTimeZones": ["Arab Standard Time"]
   },
   {
     "code": "OM",
     "risk": "moderate",
     "order": ["obfs4", "snowflake", "webtunnel"],
-    "timeZones": ["Asia/Muscat"]
+    "timeZones": ["Asia/Muscat"],
+    "windowsTimeZones": ["Arabian Standard Time"]
   },
   {
     "code": "JO",
     "risk": "moderate",
     "order": ["obfs4", "snowflake", "webtunnel"],
-    "timeZones": ["Asia/Amman"]
+    "timeZones": ["Asia/Amman"],
+    "windowsTimeZones": ["Jordan Standard Time"]
   },
   {
     "code": "KW",
     "risk": "moderate",
     "order": ["obfs4", "snowflake", "webtunnel"],
-    "timeZones": ["Asia/Kuwait"]
+    "timeZones": ["Asia/Kuwait"],
+    "windowsTimeZones": ["Arab Standard Time"]
   },
   {
     "code": "IQ",
     "risk": "moderate",
     "order": ["obfs4", "snowflake", "webtunnel"],
-    "timeZones": ["Asia/Baghdad"]
+    "timeZones": ["Asia/Baghdad"],
+    "windowsTimeZones": ["Arabic Standard Time"]
   },
   {
     "code": "VE",
     "risk": "moderate",
     "order": ["obfs4", "snowflake", "webtunnel"],
-    "timeZones": ["America/Caracas"]
+    "timeZones": ["America/Caracas"],
+    "windowsTimeZones": ["Venezuela Standard Time"]
   },
   {
     "code": "MO",
     "risk": "unknown",
     "order": [],
-    "timeZones": ["Asia/Macau", "Asia/Macao"]
+    "timeZones": ["Asia/Macau", "Asia/Macao"],
+    "windowsTimeZones": ["China Standard Time"]
   }
 ]

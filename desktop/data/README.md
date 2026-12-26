@@ -8,7 +8,8 @@ with its reason. All files are UTF-8 without a byte order mark and end their lin
 ## countries.json
 
 How hard a country makes it to reach Tor (`moderate`, `restricted`, `severe`), which kinds of bridges are tried there
-first, and which IANA time zones hint at the country. `unknown` is for neighbours that must not be taken for one of the
+first, and which IANA time zones hint at the country. `windowsTimeZones` are the names that Windows has for them, taken from
+OnionHop 3.13; the Android app does not need them. Windows often has one zone for several countries. `unknown` is for neighbours that must not be taken for one of the
 others. It comes from `Risk.kt` and `TimeZones.kt` in `android/core`. It is changed by hand, here and there at the same
 time. Where `circumvention-map.json` lists a country, the order starts as it does there.
 
