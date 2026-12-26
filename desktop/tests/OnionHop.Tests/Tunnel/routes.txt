@@ -122,13 +122,23 @@ mail    | 198.51.100.7                 | tcp 443  | direct [W]            | dire
 chat    | check.example                | tcp 443  | Tor, login c4D5 [LW]  | Tor, login c4D5 [L]
 tor     | check.example                | tcp 443  | Tor, login c4D5       | Tor, login c4D5
 chat    | check.example                | tcp 80   | direct                | direct
-nobody  | 192.0.2.80                   | tcp 3128 | direct                | direct
+other   | 192.0.2.80                   | tcp 3128 | direct                | direct
 mail    | 192.0.2.80                   | tcp 3128 | Tor, login a1B2       | Tor, login a1B2
 
 mail    | 192.0.2.1 (tracker.example)  | tcp 443  | refused [LW]          | refused [L]
 mail    | 192.0.2.1 (bank.example)     | tcp 443  | direct                | direct
 mail    | 192.0.2.1 (site.example)     | tcp 443  | Tor, login a1B2 [LW]  | Tor, login a1B2 [L]
 mail    | 192.0.2.1 (tracker.example)  | tcp 22   | Tor, login a1B2       | Tor, login a1B2
+
+# case in configs | program | where it goes with "site.example, tcp 443", on Linux
+== programs
+program-by-name | /usr/lib/FireFox/FIREFOX                    | Tor, login a1B2
+program-by-name | /usr/bin/telegram-desktop                   | direct
+program-by-name | /usr/lib/firefox/crashreporter              | Tor
+program-folder  | /opt/google/chrome/chrome_crashpad          | Tor, login a1B2
+program-folder  | /opt/google/chrome-beta/chrome              | Tor
+snap            | /snap/firefox/9387/usr/lib/firefox/firefox  | Tor, login a1B2
+snap            | /snap/firefox-esr/1/usr/lib/firefox/firefox | Tor
 
 # program | name | type | Linux | Windows, where the system itself asks for all programs
 # fake: a made-up address. network, through-tor: this server is asked. empty: there is no such thing. not there: no such name.

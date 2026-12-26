@@ -76,6 +76,14 @@ public sealed class RuleOrderTests
         Assert.Equal("direct", Connect(walk, TunnelSystem.Linux, "tor", "192.168.1.9", "tcp", 9001));
     }
 
+    [Fact]
+    public void Each_way_to_choose_a_program_finds_it() => Found.Nothing(Tables["programs"].Select(row =>
+    {
+        var (plan, environment) = TunnelCases.All[$"{row[0]}.linux"];
+        var goes = new RuleWalk(SingBoxConfig.Build(plan, environment), World).Connect(row[1], "site.example", "tcp", 443);
+        return goes == row[2] ? null : $"{row[0]}, {row[1]}: expected {row[2]}, but {goes}";
+    }).OfType<string>());
+
     /// <summary>WireGuard sends from the kernel, which has no program. Only Linux tells the kernel from a program that is gone.</summary>
     [Theory]
     [InlineData(TunnelSystem.Linux, TrafficPath.Direct, "direct")]

@@ -45,7 +45,7 @@ internal static class NameRules
         var unknown = system == TunnelSystem.Windows ? Empty : Empty with { Rcode = "NXDOMAIN" };
         return
         [
-            // There is no made-up IPv6 address then, and an error instead of an empty answer would cost time.
+            // The strict route then closes IPv6 for every program, on Windows also to the printer next door.
             .. plan.Options.Ipv6 ? Array.Empty<Rule>() : [Answer(new Rule { QueryType = ["AAAA"] }, Empty)],
             Fake(new Rule { Domain = [plan.Check.Name] }),
             // By name alone and never by program: the system asks for all programs.

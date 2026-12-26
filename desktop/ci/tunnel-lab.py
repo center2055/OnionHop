@@ -357,6 +357,7 @@ class Lab:
             wrong = [problem for row in rows if (problem := self.connection(row, column))]
             time.sleep(1)
             self.stop(card)
+        # tcpdump says goodbye with an empty line.
         return wrong, self.wire.read_text().strip().splitlines()
 
     def table(self, name, column):
@@ -388,22 +389,29 @@ class Lab:
         self.say(f"- planted fault, {title}: {len(wrong)} rows wrong and {len(packets)} packets on the network card (expected both above 0)")
         return [] if wrong and packets else [f"The planted fault was not found: {title}"]
 
+    def programs(self):
+        wrong = []
+        for case in dict.fromkeys(row[0] for row in TABLES["programs"]):
+            box = self.tunnel(case)
+            rows = [[path, "site.example", "tcp 443", expected] for name, path, expected in TABLES["programs"] if name == case]
+            wrong += [f"{case}: {problem}" for row in rows if (problem := self.connection(row, 3))]
+            self.stop(box)
+        self.say(f"- ways to choose a program: **{len(TABLES['programs']) - len(wrong)} of {len(TABLES['programs'])}** rows as in the table")
+        return wrong
+
     def without_ipv6(self):
         """The network has IPv6 and the tunnel has not. Nothing may leave by IPv6, and the printer is still found."""
-        outside = [["mail", "2001:db8::1", "tcp 443", "refused"], ["mail", "2001:db8::1", "udp 443", "refused"]]
         inside = [["mail", "printer.lan", "tcp 631", "direct"], ["mail", "site.example", "tcp 443", "Tor"]]
         box = self.tunnel("no-ipv6")
-        wrong, packets = self.capture(outside, 3)
+        wrong, packets = self.capture([["mail", "2001:db8::1", way, "refused"] for way in ("tcp 443", "udp 443")], 3)
         wrong += [problem for row in inside if (problem := self.connection(row, 3))]
-        self.stop(box)
-        box = self.tunnel("no-ipv6", lambda config: config["dns"]["rules"].pop(0))
-        self.say(f"- no-ipv6 without the rule for AAAA: printer.lan AAAA {self.run('mail', 'ask', ROUTER, 'printer.lan', 'AAAA')}, site.example AAAA {self.run('mail', 'ask', ROUTER, 'site.example', 'AAAA')}, {self.connection(inside[0], 3)}, {self.connection(inside[1], 3)}")
+        wrong += [f"{name} has an IPv6 address" for name in ("printer.lan", "site.example") if self.run("mail", "ask", ROUTER, name, "AAAA") != "empty"]
         self.stop(box)
         subprocess.run(["ip", "netns", "exec", "pc", "sysctl", "-qw", "net.ipv6.conf.all.disable_ipv6=1"], check=True, timeout=20)
         box = self.tunnel("no-ipv6")
-        wrong += [f"without IPv6 in the system: {problem}" for row in inside if (problem := self.connection(row, 3))]
+        wrong += [f"IPv6 is off in the system: {problem}" for row in inside if (problem := self.connection(row, 3))]
         self.stop(box)
-        self.say(f"- no-ipv6: {len(wrong)} of 6 rows wrong, {len(packets)} packets on the network card while the Tor program tried IPv6 (expected both 0)")
+        self.say(f"- no-ipv6: **{8 - len(wrong)} of 8** answers right, **{len(packets)} packets** on the network card while the Tor program tried IPv6 (expected 0)")
         return [f"no-ipv6: {problem}" for problem in wrong + packets[:5]]
 
     def everything(self):
@@ -414,7 +422,7 @@ class Lab:
                                lambda row: row[0] == "mail" and row[4].startswith("Tor") and "onion" not in row[1])
         problems += self.fault("packets without a program are not refused", lambda rule: rule.get("type") == "logical" and rule["action"] == "reject",
                                lambda row: row[0] == "nobody" and row[2].startswith("udp"))
-        return problems + self.without_ipv6()
+        return problems + self.programs() + self.without_ipv6()
 
 
 def main(box, results):
