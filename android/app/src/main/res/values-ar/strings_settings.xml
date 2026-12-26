@@ -61,6 +61,12 @@
     <string name="about_text">يمرّر OnionHop تطبيقاتك عبر شبكة Tor. وهو مجاني ومفتوح المصدر.</string>
     <string name="about_version">الإصدار %1$s</string>
     <string name="about_tor_version">مع Tor %1$s</string>
+    <string name="about_check">البحث عن تحديثات</string>
+    <string name="about_check_hint">يفعل OnionHop ذلك أيضًا تلقائيًا مرة في اليوم.</string>
+    <string name="about_check_not_connected">اتصل أولًا، لأن OnionHop يسأل عبر Tor.</string>
+    <string name="about_check_asking">جارٍ البحث عبر Tor</string>
+    <string name="about_check_newest">لديك أحدث إصدار.</string>
+    <string name="about_check_no_answer">لا يوجد رد. أعد المحاولة لاحقًا.</string>
     <string name="about_website">الموقع الإلكتروني</string>
     <string name="about_source">الشفرة المصدرية</string>
     <string name="about_issues">الإبلاغ عن مشكلة</string>

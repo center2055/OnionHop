@@ -61,6 +61,12 @@
     <string name="about_text">&#x200F;OnionHop برنامه‌های شما را از شبکه Tor عبور می‌دهد. رایگان و متن‌باز است.</string>
     <string name="about_version">نسخه %1$s</string>
     <string name="about_tor_version">با Tor %1$s</string>
+    <string name="about_check">بررسی به‌روزرسانی</string>
+    <string name="about_check_hint">این کار را OnionHop روزی یک بار خودش هم انجام می‌دهد.</string>
+    <string name="about_check_not_connected">اول متصل شوید، چون OnionHop از راه Tor می‌پرسد.</string>
+    <string name="about_check_asking">در حال پرسیدن از راه Tor</string>
+    <string name="about_check_newest">شما جدیدترین نسخه را دارید.</string>
+    <string name="about_check_no_answer">پاسخی نیامد. بعداً دوباره تلاش کنید.</string>
     <string name="about_website">وب‌سایت</string>
     <string name="about_source">کد منبع</string>
     <string name="about_issues">اعلام مشکل</string>

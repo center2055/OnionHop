@@ -153,7 +153,7 @@ class AppActivity : AppCompatActivity() {
         val needsReconnect = connection.needsReconnect(choicesInUse, remember(settings) { settings.connectChoices() })
         OnionHopScreens(
             connection, systemVpn.lockdown, needsReconnect, actions, settings, app::changeSettings, app.logBook,
-            Notices(newVersion), app.torVersion,
+            Notices(newVersion), app.torVersion, app.updateStatus, app::checkForUpdates,
         )
     }
 

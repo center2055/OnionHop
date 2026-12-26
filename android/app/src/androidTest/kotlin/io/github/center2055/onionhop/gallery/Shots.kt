@@ -37,6 +37,7 @@ import io.github.center2055.onionhop.connect.CheckedBridge
 import io.github.center2055.onionhop.connect.RefreshState
 import io.github.center2055.onionhop.connect.ScanPhase
 import io.github.center2055.onionhop.connect.ScanState
+import io.github.center2055.onionhop.connect.UpdateStatus
 import io.github.center2055.onionhop.core.Bootstrap
 import io.github.center2055.onionhop.core.BridgeLine
 import io.github.center2055.onionhop.core.Transport
@@ -259,7 +260,12 @@ internal val shots: List<Shot> = listOf(
     },
     Shot("locked", Destination.HOME, hasBar = false) { LockScreen(AppLook.WEATHER, onUnlock = {}) },
     Shot("logs", Destination.LOGS) { LogsScreen(remember { exampleLog() }, onBack = {}) },
-    Shot("about", Destination.ABOUT) { AboutScreen(torVersion = "0.4.9.18", onOpen = {}, onBack = {}) },
+    Shot("about", Destination.ABOUT) {
+        AboutScreen(torVersion = "0.4.9.18", onOpen = {}, onBack = {}, updateStatus = UpdateStatus.READY)
+    },
+    Shot("about-asking", Destination.ABOUT) {
+        AboutScreen(torVersion = "0.4.9.18", onOpen = {}, onBack = {}, updateStatus = UpdateStatus.ASKING)
+    },
     Shot("about-new-version", Destination.ABOUT) {
         AboutScreen(torVersion = "0.4.9.18", onOpen = {}, onBack = {}, newVersion)
     },
