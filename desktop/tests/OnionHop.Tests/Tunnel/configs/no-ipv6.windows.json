@@ -12,6 +12,8 @@
     "rules": [
       { "query_type": ["AAAA"], "action": "predefined", "rcode": "NOERROR" },
       { "query_type": ["A", "AAAA"], "domain": ["check.example"], "action": "route", "server": "fake", "rewrite_ttl": 5 },
+      { "query_type": ["A", "AAAA"], "domain_suffix": [".onion"], "action": "route", "server": "fake", "rewrite_ttl": 5 },
+      { "domain_suffix": [".onion"], "action": "predefined", "rcode": "NOERROR" },
       { "domain_regex": ["^[^.]+$", "^(_[^.]+\\.)*([^_.][^.]*\\.)?(_[^.]+\\.)*local$", "^(_[^.]+\\.)*([^_.][^.]*\\.)?(_[^.]+\\.)*lan$", "^(_[^.]+\\.)*([^_.][^.]*\\.)?(_[^.]+\\.)*home\\.arpa$"], "action": "evaluate", "server": "network" },
       { "match_response": true, "response_rcode": "NXDOMAIN", "domain_regex": ["^[^.]+$", "^(_[^.]+\\.)*([^_.][^.]*\\.)?(_[^.]+\\.)*local$", "^(_[^.]+\\.)*([^_.][^.]*\\.)?(_[^.]+\\.)*lan$", "^(_[^.]+\\.)*([^_.][^.]*\\.)?(_[^.]+\\.)*home\\.arpa$"], "action": "predefined", "rcode": "NOERROR" },
       { "domain_regex": ["^[^.]+$", "^(_[^.]+\\.)*([^_.][^.]*\\.)?(_[^.]+\\.)*local$", "^(_[^.]+\\.)*([^_.][^.]*\\.)?(_[^.]+\\.)*lan$", "^(_[^.]+\\.)*([^_.][^.]*\\.)?(_[^.]+\\.)*home\\.arpa$"], "action": "respond" },
@@ -19,8 +21,6 @@
       { "domain_suffix": [".10.in-addr.arpa", ".168.192.in-addr.arpa", ".254.169.in-addr.arpa", ".16.172.in-addr.arpa", ".17.172.in-addr.arpa", ".18.172.in-addr.arpa", ".19.172.in-addr.arpa", ".20.172.in-addr.arpa", ".21.172.in-addr.arpa", ".22.172.in-addr.arpa", ".23.172.in-addr.arpa", ".24.172.in-addr.arpa", ".25.172.in-addr.arpa", ".26.172.in-addr.arpa", ".27.172.in-addr.arpa", ".28.172.in-addr.arpa", ".29.172.in-addr.arpa", ".30.172.in-addr.arpa", ".31.172.in-addr.arpa", ".c.f.ip6.arpa", ".d.f.ip6.arpa", ".8.e.f.ip6.arpa"], "action": "evaluate", "server": "network" },
       { "match_response": true, "response_rcode": "NXDOMAIN", "domain_suffix": [".10.in-addr.arpa", ".168.192.in-addr.arpa", ".254.169.in-addr.arpa", ".16.172.in-addr.arpa", ".17.172.in-addr.arpa", ".18.172.in-addr.arpa", ".19.172.in-addr.arpa", ".20.172.in-addr.arpa", ".21.172.in-addr.arpa", ".22.172.in-addr.arpa", ".23.172.in-addr.arpa", ".24.172.in-addr.arpa", ".25.172.in-addr.arpa", ".26.172.in-addr.arpa", ".27.172.in-addr.arpa", ".28.172.in-addr.arpa", ".29.172.in-addr.arpa", ".30.172.in-addr.arpa", ".31.172.in-addr.arpa", ".c.f.ip6.arpa", ".d.f.ip6.arpa", ".8.e.f.ip6.arpa"], "action": "predefined", "rcode": "NOERROR" },
       { "domain_suffix": [".10.in-addr.arpa", ".168.192.in-addr.arpa", ".254.169.in-addr.arpa", ".16.172.in-addr.arpa", ".17.172.in-addr.arpa", ".18.172.in-addr.arpa", ".19.172.in-addr.arpa", ".20.172.in-addr.arpa", ".21.172.in-addr.arpa", ".22.172.in-addr.arpa", ".23.172.in-addr.arpa", ".24.172.in-addr.arpa", ".25.172.in-addr.arpa", ".26.172.in-addr.arpa", ".27.172.in-addr.arpa", ".28.172.in-addr.arpa", ".29.172.in-addr.arpa", ".30.172.in-addr.arpa", ".31.172.in-addr.arpa", ".c.f.ip6.arpa", ".d.f.ip6.arpa", ".8.e.f.ip6.arpa"], "action": "respond" },
-      { "query_type": ["A", "AAAA"], "domain_suffix": [".onion"], "action": "route", "server": "fake", "rewrite_ttl": 5 },
-      { "domain_suffix": [".onion"], "action": "predefined", "rcode": "NOERROR" },
       { "query_type": ["HTTPS", "SVCB"], "action": "predefined", "rcode": "NOERROR" },
       { "query_type": ["A", "AAAA"], "action": "route", "server": "fake", "rewrite_ttl": 5 },
       { "action": "evaluate", "server": "through-tor" },
@@ -49,9 +49,9 @@
       { "process_path": ["C:\\Users\\Jane Doe\\AppData\\Local\\OnionHop\\tor\\tor.exe", "C:\\Users\\Jane Doe\\AppData\\Local\\OnionHop\\tor\\lyrebird.exe", "C:\\Program Files\\OnionHop\\OnionHop.exe"], "network": ["tcp"], "action": "route", "outbound": "direct" },
       { "port": [53], "action": "hijack-dns" },
       { "ip_is_private": true, "port": [853], "action": "reject", "no_drop": true },
-      { "ip_is_private": true, "action": "route", "outbound": "direct" },
       { "domain_suffix": [".onion"], "network": ["udp", "icmp"], "action": "reject", "no_drop": true },
       { "domain_suffix": [".onion"], "action": "route", "outbound": "tor" },
+      { "ip_is_private": true, "action": "route", "outbound": "direct" },
       { "network": ["udp", "icmp"], "action": "reject", "no_drop": true }
     ],
     "final": "tor"

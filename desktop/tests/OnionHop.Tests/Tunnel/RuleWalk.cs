@@ -62,6 +62,10 @@ internal sealed class RuleWalk(string config, Outside outside)
         };
     }
 
+    /// <summary>A browser on Windows goes to the port for .onion names and says there where it wants to go.</summary>
+    public string ConnectThroughPort(string program, string target, int port) =>
+        Way(new Facts(program) { Inbound = "onion-in", Name = target, Protocol = "tcp", Port = port }, saysName: null);
+
     private string Way(Facts connection, string? saysName)
     {
         foreach (var rule in _config.GetProperty("route").GetProperty("rules").EnumerateArray())
@@ -110,6 +114,7 @@ internal sealed class RuleWalk(string config, Outside outside)
                 case "rule_set": target = target is true || Any(list => IsInList(outside.Lists[list], facts with { Address = facts.Question is null || isResponse ? facts.Address : null })); break;
                 case "port": port = port is true || Any(number => number == facts.Port.ToString(CultureInfo.InvariantCulture)); break;
                 case "port_range": port = port is true || Any(range => range.EndsWith(':') && facts.Port >= int.Parse(range[..^1], CultureInfo.InvariantCulture)); break;
+                case "inbound": others &= Any(way => way == facts.Inbound); break;
                 case "network": others &= Any(protocol => protocol == facts.Protocol); break;
                 case "process_path": others &= Any(path => path == facts.Program); break;
                 case "process_path_regex": others &= Any(pattern => facts.Program is { } program && Regex.IsMatch(program, pattern, RegexOptions.CultureInvariant)); break;
@@ -142,12 +147,14 @@ internal sealed class RuleWalk(string config, Outside outside)
         return new IPNetwork(start, bits).Contains(IPAddress.Parse(address));
     }
 
+    /// <summary>All that sing-box calls "not public", also "no address at all".</summary>
     private static bool IsPrivate(string? address) =>
-        ((string[])["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "127.0.0.0/8", "224.0.0.0/4", "fc00::/7", "fe80::/10", "ff00::/8", "::1/128"]).Any(range => InRange(address, range));
+        ((string[])["0.0.0.0/32", "::/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "127.0.0.0/8", "224.0.0.0/4", "fc00::/7", "fe80::/10", "ff00::/8", "::1/128"]).Any(range => InRange(address, range));
 
     /// <summary>What sing-box knows. Everything can be missing.</summary>
     private sealed record Facts(string? Program)
     {
+        public string Inbound { get; init; } = "tun-in";
         public string? Question { get; init; }
         public string? Name { get; init; }
         public string? Address { get; init; }

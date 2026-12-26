@@ -9,8 +9,9 @@ public sealed record RoutingPlan(
     TrafficPath Default,
     IPEndPoint TorSocks,
     // Windows refuses names that end with .onion by itself. A proxy file sends browsers with such a name to this port on
-    // this computer. Null: no such port. Other systems never get one.
+    // this computer, which takes nothing else. Null: no such port. Other systems never get one.
     int? OnionProxyPort,
+    // Two of them can fit the same program. Blocked wins, then the more exact one, then Tor.
     ImmutableArray<AppRoute> Apps,
     ImmutableArray<SiteRoute> Sites,
     // Tor, the bridge programs and OnionHop itself, as full paths. They go out before every other rule, but only with TCP:
@@ -23,7 +24,7 @@ public sealed record RoutingPlan(
     ImmutableArray<IPEndPoint> AlwaysDirect,
     NamePlan Names,
     TunnelCheck Check,
-    // Counts for the block too.
+    // Counts for the block too. Closed, the network also hears no names of devices. The user's own ranges come first.
     bool AllowLocalNetwork,
     // Which of the ranges for made-up addresses is used. Counted up at every start, so that an old address never leads to
     // another site.
@@ -46,7 +47,9 @@ public sealed record NamePlan(
     // Asked through Tor where a real address or another kind of answer is needed.
     IPEndPoint DnsThroughTor,
     // The search domains of this network, besides .local, .lan and .home.arpa. Only names with one part before the ending are
-    // at home: the system also tries every other name with the ending behind it, and the router must not see those.
+    // at home: the system also tries every other name with the ending behind it, and the router must not see those. The
+    // network says them itself, so one like "com" counts for nothing. But whoever calls his network "site.example" hears of
+    // everybody who looks for www.site.example.
     ImmutableArray<string> HomeSuffixes,
     // Names that the bridge programs look up, such as fronts. The network's DNS server is asked for them whoever wants to know:
     // the program behind a question can be told wrongly, and where the system asks for all programs not at all.

@@ -9,9 +9,11 @@ namespace OnionHop.Tunnel.SingBox;
 /// </summary>
 public static class SingBoxConfig
 {
+    private const int SmallestPacketOfIpv6 = 1280;
+
     public static string Build(RoutingPlan plan, TunnelEnvironment environment)
     {
-        plan = WithSmallNames(plan);
+        plan = WithSmallNames(Possible(plan, environment.System));
         var apps = new AppRules(plan.Apps, environment);
         var sites = new SiteRules(plan.Sites);
         var file = new ConfigFile(
@@ -30,6 +32,16 @@ public static class SingBoxConfig
     /// running program has no <see cref="TorReadySwitch"/>.
     /// </summary>
     public static bool NeedsTorReady(RoutingPlan plan) => new SiteRules(plan.Sites).ByAddress().Count > 0;
+
+    /// <summary>
+    /// Without what the system does not have. An adapter with packets below 1280 bytes gets no IPv6 address, and the tunnel
+    /// program would end at once. Without that address the tunnel still closes IPv6 for all programs.
+    /// </summary>
+    private static RoutingPlan Possible(RoutingPlan plan, TunnelSystem system) => plan with
+    {
+        OnionProxyPort = system == TunnelSystem.Windows ? plan.OnionProxyPort : null,
+        Options = plan.Options with { Ipv6 = plan.Options.Ipv6 && plan.Options.PacketSize is not < SmallestPacketOfIpv6 },
+    };
 
     /// <summary>The tunnel program makes a name small before it looks for a rule, but not the name in the rule.</summary>
     private static RoutingPlan WithSmallNames(RoutingPlan plan) => plan with

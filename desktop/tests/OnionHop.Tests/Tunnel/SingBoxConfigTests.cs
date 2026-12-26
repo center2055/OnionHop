@@ -36,11 +36,16 @@ public sealed class SingBoxConfigTests
         Assert.All(fakes, rule => Assert.Equal(5, rule.GetProperty("rewrite_ttl").GetInt32()));
     }
 
-    /// <summary>Some computers refuse the tunnel an IPv6 address (#81). Then no program may hear of one.</summary>
-    [Fact]
-    public void Without_ipv6_there_is_none_anywhere()
+    /// <summary>
+    /// Some computers refuse the tunnel an IPv6 address (#81), and all of them if its packets are smaller than IPv6 allows.
+    /// Then no program may hear of one.
+    /// </summary>
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(true, 1279)]
+    public void Without_ipv6_there_is_none_anywhere(bool wanted, int? packetSize)
     {
-        var config = Built(plan => plan with { Options = plan.Options with { Ipv6 = false } });
+        var config = Built(plan => plan with { Options = plan.Options with { Ipv6 = wanted, PacketSize = packetSize } });
         var tunnel = config.GetProperty("inbounds")[0];
 
         Assert.DoesNotContain(':', tunnel.GetProperty("address").GetRawText());
@@ -71,6 +76,7 @@ public sealed class SingBoxConfigTests
         var tunnel = Built(plan => plan with { Options = plan.Options with { PacketSize = size } }).GetProperty("inbounds")[0];
 
         Assert.Equal(size, tunnel.TryGetProperty("mtu", out var written) ? written.GetInt32() : null);
+        Assert.Equal(2, tunnel.GetProperty("address").GetArrayLength());
     }
 
     [Theory]
@@ -79,6 +85,28 @@ public sealed class SingBoxConfigTests
     [InlineData(TunnelSystem.MacOS)]
     public void Nobody_can_choose_that_programs_get_past_the_tunnel(TunnelSystem system) =>
         Assert.True(Built(plan => plan, system).GetProperty("inbounds")[0].GetProperty("strict_route").GetBoolean());
+
+    /// <summary>What no route holds goes past the tunnel.</summary>
+    [Fact]
+    public void The_quarters_on_windows_leave_no_gap()
+    {
+        var quarters = Built(plan => plan, TunnelSystem.Windows).GetProperty("inbounds")[0].GetProperty("route_address").EnumerateArray().Select(range => IPNetwork.Parse(range.GetString()!)).ToList();
+        string[] edges = ["0.0.0.1", "63.255.255.255", "64.0.0.0", "127.255.255.255", "128.0.0.0", "191.255.255.255", "192.0.0.0", "255.255.255.255", "::1", "3fff::", "4000::", "7fff::", "8000::", "bfff::", "c000::", "ffff::"];
+
+        Assert.All(edges, edge => Assert.Single(quarters, quarter => quarter.Contains(IPAddress.Parse(edge))));
+        Assert.All(quarters, quarter => Assert.Equal(2, quarter.PrefixLength));
+    }
+
+    /// <summary>Else this server would see the address of everybody who asks for a site.</summary>
+    [Fact]
+    public void The_server_behind_tor_is_asked_through_tor()
+    {
+        var config = Built(plan => plan);
+        var server = config.GetProperty("dns").GetProperty("servers").EnumerateArray().Single(entry => entry.GetProperty("tag").GetString() == "through-tor");
+        var way = config.GetProperty("outbounds").EnumerateArray().Single(entry => entry.GetProperty("tag").GetString() == server.GetProperty("detour").GetString());
+
+        Assert.Equal(("tcp", "socks", 9050), (server.GetProperty("type").GetString(), way.GetProperty("type").GetString(), way.GetProperty("server_port").GetInt32()));
+    }
 
     [Fact]
     public void The_port_for_onion_names_exists_only_on_windows_and_only_on_this_computer()
@@ -102,6 +130,17 @@ public sealed class SingBoxConfigTests
         Assert.Equal(new Dictionary<string, string?> { ["tor-names"] = "tunnel-names", ["tor-check"] = "c4D5", ["tor-app1"] = "t1", ["tor-app2"] = "t2" }, logins);
         var walk = new RuleWalk(config.GetRawText(), new Outside(new Dictionary<string, string>(), new Dictionary<string, string[]>()));
         Assert.Equal(["Tor, login t1", "Tor", "Tor, login t2", "Tor, login t1"], ((string[])["a", "b", "c", "d"]).Select(name => walk.Connect($"/usr/bin/{name}", "192.0.2.1", "tcp", 443)));
+    }
+
+    [Fact]
+    public void Each_of_200_programs_goes_its_own_way()
+    {
+        AppRoute[] apps = [.. Enumerable.Range(0, PlanCheck.MaxEntries).Select(number => new AppRoute(new(MatchKind.Name, $"app{number}"), TrafficPath.Tor, $"t{number}"))];
+        var plan = TunnelCases.WholeComputer(TunnelSystem.Linux) with { Apps = [.. apps] };
+        Assert.Null(PlanCheck.Check(plan));
+        var walk = new RuleWalk(SingBoxConfig.Build(plan, TunnelCases.Environment(TunnelSystem.Linux)), new Outside(new Dictionary<string, string>(), new Dictionary<string, string[]>()));
+
+        Assert.All(apps, app => Assert.Equal($"Tor, login {app.RouteToken}", walk.Connect($"/usr/bin/{app.Matcher.Value}", "192.0.2.1", "tcp", 443)));
     }
 
     /// <summary>The words that name a way out stand in the log, and whoever knows a login can join its circuits.</summary>
@@ -158,7 +197,7 @@ public sealed class SingBoxConfigTests
     {
         string[] with = [.. TunnelCases.All.Where(item => JsonDocument.Parse(SingBoxConfig.Build(item.Value.Plan, item.Value.Environment)).RootElement.TryGetProperty("experimental", out _)).Select(item => item.Key)];
 
-        Assert.Equal(["country", "everything", "everything-some-apps", "range"], with.Select(name => name.Split('.')[0]).Distinct().Order());
+        Assert.Equal(["country", "everything", "everything-some-apps", "home-closed", "range"], with.Select(name => name.Split('.')[0]).Distinct().Order());
         Assert.Equal(with, TunnelCases.All.Where(item => SingBoxConfig.NeedsTorReady(item.Value.Plan)).Select(item => item.Key));
     }
 

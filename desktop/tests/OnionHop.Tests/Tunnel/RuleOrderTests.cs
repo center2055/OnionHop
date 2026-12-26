@@ -60,6 +60,7 @@ public sealed class RuleOrderTests
     [InlineData("UDP is left alone for a program that goes out directly (3.7.11)", "chat", "site.example", "udp", 443, "direct")]
     [InlineData("Blocked programs do not reach the home network", "game", "192.168.1.9", "tcp", 631, "refused")]
     [InlineData("Blocked sites win over direct ones (#55)", "mail", "ads.bank.example", "tcp", 443, "refused")]
+    [InlineData("Own rules come before the one for the home network (#55)", "chat", "192.168.1.66", "tcp", 631, "refused")]
     [InlineData("The check goes through Tor although OnionHop itself goes out directly", "tor", "check.example", "tcp", 443, "Tor, login c4D5")]
     public void The_order_that_was_wrong_before_is_right(string why, string program, string target, string protocol, int port, string expected)
     {
@@ -70,13 +71,65 @@ public sealed class RuleOrderTests
     }
 
     [Fact]
-    public void A_closed_home_network_is_closed_for_all_but_tor()
+    public void A_closed_home_network_is_closed_for_all_but_tor_and_what_the_user_has_chosen()
     {
-        var walk = Walk(Everything(TunnelSystem.Linux, TrafficPath.Direct) with { AllowLocalNetwork = false }, TunnelSystem.Linux);
+        var plan = Everything(TunnelSystem.Linux, TrafficPath.Direct) with { AllowLocalNetwork = false };
+        var walk = Walk(plan with { Sites = plan.Sites.Add(new(SiteKind.AddressRange, "192.168.1.77", TrafficPath.Direct, [])) }, TunnelSystem.Linux);
 
         Assert.Equal("refused", Connect(walk, TunnelSystem.Linux, "chat", "192.168.1.9", "tcp", 631));
-        Assert.Equal("refused", Connect(walk, TunnelSystem.Linux, "other", "printer.lan", "tcp", 631));
+        Assert.Equal("direct", Connect(walk, TunnelSystem.Linux, "chat", "192.168.1.77", "tcp", 631));
+        Assert.Equal("refused", Connect(walk, TunnelSystem.Linux, "chat", "192.168.1.77", "tcp", 853));
         Assert.Equal("direct", Connect(walk, TunnelSystem.Linux, "tor", "192.168.1.9", "tcp", 9001));
+    }
+
+    /// <summary>In a cafe the network is a stranger. It must not hear what the computers in it look for.</summary>
+    [Theory]
+    [InlineData(TunnelSystem.Linux, "not there")]
+    [InlineData(TunnelSystem.Windows, "empty")]
+    public void A_closed_home_network_hears_no_names_but_those_of_the_bridge_programs(TunnelSystem system, string expected)
+    {
+        var walk = Walk(Everything(system, TrafficPath.Tor) with { AllowLocalNetwork = false }, system);
+
+        Assert.Equal([expected, expected, expected], ((string[])["printer", "printer.lan", "printer.corp.example"]).Select(name => walk.Ask(null, name)));
+        Assert.Equal(expected, walk.Ask(null, "9.1.168.192.in-addr.arpa", "PTR"));
+        Assert.Equal("network", walk.Ask(null, "front.example"));
+    }
+
+    /// <summary>The network itself says what its search domain is, so a strange one could ask for the names of all sites.</summary>
+    [Theory]
+    [InlineData("com", "site.com", "fake")]
+    [InlineData("com", "www.site.com", "fake")]
+    [InlineData("home", "printer.home", "network")]
+    [InlineData("home", "www.site.example.home", "not there")]
+    [InlineData("abc.onion", "abc.onion", "fake")]
+    [InlineData("abc.onion", "a.b.abc.onion", "fake")]
+    public void No_search_domain_brings_the_names_of_sites_to_the_network(string searchDomain, string name, string expected)
+    {
+        var plan = Everything(TunnelSystem.Linux, TrafficPath.Tor);
+
+        Assert.Equal(expected, Walk(plan with { Names = plan.Names with { HomeSuffixes = [searchDomain], EngineNames = [] } }, TunnelSystem.Linux).Ask(null, name));
+    }
+
+    /// <summary>A name with .onion can also stand in a bridge line.</summary>
+    [Fact]
+    public void No_bridge_brings_an_onion_name_to_the_network()
+    {
+        var plan = Everything(TunnelSystem.Linux, TrafficPath.Tor);
+
+        Assert.Equal("fake", Walk(plan with { Names = plan.Names with { EngineNames = ["abc.onion"] } }, TunnelSystem.Linux).Ask(null, "abc.onion"));
+    }
+
+    /// <summary>Every program on the computer can use this port, and with "only some apps" the way out behind it would be the direct one.</summary>
+    [Theory]
+    [InlineData(TrafficPath.Tor)]
+    [InlineData(TrafficPath.Direct)]
+    public void The_port_for_onion_names_is_for_nothing_else(TrafficPath rest)
+    {
+        var walk = Walk(Everything(TunnelSystem.Windows, rest) with { OnionProxyPort = 9081 }, TunnelSystem.Windows);
+        string Through(string program, string target) => walk.ConnectThroughPort(TunnelCases.Program(TunnelSystem.Windows, program), target, 80);
+
+        Assert.Equal(["Tor, login a1B2", "Tor", "Tor", "refused"], ((string[])["mail", "chat", "other", "game"]).Select(program => Through(program, "abc.onion")));
+        Assert.All((string[])["site.example", "bank.example", "printer.lan", "abc.onion."], target => Assert.Equal("refused", Through("chat", target)));
     }
 
     [Fact]

@@ -8,6 +8,12 @@ internal static class HomeNames
 
     private static IReadOnlyList<string> UsualEndings { get; } = ["local", "lan", "home.arpa"];
 
+    /// <summary>
+    /// Endings with a single part that exist on no public server (RFC 6762, appendix G). Any other one is left out: a strange
+    /// network that calls itself "com" would else hear of every site that ends with it.
+    /// </summary>
+    private static IReadOnlyList<string> PrivateEndings { get; } = ["home", "corp", "internal", "intranet", "private", "localdomain"];
+
     /// <summary>The questions "which name has this address" for the private ranges.</summary>
     public static IReadOnlyList<string> Reverse { get; } =
     [
@@ -22,5 +28,6 @@ internal static class HomeNames
 
     public static IReadOnlyList<string> Below(IEnumerable<string> searchDomains) => [.. Endings(searchDomains).Select(ending => "." + ending)];
 
-    private static IEnumerable<string> Endings(IEnumerable<string> searchDomains) => UsualEndings.Concat(searchDomains).Distinct();
+    private static IEnumerable<string> Endings(IEnumerable<string> searchDomains) =>
+        UsualEndings.Concat(searchDomains.Where(ending => ending.Contains('.', StringComparison.Ordinal) || PrivateEndings.Contains(ending))).Distinct();
 }

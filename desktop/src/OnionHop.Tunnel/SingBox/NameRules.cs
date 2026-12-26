@@ -48,21 +48,25 @@ internal static class NameRules
             // The strict route then closes IPv6 for every program, on Windows also to the printer next door.
             .. plan.Options.Ipv6 ? Array.Empty<Rule>() : [Answer(new Rule { QueryType = ["AAAA"] }, Empty)],
             Fake(new Rule { Domain = [plan.Check.Name] }),
+            // Before everything that asks the network, whatever that calls its own ending: a name with .onion never leaves.
+            Fake(new Rule { DomainSuffix = [".onion"] }),
+            Answer(new Rule { DomainSuffix = [".onion"] }, unknown),
             // By name alone and never by program: the system asks for all programs.
             .. plan.Names.EngineNames.IsEmpty ? [] : Ask(new Rule { Domain = plan.Names.EngineNames }, Network, system),
             .. apps.Blocked.Select(rule => rule.Refused()),
-            .. Ask(new Rule { DomainRegex = HomeNames.Patterns(plan.Names.HomeSuffixes) }, Network, system),
+            .. AtHome(new Rule { DomainRegex = HomeNames.Patterns(plan.Names.HomeSuffixes) }),
             // The system tries every name with the endings of the network behind it. The router must not see those.
             Answer(new Rule { DomainSuffix = HomeNames.Below(plan.Names.HomeSuffixes) }, unknown),
-            .. Ask(new Rule { DomainSuffix = HomeNames.Reverse }, Network, system),
-            Fake(new Rule { DomainSuffix = [".onion"] }),
-            Answer(new Rule { DomainSuffix = [".onion"] }, unknown),
+            .. AtHome(new Rule { DomainSuffix = HomeNames.Reverse }),
             // These answers can hold real addresses, and a browser would use them.
             Answer(new Rule { QueryType = ["HTTPS", "SVCB"] }, Empty),
             .. sites.ByAddress().Count > 0 ? ByAddress(sites) : [],
             Fake(new Rule()),
             .. Ask(new Rule(), ThroughTor, system),
         ];
+
+        // Nobody can reach a device in a closed home network, so nobody there has to hear its name.
+        IEnumerable<Rule> AtHome(Rule names) => plan.AllowLocalNetwork ? Ask(names, Network, system) : [Answer(names, unknown)];
     }
 
     /// <summary>A country or a range can only be told by the real address of a site (#55, #68, #92).</summary>

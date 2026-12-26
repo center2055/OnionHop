@@ -20,7 +20,7 @@ country.example          | 198.51.100.7
 badcountry.example       | 198.51.100.200
 tracker.example          | 192.0.2.30
 ads.example              | 192.0.2.31
-check.example            | 192.0.2.40
+check.example            | 198.51.100.40
 range.example            | 203.0.113.9
 badrange.example         | 203.0.113.200
 printer                  | 192.168.1.9
@@ -86,6 +86,7 @@ mail    | fd6f:6e69:6f6e:5::1          | tcp 443  | refused [LW]          | refu
 mail    | printer.lan                  | tcp 631  | direct [L]            | direct
 mail    | 192.168.1.9                  | tcp 631  | direct [L]            | direct
 mail    | 192.168.1.9                  | udp 161  | direct                | direct
+mail    | 192.168.1.66                 | tcp 631  | refused               | refused
 other   | 192.168.1.9                  | tcp 631  | direct                | direct
 game    | 192.168.1.9                  | tcp 631  | refused [L]           | refused
 
@@ -122,13 +123,18 @@ mail    | 198.51.100.7                 | tcp 443  | direct [W]            | dire
 chat    | check.example                | tcp 443  | Tor, login c4D5 [LW]  | Tor, login c4D5 [L]
 tor     | check.example                | tcp 443  | Tor, login c4D5       | Tor, login c4D5
 chat    | check.example                | tcp 80   | direct                | direct
+mail    | check.example                | udp 443  | refused               | refused
 other   | 192.0.2.80                   | tcp 3128 | direct                | direct
+other   | 192.0.2.80                   | udp 3128 | refused               | direct
+other   | 192.0.2.80                   | tcp 443  | Tor                   | direct
 mail    | 192.0.2.80                   | tcp 3128 | Tor, login a1B2       | Tor, login a1B2
 
 mail    | 192.0.2.1 (tracker.example)  | tcp 443  | refused [LW]          | refused [L]
 mail    | 192.0.2.1 (bank.example)     | tcp 443  | direct                | direct
 mail    | 192.0.2.1 (site.example)     | tcp 443  | Tor, login a1B2 [LW]  | Tor, login a1B2 [L]
 mail    | 192.0.2.1 (tracker.example)  | tcp 22   | Tor, login a1B2       | Tor, login a1B2
+mail    | 203.0.113.9 (ads.example)    | tcp 443  | refused               | refused
+chat    | 192.0.2.1 (tracker.example)  | udp 443  | direct                | direct
 
 # case in configs | program | where it goes with "site.example, tcp 443", on Linux
 == programs
@@ -139,6 +145,15 @@ program-folder  | /opt/google/chrome/chrome_crashpad          | Tor, login a1B2
 program-folder  | /opt/google/chrome-beta/chrome              | Tor
 snap            | /snap/firefox/9387/usr/lib/firefox/firefox  | Tor, login a1B2
 snap            | /snap/firefox-esr/1/usr/lib/firefox/firefox | Tor
+strange-letters | /opt/Größe ^a+b.c$ (x86) {2} 'q' "z" \w 測試  | Tor, login a1B2
+strange-letters | /opt/Größe ^aab.c$ (x86) {2} 'q' "z" \w 測試  | Tor
+program-twice   | /opt/suite/office                           | Tor, login a1B2
+program-twice   | /opt/suite/tools/clock                      | direct
+program-twice   | /opt/suite/tools/mail                       | Tor, login e6F7
+program-twice   | /opt/suite/tools/notes                      | Tor
+program-twice   | /opt/suite/games/chess                      | refused
+program-twice   | /snap/firefox/1/firefox                     | Tor, login a1B2
+program-twice   | /snap/chat/1/chat                           | direct
 
 # program | name | type | Linux | Windows, where the system itself asks for all programs
 # fake: a made-up address. network, through-tor: this server is asked. empty: there is no such thing. not there: no such name.
@@ -169,6 +184,7 @@ mail    | 9.0.20.172.in-addr.arpa            | PTR   | network            | netw
 mail    | 1.2.0.192.in-addr.arpa             | PTR   | through-tor [L]    | through-tor
 mail    | abc.onion                          | A     | fake [L]           | fake [W]
 mail    | abc.onion                          | TXT   | not there [L]      | empty [W]
+mail    | a.abc.onion                        | A     | fake               | fake
 bridge  | front.example                      | A     | network [L]        | network [W]
 game    | front.example                      | A     | network            | network
 mail    | check.example                      | A     | fake [L]           | fake [W]

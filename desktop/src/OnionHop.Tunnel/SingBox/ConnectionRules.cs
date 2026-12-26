@@ -11,6 +11,8 @@ internal static class ConnectionRules
     /// <summary>Tor carries neither of them.</summary>
     private static IReadOnlyList<string> UdpAndPing { get; } = ["udp", "icmp"];
 
+    private static Rule AtHome { get; } = new() { IpIsPrivate = true };
+
     public static IReadOnlyList<Rule> Build(RoutingPlan plan, AppRules apps, SiteRules sites, TunnelSystem system) =>
     [
         // Only a safety net: the tunnel program takes these questions before it reads the rules.
@@ -23,11 +25,17 @@ internal static class ConnectionRules
         // After Tor and its programs: relays, bridges and Snowflake's helpers also stand on port 53.
         new Rule { Port = [53], Action = TakeOverQuestion },
         .. apps.Blocked.Select(rule => rule.Refused()),
-        .. Home(plan.AllowLocalNetwork),
+        // The router must not see names on the encrypted way either. A program then asks on port 53, which the tunnel takes.
+        (AtHome with { Port = [853] }).Refused(),
         .. Onion(apps),
+        // Its port on Windows is for nothing else, and what is not .onion would take the way of the program that asks.
+        .. plan.OnionProxyPort is null ? Array.Empty<Rule>() : [new Rule { Inbound = [Inbounds.OnionPort] }.Refused()],
         .. Sites(sites),
-        .. apps.Direct.Select(rule => rule.To(Outbounds.Direct)),
-        .. apps.ThroughTor.SelectMany(way => (Rule[])[(way.App with { Network = UdpAndPing }).Refused(), way.App.To(way.Outbound)]),
+        // After the ranges of the user, such as one printer in a closed home network or one blocked camera (#55).
+        plan.AllowLocalNetwork ? AtHome.To(Outbounds.Direct) : AtHome.Refused(),
+        .. apps.Allowed.SelectMany(way => way.Outbound == Outbounds.Direct
+            ? (Rule[])[way.App.To(Outbounds.Direct)]
+            : [(way.App with { Network = UdpAndPing }).Refused(), way.App.To(way.Outbound)]),
         .. plan.Default == TrafficPath.Tor ? RestThroughTor(plan) : RestDirect(system),
     ];
 
@@ -39,15 +47,6 @@ internal static class ConnectionRules
 
         // Questions on port 53 stay out of this, because the sender of a single packet can be guessed wrong.
         if (plan.EngineUdp) yield return (engine with { Network = ["udp"], PortRange = ["1024:"] }).To(Outbounds.Direct);
-    }
-
-    private static IEnumerable<Rule> Home(bool allowed)
-    {
-        var home = new Rule { IpIsPrivate = true };
-        if (!allowed) return [home.Refused()];
-
-        // The router must not see names on the encrypted way either. A program then asks on port 53, which the tunnel takes.
-        return [(home with { Port = [853] }).Refused(), home.To(Outbounds.Direct)];
     }
 
     private static IEnumerable<Rule> Onion(AppRules apps)
@@ -85,15 +84,11 @@ internal static class ConnectionRules
 
     private static IEnumerable<Rule> RestDirect(TunnelSystem system)
     {
-        var withoutName = new Rule { ProcessPathRegex = AnyProgram, Invert = true };
+        // Packets of the Linux kernel itself have no program, such as those of WireGuard, but they have an owner.
+        if (system == TunnelSystem.Linux) yield return new Rule { Network = ["udp"], UserId = [0] }.To(Outbounds.Direct);
 
-        // Packets of the Linux kernel itself have no program either, such as those of WireGuard.
-        if (system == TunnelSystem.Linux) yield return Both(new Rule { Network = ["udp"], UserId = [0] }, withoutName).To(Outbounds.Direct);
-
-        // A program that closes its socket right after sending is not found any more. It could be one that belongs into Tor.
-        yield return Both(new Rule { Network = ["udp"] }, withoutName).Refused();
+        // A program that closes its socket right after sending is not found any more, and neither is its owner. It could be
+        // one that belongs into Tor. A rule made of two, because "invert" turns a whole rule around.
+        yield return new Rule { Type = "logical", Mode = "and", Rules = [new() { Network = ["udp"] }, new() { ProcessPathRegex = AnyProgram, Invert = true }] }.Refused();
     }
-
-    /// <summary>A rule made of two, because "invert" turns a whole rule around.</summary>
-    private static Rule Both(Rule one, Rule other) => new() { Type = "logical", Mode = "and", Rules = [one, other] };
 }

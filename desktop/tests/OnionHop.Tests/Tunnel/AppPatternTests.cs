@@ -77,6 +77,7 @@ public sealed class AppPatternTests
     [InlineData(MatchKind.StorePackage, "Some.App_0123456789abc", @"C:\Program Files\WindowsApps\Some.App_2.1.0.0_x64__0123456789abc\app\a.exe", true)]
     [InlineData(MatchKind.StorePackage, "Some.App_0123456789abc", @"D:\WindowsApps\some.app_2.1.0.0_x64__0123456789ABC\a.exe", true)]
     [InlineData(MatchKind.StorePackage, "Some.App_0123456789abc", @"C:\Program Files\WindowsApps\Some.App_2.1.0.0_x64__zzz3456789abc\a.exe", false)]
+    [InlineData(MatchKind.StorePackage, "Some.App_0123456789abc", @"C:\Program Files\WindowsApps\Some.App_2.1.0.0_x64__zzz3456789abc\x_0123456789abc\a.exe", false)]
     [InlineData(MatchKind.StorePackage, "Some.App_0123456789abc", @"C:\Program Files\WindowsApps\Some.App.Beta_2.1.0.0_x64__0123456789abc\a.exe", false)]
     [InlineData(MatchKind.StorePackage, "Some.App_0123456789abc", @"C:\Users\Jane Doe\WindowsApps\Some.App_2.1.0.0_x64__0123456789abc\a.exe", false)]
     public void Files_folders_and_store_packages_are_found_by_their_path_on_windows(MatchKind kind, string value, string path, bool fits) =>

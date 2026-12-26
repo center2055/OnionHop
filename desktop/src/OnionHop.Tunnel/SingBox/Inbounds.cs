@@ -3,9 +3,11 @@ namespace OnionHop.Tunnel.SingBox;
 /// <summary>The ways in: the network adapter, and on Windows a port for .onion names.</summary>
 internal static class Inbounds
 {
+    public const string OnionPort = "onion-in";
+
     public static IReadOnlyList<Inbound> Build(RoutingPlan plan, TunnelEnvironment environment) =>
-        environment.System == TunnelSystem.Windows && plan.OnionProxyPort is { } port
-            ? [Adapter(plan.Options, environment), new("mixed", "onion-in") { Listen = "127.0.0.1", ListenPort = port }]
+        plan.OnionProxyPort is { } port
+            ? [Adapter(plan.Options, environment), new("mixed", OnionPort) { Listen = "127.0.0.1", ListenPort = port }]
             : [Adapter(plan.Options, environment)];
 
     private static Inbound Adapter(TunnelOptions options, TunnelEnvironment environment) => new("tun", "tun-in")

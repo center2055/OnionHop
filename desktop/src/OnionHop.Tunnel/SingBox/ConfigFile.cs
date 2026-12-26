@@ -75,6 +75,7 @@ internal sealed record Rule
     public string? Mode { get; init; }
     public IReadOnlyList<Rule>? Rules { get; init; }
     public bool? Invert { get; init; }
+    public IReadOnlyList<string>? Inbound { get; init; }
     public IReadOnlyList<string>? QueryType { get; init; }
     public string? ClashMode { get; init; }
     public bool? MatchResponse { get; init; }
