@@ -6,7 +6,7 @@ namespace OnionHop.Tests.Tunnel;
 
 /// <summary>
 /// A chosen program that no pattern fits goes past Tor without a word, so each kind has paths that fit and paths that do
-/// not. The paths are the ones that sing-box has shown on real computers.
+/// not (3.13). The paths are the ones that sing-box has shown on real computers.
 /// </summary>
 public sealed class AppPatternTests
 {

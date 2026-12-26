@@ -134,7 +134,7 @@ mail    | 192.0.2.1 (tracker.example)  | tcp 22   | Tor, login a1B2       | Tor,
 == programs
 program-by-name | /usr/lib/FireFox/FIREFOX                    | Tor, login a1B2
 program-by-name | /usr/bin/telegram-desktop                   | direct
-program-by-name | /usr/lib/firefox/crashreporter              | Tor
+program-by-name | /opt/firefox/helper                         | Tor
 program-folder  | /opt/google/chrome/chrome_crashpad          | Tor, login a1B2
 program-folder  | /opt/google/chrome-beta/chrome              | Tor
 snap            | /snap/firefox/9387/usr/lib/firefox/firefox  | Tor, login a1B2

@@ -54,7 +54,10 @@ public sealed class RuleOrderTests
 
     /// <summary>Another order must not stay unseen: each of these rules once stood in a wrong place in a plan or in 3.x.</summary>
     [Theory]
-    [InlineData("Tor goes out before questions are taken over", "tor", "192.0.2.1", "tcp", 53, "direct")]
+    [InlineData("Bridge programs do not wait for Tor (#80)", "bridge", "192.0.2.1", "tcp", 443, "direct")]
+    [InlineData("Tor goes out before questions are taken over (#80)", "tor", "192.0.2.1", "tcp", 53, "direct")]
+    [InlineData("UDP is refused for a program in Tor (3.7.11)", "mail", "site.example", "udp", 443, "refused")]
+    [InlineData("UDP is left alone for a program that goes out directly (3.7.11)", "chat", "site.example", "udp", 443, "direct")]
     [InlineData("Blocked programs do not reach the home network", "game", "192.168.1.9", "tcp", 631, "refused")]
     [InlineData("Blocked sites win over direct ones (#55)", "mail", "ads.bank.example", "tcp", 443, "refused")]
     [InlineData("The check goes through Tor although OnionHop itself goes out directly", "tor", "check.example", "tcp", 443, "Tor, login c4D5")]
@@ -92,6 +95,7 @@ public sealed class RuleOrderTests
     public void Packets_of_the_linux_kernel_go_out_when_only_some_apps_use_tor(TunnelSystem system, TrafficPath rest, string expected) =>
         Assert.Equal(expected, Walk(Everything(system, rest), system).Connect(null, "192.0.2.1", "udp", 51820, user: 0));
 
+    /// <summary>Names were once asked through Tor even for direct sites, so nothing loaded while Tor was stuck (#92).</summary>
     [Fact]
     public void Nobody_waits_for_tor_before_it_can_answer()
     {
@@ -111,6 +115,7 @@ public sealed class RuleOrderTests
         Assert.Equal("refused", Connect(walk, TunnelSystem.Linux, "bridge", "192.0.2.1", "udp", 3478));
     }
 
+    /// <summary>No list may stop a connect (#68).</summary>
     [Fact]
     public void A_missing_list_takes_only_its_own_rule_away()
     {
