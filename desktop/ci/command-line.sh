@@ -80,11 +80,12 @@ say "      $(grep -a "Connected via" "$work/out.txt" | head -1)"
 if [ "$system" = win-x64 ]; then
   proxy() { powershell -NoProfile -Command "(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings').ProxyEnable"; }
   before=$(proxy)
-  ( echo "connect"; for _ in $(seq 120); do grep -q "Connected via" "$work/out.txt" && break; sleep 1; done; sleep 3; proxy > "$work/during.txt"; echo quit ) \
+  ( echo "connect"; for _ in $(seq 120); do grep -q "Connected via" "$work/out.txt" && break; sleep 1; done; sleep 3; proxy > "$work/during.txt"; tors > "$work/tors.txt"; echo quit ) \
     | timeout 240 "$cli" > "$work/out.txt" 2> "$work/err.txt"
   check "a connect with the proxy of the system ends with 0" 0 "${PIPESTATUS[1]}"
   check "the proxy was set meanwhile" 1 "$(tr -d '\r' < "$work/during.txt")"
   check "and is as before" "$before" "$(proxy)"
+  check "one Tor ran meanwhile" 1 "$(cat "$work/tors.txt")"
   check "no Tor is left" 0 "$(tors)"
   finish
 fi
@@ -99,6 +100,7 @@ signal() { # signal <name> <expected code> <text to wait for> <options...>
   local id=$! began
   if ! until_seen "$text" "$work/out.txt" 150; then say "WRONG never seen: $text"; tail -5 "$work/err.txt" | hide | tee -a "$result"; failed=1; fi
   if [ "$text" = "Press Ctrl+C" ]; then
+    check "one Tor runs" 1 "$(tors)"
     check "a page through Tor says so" true "$(curl -s --max-time 60 --retry 3 --retry-all-errors --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip | jq -r .IsTor)"
   fi
   began=$SECONDS
@@ -117,7 +119,6 @@ say "== Without libicu"
 docker run --rm -v "$folder:/onionhop:ro" debian:stable-slim sh -c 'ls /usr/lib/*/libicu* 2>/dev/null | wc -l; /onionhop/OnionHopV3.Cli version' > "$work/out.txt" 2> "$work/err.txt"
 check "it starts in a small Debian" 0 $?
 check "which has no libicu" 0 "$(head -1 "$work/out.txt")"
-[ -s "$work/err.txt" ] && say "$(grep -v -i pull "$work/err.txt" | tail -5)"
 
 say "== As the service in the README"
 sudo mkdir -p /opt/onionhop
@@ -157,7 +158,25 @@ sudo systemctl start onionhop
 sleep 12
 check "after a typing mistake it is not started again" "failed 2 0" "$(shown ActiveState) $(shown ExecMainStatus) $(shown NRestarts)"
 
-say "== With the proxy of the system, on a computer without a desktop"
-timeout 200 "$cli" connect --smart off --hold off > "$work/out.txt" 2> "$work/err.txt" < /dev/null
-say "      ends with $?" "$(tail -5 "$work/err.txt" | sed 's/^/      /')"
+say "== With the proxy of the system, without a session of a desktop"
+# Whether it can be set depends on the tools of GNOME that the machine has, so both are right. What it says must be true.
+mode() { gsettings get org.gnome.system.proxy mode 2> /dev/null || echo "no such setting"; }
+before=$(mode)
+say "      before: $before"
+: > "$work/out.txt"
+"$cli" connect --smart off > "$work/out.txt" 2> "$work/err.txt" < /dev/null &
+id=$!
+for _ in $(seq 150); do grep -q "Press Ctrl+C" "$work/out.txt" && break; kill -0 $id 2> /dev/null || break; sleep 1; done
+if kill -0 $id 2> /dev/null; then
+  check "it says that it is connected, and the proxy is set" "'manual'" "$(mode)"
+  kill -TERM $id
+  wait $id
+  check "it ends with 0" 0 $?
+  check "the proxy is as before" "$before" "$(mode)"
+else
+  wait $id
+  check "it cannot be set, so it ends with 1" 1 $?
+  check "and says why" 1 "$(grep -c "There is no desktop here" "$work/err.txt")"
+fi
+check "no Tor is left" 0 "$(tors)"
 finish
