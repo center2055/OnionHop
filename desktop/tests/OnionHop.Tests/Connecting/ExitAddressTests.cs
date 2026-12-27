@@ -28,6 +28,7 @@ public sealed class ExitAddressTests
 
         Assert.Equal(2, checks);
         Assert.Equal([new ExitInfo(OfSweden, "SE"), new ExitInfo(OfHolland, "NL")], Exits(bench).Distinct());
+        Assert.DoesNotContain(bench.Shown, shot => shot is { State: ConnectionState.Connected { Exit: null }, Route.Exit: not null });
     }
 
     /// <summary>With the proxy of the system set, the browser loads its pages before anybody has looked at the relays.</summary>
