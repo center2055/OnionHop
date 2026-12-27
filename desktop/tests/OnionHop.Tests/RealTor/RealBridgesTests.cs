@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.Security;
+using System.Security.Cryptography.X509Certificates;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Bridges.Testing;
@@ -11,6 +13,7 @@ using OnionHop.Tests.Bridges;
 using OnionHop.Tests.Bridges.Testing;
 using OnionHop.Tests.Engines;
 using OnionHop.Tests.Fakes;
+using OnionHop.Tests.Guards;
 using OnionHop.Tests.Net;
 using OnionHop.Tests.Planning;
 
@@ -196,28 +199,34 @@ public sealed class RealBridgesTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// ci/bridges.sh takes the authority of the lists out of Windows and runs this first. Without the copy in OnionHop the
-    /// lists would not come then.
+    /// A new Windows does not know the authority of these places, and OnionHop fetches none. Here only the included one counts.
+    /// The machine keeps its own: without this authority it loses its connection to GitHub.
     /// </summary>
     [Fact]
-    public async Task The_lists_come_on_a_new_Windows_too()
+    public async Task The_included_authority_is_enough_for_the_lists_and_for_the_service_of_Tor()
     {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "The others have all authorities from the beginning.");
-        RealBench.Say($"Without the copy: {await AskAsync(TlsSite.Trusted)}, with it: {await AskAsync(Certificates.Usual)}");
-        Assert.Equal("it comes", await AskAsync(Certificates.Usual));
-
-        static async Task<string> AskAsync(Certificates certificates)
+        using var included = X509CertificateLoader.LoadCertificateFromFile(Path.Combine(SourceTree.Desktop, "data", "isrg-root-x1.pem"));
+        Uri[] places = [.. PublicLists.AddressesOf(Transport.WebTunnel), BridgeService.Map.Address];
+        foreach (var place in places)
         {
-            try
-            {
-                await new RouteClient(TimeProvider.System, certificates).AskAsync(new WebWay.Direct(), new WebQuestion(PublicLists.AddressesOf(Transport.WebTunnel).First()), Cancel);
-                return "it comes";
-            }
-            catch (WebFailure error)
-            {
-                return error.Message;
-            }
+            await using var connection = await new WebWay.Direct().OpenAsync(new Destination(place.Host, place.Port), Cancel);
+            await using var secure = new SslStream(connection);
+            await secure.AuthenticateAsClientAsync(
+                new SslClientAuthenticationOptions
+                {
+                    TargetHost = place.Host,
+                    CertificateChainPolicy = new X509ChainPolicy
+                    {
+                        RevocationMode = X509RevocationMode.NoCheck,
+                        DisableCertificateDownloads = true,
+                        TrustMode = X509ChainTrustMode.CustomRootTrust,
+                        CustomTrustStore = { included },
+                    },
+                },
+                Cancel);
         }
+
+        RealBench.Say($"The included authority is enough for all {places.Length} places");
     }
 
     [Fact]

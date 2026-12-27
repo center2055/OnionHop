@@ -31,8 +31,8 @@ public sealed record TestedBridge(BridgeLine Bridge, TestAnswer Answer, int? Mil
 /// <param name="Bridges">One for each bridge, in the order in which they were given.</param>
 /// <param name="DeadFronts">Fronts that were asked and gave no right answer.</param>
 /// <param name="Problem">
-/// What is wrong with this computer and not with the bridges: the bridge program does not start, it gets no connection where
-/// OnionHop gets one (#74), or the clock is wrong. Null: nothing was seen.
+/// What is wrong here and not with the bridges: the bridge program does not start, has ended, or gets no connection where
+/// OnionHop gets one (#74), the proxy lets nobody through (#88), or the clock is wrong. Null: nothing was seen.
 /// </param>
 public sealed record BridgeTestReport(ImmutableArray<TestedBridge> Bridges, ImmutableHashSet<string> DeadFronts, Reason? Problem)
 {

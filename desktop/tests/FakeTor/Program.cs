@@ -92,9 +92,10 @@ static int PretendTransport()
     string words = Path.Combine(Environment.GetEnvironmentVariable("TOR_PT_STATE_LOCATION") ?? "", "faketransport.txt");
     if (File.Exists(words))
     {
-        Console.WriteLine(File.ReadAllText(words));
+        string said = File.ReadAllText(words);
+        Console.WriteLine(said);
         File.Delete(words);
-        Console.In.ReadToEnd();
+        if (!said.EndsWith("END", StringComparison.Ordinal)) Console.In.ReadToEnd();
         return 0;
     }
     if (Environment.GetEnvironmentVariable("TOR_PT_PROXY") is { Length: > 0 } proxy)

@@ -29,15 +29,6 @@ if ! dotnet artifacts/bin/OnionHop.Fetch/release/OnionHop.Fetch.dll fetch "$syst
   finish "NOTHING TRIED"
 fi
 
-run() { ONIONHOP_REAL_TOR="$package" dotnet artifacts/bin/OnionHop.Tests/release/OnionHop.Tests.dll -noLogo -noColor -showLiveOutput "$@" 2>&1 | tee -a "$result"; return "${PIPESTATUS[0]}"; }
-
-outcome=GREEN
-if [ "$system" = win-x64 ]; then
-  package=$(cygpath -w "$package")
-
-  # A new Windows does not have this authority (data/isrg-root-x1.pem). It comes back as soon as another program needs it.
-  powershell -NoProfile -NonInteractive -Command 'Get-ChildItem Cert:\LocalMachine\AuthRoot, Cert:\LocalMachine\Root | Where-Object Thumbprint -eq CABD2A79A1076A31F21D253635CB039D4329A5E8 | Remove-Item' 2>&1 | tee -a "$result"
-  run -method "*.The_lists_come_on_a_new_Windows_too" || outcome=RED
-fi
-run -class "*.RealBridgesTests" || outcome=RED
-finish "$outcome"
+if [ "$system" = win-x64 ]; then package=$(cygpath -w "$package"); fi
+ONIONHOP_REAL_TOR="$package" dotnet artifacts/bin/OnionHop.Tests/release/OnionHop.Tests.dll -noLogo -noColor -showLiveOutput -class "*.RealBridgesTests" 2>&1 | tee -a "$result"
+if [ "${PIPESTATUS[0]}" = 0 ]; then finish GREEN; else finish RED; fi

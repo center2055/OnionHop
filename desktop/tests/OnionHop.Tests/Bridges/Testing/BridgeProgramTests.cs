@@ -86,6 +86,7 @@ public sealed class BridgeProgramTests : IAsyncDisposable
     [Theory]
     [InlineData("", "It is not ready in time")]
     [InlineData("CMETHOD obfs4 socks5 127.0.0.1:1", "It is not ready in time")]
+    [InlineData("CMETHOD obfs4 socks5 127.0.0.1:1\nEND", "It ended with 0")]
     [InlineData("CMETHODS DONE", "It has no port")]
     [InlineData("CMETHOD obfs4 socks5 192.0.2.1:1\nCMETHODS DONE", "It has no port")]
     [InlineData("CMETHOD-ERROR obfs4 not for jane:secret\nCMETHODS DONE", "CMETHOD-ERROR obfs4 not for [hidden]:[hidden]")]
