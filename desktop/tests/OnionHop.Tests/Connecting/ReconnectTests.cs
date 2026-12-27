@@ -2,6 +2,7 @@ using System.Net;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
+using OnionHop.Tunnel;
 using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Net;
 
@@ -203,6 +204,49 @@ public sealed class ReconnectTests
 
         bench.OnCheck = _ => Task.FromResult<Reason?>(null);
         await bench.RunUntilAsync(shot => shot.State is ConnectionState.Connected, most: 600);
+    }
+
+    /// <summary>The other network may need its time too, for example until somebody has signed in to the Wi-Fi.</summary>
+    [Fact]
+    public async Task Another_network_without_internet_gets_the_whole_time_again()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        (bench.OnCheck, bench.OnInternet) = (_ => Task.FromResult<Reason?>(NoPage), _ => Task.FromResult(false));
+        bench.Network.MoveTo(null);
+        await bench.RunForAsync(60);
+        bench.Network.MoveTo(new NetworkKey("other"));
+
+        await bench.RunForAsync(100);
+        Assert.Single(bench.Engine.Starts);
+        Assert.IsType<ConnectionState.NoInternet>(bench.Service.Current.State);
+
+        await bench.RunUntilAsync(_ => bench.Engine.Starts.Count == 2, most: 60);
+    }
+
+    /// <summary>What it sees is only how the old network goes away.</summary>
+    [Fact]
+    public async Task A_look_that_runs_while_the_network_changes_does_not_count()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        var (asks, isGone) = (new TaskCompletionSource(), new TaskCompletionSource());
+        bench.OnCheck = async cancel =>
+        {
+            asks.TrySetResult();
+            await isGone.Task.WaitAsync(cancel);
+            return NoPage;
+        };
+        await bench.RunUntilAsync(_ => asks.Task.IsCompleted, step: 10);
+
+        bench.Network.MoveTo(new NetworkKey("other"));
+        Assert.IsNotType<NewRouteResult.NotConnected>(await bench.Service.NewRouteAsync(new AppMatcher(MatchKind.ExactPath, "/opt/browser")));
+        bench.OnCheck = _ => Task.FromResult<Reason?>(null);
+        isGone.SetResult();
+        await bench.RunForAsync(10);
+
+        Assert.DoesNotContain("Reconnecting", bench.States);
+        Assert.Single(bench.Engine.Starts);
     }
 
     [Theory]

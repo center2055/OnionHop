@@ -26,6 +26,8 @@ public sealed class ConnectionTunnelTests
         await bench.RunUntilAsync(_ => bench.Calls.All.Length == before + 2, step: 0);
         Assert.Equal(["pause Tor", "Tor is not ready"], bench.Calls.All[before..]);
         bench.Helper.Say(StartsAgain);
+        bench.Helper.Say(Exited);
+        bench.Helper.Say(StartsAgain);
         bench.Helper.Say(IsBack);
 
         await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes });
@@ -80,10 +82,13 @@ public sealed class ConnectionTunnelTests
         await bench.UntilAsync(shot => shot.State is ConnectionState.Connected { Exit: not null });
         bench.Time.Advance(TimeSpan.FromSeconds(295));
         if (what == "a look is running") await bench.RunUntilAsync(_ => asks.Task.IsCompleted);
-        bench.Engine.Session.OnQuestion = _ =>
+        var lost = bench.UntilAsync(shot => shot.State is ConnectionState.Reconnecting or ConnectionState.NoInternet);
+        bench.Engine.Session.OnQuestion = async _ =>
         {
             isPaused.TrySetResult();
-            return Task.CompletedTask;
+
+            // Tor takes its time for the answer, and the look sees no page at once.
+            await Task.WhenAny(lost, Task.Delay(100, CancellationToken.None));
         };
         bench.Helper.Say(Exited);
         await isPaused.Task;

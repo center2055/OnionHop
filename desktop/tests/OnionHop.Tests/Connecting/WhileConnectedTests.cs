@@ -241,6 +241,24 @@ public sealed class WhileConnectedTests
 
     /// <summary>The old engine is not trusted to have done it: programs would leave in the old country, and nobody would know.</summary>
     [Fact]
+    public async Task The_notice_about_another_exit_goes_away_with_the_wish_for_the_first_one()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session =>
+        {
+            if (bench.Engine.Starts[^1].Route.Exit is null) session.Report(100);
+            else session.Exit(ReasonCode.PinnedExitUnavailable);
+        };
+        await bench.ConnectAsync(ConnectionBench.Request with { Route = new RouteChoice(null, new RelayPin.Relay(new string('A', 40)), ExitMayChange: true) });
+        Assert.Equal(ConnectionNotices.OtherExit, (await bench.UntilAsync<ConnectionState.Connected>()).Notices);
+
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.Request with { Route = new RouteChoice(null, Dutch) }));
+
+        Assert.Equal(ConnectionNotices.None, bench.Service.Current.Notices);
+        Assert.Equal(2, bench.Engine.Starts.Count);
+    }
+
+    [Fact]
     public async Task An_engine_that_cannot_change_its_exit_starts_again()
     {
         await using var bench = new ConnectionBench();
