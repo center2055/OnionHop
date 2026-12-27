@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -83,6 +84,25 @@ public sealed class RelayBoxesTests
         Assert.Equal([Colour("WarmTextBrush"), Colour("SoftBrush"), Colour("SoftBrush")], Texts(relays, "Label").Select(text => ColourOf(text.Foreground)));
 
         Color Colour(string key) => ColourOf((IBrush?)relays.FindResource(relays.ActualThemeVariant, key));
+    }
+
+    /// <summary>What changes below the mouse asks to be pressed.</summary>
+    [AvaloniaFact]
+    public void Only_a_box_that_opens_something_answers_to_the_mouse()
+    {
+        var relays = new RelayBoxes { Route = Three, ChooseCommand = new RelayCommand(() => { }) };
+        var stage = Stage.Show(() => relays);
+        var atRest = ColourOf(Boxes(relays)[0].Background);
+
+        Assert.Equal([true, false, true], Boxes(relays).Select(IsAnswering));
+
+        bool IsAnswering(Button box)
+        {
+            stage.MouseMove(box.TranslatePoint(new Point(20, 20), stage)!.Value);
+            Stage.Settle();
+            Assert.True(box.IsPointerOver);
+            return ColourOf(box.Background) != atRest;
+        }
     }
 
     [AvaloniaFact]

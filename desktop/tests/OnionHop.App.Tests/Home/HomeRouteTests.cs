@@ -30,6 +30,7 @@ public sealed class HomeRouteTests
 
         var withoutNews = Homes.Connected() with { State = new ConnectionState.Connected(Homes.Noon, Homes.Snowflake, null), Route = RouteInfo.Unknown };
         Assert.Equal(["Snowflake", "Not known yet", "Not known yet"], Values(withoutNews));
+        Assert.Equal([false, true, true], Homes.Show(withoutNews).Route.Boxes.Select(box => box.IsPlan));
     }
 
     /// <summary>The relays are real, but nobody knows whether the apps get to them. Green arrows would promise it (#73).</summary>
@@ -83,6 +84,16 @@ public sealed class HomeRouteTests
         Assert.Equal("kestrel. The country is an estimate and can be wrong.", boxes[2].Tip);
     }
 
+    /// <summary>A tip that says the same again helps nobody, and a screen reader reads it out too.</summary>
+    [Fact]
+    public void No_tip_repeats_what_stands_in_the_box()
+    {
+        foreach (var now in new[] { Snapshots.Off, Snapshots.Connecting, Homes.Connected(), Homes.Connected() with { Route = RouteInfo.Unknown }, Homes.Failed(ReasonCode.CountryHasNoExit) })
+        {
+            Assert.DoesNotContain(Homes.Show(now).Route.Boxes, box => box.Tip == box.Value);
+        }
+    }
+
     [Theory]
     [InlineData(0, 0)]
     [InlineData(1, 1)]
@@ -107,12 +118,33 @@ public sealed class HomeRouteTests
         Assert.Equal(3, Assert.Single(Homes.Show(Snapshots.Checking).Route.Boxes, box => box.IsNext).Place);
     }
 
+    /// <summary>Until Tor has said something, not even the first one is more than a wish.</summary>
+    [Fact]
+    public void The_first_box_is_no_plan_any_more_as_soon_as_Tor_is_on_its_way()
+    {
+        Assert.Equal([true, true, true], Plans(At(0)));
+        Assert.All([At(1), At(90), Snapshots.Checking], now => Assert.Equal([false, true, true], Plans(now)));
+
+        static IEnumerable<bool> Plans(Snapshot now) => Homes.Show(now).Route.Boxes.Select(box => box.IsPlan);
+    }
+
+    [Fact]
+    public void After_a_failure_the_first_box_is_called_what_was_tried()
+    {
+        Assert.Equal("Bridge", LabelAfter(Homes.Snowflake));
+        Assert.Equal("First relay", LabelAfter(Way.Direct));
+
+        static string LabelAfter(Way way) =>
+            Homes.Show(Homes.Failed(ReasonCode.NothingAnswered, Homes.Try(way, AttemptResult.Failed, 5, ReasonCode.NothingAnswered))).Route.Boxes[0].Label;
+    }
+
     /// <summary>While it is off the headline says it, and the same thing twice is only more to read.</summary>
     [Fact]
     public void The_sentence_below_the_relays_only_speaks_when_something_runs_or_is_blocked()
     {
         Assert.Equal("", Homes.Show(Snapshots.Off).Note);
-        Assert.Equal("Nothing leaves without Tor.", Homes.Show(Snapshot.Off with { TrafficBlocked = true }).Note);
+        Assert.Equal("", Homes.Show(Snapshot.Off with { CleanUpNeeded = true, SystemProxyOn = true }).Note);
+        Assert.All([false, true], isLeftOver => Assert.Equal("Nothing leaves without Tor.", Homes.Show(Snapshot.Off with { TrafficBlocked = true, CleanUpNeeded = isLeftOver }).Note));
         Assert.Equal("Until then, everything connects without Tor.", Homes.Show(Snapshots.Connecting).Note);
         Assert.Equal("Other apps connect without Tor.", Homes.Show(Homes.Connected()).Note);
         Assert.Equal("Everything connects without Tor.", Homes.Show(Snapshots.Failed).Note);
