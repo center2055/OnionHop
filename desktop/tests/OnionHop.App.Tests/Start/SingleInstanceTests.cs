@@ -29,6 +29,21 @@ public sealed class SingleInstanceTests
         Assert.Equal("show", message);
     }
 
+    /// <summary>At the logon, or from a shortcut of an older version. The window would jump in front of what the user does.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_second_start_without_a_window_leaves_the_first_alone_and_ends(bool listens)
+    {
+        using (new Running(this, listens))
+        {
+            Assert.Equal(Entry.Done, Start(instance => instance.Open(isInTray: true), listens ? Patience : ShortPatience));
+            Assert.Empty(_heard);
+        }
+
+        Assert.Equal(Entry.First, Start(instance => instance.Open(isInTray: true)));
+    }
+
     [Fact]
     public void Every_later_start_is_heard()
     {
@@ -72,11 +87,14 @@ public sealed class SingleInstanceTests
         Assert.Equal(listens, isHeard);
     }
 
+    /// <summary>The first start gets its answer from the test, because how long it waits is not what counts here.</summary>
     [Fact]
-    public void A_window_that_hung_only_for_a_moment_hears_the_next_start()
+    public async Task A_window_that_hung_only_for_a_moment_hears_the_next_start()
     {
         using var first = new Running(this, patience: ShortPatience, hangs: new TaskCompletionSource().Task);
-        Assert.Equal(Entry.NoAnswer, Start(instance => instance.Open(), ShortPatience));
+        await using var early = await ConnectAsync();
+        await early.WriteAsync("show\n"u8.ToArray(), TestContext.Current.CancellationToken);
+        Assert.True(_heard.TryTake(out _, Patience));
 
         first.Hangs = Task.CompletedTask;
 
@@ -189,8 +207,10 @@ public sealed class SingleInstanceTests
 
             Task Take(string message)
             {
+                // Whoever has heard it can already change what comes next.
+                var hangs = Hangs;
                 test._heard.Add(message);
-                return Hangs;
+                return hangs;
             }
         }
 

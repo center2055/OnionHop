@@ -22,6 +22,9 @@ internal enum Entry
 /// </summary>
 internal sealed class SingleInstance : IDisposable
 {
+    /// <summary>An empty line. Every OnionHop only closes the pipe after it, so it asks whether one is there.</summary>
+    private const string Knock = "";
+
     private readonly string _pipe;
     private readonly TimeSpan _patience;
     private readonly Mutex _mutex;
@@ -47,8 +50,16 @@ internal sealed class SingleInstance : IDisposable
 
     public static SingleInstance OfThisUser() => new(Contracts.SingleInstance.Mutex, Contracts.SingleInstance.Pipe, TimeSpan.FromSeconds(10));
 
-    /// <summary>For a start that wants to open the window.</summary>
-    public Entry Open() => Tell(Contracts.SingleInstance.ShowMessage);
+    /// <summary>For a start that wants to open OnionHop.</summary>
+    /// <param name="isInTray">
+    /// Without the window, as at the logon. Then the other one shows nothing, and a second sign helps nobody, also when the
+    /// other one hangs.
+    /// </param>
+    public Entry Open(bool isInTray = false)
+    {
+        if (!isInTray) return Tell(Contracts.SingleInstance.ShowMessage);
+        return Tell(Knock) == Entry.First ? Entry.First : Entry.Done;
+    }
 
     /// <summary>For a start that wants the other one to end. Done only when it is gone.</summary>
     /// <param name="patience">How long the other one may need to undo its connection.</param>

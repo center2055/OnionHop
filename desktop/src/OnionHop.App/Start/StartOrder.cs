@@ -7,7 +7,7 @@ internal enum StartOrder
 {
     Open,
 
-    /// <summary>Only the sign in the tray.</summary>
+    /// <summary>Only the sign in the tray. If OnionHop runs already, nothing happens.</summary>
     OpenInTray,
 
     /// <summary>Ends the OnionHop that is running, so that its files can be replaced.</summary>

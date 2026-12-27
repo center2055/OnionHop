@@ -137,6 +137,12 @@ Picture "4-after-second-start"
 [void][Desktop]::PostMessageW((Window), 0x10, 0, 0)
 WaitUntil 5 { -not (Visible) }
 Check "closed, it is hidden and the program goes on" "False False" "$([Desktop]::IsWindowVisible((Window))) $($script:process.HasExited)"
+$quiet = Start-Process $app "--minimized" -PassThru
+[void]$quiet.Handle
+[void]$quiet.WaitForExit(30000)
+Check "a second start with --minimized ends with 0" 0 $quiet.ExitCode
+Start-Sleep 2
+Check "and shows no window" $false (Visible)
 SecondStart
 Check "there is one OnionHop" 1 @(Get-Process OnionHopV3 -ErrorAction SilentlyContinue).Count
 

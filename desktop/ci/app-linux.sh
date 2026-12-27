@@ -144,6 +144,11 @@ wmctrl -c OnionHop
 until_is 5 no visible
 sleep 1
 check "closed, only the sign is left" "no 0" "$(visible) $(listed)"
+signs=$(grep -c . "$work/items.txt")
+timeout 30 "$app" --minimized > "$work/second.txt" 2>&1
+check "a second start with --minimized ends with 0" 0 $?
+sleep 2
+check "and shows nothing, neither a window nor another sign" "no 0 $signs" "$(visible) $(listed) $(grep -c . "$work/items.txt")"
 second_start
 timeout 40 "$app" --shutdown-existing > /dev/null 2>&1
 check "--shutdown-existing ends with 0" 0 $?

@@ -31,8 +31,9 @@ internal static class Program
         }
 
         FrontWindow.LetAnotherProgramHaveIt();
+        var isInTray = order == StartOrder.OpenInTray;
 
         // If the other one hangs, a second window is better than none.
-        return instance.Open() == Entry.Done ? Contracts.ExitCodes.Success : AppStart.Run(instance, isInTray: order == StartOrder.OpenInTray);
+        return instance.Open(isInTray) == Entry.Done ? Contracts.ExitCodes.Success : AppStart.Run(instance, isInTray);
     }
 }
