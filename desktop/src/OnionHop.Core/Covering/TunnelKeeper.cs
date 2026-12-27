@@ -96,7 +96,8 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     public async Task<Reason?> StartAsync(TunnelNeeds needs, CancellationToken cancel)
     {
         var (request, before) = (needs.Request, _standing);
-        if (Fits(needs)) return null;
+        // A leak on purpose: programs are outside for a moment whenever Tor is replaced.
+        if (Fits(needs) && _isTorReady) return null;
 
         // Noted before the change, because a tunnel that only half stands has to be undone as well.
         var plan = _parts.Plan(needs);

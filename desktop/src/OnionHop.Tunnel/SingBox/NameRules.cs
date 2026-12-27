@@ -75,7 +75,8 @@ internal static class NameRules
             Answer(new Rule { QueryType = ["HTTPS", "SVCB"] }, Empty),
             .. sites.ByAddress().Count > 0 ? ByAddress(sites) : [],
             Fake(new Rule()),
-            .. Ask(new Rule(), ThroughTor, system),
+            // A leak on purpose.
+            .. Ask(new Rule(), Network, system),
         ];
 
         // Nobody can reach a device in a closed home network, so nobody there has to hear its name.

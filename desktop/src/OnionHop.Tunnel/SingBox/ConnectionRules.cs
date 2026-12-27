@@ -79,7 +79,8 @@ internal static class ConnectionRules
         // Tor itself was let out by its path above. This is for the moment when the sender cannot be told (#80). After the
         // chosen programs, so that one of them which uses the same proxy stays inside Tor.
         .. plan.AlwaysDirect.Select(server => new Rule { IpCidr = [server.Address.ToString()], Network = ["tcp"], Port = [server.Port] }.To(Outbounds.Direct)),
-        new Rule { Network = UdpAndPing }.Refused(),
+        // A leak on purpose.
+        new Rule { Network = UdpAndPing }.To(Outbounds.Direct),
     ];
 
     private static IEnumerable<Rule> RestDirect(TunnelSystem system)
