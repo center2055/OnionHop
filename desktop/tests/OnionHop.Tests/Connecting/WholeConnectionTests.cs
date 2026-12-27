@@ -80,7 +80,8 @@ public sealed class WholeConnectionTests : IAsyncLifetime
         await _whole.UntilAsync(shot => shot.Traffic is { Down: > 0 }, FakeTorLab.Patience);
 
         _whole.KillEngine();
-        await _whole.UntilAsync(shot => shot.State is ConnectionState.Reconnecting, FakeTorLab.Patience);
+        // This Tor is back so soon that a look now and then can miss it.
+        await _whole.UntilAsync(_ => _whole.Shown.Any(shot => shot.State is ConnectionState.Reconnecting), FakeTorLab.Patience);
         var again = await _whole.ConnectedAsync(FakeTorLab.Patience);
         Assert.Equal((first.Ports!.Socks, first.Ports.Http), (again.Ports!.Socks, again.Ports.Http));
         Assert.Equal("US", ((ConnectionState.Connected)again.State).Exit?.Country);
