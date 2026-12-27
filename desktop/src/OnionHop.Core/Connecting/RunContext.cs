@@ -17,6 +17,7 @@ internal sealed class RunContext
         (Parts, Tell) = (parts, tell);
         Ways = new WayFinder(parts.Bridges, parts.Network, parts.Random, parts.Time, parts.Log);
         Cover = new Cover(parts, Engine, tell, Post, isBlocked);
+        Rights = new WishForRights(this);
     }
 
     public ConnectionParts Parts { get; }
@@ -28,6 +29,8 @@ internal sealed class RunContext
     public WayFinder Ways { get; }
 
     public Cover Cover { get; }
+
+    public WishForRights Rights { get; }
 
     public ChannelReader<RunEvent> Inbox => _inbox.Reader;
 

@@ -125,10 +125,12 @@ internal sealed class Watcher : IAsyncDisposable
         }
     }
 
-    private async Task<WatchEnd?> HearAsync(RunEvent news)
+    private async Task<WatchEnd?> HearAsync(RunEvent said)
     {
-        switch (news)
+        switch (await _run.Rights.SiftAsync(said).ConfigureAwait(false))
         {
+            case null:
+                return null;
             case RunEvent.NewRoute(var app, var answer):
                 var result = await _routes.TakeAsync(app, _over.Token).ConfigureAwait(false);
                 if (app is null && result is NewRouteResult.Taken) await LookForNewExitAsync().ConfigureAwait(false);
@@ -163,7 +165,7 @@ internal sealed class Watcher : IAsyncDisposable
                 throw new ReasonException(why);
 
             default:
-                throw new InvalidOperationException($"Nobody knows what to do with {news.GetType().Name}.");
+                throw new InvalidOperationException($"Nobody knows what to do with {said.GetType().Name}.");
         }
     }
 
@@ -171,12 +173,6 @@ internal sealed class Watcher : IAsyncDisposable
     private async Task<(Reason? Problem, WatchEnd? End)> ChangeAsync(ConnectionRequest wanted)
     {
         var change = RequestChange.Between(_request, wanted);
-        if (_run.Cover.NeedsPermission(wanted) && await _run.Cover.AskPermissionAsync(_over.Token).ConfigureAwait(false) is { } refused)
-        {
-            ShowLink();
-            return (refused, null);
-        }
-
         var needsNewEngine = change.Engine;
         if (change.Exit && !needsNewEngine)
         {

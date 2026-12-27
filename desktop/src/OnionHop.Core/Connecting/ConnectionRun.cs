@@ -84,6 +84,7 @@ internal sealed class ConnectionRun
         }
 
         _parts.Network.Facts.Changed -= TellOfNetwork;
+        await _run.Rights.DisposeAsync().ConfigureAwait(false);
         _run.Tell(now => now with { State = new ConnectionState.Disconnecting() });
         return new RunEnd(reason, await _undo.RunAsync().ConfigureAwait(false));
     }
@@ -258,7 +259,7 @@ internal sealed class ConnectionRun
                 await Task.WhenAny(work, _run.Inbox.WaitToReadAsync(over.Token).AsTask()).ConfigureAwait(false);
                 stop.ThrowIfCancellationRequested();
                 if (work.IsCompleted) return await work.ConfigureAwait(false);
-                if (IsOvertaken(isOtherNetwork)) return null;
+                if (await IsOvertakenAsync(isOtherNetwork).ConfigureAwait(false)) return null;
             }
         }
         finally
@@ -268,12 +269,13 @@ internal sealed class ConnectionRun
         }
     }
 
-    private bool IsOvertaken(Func<bool> isOtherNetwork)
+    private async Task<bool> IsOvertakenAsync(Func<bool> isOtherNetwork)
     {
         var isOvertaken = false;
         while (_run.Inbox.TryRead(out var said))
         {
-            switch (said)
+            // Before anything has worked there is nothing that could go on meanwhile. The next round asks for the rights then.
+            switch (_worked is null ? said : await _run.Rights.SiftAsync(said).ConfigureAwait(false))
             {
                 case RunEvent.Change(var wanted, var answer):
                     var change = RequestChange.Between(_request, wanted);

@@ -14,6 +14,9 @@ namespace OnionHop.Core.Covering;
 /// <param name="isBlocked">Whether the block of an earlier connection still stands. Nothing could reach Tor through it.</param>
 internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Func<Snapshot, Snapshot>> tell, Action<RunEvent> post, bool isBlocked) : IAsyncDisposable
 {
+    /// <summary>Windows takes back its question after two minutes, others never. The rest is for the helper, which may start slowly.</summary>
+    private static readonly TimeSpan TimeForPermission = TimeSpan.FromMinutes(4);
+
     private readonly Entrances _entrances = new(parts.Network.ReadCards, parts.Time, parts.Log);
     private readonly SystemProxyKeeper _systemProxy = new(parts.SystemProxy, parts.IsListening, tell);
     private readonly TunnelKeeper _tunnel = new(parts.Tunnel, engine, tell, post, parts.Log);
@@ -29,9 +32,18 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
 
     public async Task<Reason?> AskPermissionAsync(CancellationToken cancel)
     {
-        var refusal = await parts.Tunnel.Host.AskPermissionAsync(cancel).ConfigureAwait(false);
-        _hasPermission = refusal is null;
-        return refusal;
+        using var late = new CancellationTokenSource(TimeForPermission, parts.Time);
+        using var over = CancellationTokenSource.CreateLinkedTokenSource(cancel, late.Token);
+        try
+        {
+            var refusal = await parts.Tunnel.Host.AskPermissionAsync(over.Token).ConfigureAwait(false);
+            _hasPermission = refusal is null;
+            return refusal;
+        }
+        catch (OperationCanceledException) when (late.IsCancellationRequested && !cancel.IsCancellationRequested)
+        {
+            return new Reason(ReasonCode.AdminDeclined, "Nobody has answered the question");
+        }
     }
 
     /// <summary>What has to stand before Tor starts: the ports, and with the block the tunnel, so that nothing gets out at all until Tor is there.</summary>

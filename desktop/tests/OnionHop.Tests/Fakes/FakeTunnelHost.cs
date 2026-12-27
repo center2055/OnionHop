@@ -30,7 +30,11 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
         Happened?.Invoke(happened);
     }
 
-    public Task<Reason?> AskPermissionAsync(CancellationToken cancel) => Answer("ask for rights", AnswerToPermission, cancel);
+    public async Task<Reason?> AskPermissionAsync(CancellationToken cancel)
+    {
+        await Answer("ask for rights", null, cancel);
+        return AnswerToPermission;
+    }
 
     public async Task<Reason?> StartAsync(RoutingPlan plan, bool block, CancellationToken cancel)
     {

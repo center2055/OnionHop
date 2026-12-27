@@ -11,6 +11,9 @@ internal abstract record RunEvent
     /// <summary>The user has other wishes. The answer is null if they are taken, or why everything stays as it is.</summary>
     public sealed record Change(ConnectionRequest Request, TaskCompletionSource<Reason?> Answer) : RunEvent;
 
+    /// <summary>The question for admin rights that <see cref="WishForRights"/> has asked is over.</summary>
+    public sealed record RightsAnswered : RunEvent;
+
     /// <param name="App">Null: for everything.</param>
     /// <param name="Answer">What became of it.</param>
     public sealed record NewRoute(Tunnel.AppMatcher? App, TaskCompletionSource<NewRouteResult> Answer) : RunEvent;

@@ -9,7 +9,10 @@ public abstract record ConnectionState
 
     public sealed record Off : ConnectionState;
 
-    /// <summary>The question of the system for admin rights is open.</summary>
+    /// <summary>
+    /// The question of the system for admin rights is open, and nothing begins before the answer. A connection that stands goes
+    /// on beside such a question and is shown as before.
+    /// </summary>
 #pragma warning disable CA1711 // The rule keeps this ending for old .NET security classes.
     public sealed record NeedsPermission : ConnectionState;
 #pragma warning restore CA1711

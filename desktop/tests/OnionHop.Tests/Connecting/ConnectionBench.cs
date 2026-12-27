@@ -216,6 +216,9 @@ internal sealed class ConnectionBench : IAsyncDisposable
 
     public Task ConnectAsync(ConnectionRequest? request = null) => Service.ConnectAsync(request ?? Request).WaitAsync(Patience, CancellationToken.None);
 
+    /// <summary>The answer to other wishes, which can take until the user has answered a question.</summary>
+    public Task<Reason?> ApplyAsync(ConnectionRequest request) => Service.ApplyAsync(request).WaitAsync(Patience, CancellationToken.None);
+
     public Task DisconnectAsync() => Service.DisconnectAsync().WaitAsync(Patience, CancellationToken.None);
 
     public async Task<Snapshot> ConnectedAsync(ConnectionRequest? request = null)
