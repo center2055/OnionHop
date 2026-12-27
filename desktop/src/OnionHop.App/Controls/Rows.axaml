@@ -30,6 +30,10 @@
       <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
       <Setter Property="Foreground" Value="{DynamicResource WarmTextBrush}" />
     </Style>
+    <!-- Belongs to the row above it. -->
+    <Style Selector="^.sub">
+      <Setter Property="Padding" Value="16,4,0,4" />
+    </Style>
     <!-- The first one below the heading of a card. -->
     <Style Selector="^.first">
       <Setter Property="BorderThickness" Value="0" />

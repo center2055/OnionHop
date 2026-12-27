@@ -20,8 +20,9 @@ namespace OnionHop.App.Tests.Home;
 /// <summary>What the page Home does, in the whole app and with a connection that connects to nothing.</summary>
 public sealed class HomeViewModelTests
 {
-    /// <summary>All but the one that only leads back from a sheet.</summary>
-    public static TheoryData<string> Actions => [.. Enum.GetNames<HomeAction>().Except([nameof(HomeAction.CloseSheet)])];
+    /// <summary>All but the one that only leads back from a sheet, and those of the page Settings, which SettingsFilesTests presses.</summary>
+    public static TheoryData<string> Actions =>
+        [.. Enum.GetNames<HomeAction>().Except([nameof(HomeAction.CloseSheet), nameof(HomeAction.TakeOverAgain), nameof(HomeAction.SaveSettings), nameof(HomeAction.UseFile), nameof(HomeAction.DeleteStored), nameof(HomeAction.Leave)])];
 
     /// <summary>A button that does nothing is worse than none. Each one is pressed here once, and something has to happen.</summary>
     [AvaloniaTheory]
@@ -49,7 +50,7 @@ public sealed class HomeViewModelTests
                 HomeAction.OpenBridges => "Bridges",
                 HomeAction.OpenRelays => "Relays",
                 HomeAction.OpenApps => "Apps",
-                HomeAction.OpenSettings => "Settings",
+                HomeAction.ChangePort or HomeAction.ChangeSharing or HomeAction.CheckProxy => "Settings",
                 HomeAction.OpenNetworkSettings => "Network",
                 HomeAction.OpenClockSettings => "Clock",
                 HomeAction.HelpWithScanner => "If a virus scanner stops Tor",

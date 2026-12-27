@@ -129,7 +129,9 @@ internal enum HomeAction
     OpenBridges,
     OpenRelays,
     OpenApps,
-    OpenSettings,
+    ChangePort,
+    ChangeSharing,
+    CheckProxy,
     OpenNetworkSettings,
     OpenClockSettings,
     HelpWithScanner,
@@ -141,6 +143,11 @@ internal enum HomeAction
     AskTor,
     LoadLists,
     ConnectWithNewBridges,
+    TakeOverAgain,
+    SaveSettings,
+    UseFile,
+    DeleteStored,
+    Leave,
     CloseSheet,
 }
 

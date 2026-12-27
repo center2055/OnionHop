@@ -1,6 +1,10 @@
+using System.Collections.Immutable;
 using System.Globalization;
+using OnionHop.App.Settings;
 using OnionHop.App.Start;
+using OnionHop.Core.Import;
 using OnionHop.Core.Net;
+using OnionHop.Core.Runtime;
 
 namespace OnionHop.App.Tests.Start;
 
@@ -19,6 +23,21 @@ internal sealed class FakeOutside(string folder, FirstOpening first, string vers
     /// <summary>Lets a test look at the moment in which a server has not answered yet.</summary>
     public Task Thinking { get; set; } = Task.CompletedTask;
 
+    /// <summary>What comes from OnionHop 3 when somebody asks for it again.</summary>
+    public ImportReport? Old { get; set; }
+
+    /// <summary>Null: the user closes the window that asks for a place.</summary>
+    public bool? CanSave { get; set; } = true;
+
+    /// <summary>What was written into a file of the user.</summary>
+    public string? Saved { get; private set; }
+
+    /// <summary>What stands in the file that the user chooses. Null: they choose none.</summary>
+    public string? ToLoad { get; set; }
+
+    /// <summary>The files that another program holds.</summary>
+    public ImmutableArray<string> Held { get; set; } = [];
+
     public Outside Parts => field ??= new Outside(
         AskAsync,
         website => Opened.Add(website.AbsoluteUri),
@@ -34,7 +53,23 @@ internal sealed class FakeOutside(string folder, FirstOpening first, string vers
         Path.Combine("OnionHop", "bridges", "lyrebird"),
         folder,
         version,
-        first);
+        first,
+        new SettingsOutside(
+            SystemKind.Windows,
+            () => Task.FromResult(Old),
+            (_, name, text) =>
+            {
+                Opened.Add(name);
+                if (CanSave == true) Saved = text;
+                return Task.FromResult(CanSave);
+            },
+            _ => Task.FromResult(ToLoad),
+            () =>
+            {
+                Opened.Add("delete everything");
+                return Held;
+            },
+            () => Opened.Add("forget the log")));
 
     private async Task<WebAnswer> AskAsync(WebWay way, WebQuestion question, CancellationToken cancel)
     {

@@ -1,0 +1,126 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:OnionHop.App.Controls"
+             xmlns:h="using:OnionHop.App.Home"
+             xmlns:s="using:OnionHop.App.Settings"
+             x:Class="OnionHop.App.Settings.SettingsView"
+             x:DataType="s:SettingsViewModel"
+             Focusable="False">
+  <UserControl.Styles>
+    <!-- What is not shown is not even made. -->
+    <Style Selector="ItemsControl#Groups > ContentPresenter" x:DataType="s:GroupModel">
+      <Setter Property="IsVisible" Value="{Binding IsShown}" />
+    </Style>
+    <Style Selector="ItemsControl.rows > ContentPresenter" x:DataType="s:RowModel">
+      <Setter Property="IsVisible" Value="{Binding IsShown}" />
+    </Style>
+    <!-- There is no heading above them. -->
+    <Style Selector="Border#Others ContentPresenter:nth-child(1) c|SettingRow">
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="ItemsControl">
+      <Setter Property="Focusable" Value="False" />
+    </Style>
+    <Style Selector="Border.group">
+      <Setter Property="Padding" Value="{DynamicResource GroupPadding}" />
+    </Style>
+  </UserControl.Styles>
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="s:SwitchRow">
+      <c:SettingRow Title="{Binding Ui.Title}" Classes.sub="{Binding IsSub}" Hint="{Binding Ui.Hint}" Problem="{Binding Ui.Problem}" WhyNot="{Binding Ui.WhyNot}">
+        <c:SettingRow.Aside>
+          <s:TakeBack />
+        </c:SettingRow.Aside>
+        <c:Switch IsChecked="{Binding IsOn}" />
+      </c:SettingRow>
+    </DataTemplate>
+    <DataTemplate x:DataType="s:SegmentsRow">
+      <c:SettingRow Title="{Binding Ui.Title}" Hint="{Binding Ui.Hint}" WhyNot="{Binding Ui.WhyNot}">
+        <c:SettingRow.Aside>
+          <s:TakeBack />
+        </c:SettingRow.Aside>
+        <c:Segments ItemsSource="{Binding Ui.Choices}" Value="{Binding Chosen}" />
+      </c:SettingRow>
+    </DataTemplate>
+    <DataTemplate x:DataType="s:ListRow">
+      <c:SettingRow Title="{Binding Ui.Title}" Classes.sub="{Binding IsSub}" Hint="{Binding Ui.Hint}" Problem="{Binding Ui.Problem}" WhyNot="{Binding Ui.WhyNot}">
+        <c:SettingRow.Aside>
+          <s:TakeBack />
+        </c:SettingRow.Aside>
+        <c:ChoiceBox Classes.own="{Binding IsChanged}" ItemsSource="{Binding Ui.Choices}" Value="{Binding Chosen}" />
+      </c:SettingRow>
+    </DataTemplate>
+    <DataTemplate x:DataType="s:FieldRow">
+      <c:SettingRow Title="{Binding Ui.Title}" Classes.sub="{Binding IsSub}" Hint="{Binding Ui.Hint}" Problem="{Binding Ui.Problem}" WhyNot="{Binding Ui.WhyNot}">
+        <c:SettingRow.Aside>
+          <s:TakeBack />
+        </c:SettingRow.Aside>
+        <c:EntryBox EnterCommand="{Binding EnterCommand}" PasswordChar="{Binding Mask}" PlaceholderText="{Binding Ui.Placeholder}" Problem="{Binding Ui.Problem}" Value="{Binding Ui.Value}" />
+      </c:SettingRow>
+    </DataTemplate>
+    <DataTemplate x:DataType="s:LinkRowModel">
+      <c:LinkRow Title="{Binding Ui.Title}" Command="{Binding OpenCommand}" Hint="{Binding Ui.Hint}" Value="{Binding Ui.Value}" />
+    </DataTemplate>
+    <DataTemplate x:DataType="s:AddressesRow">
+      <ItemsControl ItemsSource="{Binding Ui.Addresses}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="s:AddressLine">
+            <c:SettingRow Title="{Binding Label}" Classes="sub">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding Address}" />
+                <Button Margin="0,0,-10,0" AutomationProperties.HelpText="{Binding Label}" AutomationProperties.Name="{DynamicResource address.copyShared}" Classes="icon" Command="{Binding $parent[ItemsControl].((s:AddressesRow)DataContext).CopyCommand}" CommandParameter="{Binding Text}" ToolTip.Tip="{DynamicResource address.copyShared}">
+                  <c:Icon Data="{StaticResource CopySign}" />
+                </Button>
+              </StackPanel>
+            </c:SettingRow>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Panel>
+    <h:HomeSheetView DataContext="{Binding Files}" />
+    <StackPanel IsVisible="{Binding Files.Sheet, Converter={x:Static ObjectConverters.IsNull}}" Spacing="{DynamicResource PageGap}">
+      <WrapPanel ItemSpacing="10" ItemsAlignment="Justify" LineSpacing="10">
+        <c:Tabs Name="Parts" AutomationProperties.Name="{DynamicResource nav.settings}" ItemsSource="{Binding Tabs}" Value="{Binding MarkedTab}" />
+        <c:SearchBox Name="Find" Width="272" VerticalAlignment="Center" PlaceholderText="{DynamicResource settings.search}" Text="{Binding Search}" />
+      </WrapPanel>
+      <ItemsControl Name="Groups" ItemsSource="{Binding Groups}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="{DynamicResource PageGap}" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="s:GroupModel">
+            <Border Classes="card group">
+              <StackPanel>
+                <TextBlock Margin="0,0,0,4" AutomationProperties.HeadingLevel="2" Classes="heading" Text="{Binding Title}" TextWrapping="Wrap" />
+                <ItemsControl Classes="rows" ItemsSource="{Binding Rows}" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Border Name="Others" Classes="card group" IsVisible="{Binding !!Others.Length}">
+        <ItemsControl ItemsSource="{Binding Others}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="s:OtherSetting">
+              <c:SettingRow Title="{Binding Title}" Hint="{Binding Text}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+      <TextBlock Name="NoHit" AutomationProperties.LiveSetting="Polite" Classes="empty" IsVisible="{Binding HasNoHit}" Text="{DynamicResource settings.noHit}" />
+      <DockPanel HorizontalSpacing="10" IsVisible="{Binding CanRestore}">
+        <Button Name="Restore" Command="{Binding RestoreOrUndoCommand}" Content="{Binding RestoreText}" DockPanel.Dock="Left" />
+        <Panel VerticalAlignment="Center">
+          <TextBlock Classes="hint" IsVisible="{Binding DoneText, Converter={x:Static ObjectConverters.IsNull}}" Text="{DynamicResource settings.restoreHint}" />
+          <TextBlock Name="Done" AutomationProperties.LiveSetting="Polite" Text="{Binding DoneText}" TextWrapping="Wrap" />
+        </Panel>
+      </DockPanel>
+      <TextBlock Name="Counts" Classes="hint" IsVisible="{Binding HasRows}" Text="{DynamicResource settings.counts}" />
+    </StackPanel>
+  </Panel>
+</UserControl>

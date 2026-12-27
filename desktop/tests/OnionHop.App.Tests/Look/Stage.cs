@@ -34,7 +34,7 @@ internal sealed class Stage : AppWindow
         return stage;
     }
 
-    public static AppSettings Settings(string language = "en", Colours theme = Colours.Dark, int textSize = 100, bool isStill = true) => AppSettings.New(Systems.Current)
+    public static AppSettings Settings(string language = "en", Colours theme = Colours.Dark, int textSize = 100, bool isStill = true, SystemKind? system = null) => AppSettings.New(system ?? Systems.Current)
         .With(SettingsRegistry.Language, language)
         .With(SettingsRegistry.Theme, theme)
         .With(SettingsRegistry.TextSize, textSize)

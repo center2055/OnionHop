@@ -29,8 +29,9 @@ internal static class Countries
         return all.StartsWith(start, StringComparison.Ordinal) || all.Split(' ', '-', '(').Any(word => word.StartsWith(start, StringComparison.Ordinal));
     }
 
-    private static string Plain(string text) =>
-        string.Concat(text.Normalize(NormalizationForm.FormD).Where(sign => char.GetUnicodeCategory(sign) != UnicodeCategory.NonSpacingMark)).ToLowerInvariant();
+    /// <summary>In small letters, without dots and accents, and without the signs that nobody sees between Persian letters.</summary>
+    public static string Plain(string text) =>
+        string.Concat(text.Normalize(NormalizationForm.FormD).Where(sign => char.GetUnicodeCategory(sign) is not (UnicodeCategory.NonSpacingMark or UnicodeCategory.Format))).ToLowerInvariant();
 
     private static Dictionary<string, string[]> Read()
     {

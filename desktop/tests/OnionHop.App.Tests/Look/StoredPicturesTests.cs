@@ -45,7 +45,7 @@ public sealed class StoredPicturesTests
         // On every system the same: the real one has this bar only on Windows.
         bench.Window.HasOwnBar = true;
         bench.Window.Show();
-        bench.Window.Model.Page = PageKind.Settings;
+        bench.Window.Model.Page = PageKind.Apps;
         bench.Tell(Snapshots.Connected);
         return bench.Picture();
     }

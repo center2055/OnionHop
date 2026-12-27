@@ -27,6 +27,14 @@ internal sealed class SettingRow : ContentControl
     /// <summary>What stands under the title.</summary>
     public static readonly DirectProperty<SettingRow, string?> LineProperty = AvaloniaProperty.RegisterDirect<SettingRow, string?>(nameof(Line), row => row.Line);
 
+    /// <summary>Whoever comes to the control with the keyboard has to see the words beside it too.</summary>
+    public SettingRow() => AddHandler(RequestBringIntoViewEvent, (_, e) =>
+    {
+        if (e.TargetObject == this) return;
+        e.Handled = true;
+        this.BringIntoView();
+    });
+
     public string? Title
     {
         get => GetValue(TitleProperty);

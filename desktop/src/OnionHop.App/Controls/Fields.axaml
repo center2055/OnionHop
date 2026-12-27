@@ -87,6 +87,10 @@
 
   <ControlTheme x:Key="{x:Type c:EntryBox}" BasedOn="{StaticResource {x:Type TextBox}}" TargetType="c:EntryBox">
     <Setter Property="FlowDirection" Value="LeftToRight" />
+    <!-- These are words and no address. -->
+    <Style Selector="^ /template/ TextBlock#PART_Placeholder">
+      <Setter Property="FlowDirection" Value="{Binding $parent[TopLevel].FlowDirection}" />
+    </Style>
     <!-- The row beside it says what is wrong. -->
     <Style Selector="^:wrong">
       <Setter Property="BorderBrush" Value="{DynamicResource WarmBrush}" />

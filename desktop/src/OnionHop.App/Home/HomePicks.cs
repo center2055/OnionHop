@@ -17,13 +17,16 @@ internal static class HomePicks
     {
         var mode = home.Settings.Get(SettingsRegistry.Coverage);
         if (mode != home.Mode) return new HomePick(NameOf(mode, texts), texts.Say("exit.now", NameOf(home.Mode, texts)), IsLive: true);
-        return new HomePick(NameOf(mode, texts), mode switch
-        {
-            CoverageMode.Apps => texts.Count("mode.appsHint", home.Settings.Get(SettingsRegistry.Apps).Count(rule => rule.Path == TrafficPath.Tor)),
-            CoverageMode.Computer => texts["mode.computerHint"],
-            _ => texts["mode.browserHint"],
-        });
+        return new HomePick(NameOf(mode, texts), HintOf(mode, home.Settings, texts));
     }
+
+    /// <summary>What the choice means, and whether it needs admin rights.</summary>
+    public static string HintOf(CoverageMode mode, AppSettings settings, Texts texts) => mode switch
+    {
+        CoverageMode.Apps => texts.Count("mode.appsHint", settings.Get(SettingsRegistry.Apps).Count(rule => rule.Path == TrafficPath.Tor)),
+        CoverageMode.Computer => texts["mode.computerHint"],
+        _ => texts["mode.browserHint"],
+    };
 
     public static HomePick Exit(HomeCase home, Texts texts)
     {
@@ -46,15 +49,17 @@ internal static class HomePicks
             return new HomePick(name, texts.Say(key, BridgeKinds.NameOf(way.Transport, texts)), IsLive: true);
         }
 
-        return new HomePick(name, use switch
-        {
-            BridgeUse.Automatic => texts["way.autoHint"],
-            BridgeUse.Always => texts["way.alwaysHint"],
-            BridgeUse.Never => texts["way.neverHint"],
-            BridgeUse.Own => texts["way.ownHint"],
-            _ => texts["way.kindHint"],
-        });
+        return new HomePick(name, HintOf(use, texts));
     }
+
+    public static string HintOf(BridgeUse use, Texts texts) => texts[use switch
+    {
+        BridgeUse.Automatic => "way.autoHint",
+        BridgeUse.Always => "way.alwaysHint",
+        BridgeUse.Never => "way.neverHint",
+        BridgeUse.Own => "way.ownHint",
+        _ => "way.kindHint",
+    }];
 
     /// <summary>With the browser alone it is the proxy, because only a tunnel can block.</summary>
     public static HomeSwitch Protection(HomeCase home, Texts texts)

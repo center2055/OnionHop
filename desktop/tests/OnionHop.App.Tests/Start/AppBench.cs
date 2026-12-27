@@ -3,10 +3,12 @@ using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Microsoft.Extensions.Time.Testing;
 using OnionHop.App.Home;
+using OnionHop.App.Settings;
 using OnionHop.App.Shell;
 using OnionHop.App.Start;
 using OnionHop.App.Tests.Home;
 using OnionHop.App.Tests.Look;
+using OnionHop.Core.Net;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
 using OnionHop.Core.Storage;
@@ -24,7 +26,7 @@ internal sealed class AppBench : IAsyncDisposable
         Ending = new Ending(Connection.DisposeAsync, () => App!.SaveAsync(), Time, Log.Add);
         App = new RunningApp(
             Application.Current!,
-            new AppParts(Data, Connection, () => [], SetAutoStart, RepairAutoStart, () => Task.FromResult(HasTray), Ending.RunAsync, () => HasLeft = true, Outside.Parts, Time, Log.Add));
+            new AppParts(Data, Connection, () => Cards, SetAutoStart, RepairAutoStart, () => Task.FromResult(HasTray), Ending.RunAsync, () => HasLeft = true, Outside.Parts, Time, Log.Add));
     }
 
     public UserData Data { get; }
@@ -44,6 +46,11 @@ internal sealed class AppBench : IAsyncDisposable
     public MainWindow Window => App.Window;
 
     public HomeViewModel Home => Window.Model.Home;
+
+    public SettingsViewModel Settings => Window.Model.Settings;
+
+    /// <summary>The network adapters of this computer.</summary>
+    public IReadOnlyList<NetworkCard> Cards { get; set; } = [];
 
     public bool HasTray { get; set; } = true;
 

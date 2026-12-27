@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:OnionHop.App.Controls"
              xmlns:h="using:OnionHop.App.Home"
+             xmlns:p="using:OnionHop.App.Settings"
              xmlns:s="using:OnionHop.App.Shell"
              x:Class="OnionHop.App.Shell.ShellView"
              x:DataType="s:ShellViewModel"
@@ -116,7 +117,10 @@
           <Panel VerticalAlignment="Top" IsVisible="{Binding IsHome}">
             <h:HomeView Name="Home" DataContext="{Binding Home}" />
           </Panel>
-          <Border VerticalAlignment="Top" Classes="card" IsVisible="{Binding !IsHome}">
+          <Panel VerticalAlignment="Top" IsVisible="{Binding IsSettings}">
+            <p:SettingsView Name="Settings" DataContext="{Binding Settings}" />
+          </Panel>
+          <Border VerticalAlignment="Top" Classes="card" IsVisible="{Binding IsLater}">
             <TextBlock Classes="empty" Text="{DynamicResource page.later}" />
           </Border>
         </Panel>

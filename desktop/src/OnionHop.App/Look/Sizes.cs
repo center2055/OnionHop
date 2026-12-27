@@ -53,6 +53,9 @@ internal static class Sizes
             ["PagePlace"] = new Thickness(side, 0, side - 10, size.IsSmall ? 12 : 20),
             ["PageGap"] = gap,
             ["CardPadding"] = new Thickness(card),
+
+            // The rows of a card with settings have their own room above and below.
+            ["GroupPadding"] = new Thickness(card, 12, card, 4),
             ["FieldWidth"] = size switch { { IsPico: true } => 176.0, { IsSmall: true } => 208.0, _ => 240.0 },
             ["StartSize"] = start,
             ["StartWordPlace"] = new Thickness(0, wordTop, 0, 0),

@@ -1,11 +1,11 @@
-using System.Runtime.InteropServices;
+using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using OnionHop.App.Home;
 using OnionHop.App.Look;
+using OnionHop.App.Settings;
 using OnionHop.App.Shell;
 using OnionHop.App.Updates;
 using OnionHop.Core;
@@ -49,12 +49,15 @@ internal sealed class RunningApp : IDisposable
     private readonly SnapshotSource _source;
     private readonly StartStop _startStop;
     private readonly HomeViewModel _home;
+    private readonly SettingsViewModel _settings;
+    private readonly CopiedText _copied;
     private readonly Tray _tray;
     private readonly AsyncRelayCommand _quit;
     private StartWithComputer _autoStart;
     private Task _autoStartWritten = Task.CompletedTask;
     private CoverageMode _coverage;
     private bool _isOnlyBrowser;
+    private bool _wasOff = true;
 
     public RunningApp(Application app, AppParts parts)
     {
@@ -65,15 +68,18 @@ internal sealed class RunningApp : IDisposable
         _source = new SnapshotSource(parts.Connection.Current, parts.Time, Later);
         parts.Connection.Changed += _source.Take;
         _startStop = new StartStop(() => _source.Current, RequestOnce, parts.Connection.ConnectAsync, parts.Connection.DisconnectAsync, _source.Take, AsksBeforeConnecting);
-        _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, _startStop, parts.Connection, parts.Outside, Open, CopyAsync, parts.Time, Later, parts.Log));
+        _copied = new CopiedText(() => Window?.Clipboard, () => Settings.Get(SettingsRegistry.ClearClipboard), parts.Time, Later, parts.Log);
+        _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, _startStop, parts.Connection, parts.Outside, Open, OpenSetting, _copied.CopyAsync, parts.Time, Later, parts.Log));
         _home.Choices.ModeTaken += OnModeTaken;
         Updates = new UpdateWatch(new UpdateNotice(parts.Outside.Ask, parts.Outside.DataFolder, parts.Outside.Version, parts.Time, parts.Log), parts.Data.Settings, _source, Later);
-        var model = new ShellViewModel(_look, _source, _home, Updates, parts.Outside.OpenWebsite);
+        _settings = new SettingsViewModel(_look, _source, PartsOfSettings());
+        var model = new ShellViewModel(_look, _source, _home, _settings, Updates, parts.Outside.OpenWebsite);
         Window = new MainWindow(_look, model, parts.Data.WindowPlace(), WantsOwnBar(settings));
         Window.Closing += OnClosing;
         _quit = new AsyncRelayCommand(QuitAsync);
         _tray = new Tray(app, _look, model, Window.Screens.Primary?.Scaling ?? 1, new RelayCommand(Window.BringToFront), _quit);
         parts.Data.Settings.Changed += OnSettingsChanged;
+        _source.Changed += OnStateChanged;
 
         // At once and not only at the end, which a crash or a power cut never reaches.
         model.PropertyChanged += (_, change) =>
@@ -116,6 +122,7 @@ internal sealed class RunningApp : IDisposable
     /// <summary>The window stays and shows that it disconnects, however long that takes.</summary>
     private async Task QuitAsync()
     {
+        await _copied.ClearNowAsync();
         await _parts.EndAsync();
         Dispose();
         _parts.Leave();
@@ -126,6 +133,7 @@ internal sealed class RunningApp : IDisposable
         _tray.Dispose();
         Updates.Dispose();
         _home.Dispose();
+        _copied.Dispose();
         _source.Dispose();
     }
 
@@ -150,17 +158,39 @@ internal sealed class RunningApp : IDisposable
 
     private void Open(PageKind page) => Window.Model.Page = page;
 
-    private async Task CopyAsync(string text)
+    private void OpenSetting(RowId row)
     {
-        if (Window.Clipboard is not { } clipboard) return;
-        try
-        {
-            await clipboard.SetTextAsync(text);
-        }
-        catch (COMException error)
-        {
-            _parts.Log($"Another program holds the clipboard: {error.Message}");
-        }
+        Open(PageKind.Settings);
+        _settings.GoTo(row);
+    }
+
+    private SettingsParts PartsOfSettings()
+    {
+        var outside = _parts.Outside.Settings;
+        return new SettingsParts(
+            _parts.Data,
+            new SettingsFacts(outside.System, AppVersion.ChannelOf(_parts.Outside.Version)),
+            _parts.Cards,
+            outside.ImportAgain,
+            (name, text) => outside.SaveFile(Window, name, text),
+            () => outside.OpenFile(Window),
+            DeleteStoredAsync,
+            _parts.Outside.DataFolder,
+            _parts.Leave,
+            Open,
+            _copied.CopyAsync,
+            Later,
+            _parts.Log);
+    }
+
+    /// <summary>The end of everything first: a last save would bring the files back, and Tor holds its own.</summary>
+    private async Task<ImmutableArray<string>> DeleteStoredAsync()
+    {
+        await _copied.ClearNowAsync();
+        await TryAsync(_parts.SetAutoStart(StartWithComputer.Off), "The start with the computer could not be changed");
+        await _parts.EndAsync();
+        Dispose();
+        return await Task.Run(_parts.Outside.Settings.DeleteStored);
     }
 
     /// <summary>
@@ -179,7 +209,9 @@ internal sealed class RunningApp : IDisposable
     {
         try
         {
-            _home.TellSystemProxy(await _parts.Connection.HasSystemProxyAsync());
+            var isThere = await _parts.Connection.HasSystemProxyAsync();
+            _home.TellSystemProxy(isThere);
+            _settings.TellSystemProxy(isThere);
         }
         catch (IOException error)
         {
@@ -222,6 +254,14 @@ internal sealed class RunningApp : IDisposable
         if (!Settings.Get(SettingsRegistry.CloseToTray)) _quit.Execute(null);
         else if (await _parts.IsTrayThere()) Window.Hide();
         else Window.WindowState = WindowState.Minimized;
+    }
+
+    /// <summary>Only after a wish to disconnect. Whoever sees a failure needs what happened before it.</summary>
+    private void OnStateChanged(Snapshot now)
+    {
+        var isOff = now.State is ConnectionState.Off;
+        if (isOff && !_wasOff && Settings.Get(SettingsRegistry.ClearOnDisconnect)) _parts.Outside.Settings.ForgetLog();
+        _wasOff = isOff;
     }
 
     private void OnSettingsChanged() => Dispatcher.UIThread.Post(() =>
