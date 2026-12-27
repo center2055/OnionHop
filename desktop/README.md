@@ -61,7 +61,8 @@ the helper, by hand or by a push to a branch such as `ci/v4-helper-1`. It is alw
 `desktop-tunnel-real.yml` does all of it together with the real Tor: the command line with `connect --mode tun`, then the
 whole computer and some apps through the parts that the app uses (`ci/tunnel-real.ps1`, `RealTunnelTests.cs`). It ends the
 tunnel program, Tor, the helper and the command line by force, records what goes over the network adapter and looks there
-for names, UDP and IPv6 of programs that belong to Tor. After each end routes, names, proxy and firewall have to be as
+for names, UDP and IPv6 of programs that belong to Tor. One program sends all the time (`ci/tunnel-sender.ps1`), so the
+result also says when and for how long something got past Tor between two states. After each end routes, names, proxy and firewall have to be as
 before. Start it after a change of the tunnel or of the connection, by hand or by a push to a branch such as
 `ci/v4-tunnel-real-1`. Its summary says GREEN or RED.
 

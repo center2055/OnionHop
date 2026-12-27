@@ -12,6 +12,7 @@ $ProgressPreference = 'SilentlyContinue'
 $Desktop = Split-Path $PSScriptRoot
 $Lab = 'C:\lab'
 $Marks = "$Lab\marks.txt"
+$Times = "$Lab\times.txt"
 $Result = "$Desktop\artifacts\tunnel-real.txt"
 $Cli = "$CommandLine\OnionHopV3.Cli.exe"
 $TorCurl = "$Lab\tor\TorCurl.exe"
@@ -66,7 +67,7 @@ function Start-Capture {
 function Read-Capture {
     & pktmon.exe stop | Out-Null
     & pktmon.exe etl2pcap "$Lab\wire.etl" --out "$Lab\wire.pcapng" | Out-Null
-    & python.exe "$PSScriptRoot\packets.py" "$Lab\wire.pcapng" $Marks "$Lab\packets.txt"
+    & python.exe "$PSScriptRoot\packets.py" "$Lab\wire.pcapng" $Marks $Times "$Lab\packets.txt"
     $lines = @(Get-Content "$Lab\packets.txt" -Encoding UTF8)
     $script:Wrong += @($lines | Where-Object { $_ -like 'WRONG*' }).Count
     $lines | ForEach-Object { Say $_ }
@@ -206,6 +207,7 @@ try {
     New-Item -ItemType Directory -Force (Split-Path $Result), $Lab, "$Lab\tor", "$Lab\direct" | Out-Null
     Set-Content $Result @() -Encoding UTF8
     Set-Content $Marks 'never onionhop-not-there nothing, to see that the search works' -Encoding UTF8
+    Set-Content $Times @() -Encoding UTF8
     $clock = Start-Clock
 
     # As the setup will do it.

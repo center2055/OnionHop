@@ -23,6 +23,7 @@ namespace OnionHop.Tests.RealTor;
 public sealed class RealTunnelTests : IAsyncLifetime
 {
     private static readonly TimeSpan TimeToConnect = TimeSpan.FromMinutes(4);
+
     /// <summary>What ci/packets.py has to find on the network adapter.</summary>
     private const string Must = "must", Never = "never";
 
@@ -37,6 +38,7 @@ public sealed class RealTunnelTests : IAsyncLifetime
     private ThisComputer _computer = null!;
     private TunnelHost _helper = null!;
     private WholeConnection _whole = null!;
+    private Process _sender = null!;
     private string[] _before = [];
 
     private static string? Lab => Environment.GetEnvironmentVariable("ONIONHOP_TUNNEL_LAB");
@@ -46,6 +48,11 @@ public sealed class RealTunnelTests : IAsyncLifetime
 
     private static string DirectCurl => Path.Combine(Lab!, "direct", "DirectCurl.exe");
 
+    /// <summary>Has no rule for the whole computer, so it goes through Tor.</summary>
+    private static string PowerShell => Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+
+    private static string EndOfSender => Path.Combine(Lab!, "no-more.txt");
+
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     private static AppRule DirectRule => new(new AppMatcher(MatchKind.ExactPath, DirectCurl), TrafficPath.Direct);
@@ -54,7 +61,7 @@ public sealed class RealTunnelTests : IAsyncLifetime
 
     private ConnectionRequest Whole => _whole.Request with { Coverage = new Coverage.WholeComputer([DirectRule, .. OfTheMachine]) };
 
-    private ConnectionRequest SomeApps => _whole.Request with { Coverage = new Coverage.SomeApps([new AppRule(new AppMatcher(MatchKind.ExactPath, TorCurl), TrafficPath.Tor)]) };
+    private ConnectionRequest SomeApps => _whole.Request with { Coverage = new Coverage.SomeApps([.. ((string[])[TorCurl, PowerShell]).Select(program => new AppRule(new AppMatcher(MatchKind.ExactPath, program), TrafficPath.Tor))]) };
 
     public async ValueTask InitializeAsync()
     {
@@ -63,12 +70,19 @@ public sealed class RealTunnelTests : IAsyncLifetime
         _computer = new ThisComputer(RealBench.Package!, preview: true, TimeProvider.System, _log.Enqueue);
         _helper = TunnelHost.OfThisComputer(TimeProvider.System);
         _whole = await WholeConnection.OpenAsync(_computer.Parts, web: null, parts => parts, _helper);
+        File.Delete(EndOfSender);
+        FromNow(isInTor: false, TestContext.Current.TestMethod!.MethodName);
+        _sender = Process.Start(PowerShell, [.. OfScript("tunnel-sender.ps1"), EndOfSender]);
     }
 
     public async ValueTask DisposeAsync()
     {
         if (_whole is null) return;
+        FromNow(isInTor: false, "the end");
         await MachineAsync("let go");
+        await File.WriteAllTextAsync(EndOfSender, "", CancellationToken.None);
+        await _sender.WaitForExitAsync(CancellationToken.None);
+        _sender.Dispose();
         await _whole.DisposeAsync();
         await _helper.DisposeAsync();
         _computer.Dispose();
@@ -87,11 +101,13 @@ public sealed class RealTunnelTests : IAsyncLifetime
         await LeaveMarksAsync("a program set to direct", DirectCurl, isSeen: true);
         await TieToAdapterAsync("whole computer");
 
+        FromNow(isInTor: true, "New Identity");
         Assert.IsType<NewRouteResult.Taken>(await Service.NewRouteAsync());
         var second = await OpenPageAsync(TorCurl, isTor: true);
         Say($"after New Identity it comes out {(first.Equals(second) ? "at the same exit" : "elsewhere")}");
 
         // As after a change from Wi-Fi to a phone. The old server may be out of reach from here.
+        FromNow(isInTor: true, "the network gets another server for names");
         await MachineAsync("other names");
         try
         {
@@ -120,6 +136,7 @@ public sealed class RealTunnelTests : IAsyncLifetime
         await TieToAdapterAsync("the chosen program");
 
         var tor = Assert.Single(Process.GetProcessesByName("tor")).Id;
+        FromNow(isInTor: false, "a new plan");
         Assert.Null(await Service.ApplyAsync(Whole with { Sites = [new SiteRule(SiteKind.Domain, "example.org", TrafficPath.Direct)] }));
         var changed = Stopwatch.GetTimestamp();
         await _whole.UntilAsync(shot => shot.Tunnel != TunnelCarrying.Yes, TimeToConnect);
@@ -141,6 +158,8 @@ public sealed class RealTunnelTests : IAsyncLifetime
         var tor = Assert.Single(Process.GetProcessesByName("tor")).Id;
         for (var round = 1; round <= 3; round++)
         {
+            var old = (await Dns.GetHostAddressesAsync(Page.Host, Cancel))[0];
+            FromNow(isInTor: false, $"the tunnel program is killed, round {round}");
             Kill("sing-box");
             var killed = Stopwatch.GetTimestamp();
             await _whole.UntilAsync(shot => shot.Tunnel != TunnelCarrying.Yes, TimeToConnect);
@@ -148,6 +167,11 @@ public sealed class RealTunnelTests : IAsyncLifetime
             Assert.Equal(tor, Assert.Single(Process.GetProcessesByName("tor")).Id);
             Assert.True(Service.Current.Notices.HasFlag(ConnectionNotices.WereOutside));
             await OpenPageAsync(TorCurl, isTor: true);
+
+            // A browser remembers it for longer than the system. The new program must not take it for another site.
+            var (code, _) = await CurlAsync(TorCurl, $"https://{old}/", "--insecure", "--max-time", "10");
+            Say($"an address from before leads nowhere now: {code}");
+            Assert.NotEqual(0, code);
 
             // The helper starts it only three times a minute.
             await Task.Delay(TimeSpan.FromSeconds(25), Cancel);
@@ -163,12 +187,14 @@ public sealed class RealTunnelTests : IAsyncLifetime
         await ConnectAsync(Whole);
         using var tor = Assert.Single(Process.GetProcessesByName("tor"));
         await MachineAsync("hold", tor.MainModule!.FileName);
+        FromNow(isInTor: false, "the tunnel program is killed and Tor gets nothing out");
         Kill("sing-box");
         var killed = Stopwatch.GetTimestamp();
         await _whole.UntilAsync(shot => shot.State is ConnectionState.Reconnecting, TimeToConnect);
         Say($"given up after {Stopwatch.GetElapsedTime(killed).TotalSeconds:0} s");
         Assert.True(tor.WaitForExit(TimeSpan.FromSeconds(15)));
         Assert.Single(Process.GetProcessesByName("sing-box"));
+        FromNow(isInTor: true, "the tunnel is back and Tor is replaced");
         await LeaveMarksAsync("a program in Tor while there is none", TorCurl, isSeen: false);
 
         await MachineAsync("let go");
@@ -184,6 +210,7 @@ public sealed class RealTunnelTests : IAsyncLifetime
         await ConnectAsync(Whole with { Sites = [new SiteRule(SiteKind.AddressRange, "203.0.113.0/24", TrafficPath.Blocked)] });
         using var tor = Assert.Single(Process.GetProcessesByName("tor"));
         await MachineAsync("hold", tor.MainModule!.FileName);
+        FromNow(isInTor: true, "Tor is killed");
         tor.Kill();
         await _whole.UntilAsync(shot => shot.State is ConnectionState.Reconnecting, TimeToConnect);
         Assert.Single(Process.GetProcessesByName("sing-box"));
@@ -206,6 +233,7 @@ public sealed class RealTunnelTests : IAsyncLifetime
     public async Task The_helper_is_killed_and_Repair_puts_everything_back()
     {
         await ConnectAsync(Whole);
+        FromNow(isInTor: false, "the helper is killed");
         Kill("OnionHopHelper");
         await Assert.ThrowsAsync<InvalidOperationException>(() => _whole.UntilAsync(_ => false, TimeToConnect));
         var failure = Assert.IsType<ConnectionState.Failed>(Service.Current.State).Report.Main;
@@ -231,12 +259,14 @@ public sealed class RealTunnelTests : IAsyncLifetime
     private async Task CarriesAsync(string what, long since)
     {
         var shot = await _whole.UntilAsync(shot => shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes }, TimeToConnect);
+        FromNow(isInTor: true, what);
         Say($"{what}: a page through the tunnel after {Stopwatch.GetElapsedTime(since).TotalSeconds:0} s, {shot.Notices}");
     }
 
     private async Task DisconnectAsync()
     {
         var began = Stopwatch.GetTimestamp();
+        FromNow(isInTor: false, "disconnected");
         await Service.DisconnectAsync();
         Say($"off after {Stopwatch.GetElapsedTime(began).TotalSeconds:0.0} s");
         Assert.Equal(Snapshot.Off with { Version = Service.Current.Version }, Service.Current);
@@ -329,15 +359,19 @@ public sealed class RealTunnelTests : IAsyncLifetime
         return word;
     }
 
+    /// <summary>For ci/packets.py too: from now on nothing of ci/tunnel-sender.ps1 may be on the network adapter, or it may again.</summary>
+    private static void FromNow(bool isInTor, string what) =>
+        File.AppendAllLines(Path.Combine(Lab!, "times.txt"), [$"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()} {(isInTor ? "in" : "out")} {what}"]);
+
+    private static string[] OfScript(string name) => ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(SourceTree.Desktop, "ci", name)];
+
     private static Task<(int Code, string Text)> CurlAsync(string program, string address, params string[] more) => RunAsync(program, ["--silent", "--noproxy", "*", .. more, address]);
 
     private static async Task<string[]> StateAsync() => (await MachineAsync("state")).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private static async Task<string> MachineAsync(params string[] what)
     {
-        var (code, text) = await RunAsync(
-            Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
-            ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(SourceTree.Desktop, "ci", "tunnel-machine.ps1"), .. what]);
+        var (code, text) = await RunAsync(PowerShell, [.. OfScript("tunnel-machine.ps1"), .. what]);
         return code == 0 ? text : throw new IOException($"{string.Join(' ', what)}: {Hidden(text)}");
     }
 
