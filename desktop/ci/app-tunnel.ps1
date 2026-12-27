@@ -81,6 +81,21 @@ function Watch($seconds, $name) {
     Start-Sleep -Milliseconds 100
   }
 }
+# How often the exit changes, and which programs use the tunnel meanwhile. Each relay is only a letter here.
+function WatchExits($seconds) {
+  $clock, $last, $relays, $programs = [Diagnostics.Stopwatch]::StartNew(), "", @{}, @{}
+  while ($clock.Elapsed.TotalSeconds -lt $seconds) {
+    $country = Relay "Exit"
+    $relay = "$country $(HelpOf "Exit: $country")"
+    if (-not $relays[$relay]) { $relays[$relay] = [char](65 + $relays.Count) }
+    $now = "exit $($relays[$relay]) ($country), its address is $(if (SaysThat "Looking it up") { "being looked up" } else { "known" })"
+    if ($now -ne $last) { Say ("      {0,4:F1} s: {1}" -f $clock.Elapsed.TotalSeconds, $now) }
+    $last = $now
+    foreach ($one in Get-NetTCPConnection -LocalAddress 198.19.255.* -ErrorAction SilentlyContinue) { $programs["$((Get-Process -Id $one.OwningProcess -ErrorAction SilentlyContinue).ProcessName):$($one.RemotePort)"] = 1 }
+  }
+  Say "      in the tunnel meanwhile: $(($programs.Keys | Sort-Object) -join ", ")"
+}
+function CanRefresh { @(Parts | Where-Object { try { $_.Current.Name -eq "Refresh IP" -and $_.Current.IsEnabled } catch { $false } }).Count -gt 0 }
 
 $clock = Start-Process powershell.exe ($machine + "clock", $Minutes, "$lab/clock.txt") -WindowStyle Hidden -PassThru
 $before = @(powershell.exe @machine state)
@@ -99,9 +114,9 @@ Check "the page says that the block comes later" $true (SaysThat "This preview c
 Check "and nothing was started" "" (OfTheTunnel)
 Picture "t02-no-block-yet"
 Turn $block "Off"
-$less = "Kill switch\. Off: programs that tie themselves to the network adapter can get past Tor.*"
-WaitUntil 5 { SaysThat $less }
-Check "without it the page promises less" $true (SaysThat $less)
+WaitUntil 5 { (HelpOf $block).StartsWith("Kill switch. Off: programs that tie themselves to the network adapter can get past Tor") }
+Say "      without it the page says: $(HelpOf $block)"
+Check "and that some programs can get past Tor then" $true ((HelpOf $block) -match "can get past Tor")
 Picture "t03-block-off"
 Press "^{ENTER}"
 InTunnel "connected"
@@ -112,6 +127,8 @@ Check "all three relays are named" $false ((Route) -match 'Not known yet|Tor cho
 Say "      it also says: $((Says | Where-Object { $_ -match '^(Some apps connect|Your system lets|Another proxy|Websites see|Kill switch)' }) -join ' / ')"
 
 Say "== Address and New Identity"
+WatchExits 45
+WaitUntil 60 { CanRefresh }
 Button "Refresh IP"
 WaitUntil 30 { Address }
 Check "the address belongs to the country of the exit" (Relay "Exit") (Country (Address))
@@ -119,6 +136,7 @@ $old = Address
 Button "New Identity"
 WaitUntil 60 { (Address) -and (Address) -ne $old }
 Check "New Identity: another address" $true ((Address) -and (Address) -ne $old)
+WatchExits 30
 Button "Hide"
 InTunnel "with the new route"
 Picture "t05-new-identity"

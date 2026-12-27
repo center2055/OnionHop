@@ -38,6 +38,32 @@ public sealed class TunnelProgramAwayTests
         Assert.Single(bench.Engine.Starts);
     }
 
+    /// <summary>The pause closes all routes, so the old address would be wrong from then on.</summary>
+    [Fact]
+    public async Task The_relays_from_before_the_pause_are_not_shown_any_more()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session =>
+        {
+            session.Route = RouteTo("SE");
+            session.Report(100);
+        };
+        await bench.ConnectedAsync(ConnectionBench.Blocked);
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected { Exit.Country: "SE" });
+
+        bench.Helper.Say(Exited);
+        await bench.UntilAsync(shot => shot is { Tunnel: TunnelCarrying.No, State: ConnectionState.Connected { Exit: null }, Route.Exit: null });
+        var before = bench.Shown.Length;
+        bench.Engine.Session.Route = RouteTo("NL");
+        bench.Helper.Say(StartsAgain);
+        bench.Helper.Say(IsBack);
+
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected { Exit.Country: "NL" });
+        Assert.DoesNotContain(bench.Shown.Skip(before), shot => shot.Route.Exit?.Country == "SE");
+
+        static RouteInfo RouteTo(string country) => RouteInfo.Unknown with { Knowledge = RouteKnowledge.Known, Exit = new RelayHop("one", country) };
+    }
+
     /// <summary>The system leads programs past a tunnel that is not there, and only the block stops them. It is still true when all is well again.</summary>
     [Theory]
     [InlineData(false)]

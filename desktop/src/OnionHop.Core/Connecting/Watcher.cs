@@ -211,9 +211,11 @@ internal sealed class Watcher : IAsyncDisposable
                 return null;
 
             case RunEvent.TunnelAway:
-                // A paused Tor has no page to show, and that says nothing about it.
+                // A paused Tor has no page to show, and that says nothing about it. It has closed all its routes, so the next page comes out elsewhere.
                 _isTunnelAway = true;
                 await StopLookAsync().ConfigureAwait(false);
+                (_exit, _route) = (null, RouteInfo.Unknown);
+                ShowLink();
                 return null;
 
             case RunEvent.TunnelBack:
