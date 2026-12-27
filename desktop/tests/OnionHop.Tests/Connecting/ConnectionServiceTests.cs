@@ -241,6 +241,16 @@ public sealed class ConnectionServiceTests
         await Assert.ThrowsAsync<ObjectDisposedException>(() => bench.ConnectAsync());
     }
 
+    /// <summary>The program can end while it still starts, and cleans up only then.</summary>
+    [Fact]
+    public async Task Behind_the_closing_there_is_nothing_left_to_clean_up()
+    {
+        var bench = new ConnectionBench();
+        await bench.DisposeAsync();
+
+        await bench.Service.CleanUpAsync();
+    }
+
     [Fact]
     public async Task A_click_behind_the_closing_does_not_leave_an_engine_behind()
     {

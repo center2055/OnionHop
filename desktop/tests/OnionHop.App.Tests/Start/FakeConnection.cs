@@ -26,6 +26,9 @@ internal sealed class FakeConnection : IConnection
     /// <summary>How long it takes until everything is undone.</summary>
     public Task Undoing { get; set; } = Task.CompletedTask;
 
+    /// <summary>How long it takes to take away what a crash has left.</summary>
+    public Task CleaningUp { get; set; } = Task.CompletedTask;
+
     /// <summary>What becomes of the wish for a new route.</summary>
     public RouteNews NewRoute { get; set; } = RouteNews.Taken;
 
@@ -46,6 +49,7 @@ internal sealed class FakeConnection : IConnection
 
     public Task ConnectAsync(ConnectionRequest request)
     {
+        ObjectDisposedException.ThrowIf(Calls.Contains("undo"), this);
         Calls.Add("connect");
         Request = request;
         return Refusal is null ? Task.CompletedTask : Task.FromException(new ReasonException(Refusal));
@@ -101,7 +105,7 @@ internal sealed class FakeConnection : IConnection
     public Task CleanUpAsync()
     {
         Calls.Add("clean up");
-        return Task.CompletedTask;
+        return CleaningUp;
     }
 
     public async ValueTask DisposeAsync()

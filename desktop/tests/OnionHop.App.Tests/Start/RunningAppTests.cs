@@ -181,6 +181,23 @@ public sealed class RunningAppTests
         Assert.Equal(["repair Off"], bench.AutoStart);
     }
 
+    /// <summary>For example when the user signs out right after the start. An error here would be a crash with a report.</summary>
+    [AvaloniaFact]
+    public async Task Once_it_ends_neither_its_start_nor_a_click_connects_any_more()
+    {
+        await using var bench = await AppBench.OpenAsync(Settings().With(SettingsRegistry.ConnectAtStart, true));
+        var cleaning = new TaskCompletionSource();
+        bench.Connection.CleaningUp = cleaning.Task;
+        var opening = bench.App.OpenAsync(isInTray: false);
+
+        await bench.Ending.RunAsync();
+        cleaning.SetResult();
+        await opening;
+        await bench.Home.PressCommand.ExecuteAsync(null);
+
+        Assert.Equal(["clean up", "undo", "undone"], bench.Connection.Calls);
+    }
+
     /// <summary>Nobody knows then how the user wants to connect. Without their bridges it could tell the wrong people about Tor.</summary>
     [AvaloniaFact]
     public async Task With_a_file_that_cannot_be_read_it_does_not_connect_by_itself()

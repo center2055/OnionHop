@@ -36,5 +36,9 @@ internal sealed class StartStop(
             // The connection has never heard of this wish, but the user has to see why nothing happens.
             show(now() with { State = new ConnectionState.Failed(FailureReport.Of(error.Reason)) });
         }
+        catch (ObjectDisposedException)
+        {
+            // The program is ending. That can begin before its start is over, and the window stays for a moment.
+        }
     }
 }

@@ -110,7 +110,17 @@ public sealed class ConnectionService : IAsyncDisposable
     /// Puts the system proxy back where an OnionHop that is gone has left it, or where this one could not. Once at the start
     /// of the program, and when the user wants it. A connection waits for it.
     /// </summary>
-    public Task CleanUpAsync() => SendAsync(done => new Command.CleanUp(done));
+    public async Task CleanUpAsync()
+    {
+        try
+        {
+            await SendAsync(done => new Command.CleanUp(done)).ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException)
+        {
+            // The program is ending, and the end has cleaned up.
+        }
+    }
 
     public async ValueTask DisposeAsync()
     {
