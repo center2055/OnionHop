@@ -8,8 +8,10 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using OnionHop.App.Bridges;
 using OnionHop.App.Controls;
+using OnionHop.App.Settings;
 using OnionHop.App.Shell;
 using OnionHop.App.Tests.Look;
+using OnionHop.App.Tests.Settings;
 using OnionHop.App.Tests.Start;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
@@ -71,14 +73,22 @@ public sealed class BridgesViewTests
         Assert.True(bench.Bridges.IsUsual);
     }
 
-    [AvaloniaFact]
-    public async Task The_row_about_the_front_addresses_leads_to_the_settings()
+    /// <summary>Also when no bridge uses them now, because the row says so.</summary>
+    [AvaloniaTheory]
+    [InlineData(BridgeUse.Snowflake)]
+    [InlineData(BridgeUse.Own)]
+    public async Task The_row_about_the_front_addresses_leads_to_them_in_the_settings(BridgeUse use)
     {
-        await using var bench = await OpenAsync();
+        await using var bench = await OpenAsync(height: 400);
+        bench.Data.Settings.Update(now => now.With(SettingsRegistry.Bridges, use));
 
         bench.Bridges.OpenFrontsCommand.Execute(null);
+        bench.Settle();
 
         Assert.Equal(PageKind.Settings, bench.Window.Model.Page);
+        var field = Rows.Control<EntryBox>(bench, RowId.Fronts);
+        Assert.Equal(use == BridgeUse.Snowflake, field.IsFocused);
+        Assert.InRange(field.TranslatePoint(default, bench.Window)!.Value.Y, 0, bench.Window.Height - field.Bounds.Height);
     }
 
     /// <summary>An address in the wrong order is another address.</summary>

@@ -7,15 +7,7 @@
              Focusable="False">
   <UserControl.Styles>
     <Style Selector="Border.group">
-      <Setter Property="Padding" Value="0,12,0,4" />
       <Setter Property="VerticalAlignment" Value="Top" />
-    </Style>
-    <Style Selector="Border.group > StackPanel">
-      <Setter Property="Margin" Value="{DynamicResource StripPadding}" />
-    </Style>
-    <Style Selector="Border.group TextBlock.heading">
-      <Setter Property="Margin" Value="0,0,0,4" />
-      <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
     </Style>
     <Style Selector="Canvas#Logo Path">
       <Setter Property="Stroke" Value="{DynamicResource RunBrush}" />
@@ -79,7 +71,7 @@
         <StackPanel Grid.Column="1" Spacing="{DynamicResource PageGap}">
           <Border Classes="card group">
             <StackPanel>
-              <TextBlock Classes="heading" Text="{DynamicResource about.bridges}" TextWrapping="Wrap" />
+              <TextBlock Classes="heading" Text="{DynamicResource about.bridges}" />
               <c:SettingRow Title="{DynamicResource about.torProject}" Hint="{DynamicResource about.torProjectHint}" />
               <c:SettingRow Title="{DynamicResource about.collector}" Hint="{DynamicResource about.collectorHint}" />
             </StackPanel>

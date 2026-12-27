@@ -81,6 +81,27 @@
     <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Padding" Value="{DynamicResource CardPadding}" />
   </Style>
+  <!-- A card of rows below a heading. -->
+  <Style Selector="Border.group">
+    <Setter Property="Padding" Value="{DynamicResource GroupPadding}" />
+  </Style>
+  <Style Selector="Border.group TextBlock.heading">
+    <Setter Property="Margin" Value="0,0,0,4" />
+    <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- The words above the columns of a list. -->
+  <Style Selector="Border.head">
+    <Setter Property="MinHeight" Value="38" />
+    <Setter Property="BorderBrush" Value="{DynamicResource HairBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector=":is(Control).head TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource SoftBrush}" />
+  </Style>
 
   <!-- What stands inside of a control cannot be reached by the look of the control itself. -->
   <Style Selector="Button.icon c|Icon">

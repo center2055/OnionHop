@@ -204,7 +204,7 @@ internal sealed partial class BridgesViewModel : ObservableObject, IDisposable
     private void ShowOwn() => Enter(isPublic: false);
 
     [RelayCommand]
-    private void OpenFronts() => _parts.Open(PageKind.Settings);
+    private void OpenFronts() => _parts.OpenFronts();
 
     [RelayCommand]
     private void CloseSheet()

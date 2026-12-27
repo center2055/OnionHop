@@ -29,11 +29,12 @@ internal sealed partial class SettingsView : UserControl
 
     private void Show(RowModel row)
     {
-        var controls = this.GetVisualDescendants().OfType<Control>().Where(control => control.DataContext == row && control is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true });
+        var parts = this.GetVisualDescendants().OfType<Control>().Where(part => part.DataContext == row && part.IsEffectivelyVisible).ToList();
+
+        // A row without effect says why, so it is shown too.
+        parts.FirstOrDefault()?.BringIntoView();
 
         // The sign that sets it back stands before the control and is not what somebody has come for.
-        if (controls.LastOrDefault() is not { } control) return;
-        control.BringIntoView();
-        control.Focus(NavigationMethod.Directional);
+        parts.LastOrDefault(part => part is { Focusable: true, IsEffectivelyEnabled: true })?.Focus(NavigationMethod.Directional);
     }
 }

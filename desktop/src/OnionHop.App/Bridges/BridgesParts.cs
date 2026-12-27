@@ -1,4 +1,3 @@
-using OnionHop.App.Shell;
 using OnionHop.App.Start;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Settings;
@@ -12,7 +11,7 @@ namespace OnionHop.App.Bridges;
 /// <param name="Own">Their list.</param>
 /// <param name="Connection">Asks Tor, loads lists and tests.</param>
 /// <param name="Files">Those that the user chooses. Asked for only when they are needed, because the window comes later.</param>
-/// <param name="Open">Opens a page.</param>
+/// <param name="OpenFronts">Opens the page Settings where the front addresses are.</param>
 /// <param name="OpenSystemPage">Settings of the system.</param>
 /// <param name="Copy">Puts a text on the clipboard.</param>
 /// <param name="Time">For the dates in the list and for pauses.</param>
@@ -23,7 +22,7 @@ internal sealed record BridgesParts(
     Store<OwnBridges> Own,
     IConnection Connection,
     Func<ITextFiles> Files,
-    Action<PageKind> Open,
+    Action OpenFronts,
     Action<SystemPage> OpenSystemPage,
     Func<string, Task> Copy,
     TimeProvider Time,

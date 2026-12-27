@@ -78,11 +78,6 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
-    <Style Selector="Grid.row.head TextBlock">
-      <Setter Property="FontSize" Value="13" />
-      <Setter Property="FontWeight" Value="Medium" />
-      <Setter Property="Foreground" Value="{DynamicResource SoftBrush}" />
-    </Style>
     <Style Selector="Grid.row.unused TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource SoftBrush}" />
     </Style>

@@ -21,9 +21,6 @@
     <Style Selector="ItemsControl">
       <Setter Property="Focusable" Value="False" />
     </Style>
-    <Style Selector="Border.group">
-      <Setter Property="Padding" Value="{DynamicResource GroupPadding}" />
-    </Style>
   </UserControl.Styles>
   <UserControl.DataTemplates>
     <DataTemplate x:DataType="s:SwitchRow">
@@ -96,7 +93,7 @@
           <DataTemplate x:DataType="s:GroupModel">
             <Border Classes="card group">
               <StackPanel>
-                <TextBlock Margin="0,0,0,4" AutomationProperties.HeadingLevel="2" Classes="heading" Text="{Binding Title}" TextWrapping="Wrap" />
+                <TextBlock Classes="heading" Text="{Binding Title}" />
                 <ItemsControl Classes="rows" ItemsSource="{Binding Rows}" />
               </StackPanel>
             </Border>

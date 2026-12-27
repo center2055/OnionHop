@@ -90,7 +90,7 @@ internal sealed class RunningApp : IDisposable
         _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, _startStop, parts.Connection, parts.Outside, Open, OpenSetting, OpenReport, _copied.CopyAsync, parts.Time, Later, parts.Log));
         _home.Choices.ModeTaken += OnModeTaken;
         Updates = new UpdateWatch(new UpdateNotice(parts.Outside.Ask, parts.Outside.DataFolder, parts.Outside.Version, parts.Time, parts.Log), parts.Data.Settings, _source, Later);
-        _bridges = new BridgesViewModel(_look, _source, new BridgesParts(parts.Data.Settings, parts.Data.Bridges, parts.Connection, Files, Open, parts.Outside.OpenSystemPage, _copied.CopyAsync, parts.Time, Later, parts.Log));
+        _bridges = new BridgesViewModel(_look, _source, new BridgesParts(parts.Data.Settings, parts.Data.Bridges, parts.Connection, Files, () => OpenSetting(RowId.Fronts), parts.Outside.OpenSystemPage, _copied.CopyAsync, parts.Time, Later, parts.Log));
         var relays = new RelayWatch(parts.Data.Relays, parts.Connection, parts.Time);
         _relays = new RelaysViewModel(_look, parts.Data.Settings, _source, relays, parts.Time, Later);
         relays.Follow(_source);

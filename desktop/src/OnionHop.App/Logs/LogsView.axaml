@@ -32,17 +32,10 @@
     </ControlTheme>
   </UserControl.Resources>
   <UserControl.Styles>
-    <Style Selector="Border#Head">
+    <!-- The words stand a little lower than the edge of the card. -->
+    <Style Selector="Border.head">
       <Setter Property="MinHeight" Value="41" />
       <Setter Property="Padding" Value="0,4,0,0" />
-      <Setter Property="BorderBrush" Value="{DynamicResource HairBrush}" />
-      <Setter Property="BorderThickness" Value="0,0,0,1" />
-    </Style>
-    <Style Selector="Border#Head TextBlock">
-      <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="FontSize" Value="13" />
-      <Setter Property="FontWeight" Value="Medium" />
-      <Setter Property="Foreground" Value="{DynamicResource SoftBrush}" />
     </Style>
     <Style Selector="Border#Bar">
       <Setter Property="Padding" Value="{DynamicResource StripPadding}" />
@@ -50,7 +43,7 @@
       <Setter Property="BorderThickness" Value="0,1,0,0" />
     </Style>
     <!-- The lines are always English, and each heading stands above its column. -->
-    <Style Selector="Border#Head, l|LogList">
+    <Style Selector="Border.head, l|LogList">
       <Setter Property="FlowDirection" Value="LeftToRight" />
     </Style>
     <Style Selector="DockPanel.line">
@@ -109,7 +102,7 @@
       </Grid>
       <Border Name="Table" Padding="0" Classes="card">
         <DockPanel>
-          <Border Name="Head" DockPanel.Dock="Top">
+          <Border Classes="head" DockPanel.Dock="Top">
             <DockPanel Classes="line">
               <TextBlock Classes="clock" Text="{DynamicResource logs.time}" />
               <TextBlock Classes="source" Text="{DynamicResource logs.source}" />
