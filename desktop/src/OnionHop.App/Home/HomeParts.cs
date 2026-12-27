@@ -11,6 +11,7 @@ namespace OnionHop.App.Home;
 /// <param name="Connection">For what the other buttons do.</param>
 /// <param name="Outside">This computer and the internet.</param>
 /// <param name="Open">Opens a page.</param>
+/// <param name="OpenReport">Shows what somebody can send who asks for help.</param>
 /// <param name="Copy">Puts a text on the clipboard.</param>
 /// <param name="Time">For the clock and for pauses.</param>
 /// <param name="Post">Runs something on the thread of the window, later.</param>
@@ -21,6 +22,7 @@ internal sealed record HomeParts(
     IConnection Connection,
     Outside Outside,
     Action<PageKind> Open,
+    Action OpenReport,
     Func<string, Task> Copy,
     TimeProvider Time,
     Action<Action> Post,

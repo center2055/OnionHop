@@ -192,7 +192,6 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
         HomeAction.CloseOldVersion => CloseOldVersionAsync(),
         HomeAction.AskTor => _bridges.AskTorAsync(),
         HomeAction.LoadLists => _bridges.LoadListsAsync(),
-        HomeAction.CopyReport => CopyForAsync(button.Action, _parts.Outside.Report(_now)),
         HomeAction.CopyCommand => CopyForAsync(button.Action, _parts.Outside.CommandForRights),
         _ => Open(button.Action),
     };
@@ -205,6 +204,7 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
             case HomeAction.OpenBridges: _parts.Open(PageKind.Bridges); break;
             case HomeAction.OpenRelays: _parts.Open(PageKind.Relays); break;
             case HomeAction.OpenApps: _parts.Open(PageKind.Apps); break;
+            case HomeAction.CopyReport: _parts.OpenReport(); break;
             case HomeAction.OpenSettings: _parts.Open(PageKind.Settings); break;
             case HomeAction.OpenNetworkSettings: _parts.Outside.OpenSystemPage(Platform.SystemPage.Network); break;
             case HomeAction.OpenClockSettings: _parts.Outside.OpenSystemPage(Platform.SystemPage.Clock); break;
@@ -229,6 +229,7 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
     private async Task TakeNewRouteAsync()
     {
         var news = await _parts.Connection.TakeNewRouteAsync();
+        if (news == RouteNews.Taken) _parts.Log("New identity");
         SayForAMoment(facts => facts with { News = news });
     }
 

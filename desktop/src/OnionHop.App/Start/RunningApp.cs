@@ -5,12 +5,14 @@ using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using OnionHop.App.Home;
+using OnionHop.App.Logs;
 using OnionHop.App.Look;
 using OnionHop.App.Relays;
 using OnionHop.App.Shell;
 using OnionHop.App.Updates;
 using OnionHop.Core;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Log;
 using OnionHop.Core.Net;
 using OnionHop.Core.Settings;
 using OnionHop.Core.Storage;
@@ -27,6 +29,8 @@ namespace OnionHop.App.Start;
 /// <param name="EndAsync">Undoes and saves everything.</param>
 /// <param name="Leave">Ends the program after that.</param>
 /// <param name="Outside">What Home asks of this computer and of the internet.</param>
+/// <param name="Book">The log, for the page and the report.</param>
+/// <param name="Detail">Makes Tor say more.</param>
 /// <param name="Time">For pauses.</param>
 /// <param name="Log">Gets what went wrong.</param>
 internal sealed record AppParts(
@@ -39,6 +43,8 @@ internal sealed record AppParts(
     Func<Task> EndAsync,
     Action Leave,
     Outside Outside,
+    LogBook Book,
+    LogDetail Detail,
     TimeProvider Time,
     Action<string> Log);
 
@@ -51,12 +57,14 @@ internal sealed class RunningApp : IDisposable
     private readonly StartStop _startStop;
     private readonly HomeViewModel _home;
     private readonly RelaysViewModel _relays;
+    private readonly LogsViewModel _logs;
     private readonly Tray _tray;
     private readonly AsyncRelayCommand _quit;
     private StartWithComputer _autoStart;
     private Task _autoStartWritten = Task.CompletedTask;
     private CoverageMode _coverage;
     private bool _isOnlyBrowser;
+    private Snapshot _told;
 
     public RunningApp(Application app, AppParts parts)
     {
@@ -66,16 +74,20 @@ internal sealed class RunningApp : IDisposable
         _look = new AppLook(app, settings);
         _source = new SnapshotSource(parts.Connection.Current, parts.Time, Later);
         parts.Connection.Changed += _source.Take;
+        _told = parts.Connection.Current;
+        parts.Connection.Changed += WriteDown;
         _startStop = new StartStop(() => _source.Current, RequestOnce, parts.Connection.ConnectAsync, parts.Connection.DisconnectAsync, _source.Take, AsksBeforeConnecting);
-        _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, _startStop, parts.Connection, parts.Outside, Open, CopyAsync, parts.Time, Later, parts.Log));
+        _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, _startStop, parts.Connection, parts.Outside, Open, OpenReport, CopyAsync, parts.Time, Later, parts.Log));
         _home.Choices.ModeTaken += OnModeTaken;
         Updates = new UpdateWatch(new UpdateNotice(parts.Outside.Ask, parts.Outside.DataFolder, parts.Outside.Version, parts.Time, parts.Log), parts.Data.Settings, _source, Later);
         var relays = new RelayWatch(parts.Data.Relays, parts.Connection, parts.Time);
         _relays = new RelaysViewModel(_look, parts.Data.Settings, _source, relays, parts.Time, Later);
         relays.Follow(_source);
+        _logs = new LogsViewModel(_look, new LogsParts(parts.Book, parts.Detail, parts.Data.Settings, Report, CopyAsync, (name, text) => parts.Outside.SaveText(Window!, name, text), parts.Time, Later));
         var model = new ShellViewModel(_look, _source, _home, Updates, parts.Outside.OpenWebsite)
         {
             Relays = _relays,
+            Logs = _logs,
         };
         Window = new MainWindow(_look, model, parts.Data.WindowPlace(), WantsOwnBar(settings));
         Window.Closing += OnClosing;
@@ -135,6 +147,7 @@ internal sealed class RunningApp : IDisposable
         Updates.Dispose();
         _home.Dispose();
         _relays.Dispose();
+        _logs.Dispose();
         _source.Dispose();
     }
 
@@ -158,6 +171,33 @@ internal sealed class RunningApp : IDisposable
     private static void Later(Action action) => Dispatcher.UIThread.Post(action);
 
     private void Open(PageKind page) => Window.Model.Page = page;
+
+    private void OpenReport()
+    {
+        Open(PageKind.Logs);
+        _logs.OpenReport();
+    }
+
+    private string Report() => StateReport.Of(_source.Current, Asked(), Settings, _parts.Time.GetUtcNow(), _parts.Book);
+
+    private string Asked()
+    {
+        try
+        {
+            return Diary.Of(Settle().Request);
+        }
+        catch (ReasonException error)
+        {
+            return $"The settings do not fit together: {error.Reason}";
+        }
+    }
+
+    /// <summary>The connection tells one state after the other, on its own thread. The page may leave some out, the log not.</summary>
+    private void WriteDown(Snapshot now)
+    {
+        foreach (var line in Diary.News(_told, now)) _parts.Log(line);
+        _told = now;
+    }
 
     private async Task CopyAsync(string text)
     {
@@ -201,6 +241,7 @@ internal sealed class RunningApp : IDisposable
         _isOnlyBrowser = onlyBrowser;
         TellNotTaken(null);
         var settled = Settle();
+        _parts.Log(Diary.Of(settled.Request));
         TellUnused(settled);
         return settled.Request;
     }

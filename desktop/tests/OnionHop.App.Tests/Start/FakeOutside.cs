@@ -1,4 +1,5 @@
 using System.Globalization;
+using OnionHop.App.Logs;
 using OnionHop.App.Start;
 using OnionHop.Core.Net;
 
@@ -16,6 +17,12 @@ internal sealed class FakeOutside(string folder, FirstOpening first, string vers
     /// <summary>Null: no server answers.</summary>
     public Func<Uri, string>? Answer { get; set; }
 
+    /// <summary>The files that would have been written, with their names.</summary>
+    public List<(string Name, string Text)> Saved { get; } = [];
+
+    /// <summary>What becomes of the next one.</summary>
+    public SaveResult WhatSaving { get; set; } = SaveResult.Saved;
+
     /// <summary>Lets a test look at the moment in which a server has not answered yet.</summary>
     public Task Thinking { get; set; } = Task.CompletedTask;
 
@@ -28,11 +35,15 @@ internal sealed class FakeOutside(string folder, FirstOpening first, string vers
             Opened.Add("close OnionHop 3");
             return Task.CompletedTask;
         },
-        now => $"Report of {now.State.GetType().Name}",
         "a command",
         "OnionHop",
         Path.Combine("OnionHop", "bridges", "lyrebird"),
         folder,
+        (_, name, text) =>
+        {
+            if (WhatSaving == SaveResult.Saved) Saved.Add((name, text));
+            return Task.FromResult(WhatSaving);
+        },
         version,
         first);
 

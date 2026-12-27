@@ -1,6 +1,7 @@
 using OnionHop.App.Home;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Log;
 using OnionHop.Core.Net;
 using OnionHop.Core.Relays;
 using OnionHop.Core.Storage;
@@ -16,12 +17,12 @@ internal sealed class RealConnection : IConnection
     private readonly TunnelHost _helper;
     private readonly ConnectionService _service;
 
-    public RealConnection(bool isPreview, UserData data, TimeProvider time, Action<string> log)
+    public RealConnection(bool isPreview, UserData data, TimeProvider time, Action<string> log, LogDetail detail)
     {
         _computer = new ThisComputer(AppContext.BaseDirectory, isPreview, time, log);
         _supply = new BridgeSupply(_computer.Parts, data);
         _helper = TunnelHost.OfThisComputer(time);
-        _service = new ConnectionService(_computer.Parts, data, _supply, _helper);
+        _service = new ConnectionService(_computer.Parts with { Detail = detail }, data, _supply, _helper);
     }
 
     public event Action<Snapshot>? Changed

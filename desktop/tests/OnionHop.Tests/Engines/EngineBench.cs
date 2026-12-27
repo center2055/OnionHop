@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net;
 using FakeTor.Scripts;
 using OnionHop.Core.Engines;
+using OnionHop.Core.Log;
 using OnionHop.Core.Runtime;
 using OnionHop.Tests.FakeTorTests;
 
@@ -26,7 +27,7 @@ internal sealed class EngineBench : IAsyncDisposable
         File.WriteAllText(Path.Combine(Folders.Tor, "geoip"), "");
         File.WriteAllText(Path.Combine(Folders.Tor, "geoip6"), "");
         CopyFakeTor(Folders.ArtiHop, "artihop");
-        var parts = new EngineParts(Folders, TieToUs: null, time ?? TimeProvider.System, Log.Enqueue);
+        var parts = new EngineParts(Folders, TieToUs: null, time ?? TimeProvider.System, Log.Enqueue) { Detail = Detail };
         Engine = new ClassicTorEngine(parts, HasExit);
         ArtiHop = new ArtiHopEngine(parts, HasExit);
 
@@ -42,6 +43,8 @@ internal sealed class EngineBench : IAsyncDisposable
     public ArtiHopEngine ArtiHop { get; }
 
     public ConcurrentQueue<string> Log { get; } = new();
+
+    public LogDetail Detail { get; } = new(TimeProvider.System);
 
     public int Port { get; } = FakeTorLab.FreePort();
 

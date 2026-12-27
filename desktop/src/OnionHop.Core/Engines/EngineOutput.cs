@@ -39,13 +39,16 @@ internal sealed class EngineOutput(string name, string controlPortIsOpen, LineFi
         if (line.Split(controlPortIsOpen) is [_, var port] && int.TryParse(port, NumberStyles.None, CultureInfo.InvariantCulture, out var number)) _controlPort.TrySetResult(number);
 
         line = filter.Clean(line);
+        log($"{name}: {line}");
+
+        // Of these there can be hundreds, and then the reason for an end would no longer be among the last ones.
+        if (TorMessages.IsDetail(line)) return;
         lock (_last)
         {
             if (_last.Count == LinesKept) _last.Dequeue();
             _last.Enqueue(line);
         }
 
-        log($"{name}: {line}");
         _lines.Writer.TryWrite(line);
     }
 }

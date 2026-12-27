@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using OnionHop.Core.Log;
 
 namespace OnionHop.Core.Computer;
 
@@ -20,4 +21,8 @@ public sealed record ComputerParts(
     Func<Process, IDisposable>? TieToUs,
     TimeProvider Time,
     // Takes any text and cleans it before anybody can see it.
-    Action<string> Log);
+    Action<string> Log)
+{
+    /// <summary>Null: nobody ever wants more lines than usual.</summary>
+    public LogDetail? Detail { get; init; }
+}

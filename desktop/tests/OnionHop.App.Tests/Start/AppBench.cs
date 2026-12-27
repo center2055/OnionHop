@@ -3,10 +3,12 @@ using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Microsoft.Extensions.Time.Testing;
 using OnionHop.App.Home;
+using OnionHop.App.Logs;
 using OnionHop.App.Shell;
 using OnionHop.App.Start;
 using OnionHop.App.Tests.Home;
 using OnionHop.App.Tests.Look;
+using OnionHop.Core.Log;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
 using OnionHop.Core.Storage;
@@ -21,10 +23,11 @@ internal sealed class AppBench : IAsyncDisposable
     private AppBench(DirectoryInfo folder, UserData data, FirstOpening first, string version)
     {
         (_folder, Data, Outside) = (folder, data, new FakeOutside(folder.FullName, first, version));
+        (Book, Detail) = (new LogBook(new Redactor("/home/jane"), Time), new LogDetail(Time));
         Ending = new Ending(Connection.DisposeAsync, () => App!.SaveAsync(), Time, Log.Add);
         App = new RunningApp(
             Application.Current!,
-            new AppParts(Data, Connection, () => [], SetAutoStart, RepairAutoStart, () => Task.FromResult(HasTray), Ending.RunAsync, () => HasLeft = true, Outside.Parts, Time, Log.Add));
+            new AppParts(Data, Connection, () => [], SetAutoStart, RepairAutoStart, () => Task.FromResult(HasTray), Ending.RunAsync, () => HasLeft = true, Outside.Parts, Book, Detail, Time, Write));
     }
 
     public UserData Data { get; }
@@ -36,6 +39,11 @@ internal sealed class AppBench : IAsyncDisposable
     public FakeTimeProvider Time { get; } = new(Homes.Noon);
 
     public List<string> Log { get; } = [];
+
+    /// <summary>The same with the time, cleaned, for the page and the report.</summary>
+    public LogBook Book { get; }
+
+    public LogDetail Detail { get; }
 
     public Ending Ending { get; }
 
@@ -119,6 +127,12 @@ internal sealed class AppBench : IAsyncDisposable
         var opening = UserData.OpenAsync(folder.FullName, Systems.Current, new NoProtection(), time, _ => { });
         while (!opening.IsCompleted) time.Advance(TimeSpan.FromMilliseconds(100));
         return await opening;
+    }
+
+    private void Write(string line)
+    {
+        Log.Add(line);
+        Book.Add(line);
     }
 
     private Task SetAutoStart(StartWithComputer choice)

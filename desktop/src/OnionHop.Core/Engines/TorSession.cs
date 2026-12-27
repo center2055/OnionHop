@@ -42,6 +42,9 @@ internal sealed class TorSession : ITorSession
         _exit = tor.Start.Route.Exit;
         _relays = new RelayFacts(tor.Control, tor.Parts.Time);
         Exited = LiveAsync();
+        if (tor.Parts.Detail is not { } detail) return;
+        detail.Changed += TellDetail;
+        if (detail.Until is not null) TellDetail();
     }
 
     public IAsyncEnumerable<BootstrapProgress> Progress => _progress.Reader.ReadAllAsync();
@@ -166,6 +169,7 @@ internal sealed class TorSession : ITorSession
         if (wanted) await HaltAsync().ConfigureAwait(false);
         await _tor.Process.WaitAsync(TimeToStop).ConfigureAwait(false);
         await _over.CancelAsync().ConfigureAwait(false);
+        _tor.Parts.Detail?.Changed -= TellDetail;
         await _tor.Process.DisposeAsync().ConfigureAwait(false);
         await _tor.Control.DisposeAsync().ConfigureAwait(false);
         await Task.WhenAll(events, lines).ConfigureAwait(false);
@@ -176,6 +180,9 @@ internal sealed class TorSession : ITorSession
             ? TorMessages.WhyEnded(_tor.Output.LastLines, await _tor.Process.Exited.ConfigureAwait(false))
             : new Reason(ReasonCode.EngineStopped, "Tor no longer answers");
     }
+
+    /// <summary>What the torrc says about the log, and more than that for a while. If Tor does not take it, only the lines are missing.</summary>
+    private void TellDetail() => _ = DoAsync($"SETCONF Log=\"{(_tor.Parts.Detail?.Until is null ? "notice" : "info")} stdout\"", _over.Token);
 
     /// <summary>The quick end. SHUTDOWN would do the same for a client.</summary>
     private Task<Reason?> HaltAsync() => TryAsync(async () =>

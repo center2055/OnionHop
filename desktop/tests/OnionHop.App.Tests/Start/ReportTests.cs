@@ -1,9 +1,12 @@
 using System.Globalization;
 using Microsoft.Extensions.Time.Testing;
+using OnionHop.App.Logs;
 using OnionHop.App.Start;
 using OnionHop.App.Tests.Home;
+using OnionHop.App.Tests.Look;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Log;
+using OnionHop.Core.Settings;
 
 namespace OnionHop.App.Tests.Start;
 
@@ -16,12 +19,11 @@ public sealed class ReportTests
     [Fact]
     public void The_report_about_a_crash_says_what_happened_and_nothing_about_the_user()
     {
-        var redactor = new Redactor(Home);
-        var lines = new RecentLines(redactor, new FakeTimeProvider(When));
+        var lines = Book();
         lines.Add("Tries obfs4 192.0.2.7:443 0123456789ABCDEF0123456789ABCDEF01234567 cert=c2VjcmV0");
         lines.Add($"Reads {Home}/.config/onionhop/settings.json");
 
-        var report = CrashReport.Of(Thrown(), When, lines.All(), redactor);
+        var report = CrashReport.Of(Thrown(), When, lines.Last(), lines.Redactor);
 
         Assert.Contains("OnionHop 3.99.0", report);
         Assert.Contains("InvalidOperationException", report);
@@ -74,14 +76,30 @@ public sealed class ReportTests
         var tries = new[] { Homes.Try(Way.Direct, AttemptResult.Failed, 5, ReasonCode.NothingAnswered), Homes.Try(Homes.Snowflake, AttemptResult.Failed, 48) with { Reason = why } };
         var failed = Homes.In(new ConnectionState.Failed(FailureReport.Of(why))) with { Attempts = [.. tries], Route = Homes.WithBridge };
 
-        var report = StateReport.Of(failed, When, ["2026-10-03 14:05:06 Starts"]);
+        var book = Book();
+        book.Add("Starts");
 
-        Assert.Equal(["Failed: DownloadStalled at FirstHop", "Direct: Failed at 5% NothingAnswered", "Snowflake: Failed at 48% DownloadStalled", "", "2026-10-03 14:05:06 Starts", ""], report.Split('\n')[^6..]);
+        var report = StateReport.Of(failed, "Connect: the whole computer", Stage.Settings().WithDefaults().With(SettingsRegistry.ExitCountry, "NL"), When, book);
+
+        Assert.Equal(
+            [
+                "",
+                "Connect: the whole computer",
+                "Changed settings: route.exitCountry",
+                "",
+                "Failed: DownloadStalled at FirstHop",
+                "without a bridge: Failed at 5%, NothingAnswered",
+                "Snowflake: Failed at 48%, DownloadStalled",
+                "",
+                "2026-10-03 14:05:06 OnionHop: Starts",
+                "",
+            ],
+            report.Split('\n')[^10..]);
         Assert.StartsWith("OnionHop 3.99.0", report, StringComparison.Ordinal);
         Assert.DoesNotContain("192.0.2", report);
         Assert.DoesNotContain("0123456789", report);
         Assert.DoesNotContain("kestrel", report);
-        Assert.Contains("\nConnected\n", StateReport.Of(Homes.Connected(), When, []));
+        Assert.Contains("\nConnected\n", StateReport.Of(Homes.Connected(), "", Stage.Settings(), When, Book()));
     }
 
     /// <summary>3.8.3: on a Persian computer the year was 1405.</summary>
@@ -95,27 +113,17 @@ public sealed class ReportTests
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
         try
         {
-            var lines = new RecentLines(new Redactor(null), new FakeTimeProvider(When));
+            var lines = Book();
             lines.Add("Starts");
 
-            Assert.Equal(["2026-10-03 14:05:06 Starts"], lines.All());
+            Assert.Equal(["2026-10-03 14:05:06 OnionHop: Starts"], lines.Last());
+            Assert.Equal("14:05:06", lines.After(0).Single().Clock);
             Assert.Contains("2026-10-03 14:05:06 UTC", CrashReport.Of(Thrown(), When, [], new Redactor(null)));
         }
         finally
         {
             CultureInfo.CurrentCulture = before;
         }
-    }
-
-    [Fact]
-    public void Only_the_last_lines_are_kept()
-    {
-        var lines = new RecentLines(new Redactor(null), new FakeTimeProvider(When));
-
-        for (var i = 1; i <= 500; i++) lines.Add($"Line {i}");
-
-        Assert.Equal(200, lines.All().Count);
-        Assert.EndsWith("Line 500", lines.All()[^1]);
     }
 
     [Fact]
@@ -135,6 +143,8 @@ public sealed class ReportTests
             folder.Delete(recursive: true);
         }
     }
+
+    private static LogBook Book() => new(new Redactor(Home), new FakeTimeProvider(When));
 
     private static InvalidOperationException Thrown()
     {

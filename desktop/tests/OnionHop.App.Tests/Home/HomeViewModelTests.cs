@@ -55,7 +55,7 @@ public sealed class HomeViewModelTests
                 HomeAction.HelpWithScanner => "If a virus scanner stops Tor",
                 HomeAction.HelpWithFirewall => "Let the bridge program out",
                 HomeAction.HelpWithBrowser => "Set up your browser by hand",
-                HomeAction.CopyReport => "Report of Off",
+                HomeAction.CopyReport => "Logs",
                 _ => "a command",
             },
             happened);
@@ -141,13 +141,13 @@ public sealed class HomeViewModelTests
     public async Task A_button_that_has_copied_something_says_so_and_keeps_its_word()
     {
         await using var bench = await OpenAsync();
-        bench.Tell(Homes.Failed(ReasonCode.EngineStopped));
-        var button = bench.Home.Ui.Buttons.Single(button => button.Action == HomeAction.CopyReport);
+        bench.Tell(Homes.Failed(ReasonCode.NoRightsHere));
+        var button = bench.Home.Ui.Buttons.Single(button => button.Action == HomeAction.CopyCommand);
 
         await bench.Home.DoCommand.ExecuteAsync(button);
-        var done = bench.Home.Ui.Buttons.Single(button => button.Action == HomeAction.CopyReport);
+        var done = bench.Home.Ui.Buttons.Single(button => button.Action == HomeAction.CopyCommand);
         Assert.Equal((true, "Copied", button.Text), (done.IsDone, done.Name, done.Text));
-        Assert.Equal("Report of Failed", await bench.Window.Clipboard!.TryGetTextAsync());
+        Assert.Equal("a command", await bench.Window.Clipboard!.TryGetTextAsync());
 
         bench.Time.Advance(HomeViewModel.Moment);
         bench.Settle();

@@ -70,9 +70,9 @@
     </Style>
   </UserControl.Styles>
 
-  <DockPanel>
+  <DockPanel VerticalSpacing="{DynamicResource PageGap}">
     <TextBlock MaxWidth="736" HorizontalAlignment="Left" Classes="soft" DockPanel.Dock="Top" Text="{DynamicResource relays.lead}" />
-    <Grid Margin="0,12" ColumnDefinitions="Auto,*" DockPanel.Dock="Top" RowDefinitions="Auto,Auto">
+    <Grid ColumnDefinitions="Auto,*" DockPanel.Dock="Top" RowDefinitions="Auto,Auto">
       <c:Segments AutomationProperties.Name="{DynamicResource nav.relays}" ItemsSource="{Binding Ends}" Value="{Binding End}" />
       <Grid Name="Find" Grid.Column="1" ColumnSpacing="10">
         <Grid.ColumnDefinitions>
@@ -85,7 +85,7 @@
         <Button Grid.Column="2" Command="{Binding RenewCommand}" Content="{Binding RefreshText}" IsEnabled="{Binding CanRefresh}" />
       </Grid>
     </Grid>
-    <StackPanel Margin="0,12,0,0" DockPanel.Dock="Bottom" Spacing="4">
+    <StackPanel DockPanel.Dock="Bottom" Spacing="4">
       <c:Notice Text="{Binding Notice}" />
       <TextBlock Classes="soft" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Hint}" />
     </StackPanel>
