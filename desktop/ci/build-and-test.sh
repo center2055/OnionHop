@@ -21,7 +21,8 @@ fi
 failed=0
 ran=0
 for tests in OnionHop.Tests OnionHop.App.Tests; do
-  if ! dotnet "artifacts/bin/$tests/release/$tests.dll" -noLogo ${1:+-method "*$1*"} 2>&1 | tee "$log"; then
+  # A test that stands still says nothing by itself, and then only the time limit of the step would be seen.
+  if ! dotnet "artifacts/bin/$tests/release/$tests.dll" -noLogo -longRunning 60 ${1:+-method "*$1*"} 2>&1 | tee "$log"; then
     failed=1
     report "## RED: $tests" '```' "$(grep -E '\[FAIL\]|Total:' "$log" | sed 's/^ *//' | head -40)" '```'
   fi

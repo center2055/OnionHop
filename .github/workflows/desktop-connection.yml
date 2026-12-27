@@ -75,7 +75,7 @@ jobs:
         timeout-minutes: 15
         run: |
           mkdir -p desktop/artifacts
-          ONIONHOP_DISPOSABLE_MACHINE=0 bash desktop/ci/build-and-test.sh 2>&1 | tee desktop/artifacts/tests.txt | grep -E "FAIL|Total:|error|GREEN"
+          ONIONHOP_DISPOSABLE_MACHINE=0 bash desktop/ci/build-and-test.sh 2>&1 | tee desktop/artifacts/tests.txt | grep -E "FAIL|Total:|error|GREEN|Long Running"
 
       # The code that sets the proxy tells a server from a desktop, so it is tried again with real browsers.
       - name: System proxy
