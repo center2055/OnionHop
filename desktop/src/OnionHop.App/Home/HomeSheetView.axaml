@@ -5,7 +5,7 @@
              x:Class="OnionHop.App.Home.HomeSheetView"
              x:DataType="h:HomeViewModel"
              Focusable="False">
-  <!-- Made anew for each sheet, because one takes the focus when it appears. -->
+  <!-- Made only when there is one, because a sheet takes the focus when it appears. -->
   <ContentControl Content="{Binding Sheet}" Focusable="False">
     <ContentControl.ContentTemplate>
       <DataTemplate x:DataType="h:HomeSheet">

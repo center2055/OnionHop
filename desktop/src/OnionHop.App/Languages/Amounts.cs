@@ -23,7 +23,8 @@ internal static class Amounts
         return language.Isolated($"{language.Number(amount)}{NoBreak}{unit}");
     }
 
-    public static string Speed(this Language language, long bytesInSecond) => language.Isolated($"{language.Size(bytesInSecond)}/s");
+    /// <summary>A pause has the unit of the few bytes before and after it, or the unit would change every second.</summary>
+    public static string Speed(this Language language, long bytesInSecond) => language.Isolated($"{language.Size(Math.Max(bytesInSecond, 1))}/s");
 
     /// <summary>Minutes and seconds.</summary>
     public static string Clock(this Language language, TimeSpan time)

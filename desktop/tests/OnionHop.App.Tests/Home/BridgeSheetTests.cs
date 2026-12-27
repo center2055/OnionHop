@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using OnionHop.App.Home;
 using OnionHop.App.Languages;
 using OnionHop.App.Tests.Look;
@@ -124,6 +126,27 @@ public sealed class BridgeSheetTests
         bench.Settle();
 
         Assert.Equal((true, null), (isOver, bench.Home.Sheet));
+    }
+
+    /// <summary>Each step of it is a new sheet, and the button that had the focus goes with the old one.</summary>
+    [AvaloniaFact]
+    public async Task Escape_leads_back_from_every_step()
+    {
+        await using var bench = await OpenAsync();
+        var answer = new TaskCompletionSource<TorsAnswer?>();
+        bench.Connection.OnAskTor = _ => answer.Task;
+        await PressAsync(bench, "Ask Tor for bridges");
+        bench.Settle();
+        var asking = PressAsync(bench, "Ask Tor for bridges");
+        bench.Settle();
+        answer.SetResult(new TorsAnswer.Bridges(Two, IsClockWrong: false));
+        await asking;
+        bench.Settle();
+        Assert.Equal("Try again", (bench.Window.FocusManager!.GetFocusedElement() as Button)?.Content);
+
+        Stage.Press(bench.Window, PhysicalKey.Escape);
+
+        Assert.Null(bench.Home.Sheet);
     }
 
     /// <summary>Giving up takes a moment, and the answer can come in that moment.</summary>

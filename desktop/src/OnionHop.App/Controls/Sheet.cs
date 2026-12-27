@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace OnionHop.App.Controls;
@@ -51,7 +52,19 @@ internal sealed class Sheet : ContentControl
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
-        (FirstIn(Presenter) ?? FirstIn(this))?.Focus();
+        TakeFocus();
+    }
+
+    /// <summary>The next step of a task comes in the same sheet, and the button that was pressed goes with the one before.</summary>
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (IsLoaded) Dispatcher.UIThread.Post(TakeFocus, DispatcherPriority.Loaded);
+    }
+
+    private void TakeFocus()
+    {
+        if (!IsKeyboardFocusWithin) (FirstIn(Presenter) ?? FirstIn(this))?.Focus();
     }
 
     private static InputElement? FirstIn(Visual? part) =>

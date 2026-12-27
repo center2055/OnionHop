@@ -16,6 +16,12 @@ public sealed class AmountsTests
     public void Sizes_are_short(string language, long bytes, string expected) => Assert.Equal(expected, In(language).Language.Size(bytes).Replace('\u00A0', ' '));
 
     [Theory]
+    [InlineData(0, "0 kB/s")]
+    [InlineData(300, "0 kB/s")]
+    [InlineData(1_250_000, "1.2 MB/s")]
+    public void A_speed_of_nothing_keeps_the_unit_of_a_small_one(long bytes, string expected) => Assert.Equal(expected, In("en").Language.Speed(bytes).Replace('\u00A0', ' '));
+
+    [Theory]
     [InlineData(59, "59 min")]
     [InlineData(61, "1 h 1 min")]
     [InlineData((26 * 60) + 5, "1 d 2 h")]
