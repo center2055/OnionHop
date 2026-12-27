@@ -43,11 +43,23 @@ public sealed class SystemProxyKeeperTests
     {
         await using var bench = new ConnectionBench();
         await bench.ConnectedAsync();
+        var looks = 0;
+        var looksUntilTold = new TaskCompletionSource<int>();
+        bench.Proxy.OnRead = () =>
+        {
+            looks++;
+            return Task.CompletedTask;
+        };
+        bench.Service.Changed += now =>
+        {
+            if (now.Notices == ConnectionNotices.SystemProxyTakenAway) looksUntilTold.TrySetResult(looks);
+        };
         bench.Proxy.OnSet = _ => Task.FromResult<Reason?>(new Reason(ReasonCode.SystemProxyNotSet));
         bench.Proxy.State = Nothing;
 
         var shot = await bench.RunUntilAsync(shot => shot.Notices == ConnectionNotices.SystemProxyTakenAway);
 
+        Assert.Equal(1, await looksUntilTold.Task);
         Assert.False(shot.SystemProxyOn);
         Assert.IsType<ConnectionState.Connected>(shot.State);
     }

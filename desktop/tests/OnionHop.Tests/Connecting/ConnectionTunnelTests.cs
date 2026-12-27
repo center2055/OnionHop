@@ -61,6 +61,20 @@ public sealed class ConnectionTunnelTests
         Assert.DoesNotContain(bench.Calls.All, call => call.StartsWith("stop tunnel", StringComparison.Ordinal));
     }
 
+    /// <summary>Tor itself is fine then, but no program gets through any more, and that must not look like a connection.</summary>
+    [Fact]
+    public async Task A_tunnel_that_comes_back_and_does_not_carry_is_a_failure_and_the_block_stays()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Blocked);
+        bench.OnTunnelCheck = _ => Task.FromResult(TunnelCarrying.No);
+        bench.Helper.Say(Exited);
+        bench.Helper.Say(IsBack);
+
+        Assert.Equal(ReasonCode.TunnelNotCarrying, (await bench.FailureAsync()).Code);
+        Assert.True(bench.Service.Current.TrafficBlocked);
+    }
+
     /// <summary>A paused Tor has no page to show. That says nothing about it, and a new one would only have to begin again.</summary>
     [Theory]
     [InlineData("a look is due")]
