@@ -115,7 +115,7 @@ public sealed class RealTunnelTests : IAsyncLifetime
         var tor = Assert.Single(Process.GetProcessesByName("tor")).Id;
         Assert.Null(await Service.ApplyAsync(Whole with { Sites = [new SiteRule(SiteKind.Domain, "example.org", TrafficPath.Direct)] }));
         var changed = Stopwatch.GetTimestamp();
-        await _whole.UntilAsync(shot => shot.Tunnel == TunnelCarrying.No, TimeToConnect);
+        await _whole.UntilAsync(shot => shot.Tunnel != TunnelCarrying.Yes, TimeToConnect);
         await CarriesAsync("the new plan", changed);
         Assert.True(Service.Current.Notices.HasFlag(ConnectionNotices.WereOutside));
         Assert.Equal(tor, Assert.Single(Process.GetProcessesByName("tor")).Id);
@@ -136,7 +136,7 @@ public sealed class RealTunnelTests : IAsyncLifetime
         {
             Kill("sing-box");
             var killed = Stopwatch.GetTimestamp();
-            await _whole.UntilAsync(shot => shot.Tunnel == TunnelCarrying.No, TimeToConnect);
+            await _whole.UntilAsync(shot => shot.Tunnel != TunnelCarrying.Yes, TimeToConnect);
             await CarriesAsync($"tunnel program killed, round {round}", killed);
             Assert.Equal(tor, Assert.Single(Process.GetProcessesByName("tor")).Id);
             Assert.True(Service.Current.Notices.HasFlag(ConnectionNotices.WereOutside));

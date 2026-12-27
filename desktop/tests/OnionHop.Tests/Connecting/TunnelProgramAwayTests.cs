@@ -31,6 +31,10 @@ public sealed class TunnelProgramAwayTests
 
         await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes });
         Assert.Equal(["let Tor go on", "check traffic", "Tor is ready", "check tunnel"], bench.Calls.All[(before + 2)..]);
+
+        // Until a page has come through it again nobody knows whether it carries.
+        TunnelCarrying[] afterwards = [TunnelCarrying.No, TunnelCarrying.NotSure, TunnelCarrying.Yes];
+        Assert.Equal(afterwards, bench.Shown.SkipWhile(shot => shot.Tunnel != TunnelCarrying.No).Select(shot => shot.Tunnel).Distinct());
         Assert.Single(bench.Engine.Starts);
     }
 

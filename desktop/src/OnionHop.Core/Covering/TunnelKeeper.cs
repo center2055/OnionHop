@@ -273,6 +273,9 @@ internal sealed class TunnelKeeper : IAsyncDisposable
                     _isUp = true;
                     if (!_isAway) break;
                     _isAway = false;
+
+                    // Not proven yet.
+                    _tell(now => now with { Tunnel = TunnelCarrying.NotSure });
                     await _engine.GoOnAsync().ConfigureAwait(false);
                     _post(new RunEvent.TunnelBack());
                 }

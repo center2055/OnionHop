@@ -40,6 +40,10 @@ internal static class TextReport
         {
             yield return new(now.Tunnel == TunnelCarrying.No ? "Nothing goes through the tunnel." : "It is not certain that everything goes through the tunnel.", IsProblem: true);
         }
+        else if (wasConnected is not null && now.Tunnel == TunnelCarrying.Yes && before.Tunnel is TunnelCarrying.No or TunnelCarrying.NotSure)
+        {
+            yield return new("Programs go through the tunnel again.");
+        }
     }
 
     /// <summary>All there is to know, for status.</summary>
@@ -58,6 +62,16 @@ internal static class TextReport
         }
 
         yield return Row("System proxy", now.SystemProxyOn ? "on" : "off");
+        if (now.State is ConnectionState.Connected && now.Tunnel != TunnelCarrying.NotApplicable)
+        {
+            yield return Row("Tunnel", now.Tunnel switch
+            {
+                TunnelCarrying.Yes => "on",
+                TunnelCarrying.No => "nothing goes through it right now",
+                _ => "it is not certain that everything goes through it",
+            });
+        }
+
         if (now.State is ConnectionState.Connected { Since: var since }) yield return Row("Uptime", Duration(time - since));
         if (now.Traffic is { } traffic) yield return Row("Traffic", $"down {Bytes(traffic.Down)}   up {Bytes(traffic.Up)}");
         foreach (var notice in Notices(now)) yield return Row("Attention", notice);

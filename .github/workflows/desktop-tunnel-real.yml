@@ -80,3 +80,27 @@ jobs:
           path: desktop/artifacts/tunnel-real.txt
           if-no-files-found: ignore
           retention-days: 5
+
+  # All other tests of the same state, on a system that the one who wrote it may not have.
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          global-json-file: desktop/global.json
+
+      # The script writes GREEN or RED into the summary.
+      - name: Build and test
+        timeout-minutes: 20
+        continue-on-error: true
+        run: bash ci/build-and-test.sh
