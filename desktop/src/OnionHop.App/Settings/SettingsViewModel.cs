@@ -102,7 +102,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     /// <summary>What was just done with all settings. Null: nothing that can still be undone.</summary>
     public string? DoneText => _done is null ? null : _look.Texts[_done];
 
-    public string RestoreText => _look.Texts[_done is null ? "settings.restore" : "settings.undo"];
+    public string RestoreText => _look.Texts[_done is null ? "settings.restore" : "common.undo"];
 
     /// <summary>The row to which somebody was sent. The view shows it and gives it the keyboard.</summary>
     public RowModel? Wanted { get; private set => SetProperty(ref field, value); }

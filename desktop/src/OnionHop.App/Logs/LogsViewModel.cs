@@ -115,7 +115,7 @@ internal sealed partial class LogsViewModel : ObservableObject, IDisposable
     /// <summary>Exactly what will be copied. Null: it is not open.</summary>
     public string? Report { get; set => SetProperty(ref field, value); }
 
-    public string CopyText => Texts[_said == "button.copied" ? "button.copied" : "logs.copy"];
+    public string CopyText => Texts[_said == "button.copied" ? "button.copied" : "edit.copy"];
 
     private Texts Texts => _look.Texts;
 

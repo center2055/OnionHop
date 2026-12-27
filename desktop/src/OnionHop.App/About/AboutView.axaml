@@ -79,7 +79,7 @@
           <Border Classes="card group">
             <StackPanel>
               <TextBlock Classes="heading" Text="{DynamicResource about.versionHead}" />
-              <c:SettingRow Name="Updates" Title="{DynamicResource about.updates}" Hint="{Binding UpdateHint}">
+              <c:SettingRow Name="Updates" Title="{DynamicResource settings.checkUpdates}" Hint="{Binding UpdateHint}">
                 <Button Name="Check" Command="{Binding CheckCommand}" Content="{Binding UpdateButton}" />
               </c:SettingRow>
               <c:LinkRow Name="News" Title="{DynamicResource about.news}" Command="{Binding OpenNewsCommand}" />

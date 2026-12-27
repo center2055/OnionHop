@@ -90,7 +90,7 @@ internal sealed partial class SettingsFiles : ObservableObject, ISheetPage
         {
             // Not the message, because it has the name of the file.
             _parts.Log($"The settings could not be written into a file: {error.GetType().Name}");
-            end = "settings.notSaved";
+            end = "common.notSaved";
         }
 
         Show(texts => SettingsSheets.Say(texts["settings.saveFile"], texts[end], texts));

@@ -59,5 +59,5 @@ internal sealed record TorSheet(string Title, string Text, ImmutableArray<RowUi>
 
     private static BridgesButton Load(Texts texts) => new(BridgesAction.LoadLists, texts["bridge.load"], IsNext: true);
 
-    private static BridgesButton Cancel(Texts texts) => new(BridgesAction.CloseSheet, texts["common.cancel"]);
+    private static BridgesButton Cancel(Texts texts) => new(BridgesAction.CloseSheet, texts["start.cancel"]);
 }

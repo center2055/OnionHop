@@ -37,8 +37,8 @@ internal static class BridgeSheet
         return news switch
         {
             BridgeNews.Choice => Sheet(texts["bridges.text"], [ask, load]) with { Steps = [new SheetStep("•", texts["bridges.ask"]), new SheetStep("•", texts["bridges.load"])] },
-            BridgeNews.Asking => Sheet(texts["bridges.asking"], [Button(HomeAction.CloseSheet, "common.cancel")]),
-            BridgeNews.Loading => Sheet(texts["bridges.loading"], [Button(HomeAction.CloseSheet, "common.cancel")]),
+            BridgeNews.Asking => Sheet(texts["bridges.asking"], [Button(HomeAction.CloseSheet, "start.cancel")]),
+            BridgeNews.Loading => Sheet(texts["bridges.loading"], [Button(HomeAction.CloseSheet, "start.cancel")]),
             BridgeNews.FromTor { Answer: TorsAnswer.Bridges { Lines.IsEmpty: true } } => Sheet(texts["bridges.none"], [load]),
             BridgeNews.FromTor { Answer: TorsAnswer.Bridges { IsClockWrong: true } got } => Sheet($"{texts.Count("bridges.got", got.Lines.Length)} {texts["bridges.clock"]}", [Button(HomeAction.OpenClockSettings, "button.clock"), tryThem]) with { After = WhatChanges() },
             BridgeNews.FromTor { Answer: TorsAnswer.Bridges got } => Sheet(texts.Count("bridges.got", got.Lines.Length), [tryThem]) with { After = WhatChanges() },

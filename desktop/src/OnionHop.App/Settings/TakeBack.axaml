@@ -8,7 +8,7 @@
   <Button Margin="0,0,6,0" AutomationProperties.HelpText="{Binding Ui.Title}" Classes.icon="{Binding !CanUndo}" Classes.link="{Binding CanUndo}" Command="{Binding TurnCommand}" IsVisible="{Binding CanTurn}">
     <Panel>
       <c:Icon Data="{StaticResource AgainSign}" IsVisible="{Binding !CanUndo}" />
-      <TextBlock IsVisible="{Binding CanUndo}" Text="{DynamicResource settings.undo}" />
+      <TextBlock IsVisible="{Binding CanUndo}" Text="{DynamicResource common.undo}" />
     </Panel>
     <Button.Styles>
       <Style Selector="Button.icon">
@@ -16,7 +16,7 @@
         <Setter Property="ToolTip.Tip" Value="{Binding Ui.BackTo}" />
       </Style>
       <Style Selector="Button.link">
-        <Setter Property="AutomationProperties.Name" Value="{DynamicResource settings.undo}" />
+        <Setter Property="AutomationProperties.Name" Value="{DynamicResource common.undo}" />
       </Style>
     </Button.Styles>
   </Button>

@@ -66,5 +66,5 @@ internal static class SettingsSheets
 
     private static HomeButton Next(HomeAction action, string word) => new(action, word, IsNext: true);
 
-    private static HomeButton Cancel(Texts texts) => new(HomeAction.CloseSheet, texts["common.cancel"], IsNext: false);
+    private static HomeButton Cancel(Texts texts) => new(HomeAction.CloseSheet, texts["start.cancel"], IsNext: false);
 }

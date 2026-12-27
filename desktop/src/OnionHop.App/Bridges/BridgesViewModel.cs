@@ -196,7 +196,7 @@ internal sealed partial class BridgesViewModel : ObservableObject, IDisposable
         catch (IOException error)
         {
             _parts.Log($"The bridges could not be written into a file: {error.GetType().Name}");
-            Say(texts => new Foot(texts["bridge.saveProblem"], []));
+            Say(texts => new Foot(texts["common.notSaved"], []));
         }
     }
 
@@ -332,7 +332,7 @@ internal sealed partial class BridgesViewModel : ObservableObject, IDisposable
         _parts.Own.Update(change);
         if (isUsed) _parts.Settings.Update(now => now.With(SettingsRegistry.Bridges, BridgeUse.Own));
         _undo = new Undo(before, _parts.Own.Current, isUsed ? way : null);
-        Say(texts => new Foot(words(texts), [new BridgesButton(BridgesAction.Undo, texts["bridge.undo"])]));
+        Say(texts => new Foot(words(texts), [new BridgesButton(BridgesAction.Undo, texts["common.undo"])]));
         ShowRows();
     }
 
