@@ -253,7 +253,7 @@ public sealed class CommandLineTests : IAsyncDisposable
             usual(session);
         };
         await _bench.TypeAsync("connect", "exit-country aq", "proxy off");
-        Assert.Equal("Tor has no exit in this country right now.\n", _bench.Errors);
+        Assert.Equal("Tor has no exit in this country right now. With auto instead of a country Tor chooses one.\n", _bench.Errors);
 
         // The refused country is forgotten, or the next change would ask for it again.
         Assert.Single(_bench.Calls.All, call => call.StartsWith("change exit", StringComparison.Ordinal));

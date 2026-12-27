@@ -1,0 +1,22 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:OnionHop.App.Controls">
+  <!-- Everything that moves stands here and needs the class of the window, so one setting stops all of it. -->
+  <Style Selector="Window.moves c|StartButton /template/ Arc#Done">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Easing="CubicEaseOut" Property="SweepAngle" Duration="0:0:0.35" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Window.moves c|StartButton:trouble /template/ Arc#Done">
+    <Style.Animations>
+      <Animation IterationCount="Infinite" Duration="0:0:1.6">
+        <KeyFrame Cue="0%">
+          <Setter Property="RotateTransform.Angle" Value="0" />
+        </KeyFrame>
+        <KeyFrame Cue="100%">
+          <Setter Property="RotateTransform.Angle" Value="360" />
+        </KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+</Styles>

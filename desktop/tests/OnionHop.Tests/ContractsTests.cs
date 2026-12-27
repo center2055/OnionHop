@@ -33,6 +33,7 @@ public sealed class ContractsTests
         ["AutoStart.WindowsRunKey"] = @"Software\Microsoft\Windows\CurrentVersion\Run",
         ["AutoStart.WindowsValueName"] = "OnionHop",
         ["AutoStart.LinuxDesktopFile"] = ".config/autostart/onionhop.desktop",
+        ["AutoStart.MacLaunchAgent"] = "com.onionhop.autostart",
 
         ["WindowsSetup.AppId"] = "{A7E27E1E-1598-41B3-B1C2-8A7F2F4F0D33}",
         ["WindowsSetup.CommandLineId"] = "{E8B6A29F-4B6E-45D8-A17E-5BB4679A49F4}",
@@ -68,6 +69,8 @@ public sealed class ContractsTests
         ["SettingsFiles.OnionAddresses"] = "onion-addresses.json",
         ["SettingsFiles.WindowState"] = "window-state.json",
         ["SettingsFiles.Secrets"] = "secrets.json",
+        ["SettingsFiles.NewestVersion"] = "newest-version.txt",
+        ["SettingsFiles.CrashReport"] = "crash-report.txt",
 
         ["LocalPorts.Socks"] = 9050,
         ["LocalPorts.Http"] = 9080,

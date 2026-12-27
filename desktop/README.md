@@ -72,6 +72,22 @@ helper starts nothing else. `OnionHop.Fetch` says which value it has found.
 GitHub builds every push to `v4` and `master` that changes this folder. On `v4` a red job does not fail the run, so
 look at the summary of the run.
 
+The pictures of the controls and of the window are stored in `tests/OnionHop.App.Tests/Pictures`, in English, German and
+Persian, dark and light, with small and large letters. A picture that differs is written to
+`artifacts/bin/OnionHop.App.Tests/release/pictures`. If the look changes on purpose, store them anew and look at each one:
+
+```
+ONIONHOP_NEW_PICTURES=1 bash ci/build-and-test.sh It_looks_as
+```
+
+What the page Home says is a pure function, `HomeText.From` in `src/OnionHop.App/Home`: from the state of the connection
+and the settings to every word, button and line of the page. The view only draws it. A new state or reason needs its texts
+in `Languages/en.json` and `de.json`, and the tests name what is missing.
+
+`.github/workflows/desktop-app.yml` opens the real window on Windows and on a virtual desktop of Linux, connects with the
+real Tor and ends the app in every way, also with a crash (`ci/app-windows.ps1`, `ci/app-linux.sh`). It reads the page as a
+screen reader does and compares it with what Tor and the network say. Start it by hand, or push to a branch `ci/v4-app-*`. The run is always green, so read its summary, also for red tests, and look at its pictures.
+
 The engines are tried with the real programs only on machines of GitHub: `.github/workflows/desktop-real-tor.yml` runs
 `ci/real-tor.sh` when it is started by hand, or for a push to a branch `ci/v4-tor-*`. In the same way `desktop-bridges.yml`
 (branches `ci/v4-bridges-*`) runs `ci/bridges.sh`: it counts how many of the public bridges in `data/bridges` answer the
@@ -98,7 +114,7 @@ a branch `ci/v4-loop-*`.
 
 It is made from four things: the computer (`ThisComputer` in Platform), the settings (`UserData`), the bridges
 (`BridgeSupply`) and the helper (`TunnelHost`). `ConnectionService` takes them, and `Connecting/RealParts.cs` is the one
-place that puts the rest together. The command line does it in `OpenConnection.cs`, and the window is to do the same.
+place that puts the rest together. The command line does it in `OpenConnection.cs`, the window in `Start/RealConnection.cs`.
 
 - Call `CleanUpAsync` once at the start of the program. It takes away what a crash has left.
 - `WhyNot(request)` says what this version cannot do yet, before anything starts. Today that is the tunnel on Linux and
@@ -131,6 +147,8 @@ What OnionHop asks by itself:
 - The websites of the look are asked without a login, because a browser comes out where such a request does. Everything else
   has a login of its own, so that Tor takes other relays for it.
 - `JoinedConnectionTests.cs` counts these visits. If you add one, that test has to know it.
+- The window adds only the question for a newer version, through Tor. Your own address and new bridges are asked for after a
+  click, and `WebWay` names the way each time. The page says before the click what the provider can see.
 
 ## The command line
 

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using OnionHop.Core;
 
 namespace OnionHop.App.Tests;
 
@@ -57,12 +58,18 @@ public sealed class OldHelperCallTests : IDisposable
         Assert.True(times.Min() < TimeSpan.FromSeconds(1), $"It took {times.Min().TotalSeconds:0.0} seconds.");
     }
 
-    [Fact]
-    public async Task A_normal_start_does_not_end_like_that()
+    /// <summary>
+    /// Otherwise the test above could not fail. These two are the only other starts that never look for another OnionHop,
+    /// so they are safe on every computer. The uninstaller must hear that V4 has not undone anything yet.
+    /// </summary>
+    [Theory]
+    [InlineData("--remove-leftovers")]
+    [InlineData("--disable-tor-only-mode")]
+    public async Task Another_start_without_a_window_does_not_end_like_that(string arguments)
     {
         CopyProgramWithoutAvalonia();
 
-        Assert.NotEqual(0, (await RunAsync("--minimized")).ExitCode);
+        Assert.Equal((Contracts.ExitCodes.Failure, ""), await RunAsync(arguments));
     }
 
     private void CopyProgramWithoutAvalonia()

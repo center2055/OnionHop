@@ -36,7 +36,7 @@ public sealed record FailureReport(Reason Main, RouteStop BrokeAt, ImmutableArra
     }
 }
 
-/// <summary>The stops of the line on Home.</summary>
+/// <summary>The places on the way to a website. Home has a box for each of the relays.</summary>
 public enum RouteStop
 {
     ThisComputer,

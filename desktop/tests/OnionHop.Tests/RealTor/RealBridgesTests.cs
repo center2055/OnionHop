@@ -157,9 +157,9 @@ public sealed class RealBridgesTests : IAsyncLifetime
     public async Task Tor_gives_bridges_through_the_front(string? country)
     {
         await using var data = await OpenAsync();
-        using var supply = new BridgeSupply(_bench.Computer, data);
+        await using var supply = new BridgeSupply(_bench.Computer, data);
         var began = Stopwatch.GetTimestamp();
-        var answer = await supply.AskTorAsync(null, null, country, Cancel);
+        var answer = await supply.AskTorAsync(new WebWay.Direct(), country, Cancel);
         RealBench.Say($"Tor's service for {country ?? "nowhere"} after {Stopwatch.GetElapsedTime(began).TotalSeconds:0.0} s: {(answer is TorsAnswer.Bridges some ? $"{Kinds(some.Lines)}, clock wrong: {some.IsClockWrong}" : answer)}");
         Assert.False(Assert.IsType<TorsAnswer.Bridges>(answer).IsClockWrong);
         Assert.Equal(0, _bench.Running());
@@ -193,7 +193,7 @@ public sealed class RealBridgesTests : IAsyncLifetime
     public async Task The_lists_come_on_a_click_without_Tor()
     {
         await using var data = await OpenAsync();
-        using var supply = new BridgeSupply(_bench.Computer, data);
+        await using var supply = new BridgeSupply(_bench.Computer, data);
         Assert.Equal(LoadResult.Loaded, await supply.LoadNewListsAsync(WebWay.WithoutTor(null), "IR", Cancel));
         RealBench.Say($"Loaded without Tor: {Loaded(data)}");
         Assert.Null(supply.RenewedAt);
@@ -234,7 +234,7 @@ public sealed class RealBridgesTests : IAsyncLifetime
     {
         var session = await _bench.ConnectAsync(_bench.Classic, Starts.Direct(_bench.Port), TimeSpan.FromMinutes(2));
         await using var data = await OpenAsync();
-        using var supply = new BridgeSupply(_bench.Computer, data);
+        await using var supply = new BridgeSupply(_bench.Computer, data);
         var tor = WebWay.ThroughTor.ForLists(_bench.Port);
         var began = Stopwatch.GetTimestamp();
         var result = await supply.LoadNewListsAsync(tor, "IR", Cancel);

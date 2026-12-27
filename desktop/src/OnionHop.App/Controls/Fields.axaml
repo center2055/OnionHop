@@ -1,0 +1,112 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:OnionHop.App.Controls">
+  <!-- In the language of the app and with Delete, which the menu of Avalonia does not have (3.7.11). -->
+  <MenuFlyout x:Key="EditMenu">
+    <MenuItem Command="{Binding $parent[TextBox].Cut}" Header="{DynamicResource edit.cut}" IsEnabled="{Binding $parent[TextBox].CanCut}" />
+    <MenuItem Command="{Binding $parent[TextBox].Copy}" Header="{DynamicResource edit.copy}" IsEnabled="{Binding $parent[TextBox].CanCopy}" />
+    <MenuItem Command="{Binding $parent[TextBox].Paste}" Header="{DynamicResource edit.paste}" IsEnabled="{Binding $parent[TextBox].CanPaste}" />
+    <MenuItem Command="{x:Static c:EditMenu.DeleteCommand}" CommandParameter="{Binding $parent[TextBox]}" Header="{DynamicResource edit.delete}" IsEnabled="{Binding $parent[TextBox].CanCut}" />
+    <Separator />
+    <MenuItem Command="{Binding $parent[TextBox].SelectAll}" Header="{DynamicResource edit.selectAll}" />
+  </MenuFlyout>
+
+  <ControlTheme x:Key="{x:Type TextBox}" TargetType="TextBox">
+    <Setter Property="Background" Value="{DynamicResource InsetBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource EdgeBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="MinHeight" Value="34" />
+    <Setter Property="Padding" Value="9,6" />
+    <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}" />
+    <Setter Property="SelectionBrush" Value="{DynamicResource RunBrush}" />
+    <Setter Property="SelectionForegroundBrush" Value="{DynamicResource KnobBrush}" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource FaintBrush}" />
+    <Setter Property="Cursor" Value="IBeam" />
+    <Setter Property="ContextFlyout" Value="{StaticResource EditMenu}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Frame"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ContentPresenter Content="{TemplateBinding InnerLeftContent}" />
+            <ScrollViewer Name="PART_ScrollViewer"
+                          Grid.Column="1"
+                          Margin="{TemplateBinding Padding}"
+                          HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                          VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
+              <Panel>
+                <TextBlock Name="PART_Placeholder"
+                           Foreground="{TemplateBinding PlaceholderForeground}"
+                           IsVisible="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static StringConverters.IsNullOrEmpty}}"
+                           Text="{TemplateBinding PlaceholderText}"
+                           TextTrimming="CharacterEllipsis"
+                           TextWrapping="{TemplateBinding TextWrapping}" />
+                <TextPresenter Name="PART_TextPresenter"
+                               CaretBlinkInterval="{TemplateBinding CaretBlinkInterval}"
+                               CaretBrush="{TemplateBinding CaretBrush}"
+                               CaretIndex="{TemplateBinding CaretIndex}"
+                               LineHeight="{TemplateBinding LineHeight}"
+                               PasswordChar="{TemplateBinding PasswordChar}"
+                               RevealPassword="{TemplateBinding RevealPassword}"
+                               SelectionBrush="{TemplateBinding SelectionBrush}"
+                               SelectionEnd="{TemplateBinding SelectionEnd}"
+                               SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                               SelectionStart="{TemplateBinding SelectionStart}"
+                               Text="{TemplateBinding Text, Mode=TwoWay}"
+                               TextAlignment="{TemplateBinding TextAlignment}"
+                               TextWrapping="{TemplateBinding TextWrapping}" />
+              </Panel>
+            </ScrollViewer>
+            <ContentPresenter Grid.Column="2" Content="{TemplateBinding InnerRightContent}" />
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:focus">
+      <Setter Property="BorderBrush" Value="{DynamicResource VioletBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="Padding" Value="8,5" />
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource HairBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource FaintBrush}" />
+    </Style>
+    <Style Selector="^[AcceptsReturn=True]">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+    </Style>
+    <!-- Addresses, ports and lines of bridges are read from left to right in every language. -->
+    <Style Selector="^.address">
+      <Setter Property="FlowDirection" Value="LeftToRight" />
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type c:NumberBox}" BasedOn="{StaticResource {x:Type TextBox}}" TargetType="c:NumberBox">
+    <Setter Property="FlowDirection" Value="LeftToRight" />
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type c:SearchBox}" BasedOn="{StaticResource {x:Type TextBox}}" TargetType="c:SearchBox">
+    <Setter Property="AutomationProperties.Name" Value="{Binding PlaceholderText, RelativeSource={RelativeSource Self}}" />
+    <Setter Property="InnerLeftContent">
+      <Template>
+        <c:Icon Width="18" Height="18" Margin="10,0,0,0" VerticalAlignment="Center" Data="{StaticResource SearchSign}" Foreground="{DynamicResource SoftBrush}" />
+      </Template>
+    </Setter>
+    <Setter Property="InnerRightContent">
+      <Template>
+        <Button Classes="icon"
+                AutomationProperties.Name="{DynamicResource search.clear}"
+                Command="{Binding $parent[TextBox].Clear}"
+                Cursor="Arrow"
+                IsVisible="{Binding $parent[TextBox].Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.Tip="{DynamicResource search.clear}">
+          <c:Icon Data="{StaticResource CloseSign}" />
+        </Button>
+      </Template>
+    </Setter>
+  </ControlTheme>
+</ResourceDictionary>

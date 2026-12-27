@@ -18,6 +18,9 @@ internal abstract record RunEvent
     /// <param name="Answer">What became of it.</param>
     public sealed record NewRoute(Tunnel.AppMatcher? App, TaskCompletionSource<NewRouteResult> Answer) : RunEvent;
 
+    /// <summary>The user wants to know where websites see them now.</summary>
+    public sealed record LookAgain : RunEvent;
+
     /// <summary>Another cable, Wi-Fi or VPN, or none any more.</summary>
     public sealed record NetworkChanged : RunEvent;
 

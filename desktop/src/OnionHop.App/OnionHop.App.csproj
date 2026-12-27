@@ -4,18 +4,25 @@
     <!-- The file name stays: firewall rules, automatic start and scripts of the users point to it. -->
     <AssemblyName>OnionHopV3</AssemblyName>
     <RootNamespace>OnionHop.App</RootNamespace>
+    <ApplicationIcon>Assets/OnionHop.ico</ApplicationIcon>
     <AssemblyTitle>OnionHop</AssemblyTitle>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
-    <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
   </ItemGroup>
   <ItemGroup>
+    <AvaloniaResource Include="Assets/**" />
+    <EmbeddedResource Include="Languages/*.json;Languages/countries.txt" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../OnionHop.Core/OnionHop.Core.csproj" />
     <ProjectReference Include="../OnionHop.Platform/OnionHop.Platform.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OnionHop.App.Tests" />
   </ItemGroup>
 </Project>

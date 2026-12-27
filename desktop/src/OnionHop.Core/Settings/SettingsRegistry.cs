@@ -78,10 +78,10 @@ public static class SettingsRegistry
     };
 
     /// <summary>In percent.</summary>
-    public static Setting<int> TextSize { get; } = new("look.textSize", Forms.OneOf(100, 115, 130, 150), 100)
+    public static Setting<int> TextSize { get; } = new("look.textSize", Forms.OneOf(100, 125, 150), 100)
     {
         IsSimple = true,
-        FromV3 = old => old.Text("TextScalePercent"),
+        FromV3 = OldWords.TextSize,
     };
 
     public static Setting<bool> ReduceMotion { get; } = new("look.reduceMotion", Forms.Switch, false);
@@ -288,9 +288,10 @@ public static class SettingsRegistry
         FromV3 = OldWords.UpdateNotice,
     };
 
-    public static Setting<UpdateChannel> UpdateChannel { get; } = new("updates.channel", Forms.Word<UpdateChannel>(), Settings.UpdateChannel.Stable)
+    /// <summary>Null: nobody has chosen, so a preview hears of previews and a finished version of finished ones.</summary>
+    public static Setting<UpdateChannel?> UpdateChannel { get; } = new("updates.channel", Forms.OrAuto(Forms.Word<UpdateChannel>()), (UpdateChannel?)null)
     {
-        FromV3 = old => old.Text("UpdateChannel"),
+        FromV3 = OldWords.UpdateChannel,
     };
 
     public static Setting<bool> Volunteer { get; } = new("volunteer.autoStart", Forms.Switch, false)

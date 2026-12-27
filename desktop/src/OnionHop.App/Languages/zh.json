@@ -1,0 +1,21 @@
+{
+  "nav.home": "主页",
+  "nav.settings": "设置",
+  "nav.relays": "中继",
+  "nav.logs": "日志",
+  "nav.about": "关于",
+  "start.connect": "连接",
+  "start.cancel": "取消",
+  "start.disconnect": "断开连接",
+  "state.off": "已断开",
+  "state.connecting": "正在连接",
+  "state.connected": "已连接",
+  "state.disconnecting": "正在断开",
+  "tray.quit": "退出",
+  "common.close": "关闭",
+  "edit.cut": "剪切",
+  "edit.copy": "复制",
+  "edit.paste": "粘贴",
+  "edit.delete": "删除",
+  "edit.selectAll": "全选"
+}

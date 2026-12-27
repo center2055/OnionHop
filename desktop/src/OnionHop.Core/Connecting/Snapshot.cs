@@ -32,7 +32,7 @@ public sealed record Snapshot(
         0, new ConnectionState.Off(), [], null, RouteInfo.Unknown, null, TunnelCarrying.NotApplicable, false, null, false, false, ConnectionNotices.None);
 
     /// <summary>Also one with a hole. That still closes most of the network, so it has to be taken away like a whole one.</summary>
-    internal bool HasBlock => TrafficBlocked || Notices.HasFlag(ConnectionNotices.BlockDamaged);
+    public bool HasBlock => TrafficBlocked || Notices.HasFlag(ConnectionNotices.BlockDamaged);
 }
 
 /// <summary>What is different from what was asked for although the connection stands. Never silent: Home has a sentence for each.</summary>

@@ -1,0 +1,117 @@
+using OnionHop.App.Home;
+using OnionHop.App.Start;
+using OnionHop.Core.Bridges.Supply;
+using OnionHop.Core.Connecting;
+
+namespace OnionHop.App.Tests.Start;
+
+/// <summary>Connects to nothing. The test says which state comes next.</summary>
+internal sealed class FakeConnection : IConnection
+{
+    public event Action<Snapshot>? Changed;
+
+    public Snapshot Current { get; private set; } = Snapshot.Off;
+
+    /// <summary>What was asked for, in the order in which it came.</summary>
+    public List<string> Calls { get; } = [];
+
+    public ConnectionRequest? Request { get; private set; }
+
+    /// <summary>Why it does not even begin to connect. Null: it does.</summary>
+    public Reason? Refusal { get; set; }
+
+    /// <summary>Why it goes on without a changed setting. Null: it takes it.</summary>
+    public Reason? NotTaken { get; set; }
+
+    /// <summary>How long it takes until everything is undone.</summary>
+    public Task Undoing { get; set; } = Task.CompletedTask;
+
+    /// <summary>How long it takes to take away what a crash has left.</summary>
+    public Task CleaningUp { get; set; } = Task.CompletedTask;
+
+    /// <summary>What becomes of the wish for a new route.</summary>
+    public RouteNews NewRoute { get; set; } = RouteNews.Taken;
+
+    public bool HasSystemProxy { get; set; } = true;
+
+    /// <summary>What Tor says when it is asked for bridges. The test ends the waiting.</summary>
+    public Func<CancellationToken, Task<TorsAnswer?>> OnAskTor { get; set; } = _ => Task.FromResult<TorsAnswer?>(new TorsAnswer.NoAnswer(null));
+
+    public LoadResult? Lists { get; set; } = LoadResult.Loaded;
+
+    public void Tell(ConnectionState state) => Tell(Current with { State = state });
+
+    public void Tell(Snapshot snapshot)
+    {
+        Current = snapshot with { Version = Current.Version + 1 };
+        Changed?.Invoke(Current);
+    }
+
+    public Task ConnectAsync(ConnectionRequest request)
+    {
+        ObjectDisposedException.ThrowIf(Calls.Contains("undo"), this);
+        Calls.Add("connect");
+        Request = request;
+        return Refusal is null ? Task.CompletedTask : Task.FromException(new ReasonException(Refusal));
+    }
+
+    public Task<Reason?> ApplyAsync(ConnectionRequest request)
+    {
+        Calls.Add("apply");
+        Request = request;
+        return Task.FromResult(NotTaken);
+    }
+
+    public Task<RouteNews> TakeNewRouteAsync()
+    {
+        Calls.Add("new route");
+        return Task.FromResult(NewRoute);
+    }
+
+    public Task<Reason?> ReleaseTrafficAsync()
+    {
+        Calls.Add("release");
+        return Task.FromResult<Reason?>(null);
+    }
+
+    public Task<bool> HasSystemProxyAsync() => Task.FromResult(HasSystemProxy);
+
+    public Task LookAgainAsync()
+    {
+        Calls.Add("look again");
+        return Task.CompletedTask;
+    }
+
+    public string? CountryOf(string? chosen) => chosen ?? "DE";
+
+    public Task<TorsAnswer?> AskTorForBridgesAsync(UpstreamProxy? proxy, string? country, CancellationToken cancel)
+    {
+        Calls.Add($"ask Tor for {country}{(proxy is null ? "" : $" through {proxy.Host}")}");
+        return OnAskTor(cancel);
+    }
+
+    public Task<LoadResult?> LoadNewListsAsync(UpstreamProxy? proxy, string? country, CancellationToken cancel)
+    {
+        Calls.Add($"load lists for {country}{(proxy is null ? "" : $" through {proxy.Host}")}");
+        return Task.FromResult(Lists);
+    }
+
+    public Task DisconnectAsync()
+    {
+        Calls.Add("disconnect");
+        return Undoing;
+    }
+
+    public Task CleanUpAsync()
+    {
+        Calls.Add("clean up");
+        return CleaningUp;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Calls.Add("undo");
+        await Undoing;
+        Calls.Add("undone");
+    }
+}

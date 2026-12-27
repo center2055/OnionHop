@@ -90,6 +90,12 @@ public sealed class ConnectionService : IAsyncDisposable
     /// <param name="app">Null: for everything. A program needs a rule of its own that leads it through Tor.</param>
     public Task<NewRouteResult> NewRouteAsync(AppMatcher? app = null) => SendAsync<NewRouteResult>(done => new Command.NewRoute(app, done));
 
+    /// <summary>
+    /// Asks the websites at once which address they see, and not only in some minutes. Until the answer the exit is unknown.
+    /// Does nothing without a connection.
+    /// </summary>
+    public Task LookAgainAsync() => SendAsync(done => new Command.LookAgain(done));
+
     /// <summary>Also cancels. Done only when everything on this computer is as before and the engine is gone.</summary>
     public Task DisconnectAsync() => SendAsync(done => new Command.Disconnect(done, ForGood: false));
 
@@ -108,7 +114,17 @@ public sealed class ConnectionService : IAsyncDisposable
     /// Puts the system proxy back where an OnionHop that is gone has left it, or where this one could not, and looks whether a
     /// tunnel has left something. Once at the start of the program. Asks for no rights. A connection waits for it.
     /// </summary>
-    public Task CleanUpAsync() => SendAsync(done => new Command.CleanUp(done));
+    public async Task CleanUpAsync()
+    {
+        try
+        {
+            await SendAsync(done => new Command.CleanUp(done)).ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException)
+        {
+            // The program is ending, and the end has cleaned up.
+        }
+    }
 
     /// <summary>
     /// The button for <see cref="Snapshot.CleanUpNeeded"/>. Also undoes what is left of a tunnel, for which the system asks the
@@ -214,6 +230,11 @@ public sealed class ConnectionService : IAsyncDisposable
             case Command.NewRoute route:
                 if (TakesWishes) Ask(new RunEvent.NewRoute(route.App, route.Answer), route.Answer.Task, _ => route.Answer.TrySetResult(new NewRouteResult.NotConnected()));
                 else route.Answer.SetResult(new NewRouteResult.NotConnected());
+                break;
+
+            case Command.LookAgain look:
+                if (TakesWishes) _run!.Post(new RunEvent.LookAgain());
+                look.Heard.SetResult();
                 break;
 
             case Command.CleanUp cleanUp:
@@ -439,6 +460,8 @@ public sealed class ConnectionService : IAsyncDisposable
         public sealed record Apply(ConnectionRequest Request, TaskCompletionSource<Reason?> Answer) : Command;
 
         public sealed record NewRoute(AppMatcher? App, TaskCompletionSource<NewRouteResult> Answer) : Command;
+
+        public sealed record LookAgain(TaskCompletionSource Heard) : Command;
 
         public sealed record Disconnect(TaskCompletionSource Gone, bool ForGood) : Command;
 

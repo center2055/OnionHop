@@ -71,8 +71,8 @@ internal static class AskedSettings
         }
 
         // 3.13 sets only the SOCKS proxy of the system if nobody has ever chosen anything. A default does not stand in the
-        // file, but after an import from 3.x it was looked at.
-        var hasChosen = settings.HasV3Import || settings.IsChanged(SettingsRegistry.ProxyScope);
+        // file, but whoever has answered the first questions or brought settings from 3.x has looked at it.
+        var hasChosen = settings.HasAnswered || settings.IsChanged(SettingsRegistry.ProxyScope);
         settings = settings.With(SettingsRegistry.Coverage, CoverageMode.Browser);
         return scope is not null ? settings.WithText(SettingsRegistry.ProxyScope, scope)!
             : hasChosen ? settings

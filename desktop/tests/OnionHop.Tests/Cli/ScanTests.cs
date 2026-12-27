@@ -82,7 +82,7 @@ public sealed class ScanTests : IAsyncDisposable
         Assert.StartsWith($$"""{"type":"{{name}}",""", _bench.Output, StringComparison.Ordinal);
 
         await using var data = await OpenAsync();
-        using var supply = new BridgeSupply(data.PublicBridges, (_, _, _) => throw new NotSupportedException(), (_, _) => throw new NotSupportedException(), _bench.Time, new Random(1), _ => { });
+        await using var supply = new BridgeSupply(data.PublicBridges, (_, _, _) => throw new NotSupportedException(), (_, _) => throw new NotSupportedException(), _bench.Time, new Random(1), _ => { });
         var chosen = ScanOrder.Read([kind, $"{count}"])!.Choose(supply, OwnBridges.Empty);
         Assert.Equal(count, chosen.Length);
         Assert.Equal(kinds, chosen.Select(line => line.Transport).Distinct());

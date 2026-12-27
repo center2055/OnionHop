@@ -39,7 +39,7 @@ public abstract record TorsAnswer
 /// Gets newer public bridges and Tor's advice. By itself it does that once a day and only through a connection to Tor. Without
 /// one, something goes out only on the two clicks "Load new lists" and "Ask Tor for bridges" (3.9, 3.11).
 /// </summary>
-public sealed class BridgeSupply : IDisposable
+public sealed class BridgeSupply : IAsyncDisposable
 {
     private static readonly TimeSpan Day = TimeSpan.FromDays(1);
 
@@ -65,6 +65,10 @@ public sealed class BridgeSupply : IDisposable
     /// <summary>The daily renewal and a click never load at the same time.</summary>
     private readonly SemaphoreSlim _turn = new(1);
 
+    private readonly CancellationTokenSource _end = new();
+    private readonly Lock _door = new();
+    private Task _clicks = Task.CompletedTask;
+
     /// <param name="computer">Has the bridge program, which hides the question to Tor without a connection.</param>
     /// <param name="data">Has the copy of what was loaded before.</param>
     public BridgeSupply(ComputerParts computer, UserData data)
@@ -75,9 +79,6 @@ public sealed class BridgeSupply : IDisposable
     internal BridgeSupply(
         Store<SavedLists> saved, AskWeb ask, Func<UpstreamProxy?, CancellationToken, Task<BridgeProgram>> startProgram, TimeProvider time, Random random, Action<string> log) =>
         (_saved, _ask, _startProgram, _time, _random, _log) = (saved, ask, startProgram, time, random, log);
-
-    /// <summary>Sends one question on a named way.</summary>
-    internal delegate Task<WebAnswer> AskWeb(WebWay way, WebQuestion question, CancellationToken cancel);
 
     /// <summary>When everything was renewed through Tor. Null: never, or the lists of this version are newer.</summary>
     public DateTimeOffset? RenewedAt => _saved.Current.RenewedAt is { } at && at > BundledData.AsOf ? at : null;
@@ -126,26 +127,54 @@ public sealed class BridgeSupply : IDisposable
     /// <param name="way">Through Tor if there is a connection, else <see cref="WebWay.WithoutTor"/>.</param>
     /// <param name="country">Where the user is. Null: unknown.</param>
     /// <param name="cancel">When the user does not want it any more.</param>
-    public Task<LoadResult> LoadNewListsAsync(WebWay way, string? country, CancellationToken cancel) => LoadAsync(way, country, cancel);
+    public Task<LoadResult> LoadNewListsAsync(WebWay way, string? country, CancellationToken cancel) => UntilTheEndAsync(over => LoadAsync(way, country, over), cancel);
 
     /// <summary>
     /// The click on "Ask Tor for bridges". Without a connection the question is hidden behind a large website, so it also gets
     /// out where Tor is blocked. The provider sees a visit to that website.
     /// </summary>
-    /// <param name="tor">Null: there is no connection.</param>
-    /// <param name="proxy">The proxy of the user.</param>
+    /// <param name="way">Through Tor if there is a connection, else <see cref="WebWay.WithoutTor"/>.</param>
     /// <param name="country">Where the user is. Null: unknown.</param>
     /// <param name="cancel">When the user does not want it any more.</param>
-    public async Task<TorsAnswer> AskTorAsync(WebWay.ThroughTor? tor, UpstreamProxy? proxy, string? country, CancellationToken cancel)
+    public Task<TorsAnswer> AskTorAsync(WebWay way, string? country, CancellationToken cancel) => UntilTheEndAsync(over => AskAsync(way, country, over), cancel);
+
+    /// <summary>Ends what a click has begun and waits for it, so that no program and no question of it outlives OnionHop.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        await _end.CancelAsync().ConfigureAwait(false);
+        Task clicks;
+        lock (_door) clicks = _clicks;
+        await clicks.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        _turn.Dispose();
+        _end.Dispose();
+    }
+
+    private async Task<T> UntilTheEndAsync<T>(Func<CancellationToken, Task<T>> click, CancellationToken cancel)
+    {
+        CancellationTokenSource over;
+        Task<T> work;
+        lock (_door)
+        {
+            // The window stays for a moment after the end has begun.
+            if (_end.IsCancellationRequested) throw new OperationCanceledException();
+            over = CancellationTokenSource.CreateLinkedTokenSource(cancel, _end.Token);
+            work = click(over.Token);
+            _clicks = Task.WhenAll(_clicks, work);
+        }
+
+        using (over) return await work.ConfigureAwait(false);
+    }
+
+    private async Task<TorsAnswer> AskAsync(WebWay way, string? country, CancellationToken cancel)
     {
         using var limit = new CancellationTokenSource(TimeToAsk, _time);
         using var over = CancellationTokenSource.CreateLinkedTokenSource(cancel, limit.Token);
         BridgeProgram? program = null;
         try
         {
-            if (tor is null) program = await _startProgram(proxy, over.Token).ConfigureAwait(false);
-            var way = program?.WayBehind(BridgeService.Targets) ?? tor!;
-            var (bridges, asOf) = await BridgeService.AskAsync(question => _ask(way, question, over.Token), country).ConfigureAwait(false);
+            if (way is not WebWay.ThroughTor) program = await _startProgram((way as WebWay.ThroughProxy)?.Proxy, over.Token).ConfigureAwait(false);
+            var hidden = program?.WayBehind(BridgeService.Targets) ?? way;
+            var (bridges, asOf) = await BridgeService.AskAsync(question => _ask(hidden, question, over.Token), country).ConfigureAwait(false);
             _log($"The bridge service of Tor has sent {bridges.Length} bridges.");
             Keep(country, bridges);
             return new TorsAnswer.Bridges(bridges, asOf is { } serverTime && (_time.GetUtcNow() - serverTime).Duration() > ClockTolerance);
@@ -160,8 +189,6 @@ public sealed class BridgeSupply : IDisposable
             if (program is not null) await program.DisposeAsync().ConfigureAwait(false);
         }
     }
-
-    public void Dispose() => _turn.Dispose();
 
     /// <summary>
     /// The click can come before the first connect, which else puts the programs into their folder. The place is held

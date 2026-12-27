@@ -144,7 +144,7 @@ internal sealed class Watcher : IAsyncDisposable
 
         // Another network has other names for the devices at home. By now it has settled.
         if (!_run.Cover.FitsTunnel(_needs with { Request = _request, SearchDomains = _run.Parts.Network.Facts.SearchDomains })) return new WatchEnd.Changed(_request, KeepsEngine: true);
-        BeginLook(cancel => _check.RunAgainAsync(_link, _request.Expert.SocksPort, cancel));
+        BeginLook(LookAsync);
         return null;
     }
 
@@ -165,8 +165,10 @@ internal sealed class Watcher : IAsyncDisposable
         var now = _run.Parts.Time.GetUtcNow();
         if (!_isOtherExit || now < _nextOtherExit) return;
         _nextOtherExit = now + BetweenOtherExits;
-        BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, before: null, cancel));
+        BeginLook(LookAsync);
     }
+
+    private Task<Look> LookAsync(CancellationToken cancel) => _check.RunAgainAsync(_link, _request.Expert.SocksPort, cancel);
 
     private async Task<WatchEnd?> HearAllAsync()
     {
@@ -188,6 +190,14 @@ internal sealed class Watcher : IAsyncDisposable
                 var result = await _routes.TakeAsync(app, _over.Token).ConfigureAwait(false);
                 if (app is null && result is NewRouteResult.Taken) await LookForNewExitAsync().ConfigureAwait(false);
                 _run.Answer(answer, result);
+                return null;
+
+            case RunEvent.LookAgain:
+                _exit = null;
+                ShowLink();
+
+                // The answer of one that runs already is as new.
+                if (_look is null && !_isTunnelAway) BeginLook(LookAsync);
                 return null;
 
             case RunEvent.Change wish:

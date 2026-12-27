@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:OnionHop.App.Controls"
+             xmlns:h="using:OnionHop.App.Home"
+             x:Class="OnionHop.App.Home.HomeSheetView"
+             x:DataType="h:HomeViewModel"
+             Focusable="False">
+  <!-- Made only when there is one, because a sheet takes the focus when it appears. -->
+  <ContentControl Content="{Binding Sheet}" Focusable="False">
+    <ContentControl.ContentTemplate>
+      <DataTemplate x:DataType="h:HomeSheet">
+        <c:Sheet Title="{Binding Title}" CloseCommand="{Binding $parent[h:HomeSheetView].((h:HomeViewModel)DataContext).CloseSheetCommand}" Text="{Binding Text}">
+          <StackPanel Spacing="12">
+            <StackPanel IsVisible="{Binding !!Steps.Length}" Spacing="4">
+              <TextBlock Classes="heading" IsVisible="{Binding Heading, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Heading}" />
+              <ItemsControl ItemsSource="{Binding Steps}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="h:SheetStep">
+                    <Grid Margin="0,0,0,4" ColumnDefinitions="16,*" ColumnSpacing="4">
+                      <TextBlock TextAlignment="Right" Text="{Binding Mark}" />
+                      <TextBlock Grid.Column="1" MaxWidth="640" HorizontalAlignment="Left" Text="{Binding Text}" TextWrapping="Wrap" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <ItemsControl IsVisible="{Binding !!Values.Length}" ItemsSource="{Binding Values}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="h:CopyLine">
+                  <Border MinHeight="54" Padding="0,5" BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock FontWeight="Medium" Text="{Binding Label}" TextWrapping="Wrap" />
+                        <TextBlock HorizontalAlignment="Left" Classes="hint" FlowDirection="LeftToRight" Text="{Binding Value}" />
+                      </StackPanel>
+                      <Button Grid.Column="1" Margin="0,0,-10,0" AutomationProperties.HelpText="{Binding Label}" AutomationProperties.Name="{DynamicResource address.copyShared}" Classes="icon" Command="{Binding $parent[h:HomeSheetView].((h:HomeViewModel)DataContext).CopyCommand}" CommandParameter="{Binding Value}" ToolTip.Tip="{DynamicResource address.copyShared}">
+                        <c:Icon Data="{StaticResource CopySign}" />
+                      </Button>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock MaxWidth="640" HorizontalAlignment="Left" Classes="soft" IsVisible="{Binding After, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding After}" />
+            <ItemsControl Name="Ways" ItemsSource="{Binding Buttons}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel ItemSpacing="8" LineSpacing="8" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="h:HomeButton">
+                  <Button Classes.go="{Binding IsNext}" Command="{Binding $parent[h:HomeSheetView].((h:HomeViewModel)DataContext).DoCommand}" CommandParameter="{Binding}" Content="{Binding Text}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </c:Sheet>
+      </DataTemplate>
+    </ContentControl.ContentTemplate>
+  </ContentControl>
+</UserControl>

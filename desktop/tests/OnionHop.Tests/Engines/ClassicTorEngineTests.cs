@@ -30,7 +30,7 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
         await using var server = new LocalServer();
         await _bench.ConnectedAsync(ReadyScripts.GoodDirectStart.Reaches("example.org", server.EndPoint));
         Assert.Equal(0, await _bench.AskAsync("example.org"));
-        Assert.Contains(_bench.Log, line => line.EndsWith("Bootstrapped 100% (done): Done", StringComparison.Ordinal));
+        await SaysItIsDoneAsync();
     }
 
     /// <summary>From a folder with a blank and foreign letters, as every test here, and through the program that has to do it (#51, #88).</summary>
@@ -95,6 +95,7 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
     {
         var start = Starts.Direct(_bench.Port).With(Starts.Obfs4, Starts.Snowflake) with { UpstreamProxy = new(UpstreamProxyKind.Socks5, "127.0.0.1", 1, "janedoe", "swordfish") };
         await _bench.ConnectedAsync(ReadyScripts.BridgeRefused.Then([.. ReadyScripts.GoodBridgeStart.Steps]), start);
+        await SaysItIsDoneAsync();
         var log = string.Join('\n', _bench.Log);
         Assert.Contains("Proxy Client: unable to connect", log, StringComparison.Ordinal);
         foreach (var secret in new[] { "192.0.2.", "SECRETCERT", Starts.Print, "janedoe", "swordfish", "example.net", "Doe" })
@@ -298,6 +299,9 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
         await Patience.UntilAsync(() => _bench.Running() == 0);
         Assert.Contains(_bench.Log, line => line.Contains("Owning controller connection has closed", StringComparison.Ordinal));
     }
+
+    /// <summary>What Tor prints comes on another way than its progress and can be a moment behind.</summary>
+    private Task SaysItIsDoneAsync() => Patience.UntilAsync(() => _bench.Log.Any(line => line.EndsWith("Bootstrapped 100% (done): Done", StringComparison.Ordinal)));
 
     private async Task<Reason> EndsWithoutTransportAsync()
     {

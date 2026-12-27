@@ -1,0 +1,70 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--
+    The greys have the lightness of OnionHop 3. Green only says "goes through Tor", the warm colour only "not protected"
+    or "broken". The accent colour of the system is used nowhere, because it could look like one of these.
+  -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="MenuBrush" Color="#1E1E22" />
+      <SolidColorBrush x:Key="PageBrush" Color="#25252A" />
+      <SolidColorBrush x:Key="CardBrush" Color="#303036" />
+      <SolidColorBrush x:Key="InsetBrush" Color="#3A3A41" />
+      <SolidColorBrush x:Key="ButtonBrush" Color="#44444C" />
+      <SolidColorBrush x:Key="HoverBrush" Color="#50505A" />
+      <SolidColorBrush x:Key="HairBrush" Color="#414149" />
+      <SolidColorBrush x:Key="EdgeBrush" Color="#5A5A65" />
+      <SolidColorBrush x:Key="TextBrush" Color="#F0F0F3" />
+      <SolidColorBrush x:Key="SoftBrush" Color="#C2C4CD" />
+      <SolidColorBrush x:Key="FaintBrush" Color="#A9ABB6" />
+      <SolidColorBrush x:Key="RestBrush" Color="#6B6D79" />
+      <SolidColorBrush x:Key="DeadBrush" Color="#A7A9B5" />
+      <SolidColorBrush x:Key="VioletBrush" Color="#9B84F2" />
+      <SolidColorBrush x:Key="RunBrush" Color="#BBAAFA" />
+      <SolidColorBrush x:Key="VioletTextBrush" Color="#C6B8FC" />
+      <SolidColorBrush x:Key="StrongBrush" Color="#E6DAFF" />
+      <SolidColorBrush x:Key="StrongEdgeBrush" Color="#CBB8FA" />
+      <SolidColorBrush x:Key="OnStrongBrush" Color="#1C1035" />
+      <SolidColorBrush x:Key="KnobBrush" Color="#25105F" />
+      <SolidColorBrush x:Key="GreenBrush" Color="#73D9A0" />
+      <SolidColorBrush x:Key="WarmBrush" Color="#F2C166" />
+      <SolidColorBrush x:Key="WarmTextBrush" Color="#F2C166" />
+      <SolidColorBrush x:Key="DiscBrush" Color="#29292F" />
+      <SolidColorBrush x:Key="SignOnStrongBrush" Color="#6A4CC8" />
+      <SolidColorBrush x:Key="StrongHoverBrush" Color="#F0E8FF" />
+      <SolidColorBrush x:Key="ChosenBrush" Color="#50505A" />
+      <SolidColorBrush x:Key="ChosenEdgeBrush" Color="#50505A" />
+      <SolidColorBrush x:Key="PageMarkBrush" Color="#E6DAFF" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="MenuBrush" Color="#E9E9EE" />
+      <SolidColorBrush x:Key="PageBrush" Color="#F3F3F7" />
+      <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="InsetBrush" Color="#F1F1F5" />
+      <SolidColorBrush x:Key="ButtonBrush" Color="#E6E6EC" />
+      <SolidColorBrush x:Key="HoverBrush" Color="#DADAE3" />
+      <SolidColorBrush x:Key="HairBrush" Color="#E2E2E9" />
+      <SolidColorBrush x:Key="EdgeBrush" Color="#B9BBC6" />
+      <SolidColorBrush x:Key="TextBrush" Color="#17181C" />
+      <SolidColorBrush x:Key="SoftBrush" Color="#4F525B" />
+      <SolidColorBrush x:Key="FaintBrush" Color="#63666F" />
+      <SolidColorBrush x:Key="RestBrush" Color="#A3A6B3" />
+      <SolidColorBrush x:Key="DeadBrush" Color="#6A6E7A" />
+      <SolidColorBrush x:Key="VioletBrush" Color="#6A4CC8" />
+      <SolidColorBrush x:Key="RunBrush" Color="#5B3CBB" />
+      <SolidColorBrush x:Key="VioletTextBrush" Color="#5031A8" />
+      <SolidColorBrush x:Key="StrongBrush" Color="#E6DAFF" />
+      <SolidColorBrush x:Key="StrongEdgeBrush" Color="#A48BE8" />
+      <SolidColorBrush x:Key="OnStrongBrush" Color="#1C1035" />
+      <SolidColorBrush x:Key="KnobBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="GreenBrush" Color="#1A7547" />
+      <SolidColorBrush x:Key="WarmBrush" Color="#B87400" />
+      <SolidColorBrush x:Key="WarmTextBrush" Color="#835400" />
+      <SolidColorBrush x:Key="DiscBrush" Color="#F6F6FA" />
+      <SolidColorBrush x:Key="SignOnStrongBrush" Color="#6A4CC8" />
+      <SolidColorBrush x:Key="StrongHoverBrush" Color="#F0E8FF" />
+      <SolidColorBrush x:Key="ChosenBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ChosenEdgeBrush" Color="#B9BBC6" />
+      <SolidColorBrush x:Key="PageMarkBrush" Color="#6A4CC8" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

@@ -111,7 +111,7 @@ public sealed class WholeConnectionTests : IAsyncLifetime
     public async Task Both_engines_are_there()
     {
         await using var data = await UserData.OpenAsync(Path.Combine(_folder, "settings"), Systems.Current, new FakeSecretProtection(), TimeProvider.System, _log.Enqueue);
-        using var supply = new BridgeSupply(Computer(_folder), data);
+        await using var supply = new BridgeSupply(Computer(_folder), data);
         var parts = RealParts.Of(Computer(_folder), data, supply, new FakeTunnelHost(_calls), _web);
 
         Assert.IsType<ClassicTorEngine>(parts.CreateEngine(TorEngineKind.Classic, new EngineFolders(Programs)));

@@ -93,6 +93,40 @@ public sealed class ExitAddressTests
         Assert.Equal(before + 1, Checks(bench));
     }
 
+    /// <summary>The relays stay in sight meanwhile. Only the address is what nobody knows until the websites have answered.</summary>
+    [Fact]
+    public async Task Whoever_wants_to_know_the_address_again_gets_a_fresh_one()
+    {
+        await using var bench = await InSwedenAsync();
+        var (before, shown, answers) = (Checks(bench), bench.Shown.Length, new TaskCompletionSource());
+        bench.OnCheck = async cancel =>
+        {
+            await answers.Task.WaitAsync(cancel);
+            return null;
+        };
+        bench.AddressSeen = OfHolland;
+
+        await bench.Service.LookAgainAsync();
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected { Exit: null });
+        await bench.Service.LookAgainAsync();
+        answers.SetResult();
+
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected { Exit: { } exit } && exit.Address.Equals(OfHolland));
+        Assert.Equal(before + 1, Checks(bench));
+        Assert.All(bench.Shown[shown..], shot => Assert.Equal("SE", shot.Route.Exit?.Country));
+    }
+
+    [Fact]
+    public async Task Without_a_connection_nobody_is_asked_for_the_address()
+    {
+        await using var bench = new ConnectionBench();
+
+        await bench.Service.LookAgainAsync();
+
+        Assert.Empty(bench.Calls.All);
+        Assert.IsType<ConnectionState.Off>(bench.Service.Current.State);
+    }
+
     private static async Task<ConnectionBench> InSwedenAsync()
     {
         var bench = new ConnectionBench();

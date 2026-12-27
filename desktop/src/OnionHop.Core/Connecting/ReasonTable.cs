@@ -26,7 +26,15 @@ public enum NextStep
     OtherWay,
 
     OtherExit,
+
+    /// <summary>The choice of the exit goes back to automatic, and it connects.</summary>
+    AnyExit,
+
     OtherFirstRelay,
+
+    /// <summary>The same for the first relay.</summary>
+    AnyFirstRelay,
+
     CheckVirusScanner,
     AllowInFirewall,
     CheckUpstreamProxy,
@@ -77,9 +85,9 @@ public static class ReasonTable
             new(Ends, Forgotten, RouteStop.FirstHop, [NextStep.OpenBridges]),
 
         ReasonCode.CountryHasNoExit or ReasonCode.PinnedExitUnavailable =>
-            new(Ends, Forgotten, RouteStop.Exit, [NextStep.OtherExit]),
+            new(Ends, Forgotten, RouteStop.Exit, [NextStep.OtherExit, NextStep.AnyExit]),
         ReasonCode.PinnedFirstRelayUnavailable =>
-            new(Ends, Forgotten, RouteStop.FirstHop, [NextStep.OtherFirstRelay]),
+            new(Ends, Forgotten, RouteStop.FirstHop, [NextStep.OtherFirstRelay, NextStep.AnyFirstRelay]),
         ReasonCode.UpstreamProxyFailed =>
             new(Ends, Forgotten, RouteStop.ThisComputer, [NextStep.CheckUpstreamProxy]),
         ReasonCode.UpstreamProxyInsideTunnel =>
@@ -89,7 +97,9 @@ public static class ReasonTable
         ReasonCode.PortBusy =>
             new(Ends, Forgotten, RouteStop.ThisComputer, [NextStep.ChangePort]),
 
-        ReasonCode.ConfigRefused or ReasonCode.EngineMissing =>
+        ReasonCode.ConfigRefused =>
+            new(Ends, Forgotten, RouteStop.ThisComputer, [NextStep.CopyReport, NextStep.TryAgain]),
+        ReasonCode.EngineMissing =>
             new(Ends, Forgotten, RouteStop.ThisComputer, [NextStep.CheckVirusScanner, NextStep.CopyReport]),
         ReasonCode.EngineStopped =>
             new(GoesOn, Forgotten, RouteStop.ThisComputer, [NextStep.CheckVirusScanner, NextStep.CopyReport]),
@@ -97,7 +107,7 @@ public static class ReasonTable
         ReasonCode.AdminDeclined =>
             new(Ends, Forgotten, RouteStop.ThisComputer, [NextStep.AskForRightsAgain, NextStep.OnlyMyBrowser]),
         ReasonCode.NoRightsHere =>
-            new(Ends, Forgotten, RouteStop.ThisComputer, [NextStep.ShowCommandForRights]),
+            new(Ends, Forgotten, RouteStop.ThisComputer, [NextStep.ShowCommandForRights, NextStep.OnlyMyBrowser]),
         ReasonCode.OldVersionRunning =>
             new(Ends, Forgotten, RouteStop.ThisComputer, [NextStep.CloseOldVersion, NextStep.TryAgain]),
         ReasonCode.HelperDidNotStart or ReasonCode.HelperTooSlow or ReasonCode.TunnelStartFailed or ReasonCode.TunnelStopped or ReasonCode.TunnelNotCarrying =>
