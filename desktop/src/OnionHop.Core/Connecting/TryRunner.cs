@@ -17,7 +17,7 @@ internal sealed record Round(ITorEngine Engine, AttemptPlan Plan, EngineStart St
 /// <param name="Way">How it got into Tor.</param>
 /// <param name="Since">When the first data came.</param>
 /// <param name="Seen">What the check has shown just now. Null: that is too long ago.</param>
-internal sealed record Link(ITorSession Session, Way Way, DateTimeOffset Since, CheckResult? Seen);
+internal sealed record Link(ITorSession Session, Way Way, DateTimeOffset Since, Sighting? Seen);
 
 /// <summary>Either a link or the reason why there is none.</summary>
 internal sealed record RoundEnd(Link? Link, Reason? Reason)
@@ -72,7 +72,7 @@ internal sealed class TryRunner(ConnectionParts parts, EngineSlot slot, WayFinde
             if (reason is null)
             {
                 Show(attempt, isReady: true);
-                var seen = new CheckResult(null, null);
+                Sighting? seen = null;
                 reason = await Step.RunAsync(CheckAsync, ReasonCode.NoTraffic, session.Exited, stop).ConfigureAwait(false);
                 if (reason is null)
                 {
@@ -82,8 +82,9 @@ internal sealed class TryRunner(ConnectionParts parts, EngineSlot slot, WayFinde
 
                 async Task<Reason?> CheckAsync(CancellationToken cancel)
                 {
-                    seen = await parts.CheckTraffic(round.Start.SocksPort, cancel).ConfigureAwait(false);
-                    return seen.Problem;
+                    var check = await parts.CheckTraffic(round.Start.SocksPort, cancel).ConfigureAwait(false);
+                    seen = new Sighting(check, await session.ReadRouteAsync(cancel).ConfigureAwait(false));
+                    return check.Problem;
                 }
             }
         }

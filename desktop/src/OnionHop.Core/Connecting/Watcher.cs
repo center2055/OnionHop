@@ -83,7 +83,7 @@ internal sealed class Watcher : IAsyncDisposable
         if (await HearAllAsync().ConfigureAwait(false) is { } early) return early;
         _renewal = _run.Parts.Bridges.KeepFresh(_request.Expert.SocksPort, _run.Ways.Country, _over.Token);
         ShowLink();
-        if (_look is null && _nextLook == default) BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, _link.Seen, cancel));
+        if (_look is null && _nextLook == default) BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, _link.Seen?.Check, _link.Seen?.Route, cancel));
         var tick = clock.WaitForNextTickAsync(_over.Token).AsTask();
         var said = _run.Inbox.WaitToReadAsync(_over.Token).AsTask();
         while (true)
@@ -119,7 +119,7 @@ internal sealed class Watcher : IAsyncDisposable
         if (await _link.Session.ReadTrafficAsync(_over.Token).ConfigureAwait(false) is { } traffic) _run.Tell(now => now with { Traffic = traffic });
         if (++_ticks % TicksBetweenProxyLooks == 0) await _run.Cover.LookAsync(_over.Token).ConfigureAwait(false);
         if (_look is not null || _isTunnelAway) return;
-        if (_run.Parts.Time.GetUtcNow() >= _nextLook) BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, cancel));
+        if (_run.Parts.Time.GetUtcNow() >= _nextLook) BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, before: null, cancel));
         else await FollowRouteAsync().ConfigureAwait(false);
     }
 
@@ -140,7 +140,7 @@ internal sealed class Watcher : IAsyncDisposable
         var now = _run.Parts.Time.GetUtcNow();
         if (!_isOtherExit || now < _nextOtherExit) return;
         _nextOtherExit = now + BetweenOtherExits;
-        BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, cancel));
+        BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, before: null, cancel));
     }
 
     private async Task<WatchEnd?> HearAllAsync()
@@ -217,13 +217,13 @@ internal sealed class Watcher : IAsyncDisposable
         return (null, needsNewEngine || change.Cover ? new WatchEnd.Changed(wanted, KeepsEngine: !needsNewEngine) : null);
     }
 
-    /// <summary>The old exit is not shown any more, because it may be wrong from now on.</summary>
+    /// <summary>The old exit is not shown any more, because it may be wrong from now on. That the next one differs is no surprise.</summary>
     private async Task LookForNewExitAsync()
     {
         await StopLookAsync().ConfigureAwait(false);
         (_exit, _route) = (null, RouteInfo.Unknown);
         ShowLink();
-        if (!_isTunnelAway) BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, cancel));
+        if (!_isTunnelAway) BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, RouteInfo.Unknown, cancel));
     }
 
     private void BeginLook(Func<CancellationToken, Task<Look>> look)
@@ -253,6 +253,7 @@ internal sealed class Watcher : IAsyncDisposable
             (_looksWithoutInternet, _run.OfflineSince) = (0, null);
             _nextLook = now + BetweenLooks;
             (_exit, _route) = (look.Exit, look.Route);
+            if (look.IsExitUncertain) (_isOtherExit, _nextOtherExit) = (true, now + BetweenOtherExits);
             ShowLink();
             return null;
         }

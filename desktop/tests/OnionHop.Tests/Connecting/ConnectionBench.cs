@@ -77,6 +77,9 @@ internal sealed class ConnectionBench : IAsyncDisposable
 
     public static IPAddress ExitAddress { get; } = IPAddress.Parse("192.0.2.7");
 
+    /// <summary>What the websites of the check say. It counts as it is at the end of a check.</summary>
+    public IPAddress AddressSeen { get; set; } = ExitAddress;
+
     public CallLog Calls { get; } = new();
 
     public ConcurrentQueue<string> Log { get; } = new();
@@ -259,7 +262,7 @@ internal sealed class ConnectionBench : IAsyncDisposable
     {
         Calls.Add("check traffic");
         var problem = await OnCheck(cancel);
-        return new CheckResult(problem, problem is null ? ExitAddress : null);
+        return new CheckResult(problem, problem is null ? AddressSeen : null);
     }
 
     private async Task RenewAsync(int port, string? country, CancellationToken connectionEnds)

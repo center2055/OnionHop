@@ -8,7 +8,11 @@ namespace OnionHop.Core.Connecting;
 /// <param name="Exit">What websites see. Null: not known this time.</param>
 /// <param name="Route">The relays of the check request, which are those of a browser too.</param>
 /// <param name="IsOnline">Whether anybody answers past Tor. Asked only if there is a problem.</param>
-internal sealed record Look(Reason? Problem, ExitInfo? Exit, RouteInfo Route, bool IsOnline);
+/// <param name="IsExitUncertain">Tor has changed the exit again and again meanwhile, so another look soon can tell more.</param>
+internal sealed record Look(Reason? Problem, ExitInfo? Exit, RouteInfo Route, bool IsOnline, bool IsExitUncertain = false);
+
+/// <summary>A check, and the relays that a page had right after it.</summary>
+internal sealed record Sighting(CheckResult Check, RouteInfo Route);
 
 /// <summary>Looks whether a connection that stands still carries, and where it comes out.</summary>
 internal sealed class LinkCheck(ConnectionParts parts, EngineSlot engine, Cover cover)
@@ -16,26 +20,30 @@ internal sealed class LinkCheck(ConnectionParts parts, EngineSlot engine, Cover 
     /// <summary>A Tor that was paused in time has a page again after one or two seconds.</summary>
     private static readonly TimeSpan TimeForPage = TimeSpan.FromSeconds(15), TimeForSnowflake = TimeSpan.FromSeconds(40);
 
-    private const int MostPushes = 3;
+    private const int MostPushes = 3, MostChecks = 2;
 
+    /// <summary>
+    /// The address comes from a website and the relays from Tor. If Tor changes the exit between the two, they do not belong
+    /// together. Then it is checked once more, because a wrong address is worse than one more request.
+    /// </summary>
     /// <param name="link">The connection.</param>
     /// <param name="socksPort">The port of its engine.</param>
-    /// <param name="seen">A check that was just made. Null: makes one.</param>
+    /// <param name="seen">A check that was made before. Null: makes one.</param>
+    /// <param name="before">The relays of a page until now. Null: asks for them.</param>
     /// <param name="cancel">Nobody wants to know any more.</param>
-    public async Task<Look> RunAsync(Link link, int socksPort, CheckResult? seen, CancellationToken cancel)
+    public async Task<Look> RunAsync(Link link, int socksPort, CheckResult? seen, RouteInfo? before, CancellationToken cancel)
     {
+        before ??= await link.Session.ReadRouteAsync(cancel).ConfigureAwait(false);
         seen ??= await CheckAsync(socksPort, cancel).ConfigureAwait(false);
-        if (seen.Problem is not null)
+        for (var checks = 1; ; checks++)
         {
-            var isOnline = await parts.Network.AnybodyAnswers(cancel).ConfigureAwait(false);
-            return new Look(seen.Problem, null, RouteInfo.Unknown, isOnline);
-        }
+            if (seen.Problem is not null) return new Look(seen.Problem, null, RouteInfo.Unknown, await parts.Network.AnybodyAnswers(cancel).ConfigureAwait(false));
 
-        var route = await link.Session.ReadRouteAsync(cancel).ConfigureAwait(false);
-        // Arti tells neither which relays a page has taken nor when it takes others. With the real one a browser often came
-        // out elsewhere right after the connect, and no address is better than a wrong one.
-        var isLasting = route.Knowledge != RouteKnowledge.EngineDoesNotTell;
-        return new Look(null, isLasting && seen.Exit is { } address ? new ExitInfo(address, route.Exit?.Country) : null, route, IsOnline: true);
+            var route = await link.Session.ReadRouteAsync(cancel).ConfigureAwait(false);
+            var isSameExit = before.Exit is null || before.Exit == route.Exit;
+            if (isSameExit || checks == MostChecks) return Of(seen, route, isSameExit);
+            (before, seen) = (route, await CheckAsync(socksPort, cancel).ConfigureAwait(false));
+        }
     }
 
     /// <summary>
@@ -50,13 +58,24 @@ internal sealed class LinkCheck(ConnectionParts parts, EngineSlot engine, Cover 
             var seen = await CheckInAsync(limit, socksPort, cancel).ConfigureAwait(false);
             if (seen.Problem is null)
             {
-                var problem = await cover.CheckTunnelAsync(cancel).ConfigureAwait(false);
-                return problem is null ? await RunAsync(link, socksPort, seen, cancel).ConfigureAwait(false) : throw new ReasonException(problem);
+                var route = await link.Session.ReadRouteAsync(cancel).ConfigureAwait(false);
+                if (await cover.CheckTunnelAsync(cancel).ConfigureAwait(false) is { } problem) throw new ReasonException(problem);
+                return await RunAsync(link, socksPort, seen, route, cancel).ConfigureAwait(false);
             }
 
             if (pushes == MostPushes) return new Look(seen.Problem, null, RouteInfo.Unknown, IsOnline: true);
             await engine.PushAsync(parts.Time, cancel).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Arti tells neither which relays a page has taken nor when it takes others. With the real one a browser often came out
+    /// elsewhere right after the connect, and no address is better than a wrong one.
+    /// </summary>
+    private static Look Of(CheckResult seen, RouteInfo route, bool isSameExit)
+    {
+        var isLasting = isSameExit && route.Knowledge != RouteKnowledge.EngineDoesNotTell;
+        return new Look(null, isLasting && seen.Exit is { } address ? new ExitInfo(address, route.Exit?.Country) : null, route, IsOnline: true, IsExitUncertain: !isSameExit);
     }
 
     private async Task<CheckResult> CheckInAsync(TimeSpan limit, int socksPort, CancellationToken cancel)

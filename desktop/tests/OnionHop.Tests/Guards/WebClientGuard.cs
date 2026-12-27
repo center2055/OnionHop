@@ -21,6 +21,12 @@ public sealed partial class WebClientGuard
     public void The_two_places_are_where_they_are_expected_and_have_one_client_each(string path, int clients) =>
         Assert.Equal(clients, NewClient().Count(CSharpText.Read(SourceTree.ReadCSharp().Single(file => file.Path == path).Text).Code));
 
+    /// <summary>That way shares its relays with the browser. Whoever sees a request for our lists there knows who the visitor is.</summary>
+    [Fact]
+    public void Only_the_check_of_the_traffic_asks_like_a_browser() => Assert.Equal(
+        ["src/OnionHop.Core/Connecting/TrafficCheck.cs"],
+        SourceTree.ReadCSharp().Where(file => file.Path.StartsWith("src/", StringComparison.Ordinal) && AsBrowser().IsMatch(CSharpText.Read(file.Text).Code)).Select(file => file.Path));
+
     [Theory]
     [InlineData("using var client = new HttpClient();")]
     [InlineData("HttpClient client = new(handler);")]
@@ -42,6 +48,9 @@ public sealed partial class WebClientGuard
 
     [GeneratedRegex(@"\b(HttpClient|HttpMessageInvoker|\w*Http\w*Handler|WebRequest|WebClient)\b")]
     private static partial Regex Client();
+
+    [GeneratedRegex(@"\bnew WebWay\.AsBrowser\b")]
+    private static partial Regex AsBrowser();
 
     [GeneratedRegex(@"\bnew Http(Client|MessageInvoker)\b")]
     private static partial Regex NewClient();
