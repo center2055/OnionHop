@@ -23,6 +23,9 @@ internal sealed class TestInternet : IAsyncDisposable
     private readonly Dictionary<IPAddress, LocalService> _servers = [];
     private readonly List<IAsyncDisposable> _toClose = [];
 
+    /// <summary>Whether somebody was asked who never says anything.</summary>
+    private volatile bool _waitsInVain;
+
     public FastClock Time { get; } = new();
 
     /// <summary>All addresses to which there was a connection or a try, also by the bridge program.</summary>
@@ -90,8 +93,8 @@ internal sealed class TestInternet : IAsyncDisposable
     }
 
     /// <summary>
-    /// The clock only runs while all that are left wait for a server that says nothing. If it ran by itself, a computer that is
-    /// busy with something else would be too slow for the limits, and good bridges would look silent.
+    /// The clock only runs once somebody was asked who says nothing, and while nothing else moves. If it ran by itself, a
+    /// computer that is busy with something else would be too slow for the limits, and good bridges would look silent.
     /// </summary>
     public async Task<BridgeTestReport> TestAsync(IEnumerable<BridgeLine> bridges, TestLimits? limits = null, Action<TestedBridge>? tell = null)
     {
@@ -101,7 +104,8 @@ internal sealed class TestInternet : IAsyncDisposable
         var began = Stopwatch.GetTimestamp();
         while (!test.IsCompleted && Stopwatch.GetElapsedTime(began) < Patience.Limit)
         {
-            if (await IsQuietAsync()) Time.Advance(TimeSpan.FromSeconds(1));
+            if (!_waitsInVain) await Task.WhenAny(test, Task.Delay(5));
+            else if (await IsQuietAsync()) Time.Advance(TimeSpan.FromSeconds(1));
         }
 
         return await test.InTimeAsync();
@@ -141,7 +145,12 @@ internal sealed class TestInternet : IAsyncDisposable
     private Task<IPAddress[]> LookUpAsync(string name, CancellationToken cancel)
     {
         LookedUp.Enqueue(name);
-        if (NeverFound.Contains(name)) return new TaskCompletionSource<IPAddress[]>().Task;
+        if (NeverFound.Contains(name))
+        {
+            _waitsInVain = true;
+            return new TaskCompletionSource<IPAddress[]>().Task;
+        }
+
         return _names.TryGetValue(name, out var addresses) ? Task.FromResult(addresses) : Task.FromException<IPAddress[]>(new SocketException((int)SocketError.HostNotFound));
     }
 
@@ -149,6 +158,7 @@ internal sealed class TestInternet : IAsyncDisposable
     {
         Contacted.Enqueue(place);
         if (!_servers.TryGetValue(place.Address, out var server)) throw new SocketException((int)SocketError.ConnectionRefused);
+        _waitsInVain |= server.IsSilent;
         return await FakeSocks.ConnectAsync(server.EndPoint, cancel);
     }
 
@@ -175,7 +185,12 @@ internal sealed class TestInternet : IAsyncDisposable
                 await Task.Delay(Timeout.Infinite, over);
             }
 
-            if (SilentForProgram.Contains(question.Host)) await Task.Delay(Timeout.Infinite, over);
+            if (SilentForProgram.Contains(question.Host))
+            {
+                _waitsInVain = true;
+                await Task.Delay(Timeout.Infinite, over);
+            }
+
             var isUnlucky = question.Host == RefusedOnceByProgram && ProgramQuestions.First(asked => asked.Host == question.Host) == question;
             return !isUnlucky && GoodForProgram.Contains(question.Host) ? new MemoryStream() : null;
         });

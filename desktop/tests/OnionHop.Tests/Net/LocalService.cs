@@ -26,6 +26,8 @@ internal sealed class LocalService : IAsyncDisposable
 
     public int Visits => Volatile.Read(ref _visits);
 
+    public bool IsSilent => _serve == SilentAsync;
+
     /// <summary>Takes every connection and never says a word.</summary>
     public static Task SilentAsync(NetworkStream visitor, CancellationToken over) => Task.Delay(Timeout.Infinite, over);
 

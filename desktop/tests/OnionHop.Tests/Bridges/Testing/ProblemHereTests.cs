@@ -51,6 +51,22 @@ public sealed class ProblemHereTests : IAsyncDisposable
         Assert.Null((await _internet.TestAsync([Sample.Line(Sample.Snowflake())])).Problem);
     }
 
+    /// <summary>The clock of these tests ran on while a good server was only late, and the bridge looked dead (seen on Linux).</summary>
+    [Fact]
+    public async Task A_good_bridge_does_not_look_dead_because_this_computer_is_busy()
+    {
+        _internet.Server("203.0.113.1", TlsSite.Start(TlsSite.Stranger, async visit =>
+        {
+            await visit.Stream.ReadExactlyAsync(new byte[11]);
+            await Task.Delay(500);
+            await visit.Stream.WriteAsync((byte[])[0, 0, 7, 0, 2, 0, 5]);
+            await visit.Stream.ReadExactlyAsync(new byte[1]);
+        }));
+
+        Assert.Equal(TestAnswer.Works, await _internet.TestOneAsync(Plain(1)));
+        Assert.Equal(TimeSpan.Zero, _internet.Time.Passed);
+    }
+
     /// <summary>Whoever tests their bridges on a train would else find them all marked as dead.</summary>
     [Fact]
     public async Task Without_internet_nobody_knows_anything_about_the_bridges()
