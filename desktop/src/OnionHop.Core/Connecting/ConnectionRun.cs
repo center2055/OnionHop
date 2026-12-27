@@ -165,7 +165,7 @@ internal sealed class ConnectionRun
             plan.Attempts.Any(attempt => attempt.Way.Transport == Transport.Snowflake), _parts.Network.Facts.SearchDomains);
         var nobody = new TaskCompletionSource<Reason>().Task;
         if (await Step.RunAsync(over => _run.Cover.PrepareAsync(_needs, over), IfCoverIsTooSlow, nobody, cancel).ConfigureAwait(false) is { } open) return RoundEnd.Failed(open);
-        if (plan.TestFirst) plan = await TestAsync(plan, cancel).ConfigureAwait(false);
+        if (plan.TestFirst) plan = await WithoutHopeAsync(await TestAsync(plan, cancel).ConfigureAwait(false), cancel).ConfigureAwait(false);
 
         var end = await TryAllAsync(plan, _request.Route, cancel).ConfigureAwait(false);
         var usesOtherExit = end.Reason?.Code == ReasonCode.PinnedExitUnavailable && _request.Route.ExitMayChange;
@@ -190,6 +190,16 @@ internal sealed class ConnectionRun
         Show(new ConnectionState.Preparing(PrepareStep.Bridges));
         await _run.Ways.TestAsync(_request, _worked, plan, _place!.Folders, cancel).ConfigureAwait(false);
         return _run.Ways.Plan(_request, _worked);
+    }
+
+    /// <summary>
+    /// If neither a bridge nor anybody else has answered, the internet is most likely gone. A real try still decides that,
+    /// because the test is too short for a slow network. But it gets less time, so that the user hears of it within a minute.
+    /// </summary>
+    private async Task<AttemptPlan> WithoutHopeAsync(AttemptPlan plan, CancellationToken cancel)
+    {
+        if (!_run.Ways.IsAllSilent || await _parts.Network.AnybodyAnswers(_request.UpstreamProxy, cancel).ConfigureAwait(false)) return plan;
+        return plan with { Attempts = [.. plan.Attempts.Select((attempt, place) => place == 0 ? AttemptDeadline.Shortened(attempt) : attempt)] };
     }
 
     /// <summary>

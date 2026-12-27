@@ -39,8 +39,17 @@ public sealed class LookAroundTests
         Assert.Contains(bench.Shown, shown => shown.State is ConnectionState.Preparing { Step: PrepareStep.Bridges });
     }
 
-    [Fact]
-    public async Task If_nobody_answers_at_all_it_is_said_within_a_minute()
+    /// <summary>
+    /// Also where the bridges are asked first: in a country that blocks Tor, and for a chosen kind. A first try with Snowflake
+    /// took a minute and a half there, for somebody whose cable was out.
+    /// </summary>
+    [Theory]
+    [InlineData(BridgePolicy.Automatic, "DE", null, Transport.Direct)]
+    [InlineData(BridgePolicy.Automatic, "RU", null, Transport.Snowflake)]
+    [InlineData(BridgePolicy.Automatic, "CN", null, Transport.WebTunnel)]
+    [InlineData(BridgePolicy.OnlyKind, "DE", Transport.Snowflake, Transport.Snowflake)]
+    [InlineData(BridgePolicy.Never, "DE", null, Transport.Direct)]
+    public async Task If_nobody_answers_at_all_it_is_said_within_a_minute(BridgePolicy policy, string country, Transport? kind, Transport first)
     {
         await using var bench = new ConnectionBench();
         bench.Engine.Script = session => session.Report(5);
@@ -55,13 +64,30 @@ public sealed class LookAroundTests
             return false;
         };
         var began = bench.Time.GetUtcNow();
-        await bench.ConnectAsync(Automatic);
+        await bench.ConnectAsync(ConnectionBench.Bridges(policy, country, kind));
 
         await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed);
 
         Assert.Equal(ReasonCode.NothingGetsOut, (await bench.FailureAsync()).Code);
-        Assert.Single(bench.Service.Current.Attempts);
-        Assert.InRange(bench.Time.GetUtcNow() - began, TimeSpan.FromSeconds(45), TimeSpan.FromSeconds(55));
+        Assert.Equal(first, Assert.Single(bench.Service.Current.Attempts).Way.Transport);
+        Assert.InRange(bench.Time.GetUtcNow() - began, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(55));
+    }
+
+    /// <summary>Silent bridges alone are no reason: a network can block all that are known, and Snowflake still finds a way after a minute.</summary>
+    [Theory]
+    [InlineData(true, null, 90)]
+    [InlineData(false, 80, 80)]
+    public async Task The_first_try_keeps_its_time_if(bool internetAnswers, int? secondsOfUser, int expected)
+    {
+        await using var bench = new ConnectionBench { OnInternet = _ => Task.FromResult(internetAnswers) };
+        bench.Engine.Script = session => session.Report(5);
+        bench.OnTest = (_, _) => Task.FromResult(AllSilent);
+        var request = ConnectionBench.Bridges(BridgePolicy.OnlyKind, "RU", Transport.Snowflake);
+        await bench.ConnectAsync(request with { Expert = request.Expert with { TimePerTry = secondsOfUser is { } seconds ? TimeSpan.FromSeconds(seconds) : null } });
+
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed);
+
+        Assert.InRange(Assert.Single(bench.Service.Current.Attempts).Elapsed, TimeSpan.FromSeconds(expected), TimeSpan.FromSeconds(expected + 5));
     }
 
     /// <summary>Whoever is told that nothing gets out does not look any further. So one sign of the opposite is enough to go on.</summary>

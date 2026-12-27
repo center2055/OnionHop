@@ -27,6 +27,10 @@ internal static class AttemptDeadline
     private static readonly TimeSpan StallLimit = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan LongestTry = TimeSpan.FromMinutes(4);
 
+    /// <summary>For a network in which nobody has answered yet. A try that gets through goes on after that time like any other.</summary>
+    public static PlannedAttempt Shortened(PlannedAttempt attempt) =>
+        attempt.BudgetIsExact || attempt.Budget <= AnswerLimit ? attempt : attempt with { Budget = AnswerLimit };
+
     public static DeadlineDecision Decide(PlannedAttempt attempt, TimeSpan elapsed, int percent, TimeSpan sinceProgress)
     {
         // Only where Tor connects by itself: the bridge programs report their connections later or not at all.
