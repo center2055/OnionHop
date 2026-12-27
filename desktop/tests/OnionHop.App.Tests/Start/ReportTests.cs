@@ -34,6 +34,10 @@ public sealed class ReportTests
         Assert.DoesNotContain("jane", report);
     }
 
+    /// <summary>The whole number of the commit was hidden like a relay, and then nobody knew which preview it was.</summary>
+    [Fact]
+    public void The_report_says_which_build_it_was() => Assert.Matches(@"^OnionHop \d+\.\d+\.\d+(\+[0-9a-f]{8})?$", CrashReport.Head(When).First());
+
     /// <summary>An unusual computer makes itself felt while the files are opened, when there is nothing to undo and not even a folder.</summary>
     [Theory]
     [InlineData(false)]

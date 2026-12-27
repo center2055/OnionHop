@@ -46,5 +46,8 @@ internal static class CrashReport
         }
     }
 
-    private static string? Version => typeof(CrashReport).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+    /// <summary>With the start of the commit, because many previews have the same number. The whole one looks like the fingerprint of a relay.</summary>
+    private static string Version => typeof(CrashReport).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+') is [var number, { Length: > 8 } commit]
+        ? $"{number}+{commit[..8]}"
+        : typeof(CrashReport).Assembly.GetName().Version!.ToString(3);
 }
