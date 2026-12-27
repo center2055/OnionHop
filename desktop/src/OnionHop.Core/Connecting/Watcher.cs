@@ -49,6 +49,9 @@ internal sealed class Watcher : IAsyncDisposable
     private CancellationTokenSource? _stopLook;
     private DateTimeOffset _nextLook;
     private int _looksWithoutInternet;
+
+    /// <summary>Since when nobody answers. Only a page ends that, whatever else Tor takes meanwhile.</summary>
+    private DateTimeOffset? _offlineSince;
     private int _ticks;
 
     /// <param name="run">What it shares with the rest of the connection.</param>
@@ -72,7 +75,7 @@ internal sealed class Watcher : IAsyncDisposable
     {
         using var clock = new PeriodicTimer(BetweenTicks, _run.Parts.Time);
         _renewal = _run.Parts.Bridges.KeepFresh(_request.Expert.SocksPort, _run.Ways.Country, _over.Token);
-        ShowConnected();
+        ShowLink();
         BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, _link.Seen, cancel));
         var tick = clock.WaitForNextTickAsync(_over.Token).AsTask();
         var said = _run.Inbox.WaitToReadAsync(_over.Token).AsTask();
@@ -161,7 +164,7 @@ internal sealed class Watcher : IAsyncDisposable
         var change = RequestChange.Between(_request, wanted);
         if (change.Cover && await _run.Cover.AskPermissionAsync(wanted, _over.Token).ConfigureAwait(false) is { } refused)
         {
-            ShowConnected();
+            ShowLink();
             return (refused, null);
         }
 
@@ -185,7 +188,7 @@ internal sealed class Watcher : IAsyncDisposable
     {
         await StopLookAsync().ConfigureAwait(false);
         (_exit, _route) = (null, RouteInfo.Unknown);
-        ShowConnected();
+        ShowLink();
         BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, cancel));
     }
 
@@ -212,22 +215,24 @@ internal sealed class Watcher : IAsyncDisposable
         var now = _run.Parts.Time.GetUtcNow();
         if (look.Problem is null)
         {
-            _looksWithoutInternet = 0;
+            (_looksWithoutInternet, _offlineSince) = (0, null);
             _nextLook = now + BetweenLooks;
             (_exit, _route) = (look.Exit, look.Route);
-            ShowConnected();
+            ShowLink();
             return null;
         }
 
         if (look.IsOnline || _looksWithoutInternet == WithoutInternet.Length) return new WatchEnd.Lost(look.Problem);
-        _nextLook = now + WithoutInternet[_looksWithoutInternet];
-        if (_looksWithoutInternet++ == 0) _run.Tell(shot => shot with { State = new ConnectionState.NoInternet(now) });
+        _nextLook = now + WithoutInternet[_looksWithoutInternet++];
+        _offlineSince ??= now;
+        ShowLink();
         return null;
     }
 
-    private void ShowConnected()
+    private void ShowLink()
     {
-        var (state, route) = (new ConnectionState.Connected(_link.Since, _link.Way, _exit), _route);
+        ConnectionState state = _offlineSince is { } since ? new ConnectionState.NoInternet(since) : new ConnectionState.Connected(_link.Since, _link.Way, _exit);
+        var route = _route;
         _run.Tell(now => now with { State = state, Route = route });
     }
 }

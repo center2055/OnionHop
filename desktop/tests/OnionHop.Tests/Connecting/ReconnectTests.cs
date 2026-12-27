@@ -138,6 +138,34 @@ public sealed class ReconnectTests
         Assert.Single(bench.Engine.Starts);
     }
 
+    /// <summary>Tor takes a new route or another exit also without internet. That it does so is no page.</summary>
+    [Theory]
+    [InlineData("new route")]
+    [InlineData("other exit")]
+    [InlineData("rights declined")]
+    [InlineData("other network")]
+    public async Task Without_internet_nothing_says_connected_until_a_page_comes(string what)
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        (bench.OnCheck, bench.OnInternet) = (_ => Task.FromResult<Reason?>(NoPage), _ => Task.FromResult(false));
+        bench.Network.MoveTo(null);
+        var offline = (await bench.RunUntilAsync(shot => shot.State is ConnectionState.NoInternet)).State;
+        var before = bench.Shown.Length;
+
+        bench.Helper.AnswerToPermission = new Reason(ReasonCode.AdminDeclined);
+        if (what == "new route") Assert.IsType<NewRouteResult.Taken>(await bench.Service.NewRouteAsync());
+        else if (what == "other exit") Assert.Null(await bench.Service.ApplyAsync(ConnectionBench.Request with { Route = new RouteChoice(null, new RelayPin.Country("nl")) }));
+        else if (what == "rights declined") Assert.NotNull(await bench.Service.ApplyAsync(ConnectionBench.Whole));
+        else bench.Network.MoveTo(new NetworkKey("other"));
+        await bench.RunForAsync(10);
+
+        Assert.All(bench.Shown[before..], shot => Assert.True(shot.State == offline || shot.State is ConnectionState.NeedsPermission, $"{shot.State}"));
+        Assert.Equal(offline, bench.Service.Current.State);
+        bench.OnCheck = _ => Task.FromResult<Reason?>(null);
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Connected);
+    }
+
     /// <summary>Some countries block just the addresses that are asked, so after a while a new engine is tried all the same.</summary>
     [Fact]
     public async Task If_nobody_answers_for_long_a_new_engine_is_tried_again_and_again()
