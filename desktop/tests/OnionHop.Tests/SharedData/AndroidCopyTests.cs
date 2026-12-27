@@ -81,7 +81,7 @@ public sealed partial class AndroidCopyTests
         var folder = Path.Combine(Repository, "desktop", "data");
         var present = Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(folder, f).Replace('\\', '/'));
         var compared = SameFiles.Select(row => row.Data.Item1).Concat(WantedDifferences.Select(row => row.Data.Item1))
-            .Append("countries.json").Append("bridge-cases.json").Append("isrg-root-x1.pem");
+            .Append("countries.json").Append("bridge-cases.json").Append("authorities.pem");
 
         Assert.Equal(present.Where(f => f != "README.md").Order(StringComparer.Ordinal), compared.Distinct().Order(StringComparer.Ordinal));
     }

@@ -9,7 +9,7 @@ namespace OnionHop.Core.Bridges.Testing;
 /// <summary>
 /// Whether a server is what a bridge line says, by going there as the bridge program and Tor would. An open port proves
 /// nothing (#74). Each check just comes back when the answer is right. Otherwise it throws <see cref="NotAskedException"/>,
-/// <see cref="WrongDateException"/> or what connections throw.
+/// <see cref="WrongDateException"/> or whatever connections and certificates throw.
 /// </summary>
 /// <param name="door">Opens the connections.</param>
 /// <param name="certificates">Only tests have others than the usual ones.</param>

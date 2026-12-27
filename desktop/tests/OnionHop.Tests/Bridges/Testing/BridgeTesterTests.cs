@@ -130,6 +130,16 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         Assert.Equal(TestAnswer.Silent, await _internet.TestOneAsync(WebTunnel(1)));
     }
 
+    /// <summary>A single hostile website must not end the test of all the others.</summary>
+    [Fact]
+    public async Task A_damaged_certificate_only_costs_its_own_bridge()
+    {
+        _internet.Site("site1.example", "198.51.100.1", TlsSite.Start(TlsSite.DamagedFor("site1.example"), visit => visit.SendAsync(Servers.Switching)));
+        _internet.Site("site2.example", "198.51.100.2", Servers.Website("site2.example", Servers.Switching));
+        var report = await _internet.TestAsync([WebTunnel(1), WebTunnel(2)]);
+        Assert.Equal([TestAnswer.Silent, TestAnswer.Works], report.Bridges.Select(tested => tested.Answer));
+    }
+
     /// <summary>Else each dead bridge would hold a connection for minutes, and the provider would see all of them together.</summary>
     [Fact]
     public async Task A_server_that_gives_a_wrong_answer_is_left_at_once()

@@ -35,7 +35,7 @@ internal static class TlsSite
     public static X509Certificate2 Root { get; } = MakeRoot();
 
     /// <summary>For whoever visits these websites.</summary>
-    public static Certificates Trusted { get; } = new(Root);
+    public static Certificates Trusted { get; } = new([Root]);
 
     /// <summary>Signed by nobody but itself, as relays do it.</summary>
     public static X509Certificate2 Stranger { get; } = MakeRoot();
@@ -71,6 +71,9 @@ internal static class TlsSite
         return Usable(request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30)));
     }
 
+    /// <summary>A certificate by <see cref="Root"/> in which the list of names is no list.</summary>
+    public static X509Certificate2 DamagedFor(string name) => Signed(Root, name, -1, 30, damagedNames: true);
+
     /// <summary>A certificate for this name, by somebody whom nobody trusts.</summary>
     public static X509Certificate2 StrangerFor(string name, int startsInDays = -1, int endsInDays = 30) => Signed(Stranger, name, startsInDays, endsInDays);
 
@@ -92,13 +95,13 @@ internal static class TlsSite
         return Signed(between, name, -1, 30, new X509AuthorityInformationAccessExtension(null, [address.AbsoluteUri]));
     }
 
-    private static X509Certificate2 Signed(X509Certificate2 issuer, string name, int startsInDays, int endsInDays, X509Extension? more = null)
+    private static X509Certificate2 Signed(X509Certificate2 issuer, string name, int startsInDays, int endsInDays, X509Extension? more = null, bool damagedNames = false)
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var request = new CertificateRequest($"CN={name}", key, HashAlgorithmName.SHA256);
         var names = new SubjectAlternativeNameBuilder();
         names.AddDnsName(name);
-        request.CertificateExtensions.Add(names.Build());
+        request.CertificateExtensions.Add(damagedNames ? new X509Extension("2.5.29.17", [1, 2, 3], critical: false) : names.Build());
         if (more is not null) request.CertificateExtensions.Add(more);
         var now = DateTimeOffset.UtcNow;
         using var signed = request.Create(issuer, now.AddDays(startsInDays), now.AddDays(endsInDays), RandomNumberGenerator.GetBytes(8));

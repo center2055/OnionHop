@@ -1,8 +1,6 @@
 using System.Collections.Immutable;
 using System.Net.Sockets;
-using System.Security.Authentication;
 using OnionHop.Core.Connecting;
-using OnionHop.Core.Net;
 
 namespace OnionHop.Core.Bridges.Testing;
 
@@ -97,8 +95,9 @@ internal sealed class TestRun(TestDoor door, ServerCheck servers, Func<Cancellat
             _problem ??= (error as ReasonException)?.Reason;
             return new ContactResult(contact, TestAnswer.NotAsked);
         }
-        catch (Exception error) when (error is OperationCanceledException or IOException or SocketException or AuthenticationException or RefusedException)
+        catch (Exception error)
         {
+            // All kinds, also those with which .NET meets a damaged certificate: one hostile server must not end the whole test.
             return new ContactResult(contact, TestAnswer.Silent, IsDateWrong: error is WrongDateException);
         }
     }

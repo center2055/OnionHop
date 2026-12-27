@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Supply;
@@ -13,7 +15,6 @@ using OnionHop.Tests.Bridges;
 using OnionHop.Tests.Bridges.Testing;
 using OnionHop.Tests.Engines;
 using OnionHop.Tests.Fakes;
-using OnionHop.Tests.Guards;
 using OnionHop.Tests.Net;
 using OnionHop.Tests.Planning;
 
@@ -199,34 +200,33 @@ public sealed class RealBridgesTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// A new Windows does not know the authority of these places, and OnionHop fetches none. Here only the included one counts.
-    /// The machine keeps its own: without this authority it loses its connection to GitHub.
+    /// A new Windows does not know the authorities of these places, and OnionHop fetches none. Here only the included ones
+    /// count. The machine keeps its own: without them it loses its connection to GitHub.
     /// </summary>
     [Fact]
-    public async Task The_included_authority_is_enough_for_the_lists_and_for_the_service_of_Tor()
+    public async Task The_included_authorities_are_enough_for_a_computer_that_knows_none()
     {
-        using var included = X509CertificateLoader.LoadCertificateFromFile(Path.Combine(SourceTree.Desktop, "data", "isrg-root-x1.pem"));
+        var all = Certificates.Usual.Policy.ExtraStore;
         Uri[] places = [.. PublicLists.AddressesOf(Transport.WebTunnel), BridgeService.Map.Address];
-        foreach (var place in places)
-        {
-            await using var connection = await new WebWay.Direct().OpenAsync(new Destination(place.Host, place.Port), Cancel);
-            await using var secure = new SslStream(connection);
-            await secure.AuthenticateAsClientAsync(
-                new SslClientAuthenticationOptions
-                {
-                    TargetHost = place.Host,
-                    CertificateChainPolicy = new X509ChainPolicy
-                    {
-                        RevocationMode = X509RevocationMode.NoCheck,
-                        DisableCertificateDownloads = true,
-                        TrustMode = X509ChainTrustMode.CustomRootTrust,
-                        CustomTrustStore = { included },
-                    },
-                },
-                Cancel);
-        }
+        foreach (var place in places) Assert.True(await IsVouchedForAsync(place.Host, place.Port, all));
+        RealBench.Say($"The included authorities are enough for all {places.Length} places");
 
-        RealBench.Say($"The included authority is enough for all {places.Length} places");
+        var fronts = BundledData.BuiltIn.SelectMany(bridge => bridge.FrontChecks()).Select(check => (check.Front, 443)).ToHashSet();
+        await CountAsync("fronts", fronts, all);
+
+        var tested = await Tester.TestAsync(BundledData.Lists.Where(bridge => bridge.Transport == Transport.WebTunnel), TestLimits.EveryOne, null, Cancel);
+        var websites = tested.Answered.Select(bridge => new Uri(bridge.Args.First(arg => arg.Key == "url").Value)).Select(url => (url.IdnHost, url.Port)).ToHashSet();
+        await CountAsync("WebTunnel websites, with the first authority alone", websites, [all[0]]);
+        var known = await CountAsync("WebTunnel websites", websites, all);
+        Assert.True(known * 10 >= websites.Count * 9, "The included authorities are not enough any more.");
+
+        async Task<int> CountAsync(string what, IReadOnlySet<(string Host, int Port)> sites, X509Certificate2Collection authorities)
+        {
+            var count = 0;
+            foreach (var some in sites.Chunk(8)) count += (await Task.WhenAll(some.Select(site => IsVouchedForAsync(site.Host, site.Port, authorities)))).Count(isKnown => isKnown);
+            RealBench.Say($"The included authorities are enough for {count} of {sites.Count} {what}");
+            return count;
+        }
     }
 
     [Fact]
@@ -247,6 +247,35 @@ public sealed class RealBridgesTests : IAsyncLifetime
         Assert.Contains("\"IsTor\":true", (await client.AskAsync(tor, question, Cancel)).Text, StringComparison.Ordinal);
         Assert.Contains("\"IsTor\":false", (await client.AskAsync(new WebWay.Direct(), question, Cancel)).Text, StringComparison.Ordinal);
         await _bench.StopAsync(session);
+    }
+
+    /// <summary>Whether one of these authorities has signed the certificate. Whose name is in it does not matter here.</summary>
+    private static async Task<bool> IsVouchedForAsync(string host, int port, X509Certificate2Collection authorities)
+    {
+        var policy = new X509ChainPolicy { RevocationMode = X509RevocationMode.NoCheck, DisableCertificateDownloads = true, TrustMode = X509ChainTrustMode.CustomRootTrust };
+        policy.CustomTrustStore.AddRange(authorities);
+        using var over = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        over.CancelAfter(TimeSpan.FromSeconds(10));
+        var isKnown = false;
+        try
+        {
+            await using var connection = await new WebWay.Direct().OpenAsync(new Destination(host, port), over.Token);
+            await using var secure = new SslStream(connection);
+            await secure.AuthenticateAsClientAsync(
+                new SslClientAuthenticationOptions
+                {
+                    TargetHost = host,
+                    CertificateChainPolicy = policy,
+                    RemoteCertificateValidationCallback = (_, _, _, errors) => isKnown = !errors.HasFlag(SslPolicyErrors.RemoteCertificateChainErrors),
+                },
+                over.Token);
+        }
+        catch (Exception error) when (error is AuthenticationException or IOException or SocketException or OperationCanceledException && !Cancel.IsCancellationRequested)
+        {
+            // Not known, or it does not answer this time.
+        }
+
+        return isKnown;
     }
 
     private static async Task<bool> ShakesHandsAsync(BridgeProgram program, BridgeLine bridge, TimeSpan limit)
