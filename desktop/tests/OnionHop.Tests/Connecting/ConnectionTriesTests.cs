@@ -131,7 +131,8 @@ public sealed class ConnectionTriesTests
     [Fact]
     public async Task Without_real_data_other_bridges_of_the_kind_get_a_try_but_at_most_three() // (#98)
     {
-        await using var bench = new ConnectionBench { Known = Bridges(Sample.Obfs4, 90) };
+        var all = Bridges(Sample.Obfs4, 90);
+        await using var bench = new ConnectionBench { Known = all, Advice = PlanningSamples.Map("de", ["obfs4"], [.. all.Take(4).Select(line => line.Raw)]) };
         bench.OnCheck = _ => Task.FromResult<Reason?>(new Reason(ReasonCode.NoTraffic));
 
         Assert.Equal(ReasonCode.NoTraffic, (await bench.FailedAsync(ConnectionBench.Bridges(BridgePolicy.OnlyKind, kind: Transport.Obfs4))).Code);
@@ -334,12 +335,24 @@ public sealed class ConnectionTriesTests
         bench.Engine.Script = session => session.Report(bench.Engine.Starts.Count == 1 ? 50 : 100);
         await bench.ConnectAsync();
         await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting { Now.Percent: 50 });
+        var (starts, goesOn) = (new TaskCompletionSource(), new TaskCompletionSource());
+        bench.Engine.OnStart = async cancel =>
+        {
+            starts.TrySetResult();
+            await goesOn.Task.WaitAsync(cancel);
+        };
         bench.Network.MoveTo(new NetworkKey("other"));
+        await starts.Task;
+
+        // The other network says something again, and the tries have already begun anew for it.
+        bench.Network.MoveTo(bench.Network.Current);
+        Assert.IsType<NewRouteResult.NotConnected>(await bench.Service.NewRouteAsync());
+        goesOn.SetResult();
 
         var shot = await bench.UntilAsync<ConnectionState.Connected>();
 
         Assert.Single(shot.Attempts);
-        Assert.Equal(["start Tor", "stop Tor", "Tor is gone", "start Tor"], bench.Calls.All[..4]);
+        Assert.Equal(["start Tor", "stop Tor", "Tor is gone", "start Tor", "check traffic"], bench.Calls.All[..5]);
         Assert.Equal(new { Worked = (Transport?)Transport.Direct, Failed = 0 }, PastOf(bench, "??/other"));
         Assert.Equal(new { Worked = (Transport?)null, Failed = 0 }, PastOf(bench, "??/home"));
     }

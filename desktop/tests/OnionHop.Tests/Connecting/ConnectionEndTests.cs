@@ -333,6 +333,11 @@ public sealed class ConnectionEndTests
         Assert.Equal((true, true), (bench.Service.Current.SystemProxyOn, bench.Service.Current.CleanUpNeeded));
         Assert.Contains(bench.Log, line => line.Contains("system proxy", StringComparison.Ordinal));
         Assert.IsType<ConnectionState.Off>(bench.Service.Current.State);
+
+        // The next connection, which has nothing to do with the proxy and ends well, does not make up for it.
+        await bench.ConnectedAsync(ConnectionBench.OnlyPorts);
+        await bench.DisconnectAsync();
+        Assert.True(bench.Service.Current.CleanUpNeeded);
     }
 
     [Fact]

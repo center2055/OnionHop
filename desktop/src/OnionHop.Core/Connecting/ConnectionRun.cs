@@ -244,9 +244,12 @@ internal sealed class ConnectionRun
         }
     }
 
-    /// <summary>What the user has to change ends a reconnect too. The internet comes back by itself.</summary>
+    /// <summary>
+    /// What the user has to change ends a reconnect too, also a choice for which there is no bridge at all: new lists come
+    /// only while a connection stands. The internet comes back by itself.
+    /// </summary>
     private static bool IsWorthAnotherRound(Reason reason) =>
-        reason.Code is ReasonCode.NoNetwork or ReasonCode.NothingGetsOut || !ReasonTable.Of(reason.Code).EndsTries;
+        reason.Code is ReasonCode.NoNetwork or ReasonCode.NothingGetsOut || (reason.Code != ReasonCode.NoBridges && !ReasonTable.Of(reason.Code).EndsTries);
 
     /// <summary>One step of a connection that does not stand yet. In every case it is really over afterwards.</summary>
     /// <param name="step">The step.</param>

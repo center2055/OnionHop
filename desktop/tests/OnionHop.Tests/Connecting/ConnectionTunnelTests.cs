@@ -304,16 +304,18 @@ public sealed class ConnectionTunnelTests
     }
 
     /// <summary>What the user has just switched off must not lock him in because something else goes wrong.</summary>
-    [Fact]
-    public async Task A_block_that_the_user_has_switched_off_does_not_stay_after_a_failure()
+    [Theory]
+    [InlineData(BridgePolicy.Always, null, ReasonCode.PortBusy)]
+    [InlineData(BridgePolicy.OnlyKind, Transport.Dnstt, ReasonCode.NoBridges)]
+    public async Task A_block_that_the_user_has_switched_off_does_not_stay_after_a_failure(BridgePolicy bridges, Transport? kind, ReasonCode reason)
     {
         await using var bench = new ConnectionBench();
         await bench.ConnectedAsync(ConnectionBench.Blocked);
         bench.Engine.OnStart = _ => throw new ReasonException(new Reason(ReasonCode.PortBusy));
 
-        Assert.Null(await bench.ApplyAsync(ConnectionBench.Bridges(BridgePolicy.Always) with { Coverage = new Coverage.WholeComputer([]) }));
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.Bridges(bridges, kind: kind) with { Coverage = ConnectionBench.Whole.Coverage }));
 
-        Assert.Equal(ReasonCode.PortBusy, (await bench.FailureAsync()).Code);
+        Assert.Equal(reason, (await bench.FailureAsync()).Code);
         Assert.False(bench.Service.Current.TrafficBlocked);
         Assert.DoesNotContain("stop tunnel, keep block", bench.Calls.All);
     }
