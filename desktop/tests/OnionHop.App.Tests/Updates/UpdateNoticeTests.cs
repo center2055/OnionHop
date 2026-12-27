@@ -78,6 +78,26 @@ public sealed class UpdateNoticeTests
         folder.Delete(recursive: true);
     }
 
+    /// <summary>The clock was wrong for a moment, and the day of the last question lies years ahead.</summary>
+    [Fact]
+    public async Task A_date_that_lies_ahead_does_not_silence_it()
+    {
+        var folder = Directory.CreateTempSubdirectory("onionhop-news-");
+        var outside = new FakeOutside(folder.FullName, new FirstOpening(IsNew: false, Taken: null)) { Answer = _ => LeadsTo("https://github.com/center2055/OnionHop/releases/tag/v4.0.1") };
+        var time = new FakeTimeProvider(Homes.Noon.AddYears(5));
+        await new UpdateNotice(outside.Parts.Web, folder.FullName, "v4.0.0", time, _ => { }).AskAsync(9050, UpdateChannel.Stable, CancellationToken.None);
+
+        time = new FakeTimeProvider(Homes.Noon);
+        using var stop = new CancellationTokenSource();
+        var asking = new UpdateNotice(outside.Parts.Web, folder.FullName, "v4.0.0", time, _ => { }).KeepAskingAsync(9050, UpdateChannel.Stable, () => { }, stop.Token);
+        time.Advance(UpdateNotice.HeadStart);
+        await stop.CancelAsync();
+        await asking;
+
+        Assert.Equal([Latest, Latest], outside.Asked);
+        folder.Delete(recursive: true);
+    }
+
     /// <summary>A full disk, or a folder that nobody may write to. It asked every half minute then.</summary>
     [Fact]
     public async Task Once_a_day_is_enough_also_when_the_answer_cannot_be_saved()

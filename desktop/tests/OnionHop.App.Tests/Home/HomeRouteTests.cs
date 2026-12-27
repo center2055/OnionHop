@@ -30,6 +30,19 @@ public sealed class HomeRouteTests
         Assert.Equal(["Only your browser", "Snowflake", "Not known yet", "Not known yet", "sees the exit"], Values(withoutNews));
     }
 
+    /// <summary>The relays are real, but nobody knows whether the apps get to them. A whole green line would promise it (#73).</summary>
+    [Fact]
+    public void While_it_is_not_certain_the_route_promises_nothing()
+    {
+        var unsure = Homes.Connected(new Coverage.WholeComputer([])) with { Tunnel = TunnelCarrying.NotSure };
+
+        var route = Homes.Show(unsure, Homes.Settings(CoverageMode.Computer)).Route;
+
+        Assert.True(route.Drawing.Reached < RouteDrawing.Everything);
+        Assert.NotEqual(RouteTone.Protected, route.Drawing.Tone);
+        Assert.Equal("", route.Stops[4].Value);
+    }
+
     /// <summary>Not even the country of the address: with ArtiHop each page can come out somewhere else.</summary>
     [Fact]
     public void An_engine_that_hides_its_relays_has_one_stop_for_them()

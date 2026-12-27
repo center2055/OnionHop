@@ -1,7 +1,10 @@
 using System.Net;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input.Platform;
+using Avalonia.VisualTree;
+using OnionHop.App.Controls;
 using OnionHop.App.Home;
+using OnionHop.App.Languages;
 using OnionHop.App.Start;
 using OnionHop.App.Tests.Look;
 using OnionHop.App.Tests.Shell;
@@ -150,6 +153,52 @@ public sealed class HomeViewModelTests
         };
     }
 
+    /// <summary>ArtiHop never tells its exits, so no change of the exit says that the address is an old one.</summary>
+    [AvaloniaFact]
+    public async Task A_new_route_takes_the_address_away_also_where_no_exit_is_told()
+    {
+        await using var bench = await OpenAsync();
+        bench.Outside.Answer = _ => Says("192.0.2.45");
+        var hidden = Homes.Connected() with
+        {
+            State = new ConnectionState.Connected(Homes.Noon, Homes.Snowflake, null),
+            Route = RouteInfo.Unknown with { Knowledge = RouteKnowledge.EngineDoesNotTell },
+        };
+        bench.Tell(hidden);
+        await PressAsync(bench, HomeAction.LookUpAddress);
+        Assert.Equal("192.0.2.45", bench.Home.Ui.Address.Shown);
+
+        await PressAsync(bench, HomeAction.NewIdentity);
+        bench.Time.Advance(HomeViewModel.Moment);
+        bench.Settle();
+
+        Assert.Null(bench.Home.Ui.Address.Shown);
+    }
+
+    /// <summary>Each try is another state, and the silence goes on all the time. After a connection it is a new silence.</summary>
+    [AvaloniaFact]
+    public async Task The_silence_is_counted_from_its_beginning_and_only_once()
+    {
+        await using var bench = await OpenAsync();
+        bench.Tell(Homes.Connected());
+        bench.Tell(Snapshots.Reconnecting);
+        Wait(6);
+        bench.Tell(Homes.In(new ConnectionState.Reconnecting(new Reason(ReasonCode.EngineStopped), Homes.Try(Way.Direct, AttemptResult.Running, 10), null)));
+        Assert.StartsWith("No answer for 6 minutes.", bench.Home.Ui.Sentence, StringComparison.Ordinal);
+
+        bench.Tell(Homes.Connected());
+        bench.Tell(Snapshots.Reconnecting);
+        Assert.StartsWith("The connection was lost.", bench.Home.Ui.Sentence, StringComparison.Ordinal);
+        Wait(2);
+        Assert.StartsWith("No answer for 2 minutes.", bench.Home.Ui.Sentence, StringComparison.Ordinal);
+
+        void Wait(int minutes)
+        {
+            bench.Time.Advance(TimeSpan.FromMinutes(minutes));
+            bench.Settle();
+        }
+    }
+
     /// <summary>Whoever is on a button with the keyboard would lose it, if the page made new ones each second.</summary>
     [AvaloniaFact]
     public async Task While_time_passes_the_buttons_stay_the_same_ones()
@@ -275,6 +324,21 @@ public sealed class HomeViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task Whoever_chooses_what_uses_Tor_ends_only_my_browser_this_time()
+    {
+        await using var bench = await OpenAsync(Stage.Settings().With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.Apps, Homes.Apps));
+        await PressAsync(bench, HomeAction.OnlyMyBrowser);
+        bench.Tell(Homes.Connected());
+        var hint = bench.Window.GetVisualDescendants().OfType<PickField>().Single(field => field.Name == "ModeField");
+        Assert.Contains("live", hint.Classes);
+
+        bench.Data.Settings.Update(now => now.With(SettingsRegistry.Coverage, CoverageMode.Apps));
+        bench.Settle();
+
+        Assert.IsType<Coverage.SomeApps>(bench.Connection.Request!.Coverage);
+    }
+
+    [AvaloniaFact]
     public async Task Another_way_gives_up_a_fixed_choice_and_otherwise_opens_the_list()
     {
         await using var bench = await OpenAsync(Stage.Settings().With(SettingsRegistry.Bridges, BridgeUse.Meek));
@@ -350,6 +414,17 @@ public sealed class HomeViewModelTests
     }
 
     /// <summary>Some desktops of Linux have no proxy setting. There a browser has to be told by hand, and OnionHop says how.</summary>
+    [Fact]
+    public void Damaged_files_of_3x_are_not_called_taken_over()
+    {
+        var report = Homes.Report with { NewBridges = 0, UnusableBridges = 0, DamagedFiles = ["settings.json"] };
+
+        Assert.Equal("OnionHop took over what it could read. These files of OnionHop 3 are damaged: settings.json", HomeSheet.Import(report, English()).Text);
+        Assert.StartsWith("Your settings and bridges from OnionHop 3 are taken over.", HomeSheet.Import(Homes.Report, English()).Text, StringComparison.Ordinal);
+
+        static Texts English() => Texts.Of(Language.All.First(known => known.Code == "en"));
+    }
+
     [AvaloniaFact]
     public async Task Without_a_system_proxy_the_page_says_what_to_type_in()
     {

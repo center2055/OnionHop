@@ -59,7 +59,7 @@ internal sealed record HomeSheet(string Title, string Text, string Heading, Immu
             texts["import.title"],
             string.Join(' ', new[]
             {
-                texts["first.taken"],
+                texts[report.DamagedFiles.IsEmpty ? "first.taken" : "import.partly"],
                 Counted("import.bridges", report.NewBridges),
                 Counted("import.unusable", report.UnusableBridges),
                 Counted("import.onions", report.NewOnionAddresses),

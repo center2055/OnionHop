@@ -17,7 +17,7 @@ public sealed partial class LanguageFilesTests
         "home.onMostSites", "home.tooSoon", "home.proxyIsNotSet", "note.someSites", "reason.proxySettings", "explain.proxySettings", "explain.proxyAndSnowflake",
         "exit.oneRelay", "protect.proxyMissing", "choice.reconnects", "button.command",
         "home.closedHead", "home.closedText", "button.anyway", "address.copyShared",
-        "import.title", "import.bridges", "import.unusable", "import.onions", "import.damaged", "import.files", "import.changes", "import.done",
+        "import.title", "import.partly", "import.bridges", "import.unusable", "import.onions", "import.damaged", "import.files", "import.changes", "import.done",
         .. Enum.GetValues<ImportReason>().Select(HomeSheet.KeyOf)];
 
     public static TheoryData<string> Codes => [.. Language.All.Select(language => language.Code)];
