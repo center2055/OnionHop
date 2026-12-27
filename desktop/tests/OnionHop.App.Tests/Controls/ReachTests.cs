@@ -1,0 +1,120 @@
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using OnionHop.App.Shell;
+using OnionHop.App.Tests.Look;
+using OnionHop.App.Tests.Shell;
+using OnionHop.App.Tests.Start;
+
+namespace OnionHop.App.Tests.Controls;
+
+/// <summary>Walks over everything there is and finds what somebody without a mouse or without eyes cannot use.</summary>
+public sealed class ReachTests
+{
+    public static TheoryData<string, string> Pages => [.. Gallery.Pages.Select(page => (page, "en")), .. Gallery.Pages.Select(page => (page, "fa"))];
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Pages))]
+    public void Every_control_has_a_name_a_role_and_can_be_reached_with_the_keyboard(string page, string language) =>
+        Assert.Empty(ProblemsOf(Stage.Show(() => Gallery.Page(page, language), language, height: 1400)));
+
+    [AvaloniaTheory]
+    [InlineData(PageKind.Home, 1000)]
+    [InlineData(PageKind.Settings, 1000)]
+    [InlineData(PageKind.Logs, 760)]
+    internal async Task So_has_everything_in_the_window(PageKind page, double width)
+    {
+        await using var bench = await AppBench.OpenAsync(Stage.Settings("de", textSize: 150), new(0, 0, width, 680, false));
+        bench.Window.HasOwnBar = true;
+        bench.Window.Show();
+        bench.Window.Model.Page = page;
+        bench.Tell(Snapshots.Connected);
+
+        Assert.Empty(ProblemsOf(bench.Window));
+    }
+
+    /// <summary>Whoever uses the keyboard has to see where they are, in light and dark.</summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(Pages))]
+    public void Every_control_shows_that_it_has_the_focus(string page, string language)
+    {
+        var stage = Stage.Show(() => Gallery.Page(page, language), language, height: 1400);
+        var stops = Walk(stage);
+        Assert.NotEmpty(stops);
+
+        foreach (var stop in stops)
+        {
+            stage.FocusManager!.Focus(null);
+            var before = Pictures.Bytes(stage.Picture());
+            stop.Focus(NavigationMethod.Tab);
+            Assert.False(before.AsSpan().SequenceEqual(Pictures.Bytes(stage.Picture())), $"{Describe(stop)} does not show the focus.");
+        }
+    }
+
+    [AvaloniaFact]
+    public void The_walk_finds_a_control_without_a_name_and_one_that_cannot_be_reached()
+    {
+        var stage = Stage.Show(() => new StackPanel
+        {
+            Children =
+            {
+                new Button { Content = new Border { Width = 20, Height = 20 } },
+                new Button { Content = "Good" },
+                new Button { Content = "Out of reach", IsTabStop = false },
+                new Button { Content = "Not now", IsEnabled = false },
+            },
+        });
+
+        Assert.Equal(["Button '' has no name", "Button 'Out of reach' cannot be reached"], ProblemsOf(stage));
+    }
+
+    private static List<string> ProblemsOf(Window window)
+    {
+        var reached = Walk(window);
+        var used = window.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible && CanBeUsed(control)).ToList();
+        Assert.NotEmpty(used);
+
+        return
+        [
+            .. used.Where(control => string.IsNullOrWhiteSpace(Peer(control).GetName())).Select(control => $"{Describe(control)} has no name"),
+            .. used.Where(control => Peer(control).GetAutomationControlType() is AutomationControlType.Custom or AutomationControlType.None).Select(control => $"{Describe(control)} has no role"),
+            .. used.Where(control => control.IsEffectivelyEnabled && !IsReached(control)).Select(control => $"{Describe(control)} cannot be reached"),
+        ];
+
+        // Inside a list Tab goes to one line and the arrow keys to the others.
+        bool IsReached(Control control) => reached.Contains(control)
+            || (control is ListBoxItem && reached.Exists(stop => stop.FindAncestorOfType<ListBox>() == control.FindAncestorOfType<ListBox>()))
+            || control.FindAncestorOfType<CaptionButtons>() is not null;
+    }
+
+    /// <summary>What reacts to the mouse. A stop of the route that opens nothing is only a text.</summary>
+    private static bool CanBeUsed(Control control) => control switch
+    {
+        Button button => Peer(button).GetAutomationControlType() != AutomationControlType.Text && button.TemplatedParent is not (ScrollBar or ComboBox),
+        TextBox or ListBoxItem or ComboBox => true,
+        ListBox => false,
+        _ => control.Focusable,
+    };
+
+    /// <summary>Goes through the window with Tab until it begins again.</summary>
+    private static List<Control> Walk(Window window)
+    {
+        var stops = new List<Control>();
+        window.FocusManager!.Focus(null);
+        for (var i = 0; i < 200; i++)
+        {
+            Stage.Press(window, PhysicalKey.Tab);
+            if (window.FocusManager.GetFocusedElement() is not Control now || stops.Contains(now)) break;
+            stops.Add(now);
+        }
+
+        return stops;
+    }
+
+    private static AutomationPeer Peer(Control control) => ControlAutomationPeer.CreatePeerForElement(control);
+
+    private static string Describe(Control control) => $"{control.GetType().Name} '{Peer(control).GetName()}'";
+}

@@ -12,12 +12,35 @@
   <Style Selector="Popup">
     <Setter Property="InheritsTransform" Value="True" />
   </Style>
+  <!-- The frame around what has the focus lies outside of it. Only what scrolls may cut it off. -->
+  <Style Selector=":is(TemplatedControl)">
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
   <Style Selector=":is(Control)">
     <Setter Property="FocusAdorner">
       <FocusAdornerTemplate>
         <Border Margin="-4" BorderBrush="{DynamicResource TextBrush}" BorderThickness="2" CornerRadius="8" />
       </FocusAdornerTemplate>
     </Setter>
+  </Style>
+  <Style Selector="c|StartButton">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Ellipse Margin="-6" Stroke="{DynamicResource TextBrush}" StrokeThickness="3" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <!-- A line of a list has no room around it. -->
+  <Style Selector="ListBoxItem, ComboBoxItem">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderBrush="{DynamicResource TextBrush}" BorderThickness="2" CornerRadius="6" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <!-- Its own edge gets another colour. -->
+  <Style Selector=":is(TextBox)">
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
   </Style>
   <Style Selector="TextBlock.title">
     <Setter Property="FontSize" Value="{DynamicResource PageTitleSize}" />

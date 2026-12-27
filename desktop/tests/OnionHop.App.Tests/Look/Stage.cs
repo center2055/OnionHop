@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using OnionHop.App.Look;
@@ -38,6 +39,26 @@ internal sealed class Stage : AppWindow
         .With(SettingsRegistry.Theme, theme)
         .With(SettingsRegistry.TextSize, textSize)
         .With(SettingsRegistry.ReduceMotion, isStill);
+
+    /// <summary>Presses a key and lets it go again.</summary>
+    public void Press(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None) => Press(this, key, modifiers);
+
+    public static void Press(Window window, PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        window.KeyPressQwerty(key, modifiers);
+        window.KeyReleaseQwerty(key, modifiers);
+        Settle();
+    }
+
+    /// <summary>Clicks in the middle of something.</summary>
+    public static void Click(Window window, Control target) => Click(window, target.TranslatePoint(target.Bounds.WithX(0).WithY(0).Center, window)!.Value);
+
+    public static void Click(Window window, Point place)
+    {
+        window.MouseDown(place, MouseButton.Left);
+        window.MouseUp(place, MouseButton.Left);
+        Settle();
+    }
 
     /// <summary>Lets everything happen that is waiting, for example the layout.</summary>
     public static void Settle()

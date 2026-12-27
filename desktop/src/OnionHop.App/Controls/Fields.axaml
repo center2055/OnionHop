@@ -23,7 +23,6 @@
     <Setter Property="PlaceholderForeground" Value="{DynamicResource FaintBrush}" />
     <Setter Property="Cursor" Value="IBeam" />
     <Setter Property="ContextFlyout" Value="{StaticResource EditMenu}" />
-    <Setter Property="FocusAdorner" Value="{x:Null}" />
     <Setter Property="Template">
       <ControlTemplate>
         <Border Name="Frame"

@@ -6,11 +6,6 @@
     <Setter Property="BorderBrush" Value="{DynamicResource EdgeBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource VioletBrush}" />
     <Setter Property="RenderTransformOrigin" Value="50%,50%" />
-    <Setter Property="FocusAdorner">
-      <FocusAdornerTemplate>
-        <Ellipse Margin="-6" Stroke="{DynamicResource TextBrush}" StrokeThickness="3" />
-      </FocusAdornerTemplate>
-    </Setter>
     <Setter Property="Template">
       <ControlTemplate>
         <Panel>
