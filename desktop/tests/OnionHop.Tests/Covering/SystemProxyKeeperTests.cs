@@ -155,6 +155,29 @@ public sealed class SystemProxyKeeperTests
         Assert.True(bench.Service.Current.SystemProxyOn);
     }
 
+    /// <summary>The command line connects right after it, and took the "off" that came late for the end of its connection.</summary>
+    [Fact]
+    public async Task The_end_of_the_clean_up_is_shown_before_it_is_told()
+    {
+        await using var bench = new ConnectionBench();
+        var gate = new TaskCompletionSource();
+        bench.Proxy.OnRestore = () => gate.Task;
+        var isClean = bench.Service.CleanUpAsync();
+        var (shown, shownLate) = (0, 0);
+        bench.Service.Changed += _ =>
+        {
+            shown++;
+            if (isClean.IsCompleted) shownLate++;
+        };
+        gate.SetException(new IOException("in use"));
+        await isClean;
+
+        // The answer comes from the same loop, so nothing of the clean-up is left when it is here.
+        await bench.ApplyAsync(ConnectionBench.Request);
+        Assert.True(shown > 0);
+        Assert.Equal(0, shownLate);
+    }
+
     /// <summary>The tool of the system that is asked can hang or be gone.</summary>
     [Fact]
     public async Task A_setting_that_cannot_be_read_only_stops_the_way_that_needs_it()

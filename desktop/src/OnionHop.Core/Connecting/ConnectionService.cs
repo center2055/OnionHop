@@ -255,8 +255,6 @@ public sealed class ConnectionService : IAsyncDisposable
         _questions.Clear();
         if (!byUser && _click is { Taken.IsCompleted: false }) _next ??= _click.Request;
         _click = null;
-        foreach (var done in _waitingForCleanUp) done.SetResult();
-        _waitingForCleanUp.Clear();
         _parts.Log(run is null ? "Cleaned up" : $"Connection over: {end.Reason}");
         Show(Current with { CleanUpNeeded = Current.CleanUpNeeded || !end.Clean });
         if (run is not null && byUser && Current.HasBlock)
@@ -267,6 +265,10 @@ public sealed class ConnectionService : IAsyncDisposable
         }
 
         Rest(byUser ? new ConnectionState.Off() : new ConnectionState.Failed(FailureReport.Of(end.Reason)));
+
+        // Last, or whoever connects now takes the end of the clean up for the end of the new connection.
+        foreach (var done in _waitingForCleanUp) done.SetResult();
+        _waitingForCleanUp.Clear();
     }
 
     private void Start(ConnectionRequest request)
