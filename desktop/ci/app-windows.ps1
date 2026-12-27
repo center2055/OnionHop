@@ -277,12 +277,26 @@ function Choose($new) {
 }
 Choose @{ "bridges.use" = "own"; "bridges.country" = "IR"; "connect.timeout" = "30" }
 Set-Content "$saved/bridges.json" '{"bridges": [{"text": "192.0.2.1:443 0123456789ABCDEF0123456789ABCDEF01234567"}]}'
-Open
-WaitUntil 40 { Visible }
-Start-Sleep 2
-Press "^{ENTER}"
-WaitUntil 90 { SaysThat "Ask Tor for bridges" }
+function Fails {
+  Open
+  WaitUntil 40 { Visible }
+  Start-Sleep 2
+  Press "^{ENTER}"
+  WaitUntil 90 { SaysThat "Ask Tor for bridges" }
+  Start-Sleep 1
+}
+Fails
+Button "Ask Tor for bridges"
 Start-Sleep 1
+Button "Load new lists"
+WaitUntil 10 { SaysThat "OnionHop loads the lists\..*" }
+Check "new lists are on their way" $true (SaysThat "OnionHop loads the lists\..*")
+$end = Start-Process $app "--shutdown-existing" -PassThru
+[void]$end.Handle
+[void]$end.WaitForExit(40000)
+EndsWith 0 "--shutdown-existing while new lists are loaded"
+Check "and nothing has crashed" $false (Test-Path "$saved/crash-report.txt")
+Fails
 Picture "14-failed"
 Say "      it says: $((Says | Where-Object { $_ -match 'answered|reached|stuck' }) -join ' ')"
 Button "Ask Tor for bridges"
@@ -308,6 +322,21 @@ Check "and the only bridge is not the only way any more" $false (Select-String -
 Start-Sleep 2
 Picture "18-connected-again"
 Say "      the relays: $((Says | Where-Object { $_ -match '^(First relay|Bridge|Middle|Exit): ' }) -join ' | ')"
+
+# The tunnel comes later, so the connection does not take this choice. From the first line of the list a step up leads to the last.
+function NotTaken { SaysThat ".*Whole computer.* comes in a later version\. The connection goes on as before\." }
+Button "Mode: Only your browser"
+Start-Sleep 1
+Press "{UP}{ENTER}"
+WaitUntil 20 { NotTaken }
+Check "a choice that the connection does not take is said" $true (NotTaken)
+Check "and the connection goes on" "1 1 True" "$(Proxy) $(Tors) $(SaysThat "Only your browser goes through Tor")"
+Picture "19-not-taken"
+Button "Mode: Whole computer"
+Start-Sleep 1
+Press "{DOWN}{ENTER}"
+WaitUntil 20 { -not (NotTaken) }
+Check "back to the old choice, there is nothing to say" "False True" "$(NotTaken) $(SaysThat "Mode: Only your browser")"
 $end = Start-Process $app "--shutdown-existing" -PassThru
 [void]$end.Handle
 [void]$end.WaitForExit(40000)
@@ -322,13 +351,13 @@ Start-Sleep 2
 Press "^{ENTER}"
 WaitUntil 20 { SaysThat "This preview cannot do that yet" }
 Check "the page says that the tunnel comes later" $true (SaysThat "This preview cannot do that yet")
-Picture "19-not-yet"
+Picture "20-not-yet"
 Button "Only my browser this time"
 WaitUntil 240 { (Proxy) -eq 1 }
 Start-Sleep 2
 Check "the browser can use Tor all the same" "1 True" "$(Proxy) $(SaysThat "Only your browser goes through Tor")"
 Check "and the choice stays for later" $true (Select-String -Quiet '"coverage.mode": "computer"' "$saved/preferences.json")
-Picture "20-only-the-browser"
+Picture "21-only-the-browser"
 $end = Start-Process $app "--shutdown-existing" -PassThru
 [void]$end.Handle
 [void]$end.WaitForExit(40000)

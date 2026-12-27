@@ -300,12 +300,23 @@ choose() { jq ". + $1" "$choices" > "$work/choices.json" && mv "$work/choices.js
 choose '{"bridges.use": "own", "bridges.country": "IR", "connect.timeout": "30"}'
 echo '{"bridges": [{"text": "192.0.2.1:443 0123456789ABCDEF0123456789ABCDEF01234567"}]}' > ~/.config/OnionHop-preview/bridges.json
 rm -f ~/.config/OnionHop-preview/public-bridges.json
-open
-until_is 40 yes visible
-sleep 2
-press ctrl+Return
-until_is 90 yes says_that 'Ask Tor for bridges'
+fails() {
+  open
+  until_is 40 yes visible
+  sleep 2
+  press ctrl+Return
+  until_is 90 yes says_that 'Ask Tor for bridges'
+  sleep 1
+}
+fails
+button "Ask Tor for bridges"
 sleep 1
+button "Load new lists"
+until_is 10 yes says_that 'OnionHop loads the lists\..*'
+check "new lists are on their way" yes "$(says_that 'OnionHop loads the lists\..*')"
+kill -TERM $id
+ends_with 130 "SIGTERM while new lists are loaded"
+fails
 picture 15-failed
 say "      it says: $(says | grep -E -A1 'answered|reached|stuck' | head -2 | paste -sd ' ')"
 button "Ask Tor for bridges"
@@ -331,6 +342,21 @@ check "and the only bridge is not the only way any more" 0 "$(grep -c '"own"' "$
 sleep 2
 picture 19-connected-again
 say "      the relays: $(says | grep -E '^(First relay|Bridge|Middle|Exit): ' | paste -sd '|')"
+
+# The tunnel comes later, so the connection does not take this choice. From the first line of the list a step up leads to the last.
+not_taken() { says_that '.*Whole computer.* comes in a later version\. The connection goes on as before\.'; }
+button "Mode: Only your browser"
+sleep 1
+xdotool key Up Return
+until_is 20 yes not_taken
+check "a choice that the connection does not take is said" yes "$(not_taken)"
+check "and the connection goes on" "'manual' 1 yes" "$(mode) $(tors) $(says_that 'Only your browser goes through Tor')"
+picture 20-not-taken
+button "Mode: Whole computer"
+sleep 1
+xdotool key Down Return
+until_is 20 no not_taken
+check "back to the old choice, there is nothing to say" "no yes" "$(not_taken) $(says_that 'Mode: Only your browser')"
 timeout 40 "$app" --shutdown-existing > /dev/null 2>&1
 ends_with 0 "--shutdown-existing while connected"
 check "the proxy is as before" "$before" "$(mode)"
@@ -343,13 +369,13 @@ sleep 2
 press ctrl+Return
 until_is 20 yes says_that 'This preview cannot do that yet'
 check "the page says that the tunnel comes later" yes "$(says_that 'This preview cannot do that yet')"
-picture 20-not-yet
+picture 21-not-yet
 button "Only my browser this time"
 until_is 240 "'manual'" mode
 sleep 2
 check "the browser can use Tor all the same" "'manual' yes" "$(mode) $(says_that 'Only your browser goes through Tor')"
 check "and the choice stays for later" 1 "$(grep -c '"coverage.mode": "computer"' "$choices")"
-picture 21-only-the-browser
+picture 22-only-the-browser
 timeout 40 "$app" --shutdown-existing > /dev/null 2>&1
 ends_with 0 "--shutdown-existing while connected"
 check "the proxy is as before" "$before" "$(mode)"
