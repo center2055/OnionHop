@@ -9,7 +9,10 @@ public sealed class TunnelChangeTests
 {
     private static readonly AppRule Mail = new(new AppMatcher(MatchKind.Name, "mail.exe"), TrafficPath.Tor);
 
-    /// <summary>The tunnel starts its program again for a new plan. Meanwhile Tor waits, and programs were past it if nothing is blocked.</summary>
+    /// <summary>
+    /// The tunnel starts its program again for a new plan. Meanwhile Tor waits, and programs were past it if nothing is
+    /// blocked. That is said, and so is it that programs from before the connect keep their old connections (#83).
+    /// </summary>
     [Theory]
     [InlineData("apps", false)]
     [InlineData("apps", true)]
@@ -60,7 +63,7 @@ public sealed class TunnelChangeTests
         Assert.DoesNotContain("Failed", bench.States);
     }
 
-    /// <summary>Else the names of devices at home would go to Tor, and the printer is gone.</summary>
+    /// <summary>Else the names of devices at home would go to Tor, and the printer is gone (#92).</summary>
     [Fact]
     public async Task Another_network_with_other_endings_gives_a_new_plan_once_it_has_settled()
     {

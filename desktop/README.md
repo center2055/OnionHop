@@ -58,6 +58,13 @@ The workflow `desktop-helper.yml` starts the real helper with the real sing-box 
 ended by force, a changed sing-box, a second user (`ci/helper-lab.ps1`, `RealHelperTests.cs`). Start it after a change of
 the helper, by hand or by a push to a branch such as `ci/v4-helper-1`. It is always green too, so read its summary.
 
+`desktop-tunnel-real.yml` does all of it together with the real Tor: the command line with `connect --mode tun`, then the
+whole computer and some apps through the parts that the app uses (`ci/tunnel-real.ps1`, `RealTunnelTests.cs`). It ends the
+tunnel program, Tor, the helper and the command line by force, records what goes over the network adapter and looks there
+for names, UDP and IPv6 of programs that belong to Tor. After each end routes, names, proxy and firewall have to be as
+before. Start it after a change of the tunnel or of the connection, by hand or by a push to a branch such as
+`ci/v4-tunnel-real-1`. Its summary says GREEN or RED.
+
 A new version of sing-box needs its own checksum in `versions.json`, for the archive and for the program inside. The
 helper starts nothing else. `OnionHop.Fetch` says which value it has found.
 
@@ -84,7 +91,14 @@ It is made from four things: the computer (`ThisComputer` in Platform), the sett
 place that puts the rest together. The command line does it in `OpenConnection.cs`, and the window is to do the same.
 
 - Call `CleanUpAsync` once at the start of the program. It takes away what a crash has left.
-- `WhyNot(request)` says what this version cannot do yet, before anything starts. Today that is the tunnel.
+- `WhyNot(request)` says what this version cannot do yet, before anything starts. Today that is the tunnel on Linux and
+  macOS, and the block.
+- `Covering/TunnelPlanner.cs` makes the plan of the tunnel out of the request and of what the network says. It asks nobody.
+  `TunnelKeeper.cs` leads the helper by it, starts, checks and ends the tunnel, and hears when it dies.
+- "Connected" with a tunnel means that a page came through the tunnel itself. When its program ends, Tor is paused at once,
+  so that nothing hangs that could go out elsewhere, and goes on when the tunnel is back.
+- If the helper dies, something of the tunnel can stay in Windows. The snapshot then says `RepairNeeded`, and `RepairAsync`
+  takes it away. It asks for the rights again.
 - `Settings/RequestFrom.cs` makes a request out of the settings, and it is the only place that knows both.
 - `Snapshot` says everything that is shown. Whoever shows it has no state of its own.
 - At the end close the service first, then the helper, the supply and the computer.
@@ -97,6 +111,8 @@ What OnionHop asks by itself:
   test of the bridges this goes through the upstream proxy, if the user has set one.
 - While it is connected: the same websites every five minutes and after a new route. If the exit changes during such a look,
   a second one follows. Half a minute after the connect, and once a day, new lists of bridges.
+- With a tunnel: the front page of `www.torproject.org` through the tunnel, after the connect and after each new start of
+  the tunnel program. It takes up to three tries.
 - The websites of the look are asked without a login, because a browser comes out where such a request does. Everything else
   has a login of its own, so that Tor takes other relays for it.
 - `JoinedConnectionTests.cs` counts these visits. If you add one, that test has to know it.
@@ -114,6 +130,7 @@ name and value of 3.13 is still in them. What V4 does not have any more is accep
   seconds for the result, so that the next line of a script sees it.
 - The options are laid over the saved settings, and `Settings/RequestFrom.cs` in Core makes the connection out of them, as
   in the app. A choice that cannot count is said.
+- `--mode tun` is always the whole computer. Rules for programs and sites come from the saved settings.
 - A computer without a desktop has no proxy setting. The connection stands all the same, and one line says so.
 
 ## Rules

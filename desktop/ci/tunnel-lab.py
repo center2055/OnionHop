@@ -93,7 +93,7 @@ def ask(server, name, kind, protocol="udp"):
         return "no connection"
     code, count = data[3] & 15, struct.unpack("!H", data[6:8])[0]
     if code:
-        return {3: "not there", 5: "refused"}.get(code, f"error {code}")
+        return {2: "failed", 3: "not there", 5: "refused"}.get(code, f"error {code}")
     if not count:
         return "empty"
     made_up = kind == "A" and data[-4] == 198 and data[-3] in (18, 19) or kind == "AAAA" and data[-16:-14] == b"\xfd\x6f"
@@ -573,6 +573,16 @@ class Lab:
         self.say(f"- a server 1.3 s behind Tor (there and back): answers after {', '.join(f'{seconds:.1f} s' for seconds in times)}")
         return [f"slow answers: {problem}" for problem in wrong]
 
+    def no_answer(self):
+        """Only the server behind Tor knows this kind of record, and nobody believes it. sing-box alone would say nothing."""
+        box = self.tunnel("everything", trusted=None)
+        started = time.monotonic()
+        got = self.run("mail", "ask", ROUTER, "site.example", "TXT")
+        seconds = time.monotonic() - started
+        self.stop(box)
+        self.say(f"- a question that nobody answers: \"{got}\" after {seconds:.1f} s (expected \"failed\", within 4 s)")
+        return [] if got == "failed" and seconds < 4 else [f"a question that nobody answers: \"{got}\" after {seconds:.1f} s"]
+
     def closed_home(self):
         rows = [["mail", "192.168.1.9", "tcp 631", "refused"], ["mail", "printer.lan", "tcp 631", "no address"], ["mail", "192.168.1.77", "tcp 631", "direct"]]
         questions = [["mail", name, kind, "not there"] for name, kind in (("printer", "A"), ("printer.lan", "A"), ("9.1.168.192.in-addr.arpa", "PTR"))]
@@ -606,7 +616,7 @@ class Lab:
                                lambda row: row[0] == "mail" and row[4].startswith("Tor") and "onion" not in row[1])
         problems += self.fault("packets without a program are not refused", lambda rule: rule.get("type") == "logical" and rule["action"] == "reject",
                                lambda row: row[0] == "nobody" and row[2].startswith("udp"))
-        problems += self.bad_exit() + self.slow_answers()
+        problems += self.bad_exit() + self.slow_answers() + self.no_answer()
         problems += self.programs() + self.onion_port() + self.closed_home() + self.small_packets()
         return problems + self.without_ipv6()  # the last one, because it switches IPv6 off in the system
 
