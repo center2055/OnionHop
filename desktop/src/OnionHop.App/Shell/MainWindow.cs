@@ -22,7 +22,8 @@ internal sealed class MainWindow : AppWindow
     /// <param name="look">Colours, letters and language.</param>
     /// <param name="model">What the window shows.</param>
     /// <param name="saved">Where it was the last time.</param>
-    public MainWindow(AppLook look, ShellViewModel model, WindowPlace? saved) : base(look)
+    /// <param name="hasOwnBar">See <see cref="HasOwnBar"/>.</param>
+    public MainWindow(AppLook look, ShellViewModel model, WindowPlace? saved, bool hasOwnBar) : base(look)
     {
         Model = model;
         _view = new ShellView { DataContext = model };
@@ -31,9 +32,9 @@ internal sealed class MainWindow : AppWindow
         Icon = new WindowIcon(AssetLoader.Open(new Uri($"avares://{Contracts.Programs.App}/Assets/OnionHop.ico")));
         Page = _view;
         Cover(_captions);
-        HasOwnBar = false;
+        HasOwnBar = hasOwnBar;
         model.IsNarrow = Room.IsNarrow;
-        Put(Placing.On([.. Screens.All.Select(screen => new ScreenArea(screen.WorkingArea, screen.Scaling, screen.IsPrimary))], saved));
+        Put(saved);
         PositionChanged += (_, _) => NotePlaceLater();
         PropertyChanged += OnOwnPropertyChanged;
         AddHandler(KeyDownEvent, ScrollPage, RoutingStrategies.Tunnel);
@@ -67,6 +68,8 @@ internal sealed class MainWindow : AppWindow
     /// <summary>Brings it to the front, wherever it is: hidden, minimized or behind others.</summary>
     public void BringToFront()
     {
+        // The screen that it was on can have been unplugged while it was in the tray.
+        if (!IsVisible && !IsOnScreen()) Put(Place);
         Show();
         if (WindowState == WindowState.Minimized) WindowState = Place?.Maximized == true ? WindowState.Maximized : WindowState.Normal;
         Activate();
@@ -112,8 +115,17 @@ internal sealed class MainWindow : AppWindow
         return true;
     }
 
-    private void Put(Placing placing)
+    /// <summary>Whether somebody could take it by its upper edge and move it. A window at the side of the screen may stay there.</summary>
+    private bool IsOnScreen()
     {
+        var grip = this.PointToScreen(new Point(ClientSize.Width / 2, 20));
+        return Screens.All.Any(screen => screen.WorkingArea.Contains(grip));
+    }
+
+    private void Put(WindowPlace? place)
+    {
+        var screens = Screens.All.Select(screen => new ScreenArea(screen.WorkingArea, screen.Scaling, screen.IsPrimary)).ToList();
+        var placing = Placing.On(screens, place, HasOwnBar ? default : Placing.SystemFrame);
         (MinWidth, MinHeight) = (placing.Smallest.Width, placing.Smallest.Height);
         (Width, Height) = (placing.Size.Width, placing.Size.Height);
         WindowStartupLocation = WindowStartupLocation.Manual;

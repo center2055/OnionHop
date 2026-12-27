@@ -57,7 +57,7 @@ internal sealed class RunningApp : IDisposable
         parts.Connection.Changed += _source.Take;
         _startStop = new StartStop(() => _source.Current, Request, parts.Connection.ConnectAsync, parts.Connection.DisconnectAsync, _source.Take);
         var model = new ShellViewModel(_look, _source, _startStop);
-        Window = new MainWindow(_look, model, parts.Data.WindowPlace()) { HasOwnBar = WantsOwnBar(settings) };
+        Window = new MainWindow(_look, model, parts.Data.WindowPlace(), WantsOwnBar(settings));
         Window.Closing += OnClosing;
         _quit = new AsyncRelayCommand(QuitAsync);
         _tray = new Tray(app, _look, model, Window.Screens.Primary?.Scaling ?? 1, new RelayCommand(Window.BringToFront), _quit);

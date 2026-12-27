@@ -89,9 +89,10 @@ public sealed class RunningAppTests
     [InlineData("hidden")]
     [InlineData("minimized")]
     [InlineData("open")]
+    [InlineData("never shown")]
     public async Task A_second_start_shows_the_window(string before)
     {
-        await using var bench = await OpenAsync();
+        await using var bench = await OpenAsync(isInTray: before == "never shown");
         if (before == "hidden") bench.Window.Close();
         if (before == "minimized") bench.Window.WindowState = WindowState.Minimized;
         bench.Settle();
@@ -100,6 +101,40 @@ public sealed class RunningAppTests
         bench.Settle();
 
         Assert.Equal((true, WindowState.Normal), (bench.Window.IsVisible, bench.Window.WindowState));
+    }
+
+    /// <summary>It was on the second screen when it went to the tray, and then that screen was unplugged.</summary>
+    [AvaloniaFact]
+    public async Task From_the_tray_it_comes_back_on_a_screen_that_is_there()
+    {
+        await using var bench = await OpenAsync();
+        bench.Window.Position = new PixelPoint(9000, 300);
+        (bench.Window.Width, bench.Window.Height) = (900, 650);
+        bench.Settle();
+        bench.Window.Close();
+        bench.Settle();
+        Assert.False(bench.Window.IsVisible);
+
+        await bench.App.Take("show");
+        bench.Settle();
+
+        var place = new PixelRect(bench.Window.Position, new PixelSize(900, 650));
+        Assert.True(bench.Window.IsVisible);
+        Assert.True(bench.Window.Screens.Primary!.WorkingArea.Contains(place), $"{place}");
+    }
+
+    /// <summary>Windows itself puts a window a few points outside when somebody drags it to the side.</summary>
+    [AvaloniaFact]
+    public async Task From_the_tray_it_comes_back_where_it_was()
+    {
+        await using var bench = await OpenAsync();
+        bench.Window.Position = new PixelPoint(-7, 100);
+        bench.Settle();
+        bench.Window.Close();
+        await bench.App.Take("show");
+        bench.Settle();
+
+        Assert.Equal(new PixelPoint(-7, 100), bench.Window.Position);
     }
 
     [AvaloniaFact]
@@ -206,6 +241,16 @@ public sealed class RunningAppTests
         Assert.False(bench.Window.HasOwnBar);
     }
 
+    /// <summary>#67: with the bar of the system the window is larger than its page, and its lower end was below the screen.</summary>
+    [AvaloniaFact]
+    public async Task A_window_as_large_as_the_screen_leaves_room_for_the_bar_of_the_system()
+    {
+        await using var bench = await AppBench.OpenAsync(Settings().With(SettingsRegistry.SystemTitleBar, true), new WindowPlace(0, 0, 9000, 9000, false));
+
+        var free = bench.Window.Screens.Primary!.WorkingArea;
+        Assert.Equal(new Size(free.Width - 16, free.Height - 40), new Size(bench.Window.Width, bench.Window.Height));
+    }
+
     /// <summary>In memory there is no bar, so this was seen only on a real Windows: two rows of buttons, one half cut off.</summary>
     [AvaloniaFact]
     public async Task Avalonia_has_no_time_to_add_buttons_beside_ours()
@@ -248,10 +293,10 @@ public sealed class RunningAppTests
 
     private static AppSettings Settings() => Stage.Settings().With(SettingsRegistry.CloseToTray, true);
 
-    private static async Task<AppBench> OpenAsync(AppSettings? settings = null)
+    private static async Task<AppBench> OpenAsync(AppSettings? settings = null, bool isInTray = false)
     {
         var bench = await AppBench.OpenAsync(settings ?? Settings());
-        await bench.App.OpenAsync(isInTray: false);
+        await bench.App.OpenAsync(isInTray);
         bench.Settle();
         return bench;
     }
