@@ -224,11 +224,20 @@ internal sealed class CommandLine(CommandLineParts parts)
     private async Task<int> UpdateBridgesAsync(CancellationToken stop)
     {
         if (await OpenDataAsync() is not { } data) return Failure;
-        var request = RequestFrom.Settings(data.Settings.Current, data.Bridges.Current, parts.Cards).Request;
-        var isConnected = Now.State is ConnectionState.Connected;
-        if (!isConnected) _terminal.Warn("There is no connection here, so your provider can see that lists of bridges are loaded.");
-        WebWay way = isConnected ? WebWay.ThroughTor.ForLists(Now.Ports!.Socks) : WebWay.WithoutTor(request.UpstreamProxy);
-        switch (await Open(data).Supply.LoadNewListsAsync(way, request.Bridges.Country, stop))
+        var settings = data.Settings.Current;
+        WebWay way;
+        switch (Now)
+        {
+            case { State: ConnectionState.Connected, Ports: { } ports }:
+                way = WebWay.ThroughTor.ForLists(ports.Socks);
+                break;
+            default:
+                way = WebWay.WithoutTor(RequestFrom.ProxyOf(settings));
+                _terminal.Warn("There is no connection here, so your provider can see that lists of bridges are loaded.");
+                break;
+        }
+
+        switch (await Open(data).Supply.LoadNewListsAsync(way, settings.Get(SettingsRegistry.BridgeCountry), stop))
         {
             case LoadResult.Loaded:
                 Tell("New lists of bridges are here. The next connect uses them.");

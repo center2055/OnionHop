@@ -183,7 +183,10 @@ public static class RequestFrom
             ?? throw new ReasonException(new Reason(ReasonCode.ShareAddressGone)));
     }
 
-    private static UpstreamProxy? ProxyOf(AppSettings settings)
+    /// <summary>The proxy that all of OnionHop goes through where it goes past Tor. Null: none.</summary>
+    /// <param name="settings">With its login, as <see cref="UserData"/> gives it.</param>
+    /// <exception cref="ReasonException">One is chosen, but it has no address. To go without it would show what it is there to hide.</exception>
+    public static UpstreamProxy? ProxyOf(AppSettings settings)
     {
         UpstreamProxyKind? kind = settings.Get(SettingsRegistry.UpstreamType) switch
         {

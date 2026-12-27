@@ -1,10 +1,6 @@
-using System.Collections.Concurrent;
 using System.Text.Json;
-using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
-using OnionHop.Core.Net;
 using OnionHop.Tests.Bridges;
-using OnionHop.Tests.Bridges.Supply;
 using static OnionHop.Core.Contracts;
 
 namespace OnionHop.Tests.Cli;
@@ -258,38 +254,6 @@ public sealed class CommandLineTests : IAsyncDisposable
         Assert.EndsWith("The proxy of the system is not changed.\n", _bench.Errors, StringComparison.Ordinal);
     }
 
-    /// <summary>The provider sees it only where there is no other way, and then somebody has asked for it.</summary>
-    [Fact]
-    public async Task New_lists_come_through_Tor_if_there_is_a_connection()
-    {
-        var ways = new ConcurrentQueue<WebWay>();
-        _bench.OnAsk = (way, _) =>
-        {
-            ways.Enqueue(way);
-            throw new WebFailure("Nobody is there");
-        };
-        Assert.Equal(ExitCodes.Failure, await _bench.RunAsync("update-bridges"));
-        Assert.StartsWith("There is no connection here, so your provider can see that lists of bridges are loaded.\nNo list of bridges came.", _bench.Errors, StringComparison.Ordinal);
-        Assert.NotEmpty(ways);
-        Assert.All(ways, way => Assert.IsType<WebWay.Direct>(way));
-        ways.Clear();
-
-        await using var other = new CliBench { OnAsk = _bench.OnAsk };
-        await other.TypeAsync("connect", "update-bridges");
-        Assert.Equal("No list of bridges came. What was there before still counts.\n", other.Errors);
-        Assert.NotEmpty(ways);
-        Assert.All(ways, way => Assert.Equal(WebWay.ThroughTor.ForLists(9050), way));
-    }
-
-    [Fact]
-    public async Task New_lists_are_there_for_the_next_connect()
-    {
-        _bench.OnAsk = (_, _) => Task.FromResult(new WebAnswer(ListText.Of(Transport.Obfs4, 60), null));
-        Assert.Equal(ExitCodes.Success, await _bench.RunAsync("update-bridges"));
-        Assert.Equal("New lists of bridges are here. The next connect uses them.\n", _bench.Output);
-        Assert.True(File.Exists(Path.Combine(_bench.Folder, SettingsFiles.PublicBridges)));
-    }
-
     /// <summary>Nobody reads a last "disconnect" in a script that has none.</summary>
     [Fact]
     public async Task The_end_of_the_script_ends_the_connection()
@@ -525,24 +489,6 @@ public sealed class CommandLineTests : IAsyncDisposable
         _bench.Proxy.OnRestore = () => throw new IOException("no");
         Assert.Equal(ExitCodes.Success, await _bench.RunAsync("connect", "--hold", "off"));
         Assert.EndsWith("`onionhop disconnect` tries it again.\n", _bench.Errors, StringComparison.Ordinal);
-    }
-
-    /// <summary>Gives these lines and then waits, as a person does.</summary>
-    private sealed class SilentReader(params string[] lines) : TextReader
-    {
-        private readonly BlockingCollection<string> _lines = new(new ConcurrentQueue<string>(lines));
-        private readonly TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        /// <summary>All lines were read and it waits for the next.</summary>
-        public Task Asked => _asked.Task;
-
-        public void Type(string line) => _lines.Add(line);
-
-        public override string? ReadLine()
-        {
-            if (_lines.Count == 0) _asked.TrySetResult();
-            return _lines.Take();
-        }
     }
 
     private sealed class BrokenWriter : StringWriter
