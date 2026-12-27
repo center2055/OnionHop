@@ -70,7 +70,18 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
         Plans.Add(plan);
         var blocking = block ? BlockState.On : _state.Blocking;
         Enter(TunnelState.Starting, blocking);
-        var answer = await Answer(block ? "start tunnel with block" : "start tunnel", AnswerToStart, cancel);
+        Reason? answer;
+        try
+        {
+            answer = await Answer(block ? "start tunnel with block" : "start tunnel", AnswerToStart, cancel);
+        }
+        catch (OperationCanceledException)
+        {
+            // The real one takes back what was begun.
+            Enter(TunnelState.Off, blocking);
+            throw;
+        }
+
         Enter(answer is null ? TunnelState.Running : TunnelState.Off, blocking);
         return answer;
     }

@@ -65,6 +65,9 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
     public async Task<Reason?> PrepareAsync(TunnelNeeds needs, CancellationToken cancel)
     {
         await _entrances.OpenAsync(needs.Request).ConfigureAwait(false);
+
+        // A tunnel that was broken off comes back only for somebody who wants it, and a new Tor would wait for it.
+        if (!NeedsTunnel(needs.Request)) await engine.GoOnAsync().ConfigureAwait(false);
         Reason? problem = null;
         if (Blocks(needs.Request) || (NeedsTunnel(needs.Request) && _tunnel.Plan is not null)) problem = await _tunnel.StartAsync(needs, cancel).ConfigureAwait(false);
         else if (_isStillBlocked) problem = await _tunnel.ReleaseAsync().ConfigureAwait(false);

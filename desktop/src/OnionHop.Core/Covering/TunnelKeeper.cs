@@ -27,10 +27,13 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     private volatile bool _isComingBack;
 
     /// <summary>
-    /// Whether the helper has said that the tunnel runs, and whether its program has ended since. Only then its end is news.
-    /// Like the next one they change only when it is their turn.
+    /// Whether the helper has said that the tunnel runs. Only then its end is news. Like the next two it changes only when it
+    /// is its turn.
     /// </summary>
-    private bool _isUp, _isAway;
+    private bool _isUp;
+
+    /// <summary>Another one each time the program ends. Done when it runs again or is lost for good.</summary>
+    private volatile TaskCompletionSource _isBack = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>Why a tunnel that nobody has ended is gone.</summary>
     private Reason? _whyLost;
@@ -38,7 +41,8 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     /// <param name="Plan">What the helper was told.</param>
     /// <param name="Request">What the plan was made from.</param>
     /// <param name="IsUp">False: the start has failed or was broken off, or still goes on.</param>
-    private sealed record Standing(RoutingPlan Plan, ConnectionRequest Request, bool IsUp);
+    /// <param name="HasStood">Whether it or one before it in this connection has ever stood.</param>
+    private sealed record Standing(RoutingPlan Plan, ConnectionRequest Request, bool IsUp, bool HasStood);
 
     /// <param name="parts">The helper and what goes with it.</param>
     /// <param name="engine">Is paused while the tunnel program is away.</param>
@@ -48,6 +52,7 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     public TunnelKeeper(TunnelParts parts, EngineSlot engine, Action<Func<Snapshot, Snapshot>> tell, Action<RunEvent> post, Action<string> log)
     {
         (_parts, _engine, _tell, _post, _log) = (parts, engine, tell, post, log);
+        _isBack.SetResult();
         _hearing = HearAsync();
         _parts.Host.Happened += Hear;
         _parts.Host.Lost += Lose;
@@ -92,13 +97,13 @@ internal sealed class TunnelKeeper : IAsyncDisposable
         // Noted before the change, because a tunnel that only half stands has to be undone as well.
         var plan = _parts.Plan(needs);
         await BeforeOwnChangeAsync().ConfigureAwait(false);
-        var standing = _standing = new Standing(plan, request, IsUp: false);
+        var standing = _standing = new Standing(plan, request, IsUp: false, HasStood: before is { HasStood: true });
         if (_isComingBack = before is { IsUp: true } && _isTorReady)
         {
             // The helper starts its program again for this, which is the same for Tor as an end of that program. What it
             // says next, that the tunnel runs, lets Tor go on.
             _tell(now => now with { Tunnel = TunnelCarrying.No });
-            await InTurnAsync(() => _isAway = true).ConfigureAwait(false);
+            await InTurnAsync(NoteThatItIsAway).ConfigureAwait(false);
             await _engine.PauseAsync().ConfigureAwait(false);
             _isTorReady = false;
         }
@@ -106,14 +111,24 @@ internal sealed class TunnelKeeper : IAsyncDisposable
         if (await _parts.Host.StartAsync(plan, request.Block, cancel).ConfigureAwait(false) is { } problem) return problem;
         if (before is { Request.Block: true } && !request.Block && await ReleaseAsync().ConfigureAwait(false) is { } closed) return closed;
 
-        _standing = standing with { IsUp = true };
-        var isNews = request.Block ? ConnectionNotices.None : before is null ? ConnectionNotices.OldConnections : before is { IsUp: true, Request.Block: false } ? ConnectionNotices.WereOutside : ConnectionNotices.None;
+        _standing = standing with { IsUp = true, HasStood = true };
+        var isNews = request.Block ? ConnectionNotices.None : WhatGotOut(before);
         _tell(now => now with { TrafficBlocked = request.Block, Notices = now.Notices & ~ConnectionNotices.BlockDamaged | isNews });
 
         // A helper that has just started its program knows of no Tor.
         if (_isTorReady) await SendTorReadyAsync().WaitAsync(cancel).ConfigureAwait(false);
         return null;
     }
+
+    /// <summary>
+    /// Between two plans, and after a start that was broken off, programs are outside. Before the first one all of them were.
+    /// </summary>
+    private static ConnectionNotices WhatGotOut(Standing? before) => before switch
+    {
+        not { HasStood: true } => ConnectionNotices.OldConnections,
+        { Request.Block: true } => ConnectionNotices.None,
+        _ => ConnectionNotices.WereOutside,
+    };
 
     /// <summary>The block of an earlier connection, which has failed. Nothing could reach Tor through it.</summary>
     public async Task<Reason?> ReleaseAsync()
@@ -148,12 +163,24 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     {
         _isComingBack = false;
         if (_standing is not { } standing) return null;
-        var carrying = await _parts.Check(standing.Plan, _engine.Session, cancel).ConfigureAwait(false);
+        while (true)
+        {
+            var isThere = _isBack;
+            await isThere.Task.WaitAsync(cancel).ConfigureAwait(false);
+            if (await WhyLostAsync(cancel).ConfigureAwait(false) is { } gone) return gone;
+            var carrying = await _parts.Check(standing.Plan, _engine.Session, cancel).ConfigureAwait(false);
 
-        // It can end while it is looked at, and then nobody may be called connected first.
-        if (await WhyLostAsync(cancel).ConfigureAwait(false) is { } lost) return lost;
-        _tell(now => now with { Tunnel = carrying });
-        return carrying == TunnelCarrying.No ? new Reason(ReasonCode.TunnelNotCarrying) : null;
+            // It can end while it is looked at, and then nobody may be called connected first. If only its program has ended,
+            // the helper brings it back, and what was seen says nothing: no page came because of that, or one came before.
+            var (lost, isOver) = (default(Reason?), false);
+            await InTurnAsync(() =>
+            {
+                (lost, isOver) = (_whyLost, isThere == _isBack);
+                if (lost is null && isOver) _tell(now => now with { Tunnel = carrying });
+            }).WaitAsync(cancel).ConfigureAwait(false);
+            if (lost is not null) return lost;
+            if (isOver) return carrying == TunnelCarrying.No ? new Reason(ReasonCode.TunnelNotCarrying) : null;
+        }
     }
 
     /// <summary>Takes the tunnel away. Does nothing if there is none.</summary>
@@ -209,6 +236,8 @@ internal sealed class TunnelKeeper : IAsyncDisposable
         return lost;
     }
 
+    private void NoteThatItIsAway() => _isBack = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
     /// <summary>What the tunnel does from now on was wanted.</summary>
     private Task BeforeOwnChangeAsync() => InTurnAsync(() => (_isUp, _whyLost) = (false, null));
 
@@ -229,6 +258,7 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     {
         if (!_isUp) return;
         (_isUp, _whyLost) = (false, why);
+        _isBack.TrySetResult();
         _post(new RunEvent.TunnelLost(why));
     }
 
@@ -255,8 +285,8 @@ internal sealed class TunnelKeeper : IAsyncDisposable
             case HelperEvent.CoreExited exited:
                 _log($"The tunnel program ended with {exited.Code}, {exited.Problem}");
                 if (exited.Problem == CoreProblem.Ipv6AddressRefused) Notice(ConnectionNotices.NoIpv6InTunnel);
-                if (!_isUp || _isAway) break;
-                _isAway = true;
+                if (!_isUp || !_isBack.Task.IsCompleted) break;
+                NoteThatItIsAway();
                 _tell(now => now with { Tunnel = TunnelCarrying.No });
                 if (_standing is { Request.Block: false }) Notice(ConnectionNotices.WereOutside);
 
@@ -271,8 +301,7 @@ internal sealed class TunnelKeeper : IAsyncDisposable
                 if (state.Tunnel == TunnelState.Running)
                 {
                     _isUp = true;
-                    if (!_isAway) break;
-                    _isAway = false;
+                    if (!_isBack.TrySetResult()) break;
 
                     // Not proven yet.
                     _tell(now => now with { Tunnel = TunnelCarrying.NotSure });
