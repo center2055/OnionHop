@@ -43,7 +43,7 @@ internal sealed class ConnectionBench : IAsyncDisposable
                 EngineKinds.Enqueue(kind);
                 return Engine;
             },
-            Bridges = new BridgeKnowledge(() => new BridgeLists(Known, Advice, country => FromTor(country)), TestBridgesAsync, RenewAsync, PlanningSamples.Countries, () => new CountrySignals(null, null, null, [])),
+            Bridges = new BridgeKnowledge(() => new BridgeLists(Known, Advice, FromTor), TestBridgesAsync, RenewAsync, PlanningSamples.Countries, () => new CountrySignals(null, null, null, [])),
             Network = new NetworkParts(Network, Memory, () => Cards, cancel => OnInternet(cancel)),
             CheckTraffic = CheckTrafficAsync,
             SystemProxy = systemProxy ?? Proxy,
