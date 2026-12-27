@@ -58,7 +58,7 @@ public sealed class ConnectionService : IAsyncDisposable
     /// <summary>Every change in order, on the loop itself. So a listener is quick and never waits for a method of this class.</summary>
     public event Action<Snapshot>? Changed;
 
-    /// <summary>Can be read from any thread.</summary>
+    /// <summary>Can be read from any thread. Whoever listens to <see cref="Changed"/> first and then looks here misses nothing.</summary>
     public Snapshot Current => _current;
 
     /// <summary>A connection stands or is on its way. One that is being undone only makes room for the next.</summary>
@@ -346,7 +346,10 @@ public sealed class ConnectionService : IAsyncDisposable
         if (next == Current) return;
 
         next = next with { Version = next.Version + 1 };
-        _current = next;
+
+        // The processor may put off a plain write until it has read who listens. Somebody who begins to listen just then and
+        // looks at Current would still see the old one, and never hear of this one.
+        Interlocked.Exchange(ref _current, next);
         foreach (var listener in Delegate.EnumerateInvocationList(Changed))
         {
             try

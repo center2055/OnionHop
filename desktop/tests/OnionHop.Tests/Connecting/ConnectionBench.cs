@@ -183,7 +183,11 @@ internal sealed class ConnectionBench : IAsyncDisposable
         Look(Service.Current);
         try
         {
-            return await found.Task.InTimeAsync($"{what}. It stays at {Service.Current}, after {string.Join(", ", Calls.All)}");
+            return await found.Task.InTimeAsync(what);
+        }
+        catch (TimeoutException error)
+        {
+            throw new TimeoutException($"{error.Message}. It stays at {Service.Current}, after {string.Join(", ", Calls.All)}");
         }
         finally
         {

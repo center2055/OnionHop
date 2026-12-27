@@ -257,6 +257,40 @@ public sealed class ConnectionServiceTests
         Assert.Single(bench.Engine.Starts);
     }
 
+    /// <summary>The window begins like this. A change that it does not hear of would stay wrong on the screen until the next one.</summary>
+    [Fact]
+    public async Task Whoever_listens_first_and_then_looks_misses_nothing()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session =>
+        {
+            for (var news = 0; news < 200_000; news++) session.Report(30);
+            session.Report(100);
+        };
+        await bench.ConnectAsync();
+
+        // On a thread of its own beside the loop, and each time a little later, to meet the moment of a change.
+        var (looks, missed) = await Task.Run(() =>
+        {
+            var (looks, missed) = (0, 0);
+            for (; bench.Service.Current.State is not ConnectionState.Connected; looks++)
+            {
+                var first = 0L;
+                void Hear(Snapshot shot) => Interlocked.CompareExchange(ref first, shot.Version, 0);
+                bench.Service.Changed += Hear;
+                var seen = bench.Service.Current.Version;
+                SpinWait.SpinUntil(() => Interlocked.Read(ref first) != 0 || bench.Service.Current.State is ConnectionState.Connected);
+                bench.Service.Changed -= Hear;
+                if (Interlocked.Read(ref first) > seen + 1) missed++;
+                Thread.SpinWait(looks % 40);
+            }
+
+            return (looks, missed);
+        }).InTimeAsync();
+
+        Assert.True(missed == 0, $"{missed} of {looks} have missed a change");
+    }
+
     [Fact]
     public async Task A_listener_that_fails_does_not_stop_the_others()
     {

@@ -75,11 +75,11 @@ The command line is tried there as people use it: as a service, from a script, t
 
 `desktop-censored.yml` runs `ci/censored.sh` in the same way: the normal `connect` on a network where first all public
 relays are blocked, then everything but web traffic too, and then everything. It says after how many seconds and with
-which kind of bridge it connects, or after how many it says that nothing gets out. Start it after every change of the
-plan of the ways or of the bridge test. `desktop-testers.yml` packs the command line with all its programs and licences
-for people who want to try it (`ci/testers-archive.sh`), and tries each archive on a computer that has never seen it
-(`ci/try-testers-archive.sh`). The archives stay with the run. They are no release, because OnionHop 3 would offer that as
-a new version. A push to a branch `ci/v4-censor-*` starts both.
+which kind of bridge it connects, or after how many it says that nothing gets out. It also tries `scan`. Start it after
+every change of the plan of the ways or of the bridge test. `desktop-testers.yml` packs the command line with all its
+programs and licences for people who want to try it (`ci/testers-archive.sh`), and tries each archive on a computer that
+has never seen it (`ci/try-testers-archive.sh`). The archives stay with the run. They are no release, because OnionHop 3
+would offer that as a new version. A push to a branch `ci/v4-censor-*` starts both.
 
 Whole connections with the real Tor and the real proxy setting are tried in the same way, from the click to the end:
 `.github/workflows/desktop-connection.yml` runs `ci/real-tor.sh RealConnectionTests RealTorTests`, by hand or for a push to

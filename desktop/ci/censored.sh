@@ -5,6 +5,7 @@
 #   Round 3: nothing gets out at all.
 # Each round is measured three times, every time like the first start of the program: with the normal settings and nothing
 # learned before. Whoever is blocked here gets no answer, because that is what takes the longest.
+# Before the rounds it tries scan, with real bridges and without a way out.
 # It changes the firewall, so it runs only on a machine of GitHub. It never fails, because every failed run sends a mail:
 # what came out is in censored-result.txt, which the workflow puts into the summary of the run.
 set -uo pipefail
@@ -134,6 +135,40 @@ explain() { # explain <round>
   unblock
   say "$(show | tail -120)"
 }
+
+# The test of the bridges that somebody asks for. The addresses of the bridges are only in the files.
+scan() { # scan <limit in seconds> <arguments>
+  local limit=$1
+  shift
+  began=$(milliseconds)
+  # After the limit it gets a Ctrl+C.
+  env -u XDG_CONFIG_HOME HOME="$work/home-scan" timeout --foreground --preserve-status -k 30 -s INT "$limit" "$cli" scan "$@" > "$work/out.txt" 2> "$work/err.txt" < /dev/null
+  code=$?
+  took=$(($(milliseconds) - began))
+}
+say "== Scan"
+mkdir "$work/home-scan"
+before=$(network)
+for kind in obfs4 webtunnel; do
+  scan 120 "$kind" 10 --json
+  check "scan $kind: it ends with 0" 0 "$code"
+  check "scan $kind: the fields of 3.13 and nothing else" "$kind number number 3" "$(jq -r '"\(.type) \(.scanned | type) \(.reachable | type) \(length)"' "$work/out.txt")"
+  check "scan $kind: some of them answer" yes "$(jq -r 'if .reachable > 0 then "yes" else "no" end' "$work/out.txt")"
+  check "scan $kind: it says who can see it" 1 "$(grep -c 'Your provider can see which servers' "$work/err.txt")"
+  say "TIME  scan $kind: $(in_seconds "$took"), $(jq -r '"\(.reachable) of \(.scanned) answered"' "$work/out.txt")"
+done
+scan 3 automatic 200
+check "scan: Ctrl+C ends it with 130" 130 "$code"
+check "scan: and at once" yes "$([ "$took" -lt 6000 ] && echo yes || echo no)"
+say "TIME  scan: Ctrl+C came after 3 s, and it was over after $(in_seconds "$took")"
+block 3
+scan 120 obfs4 10 --json
+unblock
+check "scan without a way out: it ends with 1" 1 "$code"
+check "scan without a way out: it says so" 1 "$(grep -c 'nothing gets out' "$work/err.txt")"
+say "TIME  scan without a way out: $(in_seconds "$took")"
+check "scan: none of its programs is left" 0 "$(ours)"
+check "scan: the network is as before" "$(sha256sum <<< "$before")" "$(network | sha256sum)"
 
 for round in 1 2 3; do
   say "== Round $round"
