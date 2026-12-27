@@ -157,6 +157,7 @@ until_is 40 yes visible
 sleep 2
 press ctrl+2
 press ctrl+Return
+press ctrl+1
 sleep 3
 picture 3-connecting
 until_is 180 "'manual'" mode
@@ -165,6 +166,15 @@ check "one Tor runs" 1 "$(tors)"
 check "a page through Tor says so" true "$(curl -s --max-time 60 --retry 3 --retry-all-errors --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip | jq -r .IsTor)"
 sleep 2
 picture 4-connected
+
+# The button "Refresh IP" of the drawing. The address in the picture is that of the exit, asked for through Tor.
+xdotool search --onlyvisible --name '^OnionHop$' mousemove --window %1 666 201 click 1
+sleep 12
+picture 5-address
+news=~/.config/OnionHop-preview/newest-version.txt
+until_is 60 yes eval '[ -e "$news" ] && echo yes'
+check "after half a minute it has asked for a new version" 1 "$(grep -c "^20..-" "$news")"
+check "and knows none that is newer than itself" 1 "$(wc -l < "$news")"
 kill -TERM $id
 ends_with 130 "SIGTERM while connected"
 check "the proxy is as before" "$before" "$(mode)"

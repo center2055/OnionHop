@@ -145,6 +145,7 @@ $before = Proxy
 Connect
 $answer = curl.exe -s --max-time 60 --retry 3 --retry-all-errors --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip | ConvertFrom-Json
 Check "a page through Tor says so" $true $answer.IsTor
+Press "^1"
 Start-Sleep 2
 Picture "5-connected"
 $end = Start-Process $app "--shutdown-existing" -PassThru
