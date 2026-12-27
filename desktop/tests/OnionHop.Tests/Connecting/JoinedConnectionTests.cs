@@ -110,7 +110,7 @@ public sealed class JoinedConnectionTests : IAsyncLifetime
     [InlineData("ir", "IR")]
     public async Task The_bridges_that_Tor_has_given_are_the_first_ones_of_the_next_connect(string asked, string country)
     {
-        var answer = await _whole.Supply.AskTorAsync(WebWay.ThroughTor.ForLists(_tor.Port), proxy: null, asked, TestContext.Current.CancellationToken);
+        var answer = await _whole.Supply.AskTorAsync(WebWay.ThroughTor.ForLists(_tor.Port), asked, TestContext.Current.CancellationToken);
         var given = Assert.Single(Assert.IsType<TorsAnswer.Bridges>(answer).Lines);
 
 

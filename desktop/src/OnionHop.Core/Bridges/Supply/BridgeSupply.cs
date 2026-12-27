@@ -122,12 +122,10 @@ public sealed class BridgeSupply : IAsyncDisposable
     /// The click on "Ask Tor for bridges". Without a connection the question is hidden behind a large website, so it also gets
     /// out where Tor is blocked. The provider sees a visit to that website.
     /// </summary>
-    /// <param name="tor">Null: there is no connection.</param>
-    /// <param name="proxy">The proxy of the user.</param>
+    /// <param name="way">Through Tor if there is a connection, else <see cref="WebWay.WithoutTor"/>.</param>
     /// <param name="country">Where the user is. Null: unknown.</param>
     /// <param name="cancel">When the user does not want it any more.</param>
-    public Task<TorsAnswer> AskTorAsync(WebWay.ThroughTor? tor, UpstreamProxy? proxy, string? country, CancellationToken cancel) =>
-        UntilTheEndAsync(over => AskAsync(tor, proxy, country, over), cancel);
+    public Task<TorsAnswer> AskTorAsync(WebWay way, string? country, CancellationToken cancel) => UntilTheEndAsync(over => AskAsync(way, country, over), cancel);
 
     /// <summary>Ends what a click has begun and waits for it, so that no program and no question of it outlives OnionHop.</summary>
     public async ValueTask DisposeAsync()
@@ -156,16 +154,16 @@ public sealed class BridgeSupply : IAsyncDisposable
         using (over) return await work.ConfigureAwait(false);
     }
 
-    private async Task<TorsAnswer> AskAsync(WebWay.ThroughTor? tor, UpstreamProxy? proxy, string? country, CancellationToken cancel)
+    private async Task<TorsAnswer> AskAsync(WebWay way, string? country, CancellationToken cancel)
     {
         using var limit = new CancellationTokenSource(TimeToAsk, _time);
         using var over = CancellationTokenSource.CreateLinkedTokenSource(cancel, limit.Token);
         BridgeProgram? program = null;
         try
         {
-            if (tor is null) program = await _startProgram(proxy, over.Token).ConfigureAwait(false);
-            var way = program?.WayBehind(BridgeService.Targets) ?? tor!;
-            var (bridges, asOf) = await BridgeService.AskAsync(question => _ask(way, question, over.Token), country).ConfigureAwait(false);
+            if (way is not WebWay.ThroughTor) program = await _startProgram((way as WebWay.ThroughProxy)?.Proxy, over.Token).ConfigureAwait(false);
+            var hidden = program?.WayBehind(BridgeService.Targets) ?? way;
+            var (bridges, asOf) = await BridgeService.AskAsync(question => _ask(hidden, question, over.Token), country).ConfigureAwait(false);
             _log($"The bridge service of Tor has sent {bridges.Length} bridges.");
             Keep(country, bridges);
             return new TorsAnswer.Bridges(bridges, asOf is { } serverTime && (_time.GetUtcNow() - serverTime).Duration() > ClockTolerance);

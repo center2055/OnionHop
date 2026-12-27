@@ -205,7 +205,7 @@ public sealed class BridgeProgramTests : IAsyncDisposable
         var (package, programs) = (Path.Combine(_folder, "package"), Path.Combine(_folder, "programs"));
         EngineBench.CopyFakeTor(Path.Combine(package, "tor", "pluggable_transports"), "lyrebird");
         await using var supply = new BridgeSupply(QuietComputer.Of(package, programs, _log.Enqueue), data);
-        var answer = Assert.IsType<TorsAnswer.NoAnswer>(await supply.AskTorAsync(null, null, "IR", Cancel));
+        var answer = Assert.IsType<TorsAnswer.NoAnswer>(await supply.AskTorAsync(new WebWay.Direct(), "IR", Cancel));
         Assert.Equal((ReasonCode.TransportDidNotStart, "It has ended in the middle"), (answer.Why?.Code, answer.Why?.Detail));
         Assert.Equal(0, EngineBench.Running(_folder));
 

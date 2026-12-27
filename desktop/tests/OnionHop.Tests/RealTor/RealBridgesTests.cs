@@ -159,7 +159,7 @@ public sealed class RealBridgesTests : IAsyncLifetime
         await using var data = await OpenAsync();
         await using var supply = new BridgeSupply(_bench.Computer, data);
         var began = Stopwatch.GetTimestamp();
-        var answer = await supply.AskTorAsync(null, null, country, Cancel);
+        var answer = await supply.AskTorAsync(new WebWay.Direct(), country, Cancel);
         RealBench.Say($"Tor's service for {country ?? "nowhere"} after {Stopwatch.GetElapsedTime(began).TotalSeconds:0.0} s: {(answer is TorsAnswer.Bridges some ? $"{Kinds(some.Lines)}, clock wrong: {some.IsClockWrong}" : answer)}");
         Assert.False(Assert.IsType<TorsAnswer.Bridges>(answer).IsClockWrong);
         Assert.Equal(0, _bench.Running());

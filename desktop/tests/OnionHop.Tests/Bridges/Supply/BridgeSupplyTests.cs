@@ -444,7 +444,7 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
                 Interlocked.Increment(ref hasEnded);
             }
         };
-        Task[] clicks = [Supply.LoadNewListsAsync(new WebWay.Direct(), null, Cancel), Supply.AskTorAsync(SupplyBench.Tor, null, "IR", Cancel)];
+        Task[] clicks = [Supply.LoadNewListsAsync(new WebWay.Direct(), null, Cancel), Supply.AskTorAsync(SupplyBench.Tor, "IR", Cancel)];
 
         await Supply.DisposeAsync();
 
@@ -472,7 +472,7 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
     {
         _bench.Everything().Pages.TryRemove($"{SupplyBench.GitHub}obfs4_tested.txt", out _);
         await Supply.LoadNewListsAsync(SupplyBench.Tor, "IR", Cancel);
-        await Supply.AskTorAsync(null, null, "IR", Cancel);
+        await Supply.AskTorAsync(new WebWay.Direct(), "IR", Cancel);
         Assert.Equal(
             [
                 "Loading the list of Obfs4 bridges failed: There is no connection to the site.",

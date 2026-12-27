@@ -208,7 +208,7 @@ public sealed class HomeViewModelTests
         bench.Connection.NotTaken = new Reason(ReasonCode.Canceled);
         bench.Home.Choices.Exit = "SE";
         bench.Settle();
-        Assert.EndsWith("The connection goes on as before.", bench.Home.Ui.Sentence, StringComparison.Ordinal);
+        Assert.StartsWith("\u201CWhole computer\u201D comes in a later version.", bench.Home.Ui.Sentence, StringComparison.Ordinal);
 
         bench.Connection.NotTaken = null;
         bench.Home.Choices.Mode = CoverageMode.Browser;

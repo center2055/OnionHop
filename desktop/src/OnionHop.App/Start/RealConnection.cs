@@ -46,7 +46,7 @@ internal sealed class RealConnection : IConnection
     public string? CountryOf(string? chosen) => _service.CountryOf(chosen);
 
     public async Task<TorsAnswer?> AskTorForBridgesAsync(UpstreamProxy? proxy, string? country, CancellationToken cancel) =>
-        WebWay.ForBridges(Current, proxy) is { } way ? await _supply.AskTorAsync(way as WebWay.ThroughTor, proxy, country, cancel) : null;
+        WebWay.ForBridges(Current, proxy) is { } way ? await _supply.AskTorAsync(way, country, cancel) : null;
 
     public async Task<LoadResult?> LoadNewListsAsync(UpstreamProxy? proxy, string? country, CancellationToken cancel) =>
         WebWay.ForBridges(Current, proxy) is { } way ? await _supply.LoadNewListsAsync(way, country, cancel) : null;
