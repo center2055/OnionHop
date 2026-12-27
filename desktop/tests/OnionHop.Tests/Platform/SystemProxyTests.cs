@@ -291,6 +291,19 @@ public sealed class SystemProxyTests : SystemProxyBench
         Assert.Equal(new Reason(ReasonCode.SystemProxyNotSet, "GNOME did not keep the change."), reason);
     }
 
+    /// <summary>The first page says what to type in where nothing follows a system proxy. It only looks.</summary>
+    [Theory]
+    [MemberData(nameof(Systems))]
+    public async Task It_knows_whether_there_is_a_system_proxy_at_all(string system)
+    {
+        var desktop = Create(system);
+        var before = desktop.Settings;
+
+        Assert.True(await Start(desktop).IsThereAsync());
+        Assert.Equal(before, desktop.Settings);
+        Assert.False(await Start(new FakeGnome { IsInstalled = false }).IsThereAsync());
+    }
+
     [Fact]
     public async Task Without_a_desktop_the_answer_is_honest()
     {

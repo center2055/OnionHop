@@ -1,6 +1,8 @@
 using System.Globalization;
 using Microsoft.Extensions.Time.Testing;
 using OnionHop.App.Start;
+using OnionHop.App.Tests.Home;
+using OnionHop.Core.Connecting;
 using OnionHop.Core.Log;
 
 namespace OnionHop.App.Tests.Start;
@@ -28,6 +30,40 @@ public sealed class ReportTests
         Assert.DoesNotContain("192.0.2", report);
         Assert.DoesNotContain("c2VjcmV0", report);
         Assert.DoesNotContain("jane", report);
+    }
+
+    /// <summary>The button "Copy report". It says where it broke and names no relay, no address and no bridge (#81, #98).</summary>
+    [Fact]
+    public void The_report_about_a_failure_says_where_it_broke_and_nothing_about_the_way()
+    {
+        var why = new Reason(ReasonCode.DownloadStalled, "192.0.2.7:443 0123456789ABCDEF0123456789ABCDEF01234567");
+        var tries = new[] { Homes.Try(Way.Direct, AttemptResult.Failed, 5, ReasonCode.NothingAnswered), Homes.Try(Homes.Snowflake, AttemptResult.Failed, 48) with { Reason = why } };
+        var failed = Homes.In(new ConnectionState.Failed(FailureReport.Of(why))) with { Attempts = [.. tries], Route = Homes.WithBridge };
+
+        var report = StateReport.Of(failed, When, ["2026-10-03 14:05:06 Starts"]);
+
+        Assert.Equal(["Failed: DownloadStalled at FirstHop", "Direct: Failed at 5% NothingAnswered", "Snowflake: Failed at 48% DownloadStalled", "", "2026-10-03 14:05:06 Starts", ""], report.Split('\n')[^6..]);
+        Assert.StartsWith("OnionHop 3.99.0", report, StringComparison.Ordinal);
+        Assert.DoesNotContain("192.0.2", report);
+        Assert.DoesNotContain("0123456789", report);
+        Assert.DoesNotContain("kestrel", report);
+        Assert.Contains("\nConnected\n", StateReport.Of(Homes.Connected(), When, []));
+    }
+
+    /// <summary>
+    /// Through Tor even the name of the server is asked by Tor. Without it no proxy of the system stands in between, and nobody
+    /// is led on to another address.
+    /// </summary>
+    [Fact]
+    public void Our_own_questions_go_through_Tor_or_nowhere_else()
+    {
+        using var tor = (SocketsHttpHandler)TorWeb.Open(9150);
+        using var plain = (SocketsHttpHandler)TorWeb.Open(null);
+
+        Assert.Equal((true, new Uri("socks5://127.0.0.1:9150")), (tor.UseProxy, tor.Proxy!.GetProxy(new Uri("https://example.com/"))));
+        Assert.False(tor.Proxy.IsBypassed(new Uri("https://localhost/")));
+        Assert.Equal((false, null), (plain.UseProxy, plain.Proxy));
+        Assert.All([tor, plain], web => Assert.Equal((false, false), (web.AllowAutoRedirect, web.UseCookies)));
     }
 
     /// <summary>3.8.3: on a Persian computer the year was 1405.</summary>

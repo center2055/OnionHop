@@ -1,3 +1,4 @@
+using System.Net;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -5,9 +6,12 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using OnionHop.App.Shell;
+using OnionHop.App.Start;
+using OnionHop.App.Tests.Home;
 using OnionHop.App.Tests.Look;
 using OnionHop.App.Tests.Shell;
 using OnionHop.App.Tests.Start;
+using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
 
 namespace OnionHop.App.Tests.Controls;
@@ -33,6 +37,24 @@ public sealed class ReachTests
         bench.Window.Show();
         bench.Window.Model.Page = page;
         bench.Tell(Snapshots.Connected);
+
+        Assert.Empty(ProblemsOf(bench.Window));
+    }
+
+    /// <summary>The first page, a page of help, and Home with everything that can stand there.</summary>
+    [AvaloniaTheory]
+    [InlineData("new user")]
+    [InlineData("from 3.x")]
+    [InlineData("failed")]
+    [InlineData("shared")]
+    public async Task So_has_everything_that_Home_can_show(string what)
+    {
+        var first = new FirstOpening(IsNew: what == "new user", what == "from 3.x" ? Homes.Report : null);
+        await using var bench = await AppBench.OpenAsync(Stage.Settings("de"), first: first);
+        bench.Window.Show();
+        bench.Settle();
+        if (what == "failed") bench.Tell(Homes.Failed(ReasonCode.EngineMissing));
+        if (what == "shared") bench.Tell(Homes.Connected() with { Ports = new LocalPorts(9050, 9080, [new IPEndPoint(IPAddress.Parse("192.0.2.7"), 9050)]) });
 
         Assert.Empty(ProblemsOf(bench.Window));
     }

@@ -49,7 +49,6 @@ internal sealed class RunningApp : IDisposable
     private readonly SnapshotSource _source;
     private readonly StartStop _startStop;
     private readonly HomeViewModel _home;
-    private readonly UpdateWatch _updates;
     private readonly Tray _tray;
     private readonly AsyncRelayCommand _quit;
     private StartWithComputer _autoStart;
@@ -67,8 +66,8 @@ internal sealed class RunningApp : IDisposable
         parts.Connection.Changed += _source.Take;
         _startStop = new StartStop(() => _source.Current, RequestOnce, parts.Connection.ConnectAsync, parts.Connection.DisconnectAsync, _source.Take, AsksBeforeConnecting);
         _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, _startStop, parts.Connection, parts.Outside, Open, CopyAsync, parts.Time, Later, parts.Log));
-        _updates = new UpdateWatch(new UpdateNotice(parts.Outside.Web, parts.Outside.DataFolder, parts.Outside.Version, parts.Time, parts.Log), parts.Data.Settings, _source, Later);
-        var model = new ShellViewModel(_look, _source, _home, _updates, parts.Outside.OpenWebsite);
+        Updates = new UpdateWatch(new UpdateNotice(parts.Outside.Web, parts.Outside.DataFolder, parts.Outside.Version, parts.Time, parts.Log), parts.Data.Settings, _source, Later);
+        var model = new ShellViewModel(_look, _source, _home, Updates, parts.Outside.OpenWebsite);
         Window = new MainWindow(_look, model, parts.Data.WindowPlace(), WantsOwnBar(settings));
         Window.Closing += OnClosing;
         _quit = new AsyncRelayCommand(QuitAsync);
@@ -83,6 +82,9 @@ internal sealed class RunningApp : IDisposable
     }
 
     public MainWindow Window { get; }
+
+    /// <summary>Looks for new versions.</summary>
+    public UpdateWatch Updates { get; }
 
     private AppSettings Settings => _parts.Data.Settings.Current;
 
@@ -121,7 +123,7 @@ internal sealed class RunningApp : IDisposable
     public void Dispose()
     {
         _tray.Dispose();
-        _updates.Dispose();
+        Updates.Dispose();
         _home.Dispose();
         _source.Dispose();
     }

@@ -49,7 +49,9 @@ internal sealed partial record AppVersion(Version Number, VersionStage Stage, in
         return tags
             .Select(tag => (Tag: tag, Version: Parse(tag)))
             .Where(release => release.Version is { } version && version.CompareTo(mine) > 0 && (version.Stage == VersionStage.Finished || channel == UpdateChannel.Preview))
-            .MaxBy(release => release.Version).Tag;
+            .OrderByDescending(release => release.Version)
+            .Select(release => release.Tag)
+            .FirstOrDefault();
     }
 
     public int CompareTo(AppVersion? other) =>
