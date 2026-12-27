@@ -25,7 +25,7 @@ internal sealed class HelperQuestion(IHelperStarter starter) : IAsyncDisposable
     /// <exception cref="Core.Connecting.ReasonException">The user said no, or no helper came.</exception>
     public async Task<(string Code, Stream Helper)> AskAsync(CancellationToken cancel)
     {
-        var asked = Interlocked.Exchange(ref _calledOff, null) is { Helper.IsFaulted: false } open ? open : Ask();
+        var asked = Interlocked.Exchange(ref _calledOff, null) ?? Ask();
         try
         {
             return (asked.Code, await asked.Helper.WaitAsync(cancel).ConfigureAwait(false));
