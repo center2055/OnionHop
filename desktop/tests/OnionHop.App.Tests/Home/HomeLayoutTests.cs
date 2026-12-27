@@ -18,9 +18,11 @@ namespace OnionHop.App.Tests.Home;
 /// <summary>Every state and every reason with the longest words there are, in every size of the window that has its own layout.</summary>
 public sealed class HomeLayoutTests
 {
+    private static readonly IReadOnlyList<string> StayingParts = ["StartButton", "Address", "Route", "Words", "ModeField", "ExitField", "WayField", "Protection"];
+
     /// <summary>
     /// 3.8.5: with some states the address became small and the buttons were pushed out. And what stands in a state must
-    /// never move the button to connect, or somebody presses what was not there before.
+    /// never move the button to connect or a choice, or somebody presses what was not there before.
     /// </summary>
     [AvaloniaTheory]
     [InlineData("en", 1000, 680, 100)]
@@ -40,7 +42,7 @@ public sealed class HomeLayoutTests
         bench.Window.Show();
         bench.Settle();
         var isPico = bench.Window.Classes.Contains("pico");
-        var start = Place(bench, Find<StartButton>(bench, "StartButton"));
+        var places = Fixed(bench);
         var card = Place(bench, Visible<Border>(bench).First(border => border.Classes.Contains("card")));
         var problems = new List<string>();
 
@@ -60,7 +62,7 @@ public sealed class HomeLayoutTests
                 select $"{name}: {text.Name} is cut off");
             var rows = Buttons(bench).Select(button => Place(bench, button).Y).Distinct().Count();
             if (!isPico && rows > 1) problems.Add($"{name}: the buttons need {rows} rows");
-            if (Place(bench, Find<StartButton>(bench, "StartButton")) != start) problems.Add($"{name}: the button to connect moves");
+            problems.AddRange(Fixed(bench).Except(places).Select(part => $"{name}: {part.Name} moves to {part.Place}"));
         }
 
         Assert.True(problems.Count == 0, string.Join('\n', problems));
@@ -147,6 +149,13 @@ public sealed class HomeLayoutTests
         .. Visible<TextBlock>(bench).Where(text => text.Name is "Headline" or "Sentence").Select(text => (text.Name!, Place(bench, text))),
         ("row below", Place(bench, Visible<StripView>(bench).Single())),
         .. Visible<TextBlock>(bench).Where(text => text.Name is "Label" or "Value" && text.FindAncestorOfType<RouteLine>() is not null).Select(text => ($"stop {text.Name} {((OnionHop.App.Controls.RouteStop)text.DataContext!).Place}", Place(bench, text))),
+    ];
+
+    /// <summary>What stands at the same place in every state. Its size counts too, or what is below it would jump.</summary>
+    private static List<(string Name, Rect Place)> Fixed(AppBench bench) =>
+    [
+        .. StayingParts.Select(name => (name, Place(bench, Find<Control>(bench, name)))),
+        ("row below", Place(bench, Visible<StripView>(bench).Single())),
     ];
 
     private static IEnumerable<Button> Buttons(AppBench bench) => Visible<Button>(bench).Where(button => button.DataContext is HomeButton);
