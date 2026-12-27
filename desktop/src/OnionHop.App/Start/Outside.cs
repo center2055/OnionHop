@@ -1,3 +1,4 @@
+using OnionHop.App.Settings;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Import;
 using OnionHop.Core.Net;
@@ -6,7 +7,7 @@ using OnionHop.Platform;
 
 namespace OnionHop.App.Start;
 
-/// <summary>What Home asks of this computer and of the internet. In a test nothing of it does anything.</summary>
+/// <summary>What the pages ask of this computer and of the internet. In a test nothing of it does anything.</summary>
 /// <param name="Ask">Sends a question to a website, on a way that is always named.</param>
 /// <param name="OpenWebsite">In the browser of the user.</param>
 /// <param name="OpenSystemPage">Settings of the system.</param>
@@ -18,6 +19,7 @@ namespace OnionHop.App.Start;
 /// <param name="DataFolder">The folder with the settings.</param>
 /// <param name="Version">Of this OnionHop, as in the tag of its release.</param>
 /// <param name="First">What this start is.</param>
+/// <param name="Settings">What the settings need.</param>
 internal sealed record Outside(
     AskWeb Ask,
     Action<Uri> OpenWebsite,
@@ -29,7 +31,8 @@ internal sealed record Outside(
     string BridgeProgram,
     string DataFolder,
     string Version,
-    FirstOpening First);
+    FirstOpening First,
+    SettingsOutside Settings);
 
 /// <param name="IsNew">The first questions were never answered here, and nobody comes from 3.x.</param>
 /// <param name="Taken">What came from 3.x just now.</param>

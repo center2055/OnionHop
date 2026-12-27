@@ -14,4 +14,15 @@ internal sealed partial class ShellView : UserControl
             e.Handled = true;
         };
     }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (DataContext is not ShellViewModel model) return;
+        model.PropertyChanged += (_, change) =>
+        {
+            // Every page begins at its top, however far down the last one was read.
+            if (change.PropertyName == nameof(ShellViewModel.Page)) PageScroll.ScrollToHome();
+        };
+    }
 }

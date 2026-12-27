@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OnionHop.App.Controls;
 using OnionHop.App.Look;
+using OnionHop.App.Settings;
 using OnionHop.App.Shell;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
@@ -17,7 +18,7 @@ namespace OnionHop.App.Home;
 /// The page Home. What it says comes from <see cref="HomeText"/>; this gives it the clock, the speed and what the user has
 /// just done, and carries out what the buttons say.
 /// </summary>
-internal sealed partial class HomeViewModel : ObservableObject, IDisposable
+internal sealed partial class HomeViewModel : ObservableObject, ISheetPage, IDisposable
 {
     /// <summary>How long the page says that something has been done.</summary>
     public static readonly TimeSpan Moment = TimeSpan.FromSeconds(3);
@@ -143,6 +144,14 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
         _parts.Open(page);
     }
 
+    /// <summary>What Home shows of the settings stands in their second part, together with everything else about the connection.</summary>
+    [RelayCommand]
+    private void OpenMoreSettings()
+    {
+        Choices.Open = HomeList.None;
+        _parts.OpenSetting(RowId.Coverage);
+    }
+
     /// <summary>A press on a relay opens what decides about it.</summary>
     [RelayCommand]
     private void ChooseRelay(RelayBox box)
@@ -205,7 +214,9 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
             case HomeAction.OpenBridges: _parts.Open(PageKind.Bridges); break;
             case HomeAction.OpenRelays: _parts.Open(PageKind.Relays); break;
             case HomeAction.OpenApps: _parts.Open(PageKind.Apps); break;
-            case HomeAction.OpenSettings: _parts.Open(PageKind.Settings); break;
+            case HomeAction.ChangePort: _parts.OpenSetting(RowId.SocksPort); break;
+            case HomeAction.ChangeSharing: _parts.OpenSetting(RowId.ShareInterface); break;
+            case HomeAction.CheckProxy: _parts.OpenSetting(RowId.UpstreamType); break;
             case HomeAction.OpenNetworkSettings: _parts.Outside.OpenSystemPage(Platform.SystemPage.Network); break;
             case HomeAction.OpenClockSettings: _parts.Outside.OpenSystemPage(Platform.SystemPage.Clock); break;
             case HomeAction.CloseSheet: break;

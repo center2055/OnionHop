@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:OnionHop.App.Controls"
+             xmlns:s="using:OnionHop.App.Settings"
+             x:Class="OnionHop.App.Settings.TakeBack"
+             x:DataType="s:RowModel"
+             Focusable="False">
+  <Button Margin="0,0,6,0" AutomationProperties.HelpText="{Binding Ui.Title}" Classes.icon="{Binding !CanUndo}" Classes.link="{Binding CanUndo}" Command="{Binding TurnCommand}" IsVisible="{Binding CanTurn}">
+    <Panel>
+      <c:Icon Data="{StaticResource AgainSign}" IsVisible="{Binding !CanUndo}" />
+      <TextBlock IsVisible="{Binding CanUndo}" Text="{DynamicResource settings.undo}" />
+    </Panel>
+    <Button.Styles>
+      <Style Selector="Button.icon">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Ui.BackTo}" />
+        <Setter Property="ToolTip.Tip" Value="{Binding Ui.BackTo}" />
+      </Style>
+      <Style Selector="Button.link">
+        <Setter Property="AutomationProperties.Name" Value="{DynamicResource settings.undo}" />
+      </Style>
+    </Button.Styles>
+  </Button>
+</UserControl>

@@ -13,16 +13,27 @@
               <TextBlock Name="Title" FontWeight="Medium" Text="{TemplateBinding Title}" TextWrapping="Wrap" />
               <TextBlock Name="Hint" Classes="hint" IsVisible="{Binding Line, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Line, RelativeSource={RelativeSource TemplatedParent}}" />
             </StackPanel>
-            <ContentPresenter Name="PART_ContentPresenter"
-                              Grid.Column="1"
-                              VerticalAlignment="Center"
-                              Content="{TemplateBinding Content}"
-                              ContentTemplate="{TemplateBinding ContentTemplate}"
-                              IsEnabled="{Binding WhyNot, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNull}}" />
+            <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto">
+              <ContentPresenter VerticalAlignment="Center" Content="{TemplateBinding Aside}" />
+              <ContentPresenter Name="PART_ContentPresenter"
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                IsEnabled="{Binding WhyNot, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNull}}" />
+            </Grid>
           </Grid>
         </Border>
       </ControlTemplate>
     </Setter>
+    <Style Selector="^:wrong /template/ TextBlock#Hint">
+      <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+      <Setter Property="Foreground" Value="{DynamicResource WarmTextBrush}" />
+    </Style>
+    <!-- Belongs to the row above it. -->
+    <Style Selector="^.sub">
+      <Setter Property="Padding" Value="16,4,0,4" />
+    </Style>
     <!-- The first one below the heading of a card. -->
     <Style Selector="^.first">
       <Setter Property="BorderThickness" Value="0" />
@@ -39,13 +50,14 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Border Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-          <Grid ColumnDefinitions="*,Auto,Auto">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto">
             <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
               <TextBlock FontWeight="Medium" Text="{TemplateBinding Title}" TextWrapping="Wrap" />
               <TextBlock Classes="hint" IsVisible="{TemplateBinding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{TemplateBinding Hint}" />
             </StackPanel>
-            <TextBlock Name="Value" Grid.Column="1" MaxWidth="240" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource SoftBrush}" Text="{TemplateBinding Value}" TextTrimming="CharacterEllipsis" />
-            <c:Icon Name="Sign" Grid.Column="2" Width="18" Height="18" VerticalAlignment="Center" Data="{StaticResource ForwardSign}" Foreground="{DynamicResource SoftBrush}" Points="True" />
+            <ContentPresenter Grid.Column="1" VerticalAlignment="Center" Content="{TemplateBinding Aside}" />
+            <TextBlock Name="Value" Grid.Column="2" MaxWidth="240" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource SoftBrush}" Text="{TemplateBinding Value}" TextTrimming="CharacterEllipsis" />
+            <c:Icon Name="Sign" Grid.Column="3" Width="18" Height="18" VerticalAlignment="Center" Data="{StaticResource ForwardSign}" Foreground="{DynamicResource SoftBrush}" Points="True" />
           </Grid>
         </Border>
       </ControlTemplate>

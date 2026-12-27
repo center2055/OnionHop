@@ -21,6 +21,7 @@ public sealed partial class LanguageFilesTests
         "bridges.title", "bridges.text", "bridges.ask", "bridges.load", "bridges.asking", "bridges.loading", "bridges.got", "bridges.none", "bridges.noAnswer", "bridges.clock", "bridges.loaded", "bridges.upToDate", "bridges.noList", "bridges.wayChanges",
         "bridge.noneUsable", "bridge.scanned", "bridge.searched", "bridge.public", "bridge.unusable", "bridge.daysAgo", "bridge.off", "bridge.copyOne", "bridge.empty", "bridge.many", "bridge.chosen", "bridge.test", "bridge.useThese", "bridge.addThese", "bridge.switchOff", "bridge.switchOn", "bridge.allGone", "bridge.changed", "bridge.used", "bridge.allUsed", "bridge.offer", "bridge.offerPublic", "bridge.doubt", "bridge.scanThem", "bridge.refused", "bridge.emptyFile", "bridge.fileProblem", "bridge.saveProblem", "bridge.reconnects", "bridge.scanInTunnel", "bridge.known", "bridge.moreBad", "bridge.changeTitle", "bridge.line", "bridge.name", "bridge.save", "bridge.twice", "bridge.onlyOne", "bridge.nothingNew",
         "import.title", "import.partly", "import.bridges", "import.unusable", "import.onions", "import.damaged", "import.files", "import.changes", "import.done",
+        "settings.groupFiles", "settings.restoreHint", "settings.counts", "settings.nextTry", "settings.nextConnection", "settings.autoStartHint", "settings.closeToTrayHint", "settings.checkUpdatesHint", "settings.titleBarAlways", "settings.shareLater", "settings.clearLogHint", "settings.onlySocks", "settings.onlySocksHint", "settings.classicTorHint", "settings.artiHopHint", "settings.noLimit", "settings.somePortsHint", "settings.ports", "settings.portTaken", "settings.httpMoved", "settings.httpNone", "settings.shareGone", "settings.noSnowflake", "settings.upstreamAddress", "settings.upstreamMissing", "settings.upstreamUser", "settings.upstreamPassword", "settings.passwordHint", "settings.passwordSaved", "settings.passwordLost", "settings.optional", "settings.homeNetwork", "settings.homeNetworkHint", "settings.stackMixed", "settings.stackOnWindows", "settings.endings", "settings.endingsHint", "settings.onlyWith", "settings.onlyWithTwo", "settings.onlyWithBridge", "settings.ownStay", "settings.ampFront", "settings.relayChosen", "settings.artiDecides", "settings.artiCannot", "settings.needsExit", "settings.badNumber", "settings.samePort", "settings.badEntries", "settings.badRelay", "settings.badAddress", "settings.badUser", "settings.passwordAlone", "settings.later", "settings.apps", "settings.sites", "settings.countrySites", "settings.volunteer", "settings.volunteerPeople", "settings.importAgain", "settings.importAgainHint", "settings.importText", "settings.importDo", "settings.importNothing", "settings.saveFile", "settings.saveFileHint", "settings.saveText", "settings.saveDo", "settings.saved", "settings.notSaved", "settings.loadFile", "settings.loadFileHint", "settings.loadText", "settings.loadChanges", "settings.loadDo", "settings.loadBad", "settings.loadSame", "settings.loadUnread", "settings.loadLogin", "settings.loaded", "settings.deleteAll", "settings.deleteAllHint", "settings.deleteText", "settings.deleteSettings", "settings.deleteBridges", "settings.deleteOnions", "settings.deleteTor", "settings.deleteStays", "settings.deleteDo", "settings.deleteLeft", "settings.deleteLeftText",
         .. Enum.GetValues<ImportReason>().Select(HomeSheet.KeyOf)];
 
     public static TheoryData<string> Codes => [.. Language.All.Select(language => language.Code)];
@@ -150,9 +151,9 @@ public sealed partial class LanguageFilesTests
     [GeneratedRegex(@"\{\d\}")]
     private static partial Regex Place();
 
-    [GeneratedRegex(@"\{DynamicResource ([a-z]+\.[a-zA-Z]+)\}")]
+    [GeneratedRegex(@"\{DynamicResource ([a-z]+\.[a-zA-Z0-9]+)\}")]
     private static partial Regex InLook();
 
-    [GeneratedRegex(@"""([a-z]+\.[a-zA-Z]+)""")]
+    [GeneratedRegex(@"""([a-z]+\.[a-zA-Z0-9]+)""")]
     private static partial Regex InCode();
 }

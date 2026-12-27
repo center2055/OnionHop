@@ -78,3 +78,9 @@ internal sealed class Chips : ChoiceList
 {
     protected override Type StyleKeyOverride => typeof(Chips);
 }
+
+/// <summary>The parts of a page. While a search goes through all of them, none is marked.</summary>
+internal sealed class Tabs : ChoiceList
+{
+    protected override Type StyleKeyOverride => typeof(Tabs);
+}

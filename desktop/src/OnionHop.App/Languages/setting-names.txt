@@ -1,0 +1,134 @@
+# Other words for the settings, for the search. The key of a setting, the name of a row without one, or what became of a
+# setting that is gone or not there yet.
+# Then en, de, fr, ru, zh, fa, ckb, azb. An empty place is the same as in English.
+# The names that they had in OnionHop 3.13:
+coverage.mode	Mode	Modus		Режим	模式	حالت	دۆخ	مود
+coverage.mode	Proxy Mode	Proxy-Modus	Mode proxy	Режим прокси	代理模式	حالت Proxy	دۆخی پرۆکسی	Proxy مودو
+coverage.mode	TUN/VPN Mode	TUN/VPN-Modus	Mode TUN/VPN	Режим TUN/VPN	TUN/VPN 模式	حالت TUN/VPN	دۆخی TUN/VPN	TUN/VPN مودو
+start.connect	Auto-connect on launch	Beim Start automatisch verbinden	Connexion automatique au lancement	Автоподключение при запуске	启动时自动连接	اتصال خودکار هنگام راه‌اندازی	بە خۆکارانە پەیوەند بە کاتی دەستپێکردن	باشلانماندا اوتوماتیک باغلان
+start.withComputer	Auto-start	Autostart	Démarrage automatique	Автозапуск	开机自启	راه‌اندازی خودکار	دەستپێکردنی خۆکار	اوتوماتیک باشلانما
+window.closeToTray	Minimize to tray on close	Beim Schließen ins Tray minimieren	Réduire dans la barre d'état à la fermeture	Сворачивать в трей при закрытии	关闭时最小化到托盘	کوچک کردن به سینی سیستم هنگام بستن	کاتی داخستن بکووچکرێتەوە بۆ تری	باغلاناندا تری-ا کیچیلدیل
+window.systemTitleBar	Use native window chrome (titlebar/buttons)	Native Fensterrahmen verwenden (Titelleiste/Buttons)	Utiliser le cadre de fenêtre natif (barre de titre/boutons)	Использовать системное оформление окна (заголовок/кнопки)	使用原生窗口外框（标题栏/按钮）	استفاده از کروم پنجره بومی (نوار عنوان/دکمه‌ها)	بەکارهێنانی فرامی نەیتیڤی پەنجەرە (ناوبەری/دووگمەکان)	دوغال پنجره چرچیوه‌سی ایشلت (باشلیق چوبوغو/دوگمه‌لر)
+look.language	Language	Sprache	Langue	Язык	语言	زبان	زمان	دیل
+look.theme	Theme mode	Designmodus	Mode du thème	Режим темы	主题模式	حالت پوسته	دۆخی تیم	تم مودو
+look.theme	Appearance	Darstellung	Apparence	Внешний вид	外观	ظاهر	دیمەن	گؤروناوش
+look.textSize	Text size	Textgröße	Taille du texte	Размер текста	文字大小	اندازه متن	قەبارەی دەق	یازی اؤلچوسو
+protection.block	Kill switch	Kill-Switch		Аварийное отключение	断网保护	کلید قطع		کیل سویچ
+privacy.clearOnDisconnect	Clear session data on disconnect	Sitzungsdaten beim Trennen löschen	Effacer les données de session à la déconnexion	Очищать данные сессии при отключении	断开时清除会话数据	پاک کردن داده‌های جلسه هنگام قطع اتصال	سڕینەوەی داتای دانیشتن لە کاتی قەتاندنەوە	آیریلاندا سئسیون داتاسینی تمیزله
+privacy.clearClipboard	Clipboard protection	Zwischenablagen-Schutz	Protection du presse-papiers	Защита буфера обмена	剪贴板保护	حفاظت از کلیپ‌بورد	پارێزگاری لە clipboard	پانو قوروماسی
+bridges.use	Smart Connect (recommended)	Smart Connect (empfohlen)	Connexion intelligente (recommandé)	Умное подключение (рекомендуется)	智能连接（推荐）	اتصال هوشمند (توصیه‌شده)	پەیوەندی زیرەک (پێشنیازکراو)	آقیللی باغلانما (توصیه‌ اولونور)
+bridges.use	Use Tor bridges (obfs4/snowflake/etc)	Tor-Bridges verwenden (obfs4/snowflake/etc)	Utiliser des ponts Tor (obfs4/snowflake/etc)	Использовать мосты Tor (obfs4/snowflake/и т.д.)	使用 Tor 网桥（obfs4/snowflake 等）	استفاده از پل‌های Tor (obfs4/snowflake/و غیره)	بەکارهێنانی بریجی Tor (obfs4/snowflake/هتد)	Tor بریجلری ایشلت (obfs4/snowflake/و غیره)
+bridges.use	Bridges & Censored Networks	Bridges & zensierte Netzwerke	Ponts & réseaux censurés	Мосты & сети с цензурой	网桥与受审查网络	پل‌ها & شبکه‌های سانسورشده	بریجەکان & تۆڕە سانسورکراوەکان	بریجلر & سانسورلو شبکه‌لر
+bridges.tryFirst	Bridge type	Bridge-Typ	Type de pont	Тип моста	网桥类型	نوع پل	جۆری بریج	بریج نوعو
+bridges.fronts	Custom SNI/front hosts (optional)	Eigene SNI/Front-Hosts (optional)	Hôtes SNI/de façade personnalisés (facultatif)	Свои хосты SNI/фронта (необязательно)	自定义 SNI/前置主机（可选）	میزبان‌های SNI/front سفارشی (اختیاری)	هۆستەکانی SNI/front-ی تایبەت (ئارەزووی)	اؤزل SNI/فرانت هاست‌لار (ایختیاری)
+bridges.ampCache	Snowflake: Use AMP cache (for blocked networks)	Snowflake: AMP-Cache verwenden (für gesperrte Netzwerke)	Snowflake : utiliser le cache AMP (pour les réseaux bloqués)	Snowflake: использовать кэш AMP (для заблокированных сетей)	Snowflake：使用 AMP 缓存（适用于被封锁的网络）	Snowflake: استفاده از حافظه پنهان AMP (برای شبکه‌های مسدودشده)	Snowflake: بەکارهێنانی cache-ی AMP (بۆ تۆڕە گیراوەکان)	Snowflake: AMP کشینی ایشلت (بلوکلانمیش شبکه‌لر اوچون)
+connect.timeout	Connection timeout (seconds)	Verbindungs-Timeout (Sekunden)	Délai de connexion (secondes)	Таймаут подключения (секунды)	连接超时（秒）	وقفه اتصال (ثانیه)	ماوەی چاوەڕێی پەیوەندی (چرکە)	باغلانتی زامان اشیمی (ثانیه)
+route.exitCountry	Exit location	Exit-Standort	Emplacement de sortie	Точка выхода	出口位置	مکان خروجی	شوێنی دەرچوون	چیخیش یئری
+route.entryCountry	Entry node (optional)	Einstiegsknoten (optional)	Nœud d'entrée (facultatif)	Входной узел (необязательно)	入口节点（可选）	گره ورودی (اختیاری)	گرێی داخلبوون (ئارەزووی)	گیریش نودو (ایختیاری)
+route.entryRelay	Manual Guard Node Fingerprint	Manueller Guard-Node-Fingerprint	Empreinte du nœud de garde manuel	Ручной отпечаток сторожевого узла	手动守卫节点指纹	اثر انگشت گره Guard دستی	فینگەرپرینتی گرێی پاراستنی دەستی	اللی گاردیان نودو فینگرپرینتی
+route.entryRelay	Strict manual guard fingerprint (fail if unavailable)	Strikter manueller Guard-Fingerprint (Fehler bei Nichtverfügbarkeit)	Empreinte de garde manuelle stricte (échouer si indisponible)	Строгий ручной отпечаток сторожевого узла (ошибка, если недоступен)	严格手动守卫指纹（不可用时失败）	اثر انگشت guard دستی سخت‌گیر (در صورت عدم دسترسی خطا می‌دهد)	فینگەرپرینتی پاراستنی دەستی هەرزەکار (شکست ئەگەر بەردەست نەبوو)	قاتی اللی گاردیان فینگرپرینتی (یوخدورسا خطا وئر)
+route.exitRelay	Manual Exit Node Fingerprint	Manueller Exit-Node-Fingerprint	Empreinte du nœud de sortie manuel	Ручной отпечаток выходного узла	手动出口节点指纹	اثر انگشت گره خروجی دستی	فینگەرپرینتی گرێی دەرچوونی دەستی	اللی چیخیش نودو فینگرپرینتی
+route.exitMayChange	Strict manual exit fingerprint (fail if unavailable)	Strikter manueller Exit-Fingerprint (Fehler bei Nichtverfügbarkeit)	Empreinte de sortie manuelle stricte (échouer si indisponible)	Строгий ручной отпечаток выходного узла (ошибка, если недоступен)	严格手动出口指纹（不可用时失败）	اثر انگشت خروجی دستی سخت‌گیر (در صورت عدم دسترسی خطا می‌دهد)	فینگەرپرینتی دەرچوونی دەستی هەرزەکار (شکست ئەگەر بەردەست نەبوو)	قاتی اللی چیخیش فینگرپرینتی (یوخدورسا خطا وئر)
+proxy.scope	Proxy behavior	Proxy-Verhalten	Comportement du proxy	Поведение прокси	代理行为	رفتار پروکسی	ڕەفتاری پرۆکسی	Proxy داورانیشی
+proxy.socksPort	Preferred SOCKS port	Bevorzugter SOCKS-Port	Port SOCKS préféré	Предпочитаемый порт SOCKS	首选 SOCKS 端口	پورت SOCKS ترجیحی	پۆرتی SOCKS-ی پێشواز	ترجیحلی SOCKS پورتو
+proxy.httpPort	Preferred HTTP tunnel port	Bevorzugter HTTP-Tunnel-Port	Port du tunnel HTTP préféré	Предпочитаемый порт HTTP-туннеля	首选 HTTP 隧道端口	پورت تونل HTTP ترجیحی	پۆرتی تونێلی HTTP-ی پێشواز	ترجیحلی HTTP تونل پورتو
+sharing.lan	Block LAN access	LAN-Zugriff blockieren	Bloquer l'accès LAN	Блокировать доступ из LAN	阻止 LAN 访问	مسدود کردن دسترسی LAN	بلۆکاردنی دەستڕاگەیشتنی LAN	LAN اریشیمینی بلوکلا
+upstreamProxy.type	Upstream proxy (advanced)	Vorgeschalteter Proxy (erweitert)	Proxy en amont (avancé)	Вышестоящий прокси (расширенно)	上游代理（高级）	پروکسی بالادستی (پیشرفته)	پرۆکسی سەرەوە (پێشکەوتوو)	یوخاری آخین پراکسی (پیشرفته)
+upstreamProxy.type	Use an upstream proxy	Vorgeschalteten Proxy verwenden	Utiliser un proxy en amont	Использовать вышестоящий прокси	使用上游代理	استفاده از پروکسی بالادستی	بەکارهێنانی پرۆکسی سەرەوە	یوخاری آخین پراکسیدن ایستیفاده ائت
+upstreamProxy.type	HTTPS proxy instead of SOCKS5	HTTPS-Proxy statt SOCKS5	Proxy HTTPS au lieu de SOCKS5	HTTPS-прокси вместо SOCKS5	使用 HTTPS 代理而非 SOCKS5	پروکسی HTTPS به جای SOCKS5	پرۆکسی HTTPS بەجیاتی SOCKS5	SOCKS5 یئرینه HTTPS پراکسی
+upstreamProxy.address	Proxy host	Proxy-Host	Hôte du proxy	Хост прокси	代理主机	میزبان پروکسی	هۆستی پرۆکسی	پراکسی هاستی
+upstreamProxy.login	Username (optional)	Benutzername (optional)	Nom d'utilisateur (facultatif)	Имя пользователя (необязательно)	用户名（可选）	نام کاربری (اختیاری)	ناوی بەکارهێنەر (ئارەزووی)	ایستیفاده‌چی آدی (ایختیاری)
+upstreamProxy.login	Password (optional)	Passwort (optional)	Mot de passe (facultatif)	Пароль (необязательно)	密码（可选）	رمز عبور (اختیاری)	وشەی نهێنی (ئارەزووی)	پاسوورد (ایختیاری)
+tunnel.stack	TUN stack	TUN-Stack	Pile TUN	Стек TUN	TUN 协议栈	stack TUN	ستاکی TUN	TUN یؤنی
+tunnel.mtu	TUN MTU (optional)	TUN-MTU (optional)	MTU TUN (facultatif)	MTU TUN (необязательно)	TUN MTU（可选）	MTU TUN (اختیاری)	MTU-ی TUN (ئارەزووی)	TUN MTU (ایختیاری)
+tunnel.ipv6	Disable IPv6 in the tunnel	IPv6 im Tunnel deaktivieren	Désactiver IPv6 dans le tunnel	Отключить IPv6 в туннеле	在隧道中禁用 IPv6	غیرفعال کردن IPv6 در تونل	ناچالاککردنی IPv6 لە تونێلدا	تونلده IPv6 نی سؤندور
+tor.engine	Tor engine	Tor-Engine	Moteur Tor	Движок Tor	Tor 引擎	موتور Tor	ئەنجینی Tor	Tor موتورو
+tor.engine	Runtime preference	Laufzeit-Präferenz	Préférence d'exécution	Предпочтение среды выполнения	运行时首选项	ترجیح محیط اجرا	ئامادەکاری ڕانتایم	ایجرا ترجیحی
+updates.notify	Check for updates	Nach Updates suchen	Rechercher des mises à jour	Проверять обновления	检查更新	بررسی بروزرسانی‌ها	بررسی نوێکردنەوەکان	یئنیله‌مه‌لری یوخلا
+updates.channel	Update channel	Update-Kanal	Canal de mise à jour	Канал обновлений	更新通道	کانال بروزرسانی	ناوەندی نوێکردنەوە	یئنیله‌مه کانالی
+torOnly	Tor-only mode	Nur-Tor-Modus	Mode Tor uniquement	Режим «только Tor»	仅 Tor 模式	حالت فقط Tor	دۆخی تەنها Tor	یالنیز Tor مودو
+splitTunnel	Split Tunneling (Hybrid mode)	Split-Tunneling (Hybridmodus)	Tunnellisation partagée (mode hybride)	Раздельное туннелирование (гибридный режим)	分流隧道（混合模式）	تونل‌زنی تقسیمی (حالت ترکیبی)	Split Tunneling (دۆخی هیبرید)	بؤلونموش تونل (هیبریدی مود)
+splitTunnel	Split tunneling: choose apps	Split-Tunneling: Apps auswählen	Tunnel partagé : choisir les applis	Раздельное туннелирование: выбор приложений	分流：选择应用	تونل‌زنی تقسیمی: انتخاب برنامه‌ها	split tunneling: هەڵبژاردنی بەرنامەکان	بؤلونموش تونل: آپپ سئچ
+splitTunnel	Route all web traffic (ports 80/443) through Tor	Gesamten Web-Traffic (Ports 80/443) über Tor leiten	Acheminer tout le trafic web (ports 80/443) via Tor	Направлять весь веб-трафик (порты 80/443) через Tor	通过 Tor 路由所有 Web 流量（端口 80/443）	هدایت تمام ترافیک وب (پورت‌های 80/443) از طریق Tor	هەموو ترافیکی وێب (پۆرتی 80/443) لە ڕێگەی Tor بههێنە	بوتون وئب ترافیکینی (پورت‌لار 80/443) Tor اوستوندن یؤنله‌ندیر
+siteRules	Routing rules (TUN/VPN mode)	Routing-Regeln (TUN/VPN-Modus)	Règles de routage (mode TUN/VPN)	Правила маршрутизации (режим TUN/VPN)	路由规则（TUN/VPN 模式）	قوانین مسیریابی (حالت TUN/VPN)	یاساکانی ڕێڕەوکردن (دۆخی TUN/VPN)	یؤنلندیرمه قایدالاری (TUN/VPN مودو)
+siteRules	Domain category routing (TUN/VPN mode)	Routing nach Domain-Kategorie (TUN/VPN-Modus)	Routage par catégorie de domaines (mode TUN/VPN)	Маршрутизация по категориям доменов (режим TUN/VPN)	按域名类别路由（TUN/VPN 模式）	مسیریابی بر اساس دسته دامنه (حالت TUN/VPN)	ڕێڕەوکردن بەپێی جۆری دۆمەین (دۆخی TUN/VPN)	دومِین کاتقوریاسینا گؤره یؤنلندیرمه (TUN/VPN مودو)
+siteRules	Keep these categories direct (bypass Tor)	Diese Kategorien direkt (Tor umgehen)	Laisser ces catégories en direct (hors Tor)	Эти категории напрямую (в обход Tor)	这些类别直连（绕过 Tor）	این دسته‌ها مستقیم (دور زدن Tor)	ئەم جۆرانە ڕاستەوخۆ (تێپەڕاندنی Tor)	بو کاتقوریالار دوغرودان (Tor‌و دولان)
+siteRules	Block these categories	Diese Kategorien blockieren	Bloquer ces catégories	Блокировать эти категории	屏蔽这些类别	مسدود کردن این دسته‌ها	بەستنی ئەم جۆرانە	بو کاتقوریالاری بلوکلا
+siteRules	Country routing (TUN/VPN mode)	Länder-Routing (TUN/VPN-Modus)	Routage par pays (mode TUN/VPN)	Маршрутизация по странам (режим TUN/VPN)	按国家/地区路由（TUN/VPN 模式）	مسیریابی بر اساس کشور (حالت TUN/VPN)	ڕێڕەوکردن بەپێی وڵات (دۆخی TUN/VPN)	اؤلکه‌یه گؤره یؤنلندیرمه (TUN/VPN مودو)
+siteRules	Keep these countries direct (bypass Tor)	Diese Länder direkt (Tor umgehen)	Laisser ces pays en direct (hors Tor)	Эти страны напрямую (в обход Tor)	这些国家/地区直连（绕过 Tor）	این کشورها مستقیم (دور زدن Tor)	ئەم وڵاتانە ڕاستەوخۆ (تێپەڕاندنی Tor)	بو اؤلکه‌لر دوغرودان (Tor‌و دولان)
+siteRules	Block these countries	Diese Länder blockieren	Bloquer ces pays	Блокировать эти страны	屏蔽这些国家/地区	مسدود کردن این کشورها	بەستنی ئەم وڵاتانە	بو اؤلکه‌لری بلوکلا
+volunteer	Run as a Snowflake proxy	Als Snowflake-Proxy betreiben	Fonctionner comme proxy Snowflake	Работать как прокси Snowflake	作为 Snowflake 代理运行	اجرا به عنوان proxy Snowflake	وەک پرۆکسی Snowflake کارخستن	Snowflake پراکسیسی کیمی ایشلت
+volunteer	Start Snowflake proxy when OnionHop launches	Snowflake-Proxy beim Start von OnionHop starten	Démarrer le proxy Snowflake au lancement d'OnionHop	Запускать прокси Snowflake при старте OnionHop	OnionHop 启动时启动 Snowflake 代理	شروع proxy Snowflake هنگام راه‌اندازی OnionHop	دەستپێکردنی پرۆکسی Snowflake کاتی دەستپێکردنی OnionHop	OnionHop باشلاناندا Snowflake پراکسیسینی باشلات
+volunteer	Max concurrent clients	Max. gleichzeitige Clients	Nombre maximal de clients simultanés	Макс. одновременных клиентов	最大并发客户端数	حداکثر کلاینت‌های همزمان	زۆرترین کلاینتی هاوکات	حداکثر همزامان ایستیفاده‌چی
+dns	DNS leak protection	DNS-Leckschutz	Protection contre les fuites DNS	Защита от утечек DNS	DNS 泄露保护	حفاظت از نشت DNS	پارێزگاری لە لیکی DNS	DNS سیزیش قوروماسی
+dns	Secure DNS (DoH) in VPN mode	Sicheres DNS (DoH) im VPN-Modus	DNS sécurisé (DoH) en mode VPN	Защищённый DNS (DoH) в режиме VPN	VPN 模式下的安全 DNS（DoH）	DNS امن (DoH) در حالت VPN	DNS-ی پارێزراو (DoH) لە دۆخی VPN	VPN موددا گوونلی DNS (DoH)
+dns	DNS Provider	DNS-Anbieter	Fournisseur DNS	Провайдер DNS	DNS 提供商	ارائه‌دهنده DNS	دابینکەری DNS	DNS تأمین‌چیسی
+dns	Custom DoH host / URL	Eigener DoH-Host / URL	Hôte / URL DoH personnalisé	Свой хост / URL DoH	自定义 DoH 主机 / URL	میزبان/URL سفارشی DoH	هۆست/URL-ی DoH-ی تایبەت	اؤزل DoH هاست / URL
+dns	Custom DoH path	Eigener DoH-Pfad	Chemin DoH personnalisé	Свой путь DoH	自定义 DoH 路径	مسیر سفارشی DoH	ڕێگای DoH-ی تایبەت	اؤزل DoH یولو
+udp	Block QUIC/UDP for Tor apps (prevents bypass leaks)	QUIC/UDP für Tor-Apps blockieren (verhindert Umgehungs-Leaks)	Bloquer QUIC/UDP pour les applications Tor (empêche les fuites de contournement)	Блокировать QUIC/UDP для приложений Tor (предотвращает утечки в обход)	为 Tor 应用阻止 QUIC/UDP（防止绕过泄露）	مسدود کردن QUIC/UDP برای برنامه‌های Tor (جلوگیری از نشت دور زدن)	بلۆکاردنی QUIC/UDP بۆ بەرنامەکانی Tor (پێشگیری لە لیکی تەوارکردن)	Tor آپپلاری اوچون QUIC/UDP بلوکلا (بای‌پاس سیزیش‌لارینین اؤنونو آل)
+udp	Block UDP traffic	UDP-Verkehr blockieren	Bloquer le trafic UDP	Блокировать трафик UDP	阻止 UDP 流量	مسدود کردن ترافیک UDP	بلۆکاردنی ترافیکی UDP	UDP ترافیکینی بلوکلا
+colour	Accent color	Akzentfarbe	Couleur d'accentuation	Акцентный цвет	强调色	رنگ تاکیدی	ڕەنگی دیارکار	ووروغو رنگ
+discord	Enable Discord status	Discord-Status aktivieren	Activer le statut Discord	Включить статус Discord	启用 Discord 状态	فعال کردن وضعیت Discord	چالاککردنی دۆخی Discord	Discord وضعیتینی آکتیو ائت
+scanner	SNI Scanner	SNI-Scanner	Scanner SNI	Сканер SNI	SNI 扫描	اسکنر SNI	سکانەری SNI	SNI تاراییجی
+xray	xray (experimental)	xray (experimentell)	xray (expérimental)	xray (экспериментально)	xray（实验性）	xray (آزمایشی)	xray (تاقیکاری)	xray (تجربی)
+xray	TUN core	TUN-Core	Cœur TUN	Ядро TUN	TUN 核心	هسته TUN	نووکلێوسی TUN	TUN هسته‌سی
+strictRoute	Strict route	Strikte Route	Route stricte	Строгая маршрутизация	严格路由	مسیر سخت‌گیر	ڕووتی هەرزەکار	قاتی مسیر
+helper	Keep admin helper running	Admin-Helfer aktiv halten	Garder l'assistant admin actif	Держать помощник администратора запущенным	保持管理员助手运行	نگه داشتن کمکی مدیر در حال اجرا	هێشتن چالاکی یارمەتیدەری بەڕێوەبەر	اداره‌چی کؤمکچیسینی اکتیو ساخلا
+refresh	Relay data refresh interval	Aktualisierungsintervall für Relay-Daten	Intervalle d'actualisation des données de relais	Интервал обновления данных реле	中继数据刷新间隔	فاصله بروزرسانی داده‌های relay	مامناوەی نوێکردنەوەی داتای ریلەی	رله داتاسی یئنیله‌مه فاصیله‌سی
+middle	Manual Middle Node Fingerprint	Manueller Middle-Node-Fingerprint	Empreinte du nœud intermédiaire manuel	Ручной отпечаток промежуточного узла	手动中间节点指纹	اثر انگشت گره میانی دستی	فینگەرپرینتی گرێی ناوەڕاستی دەستی	اللی اورتا نود فینگرپرینتی
+middle	Strict manual middle fingerprint (fail if unavailable)	Strikter manueller Middle-Fingerprint (Fehler bei Nichtverfügbarkeit)	Empreinte intermédiaire manuelle stricte (échouer si indisponible)	Строгий ручной отпечаток промежуточного узла (ошибка, если недоступен)	严格手动中间节点指纹（不可用时失败）	اثر انگشت میانی دستی سخت‌گیر (در صورت عدم دسترسی خطا می‌دهد)	فینگەرپرینتی ناوەڕاستی دەستی هەرزەکار (شکست ئەگەر بەردەست نەبوو)	قاتی اللی اورتا فینگرپرینتی (یوخدورسا خطا وئر)
+details	Show advanced connection details on Home	Erweiterte Verbindungsdetails auf der Startseite anzeigen	Afficher les détails de connexion avancés sur l'Accueil	Показывать расширенные сведения о подключении на главной	在主页显示高级连接详情	نمایش جزئیات پیشرفته اتصال در صفحه خانه	نیشاندانی وردەکارییەکانی پەیوەندی پێشکەوتوو لە سەرەتا	آنا صفحه‌ده پیشرفته باغلانتی تفصیلاتینی گؤستر
+website	Open page when connected	Seite bei Verbindung öffnen	Ouvrir une page à la connexion	Открывать страницу при подключении	连接时打开页面	باز کردن صفحه هنگام اتصال	کراوەکردنی پەڕە کاتی پەیوەندیکردن	باغلانماندا صفحه آچ
+website	Open page when disconnected	Seite bei Trennung öffnen	Ouvrir une page à la déconnexion	Открывать страницу при отключении	断开时打开页面	باز کردن صفحه هنگام قطع اتصال	کراوەکردنی پەڕە کاتی قەتاندنەوە	آیریلاندا صفحه آچ
+source	Bridge source	Bridge-Quelle	Source des ponts	Источник мостов	网桥来源	منبع پل	سەرچاوەی بریج	بریج منبعی
+upstreamProxy.address	Port			Порт	端口	پورت	پۆرت	پورت
+onions	Onion services	Onion-Dienste	Services onion	Onion-сервисы	洋葱服务	سرویس‌های پیازی	خزمەتگوزارییەکانی ئۆنیۆن	اونیون خیدمتلری
+# Plain words for what they do:
+coverage.mode	vpn, tunnel, which programs use Tor, admin rights	welche Programme Tor nutzen, Adminrechte, Tunnel, ganzer Computer				کدام برنامه‌ها، تونل، کل رایانه
+coverage.homeNetwork	lan, local network, printer, router, television, nas, smart home	Heimnetz, lokales Netzwerk, Drucker, Router, Fernseher				شبکه خانگی، چاپگر، مودم
+start.connect	connect by itself, automatically	von selbst verbinden, automatisch				خودکار وصل شود
+start.withComputer	autostart, boot, login, sign in, startup	hochfahren, Anmeldung, automatisch öffnen				روشن شدن رایانه
+window.closeToTray	background, taskbar, notification area, quit, exit	Hintergrund, Taskleiste, beenden, Tray				پس‌زمینه، بستن پنجره
+window.systemTitleBar	frame, border, minimize, window buttons	Fensterrahmen, Rahmen, Knöpfe des Fensters				قاب پنجره
+look.language	translation, english, deutsch, words	Übersetzung, Wörter				ترجمه
+look.theme	dark mode, night, colours, black, white	dunkler Modus, Nacht, Farben, schwarz, weiß				حالت شب، رنگ
+look.textSize	font, large letters, zoom, scale, read	Schrift, große Buchstaben, Zoom, Skalierung, lesen				قلم، حروف بزرگ
+look.reduceMotion	animation, reduce motion	Animation, Bewegung reduzieren				پویانمایی، انیمیشن
+protection.block	killswitch, leak, protect, cut the internet	Notaus, Leck, Schutz, Internet trennen				نشت، قطع اینترنت
+privacy.clearOnDisconnect	log, history, traces, forget	Protokoll, Verlauf, Spuren, vergessen				گزارش، ردپا، تاریخچه
+privacy.clearClipboard	copy, paste, clipboard	kopieren, einfügen, Zwischenablage				کپی، کلیپ‌بورد
+bridges.use	censorship, blocked, circumvent, unblock, smart connect	Zensur, gesperrt, blockiert, umgehen				سانسور، فیلتر، مسدود، دور زدن
+bridges.tryFirst	obfs4, webtunnel, snowflake, meek, transport, preferred	bevorzugte Brücke, Transport				پل دلخواه
+bridges.fronts	domain fronting, cdn, front domain	Domain Fronting, CDN				دامنه پوششی
+bridges.country	where I am, my country, location	wo ich bin, mein Land, Standort				کجا هستم، کشور من
+bridges.ampCache	google	Google				گوگل
+route.exitCountry	location, which country websites see, change ip, server	Standort, IP wechseln, Server, welches Land Websites sehen				تغییر آی‌پی، موقعیت، سرور
+route.entryCountry	guard country, entry country	Einstiegsland, Guard-Land				کشور گره ورودی
+route.entryRelay	entry relay, guard relay	Einstiegsrelay, Eingang				رله ورودی
+route.exitRelay	pin an exit, always the same address	Exit festlegen, immer dieselbe Adresse				همیشه همان آدرس
+route.exitMayChange	exit is offline, fallback, strict exit	Exit offline, Ersatz				خروجی در دسترس نیست
+connect.timeout	wait longer, slow connection, give up	länger warten, langsame Verbindung, aufgeben				صبر بیشتر، اینترنت کند
+connect.allowedPorts	firewall, 80, 443, school, work, university	Firewall, 80, 443, Schule, Arbeit, Universität				فایروال، مدرسه، محل کار
+proxy.scope	proxy settings, browser, windows proxy, set proxy	Proxyeinstellungen, Browser, Windows-Proxy				تنظیمات پروکسی، مرورگر
+proxy.socksPort	9050, socks5, local address, port is used	9050, SOCKS5, lokale Adresse, Port belegt				پورت اشغال
+proxy.httpPort	9080, http proxy, local address, port is used	9080, HTTP-Proxy, lokale Adresse, Port belegt				پروکسی HTTP
+sharing.lan	phone, television, hotspot, other devices, share	Handy, Fernseher, andere Geräte, teilen, Freigabe				گوشی، تلویزیون، دستگاه‌های دیگر
+sharing.interface	network adapter, network card, wi-fi, ethernet	Netzwerkkarte, Netzwerkadapter, WLAN				کارت شبکه، وای‌فای
+upstreamProxy.type	company proxy, socks5 proxy, https proxy, chain	Firmenproxy, SOCKS5-Proxy, HTTPS-Proxy, Kette				پروکسی شرکت
+upstreamProxy.address	proxy server, proxy port	Proxyserver, Proxy-Port				سرور پروکسی
+upstreamProxy.login	sign in, credentials, authentication	Anmeldung, Zugangsdaten				ورود
+tunnel.stack	gvisor, driver, adapter	gVisor, Treiber, Adapter				درایور
+tunnel.mtu	packets, fragments, pages load only half	Pakete, Seiten laden nur halb				بسته‌ها
+tunnel.ipv6	leak, version 6	Leck, Version 6				نشت
+names.ownEndings	dns suffix, search domain, company network, intranet, vpn of my work	DNS-Suffix, Suchdomäne, Firmennetz, Intranet				دامنه شبکه، شبکه شرکت
+tor.engine	arti, artihop, c tor, 2 hops, two relays, faster	Arti, ArtiHop, 2 Hops, zwei Relays, schneller				سریع‌تر، دو رله
+tor.ipv6	version 6	Version 6
+tor.padding	connection padding, traffic analysis, data usage	Padding, Verkehrsanalyse, Datenverbrauch				تحلیل ترافیک، مصرف داده
+tor.circuitMinutes	circuit, new ip, change address, new identity	Kanal, neue IP, Adresse wechseln, neue Identität				مدار، آی‌پی جدید
+updates.notify	new version, upgrade, download	neue Version, aktualisieren, herunterladen				نسخه جدید
+updates.channel	beta, alpha, test version, prerelease	Beta, Alpha, Testversion				بتا، نسخه آزمایشی
+ImportAgain	migrate, old version, v3	Umzug, alte Version, v3				نسخه قدیمی
+SaveFile	export, backup, copy	Export, Sicherung, Backup				پشتیبان
+LoadFile	import, backup, other computer	Import, Sicherung, Backup, anderer Computer				پشتیبان
+DeleteAll	erase, wipe, traces, reset, uninstall	Spuren, entfernen, zurücksetzen, deinstallieren				پاک کردن، ردپا
+OwnBridges	custom bridges, my bridges, bridge lines	eigene Bridges, Brückenzeilen				پل سفارشی

@@ -3,13 +3,13 @@
              xmlns:c="using:OnionHop.App.Controls"
              xmlns:h="using:OnionHop.App.Home"
              x:Class="OnionHop.App.Home.HomeSheetView"
-             x:DataType="h:HomeViewModel"
+             x:DataType="h:ISheetPage"
              Focusable="False">
   <!-- Made only when there is one, because a sheet takes the focus when it appears. -->
   <ContentControl Content="{Binding Sheet}" Focusable="False">
     <ContentControl.ContentTemplate>
       <DataTemplate x:DataType="h:HomeSheet">
-        <c:Sheet Title="{Binding Title}" CloseCommand="{Binding $parent[h:HomeSheetView].((h:HomeViewModel)DataContext).CloseSheetCommand}" Text="{Binding Text}">
+        <c:Sheet Title="{Binding Title}" CloseCommand="{Binding $parent[h:HomeSheetView].((h:ISheetPage)DataContext).CloseSheetCommand}" Text="{Binding Text}">
           <StackPanel Spacing="12">
             <StackPanel IsVisible="{Binding !!Steps.Length}" Spacing="4">
               <TextBlock Classes="heading" IsVisible="{Binding Heading, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Heading}" />
@@ -33,7 +33,7 @@
                         <TextBlock FontWeight="Medium" Text="{Binding Label}" TextWrapping="Wrap" />
                         <TextBlock HorizontalAlignment="Left" Classes="hint" FlowDirection="LeftToRight" Text="{Binding Value}" />
                       </StackPanel>
-                      <Button Grid.Column="1" Margin="0,0,-10,0" AutomationProperties.HelpText="{Binding Label}" AutomationProperties.Name="{DynamicResource address.copyShared}" Classes="icon" Command="{Binding $parent[h:HomeSheetView].((h:HomeViewModel)DataContext).CopyCommand}" CommandParameter="{Binding Value}" ToolTip.Tip="{DynamicResource address.copyShared}">
+                      <Button Grid.Column="1" Margin="0,0,-10,0" AutomationProperties.HelpText="{Binding Label}" AutomationProperties.Name="{DynamicResource address.copyShared}" Classes="icon" Command="{Binding $parent[h:HomeSheetView].((h:ISheetPage)DataContext).CopyCommand}" CommandParameter="{Binding Value}" ToolTip.Tip="{DynamicResource address.copyShared}">
                         <c:Icon Data="{StaticResource CopySign}" />
                       </Button>
                     </Grid>
@@ -50,7 +50,7 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="h:HomeButton">
-                  <Button Classes.go="{Binding IsNext}" Command="{Binding $parent[h:HomeSheetView].((h:HomeViewModel)DataContext).DoCommand}" CommandParameter="{Binding}" Content="{Binding Text}" />
+                  <Button Classes.go="{Binding IsNext}" Command="{Binding $parent[h:HomeSheetView].((h:ISheetPage)DataContext).DoCommand}" CommandParameter="{Binding}" Content="{Binding Text}" />
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>

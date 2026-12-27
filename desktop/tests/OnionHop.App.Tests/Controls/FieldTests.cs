@@ -23,7 +23,7 @@ public sealed class FieldTests
     [InlineData("fa", 150, 1000)]
     public void A_number_is_always_seen_completely(string language, int textSize, double width)
     {
-        var box = new NumberBox { Number = 65535, Largest = 65535 };
+        var box = new EntryBox { Value = "65535" };
         Stage.Show(() => new SettingRow { Title = "Port", Content = box }, language, textSize: textSize, width: width);
 
         var room = box.GetVisualDescendants().OfType<ScrollViewer>().Single().Viewport.Width;
@@ -32,50 +32,77 @@ public sealed class FieldTests
         Assert.InRange(digits, 1, room);
     }
 
-    [AvaloniaTheory]
-    [InlineData("9150", 9150)]
-    [InlineData(" 9150 ", 9150)]
-    [InlineData("۹۱۵۰", 9150)]
-    [InlineData("0", 9050)]
-    [InlineData("65536", 9050)]
-    [InlineData("99999999999999", 9050)]
-    [InlineData("-1", 9050)]
-    [InlineData("ninety", 9050)]
-    [InlineData("", 9050)]
-    public void A_field_for_a_number_takes_only_what_counts_and_shows_it(string typed, int number)
+    /// <summary>With the keyboard only the field would come into view, and nobody would know which one it is.</summary>
+    [AvaloniaFact]
+    public void Whoever_comes_to_a_control_sees_its_whole_row()
     {
-        var box = new NumberBox { Number = 9050, Smallest = 1, Largest = 65535 };
-        var stage = Stage.Show(() => box);
+        var box = new EntryBox { Value = "9050" };
+        var row = new SettingRow { Title = "Port", Hint = string.Join(' ', Enumerable.Repeat("What it does.", 40)), Content = box };
+        var scroller = new ScrollViewer { Height = 200, Content = new StackPanel { Children = { new Border { Height = 600 }, row, new Border { Height = 600 } } } };
+        Stage.Show(() => scroller, width: 600);
+        Assert.True(row.Bounds.Height > box.Bounds.Height * 2, "A row that is no higher than its field shows nothing.");
+
         box.Focus();
+        Stage.Settle();
 
-        box.Text = typed;
-        Assert.Equal(9050, box.Number);
-        stage.Press(PhysicalKey.Enter);
-
-        Assert.Equal((number, $"{number}"), (box.Number!.Value, box.Text));
+        var top = row.TranslatePoint(default, scroller)!.Value.Y;
+        Assert.InRange(top, 0, scroller.Bounds.Height - row.Bounds.Height);
     }
 
     [AvaloniaFact]
-    public void A_field_for_a_number_counts_when_it_is_left_and_Escape_takes_it_back()
+    public void A_field_counts_with_Enter_and_never_while_somebody_types()
     {
-        var box = new NumberBox { Number = 9050, Largest = 65535, MayBeEmpty = true };
-        var stage = Stage.Show(() => new StackPanel { Children = { box, new Button { Content = "Next" } } });
+        var (box, taken) = EntryOf("9050");
+        var stage = Stage.Show(() => box);
         box.Focus();
 
-        box.Text = "1";
-        stage.Press(PhysicalKey.Escape);
-        Assert.Equal((9050, "9050"), (box.Number!.Value, box.Text));
+        box.Text = "91";
+        box.Text = " 9150 ";
+        Assert.Empty(taken);
+        stage.Press(PhysicalKey.Enter);
 
-        box.Text = "";
+        Assert.Equal([" 9150 "], taken);
+        Assert.Equal("9150", box.Text);
+    }
+
+    [AvaloniaFact]
+    public void A_field_counts_when_it_is_left_and_says_nothing_if_nobody_has_typed()
+    {
+        var (box, taken) = EntryOf("9050");
+        var stage = Stage.Show(() => new StackPanel { Children = { box, new Button { Content = "Next" } } });
+
+        box.Focus();
         stage.Press(PhysicalKey.Tab);
-        Assert.Null(box.Number);
+        Assert.Empty(taken);
+
+        box.Focus();
+        box.Text = "9150";
+        stage.Press(PhysicalKey.Tab);
+        Assert.Equal(["9150"], taken);
+    }
+
+    /// <summary>3.x put the old number back without a word, and people believed that theirs was saved.</summary>
+    [AvaloniaFact]
+    public void What_is_not_allowed_stays_in_the_field_until_Escape_takes_it_back()
+    {
+        var (box, taken) = EntryOf("9050");
+        var stage = Stage.Show(() => box);
+        box.Focus();
+
+        box.Text = "ninety";
+        stage.Press(PhysicalKey.Enter);
+        Assert.Equal(("ninety", "wrong", true), (box.Text, box.Problem, box.Classes.Contains(":wrong")));
+
+        stage.Press(PhysicalKey.Escape);
+        Assert.Equal(("9050", null, false), (box.Text, box.Problem, box.Classes.Contains(":wrong")));
+        Assert.Equal(["ninety", "9050"], taken);
     }
 
     /// <summary>In a sentence that is read from right to left, the parts of an address change their places.</summary>
     [AvaloniaFact]
     public void Addresses_ports_and_bridge_lines_stay_left_to_right_in_Persian()
     {
-        var (bridge, port, words) = (new TextBox { Classes = { "address" } }, new NumberBox(), new TextBox());
+        var (bridge, port, words) = (new TextBox { Classes = { "address" } }, new EntryBox(), new TextBox());
         Stage.Show(() => new StackPanel { Children = { bridge, port, words } }, "fa");
 
         Assert.Equal(
@@ -177,5 +204,18 @@ public sealed class FieldTests
         Stage.Click(stage, sheet.GetVisualDescendants().OfType<Button>().First());
 
         Assert.Equal(1, closed);
+    }
+
+    /// <summary>Takes only numbers, as the row of a port does.</summary>
+    private static (EntryBox Box, List<string> Taken) EntryOf(string value)
+    {
+        var (box, taken) = (new EntryBox { Value = value }, new List<string>());
+        box.EnterCommand = new RelayCommand<string>(text =>
+        {
+            taken.Add(text!);
+            box.Problem = int.TryParse(text, out _) ? null : "wrong";
+            if (box.Problem is null) box.Value = text!.Trim();
+        });
+        return (box, taken);
     }
 }

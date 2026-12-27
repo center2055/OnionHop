@@ -6,7 +6,7 @@ namespace OnionHop.Core.Storage;
 /// </summary>
 internal sealed class FolderLock(string folder, TimeProvider time)
 {
-    private const string Name = "write.lock";
+    public const string Name = "write.lock";
 
     /// <summary>A save takes a few milliseconds, so whoever needs longer hangs.</summary>
     private static readonly TimeSpan TimeForOthers = TimeSpan.FromSeconds(5);

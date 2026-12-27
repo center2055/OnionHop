@@ -4,10 +4,12 @@ using Avalonia.Media.Imaging;
 using Microsoft.Extensions.Time.Testing;
 using OnionHop.App.Bridges;
 using OnionHop.App.Home;
+using OnionHop.App.Settings;
 using OnionHop.App.Shell;
 using OnionHop.App.Start;
 using OnionHop.App.Tests.Home;
 using OnionHop.App.Tests.Look;
+using OnionHop.Core.Net;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
 using OnionHop.Core.Storage;
@@ -25,7 +27,7 @@ internal sealed class AppBench : IAsyncDisposable
         Ending = new Ending(Connection.DisposeAsync, () => App!.SaveAsync(), Time, Log.Add);
         App = new RunningApp(
             Application.Current!,
-            new AppParts(Data, Connection, () => [], SetAutoStart, RepairAutoStart, () => Task.FromResult(HasTray), Ending.RunAsync, () => HasLeft = true, Outside.Parts, _ => Files, Time, Log.Add));
+            new AppParts(Data, Connection, () => Cards, SetAutoStart, RepairAutoStart, () => Task.FromResult(HasTray), Ending.RunAsync, () => HasLeft = true, Outside.Parts, _ => Files, Time, Log.Add));
     }
 
     public UserData Data { get; }
@@ -49,6 +51,11 @@ internal sealed class AppBench : IAsyncDisposable
     public HomeViewModel Home => Window.Model.Home;
 
     public BridgesViewModel Bridges => Window.Model.Bridges;
+
+    public SettingsViewModel Settings => Window.Model.Settings;
+
+    /// <summary>The network adapters of this computer.</summary>
+    public IReadOnlyList<NetworkCard> Cards { get; set; } = [];
 
     public bool HasTray { get; set; } = true;
 
@@ -110,21 +117,12 @@ internal sealed class AppBench : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        // Two files that are saved at the same moment wait for each other, and this clock only moves when it is told to.
-        var ending = Ending.RunAsync();
-        while (await Task.WhenAny(ending, Task.Delay(TimeSpan.FromMilliseconds(20))) != ending) Time.Advance(TimeSpan.FromMilliseconds(100));
+        await Ending.RunAsync();
         App.Dispose();
         _folder.Delete(recursive: true);
     }
 
-    private static async Task<UserData> ReadAsync(DirectoryInfo folder)
-    {
-        // It has patience with a file that it cannot read.
-        var time = new FakeTimeProvider();
-        var opening = UserData.OpenAsync(folder.FullName, Systems.Current, new NoProtection(), time, _ => { });
-        while (!opening.IsCompleted) time.Advance(TimeSpan.FromMilliseconds(100));
-        return await opening;
-    }
+    private static Task<UserData> ReadAsync(DirectoryInfo folder) => UserData.OpenAsync(folder.FullName, Systems.Current, new NoProtection(), new ShortTime(), _ => { });
 
     private Task SetAutoStart(StartWithComputer choice)
     {
@@ -138,7 +136,16 @@ internal sealed class AppBench : IAsyncDisposable
         return Task.CompletedTask;
     }
 
-    private sealed class NoProtection : ISecretProtection
+    /// <summary>
+    /// Files have patience with each other: one save waits for the other, and a file that cannot be read is tried again. Here
+    /// each of these pauses is over at once. A clock that stands still would keep two saves at the end from ever being done.
+    /// </summary>
+    private sealed class ShortTime : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => base.CreateTimer(callback, state, TimeSpan.Zero, period);
+    }
+
+    internal sealed class NoProtection : ISecretProtection
     {
         public string? Protect(string secret) => secret;
 

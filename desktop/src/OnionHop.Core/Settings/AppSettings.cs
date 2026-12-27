@@ -95,6 +95,26 @@ public sealed class AppSettings : IEquatable<AppSettings>
         }
     }
 
+    /// <summary>Null: this is no file of ours.</summary>
+    internal static string? VersionIn(string json)
+    {
+        using var file = JsonDocument.Parse(json, Tolerant);
+        return file.RootElement.TryGetProperty(VersionName, out var version) ? version.ToString() : null;
+    }
+
+    /// <summary>The names in our own file that <see cref="FromJson"/> leaves out, also lists of which only some lines count.</summary>
+    internal static ImmutableArray<string> Unread(string json)
+    {
+        using var file = JsonDocument.Parse(json, Tolerant);
+        return
+        [
+            .. file.RootElement.EnumerateObject()
+                .Where(entry => entry.Name is not (VersionName or V3ImportName or AnsweredName))
+                .Where(entry => SettingsRegistry.Find(entry.Name) is not { IsSecret: false } setting || TextIn(entry.Value) is not { } text || setting.Sort(text) is not { Good: not null, Bad.IsEmpty: true })
+                .Select(entry => entry.Name),
+        ];
+    }
+
     /// <summary>Without the secret ones.</summary>
     internal string ToJson()
     {

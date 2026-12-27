@@ -16,7 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets/**" />
-    <EmbeddedResource Include="Languages/*.json;Languages/countries.txt" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Languages/*.json;Languages/countries.txt;Languages/setting-names.txt" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../OnionHop.Core/OnionHop.Core.csproj" />

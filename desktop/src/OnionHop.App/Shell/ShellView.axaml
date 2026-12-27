@@ -3,6 +3,7 @@
              xmlns:c="using:OnionHop.App.Controls"
              xmlns:b="using:OnionHop.App.Bridges"
              xmlns:h="using:OnionHop.App.Home"
+             xmlns:p="using:OnionHop.App.Settings"
              xmlns:s="using:OnionHop.App.Shell"
              x:Class="OnionHop.App.Shell.ShellView"
              x:DataType="s:ShellViewModel"
@@ -117,8 +118,11 @@
           <Panel VerticalAlignment="Top" IsVisible="{Binding IsHome}">
             <h:HomeView Name="Home" DataContext="{Binding Home}" />
           </Panel>
-          <Panel VerticalAlignment="Top" IsVisible="{Binding IsBridges}">
+          <Panel VerticalAlignment="Top" IsVisible="{Binding Page, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static s:PageKind.Bridges}}">
             <b:BridgesView Name="Bridges" DataContext="{Binding Bridges}" />
+          </Panel>
+          <Panel VerticalAlignment="Top" IsVisible="{Binding Page, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static s:PageKind.Settings}}">
+            <p:SettingsView Name="Settings" DataContext="{Binding Settings}" />
           </Panel>
           <Border VerticalAlignment="Top" Classes="card" IsVisible="{Binding IsLater}">
             <TextBlock Classes="empty" Text="{DynamicResource page.later}" />

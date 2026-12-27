@@ -1,12 +1,12 @@
-using System.Runtime.InteropServices;
+using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using OnionHop.App.Bridges;
 using OnionHop.App.Home;
 using OnionHop.App.Look;
+using OnionHop.App.Settings;
 using OnionHop.App.Shell;
 using OnionHop.App.Updates;
 using OnionHop.Core;
@@ -53,12 +53,16 @@ internal sealed class RunningApp : IDisposable
     private readonly StartStop _startStop;
     private readonly HomeViewModel _home;
     private readonly BridgesViewModel _bridges;
+    private readonly SettingsViewModel _settings;
+    private readonly CopiedText _copied;
     private readonly Tray _tray;
     private readonly AsyncRelayCommand _quit;
     private StartWithComputer _autoStart;
     private Task _autoStartWritten = Task.CompletedTask;
     private CoverageMode _coverage;
     private bool _isOnlyBrowser;
+    private bool _wasOff = true;
+    private Task? _end;
 
     public RunningApp(Application app, AppParts parts)
     {
@@ -69,17 +73,24 @@ internal sealed class RunningApp : IDisposable
         _source = new SnapshotSource(parts.Connection.Current, parts.Time, Later);
         parts.Connection.Changed += _source.Take;
         _startStop = new StartStop(() => _source.Current, RequestOnce, parts.Connection.ConnectAsync, parts.Connection.DisconnectAsync, _source.Take, AsksBeforeConnecting);
-        _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, _startStop, parts.Connection, parts.Outside, Open, CopyAsync, parts.Time, Later, parts.Log));
+        _copied = new CopiedText(() => Window?.Clipboard, () => Settings.Get(SettingsRegistry.ClearClipboard), parts.Time, Later, parts.Log);
+        _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, _startStop, parts.Connection, parts.Outside, Open, OpenSetting, _copied.CopyAsync, parts.Time, Later, parts.Log));
         _home.Choices.ModeTaken += OnModeTaken;
         Updates = new UpdateWatch(new UpdateNotice(parts.Outside.Ask, parts.Outside.DataFolder, parts.Outside.Version, parts.Time, parts.Log), parts.Data.Settings, _source, Later);
-        _bridges = new BridgesViewModel(_look, _source, new BridgesParts(parts.Data.Settings, parts.Data.Bridges, parts.Connection, () => parts.FilesOf(Window!), Open, parts.Outside.OpenSystemPage, CopyAsync, parts.Time, Later, parts.Log));
-        var model = new ShellViewModel(_look, _source, _home, _bridges, Updates, parts.Outside.OpenWebsite);
+        _bridges = new BridgesViewModel(_look, _source, new BridgesParts(parts.Data.Settings, parts.Data.Bridges, parts.Connection, () => parts.FilesOf(Window!), Open, parts.Outside.OpenSystemPage, _copied.CopyAsync, parts.Time, Later, parts.Log));
+        _settings = new SettingsViewModel(_look, _source, PartsOfSettings());
+        var model = new ShellViewModel(_look, _source, _home, Updates, parts.Outside.OpenWebsite)
+        {
+            Bridges = _bridges,
+            Settings = _settings,
+        };
         Window = new MainWindow(_look, model, parts.Data.WindowPlace(), WantsOwnBar(settings));
         Window.Closing += OnClosing;
         _quit = new AsyncRelayCommand(QuitAsync);
         _tray = new Tray(app, _look, model, Window.Screens.Primary?.Scaling ?? 1, new RelayCommand(Window.BringToFront), _quit);
         parts.Data.Settings.Changed += OnSettingsChanged;
         parts.Data.Bridges.Changed += OnOwnBridgesChanged;
+        _source.Changed += OnStateChanged;
 
         // At once and not only at the end, which a crash or a power cut never reaches.
         model.PropertyChanged += (_, change) =>
@@ -122,9 +133,21 @@ internal sealed class RunningApp : IDisposable
     /// <summary>The window stays and shows that it disconnects, however long that takes.</summary>
     private async Task QuitAsync()
     {
-        await _parts.EndAsync();
-        Dispose();
+        await EndAsync();
         _parts.Leave();
+    }
+
+    /// <summary>Once, also if somebody quits while everything is being deleted.</summary>
+    private Task EndAsync()
+    {
+        return _end ??= WorkAsync();
+
+        async Task WorkAsync()
+        {
+            await _copied.ClearNowAsync();
+            await _parts.EndAsync();
+            Dispose();
+        }
     }
 
     public void Dispose()
@@ -133,6 +156,7 @@ internal sealed class RunningApp : IDisposable
         Updates.Dispose();
         _home.Dispose();
         _bridges.Dispose();
+        _copied.Dispose();
         _source.Dispose();
     }
 
@@ -158,17 +182,36 @@ internal sealed class RunningApp : IDisposable
 
     private void Open(PageKind page) => Window.Model.Page = page;
 
-    private async Task CopyAsync(string text)
+    private void OpenSetting(RowId row)
     {
-        if (Window.Clipboard is not { } clipboard) return;
-        try
-        {
-            await clipboard.SetTextAsync(text);
-        }
-        catch (COMException error)
-        {
-            _parts.Log($"Another program holds the clipboard: {error.Message}");
-        }
+        Open(PageKind.Settings);
+        _settings.GoTo(row);
+    }
+
+    private SettingsParts PartsOfSettings()
+    {
+        var outside = _parts.Outside.Settings;
+        return new SettingsParts(
+            _parts.Data,
+            new SettingsFacts(outside.System, AppVersion.ChannelOf(_parts.Outside.Version)),
+            _parts.Cards,
+            outside.ImportAgain,
+            (name, text) => outside.SaveFile(Window, name, text),
+            () => outside.OpenFile(Window),
+            DeleteStoredAsync,
+            _parts.Leave,
+            Open,
+            _copied.CopyAsync,
+            Later,
+            _parts.Log);
+    }
+
+    /// <summary>The end of everything first: a last save would bring the files back, and Tor holds its own.</summary>
+    private async Task<ImmutableArray<string>> DeleteStoredAsync()
+    {
+        QueueAutoStart(StartWithComputer.Off);
+        await EndAsync();
+        return await Task.Run(_parts.Outside.Settings.DeleteStored);
     }
 
     /// <summary>
@@ -187,7 +230,9 @@ internal sealed class RunningApp : IDisposable
     {
         try
         {
-            _home.TellSystemProxy(await _parts.Connection.HasSystemProxyAsync());
+            var isThere = await _parts.Connection.HasSystemProxyAsync();
+            _home.TellSystemProxy(isThere);
+            _settings.TellSystemProxy(isThere);
         }
         catch (IOException error)
         {
@@ -227,9 +272,17 @@ internal sealed class RunningApp : IDisposable
         // The end of the session, or our own end. Whoever says no here keeps the computer from shutting down.
         if (e.CloseReason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown) return;
         e.Cancel = true;
-        if (!Settings.Get(SettingsRegistry.CloseToTray)) _quit.Execute(null);
+        if (_end is not null || !Settings.Get(SettingsRegistry.CloseToTray)) _quit.Execute(null);
         else if (await _parts.IsTrayThere()) Window.Hide();
         else Window.WindowState = WindowState.Minimized;
+    }
+
+    /// <summary>Only after a wish to disconnect. Whoever sees a failure needs what happened before it.</summary>
+    private void OnStateChanged(Snapshot now)
+    {
+        var isOff = now.State is ConnectionState.Off;
+        if (isOff && !_wasOff && Settings.Get(SettingsRegistry.ClearOnDisconnect)) _parts.Outside.Settings.ForgetLog();
+        _wasOff = isOff;
     }
 
     private void OnSettingsChanged() => Dispatcher.UIThread.Post(() =>
@@ -239,11 +292,7 @@ internal sealed class RunningApp : IDisposable
         if (Window.HasOwnBar != WantsOwnBar(settings)) Window.HasOwnBar = WantsOwnBar(settings);
         ApplyToConnection(settings);
         if (_autoStart == settings.Get(SettingsRegistry.StartWithComputer)) return;
-        _autoStart = settings.Get(SettingsRegistry.StartWithComputer);
-
-        // Not on this thread: after a crash the end waits for it, and then this thread does nothing any more.
-        var (before, choice) = (_autoStartWritten, _autoStart);
-        _autoStartWritten = Task.Run(() => WriteAutoStartAsync(before, choice));
+        QueueAutoStart(settings.Get(SettingsRegistry.StartWithComputer));
     });
 
     /// <summary>Only somebody who uses their own list can notice that it has changed. A result of a test changes nothing for the connection.</summary>
@@ -251,6 +300,14 @@ internal sealed class RunningApp : IDisposable
     {
         if (Settings.Get(SettingsRegistry.Bridges) == BridgeUse.Own) ApplyToConnection(Settings);
     });
+
+    /// <summary>Not on this thread: after a crash the end waits for it, and then this thread does nothing any more.</summary>
+    private void QueueAutoStart(StartWithComputer choice)
+    {
+        _autoStart = choice;
+        var before = _autoStartWritten;
+        _autoStartWritten = Task.Run(() => WriteAutoStartAsync(before, choice));
+    }
 
     /// <summary>With "only my browser this time" the list marks another line. Whoever takes that one changes no setting, but means it.</summary>
     private void OnModeTaken()

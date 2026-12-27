@@ -22,6 +22,12 @@ internal sealed class RecentLines(Redactor redactor, TimeProvider time)
         }
     }
 
+    /// <summary>For somebody who wants nothing to be left of a connection.</summary>
+    public void Clear()
+    {
+        lock (_door) _lines.Clear();
+    }
+
     public IReadOnlyList<string> All()
     {
         lock (_door) return [.. _lines];
