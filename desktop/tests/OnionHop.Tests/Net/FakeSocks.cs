@@ -20,17 +20,17 @@ internal sealed class FakeSocks : IAsyncDisposable
 {
     private readonly LocalService _service;
     private readonly Func<SocksQuestion, CancellationToken, Task<Stream?>> _open;
-    private readonly byte _method;
+    private readonly byte? _method;
 
     /// <param name="open">Gives the connection behind it. Null: it says no.</param>
-    /// <param name="method">2 wants a login, 0 wants none.</param>
-    public FakeSocks(Func<SocksQuestion, CancellationToken, Task<Stream?>> open, byte method = 2)
+    /// <param name="method">2 wants a login, 0 wants none. Null: as Tor, which takes one from whoever has one.</param>
+    public FakeSocks(Func<SocksQuestion, CancellationToken, Task<Stream?>> open, byte? method = 2)
     {
         (_open, _method) = (open, method);
         _service = new LocalService(ServeAsync);
     }
 
-    public FakeSocks(Func<SocksQuestion, IPEndPoint?> find, byte method = 2)
+    public FakeSocks(Func<SocksQuestion, IPEndPoint?> find, byte? method = 2)
         : this(async (question, over) => find(question) is { } place ? await ConnectAsync(place, over) : null, method)
     {
     }
@@ -58,12 +58,13 @@ internal sealed class FakeSocks : IAsyncDisposable
     {
         var greeting = await ReadAsync(app, 2, over);
         var methods = await ReadAsync(app, greeting[1], over);
-        var isFine = methods.Contains(_method);
-        await app.WriteAsync((byte[])[5, isFine ? _method : (byte)255], over);
+        var method = _method ?? (methods.Contains((byte)2) ? (byte)2 : (byte)0);
+        var isFine = methods.Contains(method);
+        await app.WriteAsync((byte[])[5, isFine ? method : (byte)255], over);
         if (!isFine) return;
 
         byte[] user = [], password = [];
-        if (_method == 2)
+        if (method == 2)
         {
             Assert.Equal(1, (await ReadAsync(app, 1, over))[0]);
             user = await ReadAsync(app, (await ReadAsync(app, 1, over))[0], over);

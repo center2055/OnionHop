@@ -22,18 +22,20 @@ internal sealed class WholeConnection : IAsyncDisposable
     private readonly ComputerParts _computer;
     private readonly string _settings;
     private readonly UserData _data;
-    private readonly BridgeSupply _supply;
+
     private readonly ConcurrentQueue<Snapshot> _shown = new();
 
     private WholeConnection(ComputerParts computer, string settings, UserData data, RouteClient? web, Func<ConnectionParts, ConnectionParts> change)
     {
         (_computer, _settings, _data) = (computer, settings, data);
-        _supply = web is null ? new BridgeSupply(computer, data) : new BridgeSupply(data.PublicBridges, web.AskAsync, (_, _) => throw new NotSupportedException(), computer.Time, new Random(1), computer.Log);
-        Service = new ConnectionService(change(RealParts.Of(computer, data, _supply, new FakeTunnelHost(new CallLog()), web ?? new RouteClient(computer.Time))));
+        Supply = web is null ? new BridgeSupply(computer, data) : new BridgeSupply(data.PublicBridges, OnlyThroughTor(web), (_, _) => throw new NotSupportedException(), computer.Time, new Random(1), computer.Log);
+        Service = new ConnectionService(change(RealParts.Of(computer, data, Supply, new FakeTunnelHost(new CallLog()), web ?? new RouteClient(computer.Time))));
         Service.Changed += _shown.Enqueue;
     }
 
     public ConnectionService Service { get; }
+
+    public BridgeSupply Supply { get; }
 
     /// <param name="computer">Where it runs.</param>
     /// <param name="web">Knows the websites of the test. Null: the real ones.</param>
@@ -86,8 +88,12 @@ internal sealed class WholeConnection : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Service.DisposeAsync();
-        _supply.Dispose();
+        Supply.Dispose();
         await _data.DisposeAsync();
         Directory.Delete(_settings, recursive: true);
     }
+
+    /// <summary>The websites of a test are only behind its Tor. On any other way the question would really go out.</summary>
+    private static BridgeSupply.AskWeb OnlyThroughTor(RouteClient web) =>
+        (way, question, cancel) => way is WebWay.ThroughTor ? web.AskAsync(way, question, cancel) : throw new InvalidOperationException($"{question.Address} on the way {way}");
 }
