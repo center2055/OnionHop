@@ -1,3 +1,4 @@
+using System.Net;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -62,6 +63,29 @@ public sealed class HomeLayoutTests
         }
 
         Assert.True(problems.Count == 0, string.Join('\n', problems));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("192.0.2.144", 1000)]
+    [InlineData("192.0.2.144", 760)]
+    [InlineData("2001:db8:1111:2222:3333:4444:5555:6666", 1000)]
+    [InlineData("2001:db8:1111:2222:3333:4444:5555:6666", 760)]
+    public async Task The_address_is_the_largest_in_its_card_and_a_long_one_still_fits(string address, double width)
+    {
+        await using var bench = await AppBench.OpenAsync(Stage.Settings("de"));
+        (bench.Window.MinWidth, bench.Window.Width) = (0, width);
+        bench.Outside.Answer = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(address) };
+        bench.Window.Show();
+        await bench.Home.ToggleAddressCommand.ExecuteAsync(null);
+        bench.Settle();
+
+        var card = Find<Border>(bench, "Address");
+        var texts = card.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible && text.Text?.Length > 0).ToList();
+        var shown = texts.Single(text => text.Text == address);
+
+        Assert.True(Place(bench, card).Contains(Place(bench, shown)), $"{Place(bench, shown)} is not in {Place(bench, card)}.");
+        // One of version 6 is as wide as the card and no wider, so there its letters cannot be the largest.
+        if (address.Contains('.')) Assert.All(texts.Where(text => text != shown), other => Assert.True(Place(bench, other).Height < Place(bench, shown).Height));
     }
 
     private static IEnumerable<(string Name, Snapshot Now)> States()
