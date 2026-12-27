@@ -60,6 +60,17 @@ internal static class TlsSite
     /// <summary>A certificate for this name, by <see cref="Root"/>.</summary>
     public static X509Certificate2 For(string name, int startsInDays = -1, int endsInDays = 30) => Signed(Root, name, startsInDays, endsInDays);
 
+    /// <summary>A certificate for this name that nobody has signed but the website itself.</summary>
+    public static X509Certificate2 SelfSignedFor(string name)
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = new CertificateRequest($"CN={name}", key, HashAlgorithmName.SHA256);
+        var names = new SubjectAlternativeNameBuilder();
+        names.AddDnsName(name);
+        request.CertificateExtensions.Add(names.Build());
+        return Usable(request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30)));
+    }
+
     /// <summary>A certificate for this name, by somebody whom nobody trusts.</summary>
     public static X509Certificate2 StrangerFor(string name, int startsInDays = -1, int endsInDays = 30) => Signed(Stranger, name, startsInDays, endsInDays);
 

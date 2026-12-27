@@ -4,6 +4,7 @@ using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Text;
+using OnionHop.Core.Connecting;
 
 namespace OnionHop.Core.Net;
 
@@ -44,6 +45,7 @@ internal sealed class RouteClient(TimeProvider time, Certificates? certificates 
     private const int MostRedirects = 5;
 
     /// <exception cref="WebFailure">There is no usable answer, also when it took too long.</exception>
+    /// <exception cref="ReasonException">The bridge program on the way has ended (#74).</exception>
     /// <exception cref="OperationCanceledException">Only when the caller cancels (#65).</exception>
     public async Task<WebAnswer> AskAsync(WebWay way, WebQuestion question, CancellationToken cancel)
     {
@@ -57,6 +59,7 @@ internal sealed class RouteClient(TimeProvider time, Certificates? certificates 
         catch (Exception error) when (error is OperationCanceledException or HttpRequestException or IOException or SocketException)
         {
             cancel.ThrowIfCancellationRequested();
+            if (error.GetBaseException() is ReasonException here) throw here;
             throw new WebFailure(limit.IsCancellationRequested ? "It took too long" : Why(error));
         }
     }

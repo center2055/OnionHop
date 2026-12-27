@@ -45,6 +45,7 @@ public sealed class RouteClientTests
             using var handler = Client.HandlerFor(way);
             Assert.False(handler.UseProxy);
             Assert.False(handler.AllowAutoRedirect);
+            Assert.False(handler.UseCookies);
             Assert.NotNull(handler.ConnectCallback);
 
             // A website would see by the ticket that a visit through Tor and one without it are from the same computer.
@@ -130,17 +131,19 @@ public sealed class RouteClientTests
         Assert.Empty(other.Questions);
     }
 
-    /// <summary>The second one is good for another name, the third one is from an authority that nobody knows.</summary>
+    /// <summary>One is good for another name, one is signed only by itself, and one is from an authority that nobody knows.</summary>
     [Fact]
     public async Task The_certificate_is_always_checked()
     {
         await using var right = TlsSite.Page(Site, "hello");
         await using var wrongName = TlsSite.Page("other.example", "hello");
-        await using var tor = new FakeSocks(question => question.Port == 1 ? wrongName.EndPoint : right.EndPoint);
+        await using var selfSigned = TlsSite.Start(TlsSite.SelfSignedFor(Site), visit => visit.ReadHeadAsync());
+        await using var tor = new FakeSocks(question => question.Port switch { 1 => wrongName.EndPoint, 2 => selfSigned.EndPoint, _ => right.EndPoint });
         var way = new WebWay.ThroughTor(tor.Port, "a", "b");
 
         Assert.Equal("hello", (await Client.AskAsync(way, new WebQuestion(new Uri($"https://{Site}/")), Cancel)).Text);
         Assert.Equal("The certificate of the site is wrong", (await FailsAsync(way, $"https://{Site}:1/")).Message);
+        Assert.Equal("The certificate of the site is wrong", (await FailsAsync(way, $"https://{Site}:2/")).Message);
         var stranger = await Assert.ThrowsAsync<WebFailure>(() => new RouteClient(_time).AskAsync(way, new WebQuestion(new Uri($"https://{Site}/")), Cancel));
         Assert.Equal("The certificate of the site is wrong", stranger.Message);
         Assert.Equal("The address is not protected by https", (await FailsAsync(way, $"http://{Site}/")).Message);
@@ -183,7 +186,7 @@ public sealed class RouteClientTests
         {
             var head = await visit.ReadHeadAsync();
             lock (requests) requests.Add(head.Split("\r\n")[0]);
-            await visit.SendAsync(head.StartsWith("GET /next", StringComparison.Ordinal) ? "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nhere" : $"HTTP/1.1 302 Found\r\nLocation: {next}\r\nContent-Length: 0\r\n\r\n");
+            await visit.SendAsync(head.StartsWith("GET /next", StringComparison.Ordinal) ? "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nhere" : $"HTTP/1.1 302 Found\r\nLocation: {next}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
         });
         await using var other = TlsSite.Page("other.example", "here");
         await using var tor = new FakeSocks(question => question.Host == Site ? site.EndPoint : other.EndPoint);
@@ -199,13 +202,16 @@ public sealed class RouteClientTests
     [Fact]
     public async Task A_site_that_sends_us_in_circles_is_left()
     {
+        var visits = 0;
         await using var site = TlsSite.Start(TlsSite.For(Site), async visit =>
         {
             await visit.ReadHeadAsync();
+            Interlocked.Increment(ref visits);
             await visit.SendAsync("HTTP/1.1 302 Found\r\nLocation: /\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
         });
         await using var tor = new FakeSocks(_ => site.EndPoint);
         Assert.Equal("The site sends us in circles", (await FailsAsync(new WebWay.ThroughTor(tor.Port, "a", "b"), $"https://{Site}/")).Message);
+        Assert.Equal(6, visits);
     }
 
     [Theory]

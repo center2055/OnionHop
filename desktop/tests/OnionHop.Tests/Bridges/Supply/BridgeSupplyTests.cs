@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Connecting;
@@ -87,10 +88,32 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         await RenewedAsync(TimeSpan.FromMinutes(61));
         Assert.Equal(6, _bench.Asked.Count);
         await Task.Delay(50, Cancel);
-        await RenewedAsync(TimeSpan.FromDays(1));
+
+        // A click of the user two hours before the next one is as good, and the day begins anew.
+        _bench.Time.Advance(TimeSpan.FromHours(22));
+        Assert.Equal(LoadResult.Loaded, await Supply.LoadNewListsAsync(SupplyBench.Tor, "IR", Cancel));
+        _bench.Time.Advance(TimeSpan.FromHours(2));
+        await Task.Delay(50, Cancel);
         Assert.Equal(12, _bench.Asked.Count);
+        await RenewedAsync(TimeSpan.FromHours(22));
+        Assert.Equal(18, _bench.Asked.Count);
         await connection.CancelAsync();
         await renewal;
+    }
+
+    /// <summary>
+    /// A new version can bring newer lists than the last renewal. And a time in the future was written with a wrong clock:
+    /// without this check nothing would be renewed until then.
+    /// </summary>
+    [Theory]
+    [InlineData(-4)]
+    [InlineData(400)]
+    public async Task A_renewal_at_an_impossible_time_does_not_count_3_13(int days)
+    {
+        _bench.Data.PublicBridges.Update(saved => saved with { RenewedAt = _bench.Time.GetUtcNow().AddDays(days) });
+        if (days < 0) Assert.Null(Supply.RenewedAt);
+        _bench.Everything();
+        await KeepFreshForAsync(HeadStart, renewals: 1);
     }
 
     /// <summary>In 3.x a list counted as new after a request that failed, and stayed old for days (3.11).</summary>
@@ -110,8 +133,11 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         Assert.False(renewal.IsCompleted);
 
         // It is tried again the next day, or with the next connection.
+        _bench.Time.Advance(TimeSpan.FromHours(23));
+        await Task.Delay(50, Cancel);
+        Assert.Equal(9, _bench.Asked.Count);
         _bench.Everything();
-        await RenewedAsync(TimeSpan.FromDays(1));
+        await RenewedAsync(TimeSpan.FromHours(1));
         await connection.CancelAsync();
         await renewal;
     }
@@ -163,6 +189,18 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         Assert.Equal(isAsked, _bench.AskedPages.Contains(SupplyBench.Settings));
         Assert.DoesNotContain(SupplyBench.Defaults, _bench.AskedPages);
         Assert.NotNull(Supply.RenewedAt);
+    }
+
+    /// <summary>Tor can know a new block earlier than the list of countries in the program.</summary>
+    [Fact]
+    public async Task A_country_that_is_new_in_the_map_gets_its_bridges_too()
+    {
+        _bench.Everything();
+        var map = JsonNode.Parse(OnionHop.Tests.Bridges.Data.Read("circumvention-map.json"))!.AsObject();
+        map["de"] = map["ir"]!.DeepClone();
+        _bench.Says(SupplyBench.Map, map.ToJsonString());
+        await Supply.LoadNewListsAsync(SupplyBench.Tor, "DE", Cancel);
+        Assert.Contains(SupplyBench.Settings, _bench.AskedPages);
     }
 
     /// <summary>In 3.13 a list that was half as long took the place of the good one.</summary>
@@ -262,9 +300,35 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         Assert.Equal(3, _bench.Asked.Count);
         Assert.All(_bench.Asked, asked => Assert.Equal((new WebWay.ThroughProxy(proxy), "raw.githubusercontent.com"), (asked.Way, asked.Question.Address.Host)));
 
-        // Through Tor everything is still to be done.
+        // Through Tor everything is still to be done, also a moment later.
         Assert.Null(Supply.RenewedAt);
         Assert.Contains(BridgeList.Read(ListText.Line(Transport.WebTunnel, 1, 1))[0], Supply.Known.All);
+        await KeepFreshForAsync(HeadStart, renewals: 1);
+    }
+
+    /// <summary>What came two hours ago is no success of this click.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_click_that_brings_nothing_says_so(bool throughTor)
+    {
+        WebWay way = throughTor ? SupplyBench.Tor : new WebWay.Direct();
+        await _bench.Everything().Supply.LoadNewListsAsync(way, null, Cancel);
+        var renewed = Supply.RenewedAt;
+        _bench.Time.Advance(TimeSpan.FromHours(2));
+        foreach (var page in _bench.Pages.Keys.Where(page => page != SupplyBench.Map)) _bench.Pages.TryRemove(page, out _);
+        Assert.Equal(LoadResult.Failed, await Supply.LoadNewListsAsync(way, null, Cancel));
+        Assert.Equal(renewed, Supply.RenewedAt);
+    }
+
+    [Fact]
+    public async Task While_one_list_is_missing_a_second_click_loads_again()
+    {
+        _bench.Everything().Pages.TryRemove($"{SupplyBench.GitHub}webtunnel_tested.txt", out _);
+        await Supply.LoadNewListsAsync(new WebWay.Direct(), null, Cancel);
+        _bench.Everything();
+        Assert.Equal(LoadResult.Loaded, await Supply.LoadNewListsAsync(new WebWay.Direct(), null, Cancel));
+        Assert.Contains(BridgeList.Read(ListText.Line(Transport.WebTunnel, 1, 1))[0], _bench.List(Transport.WebTunnel));
     }
 
     [Theory]

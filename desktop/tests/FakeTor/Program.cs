@@ -87,6 +87,16 @@ static int PretendTransport()
 {
     string[] names = (Environment.GetEnvironmentVariable("TOR_PT_CLIENT_TRANSPORTS") ?? "").Split(',');
     Console.WriteLine("VERSION 1");
+
+    // A test can leave other words in the folder that a pluggable transport has for its state.
+    string words = Path.Combine(Environment.GetEnvironmentVariable("TOR_PT_STATE_LOCATION") ?? "", "faketransport.txt");
+    if (File.Exists(words))
+    {
+        Console.WriteLine(File.ReadAllText(words));
+        File.Delete(words);
+        Console.In.ReadToEnd();
+        return 0;
+    }
     if (Environment.GetEnvironmentVariable("TOR_PT_PROXY") is { Length: > 0 } proxy)
     {
         // The signs that the language of lyrebird allows in a login. Everything else has to be escaped.

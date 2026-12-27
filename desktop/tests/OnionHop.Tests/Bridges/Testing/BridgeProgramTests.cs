@@ -1,12 +1,16 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
+using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Engines;
 using OnionHop.Core.Net;
 using OnionHop.Core.Runtime;
+using OnionHop.Core.Storage;
 using OnionHop.Tests.Engines;
+using OnionHop.Tests.Fakes;
+using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Net;
 
 namespace OnionHop.Tests.Bridges.Testing;
@@ -75,6 +79,34 @@ public sealed class BridgeProgramTests : IAsyncDisposable
         var error = await Assert.ThrowsAsync<ReasonException>(() => BridgeProgram.StartAsync(Parts(), proxy, Cancel));
         Assert.Equal(new Reason(ReasonCode.TransportDidNotStart, "PROXY-ERROR failed to parse proxy config: invalid userinfo"), error.Reason);
         Assert.DoesNotContain(_log, line => line.Contains("secret", StringComparison.Ordinal) || line.Contains("jane", StringComparison.Ordinal));
+        Assert.Equal(0, EngineBench.Running(_folder));
+    }
+
+    /// <summary>A program that is not ready is of no use, and one that listens for the whole network at home must not be used.</summary>
+    [Theory]
+    [InlineData("", "It is not ready in time")]
+    [InlineData("CMETHOD obfs4 socks5 127.0.0.1:1", "It is not ready in time")]
+    [InlineData("CMETHODS DONE", "It has no port")]
+    [InlineData("CMETHOD obfs4 socks5 192.0.2.1:1\nCMETHODS DONE", "It has no port")]
+    [InlineData("CMETHOD-ERROR obfs4 not for jane:secret\nCMETHODS DONE", "CMETHOD-ERROR obfs4 not for [hidden]:[hidden]")]
+    public async Task A_program_that_does_not_get_ready_is_ended_and_named_74(string words, string why)
+    {
+        var time = new FastClock();
+        var parts = Parts(time: time);
+        var state = Directory.CreateDirectory(Path.Combine(parts.Folders.Data, "pt_state"));
+        var script = Path.Combine(state.FullName, "faketransport.txt");
+        await File.WriteAllTextAsync(script, words, Cancel);
+        var start = BridgeProgram.StartAsync(parts, new UpstreamProxy(UpstreamProxyKind.Https, "192.0.2.1", 1080, "jane", "secret"), Cancel);
+        if (why.Contains("time", StringComparison.Ordinal))
+        {
+            // It takes them away when it has said them.
+            await EngineBench.UntilAsync(() => !File.Exists(script));
+            Assert.False(start.IsCompleted);
+            time.Advance(TimeSpan.FromSeconds(10));
+        }
+
+        var error = await Assert.ThrowsAsync<ReasonException>(() => start.WaitAsync(FakeTorLab.Patience, Cancel));
+        Assert.Equal(new Reason(ReasonCode.TransportDidNotStart, why), error.Reason);
         Assert.Equal(0, EngineBench.Running(_folder));
     }
 
@@ -154,13 +186,24 @@ public sealed class BridgeProgramTests : IAsyncDisposable
         else Assert.Equal(ReasonCode.TransportDidNotStart, (await Assert.ThrowsAsync<ReasonException>(() => connection)).Reason.Code);
     }
 
-    private EngineParts Parts(Func<Process, IDisposable>? tieToUs = null)
+    /// <summary>With the real parts. The program here has no port, so the question ends on this computer.</summary>
+    [Fact]
+    public async Task After_a_question_to_Tor_no_program_is_left_74()
+    {
+        await using var data = await UserData.OpenAsync(Path.Combine(_folder, "settings"), SystemKind.Linux, new FakeSecretProtection(), TimeProvider.System, _log.Enqueue);
+        using var supply = new BridgeSupply(data, Parts(), new Random(1));
+        var answer = Assert.IsType<TorsAnswer.NoAnswer>(await supply.AskTorAsync(null, null, "IR", Cancel));
+        Assert.Equal(ReasonCode.TransportDidNotStart, answer.Why?.Code);
+        Assert.Equal(0, EngineBench.Running(_folder));
+    }
+
+    private EngineParts Parts(Func<Process, IDisposable>? tieToUs = null, TimeProvider? time = null)
     {
         var folders = new EngineFolders(_folder);
         Directory.CreateDirectory(folders.Data);
         EngineBench.CopyFakeTor(Path.Combine(folders.Tor, "pluggable_transports"), "lyrebird");
         Assert.True(File.Exists(TransportPrograms.FullPath(folders, Systems.Current)));
-        return new EngineParts(folders, tieToUs, TimeProvider.System, _log.Enqueue);
+        return new EngineParts(folders, tieToUs, time ?? TimeProvider.System, _log.Enqueue);
     }
 
     private sealed class Nothing : IDisposable

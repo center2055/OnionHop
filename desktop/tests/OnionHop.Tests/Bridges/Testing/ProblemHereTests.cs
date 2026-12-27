@@ -92,6 +92,7 @@ public sealed class ProblemHereTests : IAsyncDisposable
         if (programReachesThem) _internet.GoodForProgram.Add("2001:db8::2");
         var report = await _internet.TestAsync([.. Enumerable.Range(1, obfs4).Select(Obfs4), .. Enumerable.Range(1, webTunnel).Select(WebTunnel)]);
         Assert.Equal(expected, report.Problem?.Code);
+        Assert.Equal(expected is not null, _internet.Log.Contains($"Bridge test: {report.Problem}"));
         Assert.Equal(webTunnel, report.Answered.Count());
     }
 

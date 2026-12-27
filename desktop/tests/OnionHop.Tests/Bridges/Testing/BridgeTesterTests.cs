@@ -119,8 +119,45 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         if (expected == TestAnswer.Works) Assert.Equal(shownName, Assert.Single(shown));
     }
 
+    /// <summary>Somebody on the way who answers in the name of the website could answer everything.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_website_that_nobody_vouches_for_is_silent(bool isSelfSigned)
+    {
+        var certificate = isSelfSigned ? TlsSite.SelfSignedFor("site1.example") : TlsSite.StrangerFor("site1.example");
+        _internet.Site("site1.example", "198.51.100.1", TlsSite.Start(certificate, visit => visit.SendAsync(Servers.Switching)));
+        Assert.Equal(TestAnswer.Silent, await _internet.TestOneAsync(WebTunnel(1)));
+    }
+
+    /// <summary>Else each dead bridge would hold a connection for minutes, and the provider would see all of them together.</summary>
+    [Fact]
+    public async Task A_server_that_gives_a_wrong_answer_is_left_at_once()
+    {
+        var isAlone = new TaskCompletionSource();
+        _internet.Site("site1.example", "198.51.100.1", new LocalService(async (visitor, over) =>
+        {
+            await visitor.WriteAsync("SSH-2.0-Nothing\r\n\r\n"u8.ToArray(), over);
+            try
+            {
+                while (await visitor.ReadAsync(new byte[4096], over) > 0)
+                {
+                }
+            }
+            catch (IOException)
+            {
+                // It hung up in a hurry.
+            }
+
+            isAlone.SetResult();
+        }));
+        Assert.Equal(TestAnswer.Silent, await _internet.TestOneAsync(WebTunnel(1)));
+        await isAlone.Task.WaitAsync(TimeSpan.FromSeconds(5), Cancel);
+    }
+
     [Theory]
     [InlineData(" servername=***")]
+    [InlineData(" servername=*** sni-imitation=site1.example")]
     [InlineData(" sni-imitation=,a")]
     [InlineData(" addr=:::")]
     [InlineData(" addr=192.0.2.1:99999")]

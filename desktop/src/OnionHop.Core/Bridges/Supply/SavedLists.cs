@@ -65,9 +65,7 @@ internal sealed record SavedLists(
     {
         try
         {
-            var saved = JsonSerializer.Deserialize(json, SupplyJson.Default.SavedLists);
-            SavedList?[] lists = [saved?.Obfs4, saved?.WebTunnel, saved?.Plain, saved?.BuiltIn, saved?.FromTor?.List];
-            return lists.Any(list => list?.Lines.IsDefault == true) ? null : saved;
+            return JsonSerializer.Deserialize(json, SupplyJson.Default.SavedLists);
         }
         catch (JsonException)
         {
