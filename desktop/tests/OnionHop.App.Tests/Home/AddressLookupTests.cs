@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
 using OnionHop.App.Home;
@@ -75,7 +74,7 @@ public sealed class AddressLookupTests
         _outside.Thinking = thinking.Task;
         using var stop = new CancellationTokenSource();
         var window = new BusyWindow();
-        var looking = window.Begin(() => Look().FindAsync(9050, stop.Token));
+        var looking = window.On(() => Look().FindAsync(9050, stop.Token));
 
         await Task.Run(() => thinking.SetException(new HttpRequestException("The proxy is gone.")), TestContext.Current.CancellationToken);
         await stop.CancelAsync();
@@ -120,34 +119,4 @@ public sealed class AddressLookupTests
     }
 
     private AddressLookup Look() => new(_outside.Parts.Web, _time);
-
-    /// <summary>What comes back to the thread of the window waits until the test lets it go on.</summary>
-    private sealed class BusyWindow : SynchronizationContext
-    {
-        private readonly ConcurrentQueue<Action> _waiting = new();
-
-        public Task<string?> Begin(Func<Task<string?>> work) => On(work);
-
-        public void GoOn() => On(() =>
-        {
-            while (_waiting.TryDequeue(out var next)) next();
-            return true;
-        });
-
-        public override void Post(SendOrPostCallback d, object? state) => _waiting.Enqueue(() => d(state));
-
-        private T On<T>(Func<T> work)
-        {
-            var before = Current;
-            SetSynchronizationContext(this);
-            try
-            {
-                return work();
-            }
-            finally
-            {
-                SetSynchronizationContext(before);
-            }
-        }
-    }
 }

@@ -20,10 +20,16 @@ internal static partial class ReleaseList
     public static async Task<IReadOnlyList<string>> ReadAsync(HttpMessageHandler web, UpdateChannel channel, CancellationToken cancel)
     {
         using var client = new HttpClient(web) { Timeout = Timeout.InfiniteTimeSpan, MaxResponseContentBufferSize = MostBytes };
-        if (channel == UpdateChannel.Preview) return TagsIn(await client.GetStringAsync(AllTags, cancel));
+        if (channel == UpdateChannel.Stable)
+        {
+            using var answer = await client.GetAsync(Latest, HttpCompletionOption.ResponseHeadersRead, cancel);
+            if (answer.Headers.Location is not { } place || TagIn(place) is not { } tag) throw new HttpRequestException("GitHub did not name a release.");
 
-        using var answer = await client.GetAsync(Latest, HttpCompletionOption.ResponseHeadersRead, cancel);
-        return answer.Headers.Location is { } place && TagIn(place) is { } tag ? [tag] : throw new HttpRequestException("GitHub did not name a release.");
+            // The newest one can be one of the Android app.
+            if (AppVersion.Parse(tag) is not null) return [tag];
+        }
+
+        return TagsIn(await client.GetStringAsync(AllTags, cancel));
     }
 
     /// <summary>For the browser of the user. Whatever a server says, it leads to a release of this repository.</summary>

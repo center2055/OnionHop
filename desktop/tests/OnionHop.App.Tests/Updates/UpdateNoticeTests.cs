@@ -65,7 +65,7 @@ public sealed class UpdateNoticeTests
         {
             using var stop = new CancellationTokenSource();
             var notice = new UpdateNotice(outside.Parts.Web, folder.FullName, "v4.0.0", time, log.Add);
-            var asking = notice.KeepAskingAsync(9050, () => UpdateChannel.Stable, () => answers++, stop.Token);
+            var asking = notice.KeepAskingAsync(9050, UpdateChannel.Stable, () => answers++, stop.Token);
             for (var hour = 0; hour < 11; hour++) time.Advance(TimeSpan.FromHours(1));
             await stop.CancelAsync();
             await asking;
@@ -76,6 +76,44 @@ public sealed class UpdateNoticeTests
         Assert.Equal((2, isAnswered ? 0 : 2), (answers, log.Count));
         Assert.All(log, line => Assert.StartsWith("The question for a new version got no answer", line, StringComparison.Ordinal));
         folder.Delete(recursive: true);
+    }
+
+    /// <summary>A full disk, or a folder that nobody may write to. It asked every half minute then.</summary>
+    [Fact]
+    public async Task Once_a_day_is_enough_also_when_the_answer_cannot_be_saved()
+    {
+        var outside = new FakeOutside("", new FirstOpening(IsNew: false, Taken: null)) { Answer = _ => LeadsTo("https://github.com/center2055/OnionHop/releases/tag/v4.0.1") };
+        var time = new FakeTimeProvider(Homes.Noon);
+        using var stop = new CancellationTokenSource();
+        var notice = new UpdateNotice(outside.Parts.Web, Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}", "not there"), "v4.0.0", time, _ => { });
+
+        var asking = notice.KeepAskingAsync(9050, UpdateChannel.Stable, () => { }, stop.Token);
+        for (var minute = 0; minute < 60; minute++) time.Advance(TimeSpan.FromMinutes(1));
+        await stop.CancelAsync();
+        await asking;
+
+        Assert.Equal([Latest], outside.Asked);
+        Assert.Equal("v4.0.1", notice.Known(UpdateChannel.Stable));
+    }
+
+    /// <summary>Tor stops in the middle of the question, and both are told at once.</summary>
+    [Fact]
+    public async Task A_question_that_breaks_off_with_the_connection_does_not_count()
+    {
+        var thinking = new TaskCompletionSource();
+        var outside = new FakeOutside("", new FirstOpening(IsNew: false, Taken: null)) { Thinking = thinking.Task };
+        var log = new List<string>();
+        using var stop = new CancellationTokenSource();
+        var window = new BusyWindow();
+        var notice = new UpdateNotice(outside.Parts.Web, Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}"), "v4.0.0", new FakeTimeProvider(Homes.Noon), log.Add);
+        var asking = window.On(() => notice.AskAsync(9050, UpdateChannel.Stable, stop.Token));
+
+        await Task.Run(() => thinking.SetException(new HttpRequestException("The proxy is gone.")), TestContext.Current.CancellationToken);
+        await stop.CancelAsync();
+        window.GoOn();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asking);
+        Assert.Empty(log);
     }
 
     [AvaloniaFact]
@@ -122,6 +160,43 @@ public sealed class UpdateNoticeTests
         bench.Settle();
         Assert.Equal("Version 4.0.2 is out", bench.Window.Model.UpdateText);
         Assert.Single(bench.Outside.Asked);
+    }
+
+    /// <summary>The answer about finished versions says nothing about the others, and the choice would only count on the next day.</summary>
+    [AvaloniaFact]
+    public async Task Whoever_chooses_previews_does_not_wait_until_tomorrow()
+    {
+        await using var bench = await OpenAsync();
+        bench.Outside.Answer = question => question.AbsolutePath.EndsWith("latest", StringComparison.Ordinal)
+            ? LeadsTo("https://github.com/center2055/OnionHop/releases/tag/v4.0.0")
+            : HomeViewModelTests.Says("003f1a2b refs/tags/v4.1.0-beta.1\n");
+        await WaitAsync(bench, UpdateNotice.HeadStart);
+        Assert.Null(bench.Window.Model.UpdateText);
+
+        bench.Data.Settings.Update(settings => settings.With(SettingsRegistry.UpdateChannel, UpdateChannel.Preview));
+        await WaitAsync(bench, UpdateNotice.HeadStart);
+        Assert.Equal("Version 4.1.0-beta.1 is out", bench.Window.Model.UpdateText);
+
+        // There and back again asks nobody.
+        bench.Data.Settings.Update(settings => settings.With(SettingsRegistry.UpdateChannel, UpdateChannel.Stable));
+        await WaitAsync(bench, UpdateNotice.HeadStart);
+        bench.Data.Settings.Update(settings => settings.With(SettingsRegistry.UpdateChannel, UpdateChannel.Preview));
+        await WaitAsync(bench, UpdateNotice.HeadStart);
+        Assert.Equal(2, bench.Outside.Asked.Count);
+    }
+
+    /// <summary>GitHub calls a release of the Android app the newest one, if nobody has told it otherwise (3.13).</summary>
+    [AvaloniaFact]
+    public async Task Behind_a_release_of_the_Android_app_the_one_of_the_desktop_is_found()
+    {
+        await using var bench = await OpenAsync();
+        bench.Outside.Answer = question => question.AbsolutePath.EndsWith("latest", StringComparison.Ordinal)
+            ? LeadsTo("https://github.com/center2055/OnionHop/releases/tag/android-9")
+            : HomeViewModelTests.Says("003f1a2b refs/tags/android-9\n003f1a2b refs/tags/v4.0.1\n003f1a2b refs/tags/v4.99.1\n");
+
+        await WaitAsync(bench, UpdateNotice.HeadStart);
+
+        Assert.Equal("Version 4.0.1 is out", bench.Window.Model.UpdateText);
     }
 
     [AvaloniaTheory]

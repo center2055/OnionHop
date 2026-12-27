@@ -20,6 +20,9 @@ internal enum VersionStage
 /// </summary>
 internal sealed partial record AppVersion(Version Number, VersionStage Stage, int Step) : IComparable<AppVersion>
 {
+    /// <summary>3.99.x are the previews of 4.0, without a word in the tag.</summary>
+    private const int MinorOfPreviews = 99;
+
     /// <summary>Null: no version of the desktop.</summary>
     public static AppVersion? Parse(string tag)
     {
@@ -30,7 +33,7 @@ internal sealed partial record AppVersion(Version Number, VersionStage Stage, in
         var number = new Version(numbers[0], numbers[1], numbers[2], numbers[3]);
         var stage = match.Groups[2].Value switch
         {
-            "" => VersionStage.Finished,
+            "" when number.Minor != MinorOfPreviews => VersionStage.Finished,
             "alpha" => VersionStage.Alpha,
             "beta" => VersionStage.Beta,
             "rc" => VersionStage.Candidate,

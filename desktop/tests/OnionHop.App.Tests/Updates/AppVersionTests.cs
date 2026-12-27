@@ -12,6 +12,7 @@ public sealed class AppVersionTests
     [InlineData("v4.0.0-beta.2", "4.0.0.0", "Beta", 2)]
     [InlineData("v4.1-rc1", "4.1.0.0", "Candidate", 1)]
     [InlineData("v4.0.0-pre", "4.0.0.0", "Preview", 0)]
+    [InlineData("v3.99.4", "3.99.4.0", "Preview", 0)]
     public void A_tag_of_the_desktop_is_a_version(string tag, string number, string stage, int step) =>
         Assert.Equal(new AppVersion(Version.Parse(number), Enum.Parse<VersionStage>(stage), step), AppVersion.Parse(tag));
 
@@ -51,6 +52,9 @@ public sealed class AppVersionTests
     [InlineData("v4.1.0", "v4.1.0-rc.3", null, null)]
     [InlineData("v4.0.0", "android-v9.0.0 v9.0.0-android v4.0.2 latest", "v4.0.2", "v4.0.2")]
     [InlineData("v3.99.0", "v4.0.0-beta.1 v3.13.1", null, "v4.0.0-beta.1")]
+    [InlineData("v3.13.0", "v3.99.2 v3.13.1", "v3.13.1", "v3.99.2")]
+    [InlineData("v3.99.0", "v3.99.1", null, "v3.99.1")]
+    [InlineData("v3.99.0", "v3.99.1 v4.0", "v4.0", "v4.0")]
     [InlineData("a build of my own", "v4.0.1", null, null)]
     [InlineData("v4.0.0", "", null, null)]
     public void Only_a_newer_one_is_told_and_an_unfinished_one_only_to_those_who_want_it(string own, string tags, string? stable, string? preview)

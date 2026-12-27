@@ -12,7 +12,7 @@ internal sealed class UpdateWatch : IDisposable
     private readonly Store<AppSettings> _settings;
     private readonly SnapshotSource _source;
     private readonly Action<Action> _post;
-    private int? _port;
+    private (int Port, UpdateChannel Channel)? _asks;
     private CancellationTokenSource? _stop;
 
     /// <param name="notice">Asks.</param>
@@ -58,14 +58,14 @@ internal sealed class UpdateWatch : IDisposable
     private void Follow()
     {
         var now = _source.Current;
-        int? port = IsWanted && now.State is ConnectionState.Connected && StateWord.IsCertain(now) ? now.Ports?.Socks : null;
-        if (port == _port) return;
-        _port = port;
+        (int, UpdateChannel)? asks = IsWanted && now is { State: ConnectionState.Connected, Ports.Socks: var port } && StateWord.IsCertain(now) ? (port, Channel) : null;
+        if (asks == _asks) return;
+        _asks = asks;
         _stop?.Cancel();
         _stop = null;
-        if (port is not { } tor) return;
+        if (asks is not (var tor, var channel)) return;
         _stop = new CancellationTokenSource();
-        _ = _notice.KeepAskingAsync(tor, () => Channel, () => _post(Show), _stop.Token);
+        _ = _notice.KeepAskingAsync(tor, channel, () => _post(Show), _stop.Token);
     }
 
     private void Show()
