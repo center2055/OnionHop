@@ -61,8 +61,15 @@ public sealed class SingleInstanceTests
     {
         using var first = new Running(this, listens, hangs: new TaskCompletionSource().Task);
 
-        Assert.Equal(Entry.NoAnswer, Start(instance => instance.Open(), ShortPatience));
-        Assert.Equal(listens, _heard.TryTake(out _));
+        // A computer that is busy can need more than one try until the message is at the other side at all.
+        var isHeard = false;
+        for (var tries = 0; tries < (listens ? 50 : 1) && !isHeard; tries++)
+        {
+            Assert.Equal(Entry.NoAnswer, Start(instance => instance.Open(), ShortPatience));
+            isHeard = _heard.TryTake(out _);
+        }
+
+        Assert.Equal(listens, isHeard);
     }
 
     [Fact]

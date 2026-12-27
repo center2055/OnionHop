@@ -37,6 +37,19 @@ public sealed class ReachTests
         Assert.Empty(ProblemsOf(bench.Window));
     }
 
+    /// <summary>What a screen reader says about a button that is only a sign.</summary>
+    [AvaloniaFact]
+    public async Task The_signs_in_the_window_say_what_they_do()
+    {
+        await using var bench = await AppBench.OpenAsync(Stage.Settings("de"));
+        bench.Window.HasOwnBar = true;
+        bench.Window.Show();
+        Stage.Settle();
+
+        var names = bench.Window.GetVisualDescendants().OfType<Button>().Where(button => button.Name?.EndsWith("Button", StringComparison.Ordinal) == true).ToDictionary(button => button.Name!, button => Peer(button).GetName());
+        Assert.Equal("Menü einklappen, Minimieren, Maximieren, Schließen", $"{names["FoldButton"]}, {names["MinimizeButton"]}, {names["MaximizeButton"]}, {names["CloseButton"]}");
+    }
+
     /// <summary>
     /// Whoever uses the keyboard has to see where they are, in light and dark. So as many points as the control has along its
     /// edges have to change clearly, which a caret alone does not do.
@@ -92,10 +105,13 @@ public sealed class ReachTests
 
         return
         [
-            .. used.Where(control => string.IsNullOrWhiteSpace(Peer(control).GetName())).Select(control => $"{Describe(control)} has no name"),
+            .. used.Where(control => !HasName(control)).Select(control => $"{Describe(control)} has no name"),
             .. used.Where(control => Peer(control).GetAutomationControlType() is AutomationControlType.Custom or AutomationControlType.None).Select(control => $"{Describe(control)} has no role"),
             .. used.Where(control => control.IsEffectivelyEnabled && !IsReached(control)).Select(control => $"{Describe(control)} cannot be reached"),
         ];
+
+        // A sign without a name says the kind of its drawing.
+        static bool HasName(Control control) => Peer(control).GetName() is { } name && !string.IsNullOrWhiteSpace(name) && !name.StartsWith("Avalonia.", StringComparison.Ordinal);
 
         // Inside a list Tab goes to one line and the arrow keys to the others.
         bool IsReached(Control control) => reached.Contains(control)
