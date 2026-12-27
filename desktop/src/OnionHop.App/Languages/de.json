@@ -282,6 +282,7 @@
   "protect.block": "Internet blockieren, wenn Tor ausfällt",
   "protect.blockHint": "Kill-Switch. So geht nichts aus Versehen ohne Tor hinaus.",
   "protect.blockOff": "Kill-Switch. Aus: Programme, die sich selbst an den Netzwerkadapter binden, kommen an Tor vorbei, etwa manche Torrent-Programme und Anrufe im Browser.",
+  "protect.blockLater": "Kill-Switch. Diese Vorschau hat ihn noch nicht, also wird nichts blockiert.",
   "protect.blockNot": "Kill-Switch. Auf diesem System nur für den ganzen Computer.",
   "protect.share": "LAN-Freigabe",
   "protect.shareAddress": "{0} für andere Geräte",

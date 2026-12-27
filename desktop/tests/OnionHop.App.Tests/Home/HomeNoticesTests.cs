@@ -85,9 +85,25 @@ public sealed class HomeNoticesTests
     {
         var settings = Homes.Settings(mode);
 
-        Assert.Equal("Kill switch. Nothing leaves without Tor by accident.", Homes.Show(Snapshots.Off, settings.With(SettingsRegistry.Block, true)).Protection.Hint);
         Assert.Contains("can get past Tor, such as some torrent programs and calls in a browser", Homes.Show(Homes.Connected(All), settings.With(SettingsRegistry.Block, false)).Protection.Hint, StringComparison.Ordinal);
         Assert.Equal("Your computer goes through Tor", Homes.Show(Homes.Connected(All), Homes.Settings(CoverageMode.Computer).With(SettingsRegistry.Block, false)).Headline);
+    }
+
+    /// <summary>The switch is on for everybody from the start, but the block comes with step 19. Only one that stands may be promised.</summary>
+    [Theory]
+    [InlineData(CoverageMode.Computer, SystemKind.Windows)]
+    [InlineData(CoverageMode.Apps, SystemKind.Windows)]
+    [InlineData(CoverageMode.Computer, SystemKind.Linux)]
+    public void A_switch_that_is_on_does_not_promise_a_block_that_this_version_does_not_have(CoverageMode mode, SystemKind system)
+    {
+        const string Nothing = "Kill switch. This preview does not have it yet, so nothing is blocked.";
+        var (settings, facts) = (Homes.Settings(mode).With(SettingsRegistry.Block, true), Homes.Facts with { System = system });
+        var on = Homes.Connected(mode == CoverageMode.Apps ? new Coverage.SomeApps(Homes.Apps) : All);
+
+        Assert.Equal(Nothing, Homes.Show(Snapshots.Off, settings, facts: facts).Protection.Hint);
+        Assert.Equal(Nothing, Homes.Show(on, settings, facts: facts with { NotTaken = ReasonCode.NotInThisVersion }).Protection.Hint);
+        Assert.Equal(Nothing, Homes.Show(Homes.Connected(), settings, facts: Homes.Facts with { NotTaken = ReasonCode.NotInThisVersion }).Protection.Hint);
+        Assert.Equal("Kill switch. Nothing leaves without Tor by accident.", Homes.Show(on with { TrafficBlocked = true }, settings, facts: facts).Protection.Hint);
     }
 
     /// <summary>The block is still switched on, and that is why the change was not taken.</summary>

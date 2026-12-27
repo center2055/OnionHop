@@ -15,7 +15,7 @@ public sealed partial class LanguageFilesTests
     private static readonly IReadOnlyList<string> NotInPersianYet =
         ["nav.pages", "page.later", "tray.open", "window.minimize", "window.maximize", "window.restore", "search.clear",
         "home.awayOffline", "home.onMostSites", "home.tooSoon", "home.oldRoute", "home.proxyIsNotSet", "home.proxyTaken", "home.noDesktop", "home.otherExit", "home.notTaken", "home.later", "home.hole", "home.noTunnelHead", "home.noTunnelText", "home.tunnelBack", "home.wereOutside", "home.foreignProxy", "home.onlyOldIp", "home.listsLater", "home.blockLater", "home.signInOff", "home.chooseApps", "note.sitesUnused", "note.oldApps", "note.someSites", "note.someAndSites", "note.othersAndSites", "reason.notInThisVersion", "explain.notInThisVersion", "reason.notInThisVersionBlock", "explain.notInThisVersionBlock", "reason.notUndone", "explain.notUndone", "reason.proxySettings", "explain.proxySettings", "explain.proxyAndSnowflake",
-        "exit.oneRelay", "protect.proxyMissing", "protect.blockOff", "choice.reconnects", "button.command",
+        "exit.oneRelay", "protect.proxyMissing", "protect.blockOff", "protect.blockLater", "choice.reconnects", "button.command",
         "home.closedHead", "home.closedText", "button.anyway", "address.copyShared",
         "address.artiHop", "address.askProxy", "address.ofProxy", "common.cancel", "button.load",
         "bridges.title", "bridges.text", "bridges.ask", "bridges.load", "bridges.asking", "bridges.loading", "bridges.got", "bridges.none", "bridges.noAnswer", "bridges.clock", "bridges.loaded", "bridges.upToDate", "bridges.noList", "bridges.wayChanges",

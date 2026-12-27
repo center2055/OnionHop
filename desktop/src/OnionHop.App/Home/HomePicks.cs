@@ -72,9 +72,11 @@ internal static class HomePicks
         }
 
         // Only Windows knows from which program a connection comes when it decides whether to block it.
-        return mode == CoverageMode.Apps && home.Facts.System != SystemKind.Windows
-            ? new HomeSwitch(IsBlock: true, texts["protect.block"], texts["protect.blockNot"], IsOn: false, CanChange: false)
-            : new HomeSwitch(IsBlock: true, texts["protect.block"], texts[settings.Get(SettingsRegistry.Block) ? "protect.blockHint" : "protect.blockOff"], settings.Get(SettingsRegistry.Block));
+        if (mode == CoverageMode.Apps && home.Facts.System != SystemKind.Windows) return new HomeSwitch(IsBlock: true, texts["protect.block"], texts["protect.blockNot"], IsOn: false, CanChange: false);
+
+        // It is on for everybody from the start, but the block only comes with step 19. Only one that stands is promised.
+        var isOn = settings.Get(SettingsRegistry.Block);
+        return new HomeSwitch(IsBlock: true, texts["protect.block"], texts[!isOn ? "protect.blockOff" : home.Now.TrafficBlocked ? "protect.blockHint" : "protect.blockLater"], isOn);
     }
 
     public static ImmutableArray<Choice> Modes(Texts texts) =>

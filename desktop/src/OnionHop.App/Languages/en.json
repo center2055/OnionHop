@@ -282,6 +282,7 @@
   "protect.block": "Block the internet if Tor drops",
   "protect.blockHint": "Kill switch. Nothing leaves without Tor by accident.",
   "protect.blockOff": "Kill switch. Off: programs that tie themselves to the network adapter can get past Tor, such as some torrent programs and calls in a browser.",
+  "protect.blockLater": "Kill switch. This preview does not have it yet, so nothing is blocked.",
   "protect.blockNot": "Kill switch. On this system only for the whole computer.",
   "protect.share": "LAN sharing",
   "protect.shareAddress": "{0} for other devices",
