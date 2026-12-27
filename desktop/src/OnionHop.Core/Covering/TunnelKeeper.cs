@@ -73,8 +73,10 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     /// </summary>
     public bool IsComingBack => _isComingBack;
 
+    /// <summary>Asks the user. Not if the tunnel has just been lost: that ends the connection, and the question would be for nothing.</summary>
     public async Task<Reason?> AskPermissionAsync(CancellationToken cancel)
     {
+        if (await WhyLostAsync(cancel).ConfigureAwait(false) is { } lost) return lost;
         var refusal = await _parts.Host.AskPermissionAsync(cancel).ConfigureAwait(false);
         _hasPermission = refusal is null;
         return refusal;
@@ -149,9 +151,7 @@ internal sealed class TunnelKeeper : IAsyncDisposable
         var carrying = await _parts.Check(standing.Plan, _engine.Session, cancel).ConfigureAwait(false);
 
         // It can end while it is looked at, and then nobody may be called connected first.
-        Reason? lost = null;
-        await InTurnAsync(() => lost = _whyLost).WaitAsync(cancel).ConfigureAwait(false);
-        if (lost is not null) return lost;
+        if (await WhyLostAsync(cancel).ConfigureAwait(false) is { } lost) return lost;
         _tell(now => now with { Tunnel = carrying });
         return carrying == TunnelCarrying.No ? new Reason(ReasonCode.TunnelNotCarrying) : null;
     }
@@ -190,18 +190,24 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     private void Hear(HelperEvent said) => _inOrder.Writer.TryWrite(() => TakeAsync(said));
 
     /// <summary>The helper itself has ended, and the tunnel with it. The next one needs the rights again.</summary>
-    private void Lose(Reason why)
-    {
-        _hasPermission = false;
+    private void Lose(Reason why) =>
         _ = InTurnAsync(() =>
         {
+            _hasPermission = false;
             if (_standing is not null) TellLeftovers();
             GiveUp(why);
         });
-    }
 
     /// <summary>Only a helper can put back the rest, the next one at its start.</summary>
     private void TellLeftovers() => _tell(now => now with { RepairNeeded = true, CleanUpNeeded = true });
+
+    /// <summary>Everything the helper has said until now counts.</summary>
+    private async Task<Reason?> WhyLostAsync(CancellationToken cancel)
+    {
+        Reason? lost = null;
+        await InTurnAsync(() => lost = _whyLost).WaitAsync(cancel).ConfigureAwait(false);
+        return lost;
+    }
 
     /// <summary>What the tunnel does from now on was wanted.</summary>
     private Task BeforeOwnChangeAsync() => InTurnAsync(() => (_isUp, _whyLost) = (false, null));
