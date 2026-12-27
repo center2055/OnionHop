@@ -120,6 +120,29 @@ public sealed class ReconnectTests
         await bench.UntilAsync<ConnectionState.Connected>();
     }
 
+    /// <summary>A whole evening without internet began once, and the reason is not Tor, also when new engines are tried meanwhile.</summary>
+    [Fact]
+    public async Task No_internet_is_said_since_it_began_and_as_the_cause()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        (bench.OnCheck, bench.OnInternet) = (_ => Task.FromResult<Reason?>(NoPage), _ => Task.FromResult(false));
+        bench.Engine.Script = session => session.Report(5);
+        bench.Network.MoveTo(null);
+        await bench.RunUntilAsync(_ => bench.Engine.Starts.Count == 4, step: 5);
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.NoInternet, step: 5);
+
+        Assert.Single(bench.Shown.Select(shot => shot.State).OfType<ConnectionState.NoInternet>().Select(state => state.Since).Distinct());
+        Assert.All(bench.Shown.Select(shot => shot.State).OfType<ConnectionState.Reconnecting>(), state => Assert.Equal(ReasonCode.NothingGetsOut, state.Cause.Code));
+
+        // Then somebody answers, and Tor still does not work. That is something else.
+        bench.OnInternet = _ => Task.FromResult(true);
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Reconnecting { Cause.Code: not ReasonCode.NothingGetsOut, NextTry: not null }, step: 5);
+        bench.OnInternet = _ => Task.FromResult(false);
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.NoInternet, step: 5);
+        Assert.Equal(2, bench.Shown.Select(shot => shot.State).OfType<ConnectionState.NoInternet>().Select(state => state.Since).Distinct().Count());
+    }
+
     /// <summary>The engine that has its circuits is worth more than a new one, so it stays as long as nobody at all answers.</summary>
     [Fact]
     public async Task Without_internet_the_engine_waits_and_goes_on()

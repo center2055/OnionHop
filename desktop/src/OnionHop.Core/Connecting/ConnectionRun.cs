@@ -171,7 +171,7 @@ internal sealed class ConnectionRun
         if (usesOtherExit) end = await TryAllAsync(plan, _request.Route with { Exit = null }, cancel).ConfigureAwait(false);
 
         if (end.Link is not { } link) return RoundEnd.Failed(await WithoutWayOutAsync(end.Reason!, cancel).ConfigureAwait(false));
-        _worked = link.Way.Transport;
+        (_worked, _run.OfflineSince) = (link.Way.Transport, null);
         _run.Ways.RememberCountry(_request.Bridges.Country);
         _run.Tell(now => now with { Notices = usesOtherExit ? now.Notices | ConnectionNotices.OtherExit : now.Notices & ~ConnectionNotices.OtherExit });
         return end;
@@ -227,6 +227,7 @@ internal sealed class ConnectionRun
         var isOffline = why.Code is ReasonCode.NoNetwork or ReasonCode.NothingGetsOut;
         if (isOffline && pause > LongestPauseWithoutInternet) pause = LongestPauseWithoutInternet;
         var now = _parts.Time.GetUtcNow();
+        _run.OfflineSince = isOffline ? _run.OfflineSince ?? now : null;
         await UnlessOvertakenAsync(WaitAsync, () => true, stop).ConfigureAwait(false);
 
         async Task<object> WaitAsync(CancellationToken cancel)
@@ -234,8 +235,8 @@ internal sealed class ConnectionRun
             var wait = Task.Delay(pause, _parts.Time, cancel);
             _run.Tell(shot => shot with
             {
-                State = isOffline
-                    ? shot.State as ConnectionState.NoInternet ?? new ConnectionState.NoInternet(now)
+                State = _run.OfflineSince is { } since
+                    ? new ConnectionState.NoInternet(since)
                     : new ConnectionState.Reconnecting(why, Now: null, pause == TimeSpan.Zero ? null : now + pause),
             });
             await wait.ConfigureAwait(false);

@@ -54,8 +54,6 @@ internal sealed class Watcher : IAsyncDisposable
     private DateTimeOffset _nextOtherExit;
     private int _looksWithoutInternet;
 
-    /// <summary>Since when nobody answers. Only a page ends that, whatever else Tor takes meanwhile.</summary>
-    private DateTimeOffset? _offlineSince;
     private int _ticks;
     private bool _isTunnelAway;
 
@@ -252,23 +250,24 @@ internal sealed class Watcher : IAsyncDisposable
         var now = _run.Parts.Time.GetUtcNow();
         if (look.Problem is null)
         {
-            (_looksWithoutInternet, _offlineSince) = (0, null);
+            (_looksWithoutInternet, _run.OfflineSince) = (0, null);
             _nextLook = now + BetweenLooks;
             (_exit, _route) = (look.Exit, look.Route);
             ShowLink();
             return null;
         }
 
-        if (look.IsOnline || _looksWithoutInternet == WithoutInternet.Length) return new WatchEnd.Lost(look.Problem);
+        if (look.IsOnline) return new WatchEnd.Lost(look.Problem);
+        if (_looksWithoutInternet == WithoutInternet.Length) return new WatchEnd.Lost(new Reason(ReasonCode.NothingGetsOut, $"{look.Problem}"));
         _nextLook = now + WithoutInternet[_looksWithoutInternet++];
-        _offlineSince ??= now;
+        _run.OfflineSince ??= now;
         ShowLink();
         return null;
     }
 
     private void ShowLink()
     {
-        ConnectionState state = _offlineSince is { } since ? new ConnectionState.NoInternet(since) : new ConnectionState.Connected(_link.Since, _link.Way, _exit);
+        ConnectionState state = _run.OfflineSince is { } since ? new ConnectionState.NoInternet(since) : new ConnectionState.Connected(_link.Since, _link.Way, _exit);
         var route = _route;
         _run.Tell(now => now with { State = state, Route = route });
     }

@@ -34,6 +34,9 @@ internal sealed class RunContext
 
     public ChannelReader<RunEvent> Inbox => _inbox.Reader;
 
+    /// <summary>Since when nobody answers, also past Tor. Whatever Tor takes meanwhile, only an answer ends that.</summary>
+    public DateTimeOffset? OfflineSince { get; set; }
+
     public void Post(RunEvent said) => _inbox.Writer.TryWrite(said);
 
     /// <summary>From now on this is what the user has asked for.</summary>
