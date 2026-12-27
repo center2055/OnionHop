@@ -1,0 +1,21 @@
+{
+  "nav.home": "Главная",
+  "nav.settings": "Настройки",
+  "nav.relays": "Реле",
+  "nav.logs": "Журналы",
+  "nav.about": "О программе",
+  "start.connect": "Подключить",
+  "start.cancel": "Отмена",
+  "start.disconnect": "Отключить",
+  "state.off": "Отключено",
+  "state.connecting": "Подключение",
+  "state.connected": "Подключено",
+  "state.disconnecting": "Отключение",
+  "tray.quit": "Выход",
+  "common.close": "Закрыть",
+  "edit.cut": "Вырезать",
+  "edit.copy": "Копировать",
+  "edit.paste": "Вставить",
+  "edit.delete": "Удалить",
+  "edit.selectAll": "Выбрать все"
+}

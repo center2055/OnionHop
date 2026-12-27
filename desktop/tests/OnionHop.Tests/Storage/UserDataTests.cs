@@ -276,6 +276,19 @@ public sealed class UserDataTests : IDisposable
         Assert.Equal(counts, data.WindowPlace() is not null);
     }
 
+    /// <summary>The file of 3.x, and that of a V4 before this was saved.</summary>
+    [Fact]
+    public async Task In_a_file_that_says_nothing_about_the_menu_it_is_open()
+    {
+        Directory.CreateDirectory(Folder);
+        File.WriteAllText(Path.Combine(Folder, "window-state.json"), """{ "x": 1, "y": 2, "width": 900, "height": 700, "maximized": false }""");
+
+        await using var data = await OpenAsync();
+
+        Assert.Equal(new WindowPlace(1, 2, 900, 700, false), data.WindowPlace());
+        Assert.False(data.WindowPlace()!.MenuFolded);
+    }
+
     /// <summary>A file with the name of the folder: nothing can be read or written there.</summary>
     [Fact]
     public async Task Without_a_folder_the_settings_count_until_the_program_ends()

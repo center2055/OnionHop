@@ -1,0 +1,21 @@
+{
+  "nav.home": "Accueil",
+  "nav.settings": "Paramètres",
+  "nav.relays": "Relais",
+  "nav.logs": "Journaux",
+  "nav.about": "À propos",
+  "start.connect": "Se connecter",
+  "start.cancel": "Annuler",
+  "start.disconnect": "Se déconnecter",
+  "state.off": "Déconnecté",
+  "state.connecting": "Connexion",
+  "state.connected": "Connecté",
+  "state.disconnecting": "Déconnexion",
+  "tray.quit": "Quitter",
+  "common.close": "Fermer",
+  "edit.cut": "Couper",
+  "edit.copy": "Copier",
+  "edit.paste": "Coller",
+  "edit.delete": "Supprimer",
+  "edit.selectAll": "Tout sélectionner"
+}

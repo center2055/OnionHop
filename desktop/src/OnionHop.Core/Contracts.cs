@@ -45,7 +45,7 @@ public static class Contracts
         public const string ShutdownMessage = "shutdown";
     }
 
-    /// <summary>Windows and the Linux desktops start OnionHop through these entries, which 3.x may have written.</summary>
+    /// <summary>Windows, macOS and the Linux desktops start OnionHop through these entries, which 3.x may have written.</summary>
     public static class AutoStart
     {
         /// <summary>Below HKCU.</summary>
@@ -54,6 +54,9 @@ public static class Contracts
 
         /// <summary>In the user's home folder.</summary>
         public const string LinuxDesktopFile = ".config/autostart/onionhop.desktop";
+
+        /// <summary>The name and, with .plist, the file in ~/Library/LaunchAgents. 3.x has another one.</summary>
+        public const string MacLaunchAgent = "com.onionhop.autostart";
     }
 
     /// <summary>
@@ -130,6 +133,12 @@ public static class Contracts
 
         /// <summary>The password of the proxy in front of Tor and the keys of the onion addresses, never in one of the others.</summary>
         public const string Secrets = "secrets.json";
+
+        /// <summary>When OnionHop last asked for a newer version, and the answer.</summary>
+        public const string NewestVersion = "newest-version.txt";
+
+        /// <summary>Cleaned like the log. Only the newest one is kept.</summary>
+        public const string CrashReport = "crash-report.txt";
     }
 
     /// <summary>People typed these into their browsers and other programs.</summary>

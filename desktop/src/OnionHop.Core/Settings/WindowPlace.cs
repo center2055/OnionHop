@@ -9,6 +9,9 @@ namespace OnionHop.Core.Settings;
 /// </summary>
 public sealed record WindowPlace(int X, int Y, double Width, double Height, bool Maximized)
 {
+    /// <summary>What the user has chosen. The files of 3.x and of older versions do not have it, and there it was open.</summary>
+    public bool MenuFolded { get; init; }
+
     /// <summary>More than any screen has. JSON can also name a number without an end.</summary>
     private const double TooLong = 100_000;
 

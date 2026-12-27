@@ -1,0 +1,30 @@
+<StackPanel xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:c="using:OnionHop.App.Controls"
+            x:Class="OnionHop.App.Shell.CaptionButtons"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Top"
+            Orientation="Horizontal">
+  <StackPanel.Resources>
+    <ControlTheme x:Key="CaptionButton" TargetType="Button">
+      <Setter Property="Width" Value="46" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Background" Value="Transparent" />
+      <!-- Alt+F4 and the keys of the system for windows do the same, and Tab leads to what matters. -->
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}">
+            <c:Icon Width="10" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{TemplateBinding Content}" Field="10" Line="1" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover, ^:pressed">
+        <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+      </Style>
+    </ControlTheme>
+  </StackPanel.Resources>
+  <Button Name="MinimizeButton" AutomationProperties.Name="{DynamicResource window.minimize}" Content="{StaticResource MinimizeSign}" Theme="{StaticResource CaptionButton}" ToolTip.Tip="{DynamicResource window.minimize}" WindowDecorationProperties.ElementRole="MinimizeButton" />
+  <Button Name="MaximizeButton" Theme="{StaticResource CaptionButton}" WindowDecorationProperties.ElementRole="MaximizeButton" />
+  <Button Name="CloseButton" AutomationProperties.Name="{DynamicResource common.close}" Content="{StaticResource CloseWindowSign}" Theme="{StaticResource CaptionButton}" ToolTip.Tip="{DynamicResource common.close}" WindowDecorationProperties.ElementRole="CloseButton" />
+</StackPanel>

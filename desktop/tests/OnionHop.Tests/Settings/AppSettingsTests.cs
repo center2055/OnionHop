@@ -89,6 +89,14 @@ public sealed class AppSettingsTests
         Assert.Equal(New, restored);
     }
 
+    /// <summary>Nobody becomes a new user again with it.</summary>
+    [Fact]
+    public void That_the_first_questions_are_answered_stays_also_when_everything_goes_back_to_the_defaults()
+    {
+        Assert.False(New.HasAnswered);
+        Assert.True(Read(New.WithAnswered().ToJson()).WithDefaults().HasAnswered);
+    }
+
     [Fact]
     public void A_secret_never_stands_in_the_file()
     {

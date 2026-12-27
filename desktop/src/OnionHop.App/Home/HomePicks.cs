@@ -1,0 +1,125 @@
+using System.Collections.Immutable;
+using OnionHop.App.Controls;
+using OnionHop.App.Languages;
+using OnionHop.Core.Bridges;
+using OnionHop.Core.Bridges.Supply;
+using OnionHop.Core.Connecting;
+using OnionHop.Core.Runtime;
+using OnionHop.Core.Settings;
+using OnionHop.Tunnel;
+
+namespace OnionHop.App.Home;
+
+/// <summary>The three choices of Home and the switch below them, with what each means or does right now.</summary>
+internal static class HomePicks
+{
+    public static HomePick Mode(HomeCase home, Texts texts)
+    {
+        var mode = home.Settings.Get(SettingsRegistry.Coverage);
+        if (mode != home.Mode) return new HomePick(NameOf(mode, texts), texts.Say("exit.now", NameOf(home.Mode, texts)), IsLive: true);
+        return new HomePick(NameOf(mode, texts), mode switch
+        {
+            CoverageMode.Apps => texts.Count("mode.appsHint", home.Settings.Get(SettingsRegistry.Apps).Count(rule => rule.Path == TrafficPath.Tor)),
+            CoverageMode.Computer => texts["mode.computerHint"],
+            _ => texts["mode.browserHint"],
+        });
+    }
+
+    public static HomePick Exit(HomeCase home, Texts texts)
+    {
+        var (relay, country) = (home.Settings.Get(SettingsRegistry.ExitRelay), home.Settings.Get(SettingsRegistry.ExitCountry));
+        var name = relay is not null ? texts.Say("exit.oneRelay", HomeText.ShortFingerprint(relay)) : country is not null ? texts.Language.CountryName(country) : texts["exit.auto"];
+        var now = home is { State: ConnectionState.Connected connected, HidesRelays: false } ? home.Now.Route.Exit?.Country ?? connected.Exit?.Country : null;
+        return now is not null
+            ? new HomePick(name, texts.Say("exit.now", texts.Language.CountryName(now)), IsLive: true)
+            : new HomePick(name, texts[relay is null && country is null ? "exit.autoHint" : "exit.hint"]);
+    }
+
+    public static HomePick Way(HomeCase home, Texts texts)
+    {
+        var use = home.Settings.Get(SettingsRegistry.Bridges);
+        var name = use switch
+        {
+            BridgeUse.Automatic => texts["way.auto"],
+            BridgeUse.Always => texts["way.always"],
+            BridgeUse.Never => texts["way.never"],
+            BridgeUse.Own => texts["way.own"],
+            _ => texts.Say("way.kind", BridgeKinds.NameOf(BridgeKinds.KindOf(use)!.Value, texts)),
+        };
+        if (home.Way is { } way)
+        {
+            var isDirect = way.Transport == Transport.Direct;
+            var key = home.IsOn ? isDirect ? "way.nowDirect" : "way.now" : isDirect ? "way.triesDirect" : "way.tries";
+            return new HomePick(name, texts.Say(key, BridgeKinds.NameOf(way.Transport, texts)), IsLive: true);
+        }
+
+        return new HomePick(name, use switch
+        {
+            BridgeUse.Automatic => texts["way.autoHint"],
+            BridgeUse.Always => texts["way.alwaysHint"],
+            BridgeUse.Never => texts["way.neverHint"],
+            BridgeUse.Own => texts["way.ownHint"],
+            _ => texts["way.kindHint"],
+        });
+    }
+
+    /// <summary>With the browser alone it is the proxy, because only a tunnel can block.</summary>
+    public static HomeSwitch Protection(HomeCase home, Texts texts)
+    {
+        var settings = home.Settings;
+        if (home.Mode == CoverageMode.Browser)
+        {
+            var place = HomeText.PlaceOfPort(settings.Get(SettingsRegistry.SocksPort));
+            return home.Facts.HasSystemProxy
+                ? new HomeSwitch(IsBlock: false, texts["protect.proxy"], texts.Say("protect.proxyHint", place), settings.Get(SettingsRegistry.ProxyScope) != ProxyScope.Local)
+                : new HomeSwitch(IsBlock: false, texts["protect.proxy"], texts.Say("protect.proxyMissing", place), IsOn: false, CanChange: false);
+        }
+
+        // Only Windows knows from which program a connection comes when it decides whether to block it.
+        return home.Mode == CoverageMode.Apps && home.Facts.System != SystemKind.Windows
+            ? new HomeSwitch(IsBlock: true, texts["protect.block"], texts["protect.blockNot"], IsOn: false, CanChange: false)
+            : new HomeSwitch(IsBlock: true, texts["protect.block"], texts["protect.blockHint"], settings.Get(SettingsRegistry.Block));
+    }
+
+    public static ImmutableArray<Choice> Modes(Texts texts) =>
+    [
+        new(CoverageMode.Browser, NameOf(CoverageMode.Browser, texts), texts["mode.browserLong"]),
+        new(CoverageMode.Apps, NameOf(CoverageMode.Apps, texts), texts["mode.appsLong"]),
+        new(CoverageMode.Computer, NameOf(CoverageMode.Computer, texts), texts["mode.computerLong"]),
+    ];
+
+    /// <summary>The kinds of bridges stand below this list, so the last line only opens them.</summary>
+    /// <param name="use">What is chosen.</param>
+    /// <param name="kind">The kind that this list stands for, chosen or not.</param>
+    /// <param name="texts">The words.</param>
+    public static ImmutableArray<Choice> Ways(BridgeUse use, BridgeUse kind, Texts texts) =>
+    [
+        new(BridgeUse.Automatic, texts["way.auto"], texts["way.autoLong"]),
+        new(BridgeUse.Always, texts["way.always"], texts["way.alwaysLong"]),
+        new(BridgeUse.Own, texts["way.own"], texts["way.ownLong"]),
+        new(BridgeUse.Never, texts["way.never"], texts["way.neverLong"]),
+        new(kind, texts["way.onlyKind"], use == kind ? BridgeKinds.TipOf(BridgeKinds.KindOf(kind), texts) : null),
+    ];
+
+    public static ImmutableArray<Choice> Kinds(Texts texts) =>
+        [.. BridgeKinds.Uses.Select(use => new Choice(use, BridgeKinds.NameOf(BridgeKinds.KindOf(use)!.Value, texts)))];
+
+    /// <summary>Automatic first, then the countries by their names. Only countries that have exits.</summary>
+    public static ImmutableArray<Choice> Exits(ImmutableArray<ExitCountry> known, string search, Texts texts)
+    {
+        var language = texts.Language;
+        var countries = known.Where(country => country.Exits > 0)
+            .Select(country => (country.Code, Name: language.CountryName(country.Code), country.Exits))
+            .Where(country => Countries.Fits(country.Name, search))
+            .OrderBy(country => country.Name, language.Order)
+            .Select(country => new Choice(country.Code, country.Name, Aside: language.Number(country.Exits)));
+        return search.Trim().Length > 0 ? [.. countries] : [new Choice("", texts["exit.auto"], texts["exit.autoLong"]), .. countries];
+    }
+
+    private static string NameOf(CoverageMode mode, Texts texts) => texts[mode switch
+    {
+        CoverageMode.Apps => "mode.apps",
+        CoverageMode.Computer => "mode.computer",
+        _ => "mode.browser",
+    }];
+}

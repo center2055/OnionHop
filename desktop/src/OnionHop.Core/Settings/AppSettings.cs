@@ -16,6 +16,7 @@ public sealed class AppSettings : IEquatable<AppSettings>
     private const string VersionName = "schemaVersion";
     private const string Version = "1";
     private const string V3ImportName = "importedFromV3";
+    private const string AnsweredName = "answeredFirstQuestions";
 
     private static readonly JsonDocumentOptions Tolerant = new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
     private static readonly JsonWriterOptions Readable = new() { Indented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -35,6 +36,9 @@ public sealed class AppSettings : IEquatable<AppSettings>
 
     /// <summary>Whether somebody has looked for the settings of 3.x, so that it happens by itself only once.</summary>
     public bool HasV3Import => _others.ContainsKey(V3ImportName);
+
+    /// <summary>Whether a new user has connected or did not want the questions. Until then they come at every start.</summary>
+    public bool HasAnswered => _others.ContainsKey(AnsweredName);
 
     public static AppSettings New(SystemKind system)
     {
@@ -60,6 +64,8 @@ public sealed class AppSettings : IEquatable<AppSettings>
 
     /// <summary>Everything back to the default, without exception. Own bridges are no setting and stay.</summary>
     public AppSettings WithDefaults() => new(_system, _values.Clear(), _others);
+
+    public AppSettings WithAnswered() => new(_system, _values, _others.SetItem(AnsweredName, "true"));
 
     /// <summary>What an import brings: it never changes what the user has set here, and adds to a list what is missing in it.</summary>
     internal AppSettings WithImported(IEnumerable<KeyValuePair<Setting, string>> values)

@@ -1,0 +1,97 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:OnionHop.App.Controls">
+  <ControlTheme x:Key="{x:Type c:SettingRow}" TargetType="c:SettingRow">
+    <Setter Property="MinHeight" Value="44" />
+    <Setter Property="Padding" Value="0,4" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource HairBrush}" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Padding="{TemplateBinding Padding}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Name="Title" FontWeight="Medium" Text="{TemplateBinding Title}" TextWrapping="Wrap" />
+              <TextBlock Name="Hint" Classes="hint" IsVisible="{Binding Line, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Line, RelativeSource={RelativeSource TemplatedParent}}" />
+            </StackPanel>
+            <ContentPresenter Name="PART_ContentPresenter"
+                              Grid.Column="1"
+                              VerticalAlignment="Center"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              IsEnabled="{Binding WhyNot, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNull}}" />
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <!-- The first one below the heading of a card. -->
+    <Style Selector="^.first">
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type c:LinkRow}" TargetType="c:LinkRow">
+    <Setter Property="MinHeight" Value="44" />
+    <Setter Property="Padding" Value="0,4" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource HairBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+              <TextBlock FontWeight="Medium" Text="{TemplateBinding Title}" TextWrapping="Wrap" />
+              <TextBlock Classes="hint" IsVisible="{TemplateBinding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{TemplateBinding Hint}" />
+            </StackPanel>
+            <TextBlock Name="Value" Grid.Column="1" MaxWidth="240" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource SoftBrush}" Text="{TemplateBinding Value}" TextTrimming="CharacterEllipsis" />
+            <c:Icon Name="Sign" Grid.Column="2" Width="18" Height="18" VerticalAlignment="Center" Data="{StaticResource ForwardSign}" Foreground="{DynamicResource SoftBrush}" Points="True" />
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^.first">
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="^:pointerover">
+      <Style Selector="^ /template/ TextBlock#Value">
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      </Style>
+      <Style Selector="^ /template/ c|Icon#Sign">
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      </Style>
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type c:Notice}" TargetType="c:Notice">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+          <Border Width="18" Height="4" Margin="0,8,0,0" VerticalAlignment="Top" Background="{DynamicResource WarmBrush}" CornerRadius="2" />
+          <TextBlock Grid.Column="1" Classes="soft" Text="{TemplateBinding Text}" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type c:Sheet}" TargetType="c:Sheet">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Classes="card">
+          <StackPanel>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <Button Classes="icon" AutomationProperties.Name="{DynamicResource common.close}" Command="{TemplateBinding CloseCommand}" ToolTip.Tip="{DynamicResource common.close}">
+                <c:Icon Data="{StaticResource BackSign}" Points="True" />
+              </Button>
+              <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="17" FontWeight="SemiBold" LineHeight="24" Text="{TemplateBinding Title}" TextWrapping="Wrap" />
+            </Grid>
+            <TextBlock MaxWidth="640" Margin="0,4,0,0" HorizontalAlignment="Left" Classes="soft" IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{TemplateBinding Text}" />
+            <ContentPresenter Name="PART_ContentPresenter" Margin="0,12,0,0" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+</ResourceDictionary>
