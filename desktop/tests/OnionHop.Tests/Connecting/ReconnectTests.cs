@@ -114,10 +114,15 @@ public sealed class ReconnectTests
         await bench.ConnectedAsync();
         bench.Engine.OnStart = _ => throw new ReasonException(new Reason(ReasonCode.EngineStopped));
         bench.Engine.Session.Exit(ReasonCode.EngineStopped);
-        await bench.UntilAsync(shot => shot.State is ConnectionState.Reconnecting { NextTry: not null });
-        bench.Engine.OnStart = _ => Task.CompletedTask;
-        bench.Network.MoveTo(new NetworkKey("other"));
+        Assert.Equal([15, 30, 60], await PausesAsync(bench, 3));
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Reconnecting { NextTry: { } next } && next == bench.Time.GetUtcNow().AddMinutes(2));
 
+        // If it does not work there either, the pauses begin from the start.
+        bench.Network.MoveTo(new NetworkKey("other"));
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Reconnecting { NextTry: { } next } && next == bench.Time.GetUtcNow().AddSeconds(15));
+
+        bench.Engine.OnStart = _ => Task.CompletedTask;
+        bench.Network.MoveTo(new NetworkKey("home"));
         await bench.UntilAsync<ConnectionState.Connected>();
     }
 
@@ -198,9 +203,14 @@ public sealed class ReconnectTests
         await bench.ConnectedAsync();
         (bench.OnCheck, bench.OnInternet) = (_ => Task.FromResult<Reason?>(NoPage), _ => Task.FromResult(false));
         bench.Network.MoveTo(null);
-        await bench.RunUntilAsync(_ => bench.Engine.Starts.Count == 3, most: 600);
+        bench.Engine.Script = session => session.Exit(ReasonCode.NothingAnswered);
+        await bench.RunUntilAsync(_ => bench.Engine.Starts.Count == 7, most: 600);
         Assert.IsNotType<ConnectionState.Failed>(bench.Service.Current.State);
         Assert.Contains("NoInternet", bench.States);
+
+        // Most computers do not say when the internet is back, so the pauses never get longer than a minute.
+        await bench.RunUntilAsync(_ => bench.Engine.Starts.Count == 8, most: 65);
+        bench.Engine.Script = session => session.Report(100);
 
         bench.OnCheck = _ => Task.FromResult<Reason?>(null);
         await bench.RunUntilAsync(shot => shot.State is ConnectionState.Connected, most: 600);

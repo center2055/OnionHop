@@ -309,6 +309,18 @@ public sealed class WhileConnectedTests
         Assert.Single(bench.Engine.Starts);
     }
 
+    /// <summary>The address from the first connect can be hours old by then.</summary>
+    [Fact]
+    public async Task After_a_change_of_what_goes_through_Tor_the_exit_is_asked_again()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.OnlyPorts));
+
+        await bench.RunUntilAsync(_ => bench.Calls.All.Count(call => call == "check traffic") == 2, step: 0);
+        Assert.Single(bench.Engine.Starts);
+    }
+
     /// <summary>Home says what goes through Tor. After a change that is what the user has just chosen, and not what he had before.</summary>
     [Theory]
     [InlineData(true)]

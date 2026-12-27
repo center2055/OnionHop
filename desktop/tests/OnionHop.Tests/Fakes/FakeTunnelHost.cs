@@ -17,6 +17,8 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
 
     public event Action<HelperEvent>? Happened;
 
+    public bool HasListeners => Happened is not null;
+
     public Reason? AnswerToPermission { get; set; }
 
     public Reason? AnswerToStart { get; set; }

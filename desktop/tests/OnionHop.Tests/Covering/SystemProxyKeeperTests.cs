@@ -27,6 +27,15 @@ public sealed class SystemProxyKeeperTests
         // The user sets it by hand, or the other program gives it back.
         bench.Proxy.State = ours;
         await bench.RunUntilAsync(shot => shot is { Notices: ConnectionNotices.None, SystemProxyOn: true });
+
+        // Whoever chooses this way anew wants it, so that counts from the start.
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.OnlyPorts));
+        await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, SystemProxyOn: false });
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.Request));
+        await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, SystemProxyOn: true });
+        ours = bench.Proxy.State;
+        bench.Proxy.State = Nothing;
+        await bench.RunUntilAsync(_ => bench.Proxy.State == ours);
     }
 
     [Fact]
@@ -67,10 +76,11 @@ public sealed class SystemProxyKeeperTests
         var shot = await bench.ConnectedAsync();
         Assert.Equal((false, ConnectionNotices.NoDesktop), (shot.SystemProxyOn, shot.Notices));
         await bench.RunForAsync(11);
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.OnlyPorts));
+        await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, Notices: ConnectionNotices.None });
         await bench.DisconnectAsync();
 
-        Assert.Equal(["start Tor", "check traffic", "stop Tor", "Tor is gone"], bench.Calls.All);
-        Assert.Equal(ConnectionNotices.None, bench.Service.Current.Notices);
+        Assert.DoesNotContain(bench.Calls.All, call => call.Contains("proxy", StringComparison.Ordinal));
     }
 
     /// <summary>A crashed OnionHop leaves a proxy behind which nobody answers, so no website opens in any mode.</summary>
