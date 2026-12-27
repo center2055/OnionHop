@@ -1,15 +1,15 @@
-# OnionHop for Android 3.13.0 Preview 4
+# OnionHop for Android 3.13.0 Preview 5
 
-The fourth public beta of OnionHop for Android. It is a native app of its own, not a copy of the desktop app: it sends the traffic of your phone, or only of the apps you choose, through Tor.
+The fifth public beta of OnionHop for Android. It is a native app of its own, not a copy of the desktop app: it sends the traffic of your phone, or only of the apps you choose, through Tor.
 
 **This is a beta.** It is tested automatically on Android 8, 13, 15 and 16 and by hand in an emulator. So far only a few people have used it on real phones, it was never tested in a country that blocks Tor, and nobody outside the project has checked it. Please do not rely on it where being found out would put you in danger. If something does not work, please [open an issue](https://github.com/center2055/OnionHop/issues) and name your phone and Android version.
 
 ### New in this beta
 
-- **Pick several of your bridges.** In "Your bridges" you can now tick as many as you like. With none ticked, or with "All of them", OnionHop uses all of them. If you picked a bridge in the last beta, it stays picked.
-- **Change your mind while it connects.** Tick other bridges, and a moment after your last tap OnionHop starts over with the new choice. A connection that works is still only ended when you say so.
-- **New bridges join your choice.** If some of your bridges are ticked and you add more, the new ones are ticked too.
-- **A smaller button** on the start screen.
+- **Check for updates.** The About page has a button that asks for a new version right away. It asks through Tor, so connect first. OnionHop still does this by itself once a day.
+- **Vanilla bridges.** These are plain Tor bridges without a disguise. They help if only Tor's public relays are blocked, but your provider can see that you use Tor. You can add your own, look for working ones in "Find working bridges", or choose them as the kind of bridge. Automatic never uses them, and the app tells you wherever you choose them.
+- **The button on the start screen stays where it is.** It no longer jumps when you connect or disconnect.
+- **When only vanilla bridges answer a search,** OnionHop says so and offers Automatic, which also tries Snowflake.
 
 Thank you to everybody who tried the last beta and wrote to us. You can install this version over the old one, and your settings stay.
 
@@ -34,10 +34,10 @@ Thank you to everybody who tried the last beta and wrote to us. You can install 
 
 | File | For |
 | :--- | :--- |
-| `OnionHop-Android-3.13.0-beta.4-arm64-v8a.apk` | Nearly every phone from the last years |
-| `OnionHop-Android-3.13.0-beta.4-armeabi-v7a.apk` | Older phones with 32 bits |
-| `OnionHop-Android-3.13.0-beta.4-x86_64.apk` | Emulators and some Chromebooks |
-| `OnionHop-Android-3.13.0-beta.4-universal.apk` | If you are not sure. Works on all of them, but is bigger |
+| `OnionHop-Android-3.13.0-beta.5-arm64-v8a.apk` | Nearly every phone from the last years |
+| `OnionHop-Android-3.13.0-beta.5-armeabi-v7a.apk` | Older phones with 32 bits |
+| `OnionHop-Android-3.13.0-beta.5-x86_64.apk` | Emulators and some Chromebooks |
+| `OnionHop-Android-3.13.0-beta.5-universal.apk` | If you are not sure. Works on all of them, but is bigger |
 
 Android asks once whether your browser may install apps. OnionHop tells you on its start screen when there is a new version.
 
