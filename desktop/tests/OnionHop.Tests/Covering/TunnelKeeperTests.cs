@@ -22,7 +22,7 @@ public sealed class TunnelKeeperTests : IAsyncDisposable
     private readonly TunnelKeeper _keeper;
 
     public TunnelKeeperTests() => _keeper = new TunnelKeeper(
-        new TunnelParts(_host, Plan, (_, _) => Task.FromResult(TunnelCarrying.Yes)),
+        new TunnelParts(_host, Plan, (_, _, _) => Task.FromResult(TunnelCarrying.Yes), _ => null),
         new EngineSlot(),
         _ => { },
         _posted.Enqueue,

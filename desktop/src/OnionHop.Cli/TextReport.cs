@@ -61,7 +61,7 @@ internal static class TextReport
         if (now.State is ConnectionState.Connected { Since: var since }) yield return Row("Uptime", Duration(time - since));
         if (now.Traffic is { } traffic) yield return Row("Traffic", $"down {Bytes(traffic.Down)}   up {Bytes(traffic.Up)}");
         foreach (var notice in Notices(now)) yield return Row("Attention", notice);
-        if (now.CleanUpNeeded) yield return Row("Attention", "something on this computer could not be put back");
+        if (now.CleanUpNeeded) yield return Row("Attention", Sentences.OfLeftovers(now));
 
         static string Row(string name, string value) => $"  {name,-12}: {value}";
     }
@@ -81,6 +81,10 @@ internal static class TextReport
         if (now.Notices.HasFlag(ConnectionNotices.SystemProxyTakenAway)) yield return $"Another program has changed the proxy of the system. Programs that use it do not go through Tor any more. Tor is at {Ports(now)}";
         if (now.Notices.HasFlag(ConnectionNotices.OtherExit)) yield return "The chosen exit relay is gone, so another one is used until it is back.";
         if (now.Notices.HasFlag(ConnectionNotices.BlockDamaged)) yield return "A part of the block is missing, so something may get out past Tor.";
+        if (now.Notices.HasFlag(ConnectionNotices.ForeignProxy)) yield return "The system is set to a proxy that is not from OnionHop. Programs that use it may not go through Tor. If websites do not open, switch that proxy off.";
+        if (now.Notices.HasFlag(ConnectionNotices.NoIpv6InTunnel)) yield return "IPv6 is switched off in parts of this system, so the tunnel has only IPv4. Most websites open all the same.";
+        if (now.Notices.HasFlag(ConnectionNotices.WereOutside)) yield return "The tunnel was away for a moment. What programs sent in that time may have gone out past Tor.";
+        if (now.Notices.HasFlag(ConnectionNotices.OldConnections)) yield return "Programs that were online before can keep their old connections past Tor. Close them and open them again.";
     }
 
     private static bool DoesNotTell(Snapshot now) => now.State is ConnectionState.Connected && now.Route.Knowledge == RouteKnowledge.EngineDoesNotTell;

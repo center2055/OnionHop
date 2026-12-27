@@ -44,6 +44,7 @@ internal sealed class Watcher : IAsyncDisposable
     private readonly LinkCheck _check;
     private readonly Link _link;
     private readonly CancellationTokenSource _over;
+    private readonly TunnelNeeds _needs;
     private ConnectionRequest _request;
     private ExitInfo? _exit;
     private RouteInfo _route = RouteInfo.Unknown;
@@ -59,13 +60,13 @@ internal sealed class Watcher : IAsyncDisposable
 
     /// <param name="run">What it shares with the rest of the connection.</param>
     /// <param name="routes">Has the limit for new routes, which also counts after a reconnect.</param>
-    /// <param name="request">What the user wants. It stands.</param>
+    /// <param name="needs">What the user wants and the tunnel knows. It stands.</param>
     /// <param name="link">The connection.</param>
     /// <param name="stop">The user's wish to end it.</param>
-    public Watcher(RunContext run, NewRoutes routes, ConnectionRequest request, Link link, CancellationToken stop)
+    public Watcher(RunContext run, NewRoutes routes, TunnelNeeds needs, Link link, CancellationToken stop)
     {
-        (_run, _routes, _request, _link) = (run, routes, request, link);
-        _check = new LinkCheck(run.Parts, run.Engine, run.Cover, request.UpstreamProxy);
+        (_run, _routes, _needs, _request, _link) = (run, routes, needs, needs.Request, link);
+        _check = new LinkCheck(run.Parts, run.Engine, run.Cover, _request.UpstreamProxy);
         _over = CancellationTokenSource.CreateLinkedTokenSource(stop);
     }
 
@@ -100,7 +101,7 @@ internal sealed class Watcher : IAsyncDisposable
             if (_look is { IsCompleted: true } && await TakeLookAsync().ConfigureAwait(false) is { } lost) return lost;
             if (tick.IsCompleted)
             {
-                await TickAsync().ConfigureAwait(false);
+                if (await TickAsync().ConfigureAwait(false) is { } other) return other;
                 tick = clock.WaitForNextTickAsync(_over.Token).AsTask();
             }
         }
@@ -114,13 +115,21 @@ internal sealed class Watcher : IAsyncDisposable
         _over.Dispose();
     }
 
-    private async Task TickAsync()
+    private async Task<WatchEnd?> TickAsync()
     {
         if (await _link.Session.ReadTrafficAsync(_over.Token).ConfigureAwait(false) is { } traffic) _run.Tell(now => now with { Traffic = traffic });
         if (++_ticks % TicksBetweenProxyLooks == 0) await _run.Cover.LookAsync(_over.Token).ConfigureAwait(false);
-        if (_look is not null || _isTunnelAway) return;
-        if (_run.Parts.Time.GetUtcNow() >= _nextLook) BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, before: null, cancel));
-        else await FollowRouteAsync().ConfigureAwait(false);
+        if (_look is not null || _isTunnelAway) return null;
+        if (_run.Parts.Time.GetUtcNow() < _nextLook)
+        {
+            await FollowRouteAsync().ConfigureAwait(false);
+            return null;
+        }
+
+        // Another network has other names for the devices at home. By now it has settled.
+        if (!_run.Cover.FitsTunnel(_needs with { Request = _request, SearchDomains = _run.Parts.Network.Facts.SearchDomains })) return new WatchEnd.Changed(_request, KeepsEngine: true);
+        BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, before: null, cancel));
+        return null;
     }
 
     /// <summary>

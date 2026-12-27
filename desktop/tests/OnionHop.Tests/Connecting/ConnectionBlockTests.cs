@@ -60,7 +60,7 @@ public sealed class ConnectionBlockTests
     {
         await using var bench = new ConnectionBench();
         await FailWithBlockAsync(bench);
-        bench.Helper.AnswerToRelease = new Reason(ReasonCode.BlockNotReleased);
+        bench.Helper.AnswerToRelease = bench.Helper.AnswerToRepair = new Reason(ReasonCode.BlockNotReleased);
 
         Assert.Equal(ReasonCode.BlockNotReleased, (await bench.Service.ReleaseTrafficAsync())?.Code);
 
@@ -138,11 +138,11 @@ public sealed class ConnectionBlockTests
 
         if (byButton)
         {
-            bench.Helper.AnswerToRelease = new Reason(ReasonCode.BlockNotReleased);
+            bench.Helper.AnswerToRelease = bench.Helper.AnswerToRepair = new Reason(ReasonCode.BlockNotReleased);
             Assert.Equal(ReasonCode.BlockNotReleased, (await bench.Service.ReleaseTrafficAsync())?.Code);
             bench.Helper.AnswerToRelease = null;
             Assert.Null(await bench.Service.ReleaseTrafficAsync());
-            Assert.Equal(["release block", "release block"], bench.Calls.All[before..]);
+            Assert.Equal(["release block", "ask for rights", "repair", "release block"], bench.Calls.All[before..].Where(call => !call.Contains("proxy", StringComparison.Ordinal)));
             Assert.Equal(Snapshot.Off with { Version = bench.Service.Current.Version }, bench.Service.Current);
         }
         else

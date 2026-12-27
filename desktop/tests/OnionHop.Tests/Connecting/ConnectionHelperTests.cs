@@ -13,7 +13,7 @@ public sealed class ConnectionHelperTests
     [InlineData(false)]
     public async Task A_tunnel_that_this_version_does_not_have_is_said_before_anything_happens(bool isConnected)
     {
-        await using var bench = new ConnectionBench(noTunnel: new Reason(ReasonCode.NotInThisVersion, "The tunnel"));
+        await using var bench = new ConnectionBench { NoTunnel = new Reason(ReasonCode.NotInThisVersion, "The tunnel") };
         if (isConnected) await bench.ConnectedAsync();
         var before = bench.Calls.All;
 

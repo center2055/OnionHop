@@ -381,9 +381,9 @@ public sealed class TunnelRunnerTests
 
         lab.Computer.Core!.End(7);
 
-        var lines = new List<string>();
-        for (var heard = await lab.HearAsync(); !heard.Equals(Off); heard = await lab.HearAsync()) lines.Add(heard is HelperEvent.LogLine line ? line.Text : "");
-        Assert.Equal("Not undone: FirewallRules: The firewall is off.", lines[^1]);
+        var said = new List<HelperEvent>();
+        for (var heard = await lab.HearAsync(); !heard.Equals(Off); heard = await lab.HearAsync()) said.Add(heard);
+        Assert.Equal(new HelperEvent.NotUndone("FirewallRules: The firewall is off."), said[^1]);
     }
 
     /// <summary>The next connect begins with a Tor that is not ready, and then a rule for a country would keep every name waiting.</summary>

@@ -302,6 +302,10 @@ public sealed class TunnelHostTests
 
         public int Questions { get; private set; }
 
+        public bool HasLeft { get; init; }
+
+        public bool HasLeftovers() => HasLeft;
+
         public async Task<Stream> StartAsync(string code, CancellationToken cancel)
         {
             Questions++;

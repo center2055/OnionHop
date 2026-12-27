@@ -81,6 +81,12 @@ public interface ITorSession : IAsyncDisposable
     /// </summary>
     Task<RouteInfo> ReadRouteAsync(CancellationToken cancel);
 
+    /// <summary>
+    /// How often a program has asked for a site since the start, by its password at the SOCKS port. So the tunnel can tell a
+    /// request that never arrived from a site that does not answer. Null: the engine does not tell.
+    /// </summary>
+    int? CountRequestsOf(string login);
+
     /// <summary>Null: the engine does not count, or is gone.</summary>
     Task<TrafficCount?> ReadTrafficAsync(CancellationToken cancel);
 }

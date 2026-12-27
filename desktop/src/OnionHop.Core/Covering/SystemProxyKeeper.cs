@@ -4,7 +4,8 @@ using OnionHop.Core.Connecting;
 namespace OnionHop.Core.Covering;
 
 /// <summary>
-/// Points the system at our ports for as long as a connection lasts, and looks now and then whether that is still so.
+/// Points the system at our ports for as long as a connection lasts, and looks now and then whether that is still so. With
+/// a tunnel it only sees to it that no other proxy takes programs elsewhere.
 /// <see cref="SystemProxyGuard"/> decides what happens.
 /// </summary>
 internal sealed class SystemProxyKeeper(ISystemProxy proxy, Func<int, bool> isListening, Action<Func<Snapshot, Snapshot>> tell, Action<string> log)
@@ -12,6 +13,9 @@ internal sealed class SystemProxyKeeper(ISystemProxy proxy, Func<int, bool> isLi
     private Pointed? _pointed;
     private bool _wasPutBack;
     private bool _isTouched;
+
+    /// <summary>Set while programs are led by a tunnel.</summary>
+    private Coverage? _byTunnel;
 
     private sealed record Pointed(LocalPorts Ports, Coverage.Browser Coverage);
 
@@ -37,6 +41,7 @@ internal sealed class SystemProxyKeeper(ISystemProxy proxy, Func<int, bool> isLi
     /// <summary>One look while connected. Puts back what got lost, but only once: whoever takes it away twice means it.</summary>
     public async Task LookAsync(CancellationToken cancel)
     {
+        if (_byTunnel is not null) await LookForOthersAsync(_byTunnel, cancel).ConfigureAwait(false);
         if (_pointed is not { } pointed) return;
         var step = SystemProxyGuard.Decide(ProxyMoment.WhileConnected, await OwnerAsync(cancel).ConfigureAwait(false), pointed.Coverage, _wasPutBack);
         if (step == ProxyStep.Set)
@@ -55,12 +60,14 @@ internal sealed class SystemProxyKeeper(ISystemProxy proxy, Func<int, bool> isLi
     {
         if (!_isTouched) return;
         await proxy.RestoreAsync().ConfigureAwait(false);
-        (_pointed, _isTouched) = (null, false);
+        (_pointed, _byTunnel, _isTouched) = (null, null, false);
         tell(now => now with { SystemProxyOn = false, Notices = now.Notices & ~ConnectionNotices.SystemProxyTakenAway });
     }
 
     private async Task<Reason?> PointAsync(Pointed wanted, CancellationToken cancel)
     {
+        _byTunnel = null;
+        Notice(ConnectionNotices.ForeignProxy, isOn: false);
         if (_pointed == wanted) return null;
         if (await proxy.ReadAsync(cancel).ConfigureAwait(false) is null)
         {
@@ -76,9 +83,33 @@ internal sealed class SystemProxyKeeper(ISystemProxy proxy, Func<int, bool> isLi
     private async Task LeaveAsync(Coverage coverage, CancellationToken cancel)
     {
         Notice(ConnectionNotices.NoDesktop, isOn: false);
-        await EndAsync().ConfigureAwait(false);
+        var needsTunnel = coverage is Coverage.SomeApps or Coverage.WholeComputer;
+        if (_byTunnel is null || !needsTunnel)
+        {
+            await EndAsync().ConfigureAwait(false);
+            var owner = await OwnerAsync(cancel).ConfigureAwait(false);
+            if (SystemProxyGuard.Decide(ProxyMoment.Connected, owner, coverage, _wasPutBack) == ProxyStep.PutBack) await proxy.RestoreAsync().ConfigureAwait(false);
+        }
+
+        if (!needsTunnel)
+        {
+            Notice(ConnectionNotices.ForeignProxy, isOn: false);
+            return;
+        }
+
+        if (_byTunnel is null)
+        {
+            (_byTunnel, _isTouched) = (coverage, true);
+            if (await proxy.StopSearchAsync(cancel).ConfigureAwait(false) is { } problem) log($"The system goes on searching for a proxy: {problem}");
+        }
+
+        await LookForOthersAsync(coverage, cancel).ConfigureAwait(false);
+    }
+
+    private async Task LookForOthersAsync(Coverage coverage, CancellationToken cancel)
+    {
         var owner = await OwnerAsync(cancel).ConfigureAwait(false);
-        if (SystemProxyGuard.Decide(ProxyMoment.Connected, owner, coverage, _wasPutBack) == ProxyStep.PutBack) await proxy.RestoreAsync().ConfigureAwait(false);
+        Notice(ConnectionNotices.ForeignProxy, SystemProxyGuard.Decide(ProxyMoment.WhileConnected, owner, coverage, _wasPutBack) == ProxyStep.Warn);
     }
 
     private async Task<Reason?> SetAsync(Pointed wanted, CancellationToken cancel)

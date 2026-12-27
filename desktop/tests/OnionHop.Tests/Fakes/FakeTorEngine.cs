@@ -71,6 +71,9 @@ internal sealed class FakeTorSession(CallLog calls, Func<Task> onStop, Action on
 
     public RouteInfo Route { get; set; } = RouteInfo.Unknown;
 
+    /// <summary>How often somebody has asked with this login.</summary>
+    public Func<string, int?> OnCount { get; set; } = _ => 0;
+
     public TrafficCount? Traffic { get; set; } = new(0, 0);
 
     public void Report(int percent, ReasonCode? problem = null) =>
@@ -98,6 +101,8 @@ internal sealed class FakeTorSession(CallLog calls, Func<Task> onStop, Action on
         await OnReadRoute(cancel);
         return Route;
     }
+
+    public int? CountRequestsOf(string login) => OnCount(login);
 
     public Task<TrafficCount?> ReadTrafficAsync(CancellationToken cancel) => Task.FromResult(Traffic);
 

@@ -90,6 +90,9 @@ public sealed class TunnelHost : ITunnelHost
     public async Task<Reason?> RepairAsync(CancellationToken cancel) =>
         await AskPermissionAsync(cancel).ConfigureAwait(false) ?? await TellAsync(new HelperCommand.Repair()).ConfigureAwait(false);
 
+    /// <summary>What a helper of our own has not put back it has said itself.</summary>
+    public bool HasLeftovers() => _talk is not { IsOver: false } && _starter.HasLeftovers();
+
     /// <summary>Tells the helper to undo everything and to end.</summary>
     public async ValueTask DisposeAsync()
     {
@@ -162,5 +165,7 @@ public sealed class TunnelHost : ITunnelHost
     private sealed class NoStarter : IHelperStarter
     {
         public Task<Stream> StartAsync(string code, CancellationToken cancel) => throw new ReasonException(new Reason(ReasonCode.NotInThisVersion, "The helper"));
+
+        public bool HasLeftovers() => false;
     }
 }

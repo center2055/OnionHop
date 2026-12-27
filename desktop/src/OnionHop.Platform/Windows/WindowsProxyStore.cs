@@ -47,6 +47,9 @@ internal sealed class WindowsProxyStore(IWinInet windows) : IProxyStore
     public ImmutableArray<ProxyValue> Without(ImmutableArray<ProxyValue> now) =>
         Change(now, proxy => proxy with { Flags = proxy.Flags & ~ProxyFlags.Server, Server = null, Bypass = null });
 
+    public ImmutableArray<ProxyValue> WithoutSearch(ImmutableArray<ProxyValue> now) =>
+        Change(now, proxy => proxy.Flags.HasFlag(ProxyFlags.AutoDetect) ? proxy with { Flags = proxy.Flags & ~ProxyFlags.AutoDetect | ProxyFlags.Direct } : proxy);
+
     public ImmutableArray<ProxyState> Describe(ImmutableArray<ProxyValue> values) => [.. ByPart(values).Select(part => Describe(ToProxy(part)))];
 
     public Task WriteAsync(ImmutableArray<ProxyValue> values, CancellationToken cancel)

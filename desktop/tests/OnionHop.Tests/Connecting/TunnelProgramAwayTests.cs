@@ -182,7 +182,7 @@ public sealed class TunnelProgramAwayTests
         await bench.RunForAsync(3);
 
         Assert.DoesNotContain("pause Tor", bench.Calls.All);
-        Assert.Equal(["Tor is ready", "check tunnel"], bench.Calls.All[^2..]);
+        Assert.Equal(["Tor is ready", "check tunnel", "stop search for a proxy"], bench.Calls.All[^3..]);
     }
 
     [Fact]

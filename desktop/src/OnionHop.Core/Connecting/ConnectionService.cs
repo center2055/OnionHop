@@ -93,18 +93,33 @@ public sealed class ConnectionService : IAsyncDisposable
     /// <summary>Also cancels. Done only when everything on this computer is as before and the engine is gone.</summary>
     public Task DisconnectAsync() => SendAsync(done => new Command.Disconnect(done, ForGood: false));
 
-    /// <summary>The button that lets everything out again, past Tor. This also disconnects. Null: nothing is blocked any more.</summary>
+    /// <summary>
+    /// The button that lets everything out again, past Tor. This also disconnects. If the helper that holds the block is gone,
+    /// it takes a new one, for which the system asks the user. Null: nothing is blocked any more.
+    /// </summary>
     public async Task<Reason?> ReleaseTrafficAsync()
     {
         await DisconnectAsync().ConfigureAwait(false);
+        if (Current.HasBlock) await RepairAsync().ConfigureAwait(false);
         return Current.HasBlock ? new Reason(ReasonCode.BlockNotReleased) : null;
     }
 
     /// <summary>
-    /// Puts the system proxy back where an OnionHop that is gone has left it, or where this one could not. Once at the start
-    /// of the program, and when the user wants it. A connection waits for it.
+    /// Puts the system proxy back where an OnionHop that is gone has left it, or where this one could not, and looks whether a
+    /// tunnel has left something. Once at the start of the program. Asks for no rights. A connection waits for it.
     /// </summary>
     public Task CleanUpAsync() => SendAsync(done => new Command.CleanUp(done));
+
+    /// <summary>
+    /// The button for <see cref="Snapshot.CleanUpNeeded"/>. Also undoes what is left of a tunnel, for which the system asks the
+    /// user, but only if there is something. Does nothing while a connection stands. Null: everything is as before.
+    /// </summary>
+    public async Task<Reason?> RepairAsync()
+    {
+        await CleanUpAsync().ConfigureAwait(false);
+        if (Current.RepairNeeded || Current.HasBlock) return await SendAsync<Reason?>(done => new Command.Repair(done)).ConfigureAwait(false);
+        return Current.CleanUpNeeded ? new Reason(ReasonCode.NotUndone, "The proxy of the system") : null;
+    }
 
     public async ValueTask DisposeAsync()
     {
@@ -196,6 +211,14 @@ public sealed class ConnectionService : IAsyncDisposable
                 if (_run is not null || _closing) cleanUp.Done.SetResult();
                 else _waitingForCleanUp.Add(cleanUp.Done);
                 if (_stop is null && !_closing) Begin(_ => TidyAsync("system proxy", RestoreSystemProxyAsync));
+                break;
+
+            case Command.Repair repair when _stop is not null || _closing:
+                repair.Answer.SetResult(new Reason(ReasonCode.NotUndone, "Not while a connection stands"));
+                break;
+
+            case Command.Repair repair:
+                Begin(stop => UndoLeftoversAsync(repair.Answer, stop));
                 break;
 
             case Command.Disconnect disconnect:
@@ -308,14 +331,48 @@ public sealed class ConnectionService : IAsyncDisposable
 
     private async Task RestoreSystemProxyAsync()
     {
+        if (_parts.Tunnel.Host.HasLeftovers()) Tell(now => now with { RepairNeeded = true, CleanUpNeeded = true });
         await _parts.SystemProxy.RestoreAsync().ConfigureAwait(false);
-        Tell(now => now with { SystemProxyOn = false, CleanUpNeeded = false });
+        Tell(now => now with { SystemProxyOn = false, CleanUpNeeded = now.RepairNeeded });
+    }
+
+    /// <summary>The helper of this app or a new one undoes what is left of any tunnel.</summary>
+    private async Task<RunEnd> UndoLeftoversAsync(TaskCompletionSource<Reason?> answer, CancellationToken stop)
+    {
+        Reason? problem;
+        try
+        {
+            problem = await _parts.Tunnel.Host.RepairAsync(stop).ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            problem = stop.IsCancellationRequested ? new Reason(ReasonCode.Canceled) : Step.ReasonFor(error, ReasonCode.HelperTooSlow);
+        }
+
+        if (problem is null)
+        {
+            Tell(now => now with
+            {
+                TrafficBlocked = false,
+                Notices = now.Notices & ~ConnectionNotices.BlockDamaged,
+                RepairNeeded = false,
+                CleanUpNeeded = now.SystemProxyOn,
+            });
+        }
+
+        // Behind it, so that whoever gets the answer already sees what has changed.
+        Tell(now =>
+        {
+            answer.SetResult(problem);
+            return now;
+        });
+        return new RunEnd(new Reason(ReasonCode.Canceled), Clean: problem is null);
     }
 
     private async Task ReleaseBlockAsync()
     {
         if (await _parts.Tunnel.Host.ReleaseBlockAsync().ConfigureAwait(false) is { } problem) throw new ReasonException(problem);
-        Tell(now => now with { TrafficBlocked = false, Notices = now.Notices & ~ConnectionNotices.BlockDamaged, CleanUpNeeded = now.SystemProxyOn });
+        Tell(now => now with { TrafficBlocked = false, Notices = now.Notices & ~ConnectionNotices.BlockDamaged, CleanUpNeeded = now.SystemProxyOn || now.RepairNeeded });
     }
 
     /// <summary>Nothing runs any more. A failure keeps its tries, because Home shows them.</summary>
@@ -337,6 +394,7 @@ public sealed class ConnectionService : IAsyncDisposable
         SystemProxyOn = Current.SystemProxyOn,
         TrafficBlocked = Current.TrafficBlocked,
         CleanUpNeeded = Current.CleanUpNeeded,
+        RepairNeeded = Current.RepairNeeded,
         Notices = Current.Notices & ConnectionNotices.BlockDamaged,
     };
 
@@ -372,6 +430,8 @@ public sealed class ConnectionService : IAsyncDisposable
         public sealed record Disconnect(TaskCompletionSource Gone, bool ForGood) : Command;
 
         public sealed record CleanUp(TaskCompletionSource Done) : Command;
+
+        public sealed record Repair(TaskCompletionSource<Reason?> Answer) : Command;
 
         public sealed record News(Func<Snapshot, Snapshot> Change) : Command;
 

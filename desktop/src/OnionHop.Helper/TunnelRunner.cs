@@ -116,7 +116,7 @@ internal sealed class TunnelRunner(
         var left = await cleanUp.AfterTunnelAsync().ConfigureAwait(false);
 
         // Not everybody who stops has a command to answer.
-        foreach (var change in left) say(new HelperEvent.LogLine($"Not undone: {change}"));
+        foreach (var change in left) say(new HelperEvent.NotUndone(change));
         Enter(TunnelState.Off);
         return left;
     }
@@ -308,13 +308,13 @@ internal sealed class TunnelRunner(
     /// <summary>That the program runs proves nothing: names can still go past it. So one of them has to get a made-up address.</summary>
     private async Task WaitForNameAsync(CancellationToken cancel)
     {
-        var fromTunnel = IPNetwork.Parse(MadeUpAddresses.Range4(_plan!.Plan.FakeAddressEpoch));
+        var plan = _plan!.Plan;
         while (true)
         {
             try
             {
-                var addresses = await computer.LookUpAsync(_plan.Plan.Check.Name, cancel).WaitAsync(LookUpLimit, time, cancel).ConfigureAwait(false);
-                if (addresses.Any(fromTunnel.Contains)) return;
+                var addresses = await computer.LookUpAsync(plan.Check.Name, cancel).WaitAsync(LookUpLimit, time, cancel).ConfigureAwait(false);
+                if (addresses.Any(plan.IsMadeUp)) return;
             }
             catch (TimeoutException)
             {

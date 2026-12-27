@@ -26,6 +26,9 @@ internal sealed class NewRoutes(EngineSlot engine, Cover cover, TimeProvider tim
 
         if (_last is { } last && Between - time.GetElapsedTime(last) is var wait && wait > TimeSpan.Zero) return new NewRouteResult.TooSoon(wait);
         var answer = Answer(await session.TakeNewRouteAsync(cancel).ConfigureAwait(false));
+
+        // The tunnel keeps one connection for all questions for names. Tor would leave it at the old relays.
+        if (answer is NewRouteResult.Taken && cover.TunnelPlan is not null) await session.TakeNewRouteOfAsync(TunnelLogins.ForNames, cancel).ConfigureAwait(false);
         if (answer is NewRouteResult.Taken) _last = time.GetTimestamp();
         return answer;
     }

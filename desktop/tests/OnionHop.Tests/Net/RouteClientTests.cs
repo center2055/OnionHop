@@ -38,7 +38,7 @@ public sealed class RouteClientTests
     public void No_way_ever_uses_the_proxy_of_the_system()
     {
         var proxy = new UpstreamProxy(UpstreamProxyKind.Socks5, "192.0.2.1", 1080, null, null);
-        WebWay[] ways = [new WebWay.ThroughTor(9050, "a", "b"), new WebWay.AsBrowser(9050), new WebWay.ThroughProxy(proxy), new WebWay.Direct(), new WebWay.BehindFront(_ => throw new NotSupportedException())];
+        WebWay[] ways = [new WebWay.ThroughTor(9050, "a", "b"), new WebWay.AsBrowser(9050), new WebWay.ThroughProxy(proxy), new WebWay.Direct(), new WebWay.IntoTunnel(_ => true), new WebWay.BehindFront(_ => throw new NotSupportedException())];
         Assert.Equal(ways.Length, typeof(WebWay).GetNestedTypes(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic).Count(type => type.IsSubclassOf(typeof(WebWay))));
         Assert.All(ways, way =>
         {

@@ -42,6 +42,22 @@ internal sealed class CommandLine(CommandLineParts parts)
     /// <summary>Gives the exit code.</summary>
     public async Task<int> RunAsync(IReadOnlyList<string> arguments, CancellationToken stop)
     {
+        int code;
+        try
+        {
+            code = await RunCommandsAsync(arguments, stop);
+        }
+        finally
+        {
+            await CloseAsync();
+        }
+
+        // A script has to know that the computer is not as before.
+        return code == Success && Now.CleanUpNeeded ? Failure : code;
+    }
+
+    private async Task<int> RunCommandsAsync(IReadOnlyList<string> arguments, CancellationToken stop)
+    {
         try
         {
             if (arguments.Count > 0) return await ExecuteAsync([.. arguments], isPrompt: false, stop);
@@ -51,10 +67,6 @@ internal sealed class CommandLine(CommandLineParts parts)
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
             return Contracts.ExitCodes.Stopped;
-        }
-        finally
-        {
-            await CloseAsync();
         }
     }
 
@@ -165,6 +177,7 @@ internal sealed class CommandLine(CommandLineParts parts)
         }
 
         if (IsOver(result)) return Failure;
+        foreach (var line in TunnelSentences.Of(request)) Tell(line);
         if (!holds || isPrompt)
         {
             await SeeAddressAsync(stop);
@@ -278,14 +291,18 @@ internal sealed class CommandLine(CommandLineParts parts)
     {
         if (_narrator is null)
         {
-            await parts.CleanUp();
+            if (await parts.CleanUp() is { } problem) return Refuse(Sentences.Of(problem));
             Tell("What a crashed OnionHop may have left in the settings of the system is gone. A connection in another window or in a service has to be ended there.");
             return Success;
         }
 
         var wasOff = Now.State is ConnectionState.Off;
         await _open!.Service.DisconnectAsync();
+
+        // Once more, now with the rights that a tunnel needs. Only if something is left.
+        var left = Now.CleanUpNeeded ? await _open.Service.RepairAsync() : null;
         await _narrator.UntilAsync(Now.Version - 1, _ => true, stop);
+        if (left is not null) return Refuse(Sentences.Of(left));
         if (wasOff) Tell("There is no connection.");
         return Success;
     }
@@ -439,6 +456,6 @@ internal sealed class CommandLine(CommandLineParts parts)
 
         if (_narrator is not null) await _narrator.DisposeAsync();
         if (_data is not null) await _data.DisposeAsync();
-        if (Now.CleanUpNeeded) _terminal.Warn($"Something in the settings of the system could not be put back. `{Contracts.Programs.ShortName} disconnect` tries it again.");
+        if (Now.CleanUpNeeded) _terminal.Warn(Sentences.OfLeftovers(Now));
     }
 }

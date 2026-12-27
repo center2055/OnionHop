@@ -77,6 +77,9 @@ public enum ReasonCode
     BlockNotReleased,
     TorOnlyRefused,
 
+    /// <summary>The helper could not put everything back as it was.</summary>
+    NotUndone,
+
     /// <summary>The user did not want it any more. Never shown as a failure.</summary>
     Canceled,
 

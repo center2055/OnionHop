@@ -11,16 +11,10 @@ internal static class Outbounds
     public const string TorForCheck = "tor-check";
     public const string Direct = "direct";
 
-    /// <summary>Tor knows by this name that the password is only there to tell its users apart.</summary>
-    private const string LoginName = "<torS0X>0";
-
-    /// <summary>With a hyphen, which no login of a program can have.</summary>
-    private const string LoginForNames = "tunnel-names";
-
     public static IReadOnlyList<Outbound> Build(RoutingPlan plan) =>
     [
         ThroughTor(Tor, login: null, plan),
-        ThroughTor(TorForNames, LoginForNames, plan),
+        ThroughTor(TorForNames, TunnelLogins.ForNames, plan),
         ThroughTor(TorForCheck, plan.Check.RouteToken, plan),
         .. Tokens(plan.Apps).Select(token => ThroughTor(Tag(token, plan.Apps), token, plan)),
         new("direct", Direct),
@@ -37,7 +31,7 @@ internal static class Outbounds
         Server = plan.TorSocks.Address.ToString(),
         ServerPort = plan.TorSocks.Port,
         Version = "5",
-        Username = login is null ? null : LoginName,
+        Username = login is null ? null : TunnelLogins.User,
         Password = login,
     };
 }

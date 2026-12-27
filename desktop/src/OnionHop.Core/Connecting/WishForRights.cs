@@ -1,3 +1,5 @@
+using OnionHop.Core.Covering;
+
 namespace OnionHop.Core.Connecting;
 
 /// <summary>
@@ -19,6 +21,15 @@ internal sealed class WishForRights(RunContext run) : IAsyncDisposable
             case RunEvent.Change wish:
                 if (_wish is { } older) run.Answer(older.Answer, new Reason(ReasonCode.Canceled, "A newer wish has taken its place"));
                 _wish = null;
+
+                // Nobody should say yes to something that then does not come.
+                if (Cover.WhyNot(wish.Request, run.Parts.Tunnel) is { } missing)
+                {
+                    await CloseAsync().ConfigureAwait(false);
+                    run.Answer(wish.Answer, missing);
+                    return null;
+                }
+
                 if (!run.Cover.NeedsPermission(wish.Request))
                 {
                     await CloseAsync().ConfigureAwait(false);

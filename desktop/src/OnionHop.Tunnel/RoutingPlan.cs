@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Net;
+using OnionHop.Tunnel.SingBox;
 
 namespace OnionHop.Tunnel;
 
@@ -29,7 +30,12 @@ public sealed record RoutingPlan(
     // Which of the ranges for made-up addresses is used. Counted up at every start, so that an old address never leads to
     // another site.
     byte FakeAddressEpoch,
-    TunnelOptions Options);
+    TunnelOptions Options)
+{
+    /// <summary>Whether an address is one that only this tunnel gives out. Nothing that is sent to it can go past the tunnel.</summary>
+    public bool IsMadeUp(IPAddress address) =>
+        IPNetwork.Parse(MadeUpAddresses.Range4(FakeAddressEpoch)).Contains(address) || IPNetwork.Parse(MadeUpAddresses.Range6(FakeAddressEpoch)).Contains(address);
+}
 
 /// <summary>
 /// The site that OnionHop asks for to see whether the tunnel carries. Its rule comes before all others, because OnionHop

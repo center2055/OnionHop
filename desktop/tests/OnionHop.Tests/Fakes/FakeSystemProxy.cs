@@ -33,12 +33,24 @@ internal sealed class FakeSystemProxy(CallLog calls) : ISystemProxy
         return null;
     }
 
+    /// <summary>Whether the system searches the network for a proxy by itself, as a fresh Windows does.</summary>
+    public bool Searches { get; private set; } = true;
+
+    public Reason? AnswerToStopSearch { get; set; }
+
+    public Task<Reason?> StopSearchAsync(CancellationToken cancel)
+    {
+        calls.Add("stop search for a proxy");
+        if (AnswerToStopSearch is null) Searches = false;
+        return Task.FromResult(AnswerToStopSearch);
+    }
+
     public async Task RestoreAsync()
     {
         calls.Add("restore proxy");
         await OnRestore();
         if (State is not null) State = _before ?? new ProxyState(null, null, null);
-        _before = null;
+        (_before, Searches) = (null, true);
         calls.Add("proxy is as before");
     }
 }

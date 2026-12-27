@@ -30,16 +30,17 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
     /// <summary>Whether a tunnel stands that will not be told anything new for this request, such as the names of other bridges.</summary>
     public bool KeepsTunnel(ConnectionRequest request) => _tunnel.Fits(request);
 
-    /// <summary>Why this version cannot lead programs into Tor in this way. Null: it can.</summary>
-    public static Reason? WhyNot(ConnectionRequest request, TunnelParts tunnel) => NeedsTunnel(request) ? tunnel.Missing : null;
+    /// <summary>Whether the tunnel that stands knows all of this, also the names of devices in the network of now.</summary>
+    public bool FitsTunnel(TunnelNeeds needs) => !NeedsTunnel(needs.Request) || _tunnel.Fits(needs);
+
+    /// <summary>Why programs cannot be led into Tor in this way at all. Null: it can be tried.</summary>
+    public static Reason? WhyNot(ConnectionRequest request, TunnelParts tunnel) => NeedsTunnel(request) ? tunnel.WhyNot(request) : null;
 
     /// <summary>Whether the user has to be asked for admin rights first. All ways but the tunnel need none (#84).</summary>
     public bool NeedsPermission(ConnectionRequest request) => !_tunnel.HasPermission && NeedsTunnel(request);
 
     public async Task<Reason?> AskPermissionAsync(CancellationToken cancel)
     {
-        // Nobody should say yes to something that then does not come.
-        if (parts.Tunnel.Missing is { } missing) return missing;
         using var late = new CancellationTokenSource(TimeForPermission, parts.Time);
         using var over = CancellationTokenSource.CreateLinkedTokenSource(cancel, late.Token);
         try
@@ -75,7 +76,7 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
         if (needsTunnel)
         {
             if (await _tunnel.StartAsync(needs, cancel).ConfigureAwait(false) is { } problem) return problem;
-            if (await CheckTunnelAsync(cancel).ConfigureAwait(false) is { } dead) return dead;
+            if (!_tunnel.IsComingBack && await CheckTunnelAsync(cancel).ConfigureAwait(false) is { } dead) return dead;
         }
 
         if (await _systemProxy.BeginAsync(needs.Request.Coverage, _entrances.Ports!, cancel).ConfigureAwait(false) is { } notSet) return notSet;

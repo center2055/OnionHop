@@ -118,9 +118,10 @@ public sealed class ReportTests
               System proxy: on
               Uptime      : 26:03:04
               Traffic     : down 12.3 MB   up 999 B
-              Attention   : something on this computer could not be put back
+              Attention   : Something in the settings of the system could not be put back. `onionhop disconnect` tries it again.
             """.ReplaceLineEndings("\n"),
             string.Join('\n', TextReport.Dashboard(now, Noon.AddSeconds(71).Add(new TimeSpan(1, 2, 3, 4)))));
+        Assert.Contains("takes it away, for which it needs the rights", string.Join('\n', TextReport.Dashboard(now with { RepairNeeded = true }, Noon)), StringComparison.Ordinal);
         Assert.Equal("Connected   IP 192.0.2.7 (NL)   down 12.3 MB   up 999 B", TextReport.Short(now));
         Assert.Equal("Disconnected   IP --", TextReport.Short(Snapshot.Off));
         Assert.Contains("  Reason      : The clock", string.Join('\n', TextReport.Dashboard(Of(new ConnectionState.Failed(FailureReport.Of(new Reason(ReasonCode.ClockWrong)))), Noon)), StringComparison.Ordinal);

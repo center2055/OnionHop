@@ -1,3 +1,4 @@
+using OnionHop.Core.Connecting;
 using OnionHop.Core.Log;
 using OnionHop.Core.Net;
 using OnionHop.Core.Storage;
@@ -11,8 +12,8 @@ internal sealed record CommandLineParts(
     Func<Task<UserData>> OpenData,
     // Gets a listener for the log, whose lines are cleaned already.
     Func<UserData, Action<string>, OpenConnection> Open,
-    // Takes away what a crashed OnionHop has left in the settings of the system.
-    Func<Task> CleanUp,
+    // Takes away what a crashed OnionHop has left on the computer. Null: nothing is left.
+    Func<Task<Reason?>> CleanUp,
     Func<IEnumerable<NetworkCard>> Cards,
     // For the errors that nobody has expected.
     Redactor Redactor,

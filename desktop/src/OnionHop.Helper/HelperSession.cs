@@ -166,7 +166,7 @@ internal sealed class HelperSession(HelperConnection app, string code, HelperFol
 
     private void SayLeft(IReadOnlyList<string> left)
     {
-        foreach (var change in left) Say(new HelperEvent.LogLine($"Not undone: {change}"));
+        foreach (var change in left) Say(new HelperEvent.NotUndone(change));
     }
 
     private static void AllUndone(IReadOnlyList<string> left)

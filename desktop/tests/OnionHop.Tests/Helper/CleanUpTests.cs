@@ -91,7 +91,7 @@ public sealed class CleanUpTests
         await using (var next = new HelperLab { Root = lab.Root, Computer = lab.Computer })
         {
             Assert.True((await next.WelcomeAsync()).Found.Tunnel);
-            Assert.Equal(new HelperEvent.LogLine("Not undone: FirewallRules: The firewall is off."), await next.HearAsync());
+            Assert.Equal(new HelperEvent.NotUndone("FirewallRules: The firewall is off."), await next.HearAsync());
         }
 
         lab.Computer.FirewallWorks = true;
