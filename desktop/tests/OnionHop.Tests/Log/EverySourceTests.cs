@@ -55,6 +55,14 @@ public sealed class EverySourceTests
         }
     }
 
+    /// <summary>The words of the system often name a file, and the folder of the user can lie where no rule finds their name.</summary>
+    [Fact]
+    public void A_reason_does_not_tell_the_folder_of_the_user()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        Assert.Equal("Access to '~/file' is denied", new Reason(ReasonCode.SystemProxyNotSet, $"Access to '{home}/file' is denied").Detail);
+    }
+
     private static Task<IReadOnlyCollection<string>> Now(params string[] lines) => Task.FromResult<IReadOnlyCollection<string>>(lines);
 
     private static Task<IReadOnlyCollection<string>> TakeLineOfTor()

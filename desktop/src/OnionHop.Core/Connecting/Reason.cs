@@ -9,13 +9,14 @@ namespace OnionHop.Core.Connecting;
 /// </summary>
 public sealed record Reason(ReasonCode Code, string? Detail = null)
 {
-    private static readonly Redactor Redactor = new(homeFolder: null);
+    private static readonly Redactor Redactor = new(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
 
     /// <summary>
     /// Often the words of Tor, of a program or of the system, with a bridge or an address in them. Cleaned here, so that no
     /// place that shows it has to think of that.
     /// </summary>
     public string? Detail { get; } = Detail is null ? null : Redactor.Clean(Detail);
+
     public override string ToString() => Detail is null ? $"{Code}" : $"{Code} ({Detail})";
 }
 
