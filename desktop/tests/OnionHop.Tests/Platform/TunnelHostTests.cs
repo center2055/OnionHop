@@ -63,6 +63,24 @@ public sealed class TunnelHostTests
         Assert.Null(await host.AskPermissionAsync(Cancel));
     }
 
+    /// <summary>The rules of a tunnel that stands are no leftovers. What is there after its helper has ended is.</summary>
+    [Fact]
+    public async Task While_a_helper_is_there_nothing_is_called_left_behind()
+    {
+        await using var lab = new HelperLab();
+        await using var host = new TunnelHost(new Starter(lab) { HasLeft = true }, lab.Clock);
+        var lost = new TaskCompletionSource();
+        host.Lost += _ => lost.TrySetResult();
+        Assert.True(host.HasLeftovers());
+
+        await host.AskPermissionAsync(Cancel);
+        Assert.False(host.HasLeftovers());
+
+        await lab.EndAppAsync();
+        await lost.Task.WaitAsync(FakeTorLab.Patience, Cancel);
+        Assert.True(host.HasLeftovers());
+    }
+
     /// <summary>Another program of the user could connect to the pipe first.</summary>
     [Fact]
     public async Task Whoever_does_not_know_the_code_is_not_the_helper()
