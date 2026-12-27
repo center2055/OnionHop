@@ -32,6 +32,23 @@ public sealed class FieldTests
         Assert.InRange(digits, 1, room);
     }
 
+    /// <summary>With the keyboard only the field would come into view, and nobody would know which one it is.</summary>
+    [AvaloniaFact]
+    public void Whoever_comes_to_a_control_sees_its_whole_row()
+    {
+        var box = new EntryBox { Value = "9050" };
+        var row = new SettingRow { Title = "Port", Hint = string.Join(' ', Enumerable.Repeat("What it does.", 40)), Content = box };
+        var scroller = new ScrollViewer { Height = 200, Content = new StackPanel { Children = { new Border { Height = 600 }, row, new Border { Height = 600 } } } };
+        Stage.Show(() => scroller, width: 600);
+        Assert.True(row.Bounds.Height > box.Bounds.Height * 2, "A row that is no higher than its field shows nothing.");
+
+        box.Focus();
+        Stage.Settle();
+
+        var top = row.TranslatePoint(default, scroller)!.Value.Y;
+        Assert.InRange(top, 0, scroller.Bounds.Height - row.Bounds.Height);
+    }
+
     [AvaloniaFact]
     public void A_field_counts_with_Enter_and_never_while_somebody_types()
     {
