@@ -1,7 +1,9 @@
-"""Reads the window of a program on Linux as a screen reader does, or presses a button in it.
+"""Reads the window of a program on Linux as a screen reader does, or uses something in it.
 
     python3 read-window.py <process>               every name in the window, one in a line
-    python3 read-window.py <process> <name>        presses the last button with this name, because a sheet lies over the page
+    python3 read-window.py <process> <name>        uses the last part with this name, because a sheet lies over the page: a
+                                                   button is pressed, a line of a list is chosen, a field gets the keyboard
+    python3 read-window.py <process> --tip <name>  what the last part with this name says besides its name
 """
 import sys
 
@@ -26,8 +28,16 @@ def parts(node):
             yield from parts(child)
 
 
+def way_to_use(part):
+    """What a person would do with it. None: nothing, it is only a text."""
+    if ask(part.get_role) == Atspi.Role.ENTRY:
+        return lambda: part.get_component_iface().grab_focus()
+    action = ask(part.get_action_iface)
+    return None if action is None else lambda: action.do_action(0)
+
+
 def main():
-    process, name = int(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else None
+    process, name = int(sys.argv[1]), sys.argv[-1] if len(sys.argv) > 2 else None
     desktop = Atspi.get_desktop(0)
     desktop.set_cache_mask(Atspi.Cache.NONE)
     programs = [ask(desktop.get_child_at_index, place) for place in range(desktop.get_child_count())]
@@ -36,11 +46,16 @@ def main():
         print(*filter(None, [ask(part.get_name) for part in window]), sep="\n")
         return 0
 
-    buttons = [part for part in window if ask(part.get_name) == name and ask(part.get_action_iface) is not None]
-    if not buttons:
-        print(f"There is no button '{name}'.", file=sys.stderr)
+    named = [part for part in window if ask(part.get_name) == name]
+    if "--tip" in sys.argv:
+        print(next(filter(None, [ask(part.get_description) for part in reversed(named)]), ""))
+        return 0
+
+    ways = [way for way in map(way_to_use, named) if way is not None]
+    if not ways:
+        print(f"Nothing with the name '{name}' can be used. There is: {[ask(part.get_role_name) for part in named]}", file=sys.stderr)
         return 1
-    return 0 if buttons[-1].get_action_iface().do_action(0) else 1
+    return 0 if ways[-1]() else 1
 
 
 sys.exit(main())

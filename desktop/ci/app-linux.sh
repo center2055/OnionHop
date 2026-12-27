@@ -11,17 +11,7 @@ if [ "${GITHUB_ACTIONS:-}" != true ]; then
   exit 0
 fi
 
-export DISPLAY=:99 XDG_CURRENT_DESKTOP=GNOME LANG=C.UTF-8
-shots="$PWD/artifacts/app-pictures"
-result="$PWD/artifacts/app-result.txt"
-folder="$PWD/artifacts/app"
-app="$folder/OnionHopV3"
-work=$(mktemp -d)
-
-say() { printf '%s\n' "$@" | sed -E 's/\b(127\.[0-9.]+)\b/<\1>/g; s/(^|[^<0-9.])([0-9]{1,3}\.){3}[0-9]{1,3}/\1[ip]/g; s/<(127\.[0-9.]+)>/\1/g; s/([0-9a-fA-F]{1,4}:){2,}[0-9a-fA-F:]+/[ip]/g' | tee -a "$result"; }
-
-# check <what it should be> <expected> <what came out>
-check() { if [ "$2" = "$3" ]; then say "ok    $1"; else say "WRONG $1: expected '$2', got '$3'"; touch "$work/failed"; fi; }
+. ci/app-window.sh
 
 if [ "${1:-}" != inside ]; then
   mkdir -p "$shots"
@@ -33,45 +23,14 @@ if [ "${1:-}" != inside ]; then
     exit 0
   fi
   cp -R "$work/package/tor" "$folder/"
-  Xvfb :99 -screen 0 1280x800x24 > /dev/null 2>&1 &
-  sleep 2
-  dbus-run-session -- bash ci/app-linux.sh inside
+  on_a_desktop app-linux.sh
   exit 0
 fi
 
-# Everything from here on has a desktop of its own. The app only answers read-window.py if something for blind people is on.
-openbox > /dev/null 2>&1 &
-sleep 1
-gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled "<true>" > /dev/null
+start_desktop
 
-visible() { [ -n "$(xdotool search --onlyvisible --name '^OnionHop$' 2> /dev/null)" ] && echo yes || echo no; }
 listed() { wmctrl -l | grep -c 'OnionHop$'; }
-tors() { pgrep -xc tor; }
-mode() { gsettings get org.gnome.system.proxy mode 2> /dev/null || echo "no such setting"; }
-picture() { import -window root "$shots/linux-$1.png"; }
-until_is() { local end=$((SECONDS + $1)) wanted=$2; shift 2; until [ "$("$@")" = "$wanted" ]; do [ $SECONDS -lt $end ] || return 1; sleep 0.25; done; }
-press() { # The search ends without the key if any window closes just then, for example a tooltip.
-  for _ in 1 2 3; do xdotool search --onlyvisible --name '^OnionHop$' windowactivate --sync key --clearmodifiers "$1" && return; sleep 0.5; done
-}
-
-
-# What the page says is read as a screen reader does it.
-says() { python3 ci/read-window.py "$id" 2> /dev/null; }
-says_that() { says | grep -qxE "$1" && echo yes || echo no; }
-button() { python3 ci/read-window.py "$id" "$1" 2> "$work/button.txt"; check "the button '$1' can be pressed" 0 $?; }
-relay() { says | sed -n "s/^$1: //p" | head -1; } # relay <the word in front of it in its box>
-route() { echo "$(relay 'First relay') | $(relay Middle) | $(relay Exit)"; }
-address() { says | grep -xE '([0-9]{1,3}\.){3}[0-9]{1,3}|[0-9a-f]*:[0-9a-f:]+' | head -1; }
-country() { python3 ci/country-of.py "$folder/tor" "$1" 2> /dev/null || echo "no address"; }
-through_tor() { curl -s --max-time 60 --retry 3 --retry-all-errors --socks5-hostname 127.0.0.1:9050 "$@"; }
 downloaded() { says | sed -n '/^Downloaded$/,/^Uploaded$/p' | grep -m1 -E '^[0-9.]+.*[kMG]B$' | tr -cd '0-9.A-Za-z' | sed 's/kB/ 1000/; s/MB/ 1000000/; s/GB/ 1000000000/' | awk '{ printf "%d", $1 * $2 }'; }
-programs() { pgrep -fc "^$folder/"; }
-listening() { ss -ltnH | grep -cE '127\.0\.0\.1:(9050|9080) '; }
-
-open() { # Bash lets a program in the background ignore Ctrl+C, so that is taken back first.
-  python3 -c 'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execv(sys.argv[1], sys.argv[1:])' "$app" "$@" > "$work/app.txt" 2>&1 < /dev/null &
-  id=$!
-}
 
 second_start() {
   local began=$SECONDS
@@ -79,16 +38,6 @@ second_start() {
   check "a second start ends with 0" 0 $?
   until_is 10 yes visible
   check "and the window can be seen ($((SECONDS - began)) s)" yes "$(visible)"
-}
-
-ends_with() { # ends_with <code> <what was done>
-  local began=$SECONDS
-  timeout 30 tail --pid=$id -f /dev/null
-  if kill -0 $id 2> /dev/null; then check "$2 ends the program" yes no; kill -9 $id; fi
-  wait $id
-  check "$2 ends it with $1 ($((SECONDS - began)) s)" "$1" $?
-  check "no Tor is left" 0 "$(tors)"
-  check "and no other program and no port of it" "0 0" "$(programs) $(listening)"
 }
 
 say "== Without a tray"
@@ -175,7 +124,6 @@ ends_with 0 "it"
 
 say "== With the real Tor"
 before=$(mode)
-choices=~/.config/OnionHop-preview/preferences.json
 answers() { grep -c answeredFirstQuestions "$choices"; }
 check "nobody has answered the first questions yet" 0 "$(answers)"
 open
@@ -296,7 +244,6 @@ check "the proxy is as before" "$before" "$(mode)"
 say "== New bridges after a failure"
 # This address belongs to nobody, so the only bridge never answers. The lists are taken away, because the connection above has
 # loaded new ones and nobody gets others within the hour.
-choose() { jq ". + $1" "$choices" > "$work/choices.json" && mv "$work/choices.json" "$choices"; }
 choose '{"bridges.use": "own", "bridges.country": "IR", "connect.timeout": "30"}'
 echo '{"bridges": [{"text": "192.0.2.1:443 0123456789ABCDEF0123456789ABCDEF01234567"}]}' > ~/.config/OnionHop-preview/bridges.json
 rm -f ~/.config/OnionHop-preview/public-bridges.json

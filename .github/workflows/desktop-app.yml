@@ -2,9 +2,10 @@ name: Desktop app
 
 # Opens the window of OnionHop V4 on a real desktop of Windows and on a virtual one of Linux, connects with the real Tor and
 # ends it in every way: a second start, close, the end of the session, signals, a crash. In between it reads the page as a
-# screen reader does: relays, address, amounts, New Identity, another country, new bridges after a failure. The first step
-# also compares the stored pictures of the controls on both systems. Start it from the Actions tab after a change of the
-# app, or push the change to a ci/v4-app branch.
+# screen reader does: relays, address, amounts, New Identity, another country, new bridges after a failure. Then it uses
+# every page: pasted bridges, a setting changed while connected, a chosen relay, the log and the report. The first step also
+# compares the stored pictures of the controls on both systems. Start it from the Actions tab after a change of the app, or
+# push the change to a ci/v4-app branch.
 #
 # It always ends green, because GitHub sends a mail for every failed run. Look at the summary and at the pictures.
 on:
@@ -28,7 +29,7 @@ jobs:
         os: [ubuntu-24.04, windows-2025]
     runs-on: ${{ matrix.os }}
     continue-on-error: true
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         continue-on-error: true
@@ -55,7 +56,7 @@ jobs:
         timeout-minutes: 8
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends xvfb openbox xdotool wmctrl imagemagick dbus dbus-x11 python3-dbus python3-gi \
+          sudo apt-get install -y -qq --no-install-recommends xvfb openbox xdotool wmctrl xclip imagemagick dbus dbus-x11 python3-dbus python3-gi \
             at-spi2-core gir1.2-atspi-2.0 libglib2.0-bin gsettings-desktop-schemas dconf-gsettings-backend > /dev/null
 
       - name: App on Linux
@@ -71,6 +72,21 @@ jobs:
         shell: pwsh
         timeout-minutes: 25
         run: desktop/ci/app-windows.ps1
+
+      # These two take the program that the steps before have built, with new settings.
+      - name: Every page on Linux
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        shell: bash
+        timeout-minutes: 15
+        run: bash desktop/ci/app-pages.sh
+
+      - name: Every page on Windows
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        timeout-minutes: 15
+        run: desktop/ci/app-pages.ps1
 
       # On its own, so that it is there even if the step before ran out of time.
       - name: Summary
