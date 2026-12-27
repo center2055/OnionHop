@@ -6,6 +6,8 @@
     <Setter Property="BorderBrush" Value="{DynamicResource EdgeBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource VioletBrush}" />
     <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+    <!-- The line of the route begins behind it. -->
+    <Setter Property="ZIndex" Value="1" />
     <Setter Property="Template">
       <ControlTemplate>
         <Panel>

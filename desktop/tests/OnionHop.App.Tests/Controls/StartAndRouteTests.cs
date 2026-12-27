@@ -78,6 +78,66 @@ public sealed class StartAndRouteTests
     public void No_text_loses_what_stands_below_its_line(string page) =>
         Assert.DoesNotContain(Stage.Show(() => Gallery.Page(page, "fa"), "fa").GetVisualDescendants().OfType<TextBlock>(), text => text.ClipToBounds);
 
+    /// <summary>The names of countries are long, and beside the button there is little room. At first German ones were cut in two.</summary>
+    [AvaloniaTheory]
+    [InlineData("en", 1000, 680, 100)]
+    [InlineData("de", 1000, 680, 100)]
+    [InlineData("de", 760, 560, 100)]
+    [InlineData("de", 1000, 680, 150)]
+    [InlineData("ru", 1000, 680, 150)]
+    [InlineData("fa", 1000, 680, 150)]
+    [InlineData("fa", 760, 560, 100)]
+    public void No_word_below_the_route_is_cut_in_two(string language, double width, double height, int textSize)
+    {
+        IReadOnlyList<string> countries = language switch
+        {
+            "de" => ["Großbritannien", "Niederlande", "Liechtenstein"],
+            "ru" => ["Великобритания", "Нидерланды", "Швейцария"],
+            "fa" => ["ایالات متحده", "بریتانیا", "سوئیس"],
+            _ => ["United Kingdom", "Netherlands", "Switzerland"],
+        };
+        var words = Words.In(language);
+        ImmutableArray<RouteStop> stops =
+        [
+            new(0, words.Stops[0], words.Values[0]), .. countries.Select((country, i) => new RouteStop(i + 1, words.Stops[i + 1], country, CanChoose: true)), new(4, words.Stops[4], words.Values[4]),
+        ];
+        var route = new RouteLine { Route = new RouteView(new RouteDrawing(1), stops), [Grid.ColumnProperty] = 1 };
+
+        // The menu, the edges of the page and those of the card.
+        var isFolded = textSize > 100 || width < 896;
+        var beside = isFolded ? 48 + 32 + 28 : 200 + 48 + 40;
+        Stage.Show(
+            () => new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(beside, 0, 0, 0), Children = { new StartButton(), route } },
+            language,
+            textSize: textSize,
+            width: width,
+            height: height);
+
+        var texts = route.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Name is "Label" or "Value").ToList();
+        Assert.Equal(10, texts.Count);
+        foreach (var text in texts)
+        {
+            var lines = text.TextLayout.TextLines;
+            Assert.All(lines, line => Assert.False(line.HasCollapsed, $"{text.Text} ends with dots."));
+            Assert.All(lines.SkipLast(1), line => Assert.True(text.Text![line.FirstTextSourceIndex + line.Length - 1] is ' ' or '-', $"{text.Text} is cut in two."));
+            Assert.InRange(text.FontSize * textSize / 100, 12, 23);
+        }
+
+        Assert.All(texts, text => Assert.Equal(text.Name == "Label" || text == texts[^1] ? route.LabelSize : route.ValueSize, text.FontSize));
+        Assert.Single(texts.Where(text => text.Name == "Value").Select(text => text.TranslatePoint(default, route)!.Value.Y).Distinct());
+    }
+
+    [AvaloniaFact]
+    public void A_label_of_two_words_has_room_too()
+    {
+        var route = new RouteLine { Width = 400, Route = new RouteView(new RouteDrawing(1), [new RouteStop(0, "Dein Computer", "Alle"), new RouteStop(2, "Mitte", "Polen")]) };
+        Stage.Show(() => route);
+
+        var labels = route.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Name == "Label").ToList();
+        Assert.All(labels, label => Assert.InRange(label.TextLayout.Width, 1, label.Bounds.Width));
+        Assert.Single(labels.Select(label => label.FontSize).Distinct());
+    }
+
     [AvaloniaFact]
     public void Only_a_stop_that_opens_something_is_a_button()
     {

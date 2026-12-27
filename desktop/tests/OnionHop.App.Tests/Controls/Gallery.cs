@@ -65,7 +65,15 @@ internal static class Gallery
             [new(0, words.Stops[0], words.Values[0]), new(1, words.Hidden, words.HiddenValue) { Width = 3 }, new(4, words.Stops[4], words.Values[4])];
 
         static Border Line(RouteDrawing drawing, ImmutableArray<RouteStop> stops, string note = "") =>
-            Card(new RouteLine { Route = new RouteView(drawing, stops, note), StopCommand = Nothing });
+            Card(new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+                Children =
+                {
+                    new StartButton { [!ContentControl.ContentProperty] = Text("start.connect") },
+                    new RouteLine { Route = new RouteView(drawing, stops, note), StopCommand = Nothing, [Grid.ColumnProperty] = 1 },
+                },
+            });
     }
 
     private static StackPanel Rows(Words words)
