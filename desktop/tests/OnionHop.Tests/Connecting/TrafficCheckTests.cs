@@ -34,7 +34,7 @@ public sealed class TrafficCheckTests : IAsyncDisposable
     {
         CheckPage[] pages = [Address("one.example", "192.0.2.7"), Words("two.example", "Welcome")];
         var tor = _lab.Start(_script);
-        var check = new TrafficCheck(pages, _time);
+        var check = new TrafficCheck(pages, PageThroughTor.OpenAsync, _time);
 
         for (var checks = 0; checks < 2; checks++) Assert.Null((await check.RunAsync(tor.SocksPort.Port, TestContext.Current.CancellationToken)).Problem);
 
@@ -64,7 +64,7 @@ public sealed class TrafficCheckTests : IAsyncDisposable
     [Fact]
     public async Task Without_Tor_nothing_goes_out_on_another_way()
     {
-        var result = await new TrafficCheck([Address("one.example", "192.0.2.7"), Address("two.example", "192.0.2.7")], _time)
+        var result = await new TrafficCheck([Address("one.example", "192.0.2.7"), Address("two.example", "192.0.2.7")], PageThroughTor.OpenAsync, _time)
             .RunAsync(await ClosedPortAsync(), TestContext.Current.CancellationToken);
 
         Assert.Equal(ReasonCode.NoTraffic, result.Problem?.Code);
@@ -76,7 +76,7 @@ public sealed class TrafficCheckTests : IAsyncDisposable
     {
         var tor = _lab.Start(_script);
         using var cancel = new CancellationTokenSource();
-        var check = new TrafficCheck([Hangs("one.example")], _time).RunAsync(tor.SocksPort.Port, cancel.Token);
+        var check = new TrafficCheck([Hangs("one.example")], PageThroughTor.OpenAsync, _time).RunAsync(tor.SocksPort.Port, cancel.Token);
         await cancel.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => check.WaitAsync(FakeTorLab.Patience, TestContext.Current.CancellationToken));
@@ -114,7 +114,7 @@ public sealed class TrafficCheckTests : IAsyncDisposable
     private async Task<(FakeTorProcess Tor, CheckResult Result)> CheckAsync(bool firstRoundHangs, params CheckPage[] pages)
     {
         var tor = _lab.Start(_script);
-        var check = new TrafficCheck(pages, _time).RunAsync(tor.SocksPort.Port, TestContext.Current.CancellationToken);
+        var check = new TrafficCheck(pages, PageThroughTor.OpenAsync, _time).RunAsync(tor.SocksPort.Port, TestContext.Current.CancellationToken);
         if (firstRoundHangs)
         {
             await EngineBench.UntilAsync(() => tor.Requests.Count == 3);

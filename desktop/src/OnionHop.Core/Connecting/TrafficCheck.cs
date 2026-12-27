@@ -15,9 +15,12 @@ internal sealed record PageAnswer(IPAddress? Visitor);
 /// Whether websites really load through Tor, which can say 100 percent while next to nothing gets through (#98). More than
 /// one site has to answer, and with what it always says, because a single one can be down or refuse Tor.
 /// </summary>
-internal sealed class TrafficCheck(IReadOnlyList<CheckPage> pages, TimeProvider time)
+/// <param name="pages">What is asked, the best ones first.</param>
+/// <param name="open">Opens them.</param>
+/// <param name="time">The clock.</param>
+internal sealed class TrafficCheck(IReadOnlyList<CheckPage> pages, OpenPage open, TimeProvider time)
 {
-    private const int PagesAtOnce = 3, Enough = 2, LargestPage = 1024 * 1024;
+    private const int PagesAtOnce = 3, Enough = 2;
 
     /// <summary>In this time Tor takes a request that hangs to other relays two or three times, so a slow Snowflake passes.</summary>
     internal static readonly TimeSpan TimeForRound = TimeSpan.FromSeconds(25);
@@ -35,13 +38,14 @@ internal sealed class TrafficCheck(IReadOnlyList<CheckPage> pages, TimeProvider 
 
     public async Task<CheckResult> RunAsync(int socksPort, CancellationToken cancel)
     {
-        using var client = Through(socksPort);
+        // New each time, and with it the relays, so an old route cannot make a dead connection look alive.
+        var password = RandomNumberGenerator.GetHexString(16);
         var good = new List<PageAnswer>();
         foreach (var round in pages.Chunk(PagesAtOnce))
         {
             using var late = new CancellationTokenSource(TimeForRound, time);
             using var over = CancellationTokenSource.CreateLinkedTokenSource(cancel, late.Token);
-            var asked = round.Select(page => AskAsync(client, page, over.Token)).ToList();
+            var asked = round.Select(page => AskAsync(page, over.Token)).ToList();
             while (asked.Count > 0 && good.Count < Enough)
             {
                 var answered = await Task.WhenAny(asked).ConfigureAwait(false);
@@ -56,33 +60,18 @@ internal sealed class TrafficCheck(IReadOnlyList<CheckPage> pages, TimeProvider 
         }
 
         return new CheckResult(new Reason(ReasonCode.NoTraffic, $"{good.Count} of {pages.Count} pages came"), null);
-    }
 
-    /// <summary>
-    /// Never by the proxy of the system, which can be that of somebody else. The password is new each time, and with it the
-    /// relays, so an old route cannot make a dead connection look alive.
-    /// </summary>
-    private static HttpClient Through(int socksPort) => new(new SocketsHttpHandler
-    {
-        Proxy = new WebProxy($"socks5://127.0.0.1:{socksPort}") { Credentials = new NetworkCredential(RouteReader.CheckUser, RandomNumberGenerator.GetHexString(16)) },
-        AllowAutoRedirect = false,
-        UseCookies = false,
-    })
-    {
-        Timeout = Timeout.InfiniteTimeSpan,
-        MaxResponseContentBufferSize = LargestPage,
-    };
-
-    /// <summary>Null: no answer, whatever the cause. Whoever has cancelled finds out by himself.</summary>
-    private static async Task<PageAnswer?> AskAsync(HttpClient client, CheckPage page, CancellationToken cancel)
-    {
-        try
+        async Task<PageAnswer?> AskAsync(CheckPage page, CancellationToken over)
         {
-            return page.Read(await client.GetStringAsync(page.Address, cancel).ConfigureAwait(false));
-        }
-        catch (Exception error) when (error is HttpRequestException or IOException or OperationCanceledException)
-        {
-            return null;
+            try
+            {
+                return page.Read(await open(socksPort, RouteReader.CheckUser, password, page.Address, over).ConfigureAwait(false));
+            }
+            catch (Exception)
+            {
+                // No answer, whatever the cause. Whoever has cancelled finds out by himself.
+                return null;
+            }
         }
     }
 

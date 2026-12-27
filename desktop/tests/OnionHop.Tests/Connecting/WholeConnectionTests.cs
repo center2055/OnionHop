@@ -46,7 +46,7 @@ public sealed class WholeConnectionTests : IAsyncLifetime
                 await File.WriteAllTextAsync(Path.Combine(place.Folders.Data, "faketor.json"), Script.ToJson(), cancel);
                 return place;
             },
-            CheckTraffic = new TrafficCheck(pages, TimeProvider.System).RunAsync,
+            CheckTraffic = new TrafficCheck(pages, PageThroughTor.OpenAsync, TimeProvider.System).RunAsync,
             Network = parts.Network with { AnybodyAnswers = _ => Task.FromResult(true) },
         });
         return ValueTask.CompletedTask;

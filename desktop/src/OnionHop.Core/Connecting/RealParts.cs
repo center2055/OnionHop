@@ -29,7 +29,7 @@ internal static class RealParts
             },
             Bridges = bridges,
             Network = new NetworkParts(computer.Network, memory, () => LanAddressFinder.ReadCards(), new InternetTest(InternetTest.Addresses, time).AnybodyAnswersAsync),
-            CheckTraffic = new TrafficCheck(TrafficCheck.Pages, time).RunAsync,
+            CheckTraffic = new TrafficCheck(TrafficCheck.Pages, PageThroughTor.OpenAsync, time).RunAsync,
             SystemProxy = computer.SystemProxy,
             IsListening = computer.IsListening,
             Tunnel = tunnel,
