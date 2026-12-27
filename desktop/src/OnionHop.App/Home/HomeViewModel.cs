@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.ComponentModel;
+using System.Net;
 using System.Runtime.CompilerServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -7,6 +8,7 @@ using OnionHop.App.Controls;
 using OnionHop.App.Look;
 using OnionHop.App.Shell;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Net;
 using OnionHop.Core.Settings;
 
 namespace OnionHop.App.Home;
@@ -24,7 +26,7 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
 
     private readonly AppLook _look;
     private readonly HomeParts _parts;
-    private readonly AddressLookup _lookup;
+    private readonly BridgeWish _bridges;
     private readonly SpeedMeter _speed = new();
     private readonly ITimer _clock;
     private readonly ITimer _moment;
@@ -33,13 +35,16 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _looking;
     private bool _hasAgreed;
 
+    /// <summary>What the sheet about new bridges tells. Null: another one is there, or none.</summary>
+    private BridgeNews? _news;
+
     /// <summary>How the sheet is made, so that it can be made again in another language.</summary>
     private Func<Languages.Texts, HomeSheet>? _sheetOf;
 
     public HomeViewModel(AppLook look, SnapshotSource source, HomeParts parts)
     {
         (_look, _parts, _now) = (look, parts, source.Current);
-        _lookup = new AddressLookup(parts.Outside.Web, parts.Time);
+        _bridges = new BridgeWish(parts.Connection, parts.Settings, ShowBridges);
         _clock = parts.Time.CreateTimer(_ => parts.Post(OnTick), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _moment = parts.Time.CreateTimer(_ => parts.Post(() => Say(facts => facts with { News = RouteNews.None, Copied = null })), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         Choices = new HomeChoices(parts.Settings, look);
@@ -98,8 +103,12 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
         Say(facts => facts with { HasSystemProxy = isThere });
     }
 
+    /// <summary>What the next connection cannot follow.</summary>
+    public void TellUnused(ImmutableArray<UnusedSetting> unused) => Say(facts => facts with { Unused = unused });
+
     public void Dispose()
     {
+        _bridges.Stop();
         _clock.Dispose();
         _moment.Dispose();
         _looking?.Cancel();
@@ -113,14 +122,11 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
     private void LookAround() => EndQuestions();
 
     [RelayCommand]
-    private void CloseSheet() => Show(null);
-
-    [RelayCommand]
-    private Task LeaveSheetAsync()
+    private void CloseSheet()
     {
-        var connects = Sheet?.Connects == true;
-        CloseSheet();
-        return connects ? _parts.StartStop.PressAsync(connects: true) : Task.CompletedTask;
+        _bridges.Stop();
+        _news = null;
+        Show(null);
     }
 
     [RelayCommand]
@@ -155,8 +161,16 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private Task CopyAsync(string text) => _parts.Copy(text);
 
+    /// <summary>The buttons beside the round one, and those of a sheet.</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task DoAsync(HomeButton button) => button.Action switch
+    private Task DoAsync(HomeButton button)
+    {
+        var news = _news;
+        if (Sheet is not null) CloseSheet();
+        return button.Action == HomeAction.ConnectWithNewBridges ? ConnectWithAsync(now => WithNewBridges(now, news)) : DoItAsync(button);
+    }
+
+    private Task DoItAsync(HomeButton button) => button.Action switch
     {
         HomeAction.Connect => _parts.StartStop.PressAsync(connects: true),
         HomeAction.ConnectAnyway => ConnectAnywayAsync(),
@@ -169,6 +183,8 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
         HomeAction.AnyExit => ConnectWithAsync(now => now.With(SettingsRegistry.ExitRelay, null).With(SettingsRegistry.ExitCountry, null)),
         HomeAction.AnyFirstRelay => ConnectWithAsync(now => now.With(SettingsRegistry.EntryRelay, null).With(SettingsRegistry.EntryCountry, null)),
         HomeAction.CloseOldVersion => CloseOldVersionAsync(),
+        HomeAction.AskTor => _bridges.AskTorAsync(),
+        HomeAction.LoadLists => _bridges.LoadListsAsync(),
         HomeAction.CopyReport => CopyForAsync(button.Action, _parts.Outside.Report(_now)),
         HomeAction.CopyCommand => CopyForAsync(button.Action, _parts.Outside.CommandForRights),
         _ => Open(button.Action),
@@ -185,6 +201,8 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
             case HomeAction.OpenSettings: _parts.Open(PageKind.Settings); break;
             case HomeAction.OpenNetworkSettings: _parts.Outside.OpenSystemPage(Platform.SystemPage.Network); break;
             case HomeAction.OpenClockSettings: _parts.Outside.OpenSystemPage(Platform.SystemPage.Clock); break;
+            case HomeAction.CloseSheet: break;
+            case HomeAction.GetBridges: ShowBridges(new BridgeNews.Choice()); break;
             case HomeAction.HelpWithScanner: Show(texts => HomeSheet.Scanner(_parts.Outside.ProgramFolder, texts)); break;
             case HomeAction.HelpWithFirewall: Show(texts => HomeSheet.Firewall(_parts.Outside.BridgeProgram, texts)); break;
             case HomeAction.HelpWithBrowser: Show(texts => HomeSheet.Browser(_now, Settings, texts)); break;
@@ -204,7 +222,6 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
     private async Task TakeNewRouteAsync()
     {
         var news = await _parts.Connection.TakeNewRouteAsync();
-        if (news == RouteNews.Taken) ForgetAddress(staysOpen: true);
         SayForAMoment(facts => facts with { News = news });
     }
 
@@ -237,6 +254,17 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
         return ConnectWithAsync(now => now.With(SettingsRegistry.Bridges, BridgeUse.Automatic));
     }
 
+    /// <summary>The sheet has said that the way changes, if the chosen one would not try them.</summary>
+    private static AppSettings WithNewBridges(AppSettings now, BridgeNews? news) =>
+        news is null || BridgeSheet.WillUse(news, now.Get(SettingsRegistry.Bridges)) ? now : now.With(SettingsRegistry.Bridges, BridgeUse.Automatic);
+
+    private void ShowBridges(BridgeNews? news)
+    {
+        if (news is null) CloseSheet();
+        else Show(texts => BridgeSheet.Of(news, new HomeCase(_now, Settings, _facts), texts));
+        _news = news;
+    }
+
     private Task ConnectWithAsync(Func<AppSettings, AppSettings> change)
     {
         _parts.Settings.Update(change);
@@ -257,38 +285,41 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
 
     private async Task LookUpAddressAsync()
     {
-        // Without the port of Tor the question would go out past it, and the answer would be the wrong address.
-        var isOn = _now.State is ConnectionState.Connected;
-        var port = isOn ? _now.Ports?.Socks : null;
+        if (_now.State is ConnectionState.Connected)
+        {
+            Say(facts => facts with { Address = new AddressFacts(IsOpen: true) });
+            await _parts.Connection.LookAgainAsync();
+            return;
+        }
+
         ForgetAddress();
         using var looking = new CancellationTokenSource();
         _looking = looking;
         Say(facts => facts with { Address = new AddressFacts(IsOpen: true, IsLooking: true) });
-        var found = isOn && port is null ? null : await FindAsync(port, looking.Token);
+        var found = await FindOwnAddressAsync(looking.Token);
         if (_looking != looking) return;
         _looking = null;
-        Say(facts => facts with { Address = new AddressFacts(IsOpen: true, HasFailed: found is null, Found: found) });
+        Say(facts => facts with { Address = new AddressFacts(IsOpen: true, HasFailed: found is null, Found: found?.ToString()) });
     }
 
-    private async Task<string?> FindAsync(int? port, CancellationToken cancel)
+    private async Task<IPAddress?> FindOwnAddressAsync(CancellationToken cancel)
     {
         try
         {
-            return await _lookup.FindAsync(port, cancel);
+            return await OwnAddress.FindAsync(_parts.Outside.Ask, RequestFrom.ProxyOf(Settings), cancel);
         }
-        catch (OperationCanceledException)
+        catch (Exception error) when (error is OperationCanceledException or ReasonException)
         {
             return null;
         }
     }
 
-    /// <summary>Another connection or another exit, another address. What was found or is being looked up is wrong now.</summary>
-    /// <param name="staysOpen">Whoever wanted to see the last one sees the next one too, as soon as the connection tells it.</param>
-    private void ForgetAddress(bool staysOpen = false)
+    /// <summary>Another connection, another address. What was found or is being looked up is wrong now.</summary>
+    private void ForgetAddress()
     {
         _looking?.Cancel();
         _looking = null;
-        _facts = _facts with { Address = new AddressFacts(IsOpen: staysOpen && _facts.Address.IsOpen) };
+        _facts = _facts with { Address = new AddressFacts() };
     }
 
     private void Show(Func<Languages.Texts, HomeSheet>? sheet)
@@ -302,9 +333,11 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
         var before = _now;
         _now = now;
         if (StoodSince(before) != StoodSince(now) || (now.State is not ConnectionState.Off and not ConnectionState.Failed and not ConnectionState.Connected)) ForgetAddress();
-        else if (ExitOf(before) != ExitOf(now)) ForgetAddress(staysOpen: true);
         if (now.State is ConnectionState.Reconnecting) _facts = _facts with { LostSince = _facts.LostSince ?? _parts.Time.GetUtcNow() };
         else _facts = _facts with { LostSince = null };
+
+        // Whoever connects wants to see that, and no new bridges can be had meanwhile.
+        if (_news is not null && now.State is not (ConnectionState.Off or ConnectionState.Failed)) CloseSheet();
 
         // A failure too: it can come at once, and only the page has room for the reason.
         if (now.State is not ConnectionState.Off) EndQuestions();
@@ -338,9 +371,6 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
     private static bool IsMoving(Snapshot now) => now.State is not (ConnectionState.Off or ConnectionState.Failed or ConnectionState.Disconnecting);
 
     private static DateTimeOffset? StoodSince(Snapshot now) => (now.State as ConnectionState.Connected)?.Since;
-
-    /// <summary>Tor takes another one every few minutes, and the connection stands all the time.</summary>
-    private static (ExitInfo?, RelayHop?) ExitOf(Snapshot now) => ((now.State as ConnectionState.Connected)?.Exit, now.Route.Exit);
 
     private void OnTick()
     {

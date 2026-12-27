@@ -1,5 +1,6 @@
 using System.Globalization;
 using OnionHop.Core;
+using OnionHop.Core.Net;
 using OnionHop.Core.Settings;
 
 namespace OnionHop.App.Updates;
@@ -8,19 +9,17 @@ namespace OnionHop.App.Updates;
 /// Finds out whether there is a newer OnionHop. By itself it asks at most once a day and only through a Tor that is
 /// connected. It downloads and installs nothing, and says nothing if there is no answer.
 /// </summary>
-/// <param name="web">Opens the way to the internet, through Tor at this port.</param>
+/// <param name="ask">Sends the questions.</param>
 /// <param name="folder">The settings folder, for the last answer.</param>
 /// <param name="own">The version that runs, as in a tag.</param>
 /// <param name="time">For the pauses.</param>
 /// <param name="log">Gets what went wrong.</param>
-internal sealed class UpdateNotice(Func<int?, HttpMessageHandler> web, string folder, string own, TimeProvider time, Action<string> log)
+internal sealed class UpdateNotice(AskWeb ask, string folder, string own, TimeProvider time, Action<string> log)
 {
     public static readonly TimeSpan Between = TimeSpan.FromDays(1);
 
     /// <summary>The first websites that the user opens go first.</summary>
     public static readonly TimeSpan HeadStart = TimeSpan.FromSeconds(30);
-
-    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
     private readonly string _path = Path.Combine(folder, Contracts.SettingsFiles.NewestVersion);
 
@@ -63,14 +62,12 @@ internal sealed class UpdateNotice(Func<int?, HttpMessageHandler> web, string fo
     /// <summary>One question, for a click too. False: no answer.</summary>
     public async Task<bool> AskAsync(int torPort, UpdateChannel channel, CancellationToken cancel)
     {
-        using var limit = new CancellationTokenSource(Patience, time);
-        using var both = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancel);
         try
         {
-            Keep(channel, await ReleaseList.ReadAsync(web(torPort), channel, both.Token));
+            Keep(channel, await ReleaseList.ReadAsync(question => ask(WebWay.ThroughTor.ForUpdates(torPort), question, cancel), channel));
             return true;
         }
-        catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
+        catch (WebFailure error)
         {
             cancel.ThrowIfCancellationRequested();
 

@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using OnionHop.App.Controls;
 using OnionHop.App.Shell;
 using OnionHop.Core.Runtime;
+using OnionHop.Core.Settings;
 
 namespace OnionHop.App.Home;
 
@@ -61,6 +62,9 @@ internal sealed record HomeFacts
     /// <summary>The files with the settings cannot be read, so only the user can say whether to connect without them.</summary>
     public bool AsksFirst { get; init; }
 
+    /// <summary>Choices that this connection cannot follow.</summary>
+    public ImmutableArray<UnusedSetting> Unused { get; init; } = [];
+
     /// <summary>The button that has just copied something.</summary>
     public HomeAction? Copied { get; init; }
 }
@@ -76,10 +80,11 @@ internal enum RouteNews
     Refused,
 }
 
+/// <summary>What the page knows about the card with the address. That of the exit is not in here, because the connection tells it.</summary>
 /// <param name="IsOpen">The user wants to see the address.</param>
-/// <param name="IsLooking">A server is being asked.</param>
+/// <param name="IsLooking">A server is being asked for the own one.</param>
 /// <param name="HasFailed">None has answered.</param>
-/// <param name="Found">The last answer.</param>
+/// <param name="Found">The own one.</param>
 internal sealed record AddressFacts(bool IsOpen = false, bool IsLooking = false, bool HasFailed = false, string? Found = null);
 
 /// <param name="Text">Words instead of the address. Null: there is one, shown or hidden.</param>
@@ -128,6 +133,11 @@ internal enum HomeAction
     HelpWithBrowser,
     CopyReport,
     CopyCommand,
+    GetBridges,
+    AskTor,
+    LoadLists,
+    ConnectWithNewBridges,
+    CloseSheet,
 }
 
 /// <param name="Action">What it does.</param>

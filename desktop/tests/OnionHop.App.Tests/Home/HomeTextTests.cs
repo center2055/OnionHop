@@ -1,6 +1,7 @@
 using OnionHop.App.Controls;
 using OnionHop.App.Home;
 using OnionHop.App.Languages;
+using OnionHop.App.Start;
 using OnionHop.App.Tests.Shell;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Runtime;
@@ -79,7 +80,8 @@ public sealed class HomeTextTests
 
         var home = Homes.Show(Homes.Failed(code, Tried(Homes.Snowflake)), settings, language);
 
-        var steps = ReasonTable.Of(code).NextSteps;
+        // Nothing can close an OnionHop 3 yet.
+        var steps = ReasonTable.Of(code).NextSteps.Remove(NextStep.CloseOldVersion);
         Assert.All(new[] { home.Headline, home.Sentence }, text => Assert.True(text.Length > 5 && !text.Contains("reason.", StringComparison.Ordinal) && !text.Contains("explain.", StringComparison.Ordinal) && !text.Contains('{'), text));
         Assert.Equal(Math.Min(2, steps.Length), home.Buttons.Length);
         Assert.All(home.Buttons, button => Assert.False(button.Text.Contains("button.", StringComparison.Ordinal), button.Text));
@@ -266,9 +268,15 @@ public sealed class HomeTextTests
         var home = Homes.Show(Homes.Connected(), facts: Homes.Facts with { News = RouteNews.Taken });
 
         Assert.Equal("New route. Open connections stay as they are.", home.Sentence);
-        Assert.All(home.Buttons, button => Assert.False(button.CanPress));
+        Assert.False(home.Buttons.Single(button => button.Action == HomeAction.NewIdentity).CanPress);
         Assert.StartsWith("Tor takes a new route only every ten seconds.", Homes.Show(Homes.Connected(), facts: Homes.Facts with { News = RouteNews.TooSoon }).Sentence, StringComparison.Ordinal);
     }
+
+    /// <summary>An answer that the page takes for "taken" would promise other relays that never came.</summary>
+    [Fact]
+    public void What_became_of_the_wish_for_a_new_route_is_told_as_the_connection_says_it() => Assert.Equal(
+        [RouteNews.Taken, RouteNews.TooSoon, RouteNews.Refused, RouteNews.None],
+        new NewRouteResult[] { new NewRouteResult.Taken(), new NewRouteResult.TooSoon(TimeSpan.FromSeconds(4)), new NewRouteResult.NotPossible(null), new NewRouteResult.NotConnected() }.Select(RealConnection.NewsOf));
 
     [Theory]
     [InlineData("en", "Loading the relay list, 48%")]

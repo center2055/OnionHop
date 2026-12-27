@@ -125,7 +125,7 @@
     <Border Name="Outside" Grid.ColumnSpan="2" Background="Transparent" IsVisible="{Binding IsMenuOver}" />
     <Border Name="Menu" Grid.ColumnSpan="2" Padding="4" HorizontalAlignment="Left" Background="{DynamicResource MenuBrush}" BorderBrush="{DynamicResource EdgeBrush}">
       <DockPanel>
-        <c:FoldButton Name="FoldButton" Height="40" Margin="0,0,0,4" AutomationProperties.Name="{DynamicResource nav.fold}" Command="{Binding FoldCommand}" DockPanel.Dock="Top" Theme="{StaticResource MenuAction}" ToolTip.Placement="Right" ToolTip.Tip="{DynamicResource nav.fold}">
+        <c:FoldButton Name="FoldButton" Height="40" Margin="0,0,0,4" AutomationProperties.Name="{DynamicResource nav.menu}" Command="{Binding FoldCommand}" DockPanel.Dock="Top" Theme="{StaticResource MenuAction}" ToolTip.Placement="Right" ToolTip.Tip="{DynamicResource nav.menu}">
           <c:FoldButton.IsOpen>
             <MultiBinding Converter="{x:Static BoolConverters.Or}">
               <Binding Path="!IsMenuFolded" />

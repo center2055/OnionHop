@@ -40,6 +40,9 @@ internal sealed record HomeCase(Snapshot Now, AppSettings Settings, HomeFacts Fa
     /// <summary>Connected, but nobody knows whether the programs go through Tor (#83).</summary>
     public bool IsUnsure => IsOn && !StateWord.IsCertain(Now);
 
+    /// <summary>Connected, and the tunnel has gone. It is being started again, and until then no program gets to Tor.</summary>
+    public bool IsTunnelAway => IsOn && Now.Tunnel == TunnelCarrying.No;
+
     public FailureReport? Failure => (State as ConnectionState.Failed)?.Report;
 
     /// <summary>Was connected and is looking for Tor again.</summary>
@@ -97,8 +100,17 @@ internal sealed record HomeCase(Snapshot Now, AppSettings Settings, HomeFacts Fa
         && (Settings.Get(SettingsRegistry.Sites).Any(rule => rule.Path == TrafficPath.Direct)
             || (Settings.Get(SettingsRegistry.MyCountryDirect) && Settings.Get(SettingsRegistry.BridgeCountry) is not null));
 
-    /// <summary>The block also stands while connected, but then it stops nothing that anybody wants.</summary>
-    public bool IsBlocked => Now.TrafficBlocked && !IsOn;
+    /// <summary>The rules for websites are left out, because only a tunnel sees where a program goes.</summary>
+    public bool HasUnusedSites => Facts.Unused.Any(unused => unused.Why == WhyUnused.NeedsTunnel);
+
+    /// <summary>The block also stands while connected, but as long as the tunnel does too it stops nothing that anybody wants.</summary>
+    public bool IsBlocked => Now.TrafficBlocked && (!IsOn || IsTunnelAway);
+
+    /// <summary>A part of the block is missing. The rest still closes most of the network, so nobody knows what gets out.</summary>
+    public bool HasHole => Now.Notices.HasFlag(ConnectionNotices.BlockDamaged);
+
+    /// <summary>There is something that the user can take away to have the internet back, also one with a hole.</summary>
+    public bool HasBlock => Now.HasBlock && !IsOn;
 
     /// <summary>Not only the programs that use Tor. A block without a connection can only be left over, and that stops everything.</summary>
     public bool IsAllBlocked => IsBlocked && (Covered != Covered.Apps || State is ConnectionState.Off);
@@ -107,8 +119,8 @@ internal sealed record HomeCase(Snapshot Now, AppSettings Settings, HomeFacts Fa
     public PastTor PastTor => Covered switch
     {
         _ when IsAllBlocked && !HasTunnel => PastTor.Nothing,
-        Covered.Computer when IsOn || HasTunnel => HasDirectApps || HasDirectSites ? PastTor.LeftOut : PastTor.Nothing,
-        Covered.Apps when AppsThroughTor > 0 && (IsOn || HasTunnel || IsBlocked) => PastTor.Others,
+        Covered.Computer when HasTunnel || (IsOn && !IsTunnelAway) => HasDirectApps || HasDirectSites ? PastTor.LeftOut : PastTor.Nothing,
+        Covered.Apps when AppsThroughTor > 0 && (HasTunnel || IsBlocked || (IsOn && !IsTunnelAway)) => PastTor.Others,
         Covered.Browser or Covered.Ports when IsOn || IsAway => PastTor.Others,
 
         // It stays when a changed setting starts Tor again, so the browser waits for us then.

@@ -19,7 +19,7 @@ public sealed class ConnectionTunnelTests
     {
         await using var bench = new ConnectionBench();
         await bench.ConnectedAsync(ConnectionBench.Blocked);
-        var before = bench.Calls.All.Length;
+        var (before, shown) = (bench.Calls.All.Length, bench.Shown.Length);
 
         bench.Helper.Say(Exited);
         await bench.UntilAsync(shot => shot.Tunnel == TunnelCarrying.No);
@@ -32,6 +32,9 @@ public sealed class ConnectionTunnelTests
 
         await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes });
         Assert.Equal(["let Tor go on", "check traffic", "Tor is ready", "check tunnel"], bench.Calls.All[(before + 2)..]);
+
+        // Back, but nobody has seen yet that it carries.
+        Assert.Equal([TunnelCarrying.No, TunnelCarrying.NotSure, TunnelCarrying.Yes], bench.Shown[shown..].Select(shot => shot.Tunnel).SkipWhile(tunnel => tunnel == TunnelCarrying.Yes).Distinct());
         Assert.Single(bench.Engine.Starts);
     }
 

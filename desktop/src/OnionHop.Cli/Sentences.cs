@@ -7,7 +7,6 @@ namespace OnionHop.Cli;
 /// <summary>The words for people. Each says what happened and what helps.</summary>
 internal static class Sentences
 {
-
     /// <summary>Such as "obfs4" or "snowflake through the AMP cache".</summary>
     public static string Of(Way way)
     {
@@ -82,9 +81,9 @@ internal static class Sentences
         ReasonCode.TransportBlockedLocally => "Bridges answer, but the program for them gets no connection. A firewall on this computer blocks it.",
         ReasonCode.NoBridges => "There are no bridges of this kind.",
         ReasonCode.OwnBridgesInvalid => "Your own bridges are chosen, but none of them can be used. No other ones are taken instead.",
-        ReasonCode.CountryHasNoExit => "Tor has no exit in this country right now.",
+        ReasonCode.CountryHasNoExit => "Tor has no exit in this country right now. With auto instead of a country Tor chooses one.",
         ReasonCode.PinnedExitUnavailable => "The chosen exit relay is gone. Take another one, or allow a change with --strict-exit-fingerprint off.",
-        ReasonCode.PinnedFirstRelayUnavailable => "The chosen first relay is gone.",
+        ReasonCode.PinnedFirstRelayUnavailable => "The chosen first relay is gone. With --entry auto Tor chooses one.",
         ReasonCode.UpstreamProxyFailed => "The proxy in front of Tor does not work.",
         ReasonCode.UpstreamProxyInsideTunnel => "The proxy in front of Tor runs on this computer, so its own traffic would go through Tor.",
         ReasonCode.ShareAddressGone => "This computer has no such network adapter or address right now.",
@@ -93,7 +92,7 @@ internal static class Sentences
         ReasonCode.EngineMissing => "Tor is missing or cannot be put into its folder.",
         ReasonCode.EngineStopped => "Tor ended by itself.",
         ReasonCode.AdminDeclined => "The rights of an administrator were refused.",
-        ReasonCode.NoRightsHere => "This needs the rights of an administrator, and nobody can be asked here.",
+        ReasonCode.NoRightsHere => "This needs the rights of an administrator, and nobody can be asked here. With --mode proxy it works without them.",
         ReasonCode.OldVersionRunning => "OnionHop 3 is open. Close it first.",
         ReasonCode.HelperDidNotStart => "The helper of OnionHop did not start.",
         ReasonCode.HelperTooSlow => "The helper of OnionHop did not answer in time.",

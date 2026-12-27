@@ -34,10 +34,18 @@ public sealed class AskedSettingsTests
         Assert.Empty(asked.Notes);
     }
 
-    /// <summary>Then somebody has used the app, and what it shows is the choice also where it equals the default.</summary>
+    /// <summary>
+    /// Then somebody has used the app, and what it shows is the choice also where it equals the default. That a first start has
+    /// looked for an OnionHop 3 and found none is no choice.
+    /// </summary>
     [Fact]
-    public void After_an_import_the_scope_of_the_app_counts() =>
-        Assert.Equal(new Coverage.Browser(SocksOnly: false), Request(AskedSettings.Over(New.WithImported([]), ImmutableDictionary<string, string>.Empty)).Coverage);
+    public void After_the_first_questions_the_scope_of_the_app_counts()
+    {
+        Assert.Equal(new Coverage.Browser(SocksOnly: false), Over(New.WithAnswered()));
+        Assert.Equal(new Coverage.Browser(SocksOnly: true), Over(New.WithImported([])));
+
+        static Coverage Over(AppSettings saved) => Request(AskedSettings.Over(saved, ImmutableDictionary<string, string>.Empty)).Coverage;
+    }
 
     [Theory]
     [InlineData("--mode tun", "", "")]

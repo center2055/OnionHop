@@ -18,11 +18,11 @@ internal static class HomeButtons
     {
         { AsksFirst: true } => [new HomeButton(HomeAction.ConnectAnyway, texts["button.anyway"], IsNext: true)],
         { Failure: { } failure } => AfterFailure(home, failure, texts),
-        { HasLeftovers: true, IsBlocked: false } => [Repair(texts)],
-        { IsBlocked: true, IsWorking: false, State: not ConnectionState.Disconnecting } => home.State is ConnectionState.Reconnecting { NextTry: not null } ? [Release(texts), Of(NextStep.OtherWay, home, texts)] : [Release(texts)],
+        { HasLeftovers: true, HasBlock: false } => [Repair(texts)],
+        { HasBlock: true, IsWorking: false, State: not ConnectionState.Disconnecting } => home.State is ConnectionState.Reconnecting { NextTry: not null } ? [Release(texts), Of(NextStep.OtherWay, home, texts)] : [Release(texts)],
         { State: ConnectionState.Reconnecting { NextTry: not null } } => [Of(NextStep.OtherWay, home, texts)],
         { IsProxyMissing: true } => [NewIdentity(home, texts), Of(NextStep.SetProxyByHand, home, texts)],
-        _ => [NewIdentity(home, texts), new HomeButton(HomeAction.LookUpAddress, texts["button.refresh"], CanPress: HomeAddress.CanAsk(home), Tip: home.IsOn ? null : texts["address.askTip"])],
+        _ => [NewIdentity(home, texts), new HomeButton(HomeAction.LookUpAddress, texts["button.refresh"], CanPress: HomeAddress.CanAsk(home), Tip: !home.IsOn ? texts["address.askTip"] : home.HidesRelays ? texts["address.artiHop"] : null)],
     };
 
     public static HomeButton Of(NextStep step, HomeCase home, Texts texts)
@@ -32,7 +32,7 @@ internal static class HomeButtons
             NextStep.TryAgain => (HomeAction.Connect, "button.again"),
             NextStep.CheckConnection => (HomeAction.OpenNetworkSettings, "button.network"),
             NextStep.SetClock => (HomeAction.OpenClockSettings, "button.clock"),
-            NextStep.AskTorForBridges => (HomeAction.OpenBridges, "button.ask"),
+            NextStep.AskTorForBridges => (HomeAction.GetBridges, "button.ask"),
             NextStep.AddBridges => (HomeAction.OpenBridges, "button.add"),
             NextStep.OpenBridges => (HomeAction.OpenBridges, "button.bridges"),
             NextStep.OtherWay => (HomeAction.OtherWay, "button.other"),
@@ -61,9 +61,10 @@ internal static class HomeButtons
 
     private static ImmutableArray<HomeButton> AfterFailure(HomeCase home, FailureReport failure, Texts texts)
     {
-        ImmutableArray<HomeButton> steps = [.. failure.NextSteps.Take(Most).Select(step => Of(step, home, texts))];
+        // Nothing can close an OnionHop 3 yet, and a button that does nothing is worse than none. The sentence says what to do.
+        ImmutableArray<HomeButton> steps = [.. failure.NextSteps.Where(step => step != NextStep.CloseOldVersion).Take(Most).Select(step => Of(step, home, texts))];
         if (home.HasLeftovers) steps = [Repair(texts), .. steps.Take(1)];
-        if (home.IsBlocked && steps.All(button => button.Action != HomeAction.ReleaseTraffic))
+        if (home.HasBlock && steps.All(button => button.Action != HomeAction.ReleaseTraffic))
         {
             // Nobody can sign in to a Wi-Fi while everything is blocked, so there it stands first.
             steps = failure.Main.Code == ReasonCode.NothingGetsOut ? [Release(texts), Of(NextStep.TryAgain, home, texts)] : [.. steps.Take(1), Release(texts)];

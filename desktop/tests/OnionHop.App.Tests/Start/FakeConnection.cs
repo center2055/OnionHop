@@ -1,5 +1,6 @@
 using OnionHop.App.Home;
 using OnionHop.App.Start;
+using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Connecting;
 
 namespace OnionHop.App.Tests.Start;
@@ -26,6 +27,11 @@ internal sealed class FakeConnection : IConnection
     public RouteNews NewRoute { get; set; } = RouteNews.Taken;
 
     public bool HasSystemProxy { get; set; } = true;
+
+    /// <summary>What Tor says when it is asked for bridges. The test ends the waiting.</summary>
+    public Func<CancellationToken, Task<TorsAnswer?>> OnAskTor { get; set; } = _ => Task.FromResult<TorsAnswer?>(new TorsAnswer.NoAnswer(null));
+
+    public LoadResult? Lists { get; set; } = LoadResult.Loaded;
 
     public void Tell(ConnectionState state) => Tell(Current with { State = state });
 
@@ -62,6 +68,26 @@ internal sealed class FakeConnection : IConnection
     }
 
     public Task<bool> HasSystemProxyAsync() => Task.FromResult(HasSystemProxy);
+
+    public Task LookAgainAsync()
+    {
+        Calls.Add("look again");
+        return Task.CompletedTask;
+    }
+
+    public string? CountryOf(string? chosen) => chosen ?? "DE";
+
+    public Task<TorsAnswer?> AskTorForBridgesAsync(UpstreamProxy? proxy, string? country, CancellationToken cancel)
+    {
+        Calls.Add($"ask Tor for {country}{(proxy is null ? "" : $" through {proxy.Host}")}");
+        return OnAskTor(cancel);
+    }
+
+    public Task<LoadResult?> LoadNewListsAsync(UpstreamProxy? proxy, string? country, CancellationToken cancel)
+    {
+        Calls.Add($"load lists for {country}{(proxy is null ? "" : $" through {proxy.Host}")}");
+        return Task.FromResult(Lists);
+    }
 
     public Task DisconnectAsync()
     {

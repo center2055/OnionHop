@@ -42,7 +42,18 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <TextBlock MaxWidth="640" HorizontalAlignment="Left" Classes="soft" IsVisible="{Binding After, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding After}" />
-            <Button Name="Leave" HorizontalAlignment="Left" Classes="go" Command="{Binding $parent[h:HomeSheetView].((h:HomeViewModel)DataContext).LeaveSheetCommand}" Content="{Binding Button}" />
+            <ItemsControl Name="Ways" ItemsSource="{Binding Buttons}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel ItemSpacing="8" LineSpacing="8" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="h:HomeButton">
+                  <Button Classes.go="{Binding IsNext}" Command="{Binding $parent[h:HomeSheetView].((h:HomeViewModel)DataContext).DoCommand}" CommandParameter="{Binding}" Content="{Binding Text}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
         </c:Sheet>
       </DataTemplate>

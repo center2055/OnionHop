@@ -158,8 +158,10 @@ public sealed class ReportTests
         var sentences = Enum.GetValues<ReasonCode>().Select(code => Sentences.Of(new Reason(code))).ToList();
         Assert.Equal(sentences.Distinct(), sentences);
         Assert.All(sentences, sentence => Assert.EndsWith(".", sentence, StringComparison.Ordinal));
+        Assert.EndsWith("With --entry auto Tor chooses one.", Sentences.Of(new Reason(ReasonCode.PinnedFirstRelayUnavailable)), StringComparison.Ordinal);
+        Assert.EndsWith("With --mode proxy it works without them.", Sentences.Of(new Reason(ReasonCode.NoRightsHere)), StringComparison.Ordinal);
         Assert.Equal("Another program uses the port. (9050)", Sentences.Of(new Reason(ReasonCode.PortBusy, "9050")));
-        Assert.Equal("Tor has no exit in this country right now. (DE)", Sentences.Of(new Reason(ReasonCode.CountryHasNoExit, "DE")));
+        Assert.Equal("Tor has no exit in this country right now. With auto instead of a country Tor chooses one. (DE)", Sentences.Of(new Reason(ReasonCode.CountryHasNoExit, "DE")));
     }
 
     [Fact]

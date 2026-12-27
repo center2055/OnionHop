@@ -76,9 +76,6 @@ public sealed class BridgeSupply : IDisposable
         Store<SavedLists> saved, AskWeb ask, Func<UpstreamProxy?, CancellationToken, Task<BridgeProgram>> startProgram, TimeProvider time, Random random, Action<string> log) =>
         (_saved, _ask, _startProgram, _time, _random, _log) = (saved, ask, startProgram, time, random, log);
 
-    /// <summary>Sends one question on a named way.</summary>
-    internal delegate Task<WebAnswer> AskWeb(WebWay way, WebQuestion question, CancellationToken cancel);
-
     /// <summary>When everything was renewed through Tor. Null: never, or the lists of this version are newer.</summary>
     public DateTimeOffset? RenewedAt => _saved.Current.RenewedAt is { } at && at > BundledData.AsOf ? at : null;
 

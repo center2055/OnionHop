@@ -225,20 +225,12 @@ internal sealed class CommandLine(CommandLineParts parts)
     {
         if (await OpenDataAsync() is not { } data) return Failure;
         var settings = data.Settings.Current;
-        WebWay way;
-        switch (Now)
+        if (WebWay.ForBridges(Now, RequestFrom.ProxyOf(settings)) is not { } way)
         {
-            case { State: ConnectionState.Connected, Ports: { } ports }:
-                way = WebWay.ThroughTor.ForLists(ports.Socks);
-                break;
-            case { State: ConnectionState.Off or ConnectionState.Failed }:
-                way = WebWay.WithoutTor(RequestFrom.ProxyOf(settings));
-                _terminal.Warn("There is no connection here, so your provider can see that lists of bridges are loaded.");
-                break;
-            default:
-                return Refuse("The connection does not stand right now, and nothing is loaded past Tor meanwhile. Try it again when it stands, or type disconnect first.");
+            return Refuse("The connection does not stand right now, and nothing is loaded past Tor meanwhile. Try it again when it stands, or type disconnect first.");
         }
 
+        if (way is not WebWay.ThroughTor) _terminal.Warn("There is no connection here, so your provider can see that lists of bridges are loaded.");
         var open = Open(data);
         switch (await open.Supply.LoadNewListsAsync(way, open.Service.CountryOf(settings.Get(SettingsRegistry.BridgeCountry)), stop))
         {

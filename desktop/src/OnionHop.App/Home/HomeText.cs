@@ -47,6 +47,7 @@ internal static class HomeText
     private static (string Headline, string Sentence) WordsOf(HomeCase home, Texts texts) => home.State switch
     {
         _ when home.AsksFirst => (texts["home.closedHead"], texts["home.closedText"]),
+        ConnectionState.Connected when home.IsTunnelAway => (texts["home.noTunnelHead"], texts["home.noTunnelText"]),
         ConnectionState.Connected => home.IsUnsure ? (texts["home.unsureHead"], texts["home.unsureText"]) : (WhatIsProtected(home, texts), WhatFollows(home, texts)),
         ConnectionState.NeedsPermission => home.Facts.System switch
         {
@@ -58,10 +59,11 @@ internal static class HomeText
         ConnectionState.Connecting(var attempt, _) => (texts.Say("home.step", texts[StageKey(attempt.Percent)], texts.Language.Percent(attempt.Percent)), texts["home.slow"]),
         ConnectionState.Checking => (texts["home.building"], texts["home.checking"]),
         ConnectionState.Reconnecting => (WhatIsOffline(home, texts), WhyItWaits(home, texts)),
-        ConnectionState.NoInternet => (texts["home.noInternetHead"], Joined(texts["home.noInternetText"], home.IsBlocked ? texts["home.signIn"] : "")),
+        ConnectionState.NoInternet => (texts["home.noInternetHead"], Joined(texts["home.noInternetText"], home.HasBlock ? texts["home.signIn"] : home.HasTunnel || home.Now.SystemProxyOn ? texts["home.signInOff"] : "")),
         ConnectionState.Disconnecting => (texts["home.undoing"], ""),
         ConnectionState.Failed failed => WhyItFailed(home, failed.Report, texts),
         _ when home.IsBlocked => (texts["home.blockedHead"], texts["home.blockedText"]),
+        _ when home.HasHole => (texts["home.offHead"], texts["home.hole"]),
         _ when home.Now.CleanUpNeeded => (texts["home.cleanUpHead"], texts["home.cleanUpText"]),
         _ => (texts["home.offHead"], texts["home.offText"]),
     };
@@ -81,10 +83,16 @@ internal static class HomeText
         { Facts.News: RouteNews.Taken } => texts["home.newRoute"],
         { Facts.News: RouteNews.TooSoon } => texts["home.tooSoon"],
         { Facts.News: RouteNews.Refused } => texts["home.oldRoute"],
-        { IsProxyMissing: true } => texts.Say("home.proxyIsNotSet", PlaceOfPort(home.Now.Ports?.Socks ?? home.Settings.Get(SettingsRegistry.SocksPort))),
+        { HasHole: true } => texts["home.hole"],
+        { IsProxyMissing: true } => texts.Say(WhyNoProxy(home.Now.Notices), PlaceOfPort(home.Now.Ports?.Socks ?? home.Settings.Get(SettingsRegistry.SocksPort))),
+        _ when home.Now.Notices.HasFlag(ConnectionNotices.OtherExit) => texts["home.otherExit"],
+        { Covered: Covered.Apps, AppsThroughTor: 0 } => texts["home.chooseApps"],
         { HidesRelays: true } => texts["home.otherIsSeen"],
         _ => texts["home.exitIsSeen"],
     };
+
+    private static string WhyNoProxy(ConnectionNotices notices) =>
+        notices.HasFlag(ConnectionNotices.SystemProxyTakenAway) ? "home.proxyTaken" : notices.HasFlag(ConnectionNotices.NoDesktop) ? "home.noDesktop" : "home.proxyIsNotSet";
 
     private static string StepKey(PrepareStep step) => step switch
     {
@@ -115,19 +123,21 @@ internal static class HomeText
     private static string WhyItWaits(HomeCase home, Texts texts)
     {
         var minutes = home.Facts.LostSince is { } since ? (int)(home.Facts.Now - since).TotalMinutes : 0;
-        return minutes < 1 ? texts["home.lost"] : Joined(texts.Count("home.silent", minutes), texts["home.keepsTrying"]);
+        return Joined(minutes < 1 ? texts["home.lost"] : Joined(texts.Count("home.silent", minutes), texts["home.keepsTrying"]), home.HasHole ? texts["home.hole"] : "");
     }
 
     private static (string Headline, string Sentence) WhyItFailed(HomeCase home, FailureReport report, Texts texts)
     {
         var (headline, sentence) = ReasonIn(home, report.Main.Code, texts);
-        var follows = home.IsBlocked ? texts[home.IsAllBlocked ? "home.allBlocked" : "home.appsOffline"]
+        var follows = home.HasHole ? texts["home.hole"]
+            : home.IsBlocked ? texts[home.IsAllBlocked ? "home.allBlocked" : "home.appsOffline"]
             : home.HasNoInternet ? texts[StateWord.HadBeenConnected(home.Now, report) ? "home.nothingMore" : "home.nothing"]
             : "";
         return (headline, Joined(home.HasLeftovers ? texts["home.cleanUpText"] : sentence, follows));
     }
 
-    private static (string Headline, string Sentence) ReasonIn(HomeCase home, ReasonCode code, Texts texts)
+    /// <summary>What was wrong, and what follows from it.</summary>
+    public static (string Headline, string Sentence) ReasonIn(HomeCase home, ReasonCode code, Texts texts)
     {
         var settings = home.Settings;
         return code switch
@@ -140,10 +150,10 @@ internal static class HomeText
                 ? Both(NameOf(code), ShortFingerprint(relay))
                 : Both($"{NameOf(code)}Country", CountryOr(settings.Get(SettingsRegistry.EntryCountry), "route.anyCountry")),
             // Before the first try only the settings can be wrong.
-            ReasonCode.UpstreamProxyFailed when home.Now.Attempts.IsEmpty =>
+            ReasonCode.UpstreamProxyFailed when home.Now.Attempts.IsEmpty || settings.Get(SettingsRegistry.UpstreamAddress) is null =>
                 (texts["reason.proxySettings"], texts[settings.Get(SettingsRegistry.UpstreamAddress) is not null && settings.Get(SettingsRegistry.UpstreamType) == UpstreamProxyType.Https
                     && settings.Get(SettingsRegistry.Bridges) is BridgeUse.Snowflake or BridgeUse.Own ? "explain.proxyAndSnowflake" : "explain.proxySettings"]),
-            ReasonCode.UpstreamProxyFailed => Both(NameOf(code), settings.Get(SettingsRegistry.UpstreamAddress) is { } proxy ? $"{proxy.Host}:{proxy.Port}" : ""),
+            ReasonCode.UpstreamProxyFailed => Both(NameOf(code), $"{settings.Get(SettingsRegistry.UpstreamAddress)!.Host}:{settings.Get(SettingsRegistry.UpstreamAddress)!.Port}"),
             ReasonCode.PortBusy => Both(NameOf(code), settings.Get(SettingsRegistry.SocksPort)),
             _ => Both(NameOf(code)),
         };

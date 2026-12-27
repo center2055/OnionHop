@@ -94,6 +94,6 @@ internal sealed class WholeConnection : IAsyncDisposable
     }
 
     /// <summary>The websites of a test are only behind its Tor. On any other way the question would really go out.</summary>
-    private static BridgeSupply.AskWeb OnlyThroughTor(RouteClient web) =>
+    private static AskWeb OnlyThroughTor(RouteClient web) =>
         (way, question, cancel) => way is WebWay.ThroughTor ? web.AskAsync(way, question, cancel) : throw new InvalidOperationException($"{question.Address} on the way {way}");
 }

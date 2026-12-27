@@ -14,9 +14,11 @@ public sealed partial class LanguageFilesTests
     /// <summary>The drawing has no Persian words for these. Until somebody writes them they are English.</summary>
     private static readonly IReadOnlyList<string> NotInPersianYet =
         ["nav.pages", "page.later", "tray.open", "window.minimize", "window.maximize", "window.restore", "search.clear",
-        "home.awayOffline", "home.onMostSites", "home.tooSoon", "home.oldRoute", "home.proxyIsNotSet", "note.someSites", "note.someAndSites", "note.othersAndSites", "reason.notInThisVersion", "explain.notInThisVersion", "reason.proxySettings", "explain.proxySettings", "explain.proxyAndSnowflake",
+        "home.awayOffline", "home.onMostSites", "home.tooSoon", "home.oldRoute", "home.proxyIsNotSet", "home.proxyTaken", "home.noDesktop", "home.otherExit", "home.hole", "home.noTunnelHead", "home.noTunnelText", "home.signInOff", "home.chooseApps", "note.sitesUnused", "note.someSites", "note.someAndSites", "note.othersAndSites", "reason.notInThisVersion", "explain.notInThisVersion", "reason.proxySettings", "explain.proxySettings", "explain.proxyAndSnowflake",
         "exit.oneRelay", "protect.proxyMissing", "choice.reconnects", "button.command",
         "home.closedHead", "home.closedText", "button.anyway", "address.copyShared",
+        "address.artiHop", "address.askProxy", "address.ofProxy", "common.cancel", "button.load",
+        "bridges.title", "bridges.text", "bridges.ask", "bridges.load", "bridges.asking", "bridges.loading", "bridges.got", "bridges.none", "bridges.noAnswer", "bridges.clock", "bridges.loaded", "bridges.upToDate", "bridges.noList", "bridges.wayChanges",
         "import.title", "import.partly", "import.bridges", "import.unusable", "import.onions", "import.damaged", "import.files", "import.changes", "import.done",
         .. Enum.GetValues<ImportReason>().Select(HomeSheet.KeyOf)];
 

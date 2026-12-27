@@ -1,4 +1,3 @@
-using System.Net;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
@@ -10,6 +9,7 @@ using OnionHop.App.Tests.Shell;
 using OnionHop.App.Tests.Start;
 using OnionHop.App.Updates;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Net;
 using OnionHop.Core.Settings;
 
 namespace OnionHop.App.Tests.Updates;
@@ -17,13 +17,13 @@ namespace OnionHop.App.Tests.Updates;
 /// <summary>When the whole app asks for a new version, what it asks, and what it shows then.</summary>
 public sealed class UpdateNoticeTests
 {
-    private const string Latest = "9050 https://github.com/center2055/OnionHop/releases/latest";
+    private const string Latest = "9050 updates https://github.com/center2055/OnionHop/releases/latest";
 
     [AvaloniaFact]
     public async Task A_newer_version_is_a_button_in_the_menu_that_opens_its_page()
     {
         await using var bench = await OpenAsync();
-        bench.Outside.Answer = _ => LeadsTo("https://github.com/center2055/OnionHop/releases/tag/v4.0.1");
+        bench.Outside.Answer = _ => "https://github.com/center2055/OnionHop/releases/tag/v4.0.1";
         Assert.False(Button(bench).IsVisible);
 
         await WaitAsync(bench, UpdateNotice.HeadStart);
@@ -57,14 +57,14 @@ public sealed class UpdateNoticeTests
     {
         var folder = Directory.CreateTempSubdirectory("onionhop-news-");
         var outside = new FakeOutside(folder.FullName, new FirstOpening(IsNew: false, Taken: null));
-        if (isAnswered) outside.Answer = _ => LeadsTo("https://github.com/center2055/OnionHop/releases/tag/v4.0.0");
+        if (isAnswered) outside.Answer = _ => "https://github.com/center2055/OnionHop/releases/tag/v4.0.0";
         var (time, log, answers) = (new FakeTimeProvider(Homes.Noon), new List<string>(), 0);
 
         // Each round is another connection, with a program that has started again.
         for (var round = 0; round < 3; round++)
         {
             using var stop = new CancellationTokenSource();
-            var notice = new UpdateNotice(outside.Parts.Web, folder.FullName, "v4.0.0", time, log.Add);
+            var notice = new UpdateNotice(outside.Parts.Ask, folder.FullName, "v4.0.0", time, log.Add);
             var asking = notice.KeepAskingAsync(9050, UpdateChannel.Stable, () => answers++, stop.Token);
             for (var hour = 0; hour < 11; hour++) time.Advance(TimeSpan.FromHours(1));
             await stop.CancelAsync();
@@ -83,13 +83,13 @@ public sealed class UpdateNoticeTests
     public async Task A_date_that_lies_ahead_does_not_silence_it()
     {
         var folder = Directory.CreateTempSubdirectory("onionhop-news-");
-        var outside = new FakeOutside(folder.FullName, new FirstOpening(IsNew: false, Taken: null)) { Answer = _ => LeadsTo("https://github.com/center2055/OnionHop/releases/tag/v4.0.1") };
+        var outside = new FakeOutside(folder.FullName, new FirstOpening(IsNew: false, Taken: null)) { Answer = _ => "https://github.com/center2055/OnionHop/releases/tag/v4.0.1" };
         var time = new FakeTimeProvider(Homes.Noon.AddYears(5));
-        await new UpdateNotice(outside.Parts.Web, folder.FullName, "v4.0.0", time, _ => { }).AskAsync(9050, UpdateChannel.Stable, CancellationToken.None);
+        await new UpdateNotice(outside.Parts.Ask, folder.FullName, "v4.0.0", time, _ => { }).AskAsync(9050, UpdateChannel.Stable, CancellationToken.None);
 
         time = new FakeTimeProvider(Homes.Noon);
         using var stop = new CancellationTokenSource();
-        var asking = new UpdateNotice(outside.Parts.Web, folder.FullName, "v4.0.0", time, _ => { }).KeepAskingAsync(9050, UpdateChannel.Stable, () => { }, stop.Token);
+        var asking = new UpdateNotice(outside.Parts.Ask, folder.FullName, "v4.0.0", time, _ => { }).KeepAskingAsync(9050, UpdateChannel.Stable, () => { }, stop.Token);
         time.Advance(UpdateNotice.HeadStart);
         await stop.CancelAsync();
         await asking;
@@ -102,10 +102,10 @@ public sealed class UpdateNoticeTests
     [Fact]
     public async Task Once_a_day_is_enough_also_when_the_answer_cannot_be_saved()
     {
-        var outside = new FakeOutside("", new FirstOpening(IsNew: false, Taken: null)) { Answer = _ => LeadsTo("https://github.com/center2055/OnionHop/releases/tag/v4.0.1") };
+        var outside = new FakeOutside("", new FirstOpening(IsNew: false, Taken: null)) { Answer = _ => "https://github.com/center2055/OnionHop/releases/tag/v4.0.1" };
         var time = new FakeTimeProvider(Homes.Noon);
         using var stop = new CancellationTokenSource();
-        var notice = new UpdateNotice(outside.Parts.Web, Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}", "not there"), "v4.0.0", time, _ => { });
+        var notice = new UpdateNotice(outside.Parts.Ask, Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}", "not there"), "v4.0.0", time, _ => { });
 
         var asking = notice.KeepAskingAsync(9050, UpdateChannel.Stable, () => { }, stop.Token);
         for (var minute = 0; minute < 60; minute++) time.Advance(TimeSpan.FromMinutes(1));
@@ -125,10 +125,10 @@ public sealed class UpdateNoticeTests
         var log = new List<string>();
         using var stop = new CancellationTokenSource();
         var window = new BusyWindow();
-        var notice = new UpdateNotice(outside.Parts.Web, Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}"), "v4.0.0", new FakeTimeProvider(Homes.Noon), log.Add);
+        var notice = new UpdateNotice(outside.Parts.Ask, Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}"), "v4.0.0", new FakeTimeProvider(Homes.Noon), log.Add);
         var asking = window.On(() => notice.AskAsync(9050, UpdateChannel.Stable, stop.Token));
 
-        await Task.Run(() => thinking.SetException(new HttpRequestException("The proxy is gone.")), TestContext.Current.CancellationToken);
+        await Task.Run(() => thinking.SetException(new WebFailure("The proxy is gone")), TestContext.Current.CancellationToken);
         await stop.CancelAsync();
         window.GoOn();
 
@@ -151,7 +151,7 @@ public sealed class UpdateNoticeTests
     public async Task Whoever_does_not_want_it_is_never_asked_for_and_sees_nothing()
     {
         await using var bench = await OpenAsync(Stage.Settings().With(SettingsRegistry.UpdateNotice, false));
-        bench.Outside.Answer = _ => LeadsTo("https://github.com/center2055/OnionHop/releases/tag/v4.0.1");
+        bench.Outside.Answer = _ => "https://github.com/center2055/OnionHop/releases/tag/v4.0.1";
         await WaitAsync(bench, UpdateNotice.HeadStart);
         Assert.Empty(bench.Outside.Asked);
 
@@ -169,10 +169,10 @@ public sealed class UpdateNoticeTests
     public async Task Whoever_wants_previews_hears_of_the_newest_tag_of_the_desktop()
     {
         await using var bench = await OpenAsync(Stage.Settings().With(SettingsRegistry.UpdateChannel, UpdateChannel.Preview));
-        bench.Outside.Answer = _ => HomeViewModelTests.Says("001e# service=git-upload-pack\n0000\n003f1a2b refs/tags/android-v7.0.0\n003f1a2b refs/tags/v4.1.0-beta.1\n003f1a2b refs/tags/v4.1.0-beta.1^{}\n003f1a2b refs/tags/v4.0.2\n003f1a2b refs/tags/v8.0-android\n");
+        bench.Outside.Answer = _ => "001e# service=git-upload-pack\n0000\n003f1a2b refs/tags/android-v7.0.0\n003f1a2b refs/tags/v4.1.0-beta.1\n003f1a2b refs/tags/v4.1.0-beta.1^{}\n003f1a2b refs/tags/v4.0.2\n003f1a2b refs/tags/v8.0-android\n";
 
         await WaitAsync(bench, UpdateNotice.HeadStart);
-        Assert.Equal(["9050 https://github.com/center2055/OnionHop.git/info/refs?service=git-upload-pack"], bench.Outside.Asked);
+        Assert.Equal(["9050 updates https://github.com/center2055/OnionHop.git/info/refs?service=git-upload-pack"], bench.Outside.Asked);
         Assert.Equal("Version 4.1.0-beta.1 is out", bench.Window.Model.UpdateText);
 
         // Both answers are kept, so another choice needs no new question.
@@ -193,8 +193,8 @@ public sealed class UpdateNoticeTests
     {
         await using var bench = await OpenAsync(Stage.Settings().With(SettingsRegistry.UpdateChannel, chosen), version);
         bench.Outside.Answer = question => question.AbsolutePath.EndsWith("latest", StringComparison.Ordinal)
-            ? LeadsTo("https://github.com/center2055/OnionHop/releases/tag/v3.13.1")
-            : HomeViewModelTests.Says($"003f1a2b refs/tags/v3.13.1\n003f1a2b refs/tags/{(version[1] == '3' ? "v3.99.1" : "v4.1.0-beta.2")}\n");
+            ? "https://github.com/center2055/OnionHop/releases/tag/v3.13.1"
+            : $"003f1a2b refs/tags/v3.13.1\n003f1a2b refs/tags/{(version[1] == '3' ? "v3.99.1" : "v4.1.0-beta.2")}\n";
 
         await WaitAsync(bench, UpdateNotice.HeadStart);
 
@@ -207,8 +207,8 @@ public sealed class UpdateNoticeTests
     {
         await using var bench = await OpenAsync();
         bench.Outside.Answer = question => question.AbsolutePath.EndsWith("latest", StringComparison.Ordinal)
-            ? LeadsTo("https://github.com/center2055/OnionHop/releases/tag/v4.0.0")
-            : HomeViewModelTests.Says("003f1a2b refs/tags/v4.1.0-beta.1\n");
+            ? "https://github.com/center2055/OnionHop/releases/tag/v4.0.0"
+            : "003f1a2b refs/tags/v4.1.0-beta.1\n";
         await WaitAsync(bench, UpdateNotice.HeadStart);
         Assert.Null(bench.Window.Model.UpdateText);
 
@@ -230,8 +230,8 @@ public sealed class UpdateNoticeTests
     {
         await using var bench = await OpenAsync();
         bench.Outside.Answer = question => question.AbsolutePath.EndsWith("latest", StringComparison.Ordinal)
-            ? LeadsTo("https://github.com/center2055/OnionHop/releases/tag/android-9")
-            : HomeViewModelTests.Says("003f1a2b refs/tags/android-9\n003f1a2b refs/tags/v4.0.1\n003f1a2b refs/tags/v4.99.1\n");
+            ? "https://github.com/center2055/OnionHop/releases/tag/android-9"
+            : "003f1a2b refs/tags/android-9\n003f1a2b refs/tags/v4.0.1\n003f1a2b refs/tags/v4.99.1\n";
 
         await WaitAsync(bench, UpdateNotice.HeadStart);
 
@@ -246,7 +246,7 @@ public sealed class UpdateNoticeTests
     public async Task An_odd_answer_is_no_update(string? place)
     {
         await using var bench = await OpenAsync();
-        bench.Outside.Answer = _ => LeadsTo(place);
+        bench.Outside.Answer = _ => place ?? throw new WebFailure("It leads nowhere");
 
         await WaitAsync(bench, UpdateNotice.HeadStart);
 
@@ -258,7 +258,7 @@ public sealed class UpdateNoticeTests
     public async Task A_click_asks_at_once_but_only_through_Tor()
     {
         await using var bench = await OpenAsync(Stage.Settings().With(SettingsRegistry.UpdateNotice, false));
-        bench.Outside.Answer = _ => LeadsTo("https://github.com/center2055/OnionHop/releases/tag/v4.0.0");
+        bench.Outside.Answer = _ => "https://github.com/center2055/OnionHop/releases/tag/v4.0.0";
         Assert.True(await bench.App.Updates.AskNowAsync());
         Assert.Equal([Latest], bench.Outside.Asked);
 
@@ -289,11 +289,4 @@ public sealed class UpdateNoticeTests
     }
 
     private static Button Button(AppBench bench) => bench.Window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "NewVersion");
-
-    private static HttpResponseMessage LeadsTo(string? place)
-    {
-        var answer = new HttpResponseMessage(HttpStatusCode.Found);
-        if (place is not null) answer.Headers.Location = new Uri(place);
-        return answer;
-    }
 }

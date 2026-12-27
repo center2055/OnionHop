@@ -7,6 +7,7 @@ using OnionHop.App.Tests.Look;
 using OnionHop.App.Tests.Shell;
 using OnionHop.App.Tests.Start;
 using OnionHop.Core.Bridges;
+using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
 using Colours = OnionHop.Core.Settings.Theme;
@@ -48,6 +49,12 @@ public sealed class HomePicturesTests
         { "first", "fa", Colours.Dark, 100, 760, 560 },
         { "import", "en", Colours.Dark, 100, 1000, 680 },
         { "scanner", "de", Colours.Dark, 100, 1000, 680 },
+        { "new bridges", "en", Colours.Dark, 100, 1000, 680 },
+        { "new bridges", "de", Colours.Light, 150, 760, 1300 },
+        { "bridges came", "de", Colours.Dark, 100, 1000, 680 },
+        { "tunnel away", "en", Colours.Dark, 100, 1000, 680 },
+        { "no apps", "en", Colours.Dark, 100, 1000, 680 },
+        { "sites unused", "de", Colours.Light, 100, 760, 560 },
         { "way", "en", Colours.Dark, 100, 1000, 680 },
         { "exit", "de", Colours.Light, 100, 1000, 680 },
         { "shared", "en", Colours.Dark, 100, 1000, 680 },
@@ -64,8 +71,15 @@ public sealed class HomePicturesTests
         (bench.Window.MinWidth, bench.Window.MinHeight, bench.Window.Width, bench.Window.Height) = (0, 0, width, height);
         bench.Window.Show();
         bench.Settle();
+        if (state == "sites unused") bench.Home.TellUnused([new UnusedSetting(SettingsRegistry.Sites, WhyUnused.NeedsTunnel)]);
         Show(bench, StateFor(state));
-        if (state == "scanner") bench.Home.DoCommand.Execute(bench.Home.Ui.Buttons[0]);
+        if (state is "scanner" or "new bridges" or "bridges came") bench.Home.DoCommand.Execute(bench.Home.Ui.Buttons[0]);
+        if (state == "bridges came")
+        {
+            bench.Connection.OnAskTor = _ => Task.FromResult<TorsAnswer?>(new TorsAnswer.Bridges(BridgeSheetTests.Two, IsClockWrong: false));
+            bench.Home.DoCommand.Execute(bench.Home.Sheet!.Buttons[0]);
+        }
+
         if (state == "way") bench.Home.Choices.Open = HomeList.Way;
         if (state == "exit") bench.Home.Choices.Open = HomeList.Exit;
 
@@ -106,7 +120,9 @@ public sealed class HomePicturesTests
         },
         // The tunnel stands and there is no block.
         "offline" => Homes.Connected(new Coverage.WholeComputer([])) with { State = Snapshots.Reconnecting.State, Attempts = [Homes.Try(Homes.Snowflake, AttemptResult.Works, 100)] },
-        "failed" => Homes.Failed(
+        "tunnel away" => Homes.Connected(new Coverage.WholeComputer([])) with { Tunnel = TunnelCarrying.No, TrafficBlocked = true },
+        "no apps" => Homes.Connected(new Coverage.SomeApps([])),
+        "failed" or "new bridges" or "bridges came" => Homes.Failed(
             ReasonCode.NothingAnswered,
             Homes.Try(Way.Direct, AttemptResult.Failed, 0, ReasonCode.NothingAnswered),
             Homes.Try(Homes.By(Transport.Obfs4), AttemptResult.Failed, 5, ReasonCode.HandshakeNotFinished),
@@ -114,18 +130,21 @@ public sealed class HomePicturesTests
             Homes.Try(Homes.Snowflake, AttemptResult.Failed, 10, ReasonCode.HandshakeNotFinished)),
         // It broke behind the exit, so no relay is marked.
         "no traffic" => Homes.Failed(ReasonCode.NoTraffic, Homes.Try(Way.Direct, AttemptResult.Failed, 100, ReasonCode.NoTraffic)),
-        "artihop" => Homes.Connected(isDirect: true) with { Route = RouteInfo.Unknown with { Knowledge = RouteKnowledge.EngineDoesNotTell } },
+        "artihop" => Homes.Connected(isDirect: true) with { Route = RouteInfo.Unknown with { Knowledge = RouteKnowledge.EngineDoesNotTell }, State = new ConnectionState.Connected(Homes.Noon, Way.Direct, null) },
         "long names" => Homes.Connected(isDirect: true) with
         {
             Route = new RouteInfo(RouteKnowledge.Known, new RelayHop("bear", "GB"), FirstIsBridge: false, new RelayHop("tulip", "BA"), new RelayHop("kestrel", "AE")),
         },
         "scanner" => Homes.Failed(ReasonCode.EngineMissing),
+        "sites unused" => Homes.Connected(),
         _ => Snapshots.Off,
     };
 
     private static AppSettings SettingsFor(string state, AppSettings settings) => state switch
     {
-        "away" => settings.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.Block, true),
+        "away" or "tunnel away" => settings.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.Block, true),
+        "no apps" => settings.With(SettingsRegistry.Coverage, CoverageMode.Apps),
+        "bridges came" => settings.With(SettingsRegistry.Bridges, BridgeUse.Never),
         "offline" => settings.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.Block, false),
         "way" => settings.With(SettingsRegistry.Bridges, BridgeUse.Snowflake),
         "exit" => settings.With(SettingsRegistry.ExitCountry, "AT"),

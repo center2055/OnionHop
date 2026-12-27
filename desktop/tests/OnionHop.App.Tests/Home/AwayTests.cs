@@ -35,7 +35,8 @@ public sealed class AwayTests
         { "reconnecting", "most of it", "gone", "on", Blocked, Lost, Nothing },
         { "reconnecting", "apps, computer, most of it", "gone", "off", Open, Lost, All },
 
-        { "no internet", "apps, computer, most of it", "stands, unsure, gone", "off", NoInternet, "OnionHop connects as soon as it is back.", Silent },
+        { "no internet", "apps, computer, most of it", "stands, unsure", "off", NoInternet, "If this Wi-Fi asks you to sign in, disconnect first.", Silent },
+        { "no internet", "apps, computer, most of it", "gone", "off", NoInternet, "OnionHop connects as soon as it is back.", Silent },
         { "no internet", "apps, computer, most of it", "stands, unsure, gone", "on", NoInternet, "If this Wi-Fi asks you to sign in, restore the internet first.", Silent },
 
         { "failed", "apps, computer, most of it", "gone", "off", Stopped, "Another VPN may be in the way.", All },
@@ -86,6 +87,13 @@ public sealed class AwayTests
 
         Assert.Equal((headline, note), (home.Headline, home.Note));
     }
+
+    /// <summary>The page of the Wi-Fi does not come through a proxy that has no way out either.</summary>
+    [Theory]
+    [InlineData(true, "OnionHop connects as soon as it is back. If this Wi-Fi asks you to sign in, disconnect first.")]
+    [InlineData(false, "OnionHop connects as soon as it is back.")]
+    public void A_browser_that_still_asks_us_cannot_sign_in_to_a_public_network(bool isProxyOn, string sentence) =>
+        Assert.Equal(sentence, Homes.Show(In("no internet", "browser", TunnelCarrying.NotApplicable, isBlocked: false) with { SystemProxyOn = isProxyOn }).Sentence);
 
     /// <summary>A changed setting starts Tor again, and a failure can leave the proxy behind. In both the browser still asks OnionHop.</summary>
     [Fact]

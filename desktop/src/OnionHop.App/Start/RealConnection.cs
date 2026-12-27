@@ -1,6 +1,7 @@
 using OnionHop.App.Home;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Net;
 using OnionHop.Core.Storage;
 using OnionHop.Platform;
 
@@ -36,9 +37,19 @@ internal sealed class RealConnection : IConnection
 
     public async Task<RouteNews> TakeNewRouteAsync() => NewsOf(await _service.NewRouteAsync());
 
+    public Task LookAgainAsync() => _service.LookAgainAsync();
+
     public Task DisconnectAsync() => _service.DisconnectAsync();
 
     public Task<Reason?> ReleaseTrafficAsync() => _service.ReleaseTrafficAsync();
+
+    public string? CountryOf(string? chosen) => _service.CountryOf(chosen);
+
+    public async Task<TorsAnswer?> AskTorForBridgesAsync(UpstreamProxy? proxy, string? country, CancellationToken cancel) =>
+        WebWay.ForBridges(Current, proxy) is { } way ? await _supply.AskTorAsync(way as WebWay.ThroughTor, proxy, country, cancel) : null;
+
+    public async Task<LoadResult?> LoadNewListsAsync(UpstreamProxy? proxy, string? country, CancellationToken cancel) =>
+        WebWay.ForBridges(Current, proxy) is { } way ? await _supply.LoadNewListsAsync(way, country, cancel) : null;
 
     public async Task<bool> HasSystemProxyAsync() => await _computer.Parts.SystemProxy.ReadAsync(CancellationToken.None) is not null;
 

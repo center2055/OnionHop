@@ -84,22 +84,6 @@ public sealed class ReportTests
         Assert.Contains("\nConnected\n", StateReport.Of(Homes.Connected(), When, []));
     }
 
-    /// <summary>
-    /// Through Tor even the name of the server is asked by Tor. Without it no proxy of the system stands in between, and nobody
-    /// is led on to another address.
-    /// </summary>
-    [Fact]
-    public void Our_own_questions_go_through_Tor_or_nowhere_else()
-    {
-        using var tor = (SocketsHttpHandler)TorWeb.Open(9150);
-        using var plain = (SocketsHttpHandler)TorWeb.Open(null);
-
-        Assert.Equal((true, new Uri("socks5://127.0.0.1:9150")), (tor.UseProxy, tor.Proxy!.GetProxy(new Uri("https://example.com/"))));
-        Assert.False(tor.Proxy.IsBypassed(new Uri("https://localhost/")));
-        Assert.Equal((false, null), (plain.UseProxy, plain.Proxy));
-        Assert.All([tor, plain], web => Assert.Equal((false, false), (web.AllowAutoRedirect, web.UseCookies)));
-    }
-
     /// <summary>3.8.3: on a Persian computer the year was 1405.</summary>
     [Theory]
     [InlineData("fa-IR")]

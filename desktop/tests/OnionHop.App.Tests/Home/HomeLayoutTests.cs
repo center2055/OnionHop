@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Net;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -155,7 +154,7 @@ public sealed class HomeLayoutTests
     {
         await using var bench = await AppBench.OpenAsync(Stage.Settings("de"));
         (bench.Window.MinWidth, bench.Window.Width) = (0, width);
-        bench.Outside.Answer = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(address) };
+        bench.Outside.Answer = _ => address;
         bench.Window.Show();
         await bench.Home.ToggleAddressCommand.ExecuteAsync(null);
         bench.Settle();
@@ -176,7 +175,7 @@ public sealed class HomeLayoutTests
     public async Task No_text_loses_what_stands_below_its_line(double width, double height)
     {
         await using var bench = await AppBench.OpenAsync(Stage.Settings("fa"));
-        bench.Outside.Answer = _ => HomeViewModelTests.Says("192.0.2.144");
+        bench.Outside.Answer = _ => "192.0.2.144";
         (bench.Window.MinWidth, bench.Window.MinHeight, bench.Window.Width, bench.Window.Height) = (0, 0, width, height);
         bench.Window.Show();
         bench.Settle();

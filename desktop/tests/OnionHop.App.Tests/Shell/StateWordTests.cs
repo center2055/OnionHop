@@ -15,6 +15,8 @@ public sealed class StateWordTests
         { "state.checking Working start.cancel Working 100", Snapshots.Checking },
         { "state.connected Protected start.disconnect Protected 0", Snapshots.Connected },
         { "state.notCertain Trouble start.disconnect Working 100", Snapshots.NotCertain },
+        { "state.reconnecting Trouble start.disconnect Working 100", Snapshots.NotCertain with { Tunnel = TunnelCarrying.No } },
+        { "state.connected Working start.disconnect Working 100", Snapshots.Connected with { Coverage = new Coverage.SomeApps([]), Tunnel = TunnelCarrying.Yes } },
         { "state.reconnecting Trouble start.disconnect Trouble 0", Snapshots.Reconnecting },
         { "state.noInternet Trouble start.disconnect Working 0", Snapshots.NoInternet },
         { "state.failed Trouble start.connect Ready 0 connects", Snapshots.Failed },

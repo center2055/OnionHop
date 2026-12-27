@@ -1,6 +1,6 @@
 using System.Globalization;
-using System.Net;
 using OnionHop.App.Start;
+using OnionHop.Core.Net;
 
 namespace OnionHop.App.Tests.Start;
 
@@ -10,17 +10,17 @@ internal sealed class FakeOutside(string folder, FirstOpening first, string vers
     /// <summary>What would have been opened, in the order in which it came.</summary>
     public List<string> Opened { get; } = [];
 
-    /// <summary>The questions to servers: the port of Tor if it goes through it, and the address.</summary>
+    /// <summary>The questions to servers: the port of Tor and what it is for if it goes through it, and the address.</summary>
     public List<string> Asked { get; } = [];
 
     /// <summary>Null: no server answers.</summary>
-    public Func<Uri, HttpResponseMessage>? Answer { get; set; }
+    public Func<Uri, string>? Answer { get; set; }
 
     /// <summary>Lets a test look at the moment in which a server has not answered yet.</summary>
     public Task Thinking { get; set; } = Task.CompletedTask;
 
     public Outside Parts => field ??= new Outside(
-        port => new Web(this, port),
+        AskAsync,
         website => Opened.Add(website.AbsoluteUri),
         page => Opened.Add($"{page}"),
         () =>
@@ -36,15 +36,17 @@ internal sealed class FakeOutside(string folder, FirstOpening first, string vers
         version,
         first);
 
-    private sealed class Web(FakeOutside outside, int? port) : HttpMessageHandler
+    private async Task<WebAnswer> AskAsync(WebWay way, WebQuestion question, CancellationToken cancel)
     {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        Asked.Add(way switch
         {
-            outside.Asked.Add(string.Create(CultureInfo.InvariantCulture, $"{port} {request.RequestUri}").TrimStart());
+            WebWay.ThroughTor tor => string.Create(CultureInfo.InvariantCulture, $"{tor.SocksPort} {tor.Password} {question.Address}"),
+            WebWay.ThroughProxy { Proxy.Host: var proxy } => $"through {proxy} {question.Address}",
+            _ => $"{question.Address}",
+        });
 
-            // The real one does not go on on the thread of the window either.
-            await outside.Thinking.WaitAsync(cancellationToken).ConfigureAwait(false);
-            return outside.Answer?.Invoke(request.RequestUri!) ?? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
-        }
+        // The real one does not go on on the thread of the window either.
+        await Thinking.WaitAsync(cancel).ConfigureAwait(false);
+        return new WebAnswer(Answer?.Invoke(question.Address) ?? throw new WebFailure("Nobody answers"), null);
     }
 }

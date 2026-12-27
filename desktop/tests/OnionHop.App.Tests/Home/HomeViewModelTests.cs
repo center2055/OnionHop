@@ -19,7 +19,8 @@ namespace OnionHop.App.Tests.Home;
 /// <summary>What the page Home does, in the whole app and with a connection that connects to nothing.</summary>
 public sealed class HomeViewModelTests
 {
-    public static TheoryData<string> Actions => [.. Enum.GetNames<HomeAction>()];
+    /// <summary>All but the one that only leads back from a sheet.</summary>
+    public static TheoryData<string> Actions => [.. Enum.GetNames<HomeAction>().Except([nameof(HomeAction.CloseSheet)])];
 
     /// <summary>A button that does nothing is worse than none. Each one is pressed here once, and something has to happen.</summary>
     [AvaloniaTheory]
@@ -34,9 +35,12 @@ public sealed class HomeViewModelTests
         Assert.Equal(
             Enum.Parse<HomeAction>(action) switch
             {
-                HomeAction.Connect or HomeAction.ConnectAnyway or HomeAction.OnlyMyBrowser or HomeAction.OtherWay or HomeAction.AnyExit or HomeAction.AnyFirstRelay => "connect",
+                HomeAction.Connect or HomeAction.ConnectAnyway or HomeAction.OnlyMyBrowser or HomeAction.OtherWay or HomeAction.AnyExit or HomeAction.AnyFirstRelay or HomeAction.ConnectWithNewBridges => "connect",
                 HomeAction.NewIdentity => "new route",
-                HomeAction.LookUpAddress => "https://check.torproject.org/api/ip",
+                HomeAction.LookUpAddress => "https://api.ipify.org/",
+                HomeAction.GetBridges => "Get new bridges",
+                HomeAction.AskTor => "ask Tor for DE, Get new bridges",
+                HomeAction.LoadLists => "load lists for DE, Get new bridges",
                 HomeAction.ReleaseTraffic => "release",
                 HomeAction.Repair => "clean up",
                 HomeAction.CloseOldVersion => "connect, close OnionHop 3",
@@ -54,127 +58,6 @@ public sealed class HomeViewModelTests
                 _ => "a command",
             },
             happened);
-    }
-
-    /// <summary>3.13: nothing on this page sends anything by itself. Off, the own address would tell a server that somebody is here.</summary>
-    [AvaloniaFact]
-    public async Task Nobody_is_asked_for_the_address_before_a_click()
-    {
-        await using var bench = await OpenAsync(Stage.Settings().With(SettingsRegistry.UpdateNotice, false));
-        foreach (var state in new[] { Snapshots.Preparing, Snapshots.Connecting, Snapshots.Checking, Homes.Connected(), Snapshots.Reconnecting, Snapshots.Failed, Snapshots.Off })
-        {
-            bench.Tell(state);
-            bench.Time.Advance(TimeSpan.FromMinutes(1));
-            bench.Settle();
-        }
-
-        Assert.Empty(bench.Outside.Asked);
-    }
-
-    [AvaloniaFact]
-    public async Task The_address_is_asked_for_through_Tor_while_connected_and_can_be_hidden_again()
-    {
-        await using var bench = await OpenAsync();
-        bench.Outside.Answer = _ => Says("192.0.2.200");
-        await bench.Home.ToggleAddressCommand.ExecuteAsync(null);
-        Assert.Equal(("192.0.2.200", "Your own address"), (bench.Home.Ui.Address.Shown, bench.Home.Ui.Address.Hint));
-        Assert.Equal(["https://check.torproject.org/api/ip"], bench.Outside.Asked);
-
-        // Connected it is another one, and Tor has told it already.
-        bench.Tell(Homes.Connected());
-        Assert.Null(bench.Home.Ui.Address.Shown);
-        await bench.Home.ToggleAddressCommand.ExecuteAsync(null);
-        Assert.Equal(("192.0.2.44", "Address of the exit"), (bench.Home.Ui.Address.Shown, bench.Home.Ui.Address.Hint));
-        Assert.Single(bench.Outside.Asked);
-
-        await bench.Home.ToggleAddressCommand.ExecuteAsync(null);
-        Assert.True(bench.Home.Ui.Address.IsHidden);
-
-        bench.Outside.Answer = _ => Says("192.0.2.45");
-        await PressAsync(bench, HomeAction.LookUpAddress);
-        Assert.Equal(("192.0.2.45", "9050 https://check.torproject.org/api/ip"), (bench.Home.Ui.Address.Shown, bench.Outside.Asked[^1]));
-    }
-
-    /// <summary>The answer would say "this is the address of the exit" and be the one of the user.</summary>
-    [AvaloniaFact]
-    public async Task Connected_without_a_port_of_Tor_nobody_is_asked_past_it()
-    {
-        await using var bench = await OpenAsync();
-        bench.Tell(Homes.Connected() with { Ports = null });
-
-        await PressAsync(bench, HomeAction.LookUpAddress);
-
-        Assert.Empty(bench.Outside.Asked);
-        Assert.Equal("Address not known", bench.Home.Ui.Address.Text);
-    }
-
-    [AvaloniaFact]
-    public async Task An_answer_that_comes_after_a_change_is_forgotten()
-    {
-        await using var bench = await OpenAsync();
-        var thinking = new TaskCompletionSource();
-        (bench.Outside.Thinking, bench.Outside.Answer) = (thinking.Task, _ => Says("192.0.2.200"));
-        var asking = PressAsync(bench, HomeAction.LookUpAddress);
-        Assert.Equal("Looking it up", bench.Home.Ui.Address.Text);
-
-        bench.Tell(Homes.Connected());
-        thinking.SetResult();
-        await asking;
-        bench.Settle();
-
-        Assert.True(bench.Home.Ui.Address.IsHidden);
-        await bench.Home.ToggleAddressCommand.ExecuteAsync(null);
-        Assert.Equal("192.0.2.44", bench.Home.Ui.Address.Shown);
-    }
-
-    /// <summary>Tor takes another exit every few minutes, and also on a wish. The old address would be a wrong one from then on.</summary>
-    [AvaloniaTheory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task An_address_goes_with_its_exit_and_the_next_one_comes_without_a_question(bool isWish)
-    {
-        await using var bench = await OpenAsync();
-        bench.Outside.Answer = _ => Says("192.0.2.45");
-        bench.Tell(Homes.Connected());
-        await PressAsync(bench, HomeAction.LookUpAddress);
-        Assert.Equal("192.0.2.45", bench.Home.Ui.Address.Shown);
-
-        if (isWish) await PressAsync(bench, HomeAction.NewIdentity);
-        bench.Tell(Exit(null) with { Route = RouteInfo.Unknown });
-        bench.Time.Advance(HomeViewModel.Moment);
-        bench.Settle();
-        Assert.Equal((null, true), (bench.Home.Ui.Address.Shown, bench.Home.Ui.Address.IsHidden));
-
-        bench.Tell(Exit("192.0.2.46"));
-        Assert.Equal(("192.0.2.46", "Address of the exit"), (bench.Home.Ui.Address.Shown, bench.Home.Ui.Address.Hint));
-        Assert.Single(bench.Outside.Asked);
-
-        static Snapshot Exit(string? address) => Homes.Connected() with
-        {
-            State = new ConnectionState.Connected(Homes.Noon, Homes.Snowflake, address is null ? null : new ExitInfo(IPAddress.Parse(address), "AT")),
-        };
-    }
-
-    /// <summary>ArtiHop never tells its exits, so no change of the exit says that the address is an old one.</summary>
-    [AvaloniaFact]
-    public async Task A_new_route_takes_the_address_away_also_where_no_exit_is_told()
-    {
-        await using var bench = await OpenAsync();
-        bench.Outside.Answer = _ => Says("192.0.2.45");
-        var hidden = Homes.Connected() with
-        {
-            State = new ConnectionState.Connected(Homes.Noon, Homes.Snowflake, null),
-            Route = RouteInfo.Unknown with { Knowledge = RouteKnowledge.EngineDoesNotTell },
-        };
-        bench.Tell(hidden);
-        await PressAsync(bench, HomeAction.LookUpAddress);
-        Assert.Equal("192.0.2.45", bench.Home.Ui.Address.Shown);
-
-        await PressAsync(bench, HomeAction.NewIdentity);
-        bench.Time.Advance(HomeViewModel.Moment);
-        bench.Settle();
-
-        Assert.Null(bench.Home.Ui.Address.Shown);
     }
 
     /// <summary>Each try is another state, and the silence goes on all the time. After a connection it is a new silence.</summary>
@@ -497,7 +380,7 @@ public sealed class HomeViewModelTests
         Assert.Equal((false, false), (bench.Home.IsFirst, bench.Home.IsUsual));
         Assert.StartsWith("Your settings and bridges from OnionHop 3 are taken over. 12 bridges", bench.Home.Sheet!.Text, StringComparison.Ordinal);
 
-        await bench.Home.LeaveSheetCommand.ExecuteAsync(null);
+        await bench.Home.DoCommand.ExecuteAsync(Assert.Single(bench.Home.Sheet!.Buttons));
 
         Assert.True(bench.Home.IsUsual);
         Assert.Equal(["clean up"], bench.Connection.Calls);
@@ -531,8 +414,8 @@ public sealed class HomeViewModelTests
         Assert.Equal(["127.0.0.1:9050", "127.0.0.1:9080"], bench.Home.Sheet!.Values.Select(line => line.Value));
 
         // The connection stands, so there is nothing to try again.
-        Assert.Equal("Close", bench.Home.Sheet.Button);
-        await bench.Home.LeaveSheetCommand.ExecuteAsync(null);
+        Assert.Equal("Close", Assert.Single(bench.Home.Sheet.Buttons).Text);
+        await bench.Home.DoCommand.ExecuteAsync(Assert.Single(bench.Home.Sheet!.Buttons));
         Assert.DoesNotContain("connect", bench.Connection.Calls);
     }
 
@@ -547,11 +430,9 @@ public sealed class HomeViewModelTests
         bench.Settle();
         Assert.Equal("Wenn ein Virenscanner Tor stoppt", bench.Home.Sheet!.Title);
 
-        await bench.Home.LeaveSheetCommand.ExecuteAsync(null);
+        await bench.Home.DoCommand.ExecuteAsync(Assert.Single(bench.Home.Sheet!.Buttons));
         Assert.Equal((null, "connect"), (bench.Home.Sheet, bench.Connection.Calls[^1]));
     }
-
-    internal static HttpResponseMessage Says(string text) => new(HttpStatusCode.OK) { Content = new StringContent(text) };
 
     private static async Task PressAsync(AppBench bench, HomeAction action) => await bench.Home.DoCommand.ExecuteAsync(new HomeButton(action, "word"));
 

@@ -155,15 +155,16 @@ public sealed class HomePartsTests
         var open = Address(new AddressFacts(IsOpen: true, Found: "192.0.2.44"), Homes.Connected());
         Assert.Equal(("Address of the exit", "192.0.2.44", "Hide", false), (open.Hint, open.Shown, open.Does, open.IsHidden));
 
-        Assert.Equal("Address not known", Address(new AddressFacts(IsOpen: true, HasFailed: true), Homes.Connected()).Text);
-        Assert.Equal(("Looking it up", false), (Address(new AddressFacts(IsLooking: true), Homes.Connected()).Text, Address(new AddressFacts(IsLooking: true), Homes.Connected()).CanAsk));
+        Assert.Equal("Address not known", Address(new AddressFacts(IsOpen: true, HasFailed: true), Snapshots.Off).Text);
+        Assert.Equal(("Looking it up", false), (Address(new AddressFacts(IsLooking: true), Snapshots.Off).Text, Address(new AddressFacts(IsLooking: true), Snapshots.Off).CanAsk));
+        Assert.Equal((true, "Of the exit. Click to show it."), (Address(new AddressFacts(), Homes.Connected()).IsHidden, Address(new AddressFacts(), Homes.Connected()).Hint));
     }
 
     /// <summary>The connection finds out the address of the new exit by itself.</summary>
     [Fact]
     public void After_a_new_route_the_next_address_is_on_its_way()
     {
-        var home = Homes.Show(Homes.Connected(), facts: Homes.Facts with { News = RouteNews.Taken, Address = new AddressFacts(IsOpen: true) });
+        var home = Homes.Show(Homes.In(new ConnectionState.Connected(Homes.Noon, Homes.Snowflake, null)), facts: Homes.Facts with { Address = new AddressFacts(IsOpen: true) });
 
         Assert.Equal(("Looking it up", null, false), (home.Address.Text, home.Address.Shown, home.Address.CanAsk));
     }

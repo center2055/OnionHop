@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using OnionHop.Core;
+using OnionHop.Core.Net;
 using OnionHop.Core.Settings;
 
 namespace OnionHop.App.Updates;
@@ -17,26 +18,25 @@ internal static partial class ReleaseList
     /// <summary>Many times more than all tags need.</summary>
     private const int MostBytes = 1_000_000;
 
-    public static async Task<IReadOnlyList<string>> ReadAsync(HttpMessageHandler web, UpdateChannel channel, CancellationToken cancel)
+    /// <exception cref="WebFailure">There is no usable answer.</exception>
+    public static async Task<IReadOnlyList<string>> ReadAsync(Func<WebQuestion, Task<WebAnswer>> ask, UpdateChannel channel)
     {
-        using var client = new HttpClient(web) { Timeout = Timeout.InfiniteTimeSpan, MaxResponseContentBufferSize = MostBytes };
         if (channel == UpdateChannel.Stable)
         {
-            using var answer = await client.GetAsync(Latest, HttpCompletionOption.ResponseHeadersRead, cancel);
-            if (answer.Headers.Location is not { } place || TagIn(place) is not { } tag) throw new HttpRequestException("GitHub did not name a release.");
+            var place = (await ask(new WebQuestion(Latest) { WantsOnlyThePlace = true })).Text;
+            var tag = TagIn(place) ?? throw new WebFailure("GitHub did not name a release");
 
             // The newest one can be one of the Android app.
             if (AppVersion.Parse(tag) is not null) return [tag];
         }
 
-        return TagsIn(await client.GetStringAsync(AllTags, cancel));
+        return TagsIn((await ask(new WebQuestion(AllTags) { MostBytes = MostBytes })).Text);
     }
 
     /// <summary>For the browser of the user. Whatever a server says, it leads to a release of this repository.</summary>
     public static Uri PageOf(string tag) => new(PageOfTag + tag);
 
-    internal static string? TagIn(Uri place) =>
-        place.IsAbsoluteUri && place.AbsoluteUri.StartsWith(PageOfTag, StringComparison.Ordinal) ? place.AbsoluteUri[PageOfTag.Length..] : null;
+    internal static string? TagIn(string place) => place.StartsWith(PageOfTag, StringComparison.Ordinal) ? place[PageOfTag.Length..] : null;
 
     internal static IReadOnlyList<string> TagsIn(string refs) => [.. Tag().Matches(refs).Select(match => match.Groups[1].Value).Distinct()];
 

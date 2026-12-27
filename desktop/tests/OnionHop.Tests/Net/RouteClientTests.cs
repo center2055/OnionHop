@@ -250,6 +250,28 @@ public sealed class RouteClientTests
         Assert.Equal(arrives && !next.Contains("other", StringComparison.Ordinal) ? 2 : 1, requests.Count);
     }
 
+    /// <summary>The page of the newest release only sends on to the one with its number. Nobody needs what stands there.</summary>
+    [Theory]
+    [InlineData("302 Found\r\nLocation: https://other.example/tag/v4", "https://other.example/tag/v4")]
+    [InlineData("302 Found\r\nLocation: /tag/v4", "https://lists.example/tag/v4")]
+    [InlineData("200 OK", null)]
+    [InlineData("404 Not Found", null)]
+    public async Task Whoever_only_wants_to_know_where_it_goes_does_not_go_there(string answer, string? place)
+    {
+        await using var site = TlsSite.Start(TlsSite.For(Site), async visit =>
+        {
+            await visit.ReadHeadAsync();
+            await visit.SendAsync($"HTTP/1.1 {answer}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        });
+        await using var tor = new FakeSocks(_ => site.EndPoint);
+
+        var asked = Client.AskAsync(new WebWay.ThroughTor(tor.Port, "a", "b"), new WebQuestion(new Uri($"https://{Site}/latest")) { WantsOnlyThePlace = true }, Cancel);
+
+        if (place is null) await Assert.ThrowsAsync<WebFailure>(() => asked);
+        else Assert.Equal(place, (await asked).Text);
+        Assert.Single(tor.Questions);
+    }
+
     [Fact]
     public async Task A_site_that_sends_us_in_circles_is_left()
     {

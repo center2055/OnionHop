@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using OnionHop.App.Controls;
 using OnionHop.App.Languages;
+using OnionHop.App.Shell;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
@@ -27,12 +28,20 @@ internal static class HomeRoute
 
         return new RelayRoute(
             [.. boxes.Select(box => box.Place == broken ? box with { Value = texts["route.here"], IsPlan = false, IsWarm = true } : box with { IsNext = box.Place == next })],
-            IsCertain: home is { IsOn: true, IsUnsure: false });
+            IsCertain: home is { IsOn: true, IsUnsure: false } && StateWord.LeadsSomething(home.Now));
     }
 
     /// <summary>Who goes past Tor. While nothing runs, and when the whole computer has lost Tor, the headline says it.</summary>
-    public static string NoteOf(HomeCase home, Texts texts) => home switch
+    public static string NoteOf(HomeCase home, Texts texts)
     {
+        var note = WhatGoesPast(home, texts);
+        return home.HasUnusedSites && !home.IsInTunnel && (home.IsOn || home.IsAway) ? $"{note} {texts["note.sitesUnused"]}" : note;
+    }
+
+    private static string WhatGoesPast(HomeCase home, Texts texts) => home switch
+    {
+        // The sentence says that nobody knows it.
+        { HasHole: true, IsOn: false } => "",
         { State: ConnectionState.Off, IsBlocked: false } or { HasNoInternet: true } => "",
         { PastTor: PastTor.Nothing, IsAllBlocked: true } => texts[home.IsWorking ? "note.blockedUntil" : "note.blocked"],
         { PastTor: PastTor.Nothing } => home is { IsWorking: true, Now.Tunnel: TunnelCarrying.Yes } ? texts["note.blocked"] : "",

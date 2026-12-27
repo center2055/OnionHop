@@ -67,7 +67,7 @@ internal sealed class RunningApp : IDisposable
         _startStop = new StartStop(() => _source.Current, RequestOnce, parts.Connection.ConnectAsync, parts.Connection.DisconnectAsync, _source.Take, AsksBeforeConnecting);
         _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, _startStop, parts.Connection, parts.Outside, Open, CopyAsync, parts.Time, Later, parts.Log));
         _home.Choices.ModeTaken += OnModeTaken;
-        Updates = new UpdateWatch(new UpdateNotice(parts.Outside.Web, parts.Outside.DataFolder, parts.Outside.Version, parts.Time, parts.Log), parts.Data.Settings, _source, Later);
+        Updates = new UpdateWatch(new UpdateNotice(parts.Outside.Ask, parts.Outside.DataFolder, parts.Outside.Version, parts.Time, parts.Log), parts.Data.Settings, _source, Later);
         var model = new ShellViewModel(_look, _source, _home, Updates, parts.Outside.OpenWebsite);
         Window = new MainWindow(_look, model, parts.Data.WindowPlace(), WantsOwnBar(settings));
         Window.Closing += OnClosing;
@@ -198,6 +198,7 @@ internal sealed class RunningApp : IDisposable
         var settings = _isOnlyBrowser ? Settings.With(SettingsRegistry.Coverage, CoverageMode.Browser) : Settings;
         var settled = RequestFrom.Settings(settings, _parts.Data.Bridges.Current, _parts.Cards);
         foreach (var unused in settled.Unused) _parts.Log($"{unused.Setting.Key} does not count in this connection: {unused.Why}");
+        _home.TellUnused(settled.Unused);
         return settled.Request;
     }
 

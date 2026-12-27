@@ -12,6 +12,19 @@ public abstract record WebWay
 {
     private WebWay() { }
 
+    /// <summary>
+    /// The way for bridges that the user has asked for just now. Null: the connection does not stand right now, and nothing
+    /// may go past Tor meanwhile.
+    /// </summary>
+    /// <param name="now">The connection.</param>
+    /// <param name="proxy">The one of the user, for as long as there is no connection.</param>
+    public static WebWay? ForBridges(Snapshot now, UpstreamProxy? proxy) => now switch
+    {
+        { State: ConnectionState.Connected, Ports: { } ports } => ThroughTor.ForLists(ports.Socks),
+        { State: ConnectionState.Off or ConnectionState.Failed } => WithoutTor(proxy),
+        _ => null,
+    };
+
     /// <summary>What a request uses while there is no connection to Tor. The provider can see where it goes.</summary>
     public static WebWay WithoutTor(UpstreamProxy? proxy) => proxy is null ? new Direct() : new ThroughProxy(proxy);
 
@@ -23,6 +36,9 @@ public abstract record WebWay
     {
         /// <summary>For the lists of bridges, by whoever asks for them.</summary>
         public static ThroughTor ForLists(int socksPort) => new(socksPort, "onionhop", "lists");
+
+        /// <summary>For the question whether there is a newer OnionHop.</summary>
+        public static ThroughTor ForUpdates(int socksPort) => new(socksPort, "onionhop", "updates");
 
         public override string ToString() => "Through Tor";
 

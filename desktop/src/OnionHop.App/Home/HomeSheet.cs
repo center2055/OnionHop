@@ -13,9 +13,8 @@ namespace OnionHop.App.Home;
 /// <param name="Steps">One after the other, or a plain list.</param>
 /// <param name="Values">To copy.</param>
 /// <param name="After">What to know afterwards.</param>
-/// <param name="Button">Its word leads back to Home.</param>
-/// <param name="Connects">The button also tries to connect.</param>
-internal sealed record HomeSheet(string Title, string Text, string Heading, ImmutableArray<SheetStep> Steps, ImmutableArray<CopyLine> Values, string After, string Button, bool Connects)
+/// <param name="Buttons">Below it, the best one first. Each leads back to Home, unless the sheet goes on.</param>
+internal sealed record HomeSheet(string Title, string Text, string Heading, ImmutableArray<SheetStep> Steps, ImmutableArray<CopyLine> Values, string After, ImmutableArray<HomeButton> Buttons)
 {
     /// <summary>A virus scanner that has taken Tor away. Only the user can tell it to stop.</summary>
     /// <param name="folder">Of OnionHop.</param>
@@ -46,7 +45,7 @@ internal sealed record HomeSheet(string Title, string Text, string Heading, Immu
             texts["help.manualAfter"]);
 
         // With a connection there is nothing to try again.
-        return now.State is ConnectionState.Connected ? sheet with { Button = texts["common.close"], Connects = false } : sheet;
+        return now.State is ConnectionState.Connected ? sheet with { Buttons = [Back(texts["common.close"])] } : sheet;
     }
 
     /// <summary>What was taken over from 3.x, and one sentence for each kind of thing that is different now.</summary>
@@ -70,8 +69,7 @@ internal sealed record HomeSheet(string Title, string Text, string Heading, Immu
             changes,
             [],
             texts["first.later"],
-            texts["import.done"],
-            Connects: false);
+            [Back(texts["import.done"])]);
 
         string Counted(string key, int number) => number == 0 ? "" : texts.Count(key, number);
     }
@@ -79,7 +77,9 @@ internal sealed record HomeSheet(string Title, string Text, string Heading, Immu
     internal static string KeyOf(ImportReason reason) => $"import.{char.ToLowerInvariant($"{reason}"[0])}{$"{reason}"[1..]}";
 
     private static HomeSheet Help(Texts texts, string name, ImmutableArray<string> steps, ImmutableArray<CopyLine> values, string after) =>
-        new(texts[$"help.{name}Title"], texts[$"help.{name}Text"], "", [.. steps.Select((step, i) => new SheetStep($"{texts.Language.Number(i + 1)}.", step))], values, after, texts["button.again"], Connects: true);
+        new(texts[$"help.{name}Title"], texts[$"help.{name}Text"], "", [.. steps.Select((step, i) => new SheetStep($"{texts.Language.Number(i + 1)}.", step))], values, after, [new HomeButton(HomeAction.Connect, texts["button.again"], IsNext: true)]);
+
+    private static HomeButton Back(string word) => new(HomeAction.CloseSheet, word, IsNext: true);
 }
 
 /// <param name="Mark">Its number, or a dot.</param>

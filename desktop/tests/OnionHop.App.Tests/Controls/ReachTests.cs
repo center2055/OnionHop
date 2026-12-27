@@ -72,7 +72,7 @@ public sealed class ReachTests
         Stage.Settle();
 
         var names = bench.Window.GetVisualDescendants().OfType<Button>().Where(button => button.Name?.EndsWith("Button", StringComparison.Ordinal) == true).ToDictionary(button => button.Name!, button => Peer(button).GetName());
-        Assert.Equal("Menü einklappen, Minimieren, Maximieren, Schließen", $"{names["FoldButton"]}, {names["MinimizeButton"]}, {names["MaximizeButton"]}, {names["CloseButton"]}");
+        Assert.Equal("Menü, Minimieren, Maximieren, Schließen", $"{names["FoldButton"]}, {names["MinimizeButton"]}, {names["MaximizeButton"]}, {names["CloseButton"]}");
     }
 
     /// <summary>The button looks the same all the time, and the list beside it has no title that could be seen.</summary>
