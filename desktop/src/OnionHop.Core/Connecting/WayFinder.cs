@@ -22,6 +22,7 @@ internal sealed class WayFinder(BridgeKnowledge bridges, NetworkParts network, R
     /// <summary>The bridges of this round, by their fingerprints: the same one under another front is no other bridge.</summary>
     private readonly HashSet<string> _used = [];
 
+    private (ImmutableArray<BridgeLine> Known, CircumventionMap Advice) _lists = (bridges.Known(), bridges.Advice());
     private BridgeTestResult? _test;
     private PlanInput? _planned;
 
@@ -32,8 +33,13 @@ internal sealed class WayFinder(BridgeKnowledge bridges, NetworkParts network, R
     public bool KnowsWayOut { get; private set; }
 
     /// <summary>Before every round. What was found out in the last one may be over, or belong to another network.</summary>
-    public void Begin()
+    /// <param name="keepsLists">
+    /// Whether the tries keep to the bridges of the round before. A tunnel that stands knows only their names, and the lists
+    /// can have been renewed since: for a new name it would ask Tor, which waits for just this bridge.
+    /// </param>
+    public void Begin(bool keepsLists)
     {
+        if (!keepsLists) _lists = (bridges.Known(), bridges.Advice());
         _failures.Clear();
         (_test, KnowsWayOut) = (null, false);
     }
@@ -74,7 +80,7 @@ internal sealed class WayFinder(BridgeKnowledge bridges, NetworkParts network, R
         var past = memory.In(NetworkKey(), now);
         if (worked is { } kind) past = new NetworkPast(kind, past.Failed.Where(failed => failed != kind).ToHashSet());
 
-        return new PlanInput(request, Country, bridges.Countries, bridges.Advice(), bridges.Known(), _test ?? BridgeTestResult.None, past);
+        return new PlanInput(request, Country, bridges.Countries, _lists.Advice, _lists.Known, _test ?? BridgeTestResult.None, past);
     }
 
     /// <summary>Another try of the same kind right after one that failed. Null: the plan goes on.</summary>
@@ -93,7 +99,7 @@ internal sealed class WayFinder(BridgeKnowledge bridges, NetworkParts network, R
         {
             Request = request with { Bridges = request.Bridges with { Policy = BridgePolicy.OnlyKind, Kind = tried.Way.Transport } },
             Country = null,
-            Known = [.. bridges.Known().Where(line => !_used.Contains(KeyOf(line)))],
+            Known = [.. _lists.Known.Where(line => !_used.Contains(KeyOf(line)))],
         };
         if (AttemptPlanner.Plan(onlyOthers, random).Attempts is not [var next, ..]) return null;
         _used.UnionWith(next.Bridges.Select(KeyOf));
@@ -138,7 +144,7 @@ internal sealed class WayFinder(BridgeKnowledge bridges, NetworkParts network, R
     {
         ImmutableArray<BridgeLine> all = request.Bridges.Policy == BridgePolicy.Own
             ? request.Bridges.Own
-            : [.. bridges.Advice().For(Country).SelectMany(advice => advice.Lines), .. bridges.Known()];
+            : [.. _lists.Advice.For(Country).SelectMany(advice => advice.Lines), .. _lists.Known];
         var kinds = plan.Attempts.Select(attempt => attempt.Way.Transport).Where(kind => kind != Transport.Direct).Distinct();
         return [.. kinds.SelectMany(kind => all.Where(line => line.Transport == kind)).Distinct()];
     }

@@ -50,12 +50,15 @@ internal sealed class TunnelKeeper : IAsyncDisposable
 
     public RoutingPlan? Plan => _standing?.Plan;
 
+    /// <summary>Whether it stands and stays as it is for this request.</summary>
+    public bool Fits(ConnectionRequest request) => _standing is { IsUp: true } standing && !RequestChange.Between(standing.Request, request).Tunnel;
+
     /// <summary>Starts the tunnel, or gives it a new plan if the user has changed something. A tunnel that fits is not touched.</summary>
     /// <returns>Null: it stands, and with the block nothing gets past it.</returns>
     public async Task<Reason?> StartAsync(TunnelNeeds needs, CancellationToken cancel)
     {
         var (request, before) = (needs.Request, _standing);
-        if (before is { IsUp: true } && !RequestChange.Between(before.Request, request).Tunnel) return null;
+        if (Fits(request)) return null;
 
         // Noted before the change, because a tunnel that only half stands has to be undone as well.
         var plan = _parts.Plan(needs);

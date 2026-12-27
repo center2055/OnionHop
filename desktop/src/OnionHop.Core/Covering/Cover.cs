@@ -27,6 +27,9 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
 
     public RoutingPlan? TunnelPlan => _tunnel.Plan;
 
+    /// <summary>Whether a tunnel stands that will not be told anything new for this request, such as the names of other bridges.</summary>
+    public bool KeepsTunnel(ConnectionRequest request) => _tunnel.Fits(request);
+
     /// <summary>Whether the user has to be asked for admin rights first. All ways but the tunnel need none (#84).</summary>
     public bool NeedsPermission(ConnectionRequest request) => !_hasPermission && NeedsTunnel(request);
 

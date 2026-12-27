@@ -148,7 +148,7 @@ internal sealed class ConnectionRun
     private async Task<RoundEnd> ConnectAsync(CancellationToken cancel)
     {
         _network = _parts.Network.Facts.Current;
-        _run.Ways.Begin();
+        _run.Ways.Begin(keepsLists: _run.Cover.KeepsTunnel(_request));
 
         Show(new ConnectionState.Preparing(PrepareStep.Network));
         var plan = _run.Ways.Plan(_request, _worked);

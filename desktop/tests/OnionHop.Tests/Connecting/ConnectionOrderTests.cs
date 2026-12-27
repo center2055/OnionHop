@@ -2,7 +2,9 @@ using System.Collections.Immutable;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Planning;
+using OnionHop.Tests.Bridges;
 using OnionHop.Tests.Planning;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Tests.Connecting;
 
@@ -139,6 +141,48 @@ public sealed class ConnectionOrderTests
         var names = PlanningSamples.Known.Where(line => line.Transport is Transport.Snowflake or Transport.WebTunnel or Transport.Obfs4).SelectMany(line => line.NamesToLookUp());
         Assert.Equal(names.Distinct().Order(), needs.EngineNames.Order());
         Assert.True(needs.WithSnowflake);
+    }
+
+    /// <summary>Of a long list each line only gets some, and the next try others.</summary>
+    [Fact]
+    public async Task The_plan_of_the_tunnel_knows_all_fronts_of_the_user_and_never_more_names_than_it_may_have()
+    {
+        await using var bench = new ConnectionBench();
+        ImmutableArray<string> fronts = [.. Enumerable.Range(1, 60).Select(number => $"front{number}.example")];
+        var request = ConnectionBench.Bridges(BridgePolicy.OnlyKind, kind: Transport.Snowflake) with { Coverage = ConnectionBench.Whole.Coverage, Block = true };
+        await bench.ConnectedAsync(request with { Bridges = request.Bridges with { Fronts = fronts } });
+
+        Assert.Empty(fronts.Except(Assert.Single(bench.TunnelNeeds).EngineNames));
+        await bench.DisconnectAsync();
+
+        bench.Known = [.. Enumerable.Range(1, 300).Select(number => Sample.Line(Sample.WebTunnel(number)))];
+        await bench.ConnectedAsync(request with { Bridges = request.Bridges with { Kind = Transport.WebTunnel } });
+
+        Assert.Equal(PlanCheck.MaxEntries, bench.TunnelNeeds.Last().EngineNames.Length);
+    }
+
+    /// <summary>For a name that it was not told the tunnel asks Tor, and Tor waits for just this bridge.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Bridges_from_newer_lists_get_a_try_only_if_the_tunnel_can_know_their_names(bool isTunnel)
+    {
+        await using var bench = new ConnectionBench();
+        var request = ConnectionBench.Bridges(BridgePolicy.OnlyKind, kind: Transport.WebTunnel);
+        await bench.ConnectedAsync(isTunnel ? request with { Coverage = ConnectionBench.Whole.Coverage } : request);
+        var older = bench.Known;
+        bench.Known = [.. Enumerable.Range(100, 12).Select(number => Sample.Line(Sample.WebTunnel(number)))];
+
+        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+        await bench.UntilConnectedAsync(2);
+        Assert.Empty(bench.Engine.Starts[^1].Bridges.Except(isTunnel ? older : bench.Known));
+        if (!isTunnel) return;
+
+        // A new plan tells the tunnel all names, so there the newer ones may come.
+        Assert.Null(await bench.ApplyAsync(request with { Coverage = ConnectionBench.Whole.Coverage, AllowHomeNetwork = !request.AllowHomeNetwork, Engine = TorEngineKind.ArtiHop }));
+        await bench.UntilConnectedAsync(3);
+        Assert.Empty(bench.Engine.Starts[^1].Bridges.Except(bench.Known));
+        Assert.Empty(bench.Engine.Starts[^1].Bridges.SelectMany(line => line.NamesToLookUp()).Except(bench.TunnelNeeds.Last().EngineNames));
     }
 
     [Fact]

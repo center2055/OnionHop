@@ -406,6 +406,8 @@ public sealed class ConnectionTunnelTests
         var before = bench.Calls.All.Length;
         Assert.False((await bench.ConnectedAsync()).TrafficBlocked);
         Assert.Equal(["release block", "start Tor"], bench.Calls.All[before..].Take(2));
+        await bench.DisconnectAsync();
+        Assert.Equal(1, bench.Calls.All.Count(call => call == "release block"));
     }
 
     [Fact]
