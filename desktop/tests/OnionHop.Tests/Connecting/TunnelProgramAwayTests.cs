@@ -38,6 +38,25 @@ public sealed class TunnelProgramAwayTests
         Assert.Single(bench.Engine.Starts);
     }
 
+    /// <summary>The system leads programs past a tunnel that is not there, and only the block stops them. It is still true when all is well again.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Without_the_block_it_is_said_that_programs_were_outside_meanwhile(bool block)
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Blocked with { Block = block });
+        Assert.False(bench.Service.Current.Notices.HasFlag(ConnectionNotices.WereOutside));
+
+        bench.Helper.Say(Exited);
+        await bench.UntilAsync(shot => shot.Tunnel == TunnelCarrying.No);
+        bench.Helper.Say(StartsAgain);
+        bench.Helper.Say(IsBack);
+
+        var shot = await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes });
+        Assert.Equal(!block, shot.Notices.HasFlag(ConnectionNotices.WereOutside));
+    }
+
     /// <summary>Sometimes Tor still thinks that its relays are gone. Then only being off for a moment helps, and at last a new Tor.</summary>
     [Theory]
     [InlineData(Transport.Obfs4, 15)]
