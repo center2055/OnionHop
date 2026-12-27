@@ -126,6 +126,29 @@ public sealed class BridgeSheetTests
         Assert.Equal((true, null), (isOver, bench.Home.Sheet));
     }
 
+    /// <summary>Giving up takes a moment, and the answer can come in that moment.</summary>
+    [AvaloniaFact]
+    public async Task The_answer_to_a_question_that_was_given_up_is_not_the_answer_to_the_next_one()
+    {
+        await using var bench = await OpenAsync();
+        TaskCompletionSource<TorsAnswer?> first = new(), second = new();
+        bench.Connection.OnAskTor = _ => first.Task;
+        await PressAsync(bench, "Ask Tor for bridges");
+        var given = PressAsync(bench, "Ask Tor for bridges");
+        await PressAsync(bench, "Cancel");
+
+        bench.Connection.OnAskTor = _ => second.Task;
+        await PressAsync(bench, "Ask Tor for bridges");
+        var wanted = PressAsync(bench, "Ask Tor for bridges");
+        first.SetResult(new TorsAnswer.NoAnswer(null));
+        await given;
+        Assert.Equal(["Cancel"], Words(bench));
+
+        second.SetResult(new TorsAnswer.Bridges(Two, IsClockWrong: false));
+        await wanted;
+        Assert.Equal("Tor has sent 2 bridges.", bench.Home.Sheet!.Text);
+    }
+
     /// <summary>Between the click and the question a connection can have begun. Then nothing goes past Tor.</summary>
     [AvaloniaFact]
     public async Task A_refusal_leads_back_to_the_page()
