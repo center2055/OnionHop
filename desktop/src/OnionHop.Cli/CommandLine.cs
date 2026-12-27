@@ -231,10 +231,12 @@ internal sealed class CommandLine(CommandLineParts parts)
             case { State: ConnectionState.Connected, Ports: { } ports }:
                 way = WebWay.ThroughTor.ForLists(ports.Socks);
                 break;
-            default:
+            case { State: ConnectionState.Off or ConnectionState.Failed }:
                 way = WebWay.WithoutTor(RequestFrom.ProxyOf(settings));
                 _terminal.Warn("There is no connection here, so your provider can see that lists of bridges are loaded.");
                 break;
+            default:
+                return Refuse("The connection does not stand right now, and nothing is loaded past Tor meanwhile. Try it again when it stands, or type disconnect first.");
         }
 
         switch (await Open(data).Supply.LoadNewListsAsync(way, settings.Get(SettingsRegistry.BridgeCountry), stop))

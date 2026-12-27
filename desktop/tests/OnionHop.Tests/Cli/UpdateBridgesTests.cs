@@ -56,6 +56,27 @@ public sealed class UpdateBridgesTests : IAsyncDisposable
         Assert.EndsWith("No list of bridges came. What was there before still counts.\n", _bench.Errors, StringComparison.Ordinal);
     }
 
+    /// <summary>Who has just lost Tor for a moment has not asked to be seen by the provider.</summary>
+    [Fact]
+    public async Task While_the_connection_is_made_again_nothing_is_loaded_past_Tor()
+    {
+        using var reader = new SilentReader("connect");
+        _bench.Input = reader;
+        var run = _bench.StartAsync();
+        await reader.Asked;
+        var gate = new TaskCompletionSource();
+        _bench.Engine.OnStart = _ => gate.Task;
+        _bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+        await _bench.SeesAsync("The connection was lost");
+
+        reader.Type("update-bridges");
+        await _bench.SeesAsync("nothing is loaded past Tor meanwhile");
+        Assert.Empty(_asked);
+        _bench.Stop();
+        gate.SetResult();
+        await run;
+    }
+
     /// <summary>Lists are what helps when a connect is not possible, so nothing that only a connect needs may be in the way.</summary>
     [Fact]
     public async Task Settings_that_stop_a_connect_do_not_stop_new_lists()
