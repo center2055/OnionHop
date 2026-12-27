@@ -85,8 +85,12 @@
     </Style>
   </ControlTheme>
 
-  <ControlTheme x:Key="{x:Type c:NumberBox}" BasedOn="{StaticResource {x:Type TextBox}}" TargetType="c:NumberBox">
+  <ControlTheme x:Key="{x:Type c:EntryBox}" BasedOn="{StaticResource {x:Type TextBox}}" TargetType="c:EntryBox">
     <Setter Property="FlowDirection" Value="LeftToRight" />
+    <!-- The row beside it says what is wrong. -->
+    <Style Selector="^:wrong">
+      <Setter Property="BorderBrush" Value="{DynamicResource WarmBrush}" />
+    </Style>
   </ControlTheme>
 
   <ControlTheme x:Key="{x:Type c:SearchBox}" BasedOn="{StaticResource {x:Type TextBox}}" TargetType="c:SearchBox">

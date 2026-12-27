@@ -63,7 +63,7 @@ internal static class Gallery
                 new SettingRow { Title = words.Rows[1], Content = off },
                 new SettingRow { Title = words.Rows[2], Hint = words.Hints[0], WhyNot = words.WhyNot, Content = stuck },
                 new SettingRow { Title = words.Rows[3], Content = new ChoiceBox { ItemsSource = words.Choices, Value = 1 } },
-                new SettingRow { Title = words.Rows[4], Content = new NumberBox { Number = 65535, Smallest = 1, Largest = 65535 } },
+                new SettingRow { Title = words.Rows[4], Content = new EntryBox { Value = "65535" } },
                 new SettingRow { Title = words.Rows[6], Content = new TextBox { Classes = { "address" }, Text = "192.0.2.7:8080" } },
                 new LinkRow { Title = words.Rows[5], Hint = words.Hints[1], Value = words.Choices[0].Text, Command = Nothing },
                 new Notice { Text = words.Hints[1], Margin = new Thickness(0, 8, 0, 0) }),

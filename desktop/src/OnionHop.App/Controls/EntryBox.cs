@@ -1,63 +1,61 @@
-using System.Globalization;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Data;
+using Avalonia.Controls.Metadata;
 using Avalonia.Input;
 
 namespace OnionHop.App.Controls;
 
 /// <summary>
-/// A field for a whole number, for example a port. Always read from left to right and without buttons for one more or one
-/// less: in 3.x they covered the number (#79). It counts with Enter or when the field is left, never while somebody types.
+/// A field for a port, an address or a name. Always read from left to right and without buttons for one more or one less:
+/// in 3.x they covered the number (#79). It counts with Enter or when the field is left, never while somebody types. What is
+/// not allowed stays in it, so that it can be put right.
 /// </summary>
-internal sealed class NumberBox : TextBox
+[PseudoClasses(":wrong")]
+internal sealed class EntryBox : TextBox
 {
-    /// <summary>Null: the field is empty, and the placeholder says what that means.</summary>
-    public static readonly StyledProperty<int?> NumberProperty =
-        AvaloniaProperty.Register<NumberBox, int?>(nameof(Number), defaultBindingMode: BindingMode.TwoWay);
+    /// <summary>What counts. The text can be another one while somebody types, and after it was not allowed.</summary>
+    public static readonly StyledProperty<string?> ValueProperty = AvaloniaProperty.Register<EntryBox, string?>(nameof(Value));
 
-    public static readonly StyledProperty<int> SmallestProperty = AvaloniaProperty.Register<NumberBox, int>(nameof(Smallest));
-    public static readonly StyledProperty<int> LargestProperty = AvaloniaProperty.Register<NumberBox, int>(nameof(Largest), int.MaxValue);
-    public static readonly StyledProperty<bool> MayBeEmptyProperty = AvaloniaProperty.Register<NumberBox, bool>(nameof(MayBeEmpty));
+    /// <summary>Gets the text. Then <see cref="Value"/> or <see cref="Problem"/> has to say what became of it.</summary>
+    public static readonly StyledProperty<ICommand?> EnterCommandProperty = AvaloniaProperty.Register<EntryBox, ICommand?>(nameof(EnterCommand));
 
-    public int? Number
+    /// <summary>Why the text does not count. Null: it does.</summary>
+    public static readonly StyledProperty<string?> ProblemProperty = AvaloniaProperty.Register<EntryBox, string?>(nameof(Problem));
+
+    public string? Value
     {
-        get => GetValue(NumberProperty);
-        set => SetValue(NumberProperty, value);
+        get => GetValue(ValueProperty);
+        set => SetValue(ValueProperty, value);
     }
 
-    public int Smallest
+    public ICommand? EnterCommand
     {
-        get => GetValue(SmallestProperty);
-        set => SetValue(SmallestProperty, value);
+        get => GetValue(EnterCommandProperty);
+        set => SetValue(EnterCommandProperty, value);
     }
 
-    public int Largest
+    public string? Problem
     {
-        get => GetValue(LargestProperty);
-        set => SetValue(LargestProperty, value);
+        get => GetValue(ProblemProperty);
+        set => SetValue(ProblemProperty, value);
     }
 
-    public bool MayBeEmpty
-    {
-        get => GetValue(MayBeEmptyProperty);
-        set => SetValue(MayBeEmptyProperty, value);
-    }
-
-    protected override Type StyleKeyOverride => typeof(NumberBox);
+    protected override Type StyleKeyOverride => typeof(EntryBox);
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == NumberProperty) Show();
+        if (change.Property == ValueProperty) Show();
+        else if (change.Property == ProblemProperty) PseudoClasses.Set(":wrong", Problem is not null);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
         if (e.Key is not (Key.Enter or Key.Escape)) return;
-        if (e.Key == Key.Enter) Take();
-        else Show();
+        if (e.Key == Key.Escape) Show();
+        Take();
     }
 
     protected override void OnLostFocus(FocusChangedEventArgs e)
@@ -68,20 +66,12 @@ internal sealed class NumberBox : TextBox
 
     private void Take()
     {
-        var text = Text?.Trim() ?? "";
-        if (text.Length == 0 && MayBeEmpty) SetCurrentValue(NumberProperty, null);
-        else if (Read(text) is { } number && number >= Smallest && number <= Largest) SetCurrentValue(NumberProperty, number);
+        if ((Text ?? "") == (Value ?? "") && Problem is null) return;
+        EnterCommand?.Execute(Text ?? "");
 
-        // Anything else falls back to the number that counts, so the field never shows one that does not.
-        Show();
+        // Written as we write it, for example without the blanks around it.
+        if (Problem is null) Show();
     }
 
-    private void Show() => SetCurrentValue(TextProperty, Number?.ToString(CultureInfo.InvariantCulture) ?? "");
-
-    /// <summary>A Persian or Arabic keyboard types digits of its own.</summary>
-    private static int? Read(string text)
-    {
-        var digits = string.Concat(text.Select(sign => char.IsDigit(sign) ? ((int)char.GetNumericValue(sign)).ToString(CultureInfo.InvariantCulture) : sign.ToString()));
-        return int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
-    }
+    private void Show() => SetCurrentValue(TextProperty, Value ?? "");
 }

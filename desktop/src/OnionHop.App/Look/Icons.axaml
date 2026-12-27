@@ -18,6 +18,7 @@
   <StreamGeometry x:Key="ShowSign">M2.5 12C6 5.5 18 5.5 21.5 12C18 18.5 6 18.5 2.5 12Z M9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12Z</StreamGeometry>
   <StreamGeometry x:Key="HideSign">M2.5 12C6 5.5 18 5.5 21.5 12C18 18.5 6 18.5 2.5 12Z M4.5 19.5L19.5 4.5</StreamGeometry>
   <StreamGeometry x:Key="CopySign">M10.5 9H18.5A1.5 1.5 0 0 1 20 10.5V18.5A1.5 1.5 0 0 1 18.5 20H10.5A1.5 1.5 0 0 1 9 18.5V10.5A1.5 1.5 0 0 1 10.5 9Z M5.5 15A1.5 1.5 0 0 1 4 13.5V5.5A1.5 1.5 0 0 1 5.5 4H13.5A1.5 1.5 0 0 1 15 5.5</StreamGeometry>
+  <StreamGeometry x:Key="AgainSign">M19 12A7 7 0 1 1 16.6 6.7L19 9 M19 4.5V9H14.5</StreamGeometry>
   <StreamGeometry x:Key="DoneSign">M5 12.5L10 17.5L19 7</StreamGeometry>
   <!-- Stands for an address that is hidden, 95 by 7. -->
   <StreamGeometry x:Key="HiddenAddress">M0 3.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z M10 3.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z M20 3.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z M34 3.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z M44 3.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z M54 3.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z M68 3.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z M78 3.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z M88 3.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z</StreamGeometry>
