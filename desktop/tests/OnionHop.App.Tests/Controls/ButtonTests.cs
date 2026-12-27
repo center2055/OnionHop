@@ -24,4 +24,23 @@ public sealed class ButtonTests
         Assert.InRange(middle.Y, (button.Bounds.Height / 2) - 0.5, (button.Bounds.Height / 2) + 0.5);
         stage.Close();
     }
+
+    /// <summary>The thicker edge is only for the button that helps after a failure, and a sign or a link has none.</summary>
+    [AvaloniaTheory]
+    [InlineData("go", 1)]
+    [InlineData("next", 1)]
+    [InlineData("icon", 0)]
+    [InlineData("link", 0)]
+    public void A_button_that_cannot_be_pressed_has_a_thin_edge_and_keeps_its_size(string kind, double edge)
+    {
+        var button = new Button { Content = "Connect", Classes = { kind } };
+        var stage = Stage.Show(() => new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Children = { button } });
+        var before = button.Bounds.Size;
+
+        button.IsEnabled = false;
+        Stage.Settle();
+
+        Assert.Equal((new Thickness(edge), before), (button.BorderThickness, button.Bounds.Size));
+        stage.Close();
+    }
 }

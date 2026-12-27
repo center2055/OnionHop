@@ -32,6 +32,8 @@
     <Style Selector="^:disabled">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="{DynamicResource HairBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="13,3" />
       <Setter Property="Foreground" Value="{DynamicResource FaintBrush}" />
     </Style>
 
