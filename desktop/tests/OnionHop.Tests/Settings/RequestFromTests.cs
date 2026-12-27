@@ -45,6 +45,7 @@ public sealed class RequestFromTests
         ["tunnel.stack"] = ("", "mixed"),
         ["tunnel.mtu"] = ("", "1400"),
         ["tunnel.ipv6"] = ("", "off"),
+        ["names.ownEndings"] = ("", "corp.example"),
         ["tor.engine"] = ("", "artihop"),
         ["tor.ipv6"] = ("", "off"),
         ["tor.padding"] = ("", "on"),
@@ -244,7 +245,7 @@ public sealed class RequestFromTests
             $"{request.Coverage.GetType().Name} {(request.Coverage as Coverage.Browser)?.SocksOnly}", .. apps.Select(app => $"{app}"),
             $"{request.Bridges.Policy} {request.Bridges.Kind} {request.Bridges.ViaAmpCache} {request.Bridges.Country}", .. request.Bridges.Own.Select(line => line.Raw), .. request.Bridges.Fronts,
             $"{request.Route} {request.Engine} {request.Block} {request.Share}", $"{proxy?.Kind} {proxy?.Host} {proxy?.Port} {proxy?.User} {proxy?.Password}",
-            .. request.Sites.Select(site => $"{site}"), $"{request.Expert.SocksPort} {request.Expert.HttpPort} {request.Expert.TimePerTry} {request.Expert.Tunnel}",
+            .. request.Sites.Select(site => $"{site}"), $"{request.Expert.SocksPort} {request.Expert.HttpPort} {request.Expert.TimePerTry} {request.Expert.Tunnel}", .. request.Expert.OwnEndings,
             $"{tor.Ipv6} {tor.Padding} {tor.CircuitMinutes}", .. tor.AllowedPorts.Select(port => $"{port}"),
         ]);
     }

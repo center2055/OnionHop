@@ -79,7 +79,10 @@ public static class RequestFrom
                     settings.Get(SettingsRegistry.TorPadding),
                     settings.Get(SettingsRegistry.CircuitMinutes),
                     settings.Get(SettingsRegistry.AllowedPorts)),
-                new TunnelOptions(settings.Get(SettingsRegistry.TunnelStack), settings.Get(SettingsRegistry.TunnelMtu), settings.Get(SettingsRegistry.TunnelIpv6))));
+                new TunnelOptions(settings.Get(SettingsRegistry.TunnelStack), settings.Get(SettingsRegistry.TunnelMtu), settings.Get(SettingsRegistry.TunnelIpv6)))
+            {
+                OwnEndings = settings.Get(SettingsRegistry.OwnEndings),
+            });
 
         if (request is { Engine: TorEngineKind.ArtiHop, Expert.Tor.Ipv6: not null }) unused.Add(new(SettingsRegistry.TorIpv6, WhyUnused.ArtiHopDecides));
         return new SettledRequest(request, unused.ToImmutable());

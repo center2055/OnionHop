@@ -109,7 +109,11 @@ public sealed record ExpertOptions(
     // Set by the user it is exact. Null: OnionHop decides for each way.
     TimeSpan? TimePerTry,
     TorOptions Tor,
-    TunnelOptions Tunnel);
+    TunnelOptions Tunnel)
+{
+    /// <summary>Endings of names in the own network that the user typed, for the tunnel.</summary>
+    public ImmutableArray<string> OwnEndings { get; init; } = [];
+}
 
 /// <summary>Where a value is null, Tor decides.</summary>
 public sealed record TorOptions(
