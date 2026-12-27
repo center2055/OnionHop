@@ -47,9 +47,13 @@ internal sealed class AppBench : IAsyncDisposable
     /// <summary>What the system was told about the start with the computer.</summary>
     public List<string> AutoStart { get; } = [];
 
-    public static async Task<AppBench> OpenAsync(AppSettings? settings = null, WindowPlace? place = null)
+    /// <param name="settings">Null: those of a new user.</param>
+    /// <param name="place">Where the window was the last time.</param>
+    /// <param name="heldFile">Cannot be read while the app starts.</param>
+    public static async Task<AppBench> OpenAsync(AppSettings? settings = null, WindowPlace? place = null, string? heldFile = null)
     {
         var folder = Directory.CreateTempSubdirectory("onionhop-app-");
+        using var held = heldFile is null ? null : new FileStream(Path.Combine(folder.FullName, heldFile), FileMode.Create, FileAccess.Write, FileShare.None);
         var data = await ReadAsync(folder);
         data.Settings.Update(_ => settings ?? Stage.Settings());
         if (place is not null) data.Remember(place);
@@ -90,7 +94,14 @@ internal sealed class AppBench : IAsyncDisposable
         _folder.Delete(recursive: true);
     }
 
-    private static Task<UserData> ReadAsync(DirectoryInfo folder) => UserData.OpenAsync(folder.FullName, Systems.Current, new NoProtection(), TimeProvider.System, _ => { });
+    private static async Task<UserData> ReadAsync(DirectoryInfo folder)
+    {
+        // It has patience with a file that it cannot read.
+        var time = new FakeTimeProvider();
+        var opening = UserData.OpenAsync(folder.FullName, Systems.Current, new NoProtection(), time, _ => { });
+        while (!opening.IsCompleted) time.Advance(TimeSpan.FromMilliseconds(100));
+        return await opening;
+    }
 
     private Task SetAutoStart(StartWithComputer choice)
     {

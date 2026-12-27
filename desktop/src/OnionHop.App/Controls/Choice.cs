@@ -23,7 +23,6 @@ internal sealed class ChosenValue
 {
     private readonly SelectingItemsControl _list;
     private readonly StyledProperty<object?> _property;
-    private bool _isShowing;
 
     public ChosenValue(SelectingItemsControl list, StyledProperty<object?> property)
     {
@@ -37,13 +36,9 @@ internal sealed class ChosenValue
 
     private void Take()
     {
-        if (!_isShowing && _list.SelectedItem is Choice choice) _list.SetCurrentValue(_property, choice.Value);
+        if (_list.SelectedItem is Choice choice) _list.SetCurrentValue(_property, choice.Value);
     }
 
-    private void Show()
-    {
-        _isShowing = true;
+    private void Show() =>
         _list.SelectedItem = _list.Items.OfType<Choice>().FirstOrDefault(choice => Equals(choice.Value, _list.GetValue(_property)));
-        _isShowing = false;
-    }
 }

@@ -6,7 +6,9 @@ namespace OnionHop.App.Tests.Start;
 
 public sealed class EndingTests
 {
-    private readonly FakeTimeProvider _time = new();
+    private static readonly TimeSpan LongEnough = TimeSpan.FromSeconds(30);
+
+    private readonly Clock _time = new();
     private readonly List<string> _done = [];
     private readonly List<string> _log = [];
 
@@ -44,22 +46,30 @@ public sealed class EndingTests
         Assert.Contains("Tor is stuck", Assert.Single(_log));
     }
 
-    [Fact]
-    public async Task After_ten_seconds_it_ends_whatever_hangs()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task After_ten_seconds_it_ends_whatever_hangs(bool blocksItsThread)
     {
+        using var door = new ManualResetEventSlim();
         var hangs = new TaskCompletionSource();
-        var end = Make(undo: () => hangs.Task).RunAsync();
+        var end = Make(undo: Hang, save: Hang).RunAsync();
 
-        while (!end.IsCompleted)
-        {
-            Assert.True(_time.GetUtcNow() - _time.Start <= Ending.Limit, "It waits longer.");
-            _time.Advance(TimeSpan.FromSeconds(1));
-            await Task.Delay(1, TestContext.Current.CancellationToken);
-        }
+        await _time.IsWaitedFor.WaitAsync(LongEnough, TestContext.Current.CancellationToken);
+        _time.Advance(TimeSpan.FromSeconds(9));
+        Assert.False(end.IsCompleted, "It gave up too early.");
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await end.WaitAsync(LongEnough, TestContext.Current.CancellationToken);
 
-        await end;
-        Assert.True(_time.GetUtcNow() - _time.Start >= Ending.Limit, "It gave up too early.");
+        Assert.Equal(2, _log.Count);
+        door.Set();
         hangs.SetResult();
+
+        Task Hang()
+        {
+            if (blocksItsThread) door.Wait(LongEnough);
+            return hangs.Task;
+        }
     }
 
     /// <summary>#89: .NET ends at once at a signal and leaves the system proxy pointing at nothing.</summary>
@@ -89,7 +99,7 @@ public sealed class EndingTests
         var first = signals.TakeAsync(PosixSignal.SIGINT);
         var other = signals.TakeAsync(PosixSignal.SIGTERM);
         Assert.Empty(_done);
-        await signals.TakeAsync(PosixSignal.SIGINT);
+        await signals.TakeAsync(PosixSignal.SIGINT).WaitAsync(LongEnough, TestContext.Current.CancellationToken);
         Assert.Equal(["left at once"], _done);
 
         undoing.SetResult();
@@ -98,16 +108,16 @@ public sealed class EndingTests
 
     private StopSignals Signals(Ending ending) => new(ending.RunAsync, () => Add("left"), () => Add("left at once"));
 
-    private Ending Make(Func<Task>? undo = null) => new(
+    private Ending Make(Func<Task>? undo = null, Func<Task>? save = null) => new(
         async () =>
         {
             await (undo?.Invoke() ?? Task.CompletedTask);
             Add("undone");
         },
-        () =>
+        async () =>
         {
+            await (save?.Invoke() ?? Task.CompletedTask);
             Add("saved");
-            return ValueTask.CompletedTask;
         },
         _time,
         _log.Add);
@@ -115,5 +125,20 @@ public sealed class EndingTests
     private void Add(string what)
     {
         lock (_done) _done.Add(what);
+    }
+
+    /// <summary>Tells when somebody waits for it. Before that it would be too early to turn it.</summary>
+    private sealed class Clock : FakeTimeProvider
+    {
+        private readonly TaskCompletionSource _isWaitedFor = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task IsWaitedFor => _isWaitedFor.Task;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            _isWaitedFor.TrySetResult();
+            return timer;
+        }
     }
 }

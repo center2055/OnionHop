@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -20,6 +21,22 @@ public sealed class RunningAppTests
 
         Assert.Equal((false, false), (bench.Window.IsVisible, bench.HasLeft));
         Assert.DoesNotContain("undo", bench.Connection.Calls);
+    }
+
+    /// <summary>Whoever says no at the end of the session keeps the computer from shutting down.</summary>
+    [AvaloniaTheory]
+    [InlineData(WindowCloseReason.WindowClosing, true)]
+    [InlineData(WindowCloseReason.OSShutdown, false)]
+    [InlineData(WindowCloseReason.ApplicationShutdown, false)]
+    public async Task Only_a_click_can_be_answered_with_the_tray(WindowCloseReason reason, bool isKept)
+    {
+        await using var bench = await OpenAsync();
+
+        // What the system calls. Avalonia has no other way to say why a window is closed.
+        var system = typeof(TopLevel).GetProperty("PlatformImpl", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(bench.Window)!;
+        var ask = (Func<WindowCloseReason, bool>)system.GetType().GetProperty("Closing")!.GetValue(system)!;
+
+        Assert.Equal(isKept, ask(reason));
     }
 
     /// <summary>GNOME shows no tray without an extension. A hidden window could never be found again there.</summary>
@@ -126,6 +143,18 @@ public sealed class RunningAppTests
         Assert.Equal(["repair Off"], bench.AutoStart);
     }
 
+    /// <summary>Nobody knows then how the user wants to connect. Without their bridges it could tell the wrong people about Tor.</summary>
+    [AvaloniaFact]
+    public async Task With_a_file_that_cannot_be_read_it_does_not_connect_by_itself()
+    {
+        await using var bench = await AppBench.OpenAsync(Settings().With(SettingsRegistry.ConnectAtStart, true), heldFile: "bridges.json");
+        await bench.App.OpenAsync(isInTray: false);
+        Assert.Equal(["clean up"], bench.Connection.Calls);
+
+        await bench.Window.Model.PressCommand.ExecuteAsync(null);
+        Assert.Equal(["clean up", "connect"], bench.Connection.Calls);
+    }
+
     [AvaloniaFact]
     public async Task Without_that_setting_it_connects_only_when_somebody_asks()
     {
@@ -184,6 +213,9 @@ public sealed class RunningAppTests
         bench.Settle();
         Assert.Equal(new WindowPlace(120, 90, 900, 650, false), bench.Window.Place);
 
+        // In this order the news comes from Windows.
+        bench.Window.Position = new PixelPoint(0, 0);
+        (bench.Window.Width, bench.Window.Height) = (1920, 1040);
         bench.Window.WindowState = WindowState.Maximized;
         bench.Settle();
         Assert.Equal(new WindowPlace(120, 90, 900, 650, true), bench.Window.Place);
