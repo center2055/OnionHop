@@ -48,7 +48,7 @@ internal static class BridgeService
     {
         try
         {
-            return JsonSerializer.Deserialize(json, SupplyJson.Default.DictionaryStringStringArray) is { } kinds ? BridgeList.Read(string.Join('\n', kinds.Values.SelectMany(lines => lines))) : null;
+            return JsonSerializer.Deserialize(json, SupplyJson.Default.DictionaryStringStringArray) is { } kinds ? BridgeList.Read(string.Join('\n', kinds.Values.SelectMany(lines => lines ?? []))) : null;
         }
         catch (JsonException)
         {

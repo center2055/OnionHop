@@ -207,6 +207,51 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         Assert.Null(Supply.RenewedAt);
     }
 
+    /// <summary>Losing a few countries each day would take all of them away in a week.</summary>
+    [Fact]
+    public async Task A_map_that_gets_smaller_every_day_does_not_shrink_to_nothing()
+    {
+        var full = Supply.Known.Advice.Codes.Length;
+        for (var count = full; count > 0; count--)
+        {
+            _bench.Says(SupplyBench.Map, JsonSerializer.Serialize(Enumerable.Range(0, count).ToDictionary(number => $"a{(char)('a' + number)}", _ => new { settings = new[] { new { bridges = new { type = "obfs4" } } } })));
+            await Supply.LoadNewListsAsync(SupplyBench.Tor, null, Cancel);
+            _bench.Time.Advance(TimeSpan.FromDays(1));
+        }
+
+        Assert.Equal((full + 1) / 2, Supply.Known.Advice.Codes.Length);
+    }
+
+    /// <summary>The next answer can have fewer kinds than the last one.</summary>
+    [Fact]
+    public async Task New_built_in_bridges_stay_when_a_later_answer_has_none_of_their_kind()
+    {
+        _bench.Everything();
+        await Supply.LoadNewListsAsync(SupplyBench.Tor, null, Cancel);
+        _bench.Time.Advance(TimeSpan.FromDays(1));
+        _bench.Says(SupplyBench.BuiltIn, $$"""{"obfs4": ["{{Sample.Obfs4(78)}}"], "snowflake": null}""");
+        await Supply.LoadNewListsAsync(SupplyBench.Tor, null, Cancel);
+        var known = Supply.Known.All.Select(bridge => bridge.Raw).ToHashSet();
+        Assert.Equal((false, true, true), (known.Contains(Sample.Obfs4(77)), known.Contains(Sample.Obfs4(78)), known.Contains(Sample.Snowflake(77))));
+    }
+
+    [Theory]
+    [InlineData("""{"obfs4": null}""")]
+    [InlineData("""{"obfs4": [null]}""")]
+    [InlineData("""{"obfs4": "x"}""")]
+    [InlineData("""[]""")]
+    [InlineData("null")]
+    public async Task A_damaged_answer_of_the_service_costs_only_itself(string text)
+    {
+        var before = Supply.Known.All.Where(bridge => bridge.Transport == Transport.Snowflake).ToList();
+        _bench.Everything().Says(SupplyBench.BuiltIn, text);
+        _bench.Says(SupplyBench.Settings, text);
+        Assert.Equal(LoadResult.Loaded, await Supply.LoadNewListsAsync(SupplyBench.Tor, "IR", Cancel));
+        Assert.Equal(before, Supply.Known.All.Where(bridge => bridge.Transport == Transport.Snowflake));
+        Assert.Empty(Supply.Known.FromTor("IR"));
+        Assert.NotNull(Supply.RenewedAt);
+    }
+
     /// <summary>A click without a connection. The name of Tor's service alone would tell the provider what the user wants.</summary>
     [Fact]
     public async Task Without_Tor_only_the_public_lists_are_loaded()
@@ -349,6 +394,31 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         _bench.Says(SupplyBench.Defaults, """{"settings": []}""");
         Assert.Empty(Assert.IsType<TorsAnswer.Bridges>(await Supply.AskTorAsync(SupplyBench.Tor, null, "IR", Cancel)).Lines);
         Assert.Single(Supply.Known.FromTor("IR"));
+    }
+
+    /// <summary>
+    /// The daily renewal asks again. If Tor has nothing special that day, it gives the bridges that everybody has, and with
+    /// them in the place of the good ones the user would have none left.
+    /// </summary>
+    [Fact]
+    public async Task A_poorer_answer_for_the_country_goes_in_front_and_takes_nothing_away()
+    {
+        _bench.Says(SupplyBench.Settings, SupplyBench.Answer("obfs4", Sample.Obfs4(1), Sample.Obfs4(2), Sample.Obfs4(3)));
+        await Supply.AskTorAsync(SupplyBench.Tor, null, "IR", Cancel);
+
+        _bench.Says(SupplyBench.Settings, SupplyBench.Answer("obfs4", Sample.Obfs4(4), Sample.Obfs4(2)));
+        await Supply.AskTorAsync(SupplyBench.Tor, null, "ir", Cancel);
+        Assert.Equal([Sample.Obfs4(4), Sample.Obfs4(2), Sample.Obfs4(1)], Supply.Known.FromTor("IR").Select(bridge => bridge.Raw));
+
+        _bench.Says(SupplyBench.Settings, """{"settings": []}""");
+        _bench.Says(SupplyBench.Defaults, SupplyBench.Answer("obfs4", [.. BundledData.BuiltIn.Select(bridge => bridge.Raw)]));
+        Assert.Equal(BundledData.BuiltIn.Length, Assert.IsType<TorsAnswer.Bridges>(await Supply.AskTorAsync(SupplyBench.Tor, null, "IR", Cancel)).Lines.Length);
+        Assert.Equal(3, Supply.Known.FromTor("IR").Length);
+
+        // In another country they do not count.
+        _bench.Says(SupplyBench.Settings, SupplyBench.Answer("obfs4", Sample.Obfs4(5)));
+        await Supply.AskTorAsync(SupplyBench.Tor, null, "CN", Cancel);
+        Assert.Equal(Sample.Obfs4(5), Assert.Single(Supply.Known.FromTor("CN")).Raw);
     }
 
     [Fact]

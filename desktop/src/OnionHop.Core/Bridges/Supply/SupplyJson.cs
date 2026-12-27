@@ -11,5 +11,5 @@ namespace OnionHop.Core.Bridges.Supply;
 [JsonSerializable(typeof(SavedLists))]
 [JsonSerializable(typeof(ServiceQuestion))]
 [JsonSerializable(typeof(ServiceAnswer))]
-[JsonSerializable(typeof(Dictionary<string, string[]>))]
+[JsonSerializable(typeof(Dictionary<string, string[]?>))]
 internal sealed partial class SupplyJson : JsonSerializerContext;

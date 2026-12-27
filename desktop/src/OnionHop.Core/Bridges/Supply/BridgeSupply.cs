@@ -237,37 +237,49 @@ public sealed class BridgeSupply : IDisposable
     private bool KeepList(Transport kind, string text)
     {
         if (PublicLists.Choose(text, kind, _random) is not { } fresh) return false;
-        var before = Known.ListOf(kind);
-        var list = SavedList.Of(fresh.Concat(before.Without(fresh)).Take(Math.Max(fresh.Length, before.Length)), _time.GetUtcNow());
+        var list = SavedList.Of(InFrontOf(Known.ListOf(kind), fresh), _time.GetUtcNow());
         _saved.Update(saved => saved.With(kind, list));
         return true;
     }
 
-    /// <summary>One that has lost most of its countries is not believed.</summary>
+    /// <summary>
+    /// One that has lost most of its countries is not believed. The one in the program counts too, else it could get smaller
+    /// step by step.
+    /// </summary>
     private bool KeepMap(string text)
     {
         var now = _time.GetUtcNow();
-        if (CircumventionMap.Parse(text, now) is not { } fresh || fresh.Codes.Length * 2 < Known.Advice.Codes.Length) return false;
+        if (CircumventionMap.Parse(text, now) is not { } fresh || fresh.Codes.Length * 2 < Math.Max(Known.Advice.Codes.Length, BundledData.Advice.Codes.Length)) return false;
         _saved.Update(saved => saved with { Map = new SavedMap(now, text) });
         return true;
     }
 
+    /// <summary>For kinds that are not in the answer the old ones stay.</summary>
     private bool KeepBuiltIn(string text)
     {
         if (BridgeService.BuiltInBridges(text) is not { IsEmpty: false } bridges) return false;
-        var list = SavedList.Of(bridges, _time.GetUtcNow());
+        var kinds = bridges.Select(bridge => bridge.Transport).ToHashSet();
+        var list = SavedList.Of(bridges.Concat(Known.BuiltIn.Where(bridge => !kinds.Contains(bridge.Transport))), _time.GetUtcNow());
         _saved.Update(saved => saved with { BuiltIn = list });
         return true;
     }
 
-    /// <summary>An empty answer replaces nothing.</summary>
+    /// <summary>
+    /// Bridges that everybody has are no answer. If there are fewer new ones than the last time, old ones for this country
+    /// fill them up.
+    /// </summary>
     private bool Keep(string? country, ImmutableArray<BridgeLine> bridges)
     {
-        if (bridges.IsEmpty) return false;
-        var answer = new SavedAnswer(country, SavedList.Of(bridges, _time.GetUtcNow()));
+        var known = Known;
+        if (bridges.Without(known.BuiltIn) is not { IsEmpty: false } fresh) return false;
+        var answer = new SavedAnswer(country, SavedList.Of(InFrontOf(known.FromTor(country), fresh), _time.GetUtcNow()));
         _saved.Update(saved => saved with { FromTor = answer });
         return true;
     }
+
+    /// <summary>As many as there were before, or more.</summary>
+    private static IEnumerable<BridgeLine> InFrontOf(ImmutableArray<BridgeLine> old, ImmutableArray<BridgeLine> fresh) =>
+        fresh.Concat(old.Without(fresh)).Take(Math.Max(fresh.Length, old.Length));
 
     private TimeSpan UntilOld() => IsYounger(RenewedAt, Day) ? RenewedAt!.Value + Day - _time.GetUtcNow() : TimeSpan.Zero;
 
