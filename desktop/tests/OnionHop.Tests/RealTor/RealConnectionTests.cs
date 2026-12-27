@@ -4,6 +4,7 @@ using System.Net;
 using System.Text.Json;
 using OnionHop.Core.Connecting;
 using OnionHop.Platform;
+using OnionHop.Platform.Proxy;
 using OnionHop.Tests.Connecting;
 using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Platform;
@@ -64,6 +65,9 @@ public sealed class RealConnectionTests : IAsyncLifetime
         var own = await _computer.Parts.SystemProxy.ReadAsync(TestContext.Current.CancellationToken);
         Assert.Equal($"127.0.0.1:{first.Ports!.Http}", own?.Http);
         Assert.True(first.SystemProxyOn);
+
+        // This is a preview. After a crash also an installed OnionHop has to find what was set before.
+        Assert.True(NoteLength() > 0, "The note about the proxy is not where every OnionHop looks for it.");
 
         Assert.IsType<NewRouteResult.Taken>(await Service.NewRouteAsync());
         await ConnectedAsync("new route", TimeForDirect);
@@ -257,7 +261,11 @@ public sealed class RealConnectionTests : IAsyncLifetime
         Assert.Equal(Snapshot.Off with { Version = Service.Current.Version }, Service.Current);
         Assert.Equal(0, _whole.Running);
         Assert.Equal(_settings, await RealDesktop.SettingsAsync());
+        Assert.Equal(0, NoteLength());
         await FakeTorLab.UntilFreeAsync(_whole.Request.Expert.SocksPort);
         await FakeTorLab.UntilFreeAsync(_whole.Request.Expert.HttpPort);
     }
+
+    private static long NoteLength() =>
+        new FileInfo(Path.Combine(ProgramsFolder.Of(preview: false), SystemProxy.NoteFile)) is { Exists: true } note ? note.Length : 0;
 }
