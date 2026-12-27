@@ -204,11 +204,15 @@ public sealed class WhileConnectedTests
             ["ask for rights", "start tunnel with block", "Tor is ready", "check tunnel", "restore proxy", "proxy is as before"],
             bench.Calls.All.SkipWhile(call => call != "ask for rights").Take(6));
 
-        await bench.ConnectAsync(ConnectionBench.OnlyPorts);
-
+        // The browser is never without the one or the other.
+        var before = bench.Calls.All.Length;
+        await bench.ConnectAsync(ConnectionBench.Request);
         var shot = await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.NotApplicable });
-        Assert.False(shot.TrafficBlocked);
-        Assert.Contains("stop tunnel", bench.Calls.All);
+        Assert.Equal((true, false), (shot.SystemProxyOn, shot.TrafficBlocked));
+        Assert.Equal([$"set proxy to {shot.Ports!.Socks}", "stop tunnel"], bench.Calls.All[before..].Take(2));
+
+        await bench.ConnectAsync(ConnectionBench.OnlyPorts);
+        await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, SystemProxyOn: false });
         Assert.Single(bench.Engine.Starts);
     }
 

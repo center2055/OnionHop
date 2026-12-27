@@ -51,18 +51,18 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
     public async Task<Reason?> CloseAsync(TunnelNeeds needs, CancellationToken cancel)
     {
         await _tunnel.TellTorReadyAsync(ready: true).ConfigureAwait(false);
-        var request = needs.Request;
-        if (NeedsTunnel(request))
+        var needsTunnel = NeedsTunnel(needs.Request);
+        if (needsTunnel)
         {
             if (await _tunnel.StartAsync(needs, cancel).ConfigureAwait(false) is { } problem) return problem;
             if (await _tunnel.CheckAsync(cancel).ConfigureAwait(false) is { } dead) return dead;
         }
-        else
-        {
-            await _tunnel.EndAsync(keepBlock: false).ConfigureAwait(false);
-        }
 
-        return await _systemProxy.BeginAsync(request.Coverage, _entrances.Ports!, cancel).ConfigureAwait(false);
+        if (await _systemProxy.BeginAsync(needs.Request.Coverage, _entrances.Ports!, cancel).ConfigureAwait(false) is { } notSet) return notSet;
+
+        // The old one goes only when the new one stands, else the browser would be out in the open for a moment.
+        if (!needsTunnel) await _tunnel.EndAsync(keepBlock: false).ConfigureAwait(false);
+        return null;
     }
 
     /// <summary>Tor does not answer any more, or will be another one.</summary>

@@ -73,7 +73,7 @@ public sealed class RealConnectionTests : IAsyncLifetime
         await OpenPageAsync();
         await _whole.UntilAsync(shot => shot.Traffic is { Down: > 0 } || kind == TorEngineKind.ArtiHop, TimeForDirect);
 
-        await DisconnectAsync(first.Ports);
+        await DisconnectAsync();
 
         async Task<Snapshot> InGermanyAsync(string what)
         {
@@ -92,16 +92,16 @@ public sealed class RealConnectionTests : IAsyncLifetime
         Assert.All(shot.Attempts, attempt => Assert.True(attempt.BridgesOffered > 0));
         await OpenPageAsync();
 
-        await DisconnectAsync(shot.Ports!);
+        await DisconnectAsync();
     }
 
     [Fact]
     public async Task Cancelled_while_Tor_starts()
     {
         await Service.ConnectAsync(_whole.Request);
-        var shot = await _whole.UntilAsync(now => now.Attempts.LastOrDefault()?.Percent > 0, TimeForDirect);
+        await _whole.UntilAsync(now => now.Attempts.LastOrDefault()?.Percent > 0, TimeForDirect);
 
-        await DisconnectAsync(shot.Ports!);
+        await DisconnectAsync();
         Assert.DoesNotContain(_whole.Shown, now => now.State is ConnectionState.Connected or ConnectionState.Failed);
     }
 
@@ -133,7 +133,7 @@ public sealed class RealConnectionTests : IAsyncLifetime
     }
 
     /// <summary>Nothing may be left, however the connection went.</summary>
-    private async Task DisconnectAsync(LocalPorts ports)
+    private async Task DisconnectAsync()
     {
         var began = Stopwatch.GetTimestamp();
         await Service.DisconnectAsync();
@@ -141,7 +141,7 @@ public sealed class RealConnectionTests : IAsyncLifetime
         Assert.Equal(Snapshot.Off with { Version = Service.Current.Version }, Service.Current);
         Assert.Equal(0, _whole.Running);
         Assert.Equal(_settings, await RealDesktop.SettingsAsync());
-        await FakeTorLab.UntilFreeAsync(ports.Socks);
-        await FakeTorLab.UntilFreeAsync(ports.Http!.Value);
+        await FakeTorLab.UntilFreeAsync(_whole.Request.Expert.SocksPort);
+        await FakeTorLab.UntilFreeAsync(_whole.Request.Expert.HttpPort);
     }
 }
