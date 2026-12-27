@@ -475,6 +475,7 @@
   "bridge.frontsHint": "SNI. OnionHop testet sie von selbst.",
   "bridge.frontsNone": "Keine",
   "bridge.reconnects": "Die Verbindung nutzt diese Liste. Eine Änderung daran verbindet Tor kurz neu.",
+  "bridge.scanInTunnel": "Der ganze Computer geht gerade durch Tor. Ein Scan kann so nicht zeigen, was dieses Netz blockiert. Trenne zuerst und scanne dann.",
   "bridge.scanSeen": "Der Scan kontaktiert die Brücken ohne Tor. Dein Anbieter kann das sehen.",
   "bridge.pasteTitle": "Füge deine Brückenzeilen ein",
   "bridge.pasteText": "Eine pro Zeile, von jemandem, dem du vertraust, oder von bridges.torproject.org.",

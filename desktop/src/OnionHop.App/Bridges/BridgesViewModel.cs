@@ -273,6 +273,13 @@ internal sealed partial class BridgesViewModel : ObservableObject, IDisposable
     private async Task TestAsync(ImmutableArray<OwnBridge> bridges, TestLimits limits)
     {
         if (bridges.IsEmpty || _scanner.IsRunning) return;
+        if (_now is { Coverage: Coverage.WholeComputer, Tunnel: not TunnelCarrying.NotApplicable })
+        {
+            // Everything but obfs4 is asked by OnionHop itself, which the tunnel sends through Tor. There every bridge answers.
+            Say(texts => new Foot(texts["bridge.scanInTunnel"], []));
+            return;
+        }
+
         var isPublic = _isPublic;
         _news = null;
         var scan = _scanner.RunAsync([.. bridges.Select(bridge => bridge.Line!)], limits, isPublic);
@@ -325,7 +332,6 @@ internal sealed partial class BridgesViewModel : ObservableObject, IDisposable
         _parts.Own.Update(change);
         if (isUsed) _parts.Settings.Update(now => now.With(SettingsRegistry.Bridges, BridgeUse.Own));
         _undo = new Undo(before, _parts.Own.Current, isUsed ? way : null);
-        Chosen.Clear();
         Say(texts => new Foot(words(texts), [new BridgesButton(BridgesAction.Undo, texts["bridge.undo"])]));
         ShowRows();
     }
@@ -412,9 +418,11 @@ internal sealed partial class BridgesViewModel : ObservableObject, IDisposable
         ShowRows(mayMove: true);
     }
 
+    /// <summary>It stands where the buttons for the chosen lines would be, so these are let go.</summary>
     private void Say(Func<Texts, Foot> news)
     {
         _news = news;
+        Chosen.Clear();
         Refresh();
     }
 
