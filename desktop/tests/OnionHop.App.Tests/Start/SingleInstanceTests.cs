@@ -39,12 +39,41 @@ public sealed class SingleInstanceTests
         for (var i = 0; i < 5; i++) Assert.True(_heard.TryTake(out _, Patience));
     }
 
+    /// <summary>A double click on a file, or somebody who is impatient. On Linux only the first one was heard.</summary>
     [Fact]
-    public void When_the_first_one_hangs_the_second_opens_a_window_of_its_own()
+    public async Task Starts_at_the_same_moment_are_all_heard()
     {
-        using var first = new Running(this, listens: false);
+        using var first = new Running(this);
+
+        var starts = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => Task.Run(() => Start(instance => instance.Open()))));
+
+        Assert.All(starts, entry => Assert.Equal(Entry.Done, entry));
+        for (var i = 0; i < 5; i++) Assert.True(_heard.TryTake(out _, Patience));
+    }
+
+    /// <summary>
+    /// 3.13: the second start did nothing and ended. Mostly only the window hangs, and the program still takes the message.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void When_the_first_one_hangs_the_second_opens_a_window_of_its_own(bool listens)
+    {
+        using var first = new Running(this, listens, hangs: new TaskCompletionSource().Task);
 
         Assert.Equal(Entry.NoAnswer, Start(instance => instance.Open(), ShortPatience));
+        Assert.Equal(listens, _heard.TryTake(out _));
+    }
+
+    [Fact]
+    public void A_window_that_hung_only_for_a_moment_hears_the_next_start()
+    {
+        using var first = new Running(this, patience: ShortPatience, hangs: new TaskCompletionSource().Task);
+        Assert.Equal(Entry.NoAnswer, Start(instance => instance.Open(), ShortPatience));
+
+        first.Hangs = Task.CompletedTask;
+
+        Assert.Equal(Entry.Done, Start(instance => instance.Open()));
     }
 
     [Fact]
@@ -136,22 +165,32 @@ public sealed class SingleInstanceTests
         private readonly ManualResetEventSlim _end = new();
         private readonly Thread _thread;
 
-        public Running(SingleInstanceTests test, bool listens = true, TimeSpan? patience = null)
+        public Running(SingleInstanceTests test, bool listens = true, TimeSpan? patience = null, Task? hangs = null)
         {
+            Hangs = hangs ?? Task.CompletedTask;
             using var ready = new ManualResetEventSlim();
             _thread = new Thread(() =>
             {
                 using var instance = test.Make(patience ?? Patience);
                 Entry = instance.Open();
-                if (listens) instance.Listen(test._heard.Add, _ => { });
+                if (listens) instance.Listen(Take, _ => { });
                 ready.Set();
                 _end.Wait();
             });
             _thread.Start();
             ready.Wait();
+
+            Task Take(string message)
+            {
+                test._heard.Add(message);
+                return Hangs;
+            }
         }
 
         public Entry Entry { get; private set; }
+
+        /// <summary>Its window has done what the message says as soon as this is over.</summary>
+        public Task Hangs { get; set; }
 
         public void Dispose()
         {

@@ -83,12 +83,12 @@ internal sealed class RunningApp : IDisposable
         await TryAsync(_parts.RepairAutoStart(_autoStart), "The start with the computer could not be repaired");
     }
 
-    /// <summary>What a later start says. On any thread.</summary>
-    public void Take(string message) => Dispatcher.UIThread.Post(() =>
+    /// <summary>What a later start says. On any thread. Done when the window has heard it, which one that hangs never does.</summary>
+    public Task Take(string message) => Dispatcher.UIThread.InvokeAsync(() =>
     {
         if (message == Contracts.SingleInstance.ShowMessage) Window.BringToFront();
         else if (message == Contracts.SingleInstance.ShutdownMessage) _quit.Execute(null);
-    });
+    }).GetTask();
 
     /// <summary>The window stays and shows that it disconnects, however long that takes.</summary>
     private async Task QuitAsync()

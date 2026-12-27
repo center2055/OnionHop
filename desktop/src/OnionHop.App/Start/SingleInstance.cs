@@ -22,8 +22,6 @@ internal enum Entry
 /// </summary>
 internal sealed class SingleInstance : IDisposable
 {
-    private static readonly TimeSpan Glance = TimeSpan.FromMilliseconds(250);
-
     private readonly string _pipe;
     private readonly TimeSpan _patience;
     private readonly Mutex _mutex;
@@ -44,6 +42,9 @@ internal sealed class SingleInstance : IDisposable
             : new Mutex(initiallyOwned: true, mutex, new NamedWaitHandleOptions { CurrentUserOnly = true, CurrentSessionOnly = false }, out _isOurs);
     }
 
+    /// <summary>A quarter of a second for a start of the real program.</summary>
+    private TimeSpan Glance => _patience / 40;
+
     public static SingleInstance OfThisUser() => new(Contracts.SingleInstance.Mutex, Contracts.SingleInstance.Pipe, TimeSpan.FromSeconds(10));
 
     /// <summary>For a start that wants to open the window.</summary>
@@ -58,9 +59,9 @@ internal sealed class SingleInstance : IDisposable
     }
 
     /// <summary>From now on every message of a later start goes there.</summary>
-    /// <param name="take">Gets it on any thread.</param>
+    /// <param name="take">Gets it on any thread. The other start waits until this is done.</param>
     /// <param name="log">Gets what went wrong.</param>
-    public void Listen(Action<string> take, Action<string> log) => _listening = Task.Run(() => InstancePipe.ListenAsync(_pipe, take, _patience, log, _stop.Token));
+    public void Listen(Func<string, Task> take, Action<string> log) => _listening = Task.Run(() => InstancePipe.ListenAsync(_pipe, take, _patience, log, _stop.Token));
 
     public void Dispose()
     {

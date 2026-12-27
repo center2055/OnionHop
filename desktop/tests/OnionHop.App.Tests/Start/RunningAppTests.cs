@@ -106,11 +106,13 @@ public sealed class RunningAppTests
     public async Task The_installer_can_end_it_and_nonsense_does_nothing()
     {
         await using var bench = await OpenAsync();
-        bench.App.Take("format c:");
+        var heard = bench.App.Take("format c:");
+        Assert.False(heard.IsCompleted, "The window has not heard it yet.");
         bench.Settle();
+        Assert.True(heard.IsCompleted);
         Assert.DoesNotContain("undo", bench.Connection.Calls);
 
-        bench.App.Take("shutdown");
+        _ = bench.App.Take("shutdown");
         bench.Settle();
         await bench.Ending.RunAsync();
         bench.Settle();
