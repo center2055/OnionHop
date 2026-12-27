@@ -176,6 +176,14 @@ public sealed class ProblemHereTests : IAsyncDisposable
         Assert.Equal(0, _internet.ProgramStarts);
     }
 
+    /// <summary>Somebody types what a program shows that listens everywhere. .NET does not even try to go there.</summary>
+    [Fact]
+    public async Task A_proxy_without_a_real_address_is_named_and_ends_nothing_88()
+    {
+        var report = await _internet.Tester(new UpstreamProxy(UpstreamProxyKind.Socks5, "0.0.0.0", 1080, null, null)).TestAsync([WebTunnel(1)], TestLimits.EveryOne, null, Cancel);
+        Assert.Equal((TestAnswer.NotAsked, ReasonCode.UpstreamProxyFailed), (Assert.Single(report.Bridges).Answer, report.Problem?.Code));
+    }
+
     [Fact]
     public async Task Without_time_no_proxy_is_named_as_dead()
     {

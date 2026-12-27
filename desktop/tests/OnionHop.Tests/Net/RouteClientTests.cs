@@ -42,7 +42,7 @@ public sealed class RouteClientTests
         Assert.Equal(ways.Length, typeof(WebWay).GetNestedTypes(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic).Count(type => type.IsSubclassOf(typeof(WebWay))));
         Assert.All(ways, way =>
         {
-            using var handler = Client.HandlerFor(way);
+            using var handler = Client.HandlerFor(way, () => { });
             Assert.False(handler.UseProxy);
             Assert.False(handler.AllowAutoRedirect);
             Assert.False(handler.UseCookies);
@@ -110,6 +110,14 @@ public sealed class RouteClientTests
         Assert.False(newer.Pending());
     }
 
+    /// <summary>.NET refuses to ask for these with another kind of error, which nobody catches.</summary>
+    [Theory]
+    [InlineData("0.0.0.0")]
+    [InlineData("::")]
+    [InlineData(null)]
+    public async Task A_name_that_nobody_can_ask_for_is_not_found(string? name) =>
+        await Assert.ThrowsAsync<SocketException>(() => NameLookup.FindAsync(Dns.GetHostAddressesAsync, name ?? new string('a', 300), Cancel));
+
     [Fact]
     public async Task Tor_that_is_gone_is_a_failure_and_no_reason_to_go_another_way()
     {
@@ -149,6 +157,20 @@ public sealed class RouteClientTests
         Assert.Equal("The address is not protected by https", (await FailsAsync(way, $"http://{Site}/")).Message);
     }
 
+    /// <summary>A computer without a battery can be years behind, and then every website looks wrong.</summary>
+    [Theory]
+    [InlineData(Site, -40, -10, true)]
+    [InlineData(Site, 10, 40, true)]
+    [InlineData("other.example", -40, -10, false)]
+    [InlineData("other.example", -1, 30, false)]
+    public async Task A_certificate_from_another_time_is_told_apart_from_a_wrong_one(string name, int startsInDays, int endsInDays, bool isDateWrong)
+    {
+        await using var site = TlsSite.Start(TlsSite.For(name, startsInDays, endsInDays), visit => visit.ReadHeadAsync());
+        await using var tor = new FakeSocks(_ => site.EndPoint);
+        var failure = await FailsAsync(new WebWay.ThroughTor(tor.Port, "a", "b"), $"https://{Site}/");
+        Assert.Equal(("The certificate of the site is wrong", isDateWrong), (failure.Message, failure.IsDateWrong));
+    }
+
     /// <summary>.NET would fetch it by itself, past Tor and without protection.</summary>
     [Fact]
     public async Task A_missing_part_of_a_certificate_is_not_fetched_from_anywhere()
@@ -179,6 +201,8 @@ public sealed class RouteClientTests
     [InlineData("https://lists.example:444/next", "GET", false, false)]
     [InlineData("http://lists.example/next", "GET", true, false)]
     [InlineData("/next", "POST", false, false)]
+    [InlineData("//", "GET", true, false)]
+    [InlineData("//lists.example:99999/next", "GET", true, false)]
     public async Task A_site_sends_us_on_only_where_that_was_asked_for(string next, string method, bool mayGoElsewhere, bool arrives)
     {
         List<string> requests = [];
