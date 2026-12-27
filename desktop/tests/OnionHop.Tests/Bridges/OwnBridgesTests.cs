@@ -36,6 +36,27 @@ public sealed class OwnBridgesTests
         Assert.Equal([0, 2], Order(Three.Remove(Three.All[1].Identity)));
     }
 
+    /// <summary>The page Bridges keeps the bad lines in its field and names them.</summary>
+    [Fact]
+    public void A_pasted_text_says_what_is_wrong_in_which_line()
+    {
+        var read = OwnBridges.ReadLines($"{Sample.Obfs4()}\n\nno bridge\nconjure 192.0.2.1:443\n# {Sample.Plain()}\n{Sample.Obfs4()}");
+
+        Assert.Equal([(1, null), (3, BridgeProblem.NotABridge), (4, BridgeProblem.NotSupportedAnyMore), (5, null)], read.Select(line => (line.Number, line.Problem)));
+        Assert.Equal([Sample.Obfs4(), "no bridge", "conjure 192.0.2.1:443", Sample.Plain()], read.Select(line => line.Bridge.Text));
+    }
+
+    [Fact]
+    public void Another_list_has_every_bridge_once_and_keeps_the_rest_of_the_file()
+    {
+        var newer = OwnBridges.FromJson(Three.ToJson().Replace("\"schemaVersion\": 1", "\"schemaVersion\": 1, \"groups\": [1]", StringComparison.Ordinal))!;
+
+        var other = newer.With([Three.All[1], Three.All[0], Three.All[1]]);
+
+        Assert.Equal([1, 0], Order(other));
+        Assert.Contains("\"groups\": [", other.ToJson(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_sign_for_a_comment_in_front_switches_a_bridge_off()
     {

@@ -1,6 +1,9 @@
+using System.Collections.Immutable;
 using OnionHop.App.Home;
 using OnionHop.App.Start;
+using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Supply;
+using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
 
 namespace OnionHop.App.Tests.Start;
@@ -38,6 +41,12 @@ internal sealed class FakeConnection : IConnection
     public Func<CancellationToken, Task<TorsAnswer?>> OnAskTor { get; set; } = _ => Task.FromResult<TorsAnswer?>(new TorsAnswer.NoAnswer(null));
 
     public LoadResult? Lists { get; set; } = LoadResult.Loaded;
+
+    /// <summary>Whom a search can ask.</summary>
+    public ImmutableArray<BridgeLine> Public { get; set; } = [];
+
+    /// <summary>The scan that runs, or the last one. The test says what the bridges answer.</summary>
+    public FakeScan? Scan { get; private set; }
 
     public void Tell(ConnectionState state) => Tell(Current with { State = state });
 
@@ -94,6 +103,19 @@ internal sealed class FakeConnection : IConnection
     {
         Calls.Add($"load lists for {country}{(proxy is null ? "" : $" through {proxy.Host}")}");
         return Task.FromResult(Lists);
+    }
+
+    public ImmutableArray<BridgeLine> BridgesToSearch(string? country)
+    {
+        Calls.Add($"search in {country}");
+        return Public;
+    }
+
+    public Task<BridgeTestReport> TestBridgesAsync(IEnumerable<BridgeLine> bridges, TestLimits limits, UpstreamProxy? proxy, Action<TestedBridge> tell, CancellationToken cancel)
+    {
+        Calls.Add($"test{(proxy is null ? "" : $" through {proxy.Host}")}");
+        Scan = new FakeScan([.. bridges], limits, tell);
+        return Scan.Report.WaitAsync(cancel);
     }
 
     public Task DisconnectAsync()

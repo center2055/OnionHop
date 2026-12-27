@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:b="using:OnionHop.App.Bridges"
+             xmlns:c="using:OnionHop.App.Controls"
+             x:Class="OnionHop.App.Bridges.BridgeSheets"
+             x:DataType="b:BridgesViewModel"
+             Focusable="False">
+  <!-- Made only when there is one, because a sheet takes the focus when it appears. -->
+  <ContentControl Content="{Binding Sheet}" Focusable="False">
+    <ContentControl.DataTemplates>
+      <DataTemplate x:DataType="b:PasteBox">
+        <c:Sheet Title="{DynamicResource bridge.pasteTitle}" CloseCommand="{Binding $parent[b:BridgeSheets].((b:BridgesViewModel)DataContext).CloseSheetCommand}" Text="{DynamicResource bridge.pasteText}">
+          <StackPanel Spacing="8">
+            <TextBox Name="Lines" Height="154" AcceptsReturn="True" AutomationProperties.Name="{DynamicResource bridge.pasteTitle}" Classes="address" Text="{Binding Text}" />
+            <TextBlock Name="Found" MinHeight="20" AutomationProperties.LiveSetting="Polite" Classes="soft" Text="{Binding Found}" />
+            <ItemsControl Name="Problems" IsVisible="{Binding !!Problems.Length}" ItemsSource="{Binding Problems}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="4" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <c:Notice Text="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Name="AddLines" Margin="0,4,0,0" HorizontalAlignment="Left" Classes="go" Command="{Binding AddCommand}" Content="{DynamicResource bridge.add}" />
+          </StackPanel>
+        </c:Sheet>
+      </DataTemplate>
+
+      <DataTemplate x:DataType="b:ChangeBox">
+        <c:Sheet Title="{DynamicResource bridge.changeTitle}" CloseCommand="{Binding $parent[b:BridgeSheets].((b:BridgesViewModel)DataContext).CloseSheetCommand}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="hint" Text="{DynamicResource bridge.line}" />
+            <TextBox Name="Line" Height="94" AcceptsReturn="True" AutomationProperties.Name="{DynamicResource bridge.line}" Classes="address" Text="{Binding Line}" />
+            <TextBlock Margin="0,4,0,0" Classes="hint" Text="{DynamicResource bridge.name}" />
+            <TextBox Name="BridgeName" Width="304" HorizontalAlignment="Left" AutomationProperties.Name="{DynamicResource bridge.name}" Text="{Binding Name}" />
+            <c:Notice IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Problem}" />
+            <Button Name="SaveLine" Margin="0,4,0,0" HorizontalAlignment="Left" Classes="go" Command="{Binding SaveCommand}" Content="{DynamicResource bridge.save}" />
+          </StackPanel>
+        </c:Sheet>
+      </DataTemplate>
+
+      <DataTemplate x:DataType="b:TorSheet">
+        <c:Sheet Title="{Binding Title}" CloseCommand="{Binding $parent[b:BridgeSheets].((b:BridgesViewModel)DataContext).CloseSheetCommand}" Text="{Binding Text}">
+          <StackPanel Spacing="12">
+            <ItemsControl Name="FromTor" IsVisible="{Binding !!Bridges.Length}" ItemsSource="{Binding Bridges}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="b:RowUi">
+                  <Border MinHeight="42" BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0">
+                    <Grid ColumnDefinitions="96,*" ColumnSpacing="12">
+                      <TextBlock VerticalAlignment="Center" Text="{Binding Kind}" />
+                      <TextBlock Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center" FlowDirection="LeftToRight" FontWeight="Medium" Text="{Binding Address}" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <c:Notice IsVisible="{Binding Warning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Warning}" />
+            <ItemsControl Name="Ways" ItemsSource="{Binding Buttons}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel ItemSpacing="8" LineSpacing="8" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="b:BridgesButton">
+                  <Button Classes.go="{Binding IsNext}" Command="{Binding $parent[b:BridgeSheets].((b:BridgesViewModel)DataContext).DoCommand}" CommandParameter="{Binding}" Content="{Binding Text}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </c:Sheet>
+      </DataTemplate>
+    </ContentControl.DataTemplates>
+  </ContentControl>
+</UserControl>

@@ -468,6 +468,21 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_search_begins_with_what_Tor_gave_the_user()
+    {
+        _bench.Everything();
+        await Supply.AskTorAsync(SupplyBench.Tor, "IR", Cancel);
+
+        var all = Supply.ToSearch("IR");
+
+        Assert.Equal(Sample.Obfs4(88), all[0].Raw);
+        Assert.Equal(all.Length, all.Select(bridge => bridge.Identity).Distinct().Count());
+        Assert.DoesNotContain(Supply.ToSearch("DE"), bridge => bridge.Raw == Sample.Obfs4(88));
+        Assert.All(PublicLists.Kinds, kind => Assert.Contains(all, bridge => bridge.Transport == kind));
+        Assert.NotEqual(Supply.ToSearch(null), Supply.ToSearch(null));
+    }
+
+    [Fact]
     public async Task The_log_has_no_bridge_no_address_and_no_country_81()
     {
         _bench.Everything().Pages.TryRemove($"{SupplyBench.GitHub}obfs4_tested.txt", out _);

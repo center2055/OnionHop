@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OnionHop.App.Bridges;
 using OnionHop.App.Home;
 using OnionHop.App.Look;
 using OnionHop.App.Updates;
@@ -20,11 +21,12 @@ internal sealed partial class ShellViewModel : ObservableObject
     /// <param name="look">For the words and the signs.</param>
     /// <param name="source">The state of the connection.</param>
     /// <param name="home">The first page.</param>
+    /// <param name="bridges">The page Bridges.</param>
     /// <param name="updates">Knows of newer versions.</param>
     /// <param name="openWebsite">In the browser of the user.</param>
-    public ShellViewModel(AppLook look, SnapshotSource source, HomeViewModel home, UpdateWatch updates, Action<Uri> openWebsite)
+    public ShellViewModel(AppLook look, SnapshotSource source, HomeViewModel home, BridgesViewModel bridges, UpdateWatch updates, Action<Uri> openWebsite)
     {
-        (_look, _updates, _openWebsite, _now, Home) = (look, updates, openWebsite, source.Current, home);
+        (_look, _updates, _openWebsite, _now, Home, Bridges) = (look, updates, openWebsite, source.Current, home, bridges);
         updates.Changed += OnUpdateChanged;
         look.PropertyChanged += OnLookChanged;
         source.Changed += now =>
@@ -36,6 +38,8 @@ internal sealed partial class ShellViewModel : ObservableObject
 
     public HomeViewModel Home { get; }
 
+    public BridgesViewModel Bridges { get; }
+
     public IReadOnlyList<PageChoice> Pages => [.. Enum.GetValues<PageKind>().Select(ChoiceOf)];
 
     public PageKind Page
@@ -46,12 +50,19 @@ internal sealed partial class ShellViewModel : ObservableObject
             if (!SetProperty(ref field, value)) return;
             OnPropertyChanged(nameof(PageTitle));
             OnPropertyChanged(nameof(IsHome));
+            OnPropertyChanged(nameof(IsBridges));
+            OnPropertyChanged(nameof(IsLater));
         }
     }
 
     public string PageTitle => _look.Texts[NameKey(Page)];
 
     public bool IsHome => Page == PageKind.Home;
+
+    public bool IsBridges => Page == PageKind.Bridges;
+
+    /// <summary>There is nothing on this page yet.</summary>
+    public bool IsLater => !IsHome && !IsBridges;
 
     /// <summary>Set by the window. In a narrow one the menu is always folded, and opened it lies over the page.</summary>
     public bool IsNarrow

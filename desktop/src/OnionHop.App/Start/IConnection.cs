@@ -1,5 +1,8 @@
+using System.Collections.Immutable;
 using OnionHop.App.Home;
+using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Supply;
+using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
 
 namespace OnionHop.App.Start;
@@ -44,6 +47,18 @@ internal interface IConnection : IAsyncDisposable
     /// <summary>Loads the public lists of bridges.</summary>
     /// <returns>Null: refused, because the connection is just being made.</returns>
     Task<LoadResult?> LoadNewListsAsync(UpstreamProxy? proxy, string? country, CancellationToken cancel);
+
+    /// <summary>Whom a search for bridges that work here can ask, those that Tor gave the user first.</summary>
+    /// <param name="country">See <see cref="CountryOf"/>.</param>
+    ImmutableArray<BridgeLine> BridgesToSearch(string? country);
+
+    /// <summary>Asks bridges whether they answer. That goes past Tor, also while connected.</summary>
+    /// <param name="bridges">In the order in which they are asked.</param>
+    /// <param name="limits">How much it may do.</param>
+    /// <param name="proxy">The one of the user.</param>
+    /// <param name="tell">Gets every bridge as soon as it is clear what it does. On any thread.</param>
+    /// <param name="cancel">What was told until then counts.</param>
+    Task<BridgeTestReport> TestBridgesAsync(IEnumerable<BridgeLine> bridges, TestLimits limits, UpstreamProxy? proxy, Action<TestedBridge> tell, CancellationToken cancel);
 
     /// <summary>Whether this desktop has a proxy setting that browsers follow.</summary>
     Task<bool> HasSystemProxyAsync();

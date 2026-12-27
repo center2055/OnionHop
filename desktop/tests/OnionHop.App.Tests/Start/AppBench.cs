@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Microsoft.Extensions.Time.Testing;
+using OnionHop.App.Bridges;
 using OnionHop.App.Home;
 using OnionHop.App.Shell;
 using OnionHop.App.Start;
@@ -24,7 +25,7 @@ internal sealed class AppBench : IAsyncDisposable
         Ending = new Ending(Connection.DisposeAsync, () => App!.SaveAsync(), Time, Log.Add);
         App = new RunningApp(
             Application.Current!,
-            new AppParts(Data, Connection, () => [], SetAutoStart, RepairAutoStart, () => Task.FromResult(HasTray), Ending.RunAsync, () => HasLeft = true, Outside.Parts, Time, Log.Add));
+            new AppParts(Data, Connection, () => [], SetAutoStart, RepairAutoStart, () => Task.FromResult(HasTray), Ending.RunAsync, () => HasLeft = true, Outside.Parts, _ => Files, Time, Log.Add));
     }
 
     public UserData Data { get; }
@@ -32,6 +33,8 @@ internal sealed class AppBench : IAsyncDisposable
     public FakeConnection Connection { get; } = new();
 
     public FakeOutside Outside { get; }
+
+    public FakeFiles Files { get; } = new();
 
     public FakeTimeProvider Time { get; } = new(Homes.Noon);
 
@@ -44,6 +47,8 @@ internal sealed class AppBench : IAsyncDisposable
     public MainWindow Window => App.Window;
 
     public HomeViewModel Home => Window.Model.Home;
+
+    public BridgesViewModel Bridges => Window.Model.Bridges;
 
     public bool HasTray { get; set; } = true;
 
@@ -105,7 +110,9 @@ internal sealed class AppBench : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await Ending.RunAsync();
+        // Two files that are saved at the same moment wait for each other, and this clock only moves when it is told to.
+        var ending = Ending.RunAsync();
+        while (await Task.WhenAny(ending, Task.Delay(TimeSpan.FromMilliseconds(20))) != ending) Time.Advance(TimeSpan.FromMilliseconds(100));
         App.Dispose();
         _folder.Delete(recursive: true);
     }

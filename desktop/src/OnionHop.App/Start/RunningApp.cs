@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
+using OnionHop.App.Bridges;
 using OnionHop.App.Home;
 using OnionHop.App.Look;
 using OnionHop.App.Shell;
@@ -26,6 +27,7 @@ namespace OnionHop.App.Start;
 /// <param name="EndAsync">Undoes and saves everything.</param>
 /// <param name="Leave">Ends the program after that.</param>
 /// <param name="Outside">What Home asks of this computer and of the internet.</param>
+/// <param name="FilesOf">Files that the user chooses above this window.</param>
 /// <param name="Time">For pauses.</param>
 /// <param name="Log">Gets what went wrong.</param>
 internal sealed record AppParts(
@@ -38,6 +40,7 @@ internal sealed record AppParts(
     Func<Task> EndAsync,
     Action Leave,
     Outside Outside,
+    Func<TopLevel, ITextFiles> FilesOf,
     TimeProvider Time,
     Action<string> Log);
 
@@ -49,6 +52,7 @@ internal sealed class RunningApp : IDisposable
     private readonly SnapshotSource _source;
     private readonly StartStop _startStop;
     private readonly HomeViewModel _home;
+    private readonly BridgesViewModel _bridges;
     private readonly Tray _tray;
     private readonly AsyncRelayCommand _quit;
     private StartWithComputer _autoStart;
@@ -68,12 +72,14 @@ internal sealed class RunningApp : IDisposable
         _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, _startStop, parts.Connection, parts.Outside, Open, CopyAsync, parts.Time, Later, parts.Log));
         _home.Choices.ModeTaken += OnModeTaken;
         Updates = new UpdateWatch(new UpdateNotice(parts.Outside.Ask, parts.Outside.DataFolder, parts.Outside.Version, parts.Time, parts.Log), parts.Data.Settings, _source, Later);
-        var model = new ShellViewModel(_look, _source, _home, Updates, parts.Outside.OpenWebsite);
+        _bridges = new BridgesViewModel(_look, _source, new BridgesParts(parts.Data.Settings, parts.Data.Bridges, parts.Connection, () => parts.FilesOf(Window!), Open, parts.Outside.OpenSystemPage, CopyAsync, parts.Time, Later, parts.Log));
+        var model = new ShellViewModel(_look, _source, _home, _bridges, Updates, parts.Outside.OpenWebsite);
         Window = new MainWindow(_look, model, parts.Data.WindowPlace(), WantsOwnBar(settings));
         Window.Closing += OnClosing;
         _quit = new AsyncRelayCommand(QuitAsync);
         _tray = new Tray(app, _look, model, Window.Screens.Primary?.Scaling ?? 1, new RelayCommand(Window.BringToFront), _quit);
         parts.Data.Settings.Changed += OnSettingsChanged;
+        parts.Data.Bridges.Changed += OnOwnBridgesChanged;
 
         // At once and not only at the end, which a crash or a power cut never reaches.
         model.PropertyChanged += (_, change) =>
@@ -126,6 +132,7 @@ internal sealed class RunningApp : IDisposable
         _tray.Dispose();
         Updates.Dispose();
         _home.Dispose();
+        _bridges.Dispose();
         _source.Dispose();
     }
 
@@ -133,6 +140,7 @@ internal sealed class RunningApp : IDisposable
     public async ValueTask SaveAsync()
     {
         _parts.Data.Settings.Changed -= OnSettingsChanged;
+        _parts.Data.Bridges.Changed -= OnOwnBridgesChanged;
         SavePlace();
         await _autoStartWritten;
         await _parts.Data.DisposeAsync();
@@ -236,6 +244,12 @@ internal sealed class RunningApp : IDisposable
         // Not on this thread: after a crash the end waits for it, and then this thread does nothing any more.
         var (before, choice) = (_autoStartWritten, _autoStart);
         _autoStartWritten = Task.Run(() => WriteAutoStartAsync(before, choice));
+    });
+
+    /// <summary>Only somebody who uses their own list can notice that it has changed. A result of a test changes nothing for the connection.</summary>
+    private void OnOwnBridgesChanged() => Dispatcher.UIThread.Post(() =>
+    {
+        if (Settings.Get(SettingsRegistry.Bridges) == BridgeUse.Own) ApplyToConnection(Settings);
     });
 
     /// <summary>With "only my browser this time" the list marks another line. Whoever takes that one changes no setting, but means it.</summary>

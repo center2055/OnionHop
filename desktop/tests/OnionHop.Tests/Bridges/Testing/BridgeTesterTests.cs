@@ -388,7 +388,7 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         await Task.Delay(100, Cancel);
         Assert.Equal(8, _internet.Contacted.Count);
 
-        _internet.Time.Advance(TimeSpan.FromSeconds(5));
+        _internet.Time.Advance(TestLimits.EveryOne.TimeForOne);
         await EngineBench.UntilAsync(() => _internet.Contacted.Count == 12);
         Assert.All((await _internet.Time.RunUntilAsync(test)).Bridges, tested => Assert.Equal(TestAnswer.Silent, tested.Answer));
     }
@@ -426,6 +426,25 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         Assert.False(test.IsCompleted);
         _internet.Time.Advance(TimeSpan.FromSeconds(2));
         Assert.Equal(16, (await test.WaitAsync(FakeTorLab.Patience, Cancel)).Asked);
+    }
+
+    /// <summary>Before a connect somebody waits for it, after a click on "Start scan" they watch and want to know.</summary>
+    [Theory]
+    [InlineData(false, 5)]
+    [InlineData(true, 10)]
+    public async Task One_bridge_has_5_seconds_before_a_connect_and_10_after_a_click(bool isScan, int seconds)
+    {
+        _internet.SilentForProgram.Add("192.0.2.1");
+        List<TestedBridge> told = [];
+        var test = _internet.Tester().TestAsync([Obfs4(1)], isScan ? TestLimits.Search : TestLimits.BeforeConnect, told.Add, Cancel);
+        await EngineBench.UntilAsync(() => _internet.Contacted.Count == 1);
+
+        _internet.Time.Advance(TimeSpan.FromSeconds(seconds - 1));
+        await Task.Delay(50, Cancel);
+        Assert.Empty(told);
+
+        _internet.Time.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(TestAnswer.Silent, Assert.Single((await test.WaitAsync(FakeTorLab.Patience, Cancel)).Bridges).Answer);
     }
 
     /// <summary>One dead front says nothing about the bridge while nobody knows what the other one does.</summary>

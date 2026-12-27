@@ -97,6 +97,20 @@ public sealed class TorSessionTests : SessionTests
         Assert.True(route.FirstIsBridge);
         Assert.Null(route.First);
         Assert.NotNull(route.Exit!.Country);
+        Assert.True(route.IsThrough(Starts.Obfs4));
+    }
+
+    /// <summary>The page Bridges puts the one in use on top (#56, #69).</summary>
+    [Fact]
+    public void Whoever_has_the_line_of_the_bridge_can_ask_whether_it_is_the_one_in_use_56_69()
+    {
+        var route = new RouteInfo(RouteKnowledge.Known, null, FirstIsBridge: true, null, null);
+        var through = route.Through(Starts.Obfs4.Fingerprint!.ToLowerInvariant());
+
+        Assert.True(through.IsThrough(Starts.Obfs4));
+        Assert.False(route.IsThrough(Starts.Obfs4));
+        Assert.False(route.Through(new string('A', 40)).IsThrough(Starts.Obfs4));
+        Assert.DoesNotContain(Starts.Obfs4.Fingerprint!, $"{through}", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>3.x opened a new connection to Tor every second for this. Here it is the one that is always there.</summary>

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:OnionHop.App.Controls"
+             xmlns:b="using:OnionHop.App.Bridges"
              xmlns:h="using:OnionHop.App.Home"
              xmlns:s="using:OnionHop.App.Shell"
              x:Class="OnionHop.App.Shell.ShellView"
@@ -116,7 +117,10 @@
           <Panel VerticalAlignment="Top" IsVisible="{Binding IsHome}">
             <h:HomeView Name="Home" DataContext="{Binding Home}" />
           </Panel>
-          <Border VerticalAlignment="Top" Classes="card" IsVisible="{Binding !IsHome}">
+          <Panel VerticalAlignment="Top" IsVisible="{Binding IsBridges}">
+            <b:BridgesView Name="Bridges" DataContext="{Binding Bridges}" />
+          </Panel>
+          <Border VerticalAlignment="Top" Classes="card" IsVisible="{Binding IsLater}">
             <TextBlock Classes="empty" Text="{DynamicResource page.later}" />
           </Border>
         </Panel>

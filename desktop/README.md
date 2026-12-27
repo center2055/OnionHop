@@ -74,7 +74,8 @@ ONIONHOP_NEW_PICTURES=1 bash ci/build-and-test.sh It_looks_as
 
 What the page Home says is a pure function, `HomeText.From` in `src/OnionHop.App/Home`: from the state of the connection
 and the settings to every word, button and line of the page. The view only draws it. A new state or reason needs its texts
-in `Languages/en.json` and `de.json`, and the tests name what is missing.
+in `Languages/en.json` and `de.json`, and the tests name what is missing. The page Bridges works the same way with
+`BridgesText.From` in `src/OnionHop.App/Bridges`.
 
 `.github/workflows/desktop-app.yml` opens the real window on Windows and on a virtual desktop of Linux, connects with the
 real Tor and ends the app in every way, also with a crash (`ci/app-windows.ps1`, `ci/app-linux.sh`). It reads the page as a
