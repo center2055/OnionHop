@@ -32,7 +32,7 @@ public sealed class HomeTextTests
         { "Do not rely on Tor right now / OnionHop cannot tell if your apps go through Tor.", Homes.Connected(All) with { Tunnel = TunnelCarrying.NotSure }, CoverageMode.Computer },
         { "Your browser is offline until Tor is back / The connection was lost. OnionHop tries again by itself.", Away(new Coverage.Browser(), isBlocked: false), CoverageMode.Browser },
         { "The internet is blocked until Tor is back / The connection was lost. OnionHop tries again by itself.", Away(All, isBlocked: true), CoverageMode.Computer },
-        { "Nothing goes through Tor right now / The connection was lost. OnionHop tries again by itself.", Away(All, isBlocked: false), CoverageMode.Computer },
+        { "Your computer is offline until Tor is back / The connection was lost. OnionHop tries again by itself.", Away(All, isBlocked: false), CoverageMode.Computer },
         { "There is no internet right now / OnionHop connects as soon as it is back.", Snapshots.NoInternet, CoverageMode.Browser },
         { "Putting your network settings back / ", Snapshots.Disconnecting, CoverageMode.Browser },
         { "No bridge answered / This network may block Tor. New bridges often help.", Homes.Failed(ReasonCode.NothingAnswered, Tried(Homes.Snowflake)), CoverageMode.Browser },
@@ -206,6 +206,18 @@ public sealed class HomeTextTests
         Assert.Equal("Your whole computer goes through Tor", Homes.Show(Homes.Connected(All), settings).Headline);
         var home = Homes.Show(Homes.Connected(All), settings.With(SettingsRegistry.BridgeCountry, "IR"));
         Assert.Equal(("Your computer uses Tor, except for some websites", "Some websites open without Tor."), (home.Headline, home.Note));
+    }
+
+    /// <summary>A program that uses Tor opens these websites without it too, and nobody expects that of "Some apps".</summary>
+    [Theory]
+    [InlineData(TrafficPath.Direct, "Other apps and some websites connect without Tor.")]
+    [InlineData(TrafficPath.Blocked, "Other apps connect without Tor.")]
+    public void Websites_that_go_past_Tor_are_said_beside_the_other_apps(TrafficPath path, string note)
+    {
+        var settings = Homes.Settings(CoverageMode.Apps).With(SettingsRegistry.Sites, [new SiteRule(SiteKind.Domain, "example.org", path)]);
+
+        Assert.Equal(note, Homes.Show(Homes.Connected(Two), settings).Note);
+        Assert.Equal("Other apps connect without Tor.", Homes.Show(Homes.Connected(), settings).Note);
     }
 
     /// <summary>#73: it was asked for, but the system does not lead browsers to OnionHop, so the page must not say that it does.</summary>

@@ -33,26 +33,16 @@ internal static class HomeRoute
             IsCertain: home is { IsOn: true, IsUnsure: false });
     }
 
-    /// <summary>Who goes past Tor. While nothing runs the headline says it.</summary>
-    public static string NoteOf(HomeCase home, Texts texts)
+    /// <summary>Who goes past Tor. While nothing runs, and while the whole computer waits for Tor, the headline says it.</summary>
+    public static string NoteOf(HomeCase home, Texts texts) => home switch
     {
-        var (blocked, all) = (home.IsBlocked, home.IsAllBlocked);
-        var others = home.Covered == Covered.Ports ? texts["note.rest"] : texts["note.others"];
-        var some = home is { HasDirectApps: false, HasDirectSites: true } ? texts["note.someSites"] : texts["note.some"];
-        return home switch
-        {
-            { State: ConnectionState.Off } when !blocked => "",
-            { HasNoInternet: true } or { HasLeftovers: true, Failure: null } => "",
-            { HasDirectTraffic: false } => !all ? "" : texts[home.IsWorking ? "note.blockedUntil" : "note.blocked"],
-            { IsOn: true, Covered: Covered.Computer } => some,
-            { IsOn: true, Covered: Covered.Apps, AppsThroughTor: 0 } => texts["note.all"],
-            { IsOn: true } => others,
-            { IsAway: true } when blocked || !home.IsInTunnel => others,
-            { IsWorking: true } when !blocked => texts["note.until"],
-            _ when blocked => all ? some : others,
-            _ => texts["note.all"],
-        };
-    }
+        { State: ConnectionState.Off, IsBlocked: false } or { HasNoInternet: true } or { HasLeftovers: true, Failure: null } => "",
+        { PastTor: PastTor.Nothing } => !home.IsAllBlocked ? "" : texts[home.IsWorking ? "note.blockedUntil" : "note.blocked"],
+        { PastTor: PastTor.LeftOut } => texts[home.HasDirectApps ? "note.some" : "note.someSites"],
+        { PastTor: PastTor.Others, Covered: Covered.Ports } => texts["note.rest"],
+        { PastTor: PastTor.Others } => texts[home.HasDirectSites && (home.IsOn || home.HasTunnel) ? "note.othersAndSites" : "note.others"],
+        _ => texts[home.IsWorking ? "note.until" : "note.all"],
+    };
 
     /// <summary>
     /// The relay that Tor is on its way to, or 0. Up to 15 percent it looks for the first one, then it loads the list of all

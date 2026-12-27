@@ -205,6 +205,8 @@ public sealed class HomeLayoutTests
         yield return ("some apps", Homes.Connected(some));
         yield return ("not certain", Homes.Connected(whole) with { Tunnel = TunnelCarrying.NotSure });
         yield return ("reconnecting", Snapshots.Reconnecting with { Coverage = whole, TrafficBlocked = true });
+        yield return ("reconnecting in the tunnel", Homes.Connected(whole) with { State = Snapshots.Reconnecting.State });
+        yield return ("reconnecting, not certain", Homes.Connected(some) with { State = Snapshots.Reconnecting.State, Tunnel = TunnelCarrying.NotSure });
         yield return ("no internet", Snapshots.NoInternet with { Coverage = whole, TrafficBlocked = true });
         yield return ("disconnecting", Snapshots.Disconnecting);
         yield return ("blocked", Snapshot.Off with { TrafficBlocked = true });

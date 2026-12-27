@@ -16,6 +16,20 @@ internal enum Covered
     Computer,
 }
 
+/// <summary>What reaches the internet past Tor.</summary>
+internal enum PastTor
+{
+    Nothing,
+
+    /// <summary>Only the programs and websites that the user has left out.</summary>
+    LeftOut,
+
+    /// <summary>Whatever does not use Tor.</summary>
+    Others,
+
+    Everything,
+}
+
 /// <summary>What follows from the state for more than one part of the page. No part looks at the state in its own way.</summary>
 internal sealed record HomeCase(Snapshot Now, AppSettings Settings, HomeFacts Facts)
 {
@@ -72,11 +86,14 @@ internal sealed record HomeCase(Snapshot Now, AppSettings Settings, HomeFacts Fa
 
     public bool IsInTunnel => Covered is Covered.Apps or Covered.Computer;
 
+    /// <summary>It stays until the user disconnects, also while Tor is away. So nothing that belongs into it gets past Tor then, with or without the block.</summary>
+    public bool HasTunnel => IsInTunnel && Now.Tunnel is TunnelCarrying.Yes or TunnelCarrying.NotSure;
+
     public int AppsThroughTor => Rules.Count(rule => rule.Path == TrafficPath.Tor);
 
     public bool HasDirectApps => Covered == Covered.Computer && Rules.Any(rule => rule.Path == TrafficPath.Direct);
 
-    public bool HasDirectSites => Covered == Covered.Computer
+    public bool HasDirectSites => IsInTunnel
         && (Settings.Get(SettingsRegistry.Sites).Any(rule => rule.Path == TrafficPath.Direct)
             || (Settings.Get(SettingsRegistry.MyCountryDirect) && Settings.Get(SettingsRegistry.BridgeCountry) is not null));
 
@@ -86,9 +103,15 @@ internal sealed record HomeCase(Snapshot Now, AppSettings Settings, HomeFacts Fa
     /// <summary>Not only the programs that use Tor. A block without a connection can only be left over, and that stops everything.</summary>
     public bool IsAllBlocked => IsBlocked && (Covered != Covered.Apps || State is ConnectionState.Off);
 
-    /// <summary>Something reaches the internet past Tor right now.</summary>
-    public bool HasDirectTraffic => !HasNoInternet && !(State is ConnectionState.Off && IsBlocked)
-        && (!(IsOn || IsAllBlocked) || Covered != Covered.Computer || ((HasDirectApps || HasDirectSites) && Failure is null));
+    /// <summary>What was left out goes through the program of the tunnel as well. Without that the block stops it too.</summary>
+    public PastTor PastTor => Covered switch
+    {
+        _ when IsAllBlocked && !HasTunnel => PastTor.Nothing,
+        Covered.Computer when IsOn || HasTunnel => HasDirectApps || HasDirectSites ? PastTor.LeftOut : PastTor.Nothing,
+        Covered.Apps when AppsThroughTor > 0 && (IsOn || HasTunnel || IsBlocked) => PastTor.Others,
+        Covered.Browser or Covered.Ports when IsOn || IsAway || (State is ConnectionState.Disconnecting && Now.SystemProxyOn) => PastTor.Others,
+        _ => PastTor.Everything,
+    };
 
     /// <summary>The way that is being used or tried.</summary>
     public Way? Way => State switch

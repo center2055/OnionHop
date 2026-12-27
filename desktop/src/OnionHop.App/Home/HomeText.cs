@@ -100,14 +100,16 @@ internal static class HomeText
         _ => "home.building",
     };
 
-    private static string WhatIsOffline(HomeCase home, Texts texts) => home.Covered switch
+    private static string WhatIsOffline(HomeCase home, Texts texts) => texts[home.Covered switch
     {
-        _ when home.IsInTunnel && !home.IsBlocked => texts["home.awayOpen"],
-        Covered.Ports => texts["home.awayPort"],
-        Covered.Browser => texts["home.awayBrowser"],
-        Covered.Apps => texts["home.awayApps"],
-        _ => texts["home.awayComputer"],
-    };
+        Covered.Ports => "home.awayPort",
+        Covered.Browser => "home.awayBrowser",
+        Covered.Computer when home.IsBlocked => "home.awayComputer",
+        _ when home is { IsBlocked: false, HasTunnel: false } => "home.awayOpen",
+        _ when home is { IsBlocked: false, Now.Tunnel: TunnelCarrying.NotSure } => "home.unsureHead",
+        Covered.Computer when home.PastTor == PastTor.Nothing => "home.awayOffline",
+        _ => "home.awayApps",
+    }];
 
     private static string WhyItWaits(HomeCase home, Texts texts)
     {

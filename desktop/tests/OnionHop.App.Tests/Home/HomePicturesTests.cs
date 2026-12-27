@@ -33,6 +33,7 @@ public sealed class HomePicturesTests
         { "away", "en", Colours.Dark, 100, 1000, 680 },
         { "away", "de", Colours.Light, 150, 1000, 680 },
         { "away", "fa", Colours.Dark, 100, 1000, 680 },
+        { "offline", "en", Colours.Light, 100, 1000, 680 },
         { "failed", "en", Colours.Dark, 100, 1000, 680 },
         { "failed", "de", Colours.Dark, 150, 760, 1300 },
         { "failed", "fa", Colours.Light, 100, 760, 560 },
@@ -103,6 +104,8 @@ public sealed class HomePicturesTests
             TrafficBlocked = true,
             Attempts = [Homes.Try(Homes.Snowflake, AttemptResult.Works, 100), Homes.Try(Homes.Snowflake, AttemptResult.Running, 34)],
         },
+        // The tunnel stands and there is no block.
+        "offline" => Homes.Connected(new Coverage.WholeComputer([])) with { State = Snapshots.Reconnecting.State, Attempts = [Homes.Try(Homes.Snowflake, AttemptResult.Works, 100)] },
         "failed" => Homes.Failed(
             ReasonCode.NothingAnswered,
             Homes.Try(Way.Direct, AttemptResult.Failed, 0, ReasonCode.NothingAnswered),
@@ -123,6 +126,7 @@ public sealed class HomePicturesTests
     private static AppSettings SettingsFor(string state, AppSettings settings) => state switch
     {
         "away" => settings.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.Block, true),
+        "offline" => settings.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.Block, false),
         "way" => settings.With(SettingsRegistry.Bridges, BridgeUse.Snowflake),
         "exit" => settings.With(SettingsRegistry.ExitCountry, "AT"),
         _ => settings,

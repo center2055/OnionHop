@@ -14,7 +14,7 @@ public sealed partial class LanguageFilesTests
     /// <summary>The drawing has no Persian words for these. Until somebody writes them they are English.</summary>
     private static readonly IReadOnlyList<string> NotInPersianYet =
         ["page.later", "tray.open", "window.minimize", "window.maximize", "window.restore", "search.clear",
-        "home.onMostSites", "home.tooSoon", "home.proxyIsNotSet", "note.someSites", "reason.proxySettings", "explain.proxySettings", "explain.proxyAndSnowflake",
+        "home.awayOffline", "home.onMostSites", "home.tooSoon", "home.proxyIsNotSet", "note.someSites", "note.othersAndSites", "reason.proxySettings", "explain.proxySettings", "explain.proxyAndSnowflake",
         "exit.oneRelay", "protect.proxyMissing", "choice.reconnects", "button.command",
         "home.closedHead", "home.closedText", "button.anyway", "address.copyShared",
         "import.title", "import.partly", "import.bridges", "import.unusable", "import.onions", "import.damaged", "import.files", "import.changes", "import.done",
