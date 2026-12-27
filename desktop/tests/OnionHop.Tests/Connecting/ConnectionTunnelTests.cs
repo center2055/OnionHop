@@ -162,7 +162,7 @@ public sealed class ConnectionTunnelTests
         Assert.Equal((true, true), (bench.Service.Current.TrafficBlocked, bench.Service.Current.CleanUpNeeded));
         bench.Helper.AnswerToRelease = null;
         Assert.Null(await bench.Service.ReleaseTrafficAsync());
-        Assert.False(bench.Service.Current.TrafficBlocked);
+        Assert.Equal((false, false), (bench.Service.Current.TrafficBlocked, bench.Service.Current.CleanUpNeeded));
     }
 
     /// <summary>Nothing could reach Tor through the old block, and with a new one there is no moment in between.</summary>
@@ -213,6 +213,57 @@ public sealed class ConnectionTunnelTests
         bench.Helper.Say(IsBack);
 
         await bench.UntilAsync(shot => shot is { TrafficBlocked: true, Notices: ConnectionNotices.None });
+    }
+
+    /// <summary>Most of the network is closed then, so the user needs the button and the next connect has to get through.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_block_with_a_hole_can_still_be_taken_away_after_a_failure(bool byButton)
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Blocked);
+        bench.Helper.Say(new HelperEvent.StateChanged(new HelperState(TunnelState.Running, BlockState.Damaged, false)));
+        bench.Helper.Say(new HelperEvent.StateChanged(new HelperState(TunnelState.Off, BlockState.Damaged, false)));
+        await bench.FailureAsync();
+        Assert.Equal((false, ConnectionNotices.BlockDamaged), (bench.Service.Current.TrafficBlocked, bench.Service.Current.Notices));
+        var before = bench.Calls.All.Length;
+
+        if (byButton)
+        {
+            bench.Helper.AnswerToRelease = new Reason(ReasonCode.BlockNotReleased);
+            Assert.Equal(ReasonCode.BlockNotReleased, (await bench.Service.ReleaseTrafficAsync())?.Code);
+            bench.Helper.AnswerToRelease = null;
+            Assert.Null(await bench.Service.ReleaseTrafficAsync());
+            Assert.Equal(["release block", "release block"], bench.Calls.All[before..]);
+            Assert.Equal(Snapshot.Off with { Version = bench.Service.Current.Version }, bench.Service.Current);
+        }
+        else
+        {
+            Assert.Equal(ConnectionNotices.None, (await bench.ConnectedAsync()).Notices);
+            Assert.Equal(["release block", "start Tor"], bench.Calls.All[before..].Take(2));
+        }
+    }
+
+    /// <summary>The failure leaves the block and is almost undone when the user wants his internet back.</summary>
+    [Fact]
+    public async Task A_disconnect_while_a_failure_is_undone_takes_the_block_away_too()
+    {
+        await using var bench = new ConnectionBench();
+        var gate = new TaskCompletionSource();
+        bench.Engine.OnStop = () => gate.Task;
+        await bench.ConnectedAsync(ConnectionBench.Blocked);
+        bench.Helper.Say(IsLost);
+        await bench.RunUntilAsync(_ => bench.Calls.All[^1] == "stop Tor", step: 0);
+        Assert.Contains("stop tunnel, keep block", bench.Calls.All);
+
+        var gone = bench.Service.ReleaseTrafficAsync();
+        gate.SetResult();
+
+        Assert.Null(await gone);
+        Assert.Equal("release block", bench.Calls.All[^1]);
+        Assert.Equal(Snapshot.Off with { Version = bench.Service.Current.Version }, bench.Service.Current);
+        Assert.Equal(["Disconnecting", "Off"], bench.States[^2..]);
     }
 
     /// <summary>Its lines hold addresses and sites, so they go where they are cleaned.</summary>

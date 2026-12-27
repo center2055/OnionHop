@@ -55,7 +55,7 @@ internal sealed class TunnelKeeper : IAsyncDisposable
         if (before is { Request.Block: true } && !request.Block && await ReleaseAsync().ConfigureAwait(false) is { } closed) return closed;
 
         _isUp = true;
-        _tell(now => now with { TrafficBlocked = request.Block });
+        _tell(now => now with { TrafficBlocked = request.Block, Notices = now.Notices & ~ConnectionNotices.BlockDamaged });
         await SendTorReadyAsync().ConfigureAwait(false);
         return null;
     }

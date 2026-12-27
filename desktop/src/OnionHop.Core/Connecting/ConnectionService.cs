@@ -68,7 +68,7 @@ public sealed class ConnectionService : IAsyncDisposable
     public async Task<Reason?> ReleaseTrafficAsync()
     {
         await DisconnectAsync().ConfigureAwait(false);
-        return Current.TrafficBlocked ? new Reason(ReasonCode.BlockNotReleased) : null;
+        return Current.HasBlock ? new Reason(ReasonCode.BlockNotReleased) : null;
     }
 
     /// <summary>
@@ -204,7 +204,7 @@ public sealed class ConnectionService : IAsyncDisposable
             // Not on the loop: whatever hears the cancel goes on at once, and an undo can block.
             _cancel = _stop.CancelAsync();
         }
-        else if (Current.TrafficBlocked)
+        else if (Current.HasBlock)
         {
             // A connection has failed and left the block, so that nothing got out until now.
             Show(Current with { State = new ConnectionState.Disconnecting() });
@@ -227,13 +227,20 @@ public sealed class ConnectionService : IAsyncDisposable
         _waitingForCleanUp.Clear();
         _parts.Log(run is null ? "Cleaned up" : $"Connection over: {end.Reason}");
         Show(Current with { CleanUpNeeded = Current.CleanUpNeeded || !end.Clean });
+        if (run is not null && byUser && Current.HasBlock)
+        {
+            // The run was being undone after a failure, which leaves the block, when the user came.
+            Begin(_ => TidyAsync("block", ReleaseBlockAsync));
+            return;
+        }
+
         Rest(byUser ? new ConnectionState.Off() : new ConnectionState.Failed(FailureReport.Of(end.Reason)));
     }
 
     private void Start(ConnectionRequest request)
     {
         Show(AtRest() with { State = new ConnectionState.Preparing(PrepareStep.Files), Coverage = request.Coverage });
-        var run = new ConnectionRun(request, _parts, Tell, isBlocked: Current.TrafficBlocked);
+        var run = new ConnectionRun(request, _parts, Tell, isBlocked: Current.HasBlock);
         _run = run;
         Begin(run.RunAsync);
     }
@@ -267,7 +274,7 @@ public sealed class ConnectionService : IAsyncDisposable
     private async Task ReleaseBlockAsync()
     {
         if (await _parts.Tunnel.Host.ReleaseBlockAsync().ConfigureAwait(false) is { } problem) throw new ReasonException(problem);
-        Tell(now => now with { TrafficBlocked = false });
+        Tell(now => now with { TrafficBlocked = false, Notices = now.Notices & ~ConnectionNotices.BlockDamaged, CleanUpNeeded = now.SystemProxyOn });
     }
 
     /// <summary>Nothing runs any more. A failure keeps its tries, because Home shows them.</summary>
@@ -289,6 +296,7 @@ public sealed class ConnectionService : IAsyncDisposable
         SystemProxyOn = Current.SystemProxyOn,
         TrafficBlocked = Current.TrafficBlocked,
         CleanUpNeeded = Current.CleanUpNeeded,
+        Notices = Current.Notices & ConnectionNotices.BlockDamaged,
     };
 
     private void Show(Snapshot next)
