@@ -1,4 +1,5 @@
 using OnionHop.Core.Computer;
+using OnionHop.Core.Log;
 using OnionHop.Platform.Proxy;
 
 namespace OnionHop.Platform;
@@ -12,15 +13,20 @@ public sealed class ThisComputer : IDisposable
     /// <param name="package">Holds the folders tor and artihop as they come with OnionHop.</param>
     /// <param name="preview">Previews have folders of their own.</param>
     /// <param name="time">The clock.</param>
-    /// <param name="log">Takes any text and cleans it.</param>
+    /// <param name="log">
+    /// Gets every line cleaned. The lines come from Tor, other programs and exceptions, and this is the one place that all of
+    /// them pass.
+    /// </param>
     public ThisComputer(string package, bool preview, TimeProvider time, Action<string> log)
     {
+        var redactor = new Redactor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
         _network = new NetworkFacts(NetworkFacts.ReadAdapters);
 
         // The proxy belongs to the computer. So also a preview finds what an installed OnionHop has left, and the other way.
         _systemProxy = SystemProxy.OfThisComputer(ProgramsFolder.Of(preview: false), time);
         Parts = new ComputerParts(
-            package, ProgramsFolder.Of(preview), _systemProxy, _network, SystemProxy.IsListening, OldVersion.IsOpen, SystemLanguages.Read(), ChildPrograms.TieToUs, time, log);
+            package, ProgramsFolder.Of(preview), _systemProxy, _network, SystemProxy.IsListening, OldVersion.IsOpen, SystemLanguages.Read(), ChildPrograms.TieToUs, time,
+            line => log(redactor.Clean(line)));
     }
 
     public ComputerParts Parts { get; }

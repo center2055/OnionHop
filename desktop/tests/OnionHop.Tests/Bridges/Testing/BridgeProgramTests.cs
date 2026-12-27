@@ -96,6 +96,7 @@ public sealed class BridgeProgramTests : IAsyncDisposable
     [InlineData("CMETHODS DONE", "It has no port")]
     [InlineData("CMETHOD obfs4 socks5 192.0.2.1:1\nCMETHODS DONE", "It has no port")]
     [InlineData("CMETHOD-ERROR obfs4 not for jane:secret\nCMETHODS DONE", "CMETHOD-ERROR obfs4 not for [hidden]:[hidden]")]
+    [InlineData($"CMETHOD-ERROR obfs4 192.0.2.7:443 {Sample.Fingerprint}\nCMETHODS DONE", "CMETHOD-ERROR obfs4 [ip] [relay]")]
     public async Task A_program_that_does_not_get_ready_is_ended_and_named_74(string words, string why)
     {
         var time = new FastClock();

@@ -22,7 +22,7 @@ public sealed class TorSessionTests : SessionTests
     {
         var script = ReadyScripts.StuckAt10.Then(new ControlEvent("STATUS_CLIENT", "WARN BOOTSTRAP PROGRESS=14 TAG=handshake SUMMARY=\"x\" WARNING=\"Clock skew 9 from 192.0.2.10:443\" REASON=CLOCK_SKEW"));
         var session = await Bench.StartAsync(script, Starts.Direct(Bench.Port).With(Starts.Obfs4));
-        Assert.Equal("Clock skew 9 from [hidden]", (await EngineBench.ReachesAsync(session, 14, withProblem: true)).Problem!.Detail);
+        Assert.Equal("Clock skew 9 from [ip]", (await EngineBench.ReachesAsync(session, 14, withProblem: true)).Problem!.Detail);
     }
 
     [Fact]

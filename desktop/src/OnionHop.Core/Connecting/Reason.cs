@@ -1,13 +1,21 @@
 using System.Collections.Immutable;
+using OnionHop.Core.Log;
 
 namespace OnionHop.Core.Connecting;
 
 /// <summary>
-/// Why something did not work. The detail is English, already cleaned, and only for the log and the report. People read a
-/// sentence that belongs to the code.
+/// Why something did not work. The detail is English and only for the log and the report. People read a sentence that belongs
+/// to the code.
 /// </summary>
 public sealed record Reason(ReasonCode Code, string? Detail = null)
 {
+    private static readonly Redactor Redactor = new(homeFolder: null);
+
+    /// <summary>
+    /// Often the words of Tor, of a program or of the system, with a bridge or an address in them. Cleaned here, so that no
+    /// place that shows it has to think of that.
+    /// </summary>
+    public string? Detail { get; } = Detail is null ? null : Redactor.Clean(Detail);
     public override string ToString() => Detail is null ? $"{Code}" : $"{Code} ({Detail})";
 }
 

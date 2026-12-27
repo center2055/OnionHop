@@ -1,6 +1,5 @@
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
-using OnionHop.Core.Log;
 using OnionHop.Core.Settings;
 
 namespace OnionHop.Cli;
@@ -8,8 +7,6 @@ namespace OnionHop.Cli;
 /// <summary>The words for people. Each says what happened and what helps.</summary>
 internal static class Sentences
 {
-    /// <summary>Details come from the system and from Tor, so a path with the name of the user or a bridge can stand in them.</summary>
-    private static readonly Redactor Redactor = new(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
 
     /// <summary>Such as "obfs4" or "snowflake through the AMP cache".</summary>
     public static string Of(Way way)
@@ -39,7 +36,7 @@ internal static class Sentences
     };
 
     /// <summary>With the detail, because whoever uses a command line can often do something with it.</summary>
-    public static string Of(Reason reason) => Of(reason.Code) + (reason.Detail is null ? "" : $" ({Redactor.Clean(reason.Detail)})");
+    public static string Of(Reason reason) => Of(reason.Code) + (reason.Detail is null ? "" : $" ({reason.Detail})");
 
     public static string Of(UnusedSetting unused)
     {

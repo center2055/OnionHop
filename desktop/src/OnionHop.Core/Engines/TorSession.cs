@@ -181,7 +181,7 @@ internal sealed class TorSession : ITorSession
             if (TorMessages.Bootstrap(words) is not { } report) continue;
 
             if (report.Percent > _now.Percent && !_isPaused) _missesItsProgram = false;
-            Tell(report.Percent, report.Problem is { } problem ? problem with { Detail = _tor.Filter.Clean(problem.Detail ?? "") } : null);
+            Tell(report.Percent, report.Problem is { } problem ? new Reason(problem.Code, _tor.Filter.Clean(problem.Detail ?? "")) : null);
             if (!_missesItsProgram && report.Problem is { Code: ReasonCode.TransportDidNotStart } missing) await EndWithoutTransportAsync(missing).ConfigureAwait(false);
             if (report.Percent < ListIsLoaded || pinsAreChecked) continue;
             pinsAreChecked = true;

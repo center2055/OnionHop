@@ -19,5 +19,5 @@ public sealed record ComputerParts(
     // Makes the system end a program together with OnionHop. Null where it cannot do that.
     Func<Process, IDisposable>? TieToUs,
     TimeProvider Time,
-    // Takes any text and cleans it.
+    // Takes any text and cleans it before anybody can see it.
     Action<string> Log);

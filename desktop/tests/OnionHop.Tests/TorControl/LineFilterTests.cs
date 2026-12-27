@@ -13,24 +13,24 @@ public sealed class LineFilterTests
 
     [Theory]
     [InlineData($"Problem bootstrapping. Stuck at 10% (conn_done): Connected to a relay. (DONE; DONE; count 1; recommendation warn; host {Starts.Print} at 192.0.2.10:443)",
-        "Problem bootstrapping. Stuck at 10% (conn_done): Connected to a relay. (DONE; DONE; count 1; recommendation warn; host [hidden] at [hidden])")]
+        "Problem bootstrapping. Stuck at 10% (conn_done): Connected to a relay. (DONE; DONE; count 1; recommendation warn; host [relay] at [ip])")]
     [InlineData($"Proxy Client: unable to connect OR connection (handshaking (proxy)) with [2001:db8::10]:443 ID=<none> RSA_ID={Starts.Print} (\"general SOCKS server failure\")",
-        "Proxy Client: unable to connect OR connection (handshaking (proxy)) with [hidden] ID=<none> RSA_ID=[hidden] (\"general SOCKS server failure\")")]
+        "Proxy Client: unable to connect OR connection (handshaking (proxy)) with [ip] ID=<none> RSA_ID=[hidden] (\"general SOCKS server failure\")")]
     [InlineData($"new bridge descriptor 'Example' (fresh): ${Starts.Print}~Example [oH5HnQlSnNlBuHuO+FBcrKeDJZFmSqPwRmCCFnbPg0o] at 192.0.2.10",
-        "new bridge descriptor '[hidden]' (fresh): [hidden] [[hidden]] at [hidden]")]
+        "new bridge descriptor '[hidden]' (fresh): [relay] at [ip]")]
     [InlineData("Error parsing Bridge address '198.51.100.1:99999'", "Error parsing Bridge address '[hidden]'")]
-    [InlineData("Transport name is not a C identifier (cert=OTHERCERT).", "Transport name is not a C identifier (cert=[hidden]")]
+    [InlineData("Transport name is not a C identifier (cert=OTHERCERT).", "Transport name is not a C identifier ([hidden]")]
     [InlineData("Unable to parse url=\"https://other.example.com/hidden path\" now", "Unable to parse url=[hidden] now")]
-    [InlineData("Could not reach https://other.example.com/x (timeout)", "Could not reach [hidden] (timeout)")]
+    [InlineData("Could not reach https://other.example.com/x (timeout)", "Could not reach https://[host] (timeout)")]
     [InlineData("Have tried resolving or connecting to address 'news.example.com:443' at 3 different places. Giving up.",
-        "Have tried resolving or connecting to address '[hidden]' at 3 different places. Giving up.")]
+        "Have tried resolving or connecting to address '[host]:443' at 3 different places. Giving up.")]
     [InlineData("The connection to the SOCKS5 proxy server at 203.0.113.5:1080 just failed. Make sure that the proxy server is up and running.",
-        "The connection to the SOCKS5 proxy server at [hidden] just failed. Make sure that the proxy server is up and running.")]
+        "The connection to the SOCKS5 proxy server at [ip] just failed. Make sure that the proxy server is up and running.")]
     public void What_names_a_bridge_or_a_site_is_hidden_81_98(string line, string clean) => Assert.Equal(clean, Filter().Clean(line));
 
     /// <summary>Pieces of the lines of this start, however Tor has cut them.</summary>
     [Theory]
-    [InlineData("'\"SECRETCERT/abc+def\"' is not a k=v item.", "'\"[hidden]\"' is not a k=v item.")]
+    [InlineData("'\"SECRETCERT/abc+def\"' is not a k=v item.", "'[hidden]' is not a k=v item.")]
     [InlineData("Resolving front.example.org failed", "Resolving [hidden] failed")]
     [InlineData("Looking up TWO.example.com", "Looking up [hidden]")]
     [InlineData("ice server stun:stun.example.org:3478 is dead", "ice server [hidden] is dead")]
