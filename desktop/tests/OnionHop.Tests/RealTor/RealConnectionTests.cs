@@ -85,14 +85,11 @@ public sealed class RealConnectionTests : IAsyncLifetime
     }
 
     /// <summary>People compare: if a website tells another country than Home, they take it for a leak.</summary>
-    [Theory]
-    [InlineData(TorEngineKind.Classic)]
-    [InlineData(TorEngineKind.ArtiHop)]
-    public async Task Home_shows_the_exit_that_a_browser_gets(TorEngineKind kind)
+    [Fact]
+    public async Task Home_shows_the_exit_that_a_browser_gets()
     {
-        SkipWithout(kind);
         var expert = _whole.Request.Expert;
-        await Service.ConnectAsync(_whole.Request with { Engine = kind, Expert = expert with { Tor = expert.Tor with { CircuitMinutes = 1 } } });
+        await Service.ConnectAsync(_whole.Request with { Expert = expert with { Tor = expert.Tor with { CircuitMinutes = 1 } } });
         await ConnectedAsync("connected", TimeForDirect);
         await SameExitAsync("after the connect");
         var alike = 0;
@@ -106,12 +103,31 @@ public sealed class RealConnectionTests : IAsyncLifetime
         await ConnectedAsync("new route", TimeForDirect);
         await SameExitAsync("after a new route");
 
-        // Only Tor itself tells its route. With ArtiHop the next look finds out, and that can take minutes.
-        for (var minute = 1; kind == TorEngineKind.Classic && minute <= 3; minute++)
+        for (var minute = 1; minute <= 3; minute++)
         {
             await Task.Delay(TimeSpan.FromSeconds(65), TestContext.Current.CancellationToken);
             await SameExitAsync("after Tor took other relays by itself");
         }
+
+        await DisconnectAsync();
+    }
+
+    /// <summary>Says how often the exit changes. That is why Home shows none with ArtiHop.</summary>
+    [Fact]
+    public async Task With_ArtiHop_pages_come_out_at_several_exits_and_Home_names_none()
+    {
+        SkipWithout(TorEngineKind.ArtiHop);
+        await Service.ConnectAsync(_whole.Request with { Engine = TorEngineKind.ArtiHop });
+        await ConnectedAsync("connected", TimeForDirect);
+        var seen = new List<IPAddress>();
+        for (var page = 0; page < 20; page++)
+        {
+            if (await AddressAsync(Socks(null)) is { } address) seen.Add(address);
+        }
+
+        RealBench.Say($"  {seen.Count} of 20 pages came, from {seen.Distinct().Count()} exits, {seen.Zip(seen.Skip(1)).Count(pair => !pair.First.Equals(pair.Second))} changes");
+        Assert.NotEmpty(seen);
+        Assert.Null(ShownExit);
 
         await DisconnectAsync();
     }

@@ -61,8 +61,11 @@ internal sealed class WholeConnection : IAsyncDisposable
         }
     }
 
-    /// <summary>With the address of the exit, which a new connection does not know for a moment.</summary>
-    public Task<Snapshot> ConnectedAsync(TimeSpan limit) => UntilAsync(shot => shot is { State: ConnectionState.Connected { Exit: not null }, Route.Knowledge: not RouteKnowledge.Unknown }, limit);
+    /// <summary>With the address of the exit, which a new connection does not know for a moment, if the engine tells its route at all.</summary>
+    public Task<Snapshot> ConnectedAsync(TimeSpan limit) => UntilAsync(
+        shot => shot is { State: ConnectionState.Connected { Exit: not null }, Route.Knowledge: RouteKnowledge.Known }
+            or { State: ConnectionState.Connected { Exit: null }, Route.Knowledge: RouteKnowledge.EngineDoesNotTell },
+        limit);
 
     /// <summary>As a browser does that follows the proxy of the system.</summary>
     public async Task<string> OpenAsync(Uri page)

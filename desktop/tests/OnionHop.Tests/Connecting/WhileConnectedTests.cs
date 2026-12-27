@@ -29,6 +29,25 @@ public sealed class WhileConnectedTests
         Assert.Equal(new TrafficCount(1000, 10), (await bench.UntilAsync(shot => shot.Traffic is not null)).Traffic);
     }
 
+    /// <summary>With ArtiHop the next page can come out elsewhere, and nobody would notice that the address is a wrong one.</summary>
+    [Fact]
+    public async Task An_engine_that_does_not_tell_its_route_has_no_exit_to_show()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session =>
+        {
+            session.Route = new RouteInfo(RouteKnowledge.EngineDoesNotTell, null, false, null, null);
+            session.Report(100);
+        };
+        await bench.ConnectAsync();
+
+        var shot = await bench.UntilAsync(shot => shot.Route.Knowledge == RouteKnowledge.EngineDoesNotTell);
+        await bench.RunForAsync(3);
+
+        Assert.Null(Assert.IsType<ConnectionState.Connected>(shot.State).Exit);
+        Assert.Null(Assert.IsType<ConnectionState.Connected>(bench.Service.Current.State).Exit);
+    }
+
     /// <summary>Every ten minutes Tor takes other relays by itself. A website then sees another country, and Home has to say the same.</summary>
     [Fact]
     public async Task When_Tor_changes_the_exit_the_new_one_is_shown_soon_and_asked_for_its_address()

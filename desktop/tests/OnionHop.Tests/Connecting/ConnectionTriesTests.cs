@@ -38,7 +38,7 @@ public sealed class ConnectionTriesTests
     {
         await using var bench = new ConnectionBench { OnCheck = _ => Task.FromResult<Reason?>(new Reason(reason)) };
         if (reason != ReasonCode.NoTraffic) bench.Engine.OnStart = _ => throw new ReasonException(new Reason(reason));
-        ImmutableArray<BridgeLine> own = [.. Enumerable.Range(1, 30).Select(number => Sample.Line(Sample.Obfs4(number)))];
+        var own = Bridges(Sample.Obfs4, 30);
         var request = ConnectionBench.Bridges(BridgePolicy.Own);
         await bench.FailedAsync(request with { Bridges = request.Bridges with { Own = own } });
 
