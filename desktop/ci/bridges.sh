@@ -36,7 +36,7 @@ if [ "$system" = win-x64 ]; then
   package=$(cygpath -w "$package")
 
   # A new Windows does not have this authority (data/isrg-root-x1.pem). It comes back as soon as another program needs it.
-  powershell -NoProfile -Command 'Get-ChildItem Cert:\LocalMachine\AuthRoot, Cert:\LocalMachine\Root | Where-Object Thumbprint -eq CABD2A79A1076A31F21D253635CB039D4329A5E8 | Remove-Item' 2>&1 | tee -a "$result"
+  powershell -NoProfile -NonInteractive -Command 'Get-ChildItem Cert:\LocalMachine\AuthRoot, Cert:\LocalMachine\Root | Where-Object Thumbprint -eq CABD2A79A1076A31F21D253635CB039D4329A5E8 | Remove-Item' 2>&1 | tee -a "$result"
   run -method "*.The_lists_come_on_a_new_Windows_too" || outcome=RED
 fi
 run -class "*.RealBridgesTests" || outcome=RED
