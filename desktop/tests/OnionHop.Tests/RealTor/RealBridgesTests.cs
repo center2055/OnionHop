@@ -157,7 +157,7 @@ public sealed class RealBridgesTests : IAsyncLifetime
     public async Task Tor_gives_bridges_through_the_front(string? country)
     {
         await using var data = await OpenAsync();
-        using var supply = new BridgeSupply(data, _bench.Parts, new Random(1));
+        using var supply = new BridgeSupply(_bench.Computer, data);
         var began = Stopwatch.GetTimestamp();
         var answer = await supply.AskTorAsync(null, null, country, Cancel);
         RealBench.Say($"Tor's service for {country ?? "nowhere"} after {Stopwatch.GetElapsedTime(began).TotalSeconds:0.0} s: {(answer is TorsAnswer.Bridges some ? $"{Kinds(some.Lines)}, clock wrong: {some.IsClockWrong}" : answer)}");
@@ -193,7 +193,7 @@ public sealed class RealBridgesTests : IAsyncLifetime
     public async Task The_lists_come_on_a_click_without_Tor()
     {
         await using var data = await OpenAsync();
-        using var supply = new BridgeSupply(data, _bench.Parts, new Random(1));
+        using var supply = new BridgeSupply(_bench.Computer, data);
         Assert.Equal(LoadResult.Loaded, await supply.LoadNewListsAsync(WebWay.WithoutTor(null), "IR", Cancel));
         RealBench.Say($"Loaded without Tor: {Loaded(data)}");
         Assert.Null(supply.RenewedAt);
@@ -234,8 +234,8 @@ public sealed class RealBridgesTests : IAsyncLifetime
     {
         var session = await _bench.ConnectAsync(_bench.Classic, Starts.Direct(_bench.Port), TimeSpan.FromMinutes(2));
         await using var data = await OpenAsync();
-        using var supply = new BridgeSupply(data, _bench.Parts, new Random(1));
-        var tor = new WebWay.ThroughTor(_bench.Port, "onionhop-lists", "1");
+        using var supply = new BridgeSupply(_bench.Computer, data);
+        var tor = WebWay.ThroughTor.ForLists(_bench.Port);
         var began = Stopwatch.GetTimestamp();
         var result = await supply.LoadNewListsAsync(tor, "IR", Cancel);
         RealBench.Say($"Through Tor: {result} after {Stopwatch.GetElapsedTime(began).TotalSeconds:0} s: {Loaded(data)}, countries {supply.Known.Advice.Codes.Length}, for IR {Kinds(supply.Known.FromTor("IR"))}, all done: {supply.RenewedAt is not null}");

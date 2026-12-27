@@ -86,6 +86,10 @@ name and value of 3.13 is still in them. What V4 does not have any more is accep
   in the app. A choice that cannot count is said.
 - Every line of a log goes through `Log/Redactor.cs`.
 
+Whole connections with the real Tor and the real proxy setting are tried in the same way, from the click to the end:
+`.github/workflows/desktop-connection.yml` runs `ci/real-tor.sh RealConnectionTests RealTorTests`, by hand or for a push to
+a branch `ci/v4-loop-*`.
+
 ## Rules
 
 - Small and plain. No class above 600 lines. An interface only for two real implementations or for a fake at the edge of

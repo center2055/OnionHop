@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
 
@@ -42,7 +43,7 @@ internal sealed record Option(string Name, string Values, Func<string, string?> 
     public static Option Country(Setting setting, string name, string values, string help)
     {
         var letters = Of(setting, name, values, help);
-        return letters with { Read = text => letters.Read(text) ?? (CountryNames.CodeOf(text) is { } code ? letters.Read(code) : null) };
+        return letters with { Read = text => letters.Read(text) ?? (CodeOf(text) is { } code ? letters.Read(code) : null) };
     }
 
     /// <summary>Was in 3.x and does nothing any more, whatever stands behind it.</summary>
@@ -51,6 +52,14 @@ internal sealed record Option(string Name, string Values, Func<string, string?> 
     /// <summary>Null: neither on nor off.</summary>
     public static string? ReadSwitch(string text) =>
         WordsForOn.Contains(text, StringComparer.OrdinalIgnoreCase) ? On : WordsForOff.Contains(text, StringComparer.OrdinalIgnoreCase) ? Off : null;
+
+    /// <summary>3.13 takes the English names too, so they stand in scripts. The short names of two countries are not in the list.</summary>
+    private static string? CodeOf(string name) => name.ToLowerInvariant() switch
+    {
+        "united states" => "US",
+        "united kingdom" => "GB",
+        _ => BundledData.ExitCountries.FirstOrDefault(country => country.Name.Equals(name, StringComparison.OrdinalIgnoreCase))?.Code,
+    };
 
     private static bool IsNothing(string text) => text.ToLowerInvariant() is "auto" or "automatic" or "any" or "*" or "off" or "none";
 }

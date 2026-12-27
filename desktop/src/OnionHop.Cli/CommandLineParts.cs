@@ -10,7 +10,7 @@ internal sealed record CommandLineParts(
     // What the user has chosen.
     Func<Task<UserData>> OpenData,
     // Gets a listener for the log, whose lines are not cleaned yet.
-    Func<Action<string>, CancellationToken, Task<OpenConnection>> Open,
+    Func<UserData, Action<string>, OpenConnection> Open,
     // Takes away what a crashed OnionHop has left in the settings of the system.
     Func<Task> CleanUp,
     Func<IEnumerable<NetworkCard>> Cards,

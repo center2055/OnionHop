@@ -32,7 +32,7 @@ public sealed class TunnelHost : ITunnelHost
 
     /// <summary>Linux follows in step 20 and macOS in step 21.</summary>
     public static TunnelHost OfThisComputer(TimeProvider time) =>
-        OperatingSystem.IsWindows() ? new(WindowsHelperStarter.OfThisComputer(time), time) : throw new PlatformNotSupportedException("There is no helper for this system yet.");
+        new(OperatingSystem.IsWindows() ? WindowsHelperStarter.OfThisComputer(time) : new NoStarter(), time);
 
     public async Task<Reason?> AskPermissionAsync(CancellationToken cancel)
     {
@@ -154,4 +154,9 @@ public sealed class TunnelHost : ITunnelHost
         HelperEvent.Failed failed => HelperReasons.Of(failed),
         _ => null,
     };
+
+    private sealed class NoStarter : IHelperStarter
+    {
+        public Task<Stream> StartAsync(string code, CancellationToken cancel) => throw new ReasonException(new Reason(ReasonCode.NotInThisVersion, "The helper"));
+    }
 }

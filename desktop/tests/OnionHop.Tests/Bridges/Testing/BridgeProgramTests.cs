@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
+using OnionHop.Core;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
@@ -192,15 +193,35 @@ public sealed class BridgeProgramTests : IAsyncDisposable
         else Assert.Equal(ReasonCode.TransportDidNotStart, (await Assert.ThrowsAsync<ReasonException>(() => connection)).Reason.Code);
     }
 
-    /// <summary>With the real parts. The program here has no port, so the question ends on this computer.</summary>
+    /// <summary>
+    /// With the real parts, and before the first connect, which else puts the program into its folder. It ends at once here, so
+    /// the question ends on this computer.
+    /// </summary>
     [Fact]
     public async Task After_a_question_to_Tor_no_program_is_left_74()
     {
         await using var data = await UserData.OpenAsync(Path.Combine(_folder, "settings"), SystemKind.Linux, new FakeSecretProtection(), TimeProvider.System, _log.Enqueue);
-        using var supply = new BridgeSupply(data, Parts(), new Random(1));
+        var (package, programs) = (Path.Combine(_folder, "package"), Path.Combine(_folder, "programs"));
+        EngineBench.CopyFakeTor(Path.Combine(package, "tor", "pluggable_transports"), "lyrebird");
+        using var supply = new BridgeSupply(QuietComputer.Of(package, programs, _log.Enqueue), data);
         var answer = Assert.IsType<TorsAnswer.NoAnswer>(await supply.AskTorAsync(null, null, "IR", Cancel));
-        Assert.Equal(ReasonCode.TransportDidNotStart, answer.Why?.Code);
+        Assert.Equal((ReasonCode.TransportDidNotStart, "It has ended in the middle"), (answer.Why?.Code, answer.Why?.Detail));
         Assert.Equal(0, EngineBench.Running(_folder));
+
+        // The first connect gets the same folder again, so nothing holds it any more.
+        using var place = await new RuntimeFiles(package, programs, TimeProvider.System, _log.Enqueue).PrepareAsync(Cancel);
+        Assert.Equal(Contracts.Folders.TorData, place.Folders.DataName);
+    }
+
+    /// <summary>A connect would take the program for one that a crash has left behind, and end it.</summary>
+    [Fact]
+    public async Task The_folder_is_held_until_the_program_is_gone_74()
+    {
+        var wasRunning = -1;
+        var program = await BridgeProgram.StartAsync(Parts(), null, Cancel);
+        program.Holding(new Ending(() => wasRunning = EngineBench.Running(_folder)));
+        await program.DisposeAsync();
+        Assert.Equal(0, wasRunning);
     }
 
     /// <summary>With the real parts too. The program starts for the obfs4 bridge, which then turns out to be nobody's.</summary>
@@ -225,6 +246,11 @@ public sealed class BridgeProgramTests : IAsyncDisposable
         EngineBench.CopyFakeTor(Path.Combine(folders.Tor, "pluggable_transports"), "lyrebird");
         Assert.True(File.Exists(TransportPrograms.FullPath(folders, Systems.Current)));
         return new EngineParts(folders, tieToUs, time ?? TimeProvider.System, _log.Enqueue);
+    }
+
+    private sealed class Ending(Action end) : IDisposable
+    {
+        public void Dispose() => end();
     }
 
     private sealed class Nothing : IDisposable

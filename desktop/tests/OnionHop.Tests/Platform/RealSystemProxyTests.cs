@@ -48,7 +48,7 @@ public sealed class RealSystemProxyTests : IAsyncDisposable
 
         // A fresh Windows also searches for a proxy by itself, and says so here.
         var before = await proxy.ReadAsync(Cancel);
-        Assert.Equal(new ProxyState(http, socks, autoConfigUrl), before with { AutoConfigUrl = autoConfigUrl });
+        Assert.Equal(new ProxyState(http, socks, autoConfigUrl), before! with { AutoConfigUrl = autoConfigUrl });
 
         foreach (var socksOnly in (bool[])[false, true])
         {
@@ -166,7 +166,7 @@ public sealed class RealSystemProxyTests : IAsyncDisposable
     {
         await RealDesktop.SetByHandAsync(new ProxyState("127.0.0.1:9081", "127.0.0.1:9051", null));
         using var proxy = SystemProxy.OfThisComputer(_folder, TimeProvider.System);
-        Assert.NotNull((await proxy.ReadAsync(Cancel)).Socks);
+        Assert.NotNull((await proxy.ReadAsync(Cancel))?.Socks);
 
         await proxy.RestoreAsync();
 

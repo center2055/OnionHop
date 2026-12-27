@@ -2,17 +2,19 @@ using System.Net;
 using System.Net.NetworkInformation;
 using Microsoft.Extensions.Time.Testing;
 using OnionHop.Cli;
+using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Log;
 using OnionHop.Core.Net;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Storage;
+using OnionHop.Tests.Connecting;
 using OnionHop.Tests.Fakes;
 
 namespace OnionHop.Tests.Cli;
 
-/// <summary>The command line with a fake Tor, a fake system and an empty folder for the settings.</summary>
-internal sealed class CliBench : IDisposable
+/// <summary>The command line with a connection among fakes and an empty folder for the settings.</summary>
+internal sealed class CliBench : IAsyncDisposable
 {
     /// <summary>Only so that a broken test ends.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
@@ -20,20 +22,27 @@ internal sealed class CliBench : IDisposable
     private readonly CallLog _output = new();
     private readonly CallLog _errors = new();
     private readonly CancellationTokenSource _stop = new();
+    private readonly ConnectionBench _connection = new(noTunnel: new Reason(ReasonCode.NotInThisVersion, "The tunnel"));
 
-    public CliBench()
+    public CliBench() => Engine.Script = session =>
     {
-        Engine = new FakeTorEngine(Calls);
-        Proxy = new FakeSystemProxy(Calls);
-    }
+        session.Route = Route;
+        session.Report(100);
+    };
 
-    public CallLog Calls { get; } = new();
 
-    public FakeTorEngine Engine { get; }
+    public CallLog Calls => _connection.Calls;
 
-    public FakeSystemProxy Proxy { get; }
+    public FakeTorEngine Engine => _connection.Engine;
 
-    public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+    public FakeSystemProxy Proxy => _connection.Proxy;
+
+    public FakeTimeProvider Time => _connection.Time;
+
+    public ConnectionBench Connection => _connection;
+
+    /// <summary>What every engine tells about its relays.</summary>
+    public RouteInfo Route { get; set; } = new(RouteKnowledge.Known, null, false, null, new RelayHop("exit", "NL"));
 
     public string Folder { get; } = Directory.CreateTempSubdirectory("onionhop-cli-").FullName;
 
@@ -46,7 +55,8 @@ internal sealed class CliBench : IDisposable
 
     public Func<Task> OnCleanUp { get; set; } = () => Task.CompletedTask;
 
-    public Func<OpenConnection, OpenConnection> With { get; set; } = open => open;
+    /// <summary>What websites answer the search for new lists.</summary>
+    public Func<WebWay, WebQuestion, Task<WebAnswer>> OnAsk { get; set; } = (_, _) => throw new WebFailure("Nobody is there");
 
     /// <summary>Gets the log as the parts of the connection write it.</summary>
     public Action<string> Log { get; private set; } = _ => { };
@@ -97,28 +107,23 @@ internal sealed class CliBench : IDisposable
         }
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         _stop.Dispose();
+        await _connection.DisposeAsync();
         Directory.Delete(Folder, recursive: true);
     }
 
-    private Task<OpenConnection> Open(Action<string> log, CancellationToken cancel)
+    private OpenConnection Open(UserData data, Action<string> log)
     {
         Log = log;
-        var service = new ConnectionService(new ConnectionParts(Engine, Proxy, (_, _) => Task.FromResult<Reason?>(null), Time, log));
-        return Task.FromResult(With(new OpenConnection(
-            service,
-            _ => Did("new route"),
-            (country, _) => Did($"exit in {country ?? "any country"}"),
-            (on, _) => Did($"proxy {(on ? "on" : "off")}"),
-            () => Calls.Add("close"))));
-    }
-
-    private Task<Reason?> Did(string what)
-    {
-        Calls.Add(what);
-        return Task.FromResult<Reason?>(null);
+        var supply = new BridgeSupply(data.PublicBridges, (way, question, _) => OnAsk(way, question), (_, _) => throw new NotSupportedException(), Time, new Random(1), log);
+        return new OpenConnection(_connection.Service, supply, () =>
+        {
+            Calls.Add("close");
+            supply.Dispose();
+            return ValueTask.CompletedTask;
+        });
     }
 
     /// <summary>Can be read while others write.</summary>

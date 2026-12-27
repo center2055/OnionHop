@@ -99,6 +99,8 @@ public static class ReasonTable
         ReasonCode.HelperDidNotStart or ReasonCode.HelperTooSlow or ReasonCode.TunnelStartFailed or ReasonCode.TunnelStopped or ReasonCode.TunnelNotCarrying =>
             new(Ends, Forgotten, RouteStop.ThisComputer, [NextStep.TryAgain, NextStep.OnlyMyBrowser, NextStep.CopyReport]),
 
+        ReasonCode.NotInThisVersion =>
+            new(Ends, Forgotten, RouteStop.ThisComputer, [NextStep.OnlyMyBrowser]),
         ReasonCode.SystemProxyNotSet =>
             new(Ends, Forgotten, RouteStop.ThisComputer, [NextStep.SetProxyByHand]),
         ReasonCode.NoFirewallTool =>

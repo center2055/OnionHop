@@ -6,11 +6,12 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using OnionHop.Core.Bridges;
+using OnionHop.Core.Computer;
 using OnionHop.Core.Engines;
 using OnionHop.Core.Runtime;
-using OnionHop.Core.TorControl;
 using OnionHop.Platform;
 using OnionHop.Tests.Engines;
+using OnionHop.Tests.Fakes;
 using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Guards;
 
@@ -29,12 +30,13 @@ internal sealed class RealBench : IAsyncDisposable
     private readonly EnginePlace _place;
     private readonly ConcurrentQueue<string> _log = new();
     private readonly List<ITorSession> _sessions = [];
-    private int _pages;
+    private int _logins;
 
     private RealBench(string folder, EnginePlace place)
     {
         (_folder, _place) = (folder, place);
         Parts = new EngineParts(place.Folders, ChildPrograms.TieToUs, TimeProvider.System, _log.Enqueue);
+        Computer = QuietComputer.Of(Package!, place.Folders.Root, _log.Enqueue) with { TieToUs = ChildPrograms.TieToUs };
         (Classic, ArtiHop) = (new ClassicTorEngine(Parts, _ => true), new ArtiHopEngine(Parts, _ => true));
     }
 
@@ -42,6 +44,8 @@ internal sealed class RealBench : IAsyncDisposable
     public static string? Package => Environment.GetEnvironmentVariable("ONIONHOP_REAL_TOR");
 
     public EngineParts Parts { get; }
+
+    public ComputerParts Computer { get; }
 
     public ClassicTorEngine Classic { get; }
 
@@ -113,17 +117,18 @@ internal sealed class RealBench : IAsyncDisposable
     }
 
     /// <summary>
-    /// One page through the SOCKS port, with new relays. It answers whether the request came out of the Tor network, and
-    /// from which address. Gives the country of that address.
+    /// One page through the SOCKS port. It answers whether the request came out of the Tor network, and from which address.
+    /// Gives the country of that address.
     /// </summary>
-    public async Task<string> OpenPageAsync()
+    /// <param name="withOwnRelays">False: with the relays that a browser gets now.</param>
+    public async Task<string> OpenPageAsync(bool withOwnRelays = false)
     {
         var began = Stopwatch.GetTimestamp();
         while (true)
         {
             using var handler = new SocketsHttpHandler
             {
-                Proxy = new WebProxy($"socks5://127.0.0.1:{Port}") { Credentials = new NetworkCredential(RouteReader.CheckUser, $"{++_pages}") },
+                Proxy = new WebProxy($"socks5://127.0.0.1:{Port}") { Credentials = withOwnRelays ? new NetworkCredential("app", $"{++_logins}") : null },
             };
             using var client = new HttpClient(handler) { Timeout = TimeForOneTry };
             try
@@ -134,7 +139,8 @@ internal sealed class RealBench : IAsyncDisposable
             }
             catch (Exception error) when (error is HttpRequestException or TaskCanceledException && !Cancel.IsCancellationRequested && Stopwatch.GetElapsedTime(began) < TimeForPage)
             {
-                // One exit in many does not work. A user would ask again too.
+                // One exit in many does not work. A user would take a new route too.
+                await _sessions[^1].TakeNewRouteAsync(Cancel);
                 await Task.Delay(500, Cancel);
             }
         }

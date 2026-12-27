@@ -18,6 +18,7 @@ internal static class TextReport
         }
 
         if (OfState(before, now) is { } line) yield return line;
+        foreach (var notice in Notices(now).Except(Notices(before))) yield return new(notice, IsProblem: true);
         if (now.State is not ConnectionState.Connected connected) yield break;
 
         var wasConnected = before.State as ConnectionState.Connected;
@@ -33,10 +34,7 @@ internal static class TextReport
             yield return new($"Tor exit IP: {exit.Address}");
         }
 
-        if (now is { Coverage: Coverage.Browser, SystemProxyOn: false } && (wasConnected is null || before.SystemProxyOn))
-        {
-            yield return new($"The proxy of the system is not set, so tell your programs where Tor is: {Ports(now)}", IsProblem: true);
-        }
+        if (DoesNotTell(now) && !DoesNotTell(before)) yield return new("ArtiHop does not tell where it comes out, and that can change at any time.");
 
         if (now.Tunnel is TunnelCarrying.No or TunnelCarrying.NotSure && (wasConnected is null || now.Tunnel != before.Tunnel))
         {
@@ -62,6 +60,7 @@ internal static class TextReport
         yield return Row("System proxy", now.SystemProxyOn ? "on" : "off");
         if (now.State is ConnectionState.Connected { Since: var since }) yield return Row("Uptime", Duration(time - since));
         if (now.Traffic is { } traffic) yield return Row("Traffic", $"down {Bytes(traffic.Down)}   up {Bytes(traffic.Up)}");
+        foreach (var notice in Notices(now)) yield return Row("Attention", notice);
         if (now.CleanUpNeeded) yield return Row("Attention", "something on this computer could not be put back");
 
         static string Row(string name, string value) => $"  {name,-12}: {value}";
@@ -74,6 +73,17 @@ internal static class TextReport
         $"IP {ExitOf(now)}",
         .. now.Traffic is { } traffic ? [$"down {Bytes(traffic.Down)}", $"up {Bytes(traffic.Up)}"] : Array.Empty<string>(),
     ]);
+
+    /// <summary>What is different from what was asked for. A server without a desktop is connected all the same (#89).</summary>
+    private static IEnumerable<string> Notices(Snapshot now)
+    {
+        if (now.Notices.HasFlag(ConnectionNotices.NoDesktop)) yield return $"There is no desktop here whose proxy could be set, so tell your programs where Tor is: {Ports(now)}";
+        if (now.Notices.HasFlag(ConnectionNotices.SystemProxyTakenAway)) yield return $"Another program has changed the proxy of the system. Programs that use it do not go through Tor any more. Tor is at {Ports(now)}";
+        if (now.Notices.HasFlag(ConnectionNotices.OtherExit)) yield return "The chosen exit relay is gone, so another one is used until it is back.";
+        if (now.Notices.HasFlag(ConnectionNotices.BlockDamaged)) yield return "A part of the block is missing, so something may get out past Tor.";
+    }
+
+    private static bool DoesNotTell(Snapshot now) => now.State is ConnectionState.Connected && now.Route.Knowledge == RouteKnowledge.EngineDoesNotTell;
 
     private static ReportLine? OfState(Snapshot before, Snapshot now) => now.State switch
     {

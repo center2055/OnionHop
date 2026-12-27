@@ -4,12 +4,22 @@ using OnionHop.Tunnel;
 
 namespace OnionHop.Tests.Fakes;
 
-/// <summary>A helper that needs no rights. Every answer is null, which means that it worked, unless the test sets another one.</summary>
+/// <summary>
+/// A helper that needs no rights. Every answer is null, which means that it worked, unless the test sets another one. Like
+/// the real one it says each new state before it answers, and it carries out one command after the other.
+/// </summary>
 internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
 {
+    private HelperState _state = new(TunnelState.Off, BlockState.Off, TorOnly: false);
+
+    /// <summary>Done unless the helper is just starting its program again.</summary>
+    private TaskCompletionSource _isFree = Done();
+
     public event Action<HelperEvent>? Happened;
 
     public event Action<Reason>? Lost;
+
+    public bool HasListeners => Happened is not null;
 
     public Reason? AnswerToPermission { get; set; }
 
@@ -17,27 +27,57 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
 
     public Reason? AnswerToRelease { get; set; }
 
-    public List<RoutingPlan> Plans { get; } = [];
+    /// <summary>Runs inside every call that can be cancelled, with its name in the log.</summary>
+    public Func<string, CancellationToken, Task> OnCall { get; set; } = (_, _) => Task.CompletedTask;
 
-    public void Say(HelperEvent happened) => Happened?.Invoke(happened);
+    public List<RoutingPlan> Plans { get; } = [];
 
     public void Lose(Reason reason) => Lost?.Invoke(reason);
 
-    public Task<Reason?> AskPermissionAsync(CancellationToken cancel) => Answer("ask for rights", AnswerToPermission);
-
-    public Task<Reason?> StartAsync(RoutingPlan plan, bool block, CancellationToken cancel)
+    public void Say(HelperEvent happened)
     {
-        Plans.Add(plan);
-        return Answer(block ? "start tunnel with block" : "start tunnel", AnswerToStart);
+        if (happened is HelperEvent.CoreExited && _state.Tunnel == TunnelState.Running) _isFree = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (happened is HelperEvent.StateChanged(var state)) _state = state;
+        Happened?.Invoke(happened);
+        if (happened is HelperEvent.StateChanged { State.Tunnel: TunnelState.Running or TunnelState.Off }) _isFree.TrySetResult();
     }
 
-    public Task<Reason?> StopAsync(bool keepBlock) => Answer(keepBlock ? "stop tunnel, keep block" : "stop tunnel", null);
+    public async Task<Reason?> AskPermissionAsync(CancellationToken cancel)
+    {
+        await Answer("ask for rights", null, cancel);
+        return AnswerToPermission;
+    }
 
-    public Task<Reason?> ReleaseBlockAsync() => Answer("release block", AnswerToRelease);
+    public async Task<Reason?> StartAsync(RoutingPlan plan, bool block, CancellationToken cancel)
+    {
+        Plans.Add(plan);
+        var blocking = block ? BlockState.On : _state.Blocking;
+        Enter(TunnelState.Starting, blocking);
+        var answer = await Answer(block ? "start tunnel with block" : "start tunnel", AnswerToStart, cancel);
+        Enter(answer is null ? TunnelState.Running : TunnelState.Off, blocking);
+        return answer;
+    }
 
-    public Task<Reason?> TellTorReadyAsync(bool ready) => Answer(ready ? "Tor is ready" : "Tor is not ready", null);
+    public Task<Reason?> StopAsync(bool keepBlock)
+    {
+        Enter(TunnelState.Off, keepBlock ? _state.Blocking : BlockState.Off);
+        return Answer(keepBlock ? "stop tunnel, keep block" : "stop tunnel", null);
+    }
 
-    public Task<Reason?> RepairAsync(CancellationToken cancel) => Answer("repair", null);
+    public Task<Reason?> ReleaseBlockAsync()
+    {
+        if (AnswerToRelease is null) Enter(_state.Tunnel, BlockState.Off);
+        return Answer("release block", AnswerToRelease);
+    }
+
+    public async Task<Reason?> TellTorReadyAsync(bool ready)
+    {
+        calls.Add(ready ? "Tor is ready" : "Tor is not ready");
+        await _isFree.Task;
+        return null;
+    }
+
+    public async Task<Reason?> RepairAsync(CancellationToken cancel) => await AskPermissionAsync(cancel) ?? await Answer("repair", null, CancellationToken.None);
 
     public ValueTask DisposeAsync()
     {
@@ -45,9 +85,23 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
         return ValueTask.CompletedTask;
     }
 
-    private Task<Reason?> Answer(string call, Reason? answer)
+    private static TaskCompletionSource Done()
+    {
+        var done = new TaskCompletionSource();
+        done.SetResult();
+        return done;
+    }
+
+    private void Enter(TunnelState tunnel, BlockState blocking)
+    {
+        var next = _state with { Tunnel = tunnel, Blocking = blocking };
+        if (next != _state) Say(new HelperEvent.StateChanged(next));
+    }
+
+    private async Task<Reason?> Answer(string call, Reason? answer, CancellationToken cancel = default)
     {
         calls.Add(call);
-        return Task.FromResult(answer);
+        if (cancel.CanBeCanceled) await OnCall(call, cancel);
+        return answer;
     }
 }

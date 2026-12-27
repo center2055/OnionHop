@@ -1,4 +1,3 @@
-using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Engines;
 
@@ -21,6 +20,8 @@ public sealed class ConnectionServiceTests
         var connected = await bench.ConnectedAsync();
         await bench.DisconnectAsync();
 
+        // A port that nobody listens on yet is not shown.
+        Assert.All(bench.Shown.Where(shot => shot.State is ConnectionState.Connecting { Now.Percent: < 100 }), shot => Assert.Null(shot.Ports));
         Assert.Equal(["Preparing", "Connecting", "Checking", "Connected", "Disconnecting", "Off"], bench.States);
         Assert.Equal(["start Tor", "check traffic", "set proxy to 9050", .. AllUndone], bench.Calls.All);
         Assert.Equal((true, 9050, new Coverage.Browser()), (connected.SystemProxyOn, connected.Ports?.Socks, connected.Coverage));
@@ -127,11 +128,9 @@ public sealed class ConnectionServiceTests
         await using var bench = new ConnectionBench();
         await bench.ConnectedAsync();
         await bench.ConnectAsync();
-        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
-        await bench.FailureAsync();
         await bench.DisconnectAsync();
 
-        Assert.Equal(["Connected", "Disconnecting", "Failed", "Off"], bench.States[^4..]);
+        Assert.Equal(["Connected", "Disconnecting", "Off"], bench.States[^3..]);
         Assert.Single(bench.Engine.Starts);
     }
 
@@ -164,13 +163,56 @@ public sealed class ConnectionServiceTests
         var disconnected = bench.DisconnectAsync();
         await bench.ConnectAsync();
 
+        // What is chosen until then counts too.
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.OnlyPorts));
         Assert.Single(bench.Engine.Starts);
         gate.SetResult();
         await disconnected;
-        await bench.UntilAsync<ConnectionState.Connected>();
+        Assert.Equal(new Coverage.PortOnly(), (await bench.UntilAsync<ConnectionState.Connected>()).Coverage);
 
         Assert.Equal(["Disconnecting", "Off", "Preparing"], bench.States.SkipWhile(state => state != "Disconnecting").Take(3));
         Assert.Equal(["Tor is gone", "start Tor"], bench.Calls.All.SkipWhile(call => call != "Tor is gone").Take(2));
+    }
+
+    /// <summary>The run is over and has not said so yet. In 3.x such a click did nothing.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_click_in_the_moment_of_a_failure_connects_again_unless_the_user_disconnects(bool thenDisconnect)
+    {
+        await using var bench = new ConnectionBench();
+        using var gate = new ManualResetEventSlim();
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bench.Engine.Script = session => session.Report(30);
+
+        // A slow page holds up the loop. So the click is in the queue before the news of the end.
+        bench.Service.Changed += shot =>
+        {
+            if (shot.State is not ConnectionState.Connecting { Now.Percent: 30 } || !held.TrySetResult()) return;
+            gate.Wait(TimeSpan.FromSeconds(10));
+        };
+        await bench.ConnectAsync();
+        await held.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        var clicked = bench.ConnectAsync();
+        var applied = bench.Service.ApplyAsync(ConnectionBench.OnlyPorts);
+        var disconnected = thenDisconnect ? bench.DisconnectAsync() : Task.CompletedTask;
+        bench.Engine.Session.Exit(ReasonCode.ConfigRefused);
+        await bench.RunUntilAsync(_ => !bench.AreFilesInUse, step: 0);
+        bench.Engine.Script = session => session.Report(100);
+        gate.Set();
+        await Task.WhenAll(clicked, disconnected);
+
+        if (thenDisconnect)
+        {
+            Assert.IsType<ConnectionState.Off>(bench.Service.Current.State);
+            Assert.Single(bench.Engine.Starts);
+        }
+        else
+        {
+            Assert.Equal(new Coverage.PortOnly(), (await bench.UntilAsync<ConnectionState.Connected>()).Coverage);
+            Assert.Contains("Failed", bench.States);
+            await applied;
+        }
     }
 
     [Fact]
@@ -227,25 +269,5 @@ public sealed class ConnectionServiceTests
 
         Assert.Same(bench.Service.Current, last);
         Assert.Contains(bench.Log, line => line.Contains("broken page", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void Never_connects_with_less_than_was_asked_for()
-    {
-        var good = ConnectionBench.Request;
-        ConnectionRequest[] more =
-        [
-            good with { Coverage = new Coverage.WholeComputer([]) },
-            good with { Coverage = new Coverage.SomeApps([]) },
-            good with { Block = true },
-            good with { Share = new LanShare(null) },
-            good with { Engine = TorEngineKind.ArtiHop },
-            good with { Bridges = good.Bridges with { Policy = BridgePolicy.Always } },
-            good with { Bridges = good.Bridges with { Policy = BridgePolicy.Own } },
-            good with { Bridges = good.Bridges with { Policy = BridgePolicy.OnlyKind, Kind = Transport.Obfs4 } },
-        ];
-        var bench = new ConnectionBench();
-
-        Assert.All(more, request => Assert.Throws<NotSupportedException>(() => { _ = bench.Service.ConnectAsync(request); }));
     }
 }

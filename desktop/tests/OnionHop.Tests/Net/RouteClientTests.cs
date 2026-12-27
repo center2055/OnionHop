@@ -25,7 +25,7 @@ public sealed class RouteClientTests
         await using var site = TlsSite.Page(Site, "hello", requests);
         await using var tor = new FakeSocks(_ => site.EndPoint);
 
-        var answer = await Client.AskAsync(new WebWay.ThroughTor(tor.Port, "onionhop", "lists"), new WebQuestion(new Uri($"https://{Site}/a?b=c")), Cancel);
+        var answer = await Client.AskAsync(WebWay.ThroughTor.ForLists(tor.Port), new WebQuestion(new Uri($"https://{Site}/a?b=c")), Cancel);
 
         Assert.Equal("hello", answer.Text);
         var question = Assert.Single(tor.Questions);
@@ -38,7 +38,7 @@ public sealed class RouteClientTests
     public void No_way_ever_uses_the_proxy_of_the_system()
     {
         var proxy = new UpstreamProxy(UpstreamProxyKind.Socks5, "192.0.2.1", 1080, null, null);
-        WebWay[] ways = [new WebWay.ThroughTor(9050, "a", "b"), new WebWay.ThroughProxy(proxy), new WebWay.Direct(), new WebWay.BehindFront(_ => throw new NotSupportedException())];
+        WebWay[] ways = [new WebWay.ThroughTor(9050, "a", "b"), new WebWay.AsBrowser(9050), new WebWay.ThroughProxy(proxy), new WebWay.Direct(), new WebWay.BehindFront(_ => throw new NotSupportedException())];
         Assert.Equal(ways.Length, typeof(WebWay).GetNestedTypes(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic).Count(type => type.IsSubclassOf(typeof(WebWay))));
         Assert.All(ways, way =>
         {

@@ -31,6 +31,8 @@ internal sealed class BridgeProgram(IReadOnlyDictionary<string, int> ports, Engi
     /// </summary>
     private static readonly IReadOnlyList<Transport> Kinds = [Transport.Obfs4, Transport.WebTunnel, Transport.Meek];
 
+    private IDisposable? _held;
+
     /// <param name="parts">
     /// The folders come from the EnginePlace that also starts Tor, so the program has the same path at every start (#74), and
     /// TieToUs from ChildPrograms, so it ends together with OnionHop.
@@ -84,6 +86,13 @@ internal sealed class BridgeProgram(IReadOnlyDictionary<string, int> ports, Engi
         static ReasonException NotStarted(string why) => new(new Reason(ReasonCode.TransportDidNotStart, why));
     }
 
+    /// <summary>Lets go of this when the program is gone.</summary>
+    public BridgeProgram Holding(IDisposable place)
+    {
+        _held = place;
+        return this;
+    }
+
     /// <summary>Goes to a bridge. For obfs4 and WebTunnel this only comes back after a good handshake.</summary>
     /// <exception cref="IOException">There was none.</exception>
     /// <exception cref="ReasonException">The program is gone, which says nothing about the bridge.</exception>
@@ -101,6 +110,7 @@ internal sealed class BridgeProgram(IReadOnlyDictionary<string, int> ports, Engi
         process.CloseInput();
         await process.WaitAsync(TimeToEnd).ConfigureAwait(false);
         await process.DisposeAsync().ConfigureAwait(false);
+        _held?.Dispose();
     }
 
     /// <summary>

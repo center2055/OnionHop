@@ -22,6 +22,7 @@ internal sealed record Command(string Name, ImmutableArray<string> OtherNames, s
         new("newnym", ["identity", "n"], "", "a new route through Tor"),
         new("exit-country", ["exitcountry"], "<country|auto>", "another exit country, without a new connection"),
         new("proxy", [], "<on|off>", "set or clear the proxy of the system while you are connected"),
+        new("update-bridges", ["refresh-bridges"], "", "load new lists of public bridges, through Tor if you are connected"),
         new("json", [], "[on|off]", "one JSON object in each line instead of text"),
         new("logs", [], "[on|off]", "show what Tor and OnionHop say, without bridges and addresses"),
         new("version", ["-v", "--version"], "", "the version"),
@@ -31,7 +32,7 @@ internal sealed record Command(string Name, ImmutableArray<string> OtherNames, s
         Later("bridges", "bridge-types"),
         Later("scan"),
         Later("reachability", "race"),
-        Later("update-bridges", "refresh-bridges"),
+
         Later("countries", "country", "locations"),
         Later("snowflake", "sf"),
         Later("plan"),

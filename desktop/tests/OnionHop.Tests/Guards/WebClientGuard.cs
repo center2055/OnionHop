@@ -8,13 +8,18 @@ namespace OnionHop.Tests.Guards;
 /// </summary>
 public sealed partial class WebClientGuard
 {
-    private const string Home = "src/OnionHop.Core/Net/RouteClient.cs";
+    /// <summary>The second one belongs to the helper, which has no part of the Core. It only talks to the tunnel program on this computer.</summary>
+    private const string Home = "src/OnionHop.Core/Net/RouteClient.cs", ToTheTunnelProgram = "src/OnionHop.Helper/Windows/WindowsComputer.cs";
 
     [Fact]
-    public void Only_the_route_client_asks_websites() => Found.Nothing(SourceTree.ReadCSharp().Where(file => file.Path.StartsWith("src/", StringComparison.Ordinal) && file.Path != Home).SelectMany(Find));
+    public void Only_the_route_client_asks_websites() =>
+        Found.Nothing(SourceTree.ReadCSharp().Where(file => file.Path.StartsWith("src/", StringComparison.Ordinal) && file.Path is not (Home or ToTheTunnelProgram)).SelectMany(Find));
 
-    [Fact]
-    public void The_route_client_is_where_it_is_expected() => Assert.NotEmpty(SourceTree.ReadCSharp().Where(file => file.Path == Home).SelectMany(Find));
+    [Theory]
+    [InlineData(Home, 1)]
+    [InlineData(ToTheTunnelProgram, 1)]
+    public void The_two_places_are_where_they_are_expected_and_have_one_client_each(string path, int clients) =>
+        Assert.Equal(clients, NewClient().Count(CSharpText.Read(SourceTree.ReadCSharp().Single(file => file.Path == path).Text).Code));
 
     [Theory]
     [InlineData("using var client = new HttpClient();")]
@@ -37,4 +42,7 @@ public sealed partial class WebClientGuard
 
     [GeneratedRegex(@"\b(HttpClient|HttpMessageInvoker|\w*Http\w*Handler|WebRequest|WebClient)\b")]
     private static partial Regex Client();
+
+    [GeneratedRegex(@"\bnew Http(Client|MessageInvoker)\b")]
+    private static partial Regex NewClient();
 }

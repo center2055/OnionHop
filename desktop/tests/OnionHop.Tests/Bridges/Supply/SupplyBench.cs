@@ -23,7 +23,7 @@ internal sealed class SupplyBench : IAsyncDisposable
     public const string GitHub = "https://raw.githubusercontent.com/center2055/OnionHop-Bridges-Collector/main/bridge/";
     public const string SecondPlace = "https://center2055.github.io/OnionHop-Bridges-Collector/bridge/";
 
-    public static readonly WebWay.ThroughTor Tor = new(9050, "onionhop", "lists");
+    public static readonly WebWay.ThroughTor Tor = WebWay.ThroughTor.ForLists(9050);
 
     private readonly string _folder = Directory.CreateTempSubdirectory("onionhop-test-").FullName;
 

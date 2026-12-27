@@ -1,9 +1,11 @@
 using System.Collections.Immutable;
 using OnionHop.Core.Bridges.Testing;
+using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Engines;
 using OnionHop.Core.Net;
 using OnionHop.Core.Planning;
+using OnionHop.Core.Runtime;
 using OnionHop.Core.Storage;
 
 namespace OnionHop.Core.Bridges.Supply;
@@ -63,14 +65,10 @@ public sealed class BridgeSupply : IDisposable
     /// <summary>The daily renewal and a click never load at the same time.</summary>
     private readonly SemaphoreSlim _turn = new(1);
 
+    /// <param name="computer">Has the bridge program, which hides the question to Tor without a connection.</param>
     /// <param name="data">Has the copy of what was loaded before.</param>
-    /// <param name="parts">
-    /// For the bridge program, which hides the question to Tor without a connection: the folders of the EnginePlace, and
-    /// TieToUs of ChildPrograms.
-    /// </param>
-    /// <param name="random">Chooses from the lists.</param>
-    public BridgeSupply(UserData data, EngineParts parts, Random random)
-        : this(data.PublicBridges, new RouteClient(parts.Time).AskAsync, (proxy, cancel) => BridgeProgram.StartAsync(parts, proxy, cancel), parts.Time, random, parts.Log)
+    public BridgeSupply(ComputerParts computer, UserData data)
+        : this(data.PublicBridges, new RouteClient(computer.Time).AskAsync, (proxy, cancel) => StartProgramAsync(computer, proxy, cancel), computer.Time, Random.Shared, computer.Log)
     {
     }
 
@@ -153,6 +151,24 @@ public sealed class BridgeSupply : IDisposable
     }
 
     public void Dispose() => _turn.Dispose();
+
+    /// <summary>
+    /// The click can come before the first connect, which else puts the programs into their folder. The place is held
+    /// while the program runs, so that a connect does not take it for one that a crash has left behind.
+    /// </summary>
+    private static async Task<BridgeProgram> StartProgramAsync(ComputerParts computer, UpstreamProxy? proxy, CancellationToken cancel)
+    {
+        var place = await new RuntimeFiles(computer.Package, computer.Programs, computer.Time, computer.Log).PrepareAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            return (await BridgeProgram.StartAsync(new EngineParts(place.Folders, computer.TieToUs, computer.Time, computer.Log), proxy, cancel).ConfigureAwait(false)).Holding(place);
+        }
+        catch
+        {
+            place.Dispose();
+            throw;
+        }
+    }
 
     private async Task<LoadResult> LoadAsync(WebWay way, string? country, CancellationToken cancel)
     {

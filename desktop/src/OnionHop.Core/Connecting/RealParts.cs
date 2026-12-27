@@ -1,0 +1,59 @@
+using OnionHop.Core.Bridges.Supply;
+using OnionHop.Core.Bridges.Testing;
+using OnionHop.Core.Computer;
+using OnionHop.Core.Engines;
+using OnionHop.Core.Net;
+using OnionHop.Core.Planning;
+using OnionHop.Core.Runtime;
+using OnionHop.Core.Storage;
+
+namespace OnionHop.Core.Connecting;
+
+/// <summary>The one place that puts together what a real connection needs, so the app and the command line connect in the same way.</summary>
+internal static class RealParts
+{
+    /// <summary>The plan of the tunnel comes in step 18.</summary>
+    private static readonly Reason NoTunnelYet = new(ReasonCode.NotInThisVersion, "The tunnel");
+
+    /// <param name="computer">The computer it runs on.</param>
+    /// <param name="data">Has the memory of the networks.</param>
+    /// <param name="supply">The known bridges, and where newer ones come from.</param>
+    /// <param name="helper">Has the admin rights for the tunnel.</param>
+    /// <param name="web">Asks the websites that prove a connection.</param>
+    public static ConnectionParts Of(ComputerParts computer, UserData data, BridgeSupply supply, ITunnelHost helper, RouteClient web)
+    {
+        var (time, log) = (computer.Time, computer.Log);
+        return new ConnectionParts
+        {
+            IsOldVersionOpen = computer.IsOldVersionOpen,
+            PrepareFiles = new RuntimeFiles(computer.Package, computer.Programs, time, log).PrepareAsync,
+            CreateEngine = (kind, folders) => kind == TorEngineKind.ArtiHop
+                ? new ArtiHopEngine(PartsIn(folders), BundledData.HasExit)
+                : new ClassicTorEngine(PartsIn(folders), BundledData.HasExit),
+            Bridges = new BridgeKnowledge(
+                () => ListsOf(supply.Known),
+                TestAsync,
+                (port, country, end) => supply.KeepFreshAsync(WebWay.ThroughTor.ForLists(port), country, end),
+                BundledData.Countries,
+                () => new CountrySignals(Chosen: null, Remembered: null, time.LocalTimeZone.Id, computer.Languages)),
+            Network = new NetworkParts(computer.Network, data.Networks, () => LanAddressFinder.ReadCards(), new InternetTest(InternetTest.Addresses, time).AnybodyAnswersAsync),
+            CheckTraffic = new TrafficCheck(TrafficCheck.Pages, web, time).RunAsync,
+            SystemProxy = computer.SystemProxy,
+            IsListening = computer.IsListening,
+            Tunnel = new TunnelParts(helper, _ => throw new ReasonException(NoTunnelYet), (_, _) => Task.FromResult(TunnelCarrying.No)) { Missing = NoTunnelYet },
+            Time = time,
+            Random = Random.Shared,
+            Log = log,
+        };
+
+        EngineParts PartsIn(EngineFolders folders) => new(folders, computer.TieToUs, time, log);
+
+        async Task<BridgeTestResult> TestAsync(BridgeTestOrder order, CancellationToken cancel)
+        {
+            var tester = new BridgeTester(PartsIn(order.Folders), order.Input.Request.UpstreamProxy);
+            return (await tester.TestAsync(order.Plan, order.Input, Random.Shared, cancel).ConfigureAwait(false)).ForPlan();
+        }
+    }
+
+    private static BridgeLists ListsOf(KnownBridges known) => new(known.All, known.Advice, known.FromTor);
+}

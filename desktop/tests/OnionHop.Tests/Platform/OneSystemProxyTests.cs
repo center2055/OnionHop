@@ -118,12 +118,12 @@ public sealed class OneSystemProxyTests : SystemProxyBench
     public async Task What_was_left_in_another_desktop_is_cleaned_up_too()
     {
         var kde = new FakeKde(5);
-        using (var crashed = new SystemProxy(LinuxDesktops.Places(kde, "KDE"), Folder, _ => false))
+        using (var crashed = new SystemProxy(LinuxDesktops.Places(kde, Session("KDE")), Folder, _ => false))
         {
             await crashed.SetAsync(Ports, socksOnly: false, Cancel);
         }
 
-        using var next = new SystemProxy(LinuxDesktops.Places(kde, "ubuntu:GNOME"), Folder, _ => false);
+        using var next = new SystemProxy(LinuxDesktops.Places(kde, Session("ubuntu:GNOME")), Folder, _ => false);
         await next.RestoreAsync();
 
         Assert.Equal((None, None), (kde.Shown, kde.Gnome.Shown));
@@ -216,5 +216,20 @@ public sealed class OneSystemProxyTests : SystemProxyBench
         await Start(windows).RestoreAsync();
 
         Assert.Equal(before, windows.Settings);
+    }
+
+    /// <summary>A server can have the programs of GNOME, but nobody follows what they set there. So nothing is set, and that is said.</summary>
+    [Fact]
+    public async Task On_Linux_without_a_screen_there_is_no_proxy_to_set()
+    {
+        var kde = new FakeKde(6);
+        using var onServer = new SystemProxy(LinuxDesktops.Places(kde, _ => null), Folder, _ => false);
+        Assert.Null(await onServer.ReadAsync(Cancel));
+
+        using var withScreen = new SystemProxy(LinuxDesktops.Places(kde, name => name == "WAYLAND_DISPLAY" ? "wayland-0" : null), Folder, _ => false);
+        Assert.Equal(None, await withScreen.ReadAsync(Cancel));
+
+        kde.Gnome.IsInstalled = false;
+        Assert.Null(await withScreen.ReadAsync(Cancel));
     }
 }

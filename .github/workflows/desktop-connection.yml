@@ -1,0 +1,101 @@
+name: Desktop V4, connection
+
+# Whole connections with the real Tor network and the real proxy setting of the system: connect, open a page, new route,
+# another exit country, the engine is killed, reconnect, disconnect, and nothing is left. Once with each engine, and once
+# through bridges. Also whether a website sees the exit that Home shows, and the engines alone. The machines are thrown away
+# afterwards, and these tests are skipped everywhere else.
+#
+# GitHub sends a mail for every failed or cancelled run, so nothing here fails one, and all steps together have less time
+# than the job. Look at the summary: it says RED or GREEN for each system and names the tests.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["ci/v4-loop**"]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  ONIONHOP_DISPOSABLE_MACHINE: 1
+  # On Linux the settings of GNOME are used.
+  XDG_CURRENT_DESKTOP: GNOME
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  connection:
+    name: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: Windows, os: windows-2025, session: "" }
+          - { system: Linux, os: ubuntu-24.04, session: "dbus-run-session --" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 110
+    continue-on-error: true
+    steps:
+      - name: Keep the name and the addresses of this machine out of the log
+        continue-on-error: true
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $addresses = [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
+            ForEach-Object { $_.GetIPProperties().UnicastAddresses.Address } |
+            Where-Object { $_ -and -not [Net.IPAddress]::IsLoopback($_) } |
+            ForEach-Object { $_.ToString() -replace '%.*' }
+          @([Net.Dns]::GetHostName()) + @($addresses) | Sort-Object -Unique | ForEach-Object { "::add-mask::$_" }
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        continue-on-error: true
+        timeout-minutes: 3
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          global-json-file: desktop/global.json
+
+      - name: Install the settings of a desktop
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends dbus libglib2.0-bin gsettings-desktop-schemas dconf-gsettings-backend > /dev/null
+
+      - name: Build and test
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          mkdir -p desktop/artifacts
+          ONIONHOP_DISPOSABLE_MACHINE=0 bash desktop/ci/build-and-test.sh 2>&1 | tee desktop/artifacts/tests.txt | grep -E "FAIL|Total:|error|GREEN"
+
+      # The code that sets the proxy tells a server from a desktop, so it is tried again with real browsers.
+      - name: System proxy
+        continue-on-error: true
+        timeout-minutes: 12
+        run: ${{ matrix.session }} bash desktop/ci/system-proxy.sh "${{ matrix.system }}"
+
+      - name: Real connections
+        continue-on-error: true
+        timeout-minutes: 50
+        run: ${{ matrix.session }} bash desktop/ci/real-tor.sh RealConnectionTests RealTorTests
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        continue-on-error: true
+        timeout-minutes: 3
+        with:
+          name: connection-${{ matrix.system }}
+          path: |
+            desktop/artifacts/tests.txt
+            desktop/artifacts/system-proxy.txt
+            desktop/artifacts/real-tor-result.txt
+          if-no-files-found: ignore
+          retention-days: 7

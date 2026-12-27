@@ -36,9 +36,9 @@ internal sealed class Narrator : IAsyncDisposable
     public void Log(string line) => _items.Writer.TryWrite(new Item(null, line));
 
     /// <summary>The first snapshot after this version that is meant, when it has been written down.</summary>
-    public Task<Snapshot> UntilAsync(long version, Func<ConnectionState, bool> isIt, CancellationToken stop)
+    public Task<Snapshot> UntilAsync(long version, Func<Snapshot, bool> isIt, CancellationToken stop)
     {
-        var waiter = new Waiter(shot => shot.Version > version && isIt(shot.State), new(TaskCreationOptions.RunContinuationsAsynchronously));
+        var waiter = new Waiter(shot => shot.Version > version && isIt(shot), new(TaskCreationOptions.RunContinuationsAsynchronously));
         lock (_lock)
         {
             if (waiter.IsIt(_told)) return Task.FromResult(_told);

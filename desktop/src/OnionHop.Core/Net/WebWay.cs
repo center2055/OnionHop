@@ -21,10 +21,23 @@ public abstract record WebWay
     /// <param name="Password">The other half of the login.</param>
     public sealed record ThroughTor(int SocksPort, string User, string Password) : WebWay
     {
+        /// <summary>For the lists of bridges, by whoever asks for them.</summary>
+        public static ThroughTor ForLists(int socksPort) => new(socksPort, "onionhop", "lists");
+
         public override string ToString() => "Through Tor";
 
         internal override Task<Stream> OpenAsync(Destination site, CancellationToken cancel) => WithAsync(
             IPAddress.Loopback.ToString(), SocksPort, server => Socks5.ConnectAsync(server, site, SocksLogin.Of(User, Password), cancel), cancel);
+    }
+
+    /// <summary>
+    /// Through Tor without a login, so by the relays that a browser has right now. Only for the check that finds out where
+    /// a browser comes out: everything else of ours has a login, so that a website never sees both together.
+    /// </summary>
+    internal sealed record AsBrowser(int SocksPort) : WebWay
+    {
+        internal override Task<Stream> OpenAsync(Destination site, CancellationToken cancel) => WithAsync(
+            IPAddress.Loopback.ToString(), SocksPort, server => Socks5.ConnectAsync(server, site, login: null, cancel), cancel);
     }
 
     /// <summary>Through the proxy that the user has set for Tor, because without it nothing gets out there.</summary>

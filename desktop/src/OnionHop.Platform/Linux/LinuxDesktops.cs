@@ -10,12 +10,20 @@ namespace OnionHop.Platform.Linux;
 internal static class LinuxDesktops
 {
     /// <param name="tools">Runs the programs of the desktops.</param>
-    /// <param name="desktop">What the session says about itself, such as ubuntu:GNOME. Null outside of one.</param>
-    public static ImmutableArray<ProxyPlace> Places(IToolRunner tools, string? desktop)
+    /// <param name="environment">Gives what the session says about itself.</param>
+    public static ImmutableArray<ProxyPlace> Places(IToolRunner tools, Func<string, string?> environment)
     {
         var (kde, gnome) = (new KdeProxyStore(tools), new GnomeProxyStore(tools));
-        return (desktop ?? "").Split(':').Contains("KDE", StringComparer.OrdinalIgnoreCase)
-            ? [new ProxyPlace(kde, PlaceRole.Decides), new ProxyPlace(gnome, PlaceRole.AlsoSet)]
-            : [new ProxyPlace(gnome, PlaceRole.Decides), new ProxyPlace(kde, PlaceRole.OnlyCleanedUp)];
+
+        // Such as ubuntu:GNOME.
+        var desktop = environment("XDG_CURRENT_DESKTOP") ?? "";
+        if (desktop.Split(':').Contains("KDE", StringComparer.OrdinalIgnoreCase))
+        {
+            return [new ProxyPlace(kde, PlaceRole.Decides), new ProxyPlace(gnome, PlaceRole.AlsoSet)];
+        }
+
+        // A server or a service can have the programs of GNOME too, but there nobody follows what they set.
+        var hasScreen = desktop.Length > 0 || environment("DISPLAY") is { Length: > 0 } || environment("WAYLAND_DISPLAY") is { Length: > 0 };
+        return [new ProxyPlace(gnome, hasScreen ? PlaceRole.Decides : PlaceRole.OnlyCleanedUp), new ProxyPlace(kde, PlaceRole.OnlyCleanedUp)];
     }
 }

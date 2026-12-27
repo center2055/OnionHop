@@ -9,6 +9,8 @@ namespace OnionHop.Tests.Fakes;
 /// <summary>An engine without a program. Each session does by itself what the script says; the rest is up to the test.</summary>
 internal sealed class FakeTorEngine(CallLog calls) : ITorEngine
 {
+    private readonly TaskCompletionSource _followed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public TorEngineKind Kind { get; init; } = TorEngineKind.Classic;
 
     public EngineCapabilities Can { get; init; } = ~EngineCapabilities.None;
@@ -25,23 +27,33 @@ internal sealed class FakeTorEngine(CallLog calls) : ITorEngine
 
     public FakeTorSession Session { get; private set; } = null!;
 
+    /// <summary>Done when somebody listens to the first session. From then on its time counts.</summary>
+    public Task Followed => _followed.Task;
+
     public async Task<ITorSession> StartAsync(EngineStart start, CancellationToken cancel)
     {
         Starts.Add(start);
         calls.Add("start Tor");
         await OnStart(cancel);
-        Session = new FakeTorSession(calls, OnStop);
+        Session = new FakeTorSession(calls, OnStop, () => _followed.TrySetResult());
         Script(Session);
         return Session;
     }
 }
 
-internal sealed class FakeTorSession(CallLog calls, Func<Task> onStop) : ITorSession
+internal sealed class FakeTorSession(CallLog calls, Func<Task> onStop, Action onFollowed) : ITorSession
 {
     private readonly Channel<BootstrapProgress> _progress = Channel.CreateUnbounded<BootstrapProgress>();
     private readonly TaskCompletionSource<Reason> _exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public IAsyncEnumerable<BootstrapProgress> Progress => _progress.Reader.ReadAllAsync();
+    public IAsyncEnumerable<BootstrapProgress> Progress
+    {
+        get
+        {
+            onFollowed();
+            return _progress.Reader.ReadAllAsync();
+        }
+    }
 
     public Task<Reason> Exited => _exited.Task;
 
@@ -50,6 +62,9 @@ internal sealed class FakeTorSession(CallLog calls, Func<Task> onStop) : ITorSes
 
     /// <summary>The same for other bridges, a new route and the pause.</summary>
     public Reason? AnswerToOtherChanges { get; set; }
+
+    /// <summary>Runs inside every question that can be cancelled.</summary>
+    public Func<CancellationToken, Task> OnQuestion { get; set; } = _ => Task.CompletedTask;
 
     public RouteInfo Route { get; set; } = RouteInfo.Unknown;
 
@@ -65,19 +80,15 @@ internal sealed class FakeTorSession(CallLog calls, Func<Task> onStop) : ITorSes
         _progress.Writer.TryComplete();
     }
 
-    public Task<Reason?> ChangeExitAsync(RelayPin? wanted, CancellationToken cancel)
-    {
-        calls.Add($"change exit to {wanted}");
-        return Task.FromResult(AnswerToChangeOfExit);
-    }
+    public Task<Reason?> ChangeExitAsync(RelayPin? wanted, CancellationToken cancel) => ChangeAsync($"change exit to {wanted}", AnswerToChangeOfExit, cancel);
 
-    public Task<Reason?> ChangeBridgesAsync(ImmutableArray<BridgeLine> bridges, CancellationToken cancel) => ChangeAsync($"take {bridges.Length} other bridges");
+    public Task<Reason?> ChangeBridgesAsync(ImmutableArray<BridgeLine> bridges, CancellationToken cancel) => ChangeAsync($"take {bridges.Length} other bridges", AnswerToOtherChanges, cancel);
 
-    public Task<Reason?> TakeNewRouteAsync(CancellationToken cancel) => ChangeAsync("take a new route");
+    public Task<Reason?> TakeNewRouteAsync(CancellationToken cancel) => ChangeAsync("take a new route", AnswerToOtherChanges, cancel);
 
-    public Task<Reason?> TakeNewRouteOfAsync(string login, CancellationToken cancel) => ChangeAsync($"take a new route for {login}");
+    public Task<Reason?> TakeNewRouteOfAsync(string login, CancellationToken cancel) => ChangeAsync($"take a new route for {login}", AnswerToOtherChanges, cancel);
 
-    public Task<Reason?> SetNetworkAsync(bool enabled, CancellationToken cancel) => ChangeAsync(enabled ? "let Tor go on" : "pause Tor");
+    public Task<Reason?> SetNetworkAsync(bool enabled, CancellationToken cancel) => ChangeAsync(enabled ? "let Tor go on" : "pause Tor", AnswerToOtherChanges, cancel);
 
     public Task<RouteInfo> ReadRouteAsync(CancellationToken cancel) => Task.FromResult(Route);
 
@@ -91,9 +102,10 @@ internal sealed class FakeTorSession(CallLog calls, Func<Task> onStop) : ITorSes
         calls.Add("Tor is gone");
     }
 
-    private Task<Reason?> ChangeAsync(string what)
+    private async Task<Reason?> ChangeAsync(string what, Reason? answer, CancellationToken cancel)
     {
         calls.Add(what);
-        return Task.FromResult(AnswerToOtherChanges);
+        await OnQuestion(cancel);
+        return answer;
     }
 }

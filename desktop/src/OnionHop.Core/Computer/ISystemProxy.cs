@@ -5,7 +5,8 @@ namespace OnionHop.Core.Computer;
 /// <summary>The proxy setting of the system, which browsers follow.</summary>
 public interface ISystemProxy
 {
-    Task<ProxyState> ReadAsync(CancellationToken cancel);
+    /// <summary>Null: there is no desktop here, so there is no such setting.</summary>
+    Task<ProxyState?> ReadAsync(CancellationToken cancel);
 
     /// <summary>Notes what is set now and points the system at our ports. Null: it is set and was read back.</summary>
     Task<Reason?> SetAsync(LocalPorts ports, bool socksOnly, CancellationToken cancel);

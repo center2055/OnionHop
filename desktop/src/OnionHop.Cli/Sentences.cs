@@ -100,6 +100,7 @@ internal static class Sentences
         ReasonCode.OldVersionRunning => "OnionHop 3 is open. Close it first.",
         ReasonCode.HelperDidNotStart => "The helper of OnionHop did not start.",
         ReasonCode.HelperTooSlow => "The helper of OnionHop did not answer in time.",
+        ReasonCode.NotInThisVersion => "This preview of OnionHop 4 cannot do that yet.",
         ReasonCode.TunnelStartFailed => "The tunnel did not start.",
         ReasonCode.TunnelStopped => "The tunnel ended by itself.",
         ReasonCode.TunnelNotCarrying => "The tunnel stands, but nothing goes through it.",

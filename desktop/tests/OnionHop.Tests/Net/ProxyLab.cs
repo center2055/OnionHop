@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Sockets;
 using FakeTor;
 using FakeTor.Scripts;
 using OnionHop.Core.Net;
@@ -19,11 +20,11 @@ internal sealed class ProxyLab : IAsyncDisposable
     private readonly FakeTorLab _lab = new();
     private readonly ScriptedSite _site;
 
-    public ProxyLab(Func<Visitor, Task>? site = null, Func<IPAddress, bool>? mayConnect = null, IPAddress? listenOn = null, int places = Places.ForThisComputer)
+    public ProxyLab(Func<Visitor, Task>? site = null, Func<IPAddress, bool>? mayConnect = null, IPAddress? listenOn = null, bool mayGoHome = false, int places = Places.ForThisComputer)
     {
         _site = new ScriptedSite(site ?? AnswerAsync);
         Tor = _lab.Start(Script);
-        Proxy = new LocalHttpProxy([new IPEndPoint(listenOn ?? IPAddress.Loopback, 0)], Tor.SocksPort.Port, mayConnect ?? (_ => true), Time, Log.Enqueue, places);
+        Proxy = new LocalHttpProxy([new IPEndPoint(listenOn ?? IPAddress.Loopback, 0)], Tor.SocksPort.Port, mayConnect ?? (_ => true), Time, Log.Enqueue, mayGoHome ? ConnectAtHomeAsync : null, places);
     }
 
     public FastClock Time { get; } = new();
@@ -33,6 +34,9 @@ internal sealed class ProxyLab : IAsyncDisposable
     public LocalHttpProxy Proxy { get; }
 
     public ConcurrentQueue<string> Log { get; } = new();
+
+    /// <summary>Where the proxy went past Tor. Every device at home is the same website here.</summary>
+    public ConcurrentQueue<string> AtHome { get; } = new();
 
     public IPEndPoint Address => Proxy.ListensOn[0];
 
@@ -58,6 +62,12 @@ internal sealed class ProxyLab : IAsyncDisposable
         await Proxy.DisposeAsync().AsTask().WaitAsync(FakeTorLab.Patience);
         await _lab.DisposeAsync();
         await _site.DisposeAsync();
+    }
+
+    private Task<NetworkStream> ConnectAtHomeAsync(IPEndPoint device, CancellationToken cancel)
+    {
+        AtHome.Enqueue($"{device}");
+        return HomeNetwork.ConnectAsync(_site.EndPoint, cancel);
     }
 
     private static async Task AnswerAsync(Visitor visitor)

@@ -26,12 +26,18 @@ public static class LanAddressFinder
     public static ImmutableArray<LanAddress> Find(IEnumerable<NetworkCard> cards) =>
     [
         .. from card in cards
-           where card.IsUp && card.Type is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) && !IsNotForOthers(card)
+           where IsRealAndUp(card)
            orderby card.HasGateway descending
            from address in card.Addresses
            where HomeNetwork.IsPrivate(address)
            select new LanAddress(card.Name, address),
     ];
+
+    /// <summary>
+    /// Whether this computer is in any network at all. One without a gateway counts, PPPoE has none (#43). Virtual ones are
+    /// always up and lead nowhere by themselves.
+    /// </summary>
+    public static bool HasNetwork(IEnumerable<NetworkCard> cards) => cards.Any(IsRealAndUp);
 
     /// <summary>
     /// The address that belongs to what the user has typed: the name of an adapter, or one of its addresses. Who names an
@@ -76,6 +82,9 @@ public static class LanAddressFinder
 
         return cards.ToImmutable();
     }
+
+    private static bool IsRealAndUp(NetworkCard card) =>
+        card.IsUp && card.Type is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) && !IsNotForOthers(card);
 
     /// <summary>Docker names its other networks br- with 12 letters. A router has its own Wi-Fi in br-lan.</summary>
     private static bool IsNotForOthers(NetworkCard card) =>

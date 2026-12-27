@@ -57,19 +57,22 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
     public static SystemProxy OfThisComputer(string folder, TimeProvider time) => new(PlacesHere(new ToolRunner(time)), folder, IsListening);
 
     /// <summary>While our proxy is set: ours only if it stands everywhere, else the first one that is different.</summary>
-    public Task<ProxyState> ReadAsync(CancellationToken cancel) => TakeTurnAsync(async () =>
+    public Task<ProxyState?> ReadAsync(CancellationToken cancel) => TakeTurnAsync(async () =>
     {
+        var hasSetting = _own is not null;
         var stores = _own is null ? _places.Where(place => place.Role == PlaceRole.Decides).Select(place => place.Store) : _set;
         foreach (var store in stores)
         {
-            var values = await store.ReadAsync(cancel).ConfigureAwait(false) ?? [];
+            var read = await store.ReadAsync(cancel).ConfigureAwait(false);
+            hasSetting |= read is not null;
+            var values = read ?? [];
 
             // Not every system gets both addresses, so it is compared with what this one looks like with our proxy.
             var expected = _own is null ? None : store.Describe(store.With(values, _own.SocksPort, _own.HttpPort)).FirstOrDefault();
             if (store.Describe(values).FirstOrDefault(state => state != expected) is { } other) return other;
         }
 
-        return _own?.State ?? None;
+        return _own?.State ?? (hasSetting ? None : null);
     }, cancel);
 
     public Task<Reason?> SetAsync(LocalPorts ports, bool socksOnly, CancellationToken cancel) => TakeTurnAsync(async () =>
@@ -129,10 +132,11 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
     {
         if (OperatingSystem.IsWindows()) return [new ProxyPlace(new WindowsProxyStore(new WinInet()), PlaceRole.Decides)];
         if (OperatingSystem.IsMacOS()) return [new ProxyPlace(new MacProxyStore(tools), PlaceRole.Decides)];
-        return LinuxDesktops.Places(tools, Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"));
+        return LinuxDesktops.Places(tools, Environment.GetEnvironmentVariable);
     }
 
-    private static bool IsListening(int port) =>
+    /// <summary>Whether any program on this computer listens at this port.</summary>
+    internal static bool IsListening(int port) =>
         IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(listener => listener.Port == port);
 
     private static Reason NotSet(string detail) => new(ReasonCode.SystemProxyNotSet, detail);

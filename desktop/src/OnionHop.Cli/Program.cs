@@ -25,8 +25,12 @@ signals.Listen();
 return await new CommandLine(new CommandLineParts(
     terminal,
     () => UserData.OpenAsync(SettingsFolder.Of(isPreview), Systems.Current, new SecretProtection(), TimeProvider.System, _ => { }),
-    (log, cancel) => RealConnection.OpenAsync(isPreview, log, cancel),
-    RealConnection.CleanUpAsync,
+    (data, log) => OpenConnection.OfThisComputer(isPreview, data, log),
+    async () =>
+    {
+        using var computer = new ThisComputer(AppContext.BaseDirectory, isPreview, TimeProvider.System, _ => { });
+        await computer.Parts.SystemProxy.RestoreAsync();
+    },
     () => LanAddressFinder.ReadCards(),
     new Redactor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
     TimeProvider.System,

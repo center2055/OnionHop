@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using OnionHop.Core;
+using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
 using OnionHop.Core.Settings;
@@ -20,12 +21,18 @@ internal sealed class CommandLine(CommandLineParts parts)
     private const string OnlyInPrompt =
         "This works only at the prompt that holds the connection. Start it with `" + Contracts.Programs.ShortName + "` and connect there. A connection in another window or in a service cannot be reached.";
 
+    /// <summary>How long a command waits to see what has come of it. The connection does not depend on that.</summary>
+    private static readonly TimeSpan TimeToSee = TimeSpan.FromSeconds(10);
+
     private readonly Terminal _terminal = parts.Terminal;
 
-    // All of it is only there from the first connect on.
+    // All of it is only there from the first command on that needs it.
     private UserData? _data;
     private OpenConnection? _open;
     private Narrator? _narrator;
+
+    /// <summary>What was asked for, and what of it counts by now.</summary>
+    private ConnectionRequest? _asked, _wanted;
 
     private bool _isJson;
     private volatile bool _showsLog;
@@ -93,9 +100,10 @@ internal sealed class CommandLine(CommandLineParts parts)
                 "disconnect" => await DisconnectAsync(stop),
                 "status" => isPrompt ? Status() : Refuse(OnlyInPrompt),
                 "watch" => await WatchAsync(arguments, isPrompt, stop),
-                "newnym" => await ChangeAsync(isPrompt, "New connections take another route now.", open => open.TakeNewRoute(stop)),
+                "newnym" => await TakeNewRouteAsync(isPrompt, stop),
                 "exit-country" => await ChangeExitAsync(command, arguments, isPrompt, stop),
                 "proxy" => await SetProxyAsync(command, arguments, isPrompt, stop),
+                "update-bridges" => await UpdateBridgesAsync(stop),
                 "json" => Switch(command, arguments, _isJson, on => _isJson = on),
                 "logs" => Switch(command, arguments, _showsLog, on => _showsLog = on),
                 "version" => Version(),
@@ -109,7 +117,6 @@ internal sealed class CommandLine(CommandLineParts parts)
             return Refuse(error switch
             {
                 ReasonException { Reason: var reason } => Sentences.Of(reason),
-                NotSupportedException => "This kind of connection is not in this preview of OnionHop 4 yet. Nothing was connected.",
                 _ => $"It did not work: {parts.Redactor.Clean(error.Message)}",
             });
         }
@@ -126,47 +133,49 @@ internal sealed class CommandLine(CommandLineParts parts)
 
         if (Now.State is not (ConnectionState.Off or ConnectionState.Failed)) return Refuse("There is a connection already. Type disconnect first.");
 
-        _data ??= await OpenDataAsync();
-        if (!_data.ClosedFiles.IsEmpty)
-        {
-            return Refuse($"Your settings cannot be read right now ({string.Join(", ", _data.ClosedFiles)}), so OnionHop does not know what you have chosen. Nothing was connected.");
-        }
-
-        var asked = AskedSettings.Over(_data.Settings.Current, options.Given);
+        if (await OpenDataAsync() is not { } data) return Refuse("Nothing was connected.");
+        var asked = AskedSettings.Over(data.Settings.Current, options.Given);
         if (asked.Problem is { } problem) return Refuse($"{problem} Nothing was connected.", WrongUsage);
         foreach (var note in asked.Notes) _terminal.Warn(note);
-        if (Settle(asked.Settings, _data) is not { } request) return Failure;
+        if (Settle(asked.Settings, data) is not { } request) return Failure;
 
         stop.ThrowIfCancellationRequested();
-        _open ??= await parts.Open(Log, stop);
-        _narrator ??= new Narrator(_open.Service, _terminal);
+        var service = Open(data).Service;
+        if (service.WhyNot(request) is { } missing) return Refuse($"{Sentences.Of(missing)} Nothing was connected.");
+
+        (_asked, _wanted) = (request, request);
+        if (_narrator is null) await service.CleanUpAsync();
+        _narrator ??= new Narrator(service, _terminal);
         _narrator.IsJson = _isJson;
-        return await HoldAsync(_open.Service, _narrator, request, holds && !isPrompt, stop);
+        return await HoldAsync(service, _narrator, request, holds, isPrompt, stop);
     }
 
-    private async Task<int> HoldAsync(ConnectionService service, Narrator narrator, ConnectionRequest request, bool holds, CancellationToken stop)
+    private async Task<int> HoldAsync(ConnectionService service, Narrator narrator, ConnectionRequest request, bool holds, bool isPrompt, CancellationToken stop)
     {
         var before = service.Current.Version;
         await service.ConnectAsync(request);
         Snapshot result;
         try
         {
-            result = await narrator.UntilAsync(before, state => state is ConnectionState.Connected or ConnectionState.Failed or ConnectionState.Off, stop);
+            result = await narrator.UntilAsync(before, shot => shot.State is ConnectionState.Connected || IsOver(shot), stop);
         }
         catch (OperationCanceledException)
         {
             return Contracts.ExitCodes.Stopped;
         }
 
-        if (result.State is not ConnectionState.Connected) return Failure;
-        if (!holds) return Success;
+        if (IsOver(result)) return Failure;
+        if (!holds || isPrompt)
+        {
+            await SeeAddressAsync(stop);
+            return Success;
+        }
 
         if (!_isJson) _terminal.Say($"Connected. Press Ctrl+C{(OperatingSystem.IsWindows() ? "" : " (or send SIGTERM)")} to disconnect and exit.");
         try
         {
-            await narrator.UntilAsync(result.Version, state => state is ConnectionState.Failed or ConnectionState.Off, stop);
-
-            // Nobody has asked for that end, so a service starts it again.
+            // A connection that gets lost is made again. If that is over too, nobody has asked for it, so a service starts it again.
+            await narrator.UntilAsync(result.Version, IsOver, stop);
             return Failure;
         }
         catch (OperationCanceledException)
@@ -175,11 +184,61 @@ internal sealed class CommandLine(CommandLineParts parts)
         }
     }
 
-    private async Task<UserData> OpenDataAsync()
+    /// <summary>Where it comes out is known right after the first data. The next line of a script can ask for it.</summary>
+    private Task<Snapshot?> SeeAddressAsync(CancellationToken stop) =>
+        SeeAsync(shot => shot is { State: not ConnectionState.Connected { Exit: null } } or { Route.Knowledge: RouteKnowledge.EngineDoesNotTell }, stop);
+
+    /// <summary>What there is from now on. Null: it does not come in time.</summary>
+    private async Task<Snapshot?> SeeAsync(Func<Snapshot, bool> isIt, CancellationToken stop)
     {
-        var data = await parts.OpenData();
-        if (!data.DamagedFiles.IsEmpty) _terminal.Warn($"Damaged, so an older copy or the default is used: {string.Join(", ", data.DamagedFiles)}");
-        return data;
+        using var late = new CancellationTokenSource(TimeToSee, parts.Time);
+        using var over = CancellationTokenSource.CreateLinkedTokenSource(stop, late.Token);
+        try
+        {
+            return await _narrator!.UntilAsync(Now.Version - 1, isIt, over.Token);
+        }
+        catch (OperationCanceledException) when (!stop.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    private static bool IsOver(Snapshot shot) => shot.State is ConnectionState.Failed or ConnectionState.Off;
+
+    /// <summary>Null: what the user has chosen cannot be read, and that has been said.</summary>
+    private async Task<UserData?> OpenDataAsync()
+    {
+        if (_data is null)
+        {
+            _data = await parts.OpenData();
+            if (!_data.DamagedFiles.IsEmpty) _terminal.Warn($"Damaged, so an older copy or the default is used: {string.Join(", ", _data.DamagedFiles)}");
+        }
+
+        if (_data.ClosedFiles.IsEmpty) return _data;
+        _terminal.Warn($"Your settings cannot be read right now ({string.Join(", ", _data.ClosedFiles)}), so OnionHop does not know what you have chosen.");
+        return null;
+    }
+
+    private OpenConnection Open(UserData data) => _open ??= parts.Open(data, Log);
+
+    private async Task<int> UpdateBridgesAsync(CancellationToken stop)
+    {
+        if (await OpenDataAsync() is not { } data) return Failure;
+        var request = RequestFrom.Settings(data.Settings.Current, data.Bridges.Current, parts.Cards).Request;
+        var isConnected = Now.State is ConnectionState.Connected;
+        if (!isConnected) _terminal.Warn("There is no connection here, so your provider can see that lists of bridges are loaded.");
+        WebWay way = isConnected ? WebWay.ThroughTor.ForLists(Now.Ports!.Socks) : WebWay.WithoutTor(request.UpstreamProxy);
+        switch (await Open(data).Supply.LoadNewListsAsync(way, request.Bridges.Country, stop))
+        {
+            case LoadResult.Loaded:
+                Tell("New lists of bridges are here. The next connect uses them.");
+                return Success;
+            case LoadResult.UpToDate:
+                Tell("The lists of bridges were loaded a moment ago. There are no newer ones.");
+                return Success;
+            default:
+                return Refuse("No list of bridges came. What was there before still counts.");
+        }
     }
 
     /// <summary>Null: it cannot work, and that has been said.</summary>
@@ -205,7 +264,7 @@ internal sealed class CommandLine(CommandLineParts parts)
 
     private async Task<int> DisconnectAsync(CancellationToken stop)
     {
-        if (_open is null)
+        if (_narrator is null)
         {
             await parts.CleanUp();
             Tell("What a crashed OnionHop may have left in the settings of the system is gone. A connection in another window or in a service has to be ended there.");
@@ -213,8 +272,8 @@ internal sealed class CommandLine(CommandLineParts parts)
         }
 
         var wasOff = Now.State is ConnectionState.Off;
-        await _open.Service.DisconnectAsync();
-        await _narrator!.UntilAsync(Now.Version - 1, _ => true, stop);
+        await _open!.Service.DisconnectAsync();
+        await _narrator.UntilAsync(Now.Version - 1, _ => true, stop);
         if (wasOff) Tell("There is no connection.");
         return Success;
     }
@@ -248,32 +307,60 @@ internal sealed class CommandLine(CommandLineParts parts)
         }
     }
 
-    private Task<int> ChangeExitAsync(Command command, ImmutableArray<string> arguments, bool isPrompt, CancellationToken stop)
+    private async Task<int> TakeNewRouteAsync(bool isPrompt, CancellationToken stop)
+    {
+        if (WhyNoChange(isPrompt) is { } none) return Refuse(none);
+        switch (await _open!.Service.NewRouteAsync().WaitAsync(stop))
+        {
+            case NewRouteResult.Taken:
+                Tell("New connections take another route now.");
+                await SeeAddressAsync(stop);
+                return Success;
+            case NewRouteResult.TooSoon { Wait: var wait }:
+                return Refuse($"Tor takes a new route only every 10 seconds. Try it again in {Math.Ceiling(wait.TotalSeconds)} s.");
+            case NewRouteResult.NotPossible { Why: { } why }:
+                return Refuse(Sentences.Of(why));
+            default:
+                return Refuse("There is no new route right now.");
+        }
+    }
+
+    private async Task<int> ChangeExitAsync(Command command, ImmutableArray<string> arguments, bool isPrompt, CancellationToken stop)
     {
         var country = arguments.IsEmpty ? null : ConnectOptions.All.First(option => option.Name == "exit").Read(arguments[0]);
-        if (country is null) return Task.FromResult(WrongUse(command));
-        var isAny = country == "auto";
-        return ChangeAsync(
-            isPrompt,
-            isAny ? "New connections leave Tor in any country." : $"New connections leave Tor in {country}.",
-            open => open.ChangeExitCountry(isAny ? null : country, stop));
+        if (country is null) return WrongUse(command);
+        if (WhyNoChange(isPrompt) is { } none) return Refuse(none);
+        RelayPin? exit = country == "auto" ? null : new RelayPin.Country(country);
+        if (await ApplyAsync(_wanted! with { Route = _wanted.Route with { Exit = exit } }, stop) is { } problem) return Refuse(Sentences.Of(problem));
+        Tell(exit is null ? "New connections leave Tor in any country." : $"New connections leave Tor in {country}.");
+        await SeeAddressAsync(stop);
+        return Success;
     }
 
     private async Task<int> SetProxyAsync(Command command, ImmutableArray<string> arguments, bool isPrompt, CancellationToken stop)
     {
         if (arguments.IsEmpty || Option.ReadSwitch(arguments[0]) is not { } word) return WrongUse(command);
-        if (Now is { State: ConnectionState.Connected, Coverage: not Coverage.Browser }) return Refuse("This connection does not use the proxy of the system.");
-        return await ChangeAsync(isPrompt, $"The proxy of the system is {word}.", open => open.SetSystemProxy(word == Option.On, stop));
+        if (WhyNoChange(isPrompt) is { } none) return Refuse(none);
+        if (_asked!.Coverage is not Coverage.Browser) return Refuse("This connection does not use the proxy of the system.");
+
+        var isOn = word == Option.On;
+        if (await ApplyAsync(_wanted! with { Coverage = isOn ? _asked.Coverage : new Coverage.PortOnly() }, stop) is { } problem) return Refuse(Sentences.Of(problem));
+        var now = await SeeAsync(shot => shot.SystemProxyOn == isOn || shot.Notices.HasFlag(ConnectionNotices.NoDesktop) || IsOver(shot), stop);
+        if (now?.SystemProxyOn != isOn) return Refuse("The proxy of the system is not changed.");
+        Tell($"The proxy of the system is {word}.");
+        return Success;
     }
 
-    /// <summary>Changes something in the connection that stands.</summary>
-    private async Task<int> ChangeAsync(bool isPrompt, string done, Func<OpenConnection, Task<Reason?>> change)
+    /// <summary>Null: the connection can be changed.</summary>
+    private string? WhyNoChange(bool isPrompt) =>
+        !isPrompt ? OnlyInPrompt : Now.State is ConnectionState.Connected ? null : "There is no connection. Type connect first.";
+
+    /// <summary>Changes the connection that stands. Null: it is taken.</summary>
+    private async Task<Reason?> ApplyAsync(ConnectionRequest wanted, CancellationToken stop)
     {
-        if (!isPrompt) return Refuse(OnlyInPrompt);
-        if (_open is null || Now.State is not ConnectionState.Connected) return Refuse("There is no connection. Type connect first.");
-        if (await change(_open) is { } problem) return Refuse(Sentences.Of(problem));
-        Tell(done);
-        return Success;
+        var problem = await _open!.Service.ApplyAsync(wanted).WaitAsync(stop);
+        if (problem is null) _wanted = wanted;
+        return problem;
     }
 
     private int Switch(Command command, ImmutableArray<string> arguments, bool isOn, Action<bool> set)
@@ -336,7 +423,7 @@ internal sealed class CommandLine(CommandLineParts parts)
         if (_open is not null)
         {
             await _open.Service.DisposeAsync();
-            _open.Close();
+            await _open.CloseAsync();
         }
 
         if (_narrator is not null) await _narrator.DisposeAsync();

@@ -61,6 +61,10 @@ public enum ReasonCode
     HelperTooSlow,
 
     // What the connection covers
+
+    /// <summary>It is planned and not there yet. Known before anything starts.</summary>
+    NotInThisVersion,
+
     TunnelStartFailed,
     TunnelStopped,
     TunnelNotCarrying,

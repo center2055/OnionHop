@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 
 namespace OnionHop.Core.Net;
 
@@ -23,6 +24,24 @@ internal static class HomeNetwork
     public static bool IsAtHome(IPAddress address) => IPAddress.IsLoopback(address) || IsIn(Private, address) || IsIn(Local, address);
 
     public static bool IsBeyondTor(IPAddress address) => IsAtHome(address) || IsIn(Unreachable, address);
+
+    /// <summary>Past Tor. No website learns of it, only the device.</summary>
+    /// <exception cref="RefusedException">The device does not answer.</exception>
+    public static async Task<NetworkStream> ConnectAsync(IPEndPoint device, CancellationToken cancel)
+    {
+        var socket = new Socket(device.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+        try
+        {
+            await socket.ConnectAsync(device, cancel).ConfigureAwait(false);
+            return new NetworkStream(socket, ownsSocket: true);
+        }
+        catch (Exception error)
+        {
+            socket.Dispose();
+            if (error is SocketException) throw new RefusedException(ErrorPage.NobodyAtHome);
+            throw;
+        }
+    }
 
     private static bool IsIn(IReadOnlyList<IPNetwork> networks, IPAddress address) => networks.Any(network => network.Contains(address));
 }

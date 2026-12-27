@@ -60,7 +60,9 @@ public sealed class ReportTests
             ! The connection was lost and is being made again. Tor ended by itself.
             ! There is no internet right now. OnionHop goes on when it is back.
             Connected via direct.  IP 192.0.2.7   SOCKS 127.0.0.1:9050   HTTP 127.0.0.1:9080
-            ! The proxy of the system is not set, so tell your programs where Tor is: SOCKS 127.0.0.1:9050   HTTP 127.0.0.1:9080
+            ! Another program has changed the proxy of the system. Programs that use it do not go through Tor any more. Tor is at SOCKS 127.0.0.1:9050   HTTP 127.0.0.1:9080
+            ! The chosen exit relay is gone, so another one is used until it is back.
+            ! A part of the block is missing, so something may get out past Tor.
             ! It is not certain that everything goes through the tunnel.
             ! Nothing goes through the tunnel.
             ! Not connected. The tunnel ended by itself.
@@ -71,21 +73,34 @@ public sealed class ReportTests
                 stands with { State = new ConnectionState.Reconnecting(new Reason(ReasonCode.EngineStopped), null, Noon) },
                 stands with { State = new ConnectionState.NoInternet(Noon) },
                 stands,
-                stands with { SystemProxyOn = false },
-                stands with { SystemProxyOn = false, Traffic = new TrafficCount(1, 1) },
+                stands with { SystemProxyOn = false, Notices = ConnectionNotices.SystemProxyTakenAway },
+                stands with { SystemProxyOn = false, Notices = ConnectionNotices.SystemProxyTakenAway, Traffic = new TrafficCount(1, 1) },
+                stands with { Notices = ConnectionNotices.OtherExit },
+                stands with { Notices = ConnectionNotices.OtherExit | ConnectionNotices.BlockDamaged },
                 stands with { Tunnel = TunnelCarrying.NotSure },
                 stands with { Tunnel = TunnelCarrying.No },
                 stands with { Tunnel = TunnelCarrying.No, Traffic = new TrafficCount(1, 1) },
                 Of(new ConnectionState.Failed(FailureReport.Of(new Reason(ReasonCode.TunnelStopped))))).Split('\n').Skip(1).Aggregate((a, b) => $"{a}\n{b}"));
     }
 
-    /// <summary>A server has no desktop, so nothing could be set there. The connection stands, and one line says what to do.</summary>
+    /// <summary>It is known before the first data comes. A connection that is made again says nothing new.</summary>
     [Fact]
-    public void A_proxy_that_could_not_be_set_is_said_once()
+    public void Every_notice_is_said_once_and_stays_in_the_status() => Assert.All(Enum.GetValues<ConnectionNotices>().Where(notice => notice != ConnectionNotices.None), notice =>
     {
-        var stands = Standing(Exit) with { SystemProxyOn = false };
-        Assert.Contains("! The proxy of the system is not set", Told(stands), StringComparison.Ordinal);
-        Assert.DoesNotContain("The proxy of the system", Told(stands with { Coverage = new Coverage.PortOnly() }), StringComparison.Ordinal);
+        var stands = Standing(Exit) with { Notices = notice };
+        var again = stands with { State = new ConnectionState.Reconnecting(new Reason(ReasonCode.EngineStopped), null, null) };
+        var early = stands with { State = new ConnectionState.Checking(Try(1, Way.Direct)) };
+        var said = TextReport.News(Snapshot.Off with { Notices = ConnectionNotices.None }, early).Single(line => line.IsProblem).Text;
+        Assert.Equal(2, Told(early, stands, again, stands).Split(said).Length);
+        Assert.Contains(TextReport.Dashboard(stands, Noon), line => line == $"  Attention   : {said}");
+    });
+
+    /// <summary>With another country at every page, any address here would be wrong half of the time.</summary>
+    [Fact]
+    public void An_engine_that_does_not_tell_its_exit_is_said_once()
+    {
+        var quiet = Standing(null) with { Route = RouteInfo.Unknown with { Knowledge = RouteKnowledge.EngineDoesNotTell } };
+        Assert.Equal(2, Told(Standing(null), quiet, quiet with { Traffic = new TrafficCount(1, 1) }).Split("ArtiHop does not tell where it comes out").Length);
     }
 
     [Fact]
@@ -162,7 +177,7 @@ public sealed class ReportTests
         Assert.Equal("obfs4 (your own)", Sentences.Of(new Way(Transport.Obfs4, BridgeOrigin.Own)));
     }
 
-    private static Attempt Try(int number, Way way) => new(number, way, AttemptOrigin.General, Noon, TimeSpan.Zero, 0, BootstrapStage.NotStarted, 0, 0, 0, AttemptResult.Running, null);
+    private static Attempt Try(int number, Way way) => new(number, way, AttemptOrigin.General, Noon, TimeSpan.Zero, 0, BootstrapStage.NotStarted, 0, 0, AttemptResult.Running, null);
 
     private static Attempt Up(Attempt attempt, int percent) => attempt with { Percent = percent, Reached = BootstrapStages.Of(percent) };
 
