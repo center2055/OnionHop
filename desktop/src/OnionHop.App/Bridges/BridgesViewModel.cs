@@ -140,7 +140,7 @@ internal sealed partial class BridgesViewModel : ObservableObject, IDisposable
             return Task.CompletedTask;
         }
 
-        if (!_isPublic && Testable(_rows.Shown).IsEmpty) EnterPublic(isNew: false);
+        if (!_isPublic && Testable(_rows.Shown).IsEmpty) EnterPublic();
         return TestAsync(Testable(_rows.Shown), _isPublic ? TestLimits.Search : TestLimits.EveryOne);
     }
 
@@ -375,7 +375,7 @@ internal sealed partial class BridgesViewModel : ObservableObject, IDisposable
         if (news is BridgeNews.Lists(var result))
         {
             CloseSheet();
-            EnterPublic(isNew: true);
+            EnterPublic();
             Say(texts => new Foot(WordsOf(result, texts), []));
             return;
         }
@@ -397,15 +397,11 @@ internal sealed partial class BridgesViewModel : ObservableObject, IDisposable
         Sheet = sheet(_look.Texts);
     }
 
-    /// <summary>Closing the search keeps what it has found, until OnionHop ends.</summary>
-    private void EnterPublic(bool isNew)
+    /// <summary>What a search has found stays until OnionHop ends, also when there are other lists or another country now.</summary>
+    private void EnterPublic()
     {
-        if (isNew || _public.All.IsEmpty)
-        {
-            var tests = TestsOf(_public.All);
-            _public = _public.With(_public.All.Where(HasAnswered).Concat(_parts.Connection.BridgesToSearch(Country).Select(line => new OwnBridge(line.Raw)))).WithTests(tests);
-        }
-
+        var tests = TestsOf(_public.All);
+        _public = _public.With(_public.All.Where(HasAnswered).Concat(_parts.Connection.BridgesToSearch(Country).Select(line => new OwnBridge(line.Raw)))).WithTests(tests);
         Enter(isPublic: true);
     }
 

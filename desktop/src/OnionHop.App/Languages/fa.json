@@ -352,6 +352,7 @@
   "bridge.gone": "پل حذف شد",
   "bridge.fronts": "آدرس‌های پوششی خودتان",
   "bridge.frontsHint": "SNI. OnionHop خودش آن‌ها را بررسی می‌کند.",
+  "bridge.frontsNone": "هیچ‌کدام",
   "bridge.scanSeen": "اسکن بدون Tor با پل‌ها تماس می‌گیرد. ارائه‌دهنده شما این را می‌بیند.",
   "bridge.pasteTitle": "خط‌های پل را جای‌گذاری کنید",
   "bridge.pasteText": "هر پل در یک خط، از کسی که به او اعتماد دارید یا از bridges.torproject.org.",

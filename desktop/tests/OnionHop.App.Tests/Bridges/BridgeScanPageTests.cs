@@ -25,7 +25,7 @@ public sealed class BridgeScanPageTests
         Answer(bench, scan => scan.IsSilent(2));
 
         Assert.Equal((true, "Tested: 2 of 5. Answers: 1."), (bench.Bridges.Ui.IsScanning, bench.Bridges.Ui.ScanLine));
-        Assert.Equal(["no answer", "testing", "testing", "testing", "30 ms"], bench.Bridges.Rows.Select(row => row.Ui.Ping.Replace('\u00A0', ' ').Trim('\u2066', '\u2069')));
+        Assert.Equal(["no answer", "testing", "testing", "testing", "30 ms"], bench.Bridges.Rows.Select(row => Plain(row.Ui.Ping)));
         Assert.Equal((before, BridgeSamples.Five), (Addresses(bench), bench.Data.Bridges.Current));
 
         Answer(bench, scan => scan.End());
@@ -142,6 +142,22 @@ public sealed class BridgeScanPageTests
         Assert.False(bench.Bridges.Ui.IsPublic);
     }
 
+    [AvaloniaFact]
+    public async Task Newly_loaded_lists_keep_what_the_search_has_found()
+    {
+        await using var bench = await OpenPublicAsync();
+        Answer(bench, scan => scan.IsSilent(0));
+        Answer(bench, scan => scan.Works(1, 60));
+        Answer(bench, scan => scan.End());
+        var (silent, answering) = (bench.Connection.Scan!.Asked[0], bench.Connection.Scan.Asked[1]);
+        bench.Connection.Public = [silent, BridgeSamples.Line(BridgeSamples.Obfs4("198.51.100.61:443", 60))];
+        bench.Tell(Home.Homes.Connected());
+
+        await bench.Bridges.LoadCommand.ExecuteAsync(null);
+
+        Assert.Equal([(answering.Raw, "60 ms"), (bench.Connection.Public[1].Raw, "not tested"), (silent.Raw, "no answer")], bench.Bridges.Rows.Select(row => (row.Bridge.Text, Plain(row.Ui.Ping))));
+    }
+
     /// <summary>#70: the search must not replace what the user has.</summary>
     [AvaloniaFact]
     public async Task Public_bridges_that_answer_are_put_beside_the_own_ones()
@@ -171,6 +187,9 @@ public sealed class BridgeScanPageTests
         Assert.Equal(["192.0.2.12:9001"], bench.Bridges.Chosen.SelectedItems.Select(row => row!.Ui.Address));
         Assert.Equal("192.0.2.12:9001", bench.Bridges.Ui.Foot.Text);
     }
+
+    /// <summary>Without the signs that nobody sees.</summary>
+    private static string Plain(string text) => text.Replace('\u00A0', ' ').Trim('\u2066', '\u2069');
 
     private static string Addresses(AppBench bench) => string.Join(' ', bench.Bridges.Rows.Select(row => row.Ui.Address));
 

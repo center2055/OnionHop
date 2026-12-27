@@ -13,11 +13,11 @@ internal sealed class FakeFiles : ITextFiles
 
     public string? Written { get; private set; }
 
-    public Task<string?> ReadAsync() => IsBroken ? Task.FromException<string?>(new IOException("broken")) : Task.FromResult(Text);
+    public Task<string?> ReadAsync() => IsBroken ? Task.FromException<string?>(new IOException("The letter of Jane 192.0.2.7.txt cannot be used")) : Task.FromResult(Text);
 
     public Task WriteAsync(string name, string text)
     {
-        if (IsBroken) return Task.FromException(new IOException("broken"));
+        if (IsBroken) return Task.FromException(new IOException("The letter of Jane 192.0.2.7.txt cannot be used"));
         Written = text;
         return Task.CompletedTask;
     }

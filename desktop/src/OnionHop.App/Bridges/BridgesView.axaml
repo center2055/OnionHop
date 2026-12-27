@@ -67,7 +67,7 @@
       <Setter Property="Grid.Column" Value="2" />
       <Setter Property="Width" Value="112" />
       <Setter Property="Margin" Value="12,0,0,0" />
-      <Setter Property="TextAlignment" Value="Right" />
+      <Setter Property="TextAlignment" Value="End" />
     </Style>
     <Style Selector="TextBlock.tested">
       <Setter Property="Foreground" Value="{DynamicResource SoftBrush}" />
@@ -118,6 +118,12 @@
       <Setter Property="Width" Value="304" />
       <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
+    <Style Selector="Grid#Use">
+      <Setter Property="Margin" Value="0,14" />
+    </Style>
+    <Style Selector="Window.small Grid#Use">
+      <Setter Property="Margin" Value="0,8,0,14" />
+    </Style>
     <Style Selector="StackPanel#Actions">
       <Setter Property="Grid.Column" Value="1" />
       <Setter Property="Margin" Value="10,22,0,0" />
@@ -151,7 +157,7 @@
       <TextBlock MaxWidth="736" HorizontalAlignment="Left" Classes="soft" Text="{DynamicResource bridge.lead}" />
 
       <Border Padding="{DynamicResource StripPadding}" Classes="card">
-        <Grid Margin="0,14" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+        <Grid Name="Use" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
           <c:PickField Name="WayField" Title="{DynamicResource bridge.usedOnHome}" Classes.live="{Binding Ui.Way.IsLive}" Hint="{Binding Ui.Way.Hint}" IsOpen="{Binding Choices.IsWayOpen}" Text="{Binding Ui.Way.Text}">
             <StackPanel>
               <c:Notice Margin="10,6,10,8" IsVisible="{Binding Choices.IsWayUsed}" Text="{DynamicResource choice.reconnects}" />

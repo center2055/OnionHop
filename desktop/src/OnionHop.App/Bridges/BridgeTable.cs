@@ -26,7 +26,7 @@ internal sealed class BridgeTable : ListBox
     public override bool UpdateSelectionFromEvent(Control container, RoutedEventArgs eventArgs)
     {
         var isOnlyOne = Selection.Count == 1 && container is ListBoxItem { IsSelected: true };
-        if (isOnlyOne && eventArgs is PointerEventArgs { KeyModifiers: KeyModifiers.None })
+        if (isOnlyOne && eventArgs is PointerEventArgs { KeyModifiers: KeyModifiers.None } pointer && !pointer.Properties.IsRightButtonPressed && ShouldTriggerSelection(container, pointer))
         {
             Selection.Clear();
             eventArgs.Handled = true;
