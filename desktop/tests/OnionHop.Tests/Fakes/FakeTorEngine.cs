@@ -66,6 +66,9 @@ internal sealed class FakeTorSession(CallLog calls, Func<Task> onStop, Action on
     /// <summary>Runs inside every question that can be cancelled.</summary>
     public Func<CancellationToken, Task> OnQuestion { get; set; } = _ => Task.CompletedTask;
 
+    /// <summary>Runs before Tor tells its relays.</summary>
+    public Func<CancellationToken, Task> OnReadRoute { get; set; } = _ => Task.CompletedTask;
+
     public RouteInfo Route { get; set; } = RouteInfo.Unknown;
 
     public TrafficCount? Traffic { get; set; } = new(0, 0);
@@ -90,7 +93,11 @@ internal sealed class FakeTorSession(CallLog calls, Func<Task> onStop, Action on
 
     public Task<Reason?> SetNetworkAsync(bool enabled, CancellationToken cancel) => ChangeAsync(enabled ? "let Tor go on" : "pause Tor", AnswerToOtherChanges, cancel);
 
-    public Task<RouteInfo> ReadRouteAsync(CancellationToken cancel) => Task.FromResult(Route);
+    public async Task<RouteInfo> ReadRouteAsync(CancellationToken cancel)
+    {
+        await OnReadRoute(cancel);
+        return Route;
+    }
 
     public Task<TrafficCount?> ReadTrafficAsync(CancellationToken cancel) => Task.FromResult(Traffic);
 

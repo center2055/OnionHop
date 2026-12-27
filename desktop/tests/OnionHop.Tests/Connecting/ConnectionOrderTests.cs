@@ -3,6 +3,7 @@ using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Planning;
 using OnionHop.Tests.Bridges;
+using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Planning;
 using OnionHop.Tunnel;
 
@@ -65,6 +66,23 @@ public sealed class ConnectionOrderTests
             await bench.DisconnectAsync();
             Assert.False(bench.AreFilesInUse);
         }
+    }
+
+    /// <summary>A program finds a closed door then, and not one behind which nothing answers.</summary>
+    [Fact]
+    public async Task Our_ports_are_closed_before_Tor_ends()
+    {
+        await using var bench = new ConnectionBench();
+        var (port, wasClosed) = (0, false);
+        bench.Engine.OnStop = async () =>
+        {
+            await FakeTorLab.UntilFreeAsync(port);
+            wasClosed = true;
+        };
+        port = (await bench.ConnectedAsync()).Ports!.Http!.Value;
+
+        await bench.DisconnectAsync();
+        Assert.True(wasClosed);
     }
 
     [Theory]

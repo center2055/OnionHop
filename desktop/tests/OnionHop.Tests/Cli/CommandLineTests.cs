@@ -85,6 +85,28 @@ public sealed class CommandLineTests : IAsyncDisposable
         Assert.Contains("Tor is gone", _bench.Calls.All);
     }
 
+    /// <summary>A script that only tries it wants to know where it comes out, and Tor tells that a moment later.</summary>
+    [Fact]
+    public async Task The_address_is_waited_for_before_the_end()
+    {
+        var gate = new TaskCompletionSource();
+        var usual = _bench.Engine.Script;
+        _bench.Engine.Script = session =>
+        {
+            // The first question belongs to the check.
+            var questions = 0;
+            session.OnReadRoute = cancel => ++questions == 1 ? Task.CompletedTask : gate.Task.WaitAsync(cancel);
+            usual(session);
+        };
+        var run = _bench.StartAsync("connect", "--hold", "off");
+        await _bench.SeesAsync("Connected via direct");
+        Assert.DoesNotContain("Tor exit IP", _bench.Output, StringComparison.Ordinal);
+
+        gate.SetResult();
+        Assert.Equal(ExitCodes.Success, await run);
+        Assert.Contains("Tor exit IP: 192.0.2.7\n", _bench.Output, StringComparison.Ordinal);
+    }
+
     /// <summary>It gives no answer to that question, so nothing is worth waiting for, and any address would be a guess.</summary>
     [Fact]
     public async Task ArtiHop_says_once_that_nobody_knows_its_exit()
@@ -230,6 +252,13 @@ public sealed class CommandLineTests : IAsyncDisposable
 
         // The refused country is forgotten, or the next change would ask for it again.
         Assert.Single(_bench.Calls.All, call => call.StartsWith("change exit", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_change_keeps_what_was_changed_before()
+    {
+        await _bench.TypeAsync("connect", "exit-country de", "proxy off", "proxy on");
+        Assert.Equal(["change exit to Country { Code = DE }"], _bench.Calls.All.Where(call => call.StartsWith("change exit", StringComparison.Ordinal)));
     }
 
     /// <summary>Tor stays as it is, so downloads through its port go on.</summary>
