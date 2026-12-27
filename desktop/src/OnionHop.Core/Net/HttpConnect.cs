@@ -18,8 +18,8 @@ internal static class HttpConnect
         var login = user is null ? "" : $"Proxy-Authorization: Basic {Convert.ToBase64String(Encoding.UTF8.GetBytes($"{user}:{password}"))}\r\n";
         await proxy.WriteAsync(Encoding.ASCII.GetBytes($"CONNECT {place} HTTP/1.1\r\nHost: {place}\r\n{login}\r\n"), cancel).ConfigureAwait(false);
 
-        // The number stands behind the first blank: HTTP/1.1 200 OK.
-        var words = (await ReadHeadAsync(proxy, cancel).ConfigureAwait(false)).Split(' ', 3);
+        // The number stands behind the first blank: HTTP/1.1 200 OK. Some proxies leave the word out, and Tor takes that too.
+        var words = (await ReadHeadAsync(proxy, cancel).ConfigureAwait(false)).Split([' ', '\r'], 3);
         if (words is [_, "407", ..]) throw new LoginRefusedException();
         if (words is not [_, "200", ..]) throw new IOException($"The proxy answers {(words is [_, { Length: 3 } code, ..] && code.All(char.IsAsciiDigit) ? code : "something else")}");
     }
