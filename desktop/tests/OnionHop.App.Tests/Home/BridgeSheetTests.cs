@@ -126,10 +126,10 @@ public sealed class BridgeSheetTests
 
         if (connects) bench.Tell(Snapshots.Connecting);
         else await PressAsync(bench, "Cancel");
-        await asking;
         bench.Settle();
 
         Assert.Equal((true, null), (isOver, bench.Home.Sheet));
+        await asking;
     }
 
     /// <summary>Each step of it is a new sheet, and the button that had the focus goes with the old one.</summary>
