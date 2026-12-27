@@ -16,13 +16,19 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     private readonly Action<Func<Snapshot, Snapshot>> _tell;
     private readonly Action<RunEvent> _post;
     private readonly Action<string> _log;
-    private readonly Channel<HelperEvent> _said = Channel.CreateUnbounded<HelperEvent>(new UnboundedChannelOptions { SingleReader = true });
+
+    /// <summary>What the helper has said, and between it what was done here. So nobody takes the end of an old tunnel for that of a new one.</summary>
+    private readonly Channel<Func<Task>> _inOrder = Channel.CreateUnbounded<Func<Task>>(new UnboundedChannelOptions { SingleReader = true });
+
     private readonly Task _hearing;
     private volatile Standing? _standing;
     private volatile bool _isTorReady;
 
-    /// <summary>The helper has said that the tunnel runs, or has started it for us. Only then its end is news.</summary>
-    private volatile bool _isUp;
+    /// <summary>
+    /// Whether the helper has said that the tunnel runs, and whether its program has ended since. Only then its end is news.
+    /// Both change only when it is their turn.
+    /// </summary>
+    private bool _isUp, _isAway;
 
     private sealed record Standing(RoutingPlan Plan, ConnectionRequest Request);
 
@@ -49,12 +55,11 @@ internal sealed class TunnelKeeper : IAsyncDisposable
 
         // Noted before the change, because a tunnel that only half stands has to be undone as well.
         var plan = _parts.Plan(needs);
-        _isUp = false;
+        await BeforeOwnChangeAsync().ConfigureAwait(false);
         _standing = new Standing(plan, request);
         if (await _parts.Host.StartAsync(plan, request.Block, cancel).ConfigureAwait(false) is { } problem) return problem;
         if (before is { Request.Block: true } && !request.Block && await ReleaseAsync().ConfigureAwait(false) is { } closed) return closed;
 
-        _isUp = true;
         _tell(now => now with { TrafficBlocked = request.Block, Notices = now.Notices & ~ConnectionNotices.BlockDamaged });
         await SendTorReadyAsync().ConfigureAwait(false);
         return null;
@@ -91,7 +96,7 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     public async Task EndAsync(bool keepBlock)
     {
         if (_standing is null) return;
-        _isUp = false;
+        await BeforeOwnChangeAsync().ConfigureAwait(false);
         var keeps = keepBlock && _standing.Request.Block;
         _standing = null;
         if (await _parts.Host.StopAsync(keeps).ConfigureAwait(false) is { } problem) throw new ReasonException(problem);
@@ -106,53 +111,82 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _parts.Host.Happened -= Hear;
-        _said.Writer.TryComplete();
+        _inOrder.Writer.TryComplete();
         await _hearing.ConfigureAwait(false);
     }
 
-    private void Hear(HelperEvent said) => _said.Writer.TryWrite(said);
+    private void Hear(HelperEvent said) => _inOrder.Writer.TryWrite(() => TakeAsync(said));
+
+    /// <summary>What the tunnel does from now on was wanted. Done when everything that was said before has been heard.</summary>
+    private Task BeforeOwnChangeAsync()
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _inOrder.Writer.TryWrite(() =>
+        {
+            _isUp = false;
+            done.SetResult();
+            return Task.CompletedTask;
+        });
+        return done.Task;
+    }
 
     private async Task HearAsync()
     {
-        var isAway = false;
-        await foreach (var said in _said.Reader.ReadAllAsync().ConfigureAwait(false))
+        await foreach (var next in _inOrder.Reader.ReadAllAsync().ConfigureAwait(false))
         {
-            switch (said)
+            try
             {
-                case HelperEvent.CoreExited exited:
-                    isAway = true;
-                    _log($"The tunnel program ended with {exited.Code}, {exited.Problem}");
-                    await _engine.PauseAsync().ConfigureAwait(false);
-                    await TellTorReadyAsync(ready: false).ConfigureAwait(false);
-                    if (_isUp) _tell(now => now with { Tunnel = TunnelCarrying.No });
-                    break;
-
-                case HelperEvent.StateChanged(var state):
-                    ShowBlock(state.Blocking);
-                    if (state.Tunnel == TunnelState.Running)
-                    {
-                        _isUp = true;
-                        if (!isAway) break;
-                        isAway = false;
-                        await _engine.GoOnAsync().ConfigureAwait(false);
-                        _post(new RunEvent.TunnelBack());
-                    }
-                    else if (state.Tunnel == TunnelState.Off && _isUp)
-                    {
-                        _isUp = false;
-                        _post(new RunEvent.TunnelLost(new Reason(ReasonCode.TunnelStopped)));
-                    }
-
-                    break;
-
-                case HelperEvent.ListLeftOut(var name):
-                    _log($"The tunnel runs without the list {name}, because it could not be read");
-                    break;
-
-                case HelperEvent.LogLine(var text):
-                    _log(text);
-                    break;
+                await next().ConfigureAwait(false);
             }
+            catch (Exception error)
+            {
+                // The next word can be that the tunnel is gone, so it goes on whatever happens.
+                _log($"Unexpected while hearing the helper: {error}");
+            }
+        }
+    }
+
+    private async Task TakeAsync(HelperEvent said)
+    {
+        switch (said)
+        {
+            case HelperEvent.CoreExited exited:
+                _log($"The tunnel program ended with {exited.Code}, {exited.Problem}");
+                if (!_isUp || _isAway) break;
+                _isAway = true;
+                _tell(now => now with { Tunnel = TunnelCarrying.No });
+
+                // Said first, because a look at a Tor that is paused sees no page.
+                _post(new RunEvent.TunnelAway());
+                await _engine.PauseAsync().ConfigureAwait(false);
+                await TellTorReadyAsync(ready: false).ConfigureAwait(false);
+                break;
+
+            case HelperEvent.StateChanged(var state):
+                ShowBlock(state.Blocking);
+                if (state.Tunnel == TunnelState.Running)
+                {
+                    _isUp = true;
+                    if (!_isAway) break;
+                    _isAway = false;
+                    await _engine.GoOnAsync().ConfigureAwait(false);
+                    _post(new RunEvent.TunnelBack());
+                }
+                else if (state.Tunnel == TunnelState.Off && _isUp)
+                {
+                    _isUp = false;
+                    _post(new RunEvent.TunnelLost(new Reason(ReasonCode.TunnelStopped)));
+                }
+
+                break;
+
+            case HelperEvent.ListLeftOut(var name):
+                _log($"The tunnel runs without the list {name}, because it could not be read");
+                break;
+
+            case HelperEvent.LogLine(var text):
+                _log(text);
+                break;
         }
     }
 

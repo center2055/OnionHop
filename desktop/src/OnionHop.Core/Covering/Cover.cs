@@ -60,8 +60,13 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
 
         if (await _systemProxy.BeginAsync(needs.Request.Coverage, _entrances.Ports!, cancel).ConfigureAwait(false) is { } notSet) return notSet;
 
+        if (needsTunnel) return null;
+
         // The old one goes only when the new one stands, else the browser would be out in the open for a moment.
-        if (!needsTunnel) await _tunnel.EndAsync(keepBlock: false).ConfigureAwait(false);
+        await _tunnel.EndAsync(keepBlock: false).ConfigureAwait(false);
+
+        // It may have been away just now, and Tor waits for it.
+        await engine.GoOnAsync().ConfigureAwait(false);
         return null;
     }
 

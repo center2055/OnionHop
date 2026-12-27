@@ -61,9 +61,15 @@ internal sealed class EngineSlot
         return SetNetworkAsync(enabled: false);
     }
 
+    /// <summary>Does nothing if there is no pause.</summary>
     public Task GoOnAsync()
     {
-        lock (_lock) _isPaused = false;
+        lock (_lock)
+        {
+            if (!_isPaused) return Task.CompletedTask;
+            _isPaused = false;
+        }
+
         return SetNetworkAsync(enabled: true);
     }
 

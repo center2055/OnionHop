@@ -53,6 +53,7 @@ internal sealed class Watcher : IAsyncDisposable
     /// <summary>Since when nobody answers. Only a page ends that, whatever else Tor takes meanwhile.</summary>
     private DateTimeOffset? _offlineSince;
     private int _ticks;
+    private bool _isTunnelAway;
 
     /// <param name="run">What it shares with the rest of the connection.</param>
     /// <param name="routes">Has the limit for new routes, which also counts after a reconnect.</param>
@@ -86,7 +87,7 @@ internal sealed class Watcher : IAsyncDisposable
             _over.Token.ThrowIfCancellationRequested();
             if (_link.Session.Exited.IsCompleted) return new WatchEnd.Lost(await _link.Session.Exited.ConfigureAwait(false));
 
-            if (_look is { IsCompleted: true } && await TakeLookAsync().ConfigureAwait(false) is { } lost) return lost;
+            // Before the look, because it can say why that look saw nothing.
             if (said.IsCompleted)
             {
                 while (_run.Inbox.TryRead(out var news))
@@ -97,6 +98,7 @@ internal sealed class Watcher : IAsyncDisposable
                 said = _run.Inbox.WaitToReadAsync(_over.Token).AsTask();
             }
 
+            if (_look is { IsCompleted: true } && await TakeLookAsync().ConfigureAwait(false) is { } lost) return lost;
             if (tick.IsCompleted)
             {
                 await TickAsync().ConfigureAwait(false);
@@ -117,7 +119,7 @@ internal sealed class Watcher : IAsyncDisposable
     {
         if (await _link.Session.ReadTrafficAsync(_over.Token).ConfigureAwait(false) is { } traffic) _run.Tell(now => now with { Traffic = traffic });
         if (++_ticks % TicksBetweenProxyLooks == 0) await _run.Cover.LookAsync(_over.Token).ConfigureAwait(false);
-        if (_look is null && _run.Parts.Time.GetUtcNow() >= _nextLook)
+        if (_look is null && !_isTunnelAway && _run.Parts.Time.GetUtcNow() >= _nextLook)
         {
             BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, cancel));
         }
@@ -145,7 +147,14 @@ internal sealed class Watcher : IAsyncDisposable
                 _nextLook = _run.Parts.Time.GetUtcNow() + UntilNetworkSettles;
                 return null;
 
+            case RunEvent.TunnelAway:
+                // A paused Tor has no page to show, and that says nothing about it.
+                _isTunnelAway = true;
+                await StopLookAsync().ConfigureAwait(false);
+                return null;
+
             case RunEvent.TunnelBack:
+                _isTunnelAway = false;
                 await StopLookAsync().ConfigureAwait(false);
                 BeginLook(cancel => _check.ComeBackAsync(_link, _request.Expert.SocksPort, cancel));
                 return null;
@@ -189,7 +198,7 @@ internal sealed class Watcher : IAsyncDisposable
         await StopLookAsync().ConfigureAwait(false);
         (_exit, _route) = (null, RouteInfo.Unknown);
         ShowLink();
-        BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, cancel));
+        if (!_isTunnelAway) BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, cancel));
     }
 
     private void BeginLook(Func<CancellationToken, Task<Look>> look)

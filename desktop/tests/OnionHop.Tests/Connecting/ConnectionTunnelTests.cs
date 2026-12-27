@@ -1,4 +1,5 @@
 using OnionHop.Core.Bridges;
+using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
 using OnionHop.Tunnel;
 
@@ -21,7 +22,8 @@ public sealed class ConnectionTunnelTests
         var before = bench.Calls.All.Length;
 
         bench.Helper.Say(Exited);
-        Assert.Equal(TunnelCarrying.No, (await bench.UntilAsync(shot => shot.Tunnel == TunnelCarrying.No)).Tunnel);
+        await bench.UntilAsync(shot => shot.Tunnel == TunnelCarrying.No);
+        await bench.RunUntilAsync(_ => bench.Calls.All.Length == before + 2, step: 0);
         Assert.Equal(["pause Tor", "Tor is not ready"], bench.Calls.All[before..]);
         bench.Helper.Say(StartsAgain);
         bench.Helper.Say(IsBack);
@@ -55,6 +57,79 @@ public sealed class ConnectionTunnelTests
 
         Assert.True((await bench.UntilConnectedAsync(2)).TrafficBlocked);
         Assert.DoesNotContain(bench.Calls.All, call => call.StartsWith("stop tunnel", StringComparison.Ordinal));
+    }
+
+    /// <summary>A paused Tor has no page to show. That says nothing about it, and a new one would only have to begin again.</summary>
+    [Theory]
+    [InlineData("a look is due")]
+    [InlineData("a look is running")]
+    [InlineData("the network changes")]
+    [InlineData("a new route")]
+    public async Task While_the_tunnel_program_is_away_nobody_looks_whether_Tor_carries(string what)
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Blocked);
+        var asks = new TaskCompletionSource();
+        var isPaused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bench.OnCheck = async _ =>
+        {
+            asks.TrySetResult();
+            await isPaused.Task;
+            return new Reason(ReasonCode.NoTraffic);
+        };
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected { Exit: not null });
+        bench.Time.Advance(TimeSpan.FromSeconds(295));
+        if (what == "a look is running") await bench.RunUntilAsync(_ => asks.Task.IsCompleted);
+        bench.Engine.Session.OnQuestion = _ =>
+        {
+            isPaused.TrySetResult();
+            return Task.CompletedTask;
+        };
+        bench.Helper.Say(Exited);
+        await isPaused.Task;
+        if (what == "the network changes") bench.Network.MoveTo(new NetworkKey("other"));
+        if (what == "a new route") Assert.IsType<NewRouteResult.Taken>(await bench.Service.NewRouteAsync());
+        await bench.RunForAsync(20);
+        Assert.Equal(what == "a look is running", asks.Task.IsCompleted);
+
+        bench.OnCheck = _ => Task.FromResult<Reason?>(null);
+        bench.Helper.Say(IsBack);
+        await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes });
+        Assert.DoesNotContain(bench.States, state => state is "Reconnecting" or "NoInternet");
+        Assert.Single(bench.Engine.Starts);
+    }
+
+    /// <summary>Without the tunnel nobody would ever tell Tor to go on.</summary>
+    [Fact]
+    public async Task Whoever_gives_up_the_tunnel_while_it_is_away_gets_his_Tor_back()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Blocked);
+        bench.Helper.Say(Exited);
+        await bench.RunUntilAsync(_ => bench.Calls.All.Contains("pause Tor"), step: 0);
+
+        await bench.ConnectAsync(ConnectionBench.Request);
+
+        await bench.RunUntilAsync(shot => shot is { State: ConnectionState.Connected, SystemProxyOn: true } && bench.Calls.All.Contains("let Tor go on"), step: 0);
+        await bench.RunForAsync(5);
+        Assert.Equal(1, bench.Calls.All.Count(call => call == "let Tor go on"));
+    }
+
+    /// <summary>The first start can need several goes. Tor stands outside of it then and loses nothing.</summary>
+    [Fact]
+    public async Task A_tunnel_program_that_ends_before_the_tunnel_stood_does_not_pause_Tor()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Helper.OnCall = (call, _) =>
+        {
+            if (call == "start tunnel") bench.Helper.Say(Exited);
+            return Task.CompletedTask;
+        };
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+        await bench.RunForAsync(3);
+
+        Assert.DoesNotContain("pause Tor", bench.Calls.All);
+        Assert.Equal(["Tor is ready", "check tunnel"], bench.Calls.All[^2..]);
     }
 
     [Fact]

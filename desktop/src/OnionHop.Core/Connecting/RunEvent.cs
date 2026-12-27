@@ -18,6 +18,9 @@ internal abstract record RunEvent
     /// <summary>Another cable, Wi-Fi or VPN, or none any more.</summary>
     public sealed record NetworkChanged : RunEvent;
 
+    /// <summary>The tunnel program has ended and is being started again. Until then Tor is paused.</summary>
+    public sealed record TunnelAway : RunEvent;
+
     /// <summary>The tunnel program had ended and runs again.</summary>
     public sealed record TunnelBack : RunEvent;
 
