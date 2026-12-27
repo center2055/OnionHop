@@ -285,6 +285,23 @@ public sealed class ConnectionTunnelTests
         Assert.Contains("Reconnecting", bench.States);
     }
 
+    [Fact]
+    public async Task An_engine_that_ends_while_the_tunnel_is_looked_at_again_is_never_called_connected()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+        bench.OnTunnelCheck = _ =>
+        {
+            if (bench.Engine.Starts.Count == 2) bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+            return Task.FromResult(TunnelCarrying.Yes);
+        };
+        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+
+        await bench.RunUntilAsync(shot => bench.Engine.Starts.Count == 3 && shot.State is ConnectionState.Connected);
+
+        Assert.Equal(2, bench.States.Count(state => state == "Connected"));
+    }
+
     /// <summary>
     /// The bridge program finds the names of its bridges only if the tunnel knows them. The old plan does not, so with it the
     /// new Tor would never get out.
