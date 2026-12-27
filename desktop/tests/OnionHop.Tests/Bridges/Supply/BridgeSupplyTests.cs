@@ -244,6 +244,21 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         Assert.Equal(BridgeList.Read(ListText.Of(Transport.Obfs4, 60)).ToHashSet(), _bench.List(Transport.Obfs4).ToHashSet());
     }
 
+    /// <summary>A place that is blocked can cost half a minute each time, and the user waits.</summary>
+    [Fact]
+    public async Task A_place_that_does_not_answer_is_asked_only_once()
+    {
+        foreach (var kind in PublicLists.Kinds) _bench.Says($"{SupplyBench.SecondPlace}{PublicLists.NameOf(kind)}_tested.txt", ListText.Of(kind, 60));
+        _bench.Pages.TryRemove($"{SupplyBench.SecondPlace}vanilla_tested.txt", out _);
+        Assert.Equal(LoadResult.Loaded, await Supply.LoadNewListsAsync(new WebWay.Direct(), null, Cancel));
+        Assert.Equal(
+            [
+                $"{SupplyBench.GitHub}obfs4_tested.txt", $"{SupplyBench.SecondPlace}obfs4_tested.txt", $"{SupplyBench.SecondPlace}webtunnel_tested.txt",
+                $"{SupplyBench.SecondPlace}vanilla_tested.txt", $"{SupplyBench.GitHub}vanilla_tested.txt",
+            ],
+            _bench.AskedPages);
+    }
+
     [Theory]
     [InlineData("{}")]
     [InlineData("{\"ir\": ")]

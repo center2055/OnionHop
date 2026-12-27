@@ -190,7 +190,8 @@ public sealed class BridgeSupply : IDisposable
     private async Task LoadAllAsync(Func<WebQuestion, Task<WebAnswer>> ask, bool throughTor, string? country, Func<Transport, bool> hasCome)
     {
         var hasMap = throughTor && await TryAsync("the map of the countries", async () => KeepMap((await ask(BridgeService.Map).ConfigureAwait(false)).Text)).ConfigureAwait(false);
-        foreach (var kind in PublicLists.Kinds) await LoadListAsync(ask, kind).ConfigureAwait(false);
+        var place = 0;
+        foreach (var kind in PublicLists.Kinds) place = await LoadListAsync(ask, kind, place).ConfigureAwait(false);
         if (!throughTor) return;
 
         await TryAsync("the built-in bridges", async () => KeepBuiltIn((await ask(BridgeService.BuiltIn).ConfigureAwait(false)).Text)).ConfigureAwait(false);
@@ -207,12 +208,20 @@ public sealed class BridgeSupply : IDisposable
         if (hasMap && (hasCome(Transport.Obfs4) || hasCome(Transport.WebTunnel))) _saved.Update(saved => saved with { RenewedAt = now });
     }
 
-    private async Task LoadListAsync(Func<WebQuestion, Task<WebAnswer>> ask, Transport kind)
+    /// <summary>
+    /// Gives the place that it came from, where the next list begins. One that the network blocks often says nothing until its
+    /// time is over, and that should happen only once.
+    /// </summary>
+    private async Task<int> LoadListAsync(Func<WebQuestion, Task<WebAnswer>> ask, Transport kind, int first)
     {
-        foreach (var address in PublicLists.AddressesOf(kind))
+        var addresses = PublicLists.AddressesOf(kind).ToArray();
+        for (var tries = 0; tries < addresses.Length; tries++)
         {
-            if (await TryAsync($"the list of {kind} bridges", async () => KeepList(kind, (await ask(new WebQuestion(address)).ConfigureAwait(false)).Text)).ConfigureAwait(false)) return;
+            var place = (first + tries) % addresses.Length;
+            if (await TryAsync($"the list of {kind} bridges", async () => KeepList(kind, (await ask(new WebQuestion(addresses[place])).ConfigureAwait(false)).Text)).ConfigureAwait(false)) return place;
         }
+
+        return first;
     }
 
     /// <summary>False: it did not come or it is not worth using.</summary>
