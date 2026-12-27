@@ -349,5 +349,20 @@
   "logs.goOn": "ادامه",
   "logs.clear": "پاک کردن",
   "logs.export": "صادر کردن",
-  "logs.detail": "با جزئیات برای ۱۰ دقیقه"
+  "logs.detail": "با جزئیات برای ۱۰ دقیقه",
+  "about.made": "آزاد و متن‌باز، ساخته پروژه Tor نیست.",
+  "about.links": "پیوندها",
+  "about.report": "گزارش مشکل",
+  "about.support": "حمایت از OnionHop",
+  "about.website": "وب‌سایت",
+  "about.bridges": "پل‌ها از کجا می‌آیند",
+  "about.torProject": "پروژه Tor",
+  "about.torProjectHint": "برای کشور شما انتخاب شده",
+  "about.collector": "گردآورنده OnionHop",
+  "about.collectorHint": "فهرست‌های بررسی‌شده، هر وقت بخواهید تازه می‌شوند",
+  "about.versionHead": "نسخه",
+  "about.news": "تازه‌ها",
+  "about.licences": "مجوزها",
+  "about.version": "نسخه {0}",
+  "about.inside": "با Tor {0} و sing-box {1}"
 }

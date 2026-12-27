@@ -22,6 +22,8 @@ public sealed partial class LanguageFilesTests
         "import.title", "import.partly", "import.bridges", "import.unusable", "import.onions", "import.damaged", "import.files", "import.changes", "import.done",
         "relays.speedTip", "relays.upToDate", "relays.notListed", "relays.noHit", "relays.noList", "relays.goesOn", "relays.fromToday", "relays.age", "relays.renews", "relays.noAnswer", "relays.artiHop", "relays.artiHopFirst",
         "logs.empty", "logs.saved", "logs.notSaved", "logs.detailUntil", "logs.onlyTor", "logs.report", "logs.reportHint", "logs.copy",
+        "about.linksThroughTor", "about.licencesText", "about.updates", "about.check", "about.checkAnyway", "about.openPage", "about.asking", "about.upToDate", "about.noAnswer", "about.wouldBeSeen", "about.notNow", "news.anew", "news.anewText", "news.home", "news.homeText", "news.tries", "news.triesText", "news.apps", "news.appsText", "news.report", "news.reportText", "news.check", "news.checkText",
+        "about.proxyWouldBeSeen",
         .. Enum.GetValues<ImportReason>().Select(HomeSheet.KeyOf)];
 
     public static TheoryData<string> Codes => [.. Language.All.Select(language => language.Code)];

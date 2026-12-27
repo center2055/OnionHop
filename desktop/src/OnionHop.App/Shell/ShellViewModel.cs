@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OnionHop.App.About;
 using OnionHop.App.Home;
 using OnionHop.App.Logs;
 using OnionHop.App.Look;
@@ -42,6 +43,8 @@ internal sealed partial class ShellViewModel : ObservableObject
 
     public required LogsViewModel Logs { get; init; }
 
+    public required AboutViewModel About { get; init; }
+
     public IReadOnlyList<PageChoice> Pages => [.. Enum.GetValues<PageKind>().Select(ChoiceOf)];
 
     public PageKind Page
@@ -55,6 +58,7 @@ internal sealed partial class ShellViewModel : ObservableObject
             OnPropertyChanged(nameof(IsLater));
             if (value == PageKind.Relays) Relays.Open();
             if (value == PageKind.Logs) Logs.Open();
+            if (value == PageKind.About) About.Open();
         }
     }
 
@@ -63,7 +67,7 @@ internal sealed partial class ShellViewModel : ObservableObject
     public bool IsHome => Page == PageKind.Home;
 
     /// <summary>The page is not built yet.</summary>
-    public bool IsLater => Page is not (PageKind.Home or PageKind.Relays or PageKind.Logs);
+    public bool IsLater => Page is PageKind.Settings or PageKind.Bridges or PageKind.Apps;
 
     /// <summary>Set by the window. In a narrow one the menu is always folded, and opened it lies over the page.</summary>
     public bool IsNarrow

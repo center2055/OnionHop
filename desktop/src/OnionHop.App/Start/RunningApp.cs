@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
+using OnionHop.App.About;
 using OnionHop.App.Home;
 using OnionHop.App.Logs;
 using OnionHop.App.Look;
@@ -88,6 +89,7 @@ internal sealed class RunningApp : IDisposable
         {
             Relays = _relays,
             Logs = _logs,
+            About = new AboutViewModel(_look, _source, Updates, parts.Outside),
         };
         Window = new MainWindow(_look, model, parts.Data.WindowPlace(), WantsOwnBar(settings));
         Window.Closing += OnClosing;

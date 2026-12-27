@@ -7,6 +7,8 @@
     <ApplicationIcon>Assets/OnionHop.ico</ApplicationIcon>
     <AssemblyTitle>OnionHop</AssemblyTitle>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Says where the packages lie, for their licences below. -->
+    <EmitLegacyAssetsFileItems>true</EmitLegacyAssetsFileItems>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />
@@ -15,8 +17,13 @@
     <PackageReference Include="CommunityToolkit.Mvvm" />
   </ItemGroup>
   <ItemGroup>
-    <AvaloniaResource Include="Assets/**" />
+    <AvaloniaResource Include="Assets/**" Exclude="Assets/Fonts/*.txt" />
     <EmbeddedResource Include="Languages/*.json;Languages/countries.txt" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../versions.json" LogicalName="versions" />
+    <EmbeddedResource Include="About/Licences/*.txt" LogicalName="licences/%(Filename)" />
+    <EmbeddedResource Include="../../../LICENSE" LogicalName="licences/onionhop" />
+    <EmbeddedResource Include="Assets/Fonts/Onest-license.txt" LogicalName="licences/onest" />
+    <EmbeddedResource Include="Assets/Fonts/Vazirmatn-license.txt" LogicalName="licences/vazirmatn" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../OnionHop.Core/OnionHop.Core.csproj" />
@@ -25,4 +32,21 @@
   <ItemGroup>
     <InternalsVisibleTo Include="OnionHop.App.Tests" />
   </ItemGroup>
+  <!-- Taken out of the packages at every build, so that they belong to the versions that ship. -->
+  <Target Name="TakeLicencesOfPackages" BeforeTargets="AssignTargetPaths" DependsOnTargets="RunResolvePackageDependencies">
+    <PropertyGroup>
+      <SkiaFolder>@(PackageDefinitions->WithMetadataValue('Name', 'SkiaSharp.NativeAssets.Win32')->'%(ResolvedPath)')</SkiaFolder>
+      <AngleFolder>@(PackageDefinitions->WithMetadataValue('Name', 'Avalonia.Angle.Windows.Natives')->'%(ResolvedPath)')</AngleFolder>
+      <ToolkitFolder>@(PackageDefinitions->WithMetadataValue('Name', 'CommunityToolkit.Mvvm')->'%(ResolvedPath)')</ToolkitFolder>
+      <DotnetFolder>@(PackageDefinitions->WithMetadataValue('Name', 'System.Security.Cryptography.ProtectedData')->'%(ResolvedPath)')</DotnetFolder>
+    </PropertyGroup>
+    <ItemGroup>
+      <EmbeddedResource Include="$(SkiaFolder)/LICENSE.txt" LogicalName="licences/skia" />
+      <EmbeddedResource Include="$(SkiaFolder)/THIRD-PARTY-NOTICES.txt" LogicalName="licences/skia-parts" />
+      <EmbeddedResource Include="$(AngleFolder)/LICENSE" LogicalName="licences/angle" />
+      <EmbeddedResource Include="$(ToolkitFolder)/License.md" LogicalName="licences/toolkit" />
+      <EmbeddedResource Include="$(ToolkitFolder)/ThirdPartyNotices.txt" LogicalName="licences/toolkit-parts" />
+      <EmbeddedResource Include="$(DotnetFolder)/THIRD-PARTY-NOTICES.TXT" LogicalName="licences/dotnet-parts" />
+    </ItemGroup>
+  </Target>
 </Project>

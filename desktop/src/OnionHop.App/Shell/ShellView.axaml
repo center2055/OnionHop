@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="using:OnionHop.App.About"
              xmlns:c="using:OnionHop.App.Controls"
              xmlns:h="using:OnionHop.App.Home"
              xmlns:l="using:OnionHop.App.Logs"
@@ -133,6 +134,9 @@
           </Panel>
           <Panel Classes.fills="{Binding Logs.Report, Converter={x:Static ObjectConverters.IsNull}}" IsVisible="{Binding Page, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static s:PageKind.Logs}}">
             <l:LogsView Name="Logs" DataContext="{Binding Logs}" />
+          </Panel>
+          <Panel IsVisible="{Binding Page, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static s:PageKind.About}}">
+            <a:AboutView Name="About" DataContext="{Binding About}" />
           </Panel>
           <Border VerticalAlignment="Top" Classes="card" IsVisible="{Binding IsLater}">
             <TextBlock Classes="empty" Text="{DynamicResource page.later}" />
