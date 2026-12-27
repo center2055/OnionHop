@@ -15,7 +15,7 @@ internal sealed record Look(Reason? Problem, ExitInfo? Exit, RouteInfo Route, bo
 internal sealed record Sighting(CheckResult Check, RouteInfo Route);
 
 /// <summary>Looks whether a connection that stands still carries, and where it comes out.</summary>
-internal sealed class LinkCheck(ConnectionParts parts, EngineSlot engine, Cover cover)
+internal sealed class LinkCheck(ConnectionParts parts, EngineSlot engine, Cover cover, UpstreamProxy? proxy)
 {
     /// <summary>A Tor that was paused in time has a page again after one or two seconds.</summary>
     private static readonly TimeSpan TimeForPage = TimeSpan.FromSeconds(15), TimeForSnowflake = TimeSpan.FromSeconds(40);
@@ -37,7 +37,7 @@ internal sealed class LinkCheck(ConnectionParts parts, EngineSlot engine, Cover 
         seen ??= await CheckAsync(socksPort, cancel).ConfigureAwait(false);
         for (var checks = 1; ; checks++)
         {
-            if (seen.Problem is not null) return new Look(seen.Problem, null, RouteInfo.Unknown, await parts.Network.AnybodyAnswers(cancel).ConfigureAwait(false));
+            if (seen.Problem is not null) return new Look(seen.Problem, null, RouteInfo.Unknown, await parts.Network.AnybodyAnswers(proxy, cancel).ConfigureAwait(false));
 
             var route = await link.Session.ReadRouteAsync(cancel).ConfigureAwait(false);
             var isSameExit = before.Exit is null || before.Exit == route.Exit;

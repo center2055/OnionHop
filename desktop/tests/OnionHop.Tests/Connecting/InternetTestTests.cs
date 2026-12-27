@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using OnionHop.Core.Connecting;
 using OnionHop.Tests.FakeTorTests;
+using OnionHop.Tests.Net;
 
 namespace OnionHop.Tests.Connecting;
 
@@ -42,13 +43,36 @@ public sealed class InternetTestTests
     [Fact]
     public async Task Without_a_way_out_nobody_answers() => Assert.False(await AnybodyAsync(Unreachable, Unreachable));
 
+    /// <summary>Past it nothing gets out there, so all would look dead, and the network would see whom OnionHop asks (#88).</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Whoever_has_a_proxy_is_asked_through_it(bool leadsOut)
+    {
+        await using var site = new LocalService((_, _) => Task.CompletedTask);
+        await using var proxy = new FakeSocks(_ => leadsOut ? site.EndPoint : null, method: 0);
+
+        Assert.Equal(leadsOut, await AnybodyAsync(new UpstreamProxy(UpstreamProxyKind.Socks5, "127.0.0.1", proxy.Port, null, null), Closed));
+        Assert.Equal("127.0.0.1", Assert.Single(proxy.Questions).Host);
+    }
+
+    /// <summary>A computer on the way that refuses is an answer from the internet. A proxy that refuses is none.</summary>
+    [Fact]
+    public async Task A_proxy_that_is_gone_is_no_answer()
+    {
+        var answers = AnybodyAsync(new UpstreamProxy(UpstreamProxyKind.Socks5, "127.0.0.1", Closed.Port, null, null), Closed);
+        _time.Advance(TimeSpan.FromSeconds(3));
+
+        Assert.False(await answers);
+    }
+
     [Fact]
     public async Task A_cancel_is_no_answer()
     {
         using var cancel = new CancellationTokenSource();
         await cancel.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new InternetTest([Unreachable], _time).AnybodyAnswersAsync(cancel.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new InternetTest([Unreachable], _time).AnybodyAnswersAsync(proxy: null, cancel.Token));
     }
 
     /// <summary>One company alone can be blocked, and some networks have only one of the two kinds of addresses.</summary>
@@ -61,6 +85,8 @@ public sealed class InternetTestTests
 
     private static IPEndPoint Closed => new(IPAddress.Loopback, FakeTorLab.FreePort());
 
-    private Task<bool> AnybodyAsync(params IPEndPoint[] addresses) =>
-        new InternetTest(addresses, _time).AnybodyAnswersAsync(TestContext.Current.CancellationToken).WaitAsync(FakeTorLab.Patience);
+    private Task<bool> AnybodyAsync(params IPEndPoint[] addresses) => AnybodyAsync(proxy: null, addresses);
+
+    private Task<bool> AnybodyAsync(UpstreamProxy? proxy, params IPEndPoint[] addresses) =>
+        new InternetTest(addresses, _time).AnybodyAnswersAsync(proxy, TestContext.Current.CancellationToken).WaitAsync(FakeTorLab.Patience);
 }

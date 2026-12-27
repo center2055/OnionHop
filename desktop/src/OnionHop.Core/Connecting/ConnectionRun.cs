@@ -192,7 +192,7 @@ internal sealed class ConnectionRun
     /// <summary>If no try got anywhere, perhaps nobody does.</summary>
     private async Task<Reason> WithoutWayOutAsync(Reason reason, CancellationToken cancel)
     {
-        if (_run.Ways.KnowsWayOut || ReasonTable.Of(reason.Code).EndsTries || await _parts.Network.AnybodyAnswers(cancel).ConfigureAwait(false)) return reason;
+        if (_run.Ways.KnowsWayOut || ReasonTable.Of(reason.Code).EndsTries || await _parts.Network.AnybodyAnswers(_request.UpstreamProxy, cancel).ConfigureAwait(false)) return reason;
         return new Reason(LanAddressFinder.HasNetwork(_parts.Network.ReadCards()) ? ReasonCode.NothingGetsOut : ReasonCode.NoNetwork, $"{reason}");
     }
 

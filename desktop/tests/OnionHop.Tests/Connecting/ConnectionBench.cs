@@ -44,7 +44,7 @@ internal sealed class ConnectionBench : IAsyncDisposable
                 return Engine;
             },
             Bridges = new BridgeKnowledge(() => new BridgeLists(Known, Advice, FromTor), TestBridgesAsync, RenewAsync, PlanningSamples.Countries, () => new CountrySignals(null, null, null, [])),
-            Network = new NetworkParts(Network, Memory, () => Cards, cancel => OnInternet(cancel)),
+            Network = new NetworkParts(Network, Memory, () => Cards, AnybodyAnswersAsync),
             CheckTraffic = CheckTrafficAsync,
             SystemProxy = systemProxy ?? Proxy,
             IsListening = port => ListeningPorts.Contains(port),
@@ -135,6 +135,9 @@ internal sealed class ConnectionBench : IAsyncDisposable
     public Func<BridgeTestOrder, CancellationToken, Task<BridgeTestResult>> OnTest { get; set; } = (_, _) => Task.FromResult(BridgeTestResult.None);
 
     public Func<CancellationToken, Task<bool>> OnInternet { get; set; } = _ => Task.FromResult(true);
+
+    /// <summary>Through which proxy it was asked whether there is internet, each time. Null: directly.</summary>
+    public ConcurrentQueue<UpstreamProxy?> WaysToInternet { get; } = new();
 
     public Func<CancellationToken, Task<TunnelCarrying>> OnTunnelCheck { get; set; } = _ => Task.FromResult(TunnelCarrying.Yes);
 
@@ -277,6 +280,12 @@ internal sealed class ConnectionBench : IAsyncDisposable
         {
             IsRenewing = false;
         }
+    }
+
+    private Task<bool> AnybodyAnswersAsync(UpstreamProxy? proxy, CancellationToken cancel)
+    {
+        WaysToInternet.Enqueue(proxy);
+        return OnInternet(cancel);
     }
 
     private Task<BridgeTestResult> TestBridgesAsync(BridgeTestOrder order, CancellationToken cancel)

@@ -71,8 +71,8 @@ internal sealed record NetworkParts(
     INetworkFacts Facts,
     NetworkMemoryFile Memory,
     Func<IReadOnlyCollection<NetworkCard>> ReadCards,
-    // Whether anybody in the internet answers, asked past Tor.
-    Func<CancellationToken, Task<bool>> AnybodyAnswers);
+    // Whether anybody in the internet answers, asked past Tor and through the proxy of the user if there is one.
+    Func<UpstreamProxy?, CancellationToken, Task<bool>> AnybodyAnswers);
 
 /// <summary>What leads programs into Tor that do not ask the system for a proxy.</summary>
 internal sealed record TunnelParts(

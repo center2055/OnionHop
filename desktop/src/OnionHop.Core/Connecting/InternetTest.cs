@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using OnionHop.Core.Net;
 
 namespace OnionHop.Core.Connecting;
 
@@ -18,11 +19,13 @@ internal sealed class InternetTest(IReadOnlyList<IPEndPoint> addresses, TimeProv
         new(IPAddress.Parse("2606:4700:4700::1111"), 443), new(IPAddress.Parse("2620:fe::fe"), 443),
     ];
 
-    public async Task<bool> AnybodyAnswersAsync(CancellationToken cancel)
+    /// <param name="proxy">The proxy of the user, because without it nothing gets out there.</param>
+    /// <param name="cancel">Nobody wants to know any more.</param>
+    public async Task<bool> AnybodyAnswersAsync(UpstreamProxy? proxy, CancellationToken cancel)
     {
         using var late = new CancellationTokenSource(TimeForAnswer, time);
         using var over = CancellationTokenSource.CreateLinkedTokenSource(cancel, late.Token);
-        var asked = addresses.Select(address => AnswersAsync(address, over.Token)).ToList();
+        var asked = addresses.Select(address => AnswersAsync(address, proxy, over.Token)).ToList();
         var found = false;
         while (asked.Count > 0 && !found)
         {
@@ -37,19 +40,19 @@ internal sealed class InternetTest(IReadOnlyList<IPEndPoint> addresses, TimeProv
         return found;
     }
 
-    private static async Task<bool> AnswersAsync(IPEndPoint address, CancellationToken cancel)
+    private static async Task<bool> AnswersAsync(IPEndPoint address, UpstreamProxy? proxy, CancellationToken cancel)
     {
         try
         {
-            using var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
-            await socket.ConnectAsync(address, cancel).ConfigureAwait(false);
+            await (await WebWay.WithoutTor(proxy).OpenAsync(new Destination($"{address.Address}", address.Port), cancel).ConfigureAwait(false)).DisposeAsync().ConfigureAwait(false);
             return true;
         }
         catch (SocketException error)
         {
-            return error.SocketErrorCode is SocketError.ConnectionRefused or SocketError.ConnectionReset;
+            // Of a proxy that refuses, nobody knows whether it gets out itself.
+            return proxy is null && error.SocketErrorCode is SocketError.ConnectionRefused or SocketError.ConnectionReset;
         }
-        catch (OperationCanceledException)
+        catch (Exception error) when (error is IOException or OperationCanceledException)
         {
             return false;
         }

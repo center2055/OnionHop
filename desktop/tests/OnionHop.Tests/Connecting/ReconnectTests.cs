@@ -168,6 +168,24 @@ public sealed class ReconnectTests
         Assert.Equal(2, bench.Shown.Select(shot => shot.State).OfType<ConnectionState.NoInternet>().Select(state => state.Since).Distinct().Count());
     }
 
+    /// <summary>Where only a proxy leads out, a direct question gets no answer although all is well.</summary>
+    [Fact]
+    public async Task Whether_there_is_internet_is_always_asked_through_the_proxy_of_the_user()
+    {
+        var proxy = new UpstreamProxy(UpstreamProxyKind.Socks5, "proxy.example", 1080, null, null);
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Request with { UpstreamProxy = proxy });
+        (bench.OnCheck, bench.OnInternet) = (_ => Task.FromResult<Reason?>(NoPage), _ => Task.FromResult(false));
+        bench.Engine.Script = session => session.Report(5);
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.NoInternet, step: 5);
+        Assert.Equal([proxy], bench.WaysToInternet);
+
+        // First by the engine that stands, and then because no try gets anywhere.
+        await bench.RunUntilAsync(_ => bench.Engine.Starts.Count == 3, step: 5);
+        Assert.InRange(bench.WaysToInternet.Count, 5, 9);
+        Assert.All(bench.WaysToInternet, way => Assert.Equal(proxy, way));
+    }
+
     /// <summary>The engine that has its circuits is worth more than a new one, so it stays as long as nobody at all answers.</summary>
     [Fact]
     public async Task Without_internet_the_engine_waits_and_goes_on()

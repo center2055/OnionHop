@@ -51,7 +51,7 @@ public sealed class JoinedConnectionTests : IAsyncLifetime
             PrepareFiles = _ => Task.FromResult(new EnginePlace(new EngineFolders("engines"), new MemoryStream())),
             CreateEngine = (_, _) => _engine,
             Bridges = parts.Bridges with { Test = (_, _) => NoteAsync("bridges", BridgeTestResult.None) },
-            Network = parts.Network with { AnybodyAnswers = _ => NoteAsync("internet", true) },
+            Network = parts.Network with { AnybodyAnswers = (_, _) => NoteAsync("internet", true) },
         });
     }
 

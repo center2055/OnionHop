@@ -58,7 +58,7 @@ public sealed class WholeConnectionTests : IAsyncLifetime
                 await File.WriteAllTextAsync(Path.Combine(place.Folders.Data, "faketor.json"), script.ToJson(), cancel);
                 return place;
             },
-            Network = parts.Network with { AnybodyAnswers = _ => Task.FromResult(true) },
+            Network = parts.Network with { AnybodyAnswers = (_, _) => Task.FromResult(true) },
         });
     }
 

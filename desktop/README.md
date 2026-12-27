@@ -93,7 +93,8 @@ What OnionHop asks by itself:
 
 - Before it is connected: three websites through Tor, to see whether data comes through and where it comes out. Two answers
   are enough. Where Tor is blocked, first a few bridges directly, to see which ones answer.
-- When nothing comes through: a few large servers directly, to tell a computer without internet from a blocked Tor.
+- When nothing comes through: a few large servers past Tor, to tell a computer without internet from a blocked Tor. Like the
+  test of the bridges this goes through the upstream proxy, if the user has set one.
 - While it is connected: the same websites every five minutes and after a new route. If the exit changes during such a look,
   a second one follows. Half a minute after the connect, and once a day, new lists of bridges.
 - The websites of the look are asked without a login, because a browser comes out where such a request does. Everything else

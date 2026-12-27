@@ -65,7 +65,7 @@ internal sealed class Watcher : IAsyncDisposable
     public Watcher(RunContext run, NewRoutes routes, ConnectionRequest request, Link link, CancellationToken stop)
     {
         (_run, _routes, _request, _link) = (run, routes, request, link);
-        _check = new LinkCheck(run.Parts, run.Engine, run.Cover);
+        _check = new LinkCheck(run.Parts, run.Engine, run.Cover, request.UpstreamProxy);
         _over = CancellationTokenSource.CreateLinkedTokenSource(stop);
     }
 
