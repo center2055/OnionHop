@@ -62,11 +62,14 @@ fun HomeScreen(
     var isChoosingCountry by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = remember(settings.apps) { settings.vpnOptions(context.packageManager::isInstalled).apps.toScope() }
-    val ui = remember(connection, settings, scope, lockdown, needsReconnect, notices) {
+    val notice = remember(connection, settings, notices) {
         // A hidden app has no tile: it would show our name.
-        val canOfferTile = canOfferTile() && !context.appLook().isHidden
-        homeUi(connection, settings, scope, lockdown, needsReconnect).with(notices.first(settings, canOfferTile))
+        notices.first(settings, canOfferTile = canOfferTile() && !context.appLook().isHidden)
     }
+    val ui = remember(connection, settings, scope, lockdown, needsReconnect, notice) {
+        homeUi(connection, settings, scope, lockdown, needsReconnect).with(notice)
+    }
+    val usual = remember(settings, scope, notice) { usualUi(settings, scope).map { it.with(notice) } }
     val route = currentRoute(connection, actions)
     val traffic = currentTraffic(isConnected = connection is ConnectionState.Connected, actions)
     StateHaptics(connection)
@@ -88,6 +91,7 @@ fun HomeScreen(
     val connect = { if (settings.firstRunDone) actions.connect() else sheet = HomeSheet.FIRST_CONNECT }
     HomeContent(
         ui = ui,
+        usual = usual,
         route = route,
         traffic = traffic,
         snackbar = snackbar,
@@ -186,6 +190,7 @@ fun HomeScreen(
 @Composable
 internal fun HomeContent(
     ui: HomeUi,
+    usual: List<HomeUi>,
     route: List<RouteStep>,
     onButton: (HomeButton) -> Unit,
     onDisconnect: () -> Unit,
@@ -210,8 +215,17 @@ internal fun HomeContent(
                 modifier,
             )
         },
-        status = { isRoomy -> HomeStatus(ui, traffic, isRoomy, onDisconnect) },
-        rows = { HomeRows(ui.rows, route, onRow, onDismiss) },
+        shown = HomeParts(
+            status = { isRoomy -> HomeStatus(ui, traffic, isRoomy, onDisconnect) },
+            rows = { HomeRows(ui.rows, route, onRow, onDismiss) },
+            aboveBridge = { HomeRows(ui.rowsAboveBridge, route, onRow, onDismiss) },
+        ),
+        // The numbers and the route change all the time, and what is usual must not.
+        usual = HomeParts(
+            status = { isRoomy -> usual.forEach { HomeStatus(it, { TrafficNow() }, isRoomy, onDisconnect) } },
+            rows = { usual.forEach { HomeRows(it.rows, emptyList(), onRow, onDismiss) } },
+            aboveBridge = { usual.forEach { HomeRows(it.rowsAboveBridge, emptyList(), onRow, onDismiss) } },
+        ),
         snackbar = { SnackbarHost(snackbar, it) },
     )
 }

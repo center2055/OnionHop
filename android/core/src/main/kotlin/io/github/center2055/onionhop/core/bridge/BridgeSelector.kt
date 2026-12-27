@@ -33,9 +33,12 @@ class BridgeSelector(private val random: Random) {
         return ranked.take(transport, MAX_LINES_PER_PROBE)
     }
 
-    /** The order in which a scan asks the [lines] for [transports]: a new one each time, so that all get their turn. */
+    /**
+     * The order in which a scan asks the [lines] for [transports]: a new one each time, so that all get their turn.
+     * Those that do not hide Tor only get it when the others did not give enough answers.
+     */
     fun forScan(transports: Set<Transport>, lines: List<BridgeLine>): List<BridgeLine> =
-        lines.filter { it.transport in transports }.shuffled(random).eachOnce()
+        lines.filter { it.transport in transports }.shuffled(random).sortedBy { !it.transport.isPluggable }.eachOnce()
 
     private fun List<BridgeLine>.take(transport: Transport, limit: Int): List<BridgeLine> =
         usable(transport).take(limit)

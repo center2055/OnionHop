@@ -113,6 +113,8 @@ class HomeUiTest {
         )
         for ((percent, step) in expected) assertEquals("$percent", Words(step), ui(connecting(percent)).sentence)
         assertEquals(Words(R.string.home_step_starting, Part.Way(Transport.SNOWFLAKE)), ui(connecting(1)).sentence)
+        val vanilla = connecting(1).copy(transport = Transport.VANILLA)
+        assertEquals("nothing else starts", Words(R.string.home_step_starting_tor), ui(vanilla).sentence)
     }
 
     @Test
@@ -277,5 +279,19 @@ class HomeUiTest {
         val ui = ui(failed(FailReason.VPN_TURNED_OFF))
         assertEquals(R.string.home_off, ui.title)
         assertEquals(HomeButton.CONNECT, ui.button)
+    }
+
+    @Test
+    fun `the usual Home has the same rows as a connection before and after its exit is known`() {
+        for (settings in listOf(Settings(), Settings(exitCountry = "nl"))) {
+            val connected = listOf(null, ExitInfo("192.0.2.7", "se")).map {
+                homeUi(connected(it, AppScope.Only(3)), settings, AppScope.Only(3), lockdown = false)
+            }
+            val usual = usualUi(settings, AppScope.Only(3))
+            assertEquals(connected.map { ui -> ui.rows.map { it::class } }, usual.map { ui -> ui.rows.map { it::class } })
+            assertEquals(connected.map { it.sentence }, usual.map { it.sentence })
+            assertTrue(usual.all { it.rowsAboveBridge == listOf(HomeRow.Route) })
+        }
+        assertEquals(emptyList<HomeRow>(), ui(ConnectionState.Off).rowsAboveBridge)
     }
 }

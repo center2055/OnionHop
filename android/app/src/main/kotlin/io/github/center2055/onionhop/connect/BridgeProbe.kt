@@ -71,7 +71,7 @@ internal class BridgeProbe(
 
     override suspend fun countReachable(transport: Transport): Int? = when (transport) {
         Transport.DIRECT -> null
-        Transport.OBFS4 -> countLines(transport) { servers.connects(it.host, it.port) }
+        Transport.OBFS4, Transport.VANILLA -> countLines(transport) { servers.connects(it.host, it.port) }
         Transport.WEBTUNNEL -> countLines(transport, servers::acceptsWebtunnel)
         Transport.SNOWFLAKE, Transport.MEEK -> countFronts(selector.forProbe(transport, sources))
     }

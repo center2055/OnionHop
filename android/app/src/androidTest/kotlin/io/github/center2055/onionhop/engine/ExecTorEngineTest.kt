@@ -34,9 +34,9 @@ class ExecTorEngineTest {
     private val engine = ExecTorEngine(context, log::add)
     private val direct = Attempt(Transport.DIRECT, emptyList(), budgetMillis = 10_000)
 
-    private fun bridge(raw: String) = Attempt(
-        Transport.OBFS4,
-        listOf(BridgeLine(raw, Transport.OBFS4, "192.0.2.1", 443, null, emptyMap())),
+    private fun bridge(raw: String, transport: Transport = Transport.OBFS4) = Attempt(
+        transport,
+        listOf(BridgeLine(raw, transport, "192.0.2.1", 443, null, emptyMap())),
         budgetMillis = 10_000,
     )
 
@@ -109,6 +109,14 @@ class ExecTorEngineTest {
     @Test fun lyrebirdEndsWithTor() = runBlocking {
         val session = engine.start(bridge("obfs4 192.0.2.1:443 ${"A".repeat(40)} cert=${"A".repeat(70)} iat-mode=0"), freePort())
         withTimeout(10_000) { while (children().size < 2) delay(50) }
+        session.stop()
+        awaitNoChildren()
+    }
+
+    @Test fun vanillaBridgesNeedNoLyrebird() = runBlocking {
+        val vanilla = bridge("192.0.2.1:443 ${"A".repeat(40)}", Transport.VANILLA)
+        val session = engine.start(vanilla, freePort(), networkEnabled = false)
+        assertEquals(1, children().size)
         session.stop()
         awaitNoChildren()
     }

@@ -8,6 +8,8 @@
     <string name="bridge_webtunnel_hint">Parece navegación web normal.</string>
     <string name="bridge_obfs4_hint">Parece un conjunto de datos aleatorios.</string>
     <string name="bridge_meek_hint">Lento. Pruébalo cuando no funcione nada más.</string>
+    <string name="bridge_vanilla_hint">Ayuda si solo están bloqueados los repetidores públicos de Tor. Tu proveedor de Internet puede ver que usas Tor.</string>
+    <string name="bridge_shows_tor">No oculta que usas Tor</string>
     <string name="bridge_own">Tus puentes</string>
     <string name="bridge_own_none">Aún no hay ninguno. Toca para añadir.</string>
     <plurals name="bridge_own_count">
@@ -66,6 +68,7 @@
     </plurals>
     <string name="own_bridges_use">Usar tus puentes</string>
     <string name="own_bridges_use_hint">Así, OnionHop se conecta solo a través de estos puentes.</string>
+    <string name="own_bridges_vanilla">Los puentes Vanilla no ocultan que usas Tor.</string>
     <plurals name="own_bridges_count">
         <item quantity="one">%d puente</item>
         <item quantity="many">%d de puentes</item>
@@ -103,7 +106,6 @@
 
     <string name="own_bridges_problem_not_a_bridge">Esto no es una línea de puente.</string>
     <string name="own_bridges_problem_unknown">OnionHop no conoce este tipo de puente.</string>
-    <string name="own_bridges_problem_plain">Este puente no oculta que usas Tor.</string>
     <string name="own_bridges_problem_address">La dirección falta o es incorrecta.</string>
     <string name="own_bridges_problem_fingerprint">El identificador de 40 letras y cifras falta o está incompleto.</string>
     <string name="own_bridges_problem_character">Hay un carácter que no corresponde a una línea de puente.</string>

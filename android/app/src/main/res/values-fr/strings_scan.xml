@@ -4,6 +4,7 @@
     <string name="scan_hint">Voir quels ponts répondent sur ce réseau</string>
     <string name="scan_intro">OnionHop contacte les ponts directement, sans Tor, et votre fournisseur d\'accès peut le voir. Une réponse est bon signe, mais seule la connexion montre si un pont fonctionne.</string>
     <string name="scan_all">Tous</string>
+    <string name="scan_vanilla">Les ponts Vanilla ne cachent pas que vous utilisez Tor. Ils aident si seuls les relais publics de Tor sont bloqués. Si utiliser Tor peut vous attirer des ennuis, choisissez un autre type.</string>
     <string name="scan_start">Démarrer</string>
     <string name="scan_stop">Arrêter</string>
     <string name="scan_again">Chercher à nouveau</string>
@@ -18,6 +19,7 @@
     <string name="scan_sign_in">Ce réseau semble vous demander de vous identifier d\'abord. Faites-le dans votre navigateur, puis revenez ici.</string>
     <string name="scan_network_changed">OnionHop a arrêté la vérification, car le réseau a changé.</string>
     <string name="scan_nothing">Aucun pont n\'a répondu. Ce réseau bloque probablement ces ponts ou la vérification. Snowflake peut encore passer, et le mode Automatique l\'essaie.</string>
+    <string name="scan_only_vanilla">Aucun pont qui cache Tor n\'a répondu. Snowflake peut encore passer, et le mode Automatique l\'essaie.</string>
     <string name="scan_automatic">Utiliser le mode Automatique</string>
     <string name="scan_automatic_done">OnionHop utilise maintenant le mode Automatique.</string>
     <plurals name="scan_answers">

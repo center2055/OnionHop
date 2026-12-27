@@ -37,6 +37,7 @@ import io.github.center2055.onionhop.connect.CheckedBridge
 import io.github.center2055.onionhop.connect.RefreshState
 import io.github.center2055.onionhop.connect.ScanPhase
 import io.github.center2055.onionhop.connect.ScanState
+import io.github.center2055.onionhop.connect.UpdateStatus
 import io.github.center2055.onionhop.core.Bootstrap
 import io.github.center2055.onionhop.core.BridgeLine
 import io.github.center2055.onionhop.core.Transport
@@ -83,12 +84,16 @@ import io.github.center2055.onionhop.vpn.TrafficReading
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicLong
 
-/** One picture. [prepare] can use the screen like a user before it is taken. [hasBar]: with the bar of the app. */
+/**
+ * One picture. [prepare] can use the screen like a user before it is taken. [hasBar]: with the bar of the app.
+ * [isTight]: the narrowest phones have hardly any room for it.
+ */
 internal class Shot(
     val name: String,
     val destination: Destination,
     val prepare: (ComposeTestRule) -> Unit = {},
     val hasBar: Boolean = true,
+    val isTight: Boolean = false,
     val content: @Composable () -> Unit,
 ) {
     val isMain get() = destination in Destination.Top + listOf(Destination.BRIDGE, Destination.SCAN, Destination.OWN_BRIDGES)
@@ -145,10 +150,10 @@ private fun home(
     settings: Settings = io.github.center2055.onionhop.gallery.settings,
     notices: Notices = Notices(),
     state: () -> ConnectionState,
-) = Shot(name, Destination.HOME) { Home(remember { state() }, settings, notices) }
+) = Shot(name, Destination.HOME) { HomeIn(remember { state() }, settings, notices) }
 
 @Composable
-private fun Home(state: ConnectionState, settings: Settings, notices: Notices = Notices()) = HomeScreen(
+internal fun HomeIn(state: ConnectionState, settings: Settings, notices: Notices = Notices()) = HomeScreen(
     state, lockdown = false, needsReconnect = false, NoActions, settings, onChange = {}, onOpen = {}, notices,
 )
 
@@ -175,13 +180,13 @@ internal val shots: List<Shot> = listOf(
         ConnectionState.Failed(FailReason.WRONG_CLOCK, 10, Transport.DIRECT, 1, holdsTraffic = false)
     },
     Shot("home-first-run", Destination.HOME) {
-        WithSheet(stringResource(R.string.home_first_title), { Home(ConnectionState.Off, Settings()) }) {
+        WithSheet(stringResource(R.string.home_first_title), { HomeIn(ConnectionState.Off, Settings()) }) {
             FirstConnectDetails("ir", onChooseCountry = {}, onContinue = {})
         }
     },
     Shot("home-route", Destination.HOME) {
         val state = remember { connected() }
-        WithSheet(stringResource(R.string.home_route), { Home(state, settings) }) {
+        WithSheet(stringResource(R.string.home_route), { HomeIn(state, settings) }) {
             RouteDetails(state, routeSteps(route, state.transport), ::trafficNow, canRenew = true, onNewIdentity = {})
         }
     },
@@ -212,6 +217,10 @@ internal val shots: List<Shot> = listOf(
     Shot("own-bridges-several", Destination.OWN_BRIDGES) {
         OwnBridges(ownSettings.copy(chosenBridges = checkedBridges.take(2).map { it.bridge.raw }.toSet()), checked)
     },
+    // Scrolled to the vanilla bridge, as the one from the scan below.
+    Shot("own-bridges-vanilla", Destination.OWN_BRIDGES, prepare = { it.scrollTo(7) }, isTight = true) {
+        OwnBridges(ownSettings, checked)
+    },
     Shot("own-bridges-connecting", Destination.OWN_BRIDGES) {
         val attempt = ConnectionState.Connecting(
             Transport.OBFS4, attempt = 1, attempts = 1, Bootstrap(2, "conn_pt"), lastFailure = null, holdsTraffic = false,
@@ -223,8 +232,13 @@ internal val shots: List<Shot> = listOf(
         OwnBridges(ownSettings.copy(chosenBridges = setOf(checkedBridges[1].bridge.raw)), checked, failure)
     },
     Shot("scan-start", Destination.SCAN) { Scan(ScanState()) },
+    Shot("scan-vanilla", Destination.SCAN, prepare = ::chooseVanilla, isTight = true) { Scan(ScanState()) },
     Shot("scan-running", Destination.SCAN) { Scan(found.copy(phase = ScanPhase.RUNNING, results = found.results.drop(24))) },
     Shot("scan-results", Destination.SCAN) { Scan(found, KnownLists(System.currentTimeMillis(), RefreshState.READY)) },
+    Shot("scan-results-vanilla", Destination.SCAN, prepare = { it.scrollTo(5) }, isTight = true) { Scan(found) },
+    Shot("scan-only-vanilla", Destination.SCAN) {
+        Scan(ScanState(ScanPhase.DONE, SCANNED + 1, silent + CheckedBridge(vanilla(13), true, 62)))
+    },
     Shot("scan-lists", Destination.SCAN, prepare = ::scrollDown) {
         Scan(found, KnownLists(LONG_AGO, RefreshState.RUNNING), needsReconnect = true)
     },
@@ -246,7 +260,12 @@ internal val shots: List<Shot> = listOf(
     },
     Shot("locked", Destination.HOME, hasBar = false) { LockScreen(AppLook.WEATHER, onUnlock = {}) },
     Shot("logs", Destination.LOGS) { LogsScreen(remember { exampleLog() }, onBack = {}) },
-    Shot("about", Destination.ABOUT) { AboutScreen(torVersion = "0.4.9.18", onOpen = {}, onBack = {}) },
+    Shot("about", Destination.ABOUT) {
+        AboutScreen(torVersion = "0.4.9.18", onOpen = {}, onBack = {}, updateStatus = UpdateStatus.READY)
+    },
+    Shot("about-asking", Destination.ABOUT) {
+        AboutScreen(torVersion = "0.4.9.18", onOpen = {}, onBack = {}, updateStatus = UpdateStatus.ASKING)
+    },
     Shot("about-new-version", Destination.ABOUT) {
         AboutScreen(torVersion = "0.4.9.18", onOpen = {}, onBack = {}, newVersion)
     },
@@ -268,6 +287,8 @@ private val GOOD_BRIDGE =
 /** Whatever [number] says, the address is one for examples. */
 private fun obfs4(number: Int) = bridge(GOOD_BRIDGE.replace("192.0.2.10", "192.0.2.$number"))
 
+internal fun vanilla(number: Int) = bridge("192.0.2.$number:9001 0123456789ABCDEF0123456789ABCDEF01234567")
+
 private fun webtunnel(name: String) =
     bridge("webtunnel [2001:db8::1]:443 0123456789ABCDEF0123456789ABCDEF01234567 url=https://$name/path ver=0.0.3")
 
@@ -284,6 +305,7 @@ private val found = ScanState(
     results = silent.drop(80) + listOf(
         CheckedBridge(obfs4(11), true, 48), CheckedBridge(bridge(GOOD_BRIDGE), true, 71),
         CheckedBridge(webtunnel("files.example.com"), true, 154), CheckedBridge(webtunnel("example.org"), true, 1_203),
+        CheckedBridge(vanilla(13), true, 62),
     ),
 )
 
@@ -295,6 +317,7 @@ private val checkedBridges = listOf(
         bridge("snowflake 192.0.2.3:80 0123456789ABCDEF0123456789ABCDEF01234567 url=https://example.net/ fronts=example.com"),
         answered = true,
     ),
+    CheckedBridge(vanilla(13), answered = true, millis = 62),
 )
 private val checked = ScanState(ScanPhase.DONE, checkedBridges.size, checkedBridges)
 
@@ -319,7 +342,7 @@ private fun Scan(
     needsReconnect: Boolean = false,
     settings: Settings = io.github.center2055.onionhop.gallery.settings.copy(ownBridges = GOOD_BRIDGE),
 ) = ScanContent(
-    scan, unwanted = setOf(obfs4(11)), lists, onStart = { _, _ -> }, onStop = {}, onWant = { _, _ -> }, onRenewLists = {},
+    scan, unwanted = setOf(obfs4(11), vanilla(13)), lists, onStart = { _, _ -> }, onStop = {}, onWant = { _, _ -> }, onRenewLists = {},
     needsReconnect, NoActions, settings, onChange = {}, onBack = {},
 )
 
@@ -327,8 +350,18 @@ private fun scrollDown(rule: ComposeTestRule) {
     rule.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
 }
 
+private fun ComposeTestRule.scrollTo(index: Int) {
+    onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollToIndex) { it(index) }
+}
+
+private fun chooseVanilla(rule: ComposeTestRule) {
+    rule.scrollTo(1)
+    rule.mainClock.advanceTimeByFrame()
+    rule.onNode(hasTextInAnyFrame(R.string.transport_vanilla)).performSemanticsAction(SemanticsActions.OnClick)
+}
+
 private fun addDamagedBridge(rule: ComposeTestRule) {
-    rule.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollToIndex) { it(inputIndex(1)) }
+    rule.scrollTo(inputIndex(1))
     rule.mainClock.advanceTimeByFrame()
     rule.onNode(hasSetTextAction())
         .performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("obfs4 192.0.2.11 0123456789")) }
@@ -339,7 +372,7 @@ private fun addDamagedBridge(rule: ComposeTestRule) {
 /** The frames have languages of their own, whatever the phone is set to. */
 private fun hasTextInAnyFrame(id: Int): SemanticsMatcher {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
-    return (Frame.All + Frame.Special).map { it.locale }.distinct().map { locale ->
+    return (Frame.All + Frame.Special + Frame.Narrow).map { it.locale }.distinct().map { locale ->
         val configuration = Configuration(context.resources.configuration).apply { setLocale(locale) }
         hasText(context.createConfigurationContext(configuration).getString(id))
     }.reduce(SemanticsMatcher::or)

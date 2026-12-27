@@ -3,6 +3,7 @@
     <string name="scan_hint">اعرف الجسور التي تستجيب على هذه الشبكة</string>
     <string name="scan_intro">يتواصل OnionHop مع الجسور مباشرة، دون Tor، ويمكن لمزوّد الإنترنت لديك أن يرى ذلك. الاستجابة علامة جيدة، لكن الاتصال وحده يبيّن هل يعمل الجسر.</string>
     <string name="scan_all">الكل</string>
+    <string name="scan_vanilla">جسور Vanilla لا تخفي أنك تستخدم Tor. تفيد إذا كانت مرحّلات Tor العامة وحدها محظورة. إذا كان استخدام Tor قد يسبب لك مشاكل، فاختر نوعًا آخر.</string>
     <string name="scan_start">بدء</string>
     <string name="scan_stop">إيقاف</string>
     <string name="scan_again">البحث من جديد</string>
@@ -20,6 +21,7 @@
     <string name="scan_sign_in">يبدو أن هذه الشبكة تطلب تسجيل الدخول أولاً. افعل ذلك في متصفحك ثم عد إلى هنا.</string>
     <string name="scan_network_changed">أوقف OnionHop الفحص لأن الشبكة تغيّرت.</string>
     <string name="scan_nothing">لم يستجب أي جسر. من المرجّح أن هذه الشبكة تحظر هذه الجسور أو الفحص. قد ينجح Snowflake رغم ذلك، والخيار التلقائي يجرّبه.</string>
+    <string name="scan_only_vanilla">لم يستجب أي جسر يخفي Tor. قد ينجح Snowflake رغم ذلك، والخيار التلقائي يجرّبه.</string>
     <string name="scan_automatic">استخدام الخيار التلقائي</string>
     <string name="scan_automatic_done">يستخدم OnionHop الآن الخيار التلقائي.</string>
     <plurals name="scan_answers">

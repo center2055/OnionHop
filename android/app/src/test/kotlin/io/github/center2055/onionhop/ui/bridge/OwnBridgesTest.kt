@@ -17,6 +17,7 @@ private const val ID = "0123456789012345678901234567890123456789"
 private val CERT = "A".repeat(70)
 internal val OBFS4 = "obfs4 192.0.2.1:443 $ID cert=$CERT iat-mode=0"
 private val OTHER = "obfs4 192.0.2.2:443 $ID cert=$CERT iat-mode=0"
+private const val VANILLA = "192.0.2.7:9001 $ID"
 private const val WEBTUNNEL = "webtunnel [2001:db8::1]:443 $ID url=https://example.com/path ver=0.0.3"
 
 class OwnBridgesTest {
@@ -38,6 +39,24 @@ class OwnBridgesTest {
         val text = "\n['$OBFS4', 'obfs4 192.0.2.1 $ID', '$WEBTUNNEL']"
         assertEquals("$OBFS4\n$WEBTUNNEL", Settings().withAddedBridges(text).ownBridges)
         assertEquals(listOf("obfs4 192.0.2.1 $ID"), rejectedLines(text).map { it.text })
+    }
+
+    @Test
+    fun `adds vanilla bridges with and without their name`() {
+        val settings = Settings().withAddedBridges("Bridge $VANILLA\n$OBFS4\nvanilla $VANILLA\nvanilla 192.0.2.8:443 $ID")
+        assertEquals("$VANILLA\n$OBFS4\n192.0.2.8:443 $ID", settings.ownBridges)
+        assertEquals(listOf("192.0.2.7:9001", "192.0.2.1:443", "192.0.2.8:443"), settings.places())
+        val changed = settings.withReplacedBridge(settings.ownBridgeLines().first(), "vanilla 192.0.2.9:9001 $ID")
+        assertEquals(listOf("192.0.2.9:9001", "192.0.2.1:443", "192.0.2.8:443"), changed.places())
+    }
+
+    @Test
+    fun `the arguments of a torn line harm neither the list nor become a vanilla bridge`() {
+        val settings = Settings().withAddedBridges(VANILLA)
+        assertEquals(settings, settings.withAddedBridges("cert=$CERT iat-mode=0"))
+        val torn = "192.0.2.8:443 $ID\ncert=$CERT iat-mode=0"
+        assertEquals(settings, settings.withAddedBridges(torn))
+        assertEquals(torn, rejectedLines(torn).joinToString("\n") { it.text })
     }
 
     @Test
@@ -190,9 +209,9 @@ class OwnBridgesTest {
 
     @Test
     fun `says for every bad line what is wrong`() {
-        val text = "hello\n$OBFS4\n\nobfs4 192.0.2.1 $ID cert=$CERT\n$WEBTUNNEL\n192.0.2.3:443 $ID"
+        val text = "hello\n$OBFS4\n\nobfs4 192.0.2.1 $ID cert=$CERT\n$WEBTUNNEL\n192.0.2.3:443"
         assertEquals(
-            listOf(1 to BridgeProblem.NOT_A_BRIDGE, 3 to BridgeProblem.ADDRESS, 5 to BridgeProblem.PLAIN_BRIDGE),
+            listOf(1 to BridgeProblem.NOT_A_BRIDGE, 3 to BridgeProblem.ADDRESS, 5 to BridgeProblem.FINGERPRINT),
             rejectedLines(text).map { it.number to it.problem },
         )
     }

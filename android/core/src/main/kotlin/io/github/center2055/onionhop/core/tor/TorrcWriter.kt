@@ -37,6 +37,9 @@ object TorrcWriter {
     // Printable ASCII without '#', which Tor reads as the start of a comment.
     private val BRIDGE_LINE = Regex("""[\x20-\x22\x24-\x7E]+""")
 
+    /** Tor would take any other first word for the name of a transport. */
+    private val VANILLA_LINE = Regex("""[0-9A-Fa-f.:\[\]]+:\d{1,5} [0-9A-Fa-f]{40}""")
+
     fun write(config: TorrcConfig): String = buildString {
         option("DataDirectory", path(config.dataDirectory))
         option("GeoIPFile", path(config.geoIpFile))
@@ -53,9 +56,11 @@ object TorrcWriter {
         if (!config.networkEnabled) option("DisableNetwork", "1")
         if (config.bridges.isNotEmpty()) {
             require(config.bridges.size <= MAX_BRIDGES) { "More than $MAX_BRIDGES bridges" }
-            val transports = Transport.entries.filter { it != Transport.DIRECT }.joinToString(",") { it.id }
             option("UseBridges", "1")
-            option("ClientTransportPlugin", "$transports exec ${path(config.lyrebird)}")
+            if (config.bridges.any { it.transport.isPluggable }) {
+                val transports = Transport.entries.filter { it.isPluggable }.joinToString(",") { it.id }
+                option("ClientTransportPlugin", "$transports exec ${path(config.lyrebird)}")
+            }
             config.bridges.forEach { option("Bridge", bridge(it)) }
         }
         config.exitCountry?.let { option("ExitNodes", exitNodes(it)) }
@@ -94,7 +99,10 @@ object TorrcWriter {
     private fun bridge(line: BridgeLine): String {
         require(line.transport != Transport.DIRECT) { "A bridge needs a transport" }
         require(BRIDGE_LINE.matches(line.raw)) { "A character that is not allowed in a bridge line" }
-        require(line.raw.startsWith("${line.transport.id} ")) { "The bridge line does not start with its transport" }
+        val fitsTransport =
+            if (line.transport == Transport.VANILLA) VANILLA_LINE.matches(line.raw)
+            else line.raw.startsWith("${line.transport.id} ")
+        require(fitsTransport) { "The bridge line does not start with its transport" }
         return line.raw
     }
 }
