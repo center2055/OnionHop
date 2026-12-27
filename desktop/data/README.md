@@ -41,9 +41,10 @@ the three dnstt lines of 3.13, which come back together with dnstt.
 
 At most 60 tested bridges of each kind from
 [OnionHop-Bridges-Collector](https://github.com/center2055/OnionHop-Bridges-Collector). The first line names the date. No
-two webtunnel bridges have the same host, and no two of the others are in the same /16 network. Before a release
-`python -I android/scripts/snapshot-bridges.py` renews the Android copies, which are then copied here. The bridges in
-`vanilla.txt` do not hide that Tor is used, so they are only for people who choose them.
+two webtunnel bridges have the same host, and no two of the others are in the same /16 network. All three are the same
+files as in the Android app. Before a release `python -I android/scripts/snapshot-bridges.py` renews the copies there,
+which are then copied here. The bridges in `vanilla.txt` do not hide that Tor is used, so neither app takes them by
+itself, only for people who choose them.
 
 ## authorities.pem
 

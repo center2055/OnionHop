@@ -44,7 +44,7 @@ public sealed partial class AndroidCopyTests
     /// </summary>
     public static TheoryData<string, string> BridgeCases => new()
     {
-        { "desktop/data/bridge-cases.json", "907176c19a6ec56f" },
+        { "desktop/data/bridge-cases.json", "01e0bbaab34cde8d" },
         { KotlinTests + "BridgeValidatorTest.kt", "eaa43aeae2c9935a" },
         { KotlinTests + "BridgeParserTest.kt", "d23a7a0917e73235" },
         { KotlinTests + "BridgeTextTest.kt", "b4fc73a7c5272df6" },
