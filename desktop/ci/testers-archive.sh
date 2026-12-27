@@ -25,7 +25,7 @@ done
 
 cd "$work"
 if [ "$system" = win-x64 ]; then
-  sed -i 's/$/\r/' "$name/README-testers.txt"
+  sed -i 's/\r*$/\r/' "$name/README-testers.txt"
   7z a -bso0 -bsp0 "$target/$name.zip" "$name"
 else
   tar --owner=0 --group=0 -czf "$target/$name.tar.gz" "$name"
