@@ -123,6 +123,11 @@ public sealed class ReportTests
             """{"connected":false,"status":"Disconnected","ip":"--","socks":9050,"lan":false,"reason":"PortBusy"}""",
             JsonReport.Line(Of(new ConnectionState.Failed(FailureReport.Of(new Reason(ReasonCode.PortBusy, "9050"))))));
 
+        // The ports are gone soon, so nobody else can reach them any more.
+        var shared = Ports with { Shared = [new IPEndPoint(IPAddress.Any, 9050)] };
+        Assert.Contains("\"lan\":false", JsonReport.Line(Of(new ConnectionState.Disconnecting()) with { Ports = shared }), StringComparison.Ordinal);
+        Assert.EndsWith("\"reason\":\"EngineStopped\"}", JsonReport.Line(Of(new ConnectionState.Reconnecting(new Reason(ReasonCode.EngineStopped), null, null))), StringComparison.Ordinal);
+
         ConnectionState[] onTheWay =
         [
             new ConnectionState.NeedsPermission(), new ConnectionState.Preparing(PrepareStep.Files), new ConnectionState.Connecting(Try(1, Way.Direct), 1), new ConnectionState.Checking(Try(1, Way.Direct)),
@@ -139,6 +144,7 @@ public sealed class ReportTests
         Assert.Equal(sentences.Distinct(), sentences);
         Assert.All(sentences, sentence => Assert.EndsWith(".", sentence, StringComparison.Ordinal));
         Assert.Equal("Another program uses the port. (9050)", Sentences.Of(new Reason(ReasonCode.PortBusy, "9050")));
+        Assert.Equal("Tor has no exit in this country right now. (DE)", Sentences.Of(new Reason(ReasonCode.CountryHasNoExit, "DE")));
     }
 
     [Fact]

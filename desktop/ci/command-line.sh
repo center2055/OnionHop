@@ -60,6 +60,7 @@ check "a wrong value ends with 2" 2 "$(code "$cli" connect --mode vpn)"
 check "an unknown command ends with 2" 2 "$(code "$cli" nonsense)"
 check "status of another window ends with 1" 1 "$(code "$cli" status)"
 check "a prompt without input ends with 0" 0 "$(code "$cli")"
+check "with json on, everything in the output is JSON" 0 "$("$cli" <<< $'json on\nversion\nhelp\nstatus' 2> /dev/null | jq -es 'all(type == "object")' > /dev/null; echo $?)"
 
 say "== From a script, with the real Tor"
 script='connect --proxy-scope local --smart off
@@ -94,8 +95,8 @@ say "== Signals"
 signal() { # signal <name> <expected code> <text to wait for> <options...>
   local name=$1 expected=$2 text=$3; shift 3
   : > "$work/out.txt"
-  # Bash lets a program in the background ignore Ctrl+C, so that is taken back first.
-  python3 -c 'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execv(sys.argv[1], sys.argv[1:])' "$cli" "$@" \
+  # Bash lets a program in the background ignore Ctrl+C and Ctrl+\, so that is taken back first.
+  python3 -c 'import os, signal, sys; [signal.signal(s, signal.SIG_DFL) for s in (signal.SIGINT, signal.SIGQUIT)]; os.execv(sys.argv[1], sys.argv[1:])' "$cli" "$@" \
     > "$work/out.txt" 2> "$work/err.txt" < /dev/null &
   local id=$! began
   if ! until_seen "$text" "$work/out.txt" 150; then say "WRONG never seen: $text"; tail -5 "$work/err.txt" | hide | tee -a "$result"; failed=1; fi
@@ -112,6 +113,7 @@ signal() { # signal <name> <expected code> <text to wait for> <options...>
 }
 signal TERM 0 "Press Ctrl+C" connect --proxy-scope local --smart off
 signal INT 0 "Press Ctrl+C" connect --proxy-scope local --smart off
+signal QUIT 0 "Press Ctrl+C" connect --proxy-scope local --smart off
 signal HUP 0 "Press Ctrl+C" connect --proxy-scope local --smart off
 signal TERM 130 "\[1/" connect --proxy-scope local --smart off
 

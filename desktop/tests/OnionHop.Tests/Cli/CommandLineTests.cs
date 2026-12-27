@@ -74,7 +74,7 @@ public sealed class CommandLineTests : IDisposable
     [InlineData("--mode tun")]
     [InlineData("help nonsense")]
     [InlineData("exit-country")]
-    [InlineData("exit-country Germany")]
+    [InlineData("exit-country Atlantis")]
     [InlineData("proxy")]
     [InlineData("proxy onn")]
     [InlineData("watch often")]
@@ -191,7 +191,7 @@ public sealed class CommandLineTests : IDisposable
         using var broken = new BrokenWriter();
         using var bench = new CliBench { BrokenOutput = broken };
         var run = bench.StartAsync("connect");
-        while (!bench.Calls.All.Contains("set proxy to 9050, SOCKS only")) await Task.Delay(5, TestContext.Current.CancellationToken);
+        await bench.UntilAsync(() => bench.Calls.All.Contains("set proxy to 9050, SOCKS only"), "the proxy is set");
         bench.Stop();
         await run;
         Assert.Contains("proxy is as before", bench.Calls.All);
@@ -211,6 +211,76 @@ public sealed class CommandLineTests : IDisposable
         Assert.Equal(lines.Distinct(), lines);
     }
 
+    /// <summary>A script reads the output line by line, whatever it types there.</summary>
+    [Fact]
+    public async Task Json_at_the_prompt_has_nothing_else_in_the_output_either()
+    {
+        Assert.Equal(ExitCodes.Success, await _bench.TypeAsync(
+            "json on", "version", "help", "disconnect", "status", "connect", "newnym", "exit-country Germany", "proxy off", "status", "nonsense", "disconnect", "disconnect", "quit"));
+
+        var lines = _bench.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.All(lines, line => Assert.Equal(JsonValueKind.Object, JsonDocument.Parse(line).RootElement.ValueKind));
+        Assert.Contains("New connections leave Tor in DE.", _bench.Errors, StringComparison.Ordinal);
+        Assert.Contains("There is no connection.", _bench.Errors, StringComparison.Ordinal);
+        Assert.Contains("OnionHop CLI 3.99.0", _bench.Errors, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Json_can_be_switched_while_a_connection_stands()
+    {
+        await _bench.TypeAsync("connect", "json on", "disconnect", "connect --json off", "json on", "connect", "disconnect", "json off", "connect --json", "disconnect");
+        var words = _bench.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.StartsWith('{') ? JsonDocument.Parse(line).RootElement.GetProperty(JsonFields.Status).GetString()! : line.Split(' ', '.')[0]).ToList();
+        string[] asText = ["Preparing", "[1/1]", "", "Checking", "Connected"], asJson = ["Connecting...", "Connected"], end = ["Disconnecting...", "Disconnected"];
+        Assert.Equal([.. asText, .. end, .. asText, .. end, .. asJson, .. end], words);
+    }
+
+    [Fact]
+    public async Task After_a_failed_connect_the_next_one_works()
+    {
+        var starts = 0;
+        _bench.Engine.OnStart = _ => ++starts == 1 ? throw new ReasonException(new Reason(ReasonCode.PortBusy)) : Task.CompletedTask;
+        await _bench.TypeAsync("connect", "connect", "connect");
+        Assert.Equal("Not connected. Another program uses the port.\nThere is a connection already. Type disconnect first.\n", _bench.Errors);
+        Assert.Equal(2, starts);
+    }
+
+    [Fact]
+    public async Task The_exit_can_be_any_country_again()
+    {
+        await _bench.TypeAsync("connect", "exit-country Any");
+        Assert.Contains("exit in any country", _bench.Calls.All);
+        Assert.EndsWith("New connections leave Tor in any country.\nDisconnected.\n", _bench.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>--proxy-scope local was the promise to leave the system alone.</summary>
+    [Fact]
+    public async Task A_connection_without_the_proxy_of_the_system_does_not_set_it_later()
+    {
+        await _bench.TypeAsync("connect --proxy-scope local", "proxy on");
+        Assert.DoesNotContain("proxy on", _bench.Calls.All);
+        Assert.Equal("This connection does not use the proxy of the system.\n", _bench.Errors);
+    }
+
+    /// <summary>Such as a time limit inside of a step. Nobody has asked for the end, so the prompt and the connection stay.</summary>
+    [Fact]
+    public async Task Something_that_gives_up_by_itself_does_not_end_the_prompt()
+    {
+        _bench.With = open => open with { TakeNewRoute = _ => throw new TaskCanceledException() };
+        Assert.Equal(ExitCodes.Success, await _bench.TypeAsync("connect", "newnym", "status"));
+        Assert.StartsWith("It did not work: ", _bench.Errors, StringComparison.Ordinal);
+        Assert.Contains("  State       : Connected\n", _bench.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>The errors of a service stand in the journal of the system, and people post them (#81).</summary>
+    [Fact]
+    public async Task The_details_of_a_problem_have_no_names_and_addresses_81()
+    {
+        _bench.Engine.OnStart = _ => throw new ReasonException(new Reason(ReasonCode.EngineMissing, $"/home/jane/.local/x: denied, {Sample.Obfs4()}"));
+        Assert.Equal(ExitCodes.Failure, await _bench.RunAsync("connect"));
+        Assert.Contains("Tor is missing or cannot be put into its folder. (/home/[hidden]/.local/x: denied, obfs4 [ip] [relay]", _bench.Errors, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Watch_writes_a_line_each_time_until_somebody_ends_it()
     {
@@ -219,7 +289,7 @@ public sealed class CommandLineTests : IDisposable
         for (var count = 2; count < 5; count++)
         {
             // Every line is the same, and connect has written one too.
-            while (_bench.Output.Split("\"connected\":true").Length - 1 < count) await Task.Delay(5, TestContext.Current.CancellationToken);
+            await _bench.UntilAsync(() => _bench.Output.Split("\"connected\":true").Length - 1 >= count, $"line {count}");
             _bench.Time.Advance(TimeSpan.FromSeconds(4.9));
             Assert.Equal(count, _bench.Output.Split("\"connected\":true").Length - 1);
             _bench.Time.Advance(TimeSpan.FromSeconds(0.1));
@@ -227,6 +297,19 @@ public sealed class CommandLineTests : IDisposable
 
         _bench.Stop();
         Assert.Equal(ExitCodes.Success, await run);
+    }
+
+    /// <summary>"watch 0" would fill the disk of a service.</summary>
+    [Fact]
+    public async Task Watch_never_writes_more_often_than_once_a_second()
+    {
+        _bench.Input = new StringReader("json on\nwatch 0\n");
+        var run = _bench.StartAsync();
+        await _bench.SeesAsync("\"connected\":false");
+        _bench.Time.Advance(TimeSpan.FromSeconds(0.9));
+        Assert.Single(_bench.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        _bench.Stop();
+        await run;
     }
 
     [Fact]
@@ -238,6 +321,23 @@ public sealed class CommandLineTests : IDisposable
         Assert.DoesNotContain(_bench.Calls.All, call => call.StartsWith("set proxy", StringComparison.Ordinal));
         Assert.Contains("SOCKS 127.0.0.1:9150", _bench.Output, StringComparison.Ordinal);
         Assert.Equal("The country of the first relay (--entry) counts only without a bridge: with one, the bridge is the first relay.\n", _bench.Errors);
+    }
+
+    [Fact]
+    public async Task What_does_not_count_is_said_and_does_not_stop_the_connect()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_bench.Folder, SettingsFiles.Preferences), "{ nonsense", TestContext.Current.CancellationToken);
+        Assert.Equal(ExitCodes.Success, await _bench.TypeAsync("connect --hold off --engine arti --tun-stack mixed"));
+        Assert.Equal(
+            $"""
+            --engine arti is not in this version. The classic Tor is used.
+            --hold does not count here: the prompt keeps the connection until you leave.
+            Damaged, so an older copy or the default is used: {SettingsFiles.Preferences}
+            --tun-stack counts only with --mode tun.
+
+            """.ReplaceLineEndings("\n"),
+            _bench.Errors);
+        Assert.Contains("Connected via direct", _bench.Output, StringComparison.Ordinal);
     }
 
     /// <summary>With the defaults instead, Tor could be tried directly where that is dangerous.</summary>

@@ -52,6 +52,7 @@ public sealed class ProgramTests : IDisposable
     [InlineData("-TERM")]
     [InlineData("-HUP")]
     [InlineData("-INT")]
+    [InlineData("-QUIT")]
     public async Task A_signal_ends_the_prompt_89(string signal)
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no such signals between programs.");

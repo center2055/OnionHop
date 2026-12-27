@@ -103,7 +103,7 @@ internal sealed class CommandLine(CommandLineParts parts)
                 _ => Success, // quit
             };
         }
-        catch (Exception error) when (error is not OperationCanceledException)
+        catch (Exception error) when (error is not OperationCanceledException || !stop.IsCancellationRequested)
         {
             // Also so that the prompt goes on.
             return Refuse(error switch
@@ -124,11 +124,7 @@ internal sealed class CommandLine(CommandLineParts parts)
         var holds = options.Given.GetValueOrDefault("hold") != Option.Off;
         if (isPrompt && options.Given.ContainsKey("hold")) _terminal.Warn("--hold does not count here: the prompt keeps the connection until you leave.");
 
-        if (Now.State is not (ConnectionState.Off or ConnectionState.Failed))
-        {
-            _terminal.Warn("There is a connection already. Type disconnect first.");
-            return Now.State is ConnectionState.Connected ? Success : Failure;
-        }
+        if (Now.State is not (ConnectionState.Off or ConnectionState.Failed)) return Refuse("There is a connection already. Type disconnect first.");
 
         _data ??= await OpenDataAsync();
         if (!_data.ClosedFiles.IsEmpty)
@@ -212,14 +208,14 @@ internal sealed class CommandLine(CommandLineParts parts)
         if (_open is null)
         {
             await parts.CleanUp();
-            _terminal.Say("What a crashed OnionHop may have left in the settings of the system is gone. A connection in another window or in a service has to be ended there.");
+            Tell("What a crashed OnionHop may have left in the settings of the system is gone. A connection in another window or in a service has to be ended there.");
             return Success;
         }
 
         var wasOff = Now.State is ConnectionState.Off;
         await _open.Service.DisconnectAsync();
         await _narrator!.UntilAsync(Now.Version - 1, _ => true, stop);
-        if (wasOff) _terminal.Say("There is no connection.");
+        if (wasOff) Tell("There is no connection.");
         return Success;
     }
 
@@ -276,7 +272,7 @@ internal sealed class CommandLine(CommandLineParts parts)
         if (!isPrompt) return Refuse(OnlyInPrompt);
         if (_open is null || Now.State is not ConnectionState.Connected) return Refuse("There is no connection. Type connect first.");
         if (await change(_open) is { } problem) return Refuse(Sentences.Of(problem));
-        _terminal.Say(done);
+        Tell(done);
         return Success;
     }
 
@@ -293,7 +289,7 @@ internal sealed class CommandLine(CommandLineParts parts)
 
     private int Version()
     {
-        _terminal.Say(Title());
+        Tell(Title());
         return Success;
     }
 
@@ -307,11 +303,18 @@ internal sealed class CommandLine(CommandLineParts parts)
     private int Help(ImmutableArray<string> arguments)
     {
         if ((arguments.IsEmpty ? HelpText.Overview() : HelpText.Of(arguments[0])) is not { } lines) return Refuse($"There is no command {arguments[0]}. Type `help` for the list.", WrongUsage);
-        foreach (var line in lines) _terminal.Say(line);
+        foreach (var line in lines) Tell(line);
         return Success;
     }
 
     private int WrongUse(Command command) => Refuse($"Usage: {command.Name} {command.Arguments}", WrongUsage);
+
+    /// <summary>For people. A script that has asked for JSON finds nothing else in the output.</summary>
+    private void Tell(string line)
+    {
+        if (_isJson) _terminal.Warn(line);
+        else _terminal.Say(line);
+    }
 
     private int Refuse(string why, int code = Failure)
     {

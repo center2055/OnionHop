@@ -85,12 +85,14 @@ internal sealed class CliBench : IDisposable
     }
 
     /// <summary>Waits until this stands in the output or the errors.</summary>
-    public async Task SeesAsync(string text)
+    public Task SeesAsync(string text) => UntilAsync(() => (Output + Errors).Contains(text, StringComparison.Ordinal), text);
+
+    public async Task UntilAsync(Func<bool> isSo, string what)
     {
         using var over = new CancellationTokenSource(Patience);
-        while (!(Output + Errors).Contains(text, StringComparison.Ordinal))
+        while (!isSo())
         {
-            Assert.False(over.IsCancellationRequested, $"Never seen: {text}\n{Output}\n{Errors}");
+            Assert.False(over.IsCancellationRequested, $"Never seen: {what}\n{Output}\n{Errors}");
             await Task.Delay(5, CancellationToken.None);
         }
     }
