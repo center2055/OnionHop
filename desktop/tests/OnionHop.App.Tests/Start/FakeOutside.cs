@@ -30,8 +30,8 @@ internal sealed class FakeOutside(string folder, FirstOpening first)
         },
         now => $"Report of {now.State.GetType().Name}",
         "a command",
-        Path.Combine("programs", "OnionHop"),
-        Path.Combine("programs", "OnionHop", "bridges"),
+        "OnionHop",
+        Path.Combine("OnionHop", "bridges", "lyrebird"),
         folder,
         "v4.0.0",
         first);

@@ -64,9 +64,9 @@ internal sealed class RouteLine : TemplatedControl
         var stops = Route?.Stops ?? [];
         var place = availableSize.Width / Places;
         var labels = stops.Select(stop => (stop.Width, Line(stop.Label)));
-        var values = stops.ToLookup(stop => stop.IsInternet, stop => (stop.Width, LongestWord(stop.Value)));
-        LabelSize = Fitting(UsualLabelSize, labels.Concat(values[true]));
-        ValueSize = Fitting(FontSize, values[false].Concat(Usual.Select(word => (1, LongestWord(word)))));
+        var values = stops.Select(stop => (stop.IsInternet, Text: (stop.Width, LongestWord(stop.Value)))).ToList();
+        LabelSize = Fitting(UsualLabelSize, labels.Concat(values.Where(value => value.IsInternet).Select(value => value.Text)));
+        ValueSize = Fitting(FontSize, values.Select(value => value.Text).Concat(Usual.Select(word => (1, LongestWord(word)))));
         return base.MeasureOverride(availableSize);
 
         double Fitting(double usual, IEnumerable<(int Places, double Width)> texts)

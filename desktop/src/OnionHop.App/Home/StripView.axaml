@@ -59,14 +59,18 @@
     <Style Selector="Window.tiny ItemsControl#Session ContentPresenter:nth-child(3)">
       <Setter Property="Margin" Value="0" />
     </Style>
-    <Style Selector="Window.pico ItemsControl#Session UniformGrid, Window.pico ItemsControl#Tries UniformGrid">
+    <Style Selector="Window.pico ItemsControl#Session UniformGrid">
       <Setter Property="Columns" Value="2" />
-      <Setter Property="RowSpacing" Value="6" />
+      <Setter Property="RowSpacing" Value="24" />
+    </Style>
+    <Style Selector="Window.pico ItemsControl#Tries UniformGrid">
+      <Setter Property="Columns" Value="2" />
+      <Setter Property="RowSpacing" Value="10" />
     </Style>
     <Style Selector="Window.pico DockPanel#TriesName">
       <Setter Property="DockPanel.Dock" Value="Top" />
       <Setter Property="Width" Value="NaN" />
-      <Setter Property="Margin" Value="0,0,0,6" />
+      <Setter Property="Margin" Value="0,0,0,10" />
     </Style>
     <Style Selector="Window.pico DockPanel#TriesName > TextBlock">
       <Setter Property="DockPanel.Dock" Value="Left" />

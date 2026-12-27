@@ -346,7 +346,7 @@
   "explain.proxyAndSnowflake": "Snowflake cannot go through an HTTPS proxy. Choose another kind of bridge.",
   "exit.oneRelay": "Relay {0}",
   "protect.proxyMissing": "This desktop has no system proxy. Type {0} into every app.",
-  "choice.reconnects": "A change here reconnects Tor for a moment.",
+  "choice.reconnects": "A change reconnects Tor for a moment.",
   "button.command": "Copy the command",
   "home.closedHead": "OnionHop cannot read your settings",
   "home.closedText": "Another program has the file open. If you connect now, OnionHop does not know your bridges and may contact Tor directly.",

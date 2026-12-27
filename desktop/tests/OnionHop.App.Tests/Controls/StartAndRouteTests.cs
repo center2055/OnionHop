@@ -106,7 +106,7 @@ public sealed class StartAndRouteTests
         // The menu, the edges of the page and those of the card.
         var isFolded = textSize > 100 || width < 896;
         var beside = isFolded ? 48 + 32 + 28 : 200 + 48 + 40;
-        Stage.Show(
+        var stage = Stage.Show(
             () => new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(beside, 0, 0, 0), Children = { new StartButton(), route } },
             language,
             textSize: textSize,
@@ -123,7 +123,8 @@ public sealed class StartAndRouteTests
             Assert.InRange(text.FontSize * textSize / 100, 12, 23);
         }
 
-        Assert.All(texts, text => Assert.Equal(text.Name == "Label" || text == texts[^1] ? route.LabelSize : route.ValueSize, text.FontSize));
+        // In a small window the words at the end are as large as the others, as in the drawing.
+        Assert.All(texts, text => Assert.Equal(text.Name == "Label" || (text == texts[^1] && !stage.Classes.Contains("small")) ? route.LabelSize : route.ValueSize, text.FontSize));
         Assert.Single(texts.Where(text => text.Name == "Value").Select(text => text.TranslatePoint(default, route)!.Value.Y).Distinct());
     }
 

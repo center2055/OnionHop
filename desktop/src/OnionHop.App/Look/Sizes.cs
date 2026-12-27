@@ -55,7 +55,7 @@ internal static class Sizes
             ["StartWordWidth"] = RoomForWord(start / 2, wordTop),
             ["RouteHeight"] = route,
             ["RouteStartsAtButton"] = !size.IsPico,
-            ["RouteNotePlace"] = new Thickness(size.IsTiny ? 28 : 36, 0, 0, size.IsSmall ? 34 : 38),
+            ["RouteNotePlace"] = new Thickness(size.IsPico ? 20 : size.IsTiny ? 28 : 36, 0, 0, size.IsSmall ? 34 : 38),
             ["RouteStopsPlace"] = new Thickness(0, size.IsSmall ? 15 : 18, 0, 0),
             ["RouteValueSize"] = size.IsSmall ? 14.0 : 15.0,
             ["RouteLineHeight"] = size.IsSmall ? 17.0 : 19.0,

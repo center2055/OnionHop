@@ -346,7 +346,7 @@
   "explain.proxyAndSnowflake": "Snowflake kann nicht über einen HTTPS-Proxy gehen. Wähle eine andere Brückenart.",
   "exit.oneRelay": "Relay {0}",
   "protect.proxyMissing": "Dieser Desktop hat keinen Systemproxy. Trag {0} in jeder App ein.",
-  "choice.reconnects": "Eine Änderung hier verbindet Tor kurz neu.",
+  "choice.reconnects": "Eine Änderung verbindet Tor kurz neu.",
   "button.command": "Befehl kopieren",
   "home.closedHead": "OnionHop kann deine Einstellungen nicht lesen",
   "home.closedText": "Ein anderes Programm hat die Datei offen. Verbindest du jetzt, kennt OnionHop deine Brücken nicht und fragt Tor vielleicht direkt.",

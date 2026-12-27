@@ -1,12 +1,12 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:OnionHop.App.Controls">
   <!-- The words of one line. The ring in front belongs to the line itself, because it knows if it is chosen. -->
   <DataTemplate x:Key="ChoiceWords" x:DataType="c:Choice">
-    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+    <Grid ColumnDefinitions="*,Auto">
       <StackPanel VerticalAlignment="Center">
         <TextBlock FontWeight="Medium" Text="{Binding Text}" TextWrapping="Wrap" />
         <TextBlock Classes="hint" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Hint}" />
       </StackPanel>
-      <TextBlock Grid.Column="1" Foreground="{DynamicResource SoftBrush}" Text="{Binding Aside}" />
+      <TextBlock Grid.Column="1" Margin="12,0,0,0" Foreground="{DynamicResource SoftBrush}" IsVisible="{Binding Aside, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Aside}" />
     </Grid>
   </DataTemplate>
   <DataTemplate x:Key="ChoiceWord" x:DataType="c:Choice">
@@ -125,12 +125,14 @@
                  MaxHeight="{TemplateBinding MaxDropDownHeight}"
                  IsLightDismissEnabled="True"
                  IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
-                 PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
-                 VerticalOffset="4">
-            <Border Padding="5" Background="{DynamicResource InsetBrush}" BorderBrush="{DynamicResource EdgeBrush}" BorderThickness="1" CornerRadius="10">
-              <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
-              </ScrollViewer>
+                 PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}">
+            <!-- The gap is on both sides, because the list opens above the field when there is no room below it. -->
+            <Border Padding="0,4">
+              <Border Padding="5" Background="{DynamicResource InsetBrush}" BorderBrush="{DynamicResource EdgeBrush}" BorderThickness="1" CornerRadius="10">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                  <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                </ScrollViewer>
+              </Border>
             </Border>
           </Popup>
         </Panel>
@@ -210,11 +212,13 @@
                 <c:Icon Grid.Column="1" Width="18" Height="18" VerticalAlignment="Center" Data="{StaticResource DownSign}" />
               </Grid>
             </Button>
-            <Popup Name="PART_Popup" IsLightDismissEnabled="True" IsOpen="{TemplateBinding IsOpen, Mode=TwoWay}" PlacementTarget="{Binding #PART_Field}" VerticalOffset="4">
-              <Border Width="352" MaxHeight="456" Padding="5" Background="{DynamicResource InsetBrush}" BorderBrush="{DynamicResource EdgeBrush}" BorderThickness="1" CornerRadius="10">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                  <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
-                </ScrollViewer>
+            <Popup Name="PART_Popup" IsLightDismissEnabled="True" IsOpen="{TemplateBinding IsOpen, Mode=TwoWay}" PlacementTarget="{Binding #PART_Field}">
+              <Border Padding="0,4">
+                <Border Width="352" MaxHeight="476" Padding="5" Background="{DynamicResource InsetBrush}" BorderBrush="{DynamicResource EdgeBrush}" BorderThickness="1" CornerRadius="10">
+                  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                  </ScrollViewer>
+                </Border>
               </Border>
             </Popup>
           </Panel>

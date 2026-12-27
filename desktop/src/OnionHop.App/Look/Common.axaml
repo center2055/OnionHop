@@ -90,6 +90,10 @@
   <Style Selector="Button.link:pointerover TextBlock, Button.more:pointerover TextBlock">
     <Setter Property="TextDecorations" Value="Underline" />
   </Style>
+  <!-- In a small window the words below the end of the route are as large as the others. -->
+  <Style Selector="Window.small c|RouteLine Button.internet /template/ TextBlock#Value">
+    <Setter Property="FontSize" Value="{Binding $parent[c:RouteLine].ValueSize}" />
+  </Style>
   <Style Selector="c|SettingRow > :is(TextBox)">
     <Setter Property="Width" Value="{DynamicResource FieldWidth}" />
   </Style>
