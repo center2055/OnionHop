@@ -60,5 +60,5 @@ fi
 build_artihop "$package" || say "ArtiHop could not be built, so it was not tried."
 
 if [ "$system" = win-x64 ]; then package=$(cygpath -w "$package"); fi
-ONIONHOP_REAL_TOR="$package" dotnet artifacts/bin/OnionHop.Tests/release/OnionHop.Tests.dll -noLogo -noColor -showLiveOutput "${classes[@]}" 2>&1 | tee -a "$result"
+ONIONHOP_REAL_TOR="$package" dotnet artifacts/bin/OnionHop.Tests/release/OnionHop.Tests.dll -noLogo -noColor -showLiveOutput -parallel none "${classes[@]}" 2>&1 | tee -a "$result"
 if [ "${PIPESTATUS[0]}" = 0 ]; then finish GREEN; else finish RED; fi
