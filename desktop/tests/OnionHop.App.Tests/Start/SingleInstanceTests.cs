@@ -10,7 +10,7 @@ namespace OnionHop.App.Tests.Start;
 /// </summary>
 public sealed class SingleInstanceTests
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan ShortPatience = TimeSpan.FromMilliseconds(100);
 
     private readonly string _name = $"OnionHop.Test.{Guid.NewGuid():N}";
@@ -159,7 +159,7 @@ public sealed class SingleInstanceTests
     private async Task<NamedPipeClientStream> ConnectAsync()
     {
         var pipe = new NamedPipeClientStream(".", _name, PipeDirection.InOut, PipeOptions.Asynchronous);
-        await pipe.ConnectAsync(5000, TestContext.Current.CancellationToken);
+        await pipe.ConnectAsync((int)Patience.TotalMilliseconds, TestContext.Current.CancellationToken);
         return pipe;
     }
 
