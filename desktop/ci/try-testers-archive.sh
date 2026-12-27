@@ -67,7 +67,8 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
   check "the proxy was set meanwhile" 1 "$(cat "$work/proxy.txt")"
   check "the proxy is as before" "$proxy_before" "$(proxy)"
   check "none of its programs is left" 0 "$(tasklist //FO CSV //NH | grep -ciE '^"(tor|lyrebird|artihop|OnionHopV3\.Cli)\.exe"')"
-  check "the only new folder of the user is the one in the README" OnionHop-preview "$(comm -13 <(echo "$settings_before") <(settings) | tr '\n' ' ' | sed 's/ $//')"
+  check "it leaves only the folders in the README" "OnionHop OnionHop-preview OnionHop-preview" "$(comm -13 <(echo "$settings_before") <(settings) | tr '\n' ' ' | sed 's/ $//')"
+  check "beside the preview it leaves only the empty note" "system-proxy-before.txt 0" "$(cd "$LOCALAPPDATA/OnionHop" && find . -type f -printf '%P %s\n')"
 else
   folder="$work/$(basename "$archive" .tar.gz)"
   tar -xzf "$archive" -C "$work"
@@ -89,7 +90,8 @@ else
   docker stop -t 60 tester > /dev/null
   wait $id
   check "it ends with 0" 0 $?
-  check "the only new folder of the user is the one in the README" ./.config/OnionHop-preview "$(cd "$work/home" && sudo find . -mindepth 2 -maxdepth 2 | tr '\n' ' ' | sed 's/ $//')"
+  # Without a desktop there is no proxy to set, so no note about it either.
+  check "it leaves only the folders in the README" ".config/OnionHop-preview .local/share/OnionHop-preview" "$(cd "$work/home" && sudo find . -mindepth 1 ! -path ./.config ! -path ./.local ! -path ./.local/share -prune -printf '%P\n' | sort | tr '\n' ' ' | sed 's/ $//')"
   check "nothing is left in the folder for temporary files" 0 "$(sudo ls -A "$work/tmp" | wc -l)"
   sudo chown -R "$(id -u)" "$folder"
 fi

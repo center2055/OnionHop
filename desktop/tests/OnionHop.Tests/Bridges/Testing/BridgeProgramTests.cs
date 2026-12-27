@@ -30,14 +30,12 @@ public sealed class BridgeProgramTests : IAsyncDisposable
     public async Task It_starts_with_all_kinds_and_ends_when_nobody_needs_it()
     {
         var tied = 0;
-
-        // In this time nothing is killed, because it stands still.
         var parts = Parts(process =>
         {
             tied = process.Id;
             return new Nothing();
-        }, new FastClock());
-        var program = await BridgeProgram.StartAsync(parts, null, Cancel);
+        });
+        var program = await BridgeProgram.StartAsync(parts, null, Cancel).InTimeAsync();
         Assert.Equal(1, EngineBench.Running(_folder));
         Assert.NotEqual(0, tied);
 
@@ -51,7 +49,7 @@ public sealed class BridgeProgramTests : IAsyncDisposable
     [InlineData(UpstreamProxyKind.Socks5, "2001:db8::1")]
     public async Task The_proxy_of_the_user_can_have_any_password_88(UpstreamProxyKind kind, string host)
     {
-        await using var program = await BridgeProgram.StartAsync(Parts(), new UpstreamProxy(kind, host, 1080, "jane doe", "a@b/c:d%#?ä"), Cancel);
+        await using var program = await BridgeProgram.StartAsync(Parts(), new UpstreamProxy(kind, host, 1080, "jane doe", "a@b/c:d%#?ä"), Cancel).InTimeAsync();
     }
 
     /// <summary>With the wrong name of the language it would talk to the proxy in a way that this one does not understand.</summary>
@@ -65,14 +63,14 @@ public sealed class BridgeProgramTests : IAsyncDisposable
     [Fact]
     public async Task The_proxy_of_the_user_can_have_a_name_88()
     {
-        await using var program = await BridgeProgram.StartAsync(Parts(), new UpstreamProxy(UpstreamProxyKind.Socks5, "localhost", 1080, null, null), Cancel);
+        await using var program = await BridgeProgram.StartAsync(Parts(), new UpstreamProxy(UpstreamProxyKind.Socks5, "localhost", 1080, null, null), Cancel).InTimeAsync();
     }
 
     [Fact]
     public async Task A_proxy_that_is_not_found_is_named_and_not_the_program_88()
     {
         var proxy = new UpstreamProxy(UpstreamProxyKind.Socks5, "a..b", 1080, null, null);
-        var error = await Assert.ThrowsAsync<ReasonException>(() => BridgeProgram.StartAsync(Parts(), proxy, Cancel));
+        var error = await Assert.ThrowsAsync<ReasonException>(() => BridgeProgram.StartAsync(Parts(), proxy, Cancel).InTimeAsync());
         Assert.Equal(ReasonCode.UpstreamProxyFailed, error.Reason.Code);
         Assert.Equal(0, EngineBench.Running(_folder));
     }
@@ -82,7 +80,7 @@ public sealed class BridgeProgramTests : IAsyncDisposable
     {
         // The program does not understand the part behind the percent sign.
         var proxy = new UpstreamProxy(UpstreamProxyKind.Https, "fe80::1%5", 1080, "jane", "secret");
-        var error = await Assert.ThrowsAsync<ReasonException>(() => BridgeProgram.StartAsync(Parts(), proxy, Cancel));
+        var error = await Assert.ThrowsAsync<ReasonException>(() => BridgeProgram.StartAsync(Parts(), proxy, Cancel).InTimeAsync());
         Assert.Equal(new Reason(ReasonCode.TransportDidNotStart, "PROXY-ERROR failed to parse proxy config: invalid userinfo"), error.Reason);
         Assert.DoesNotContain(_log, line => line.Contains("secret", StringComparison.Ordinal) || line.Contains("jane", StringComparison.Ordinal));
         Assert.Equal(0, EngineBench.Running(_folder));
@@ -123,7 +121,7 @@ public sealed class BridgeProgramTests : IAsyncDisposable
     {
         var parts = Parts();
         File.Delete(TransportPrograms.FullPath(parts.Folders, Systems.Current));
-        var error = await Assert.ThrowsAsync<ReasonException>(() => BridgeProgram.StartAsync(parts, null, Cancel));
+        var error = await Assert.ThrowsAsync<ReasonException>(() => BridgeProgram.StartAsync(parts, null, Cancel).InTimeAsync());
         Assert.Equal(ReasonCode.TransportDidNotStart, error.Reason.Code);
     }
 
@@ -133,7 +131,7 @@ public sealed class BridgeProgramTests : IAsyncDisposable
         var parts = Parts();
         using var stop = new CancellationTokenSource();
         await stop.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => BridgeProgram.StartAsync(parts, null, stop.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => BridgeProgram.StartAsync(parts, null, stop.Token).InTimeAsync());
         Assert.Equal(0, EngineBench.Running(_folder));
     }
 
@@ -204,8 +202,8 @@ public sealed class BridgeProgramTests : IAsyncDisposable
         await using var data = await UserData.OpenAsync(Path.Combine(_folder, "settings"), SystemKind.Linux, new FakeSecretProtection(), TimeProvider.System, _log.Enqueue);
         var (package, programs) = (Path.Combine(_folder, "package"), Path.Combine(_folder, "programs"));
         EngineBench.CopyFakeTor(Path.Combine(package, "tor", "pluggable_transports"), "lyrebird");
-        using var supply = new BridgeSupply(QuietComputer.Of(package, programs, _log.Enqueue), data);
-        var answer = Assert.IsType<TorsAnswer.NoAnswer>(await supply.AskTorAsync(null, null, "IR", Cancel));
+        using var supply = new BridgeSupply(QuietComputer.Of(package, programs, _log.Enqueue) with { Time = new FastClock() }, data);
+        var answer = Assert.IsType<TorsAnswer.NoAnswer>(await supply.AskTorAsync(null, null, "IR", Cancel).InTimeAsync());
         Assert.Equal((ReasonCode.TransportDidNotStart, "It has ended in the middle"), (answer.Why?.Code, answer.Why?.Detail));
         Assert.Equal(0, EngineBench.Running(_folder));
 
@@ -219,9 +217,9 @@ public sealed class BridgeProgramTests : IAsyncDisposable
     public async Task The_folder_is_held_until_the_program_is_gone_74()
     {
         var wasRunning = -1;
-        var program = await BridgeProgram.StartAsync(Parts(), null, Cancel);
+        var program = await BridgeProgram.StartAsync(Parts(), null, Cancel).InTimeAsync();
         program.Holding(new Ending(() => wasRunning = EngineBench.Running(_folder)));
-        await program.DisposeAsync();
+        await program.DisposeAsync().AsTask().InTimeAsync();
         Assert.Equal(0, wasRunning);
     }
 
@@ -235,18 +233,19 @@ public sealed class BridgeProgramTests : IAsyncDisposable
             starts++;
             return new Nothing();
         }), null);
-        var report = await tester.TestAsync([Sample.Line(Sample.Obfs4())], TestLimits.EveryOne, null, Cancel);
+        var report = await tester.TestAsync([Sample.Line(Sample.Obfs4())], TestLimits.EveryOne, null, Cancel).InTimeAsync();
         Assert.Equal((TestAnswer.NotAsked, 1), (Assert.Single(report.Bridges).Answer, starts));
         Assert.Equal(0, EngineBench.Running(_folder));
     }
 
-    private EngineParts Parts(Func<Process, IDisposable>? tieToUs = null, TimeProvider? time = null)
+    /// <summary>Their time stands still. So a computer that is slow does not look like a program that is, and nothing is killed.</summary>
+    private EngineParts Parts(Func<Process, IDisposable>? tieToUs = null, FastClock? time = null)
     {
         var folders = new EngineFolders(_folder);
         Directory.CreateDirectory(folders.Data);
         EngineBench.CopyFakeTor(Path.Combine(folders.Tor, "pluggable_transports"), "lyrebird");
         Assert.True(File.Exists(TransportPrograms.FullPath(folders, Systems.Current)));
-        return new EngineParts(folders, tieToUs, time ?? TimeProvider.System, _log.Enqueue);
+        return new EngineParts(folders, tieToUs, time ?? new FastClock(), _log.Enqueue);
     }
 
     private sealed class Ending(Action end) : IDisposable

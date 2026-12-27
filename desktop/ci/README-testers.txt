@@ -26,10 +26,14 @@ What to send back
   Send it to the person who gave you this archive.
 
 How to remove it
-  Type  disconnect  and  quit , then delete the folder. Your settings are in a folder named OnionHop-preview. Delete it too:
-  Windows: press Windows+R, type %APPDATA% and press Enter
-  Linux:   ~/.config/OnionHop-preview
-  An OnionHop 3 on the same computer has a folder of its own and is not touched.
+  Type  disconnect  and  quit , then delete the folder. It also keeps settings and the programs for Tor in your user folder.
+  Delete these two as well:
+  Windows: OnionHop-preview in %APPDATA% and OnionHop-preview in %LOCALAPPDATA%
+           (press Windows+R, type one of the two names with the % and press Enter)
+  Linux:   ~/.config/OnionHop-preview and ~/.local/share/OnionHop-preview
+  Where the proxy of the system was set, a small file system-proxy-before.txt is left in a folder named OnionHop, in
+  %LOCALAPPDATA% or ~/.local/share. An OnionHop 3 uses that folder too. So if you have one, delete only this file, else the
+  whole folder. The settings of an OnionHop 3 are not touched.
 
 The folder "licences" has the licences of all programs in this archive. The source of OnionHop is at
 https://github.com/center2055/OnionHop

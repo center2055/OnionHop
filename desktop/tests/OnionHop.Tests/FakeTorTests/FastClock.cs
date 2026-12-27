@@ -15,8 +15,11 @@ public sealed class FastClock : FakeTimeProvider
     /// <summary>Lets time pass in steps until the task is done.</summary>
     public async Task RunUntilAsync(Task done, int secondsPerStep = 5, [CallerArgumentExpression(nameof(done))] string what = "")
     {
+        // On a busy computer one step can take half a second. So the limit only counts when time has really been given.
+        const int enough = 1000;
         var limit = Task.Delay(Patience.Limit);
-        while (!done.IsCompleted && !limit.IsCompleted)
+        var cancel = TestContext.Current.CancellationToken;
+        for (var steps = 0; !done.IsCompleted && !cancel.IsCancellationRequested && !(limit.IsCompleted && steps >= enough); steps++)
         {
             Advance(TimeSpan.FromSeconds(secondsPerStep));
             // The work that waited for this moment gets a moment of real time. On Windows even the shortest is this long.
