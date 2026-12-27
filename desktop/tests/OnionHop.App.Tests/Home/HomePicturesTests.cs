@@ -10,6 +10,7 @@ using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
+using OnionHop.Tunnel;
 using Colours = OnionHop.Core.Settings.Theme;
 
 namespace OnionHop.App.Tests.Home;
@@ -53,6 +54,11 @@ public sealed class HomePicturesTests
         { "new bridges", "de", Colours.Light, 150, 760, 1300 },
         { "bridges came", "de", Colours.Dark, 100, 1000, 680 },
         { "tunnel away", "en", Colours.Dark, 100, 1000, 680 },
+        { "tunnel", "en", Colours.Dark, 100, 1000, 680 },
+        { "tunnel", "de", Colours.Light, 100, 760, 560 },
+        { "tunnel back", "de", Colours.Dark, 100, 1000, 680 },
+        { "tunnel left", "en", Colours.Light, 100, 1000, 680 },
+        { "no block yet", "de", Colours.Light, 100, 1000, 680 },
         { "sites unused", "de", Colours.Light, 100, 760, 560 },
         { "not taken", "de", Colours.Light, 100, 760, 560 },
         { "way", "en", Colours.Dark, 100, 1000, 680 },
@@ -72,6 +78,7 @@ public sealed class HomePicturesTests
         bench.Window.Show();
         bench.Settle();
         if (state == "sites unused") bench.Home.TellUnused([new UnusedSetting(SettingsRegistry.Sites, WhyUnused.NeedsTunnel)]);
+        if (state == "tunnel back") Show(bench, StateFor("tunnel away"));
         Show(bench, StateFor(state));
         if (state == "not taken") bench.Home.TellNotTaken(new Reason(ReasonCode.NotInThisVersion));
         if (state is "scanner" or "new bridges" or "bridges came") bench.Home.DoCommand.Execute(bench.Home.Ui.Buttons[0]);
@@ -122,6 +129,11 @@ public sealed class HomePicturesTests
         // The tunnel stands and there is no block.
         "offline" => Homes.Connected(new Coverage.WholeComputer([])) with { State = Snapshots.Reconnecting.State, Attempts = [Homes.Try(Homes.Snowflake, AttemptResult.Works, 100)] },
         "tunnel away" => Homes.Connected(new Coverage.WholeComputer([])) with { Tunnel = TunnelCarrying.No, TrafficBlocked = true },
+        // What the version without a block shows right after the first connect.
+        "tunnel" => Homes.Connected(new Coverage.WholeComputer([Homes.App("game.exe", TrafficPath.Direct)])) with { Notices = ConnectionNotices.OldConnections | ConnectionNotices.ForeignProxy },
+        "tunnel back" => Homes.Connected(new Coverage.WholeComputer([])) with { Tunnel = TunnelCarrying.NotSure, Notices = ConnectionNotices.WereOutside | ConnectionNotices.OldConnections },
+        "tunnel left" => Homes.Failed(ReasonCode.HelperTooSlow) with { CleanUpNeeded = true, RepairNeeded = true },
+        "no block yet" => Homes.Failed(ReasonCode.NotInThisVersion),
         "failed" or "new bridges" or "bridges came" => Homes.Failed(
             ReasonCode.NothingAnswered,
             Homes.Try(Way.Direct, AttemptResult.Failed, 0, ReasonCode.NothingAnswered),
@@ -144,7 +156,8 @@ public sealed class HomePicturesTests
     {
         "away" or "tunnel away" => settings.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.Block, true),
         "bridges came" => settings.With(SettingsRegistry.Bridges, BridgeUse.Never),
-        "offline" or "not taken" => settings.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.Block, false),
+        "no block yet" or "not taken" => settings.With(SettingsRegistry.Coverage, CoverageMode.Computer),
+        "offline" or "tunnel" or "tunnel back" or "tunnel left" => settings.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.Block, false),
         "way" => settings.With(SettingsRegistry.Bridges, BridgeUse.Snowflake),
         "exit" => settings.With(SettingsRegistry.ExitCountry, "AT"),
         _ => settings,

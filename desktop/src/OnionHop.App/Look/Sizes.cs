@@ -74,7 +74,7 @@ internal static class Sizes
 
             // Below the buttons, or beside them. There one line and two lines have the same middle as the buttons.
             ["NotePlace"] = size.IsPico || size.IsTiny ? new Thickness(0, 4, 0, 0) : new Thickness(12, size.IsSmall ? 9 : 11, 0, 0),
-            ["NoteHeight"] = size.IsPico || size.IsTiny ? 18.0 : 36.0,
+            ["NoteHeight"] = size.IsTiny ? 18.0 : 36.0,
             ["WordsHeight"] = words,
             ["HeadlineSize"] = headline,
             ["HeadlineHeight"] = headlineHeight,

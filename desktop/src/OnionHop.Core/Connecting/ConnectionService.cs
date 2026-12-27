@@ -135,7 +135,15 @@ public sealed class ConnectionService : IAsyncDisposable
         await CleanUpAsync().ConfigureAwait(false);
         if (Current.RepairNeeded || Current.HasBlock)
         {
-            if (await SendAsync<Reason?>(done => new Command.Repair(done)).ConfigureAwait(false) is { } problem) return problem;
+            try
+            {
+                if (await SendAsync<Reason?>(done => new Command.Repair(done)).ConfigureAwait(false) is { } problem) return problem;
+            }
+            catch (ObjectDisposedException)
+            {
+                // The program is ending. What is left then waits for the next start.
+                return new Reason(ReasonCode.Canceled);
+            }
 
             // The helper knows nothing of the proxy, so what is wrong with that one is still open.
             await CleanUpAsync().ConfigureAwait(false);

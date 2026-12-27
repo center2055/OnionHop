@@ -2,6 +2,7 @@ using OnionHop.App.Controls;
 using OnionHop.App.Home;
 using OnionHop.App.Tests.Shell;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
 using OnionHop.Tunnel;
 
@@ -11,6 +12,12 @@ namespace OnionHop.App.Tests.Home;
 public sealed class HomeNoticesTests
 {
     private const string Hole = "A part of the block is missing, so something may get past Tor.";
+
+    private const string Outside = "Your apps were online without Tor for a moment. Restart them, so that nothing stays without it.";
+
+    private const string ForeignProxy = "Another proxy in your system can lead apps past Tor. Better switch it off.";
+
+    private const string OldApps = "Apps opened before may still run without Tor: restart them.";
 
     private static readonly Coverage All = new Coverage.WholeComputer([]);
 
@@ -32,6 +39,89 @@ public sealed class HomeNoticesTests
         var home = Homes.Show(Homes.Connected() with { Notices = ConnectionNotices.OtherExit });
 
         Assert.Equal(("Only your browser goes through Tor", "Your exit relay is not available. Tor uses another one for now."), (home.Headline, home.Sentence));
+    }
+
+    /// <summary>None of them may be silent, and each says what the user can do or what it means.</summary>
+    [Theory]
+    [InlineData(ConnectionNotices.ForeignProxy, ForeignProxy, "")]
+    [InlineData(ConnectionNotices.NoIpv6InTunnel, "Your system lets the tunnel use only IPv4. Most websites open all the same.", "")]
+    [InlineData(ConnectionNotices.WereOutside, Outside, "")]
+    [InlineData(ConnectionNotices.OldConnections, "Websites see the address of the exit, not yours.", OldApps)]
+    [InlineData(ConnectionNotices.WereOutside | ConnectionNotices.OldConnections, Outside, "")]
+    public void What_a_tunnel_does_not_hold_is_said(ConnectionNotices notices, string sentence, string note)
+    {
+        var home = Homes.Show(Homes.Connected(All) with { Notices = notices }, Homes.Settings(CoverageMode.Computer));
+
+        Assert.Equal((sentence, note), (home.Sentence, home.Note));
+    }
+
+    [Fact]
+    public void Of_many_notices_the_worst_two_are_said_and_in_the_doubt_about_the_tunnel_the_worst_one()
+    {
+        var many = Homes.Connected(All) with { Notices = ConnectionNotices.NoIpv6InTunnel | ConnectionNotices.ForeignProxy | ConnectionNotices.WereOutside };
+        var settings = Homes.Settings(CoverageMode.Computer);
+
+        Assert.Equal($"{Outside} {ForeignProxy}", Homes.Show(many, settings).Sentence);
+        Assert.Equal($"OnionHop cannot tell if your apps go through Tor. {Outside}", Homes.Show(many with { Tunnel = TunnelCarrying.NotSure }, settings).Sentence);
+    }
+
+    [Fact]
+    public void Apps_that_were_open_before_are_said_behind_those_that_go_past_Tor_and_only_as_long_as_the_tunnel_stands()
+    {
+        var some = Homes.Connected(new Coverage.SomeApps(Homes.Apps)) with { Notices = ConnectionNotices.OldConnections };
+        var settings = Homes.Settings(CoverageMode.Apps);
+
+        Assert.Equal($"Other apps connect without Tor. {OldApps}", Homes.Show(some, settings).Note);
+        Assert.Equal($"Other apps connect without Tor. {OldApps}", Homes.Show(some with { State = Snapshots.Reconnecting.State }, settings).Note);
+        Assert.Equal("Everything connects without Tor.", Homes.Show(some with { Tunnel = TunnelCarrying.No }, settings).Note);
+        Assert.Equal("", Homes.Show(some with { State = Snapshots.Off.State, Tunnel = TunnelCarrying.NotApplicable }, settings).Note);
+    }
+
+    /// <summary>Measured (E2, E5): a program that ties itself to the network adapter gets past the tunnel, and only the block stops it.</summary>
+    [Theory]
+    [InlineData(CoverageMode.Computer)]
+    [InlineData(CoverageMode.Apps)]
+    public void Without_the_block_nobody_is_promised_that_every_program_goes_through_Tor(CoverageMode mode)
+    {
+        var settings = Homes.Settings(mode);
+
+        Assert.Equal("Kill switch. Nothing leaves without Tor by accident.", Homes.Show(Snapshots.Off, settings.With(SettingsRegistry.Block, true)).Protection.Hint);
+        Assert.Contains("can get past Tor, such as some torrent programs and calls in a browser", Homes.Show(Homes.Connected(All), settings.With(SettingsRegistry.Block, false)).Protection.Hint, StringComparison.Ordinal);
+        Assert.Equal("Your computer goes through Tor", Homes.Show(Homes.Connected(All), Homes.Settings(CoverageMode.Computer).With(SettingsRegistry.Block, false)).Headline);
+    }
+
+    /// <summary>The block is still switched on, and that is why the change was not taken.</summary>
+    [Theory]
+    [InlineData(SystemKind.Windows, "“Block the internet if Tor drops” comes in a later version, so switch it off for now. The connection goes on as before.")]
+    [InlineData(SystemKind.Linux, "“Whole computer” comes in a later version. The connection goes on as before.")]
+    public void A_wish_for_a_tunnel_that_cannot_be_had_yet_says_what_is_missing(SystemKind system, string sentence)
+    {
+        var facts = Homes.Facts with { System = system, NotTaken = ReasonCode.NotInThisVersion };
+
+        var home = Homes.Show(Homes.Connected(), Homes.Settings(CoverageMode.Computer), facts: facts);
+
+        // What the sentence asks for can be done on the same page.
+        Assert.Equal((sentence, true, true), (home.Sentence, home.Protection.IsBlock, home.Protection.CanChange));
+        Assert.False(Homes.Show(Homes.Connected(), Homes.Settings(CoverageMode.Computer)).Protection.IsBlock);
+    }
+
+    /// <summary>The lists come with step 22. Until then such a site goes through Tor like all others, so nothing may say that it goes past it.</summary>
+    [Fact]
+    public void Rules_that_need_a_list_are_said_to_do_nothing_yet()
+    {
+        const string Later = "Your rules for whole countries and kinds of websites do nothing yet.";
+        var settings = Homes.Settings(CoverageMode.Computer).With(SettingsRegistry.Sites, [new SiteRule(SiteKind.Country, "ir", TrafficPath.Direct)]).With(SettingsRegistry.MyCountryDirect, true).With(SettingsRegistry.BridgeCountry, "IR");
+        var facts = Homes.Facts with { Unused = [new UnusedSetting(SettingsRegistry.Sites, WhyUnused.ListsComeLater)] };
+
+        var home = Homes.Show(Homes.Connected(All), settings, facts: facts);
+        Assert.Equal(("Your computer goes through Tor", Later, ""), (home.Headline, home.Sentence, home.Note));
+
+        // A single website needs no list.
+        var one = Homes.Show(Homes.Connected(All), settings.With(SettingsRegistry.Sites, [new SiteRule(SiteKind.Domain, "example.org", TrafficPath.Direct)]), facts: facts);
+        Assert.Equal(("Your computer uses Tor, except for some websites", Later), (one.Headline, one.Sentence));
+
+        // With the browser alone another sentence says that they do not count.
+        Assert.DoesNotContain(Later, Homes.Show(Homes.Connected(), facts: facts).Sentence, StringComparison.Ordinal);
     }
 
     /// <summary>The engine keeps the promise of the block only as long as it stands in one piece.</summary>

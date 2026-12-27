@@ -143,6 +143,19 @@ public sealed class TunnelLeftoversTests
         Assert.Equal(Snapshot.Off with { Version = bench.Service.Current.Version }, bench.Service.Current);
     }
 
+    /// <summary>A click on Repair in a window that is just closing. The end has done what it can without a question.</summary>
+    [Fact]
+    public async Task A_repair_after_the_end_is_only_called_off()
+    {
+        var bench = new ConnectionBench();
+        bench.Helper.HasLeft = true;
+        await bench.Service.CleanUpAsync();
+        Assert.True(bench.Service.Current.RepairNeeded);
+        await bench.DisposeAsync();
+
+        Assert.Equal(ReasonCode.Canceled, (await bench.Service.RepairAsync())?.Code);
+    }
+
     /// <summary>A click on Connect during the question for the rights: the last wish counts, and whoever waits gets an answer.</summary>
     [Fact]
     public async Task A_connect_during_a_repair_ends_it()

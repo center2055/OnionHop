@@ -62,8 +62,7 @@ internal sealed class RunningApp : IDisposable
         var settings = Settings;
         (_autoStart, _coverage) = (settings.Get(SettingsRegistry.StartWithComputer), settings.Get(SettingsRegistry.Coverage));
         _look = new AppLook(app, settings);
-        _source = new SnapshotSource(parts.Connection.Current, parts.Time, Later);
-        parts.Connection.Changed += _source.Take;
+        _source = SnapshotSource.Of(parts.Connection, parts.Time, Later);
         _startStop = new StartStop(() => _source.Current, RequestOnce, parts.Connection.ConnectAsync, parts.Connection.DisconnectAsync, _source.Take, AsksBeforeConnecting);
         _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, _startStop, parts.Connection, parts.Outside, Open, CopyAsync, parts.Time, Later, parts.Log));
         _home.Choices.ModeTaken += OnModeTaken;

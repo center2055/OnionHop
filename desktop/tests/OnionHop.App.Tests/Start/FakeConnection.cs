@@ -8,7 +8,21 @@ namespace OnionHop.App.Tests.Start;
 /// <summary>Connects to nothing. The test says which state comes next.</summary>
 internal sealed class FakeConnection : IConnection
 {
-    public event Action<Snapshot>? Changed;
+    private Action<Snapshot>? _changed;
+
+    public event Action<Snapshot>? Changed
+    {
+        add
+        {
+            BeforeSomeoneListens?.Invoke();
+            _changed += value;
+        }
+
+        remove => _changed -= value;
+    }
+
+    /// <summary>What happens in the moment before the next listener is there.</summary>
+    public Action? BeforeSomeoneListens { get; set; }
 
     public Snapshot Current { get; private set; } = Snapshot.Off;
 
@@ -29,6 +43,9 @@ internal sealed class FakeConnection : IConnection
     /// <summary>How long it takes to take away what a crash has left.</summary>
     public Task CleaningUp { get; set; } = Task.CompletedTask;
 
+    /// <summary>Why something is still left after a repair. Null: nothing is.</summary>
+    public Reason? NotRepaired { get; set; }
+
     /// <summary>What becomes of the wish for a new route.</summary>
     public RouteNews NewRoute { get; set; } = RouteNews.Taken;
 
@@ -44,7 +61,7 @@ internal sealed class FakeConnection : IConnection
     public void Tell(Snapshot snapshot)
     {
         Current = snapshot with { Version = Current.Version + 1 };
-        Changed?.Invoke(Current);
+        _changed?.Invoke(Current);
     }
 
     public Task ConnectAsync(ConnectionRequest request)
@@ -106,6 +123,12 @@ internal sealed class FakeConnection : IConnection
     {
         Calls.Add("clean up");
         return CleaningUp;
+    }
+
+    public Task<Reason?> RepairAsync()
+    {
+        Calls.Add("repair");
+        return Task.FromResult(NotRepaired);
     }
 
     public async ValueTask DisposeAsync()

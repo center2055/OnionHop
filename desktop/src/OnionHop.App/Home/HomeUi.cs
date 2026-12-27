@@ -58,6 +58,9 @@ internal sealed record HomeFacts
 
     public RouteNews News { get; init; }
 
+    /// <summary>The tunnel was away and runs again, but nobody has seen yet that it carries.</summary>
+    public bool IsTunnelBack { get; init; }
+
     public AddressFacts Address { get; init; } = new();
 
     /// <summary>The files with the settings cannot be read, so only the user can say whether to connect without them.</summary>

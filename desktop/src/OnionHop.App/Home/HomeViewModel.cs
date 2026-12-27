@@ -237,16 +237,10 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
         if (await _parts.Connection.ReleaseTrafficAsync() is { } reason) _parts.Log($"The block could not be taken away: {reason}");
     }
 
+    /// <summary>If something is still left, the state says so and the button stays.</summary>
     private async Task RepairAsync()
     {
-        try
-        {
-            await _parts.Connection.CleanUpAsync();
-        }
-        catch (IOException error)
-        {
-            _parts.Log($"The network settings could not be put back: {error.Message}");
-        }
+        if (await _parts.Connection.RepairAsync() is { } reason) _parts.Log($"The network settings could not be put back: {reason}");
     }
 
     /// <summary>A narrow choice that does not work is given up. With the others only the user can say what else to try.</summary>
@@ -346,6 +340,7 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
         if (StoodSince(before) != StoodSince(now) || (now.State is not ConnectionState.Off and not ConnectionState.Failed and not ConnectionState.Connected)) ForgetAddress();
         if (now.State is ConnectionState.Reconnecting) _facts = _facts with { LostSince = _facts.LostSince ?? _parts.Time.GetUtcNow() };
         else _facts = _facts with { LostSince = null };
+        _facts = _facts with { IsTunnelBack = now.Tunnel == TunnelCarrying.NotSure && (_facts.IsTunnelBack || before.Tunnel == TunnelCarrying.No) };
 
         // Whoever connects wants to see that, and no new bridges can be had meanwhile.
         if (_news is not null && now.State is not (ConnectionState.Off or ConnectionState.Failed)) CloseSheet();

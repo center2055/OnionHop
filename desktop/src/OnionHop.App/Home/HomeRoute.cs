@@ -35,7 +35,13 @@ internal static class HomeRoute
     public static string NoteOf(HomeCase home, Texts texts)
     {
         var note = WhatGoesPast(home, texts);
-        return home.HasUnusedSites && !home.IsInTunnel && (home.IsOn || home.IsAway) ? $"{note} {texts["note.sitesUnused"]}" : note;
+        if (!home.IsOn && !home.IsAway) return note;
+        if (home.HasUnusedSites && !home.IsInTunnel) return $"{note} {texts["note.sitesUnused"]}";
+
+        // Whoever was outside later hears the same advice in the sentence.
+        return home.HasTunnel && home.Now.Notices.HasFlag(ConnectionNotices.OldConnections) && !home.Now.Notices.HasFlag(ConnectionNotices.WereOutside)
+            ? $"{note} {texts["note.oldApps"]}".TrimStart()
+            : note;
     }
 
     private static string WhatGoesPast(HomeCase home, Texts texts) => home switch

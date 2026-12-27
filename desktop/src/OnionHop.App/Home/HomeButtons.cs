@@ -53,6 +53,7 @@ internal static class HomeButtons
             NextStep.CloseOldVersion => (HomeAction.CloseOldVersion, "button.closeOld"),
             NextStep.SetProxyByHand => (HomeAction.HelpWithBrowser, "button.manual"),
             NextStep.ReleaseTraffic => (HomeAction.ReleaseTraffic, "button.release"),
+            NextStep.Repair => (HomeAction.Repair, "button.repair"),
             NextStep.CopyReport => (HomeAction.CopyReport, "button.report"),
             _ => throw new ArgumentOutOfRangeException(nameof(step), step, "A step without a button."),
         };
@@ -63,7 +64,7 @@ internal static class HomeButtons
     {
         // Nothing can close an OnionHop 3 yet, and a button that does nothing is worse than none. The sentence says what to do.
         ImmutableArray<HomeButton> steps = [.. failure.NextSteps.Where(step => step != NextStep.CloseOldVersion).Take(Most).Select(step => Of(step, home, texts))];
-        if (home.HasLeftovers) steps = [Repair(texts), .. steps.Take(1)];
+        if (home.HasLeftovers) steps = [Repair(texts), .. steps.Where(button => button.Action != HomeAction.Repair).Take(1)];
         if (home.HasBlock && steps.All(button => button.Action != HomeAction.ReleaseTraffic))
         {
             // Nobody can sign in to a Wi-Fi while everything is blocked, so there it stands first.

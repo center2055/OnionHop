@@ -1,3 +1,4 @@
+using OnionHop.App.Start;
 using OnionHop.Core.Connecting;
 
 namespace OnionHop.App.Shell;
@@ -25,11 +26,22 @@ internal sealed class SnapshotSource(Snapshot first, TimeProvider time, Action<A
     /// <summary>What the window shows. Only for its thread.</summary>
     public Snapshot Current { get; private set; } = first;
 
-    /// <summary>Can be called from any thread and never waits for the window.</summary>
+    public static SnapshotSource Of(IConnection connection, TimeProvider time, Action<Action> post)
+    {
+        var source = new SnapshotSource(connection.Current, time, post);
+        connection.Changed += source.Take;
+
+        // Once more, because it can have changed between the two.
+        source.Take(connection.Current);
+        return source;
+    }
+
+    /// <summary>Can be called from any thread and never waits for the window. One that is older than the last does not count.</summary>
     public void Take(Snapshot snapshot)
     {
         lock (_door)
         {
+            if (snapshot.Version < _latest.Version) return;
             _latest = snapshot;
             if (_isWaiting) return;
             _isWaiting = true;

@@ -55,6 +55,8 @@ internal sealed class RealConnection : IConnection
 
     public Task CleanUpAsync() => _service.CleanUpAsync();
 
+    public Task<Reason?> RepairAsync() => _service.RepairAsync();
+
     public async ValueTask DisposeAsync()
     {
         await _service.DisposeAsync();

@@ -60,7 +60,10 @@ internal static class HomePicks
     public static HomeSwitch Protection(HomeCase home, Texts texts)
     {
         var settings = home.Settings;
-        if (home.Mode == CoverageMode.Browser)
+
+        // The sentence above asks for the block to be switched off then, so its switch has to be here.
+        var mode = home.Facts.NotTaken == ReasonCode.NotInThisVersion ? settings.Get(SettingsRegistry.Coverage) : home.Mode;
+        if (mode == CoverageMode.Browser)
         {
             var place = HomeText.PlaceOfPort(settings.Get(SettingsRegistry.SocksPort));
             return home.Facts.HasSystemProxy
@@ -69,9 +72,9 @@ internal static class HomePicks
         }
 
         // Only Windows knows from which program a connection comes when it decides whether to block it.
-        return home.Mode == CoverageMode.Apps && home.Facts.System != SystemKind.Windows
+        return mode == CoverageMode.Apps && home.Facts.System != SystemKind.Windows
             ? new HomeSwitch(IsBlock: true, texts["protect.block"], texts["protect.blockNot"], IsOn: false, CanChange: false)
-            : new HomeSwitch(IsBlock: true, texts["protect.block"], texts["protect.blockHint"], settings.Get(SettingsRegistry.Block));
+            : new HomeSwitch(IsBlock: true, texts["protect.block"], texts[settings.Get(SettingsRegistry.Block) ? "protect.blockHint" : "protect.blockOff"], settings.Get(SettingsRegistry.Block));
     }
 
     public static ImmutableArray<Choice> Modes(Texts texts) =>

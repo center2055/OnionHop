@@ -88,7 +88,8 @@ public sealed class HomeLayoutTests
         bench.Window.Show();
         bench.Settle();
         var texts = Texts.Of(Language.All.First(known => known.Code == language));
-        var longest = texts.Keys.Where(key => key.StartsWith("note.", StringComparison.Ordinal)).Select(key => texts[key]).MaxBy(text => text.Length)!;
+        var longest = new[] { ("others", "sitesUnused"), ("othersAndSites", "oldApps"), ("someAndSites", "oldApps") }.Select(both => $"{texts[$"note.{both.Item1}"]} {texts[$"note.{both.Item2}"]}").MaxBy(text => text.Length)!;
+        Assert.All(texts.Keys.Where(key => key.StartsWith("note.", StringComparison.Ordinal)), key => Assert.True(texts[key].Length <= longest.Length));
         var (note, help, strip) = (Find<TextBlock>(bench, "Note"), Find<ItemsControl>(bench, "Help"), Place(bench, Visible<StripView>(bench).Single()));
         var (places, first) = (Fixed(bench), StartOf(bench, Buttons(bench).First()));
         IReadOnlyList<ImmutableArray<HomeButton>> all =
@@ -204,6 +205,10 @@ public sealed class HomeLayoutTests
         yield return ("connected", Homes.Connected(whole));
         yield return ("some apps", Homes.Connected(some));
         yield return ("not certain", Homes.Connected(whole) with { Tunnel = TunnelCarrying.NotSure });
+        yield return ("not certain and more", Homes.Connected(whole) with { Tunnel = TunnelCarrying.NotSure, Notices = ConnectionNotices.WereOutside });
+        yield return ("two notices", Homes.Connected(whole) with { Notices = ConnectionNotices.WereOutside | ConnectionNotices.ForeignProxy });
+        yield return ("two others", Homes.Connected(some) with { Notices = ConnectionNotices.OldConnections | ConnectionNotices.ForeignProxy | ConnectionNotices.OtherExit });
+        yield return ("the last two", Homes.Connected(whole) with { Notices = ConnectionNotices.OtherExit | ConnectionNotices.NoIpv6InTunnel });
         yield return ("reconnecting", Snapshots.Reconnecting with { Coverage = whole, TrafficBlocked = true });
         yield return ("reconnecting in the tunnel", Homes.Connected(whole) with { State = Snapshots.Reconnecting.State });
         yield return ("reconnecting, not certain", Homes.Connected(some) with { State = Snapshots.Reconnecting.State, Tunnel = TunnelCarrying.NotSure });
@@ -211,6 +216,7 @@ public sealed class HomeLayoutTests
         yield return ("disconnecting", Snapshots.Disconnecting);
         yield return ("blocked", Snapshot.Off with { TrafficBlocked = true });
         yield return ("left over", Snapshot.Off with { CleanUpNeeded = true });
+        yield return ("a tunnel left over", Snapshot.Off with { CleanUpNeeded = true, RepairNeeded = true });
         foreach (var code in Enum.GetValues<ReasonCode>().Where(code => code != ReasonCode.Canceled))
         {
             var failed = Homes.Failed(code, Homes.Try(Homes.Snowflake, AttemptResult.Failed, 5, code));

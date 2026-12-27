@@ -48,7 +48,8 @@ internal static class HomeText
     {
         _ when home.AsksFirst => (texts["home.closedHead"], texts["home.closedText"]),
         ConnectionState.Connected when home.IsTunnelAway => (texts["home.noTunnelHead"], texts["home.noTunnelText"]),
-        ConnectionState.Connected => home.IsUnsure ? (texts["home.unsureHead"], texts["home.unsureText"]) : (WhatIsProtected(home, texts), WhatFollows(home, texts)),
+        ConnectionState.Connected when home.IsUnsure => (texts["home.unsureHead"], Joined(texts[home.Facts.IsTunnelBack ? "home.tunnelBack" : "home.unsureText"], WhatIsOdd(home, most: 1, texts))),
+        ConnectionState.Connected => (WhatIsProtected(home, texts), WhatFollows(home, texts)),
         ConnectionState.NeedsPermission => home.Facts.System switch
         {
             SystemKind.Windows => (texts["home.yesHead"], texts["home.yesText"]),
@@ -64,7 +65,7 @@ internal static class HomeText
         ConnectionState.Failed failed => WhyItFailed(home, failed.Report, texts),
         _ when home.IsBlocked => (texts["home.blockedHead"], texts["home.blockedText"]),
         _ when home.HasHole => (texts["home.offHead"], texts["home.hole"]),
-        _ when home.Now.CleanUpNeeded => (texts["home.cleanUpHead"], texts["home.cleanUpText"]),
+        _ when home.Now.CleanUpNeeded => (texts["home.cleanUpHead"], WhatIsLeft(home, texts)),
         _ => (texts["home.offHead"], texts["home.offText"]),
     };
 
@@ -75,6 +76,9 @@ internal static class HomeText
         Covered.Apps => texts.Count("home.onApps", home.AppsThroughTor),
         _ when home.HasDirectApps => texts["home.onMost"],
         _ when home.HasDirectSites => texts["home.onMostSites"],
+
+        // Some programs get past a tunnel, and only the block stops them.
+        _ when !home.Now.TrafficBlocked => texts["home.onTunnel"],
         _ => texts["home.onComputer"],
     };
 
@@ -86,16 +90,33 @@ internal static class HomeText
         { HasHole: true } => texts["home.hole"],
         { Facts.NotTaken: { } why } => texts.Say("home.notTaken", WhyNotTaken(home, why, texts)),
         { IsProxyMissing: true } => texts.Say(WhyNoProxy(home.Now.Notices), PlaceOfPort(home.Now.Ports?.Socks ?? home.Settings.Get(SettingsRegistry.SocksPort))),
-        _ when home.Now.Notices.HasFlag(ConnectionNotices.OtherExit) => texts["home.otherExit"],
+        _ when WhatIsOdd(home, most: 2, texts) is { Length: > 0 } odd => odd,
         { Covered: Covered.Apps, AppsThroughTor: 0 } => texts["home.chooseApps"],
         { HidesRelays: true } => texts["home.otherIsSeen"],
         _ => texts["home.exitIsSeen"],
     };
 
+    /// <summary>What is not as it was asked for although the connection stands. There is room for two, the worst one first.</summary>
+    private static string WhatIsOdd(HomeCase home, int most, Texts texts)
+    {
+        (bool IsSo, string Key)[] all =
+        [
+            (home.Now.Notices.HasFlag(ConnectionNotices.WereOutside), "home.wereOutside"),
+            (home.Now.Notices.HasFlag(ConnectionNotices.ForeignProxy), "home.foreignProxy"),
+            (home.Now.Notices.HasFlag(ConnectionNotices.OtherExit), "home.otherExit"),
+            (home.IsInTunnel && home.LacksLists, "home.listsLater"),
+            (home.Now.Notices.HasFlag(ConnectionNotices.NoIpv6InTunnel), "home.onlyOldIp"),
+        ];
+        return string.Join(' ', all.Where(one => one.IsSo).Take(most).Select(one => texts[one.Key]));
+    }
+
     /// <summary>Another setting can have been changed since, so what this version cannot do is called by its name.</summary>
-    private static string WhyNotTaken(HomeCase home, ReasonCode why, Texts texts) => why == ReasonCode.NotInThisVersion
-        ? texts.Say("home.later", HomePicks.NameOf(home.Settings.Get(SettingsRegistry.Coverage), texts))
-        : ReasonIn(home, why, texts).Headline;
+    private static string WhyNotTaken(HomeCase home, ReasonCode why, Texts texts) => why switch
+    {
+        ReasonCode.NotInThisVersion when home.LacksOnlyBlock => texts.Say("home.blockLater", texts["protect.block"]),
+        ReasonCode.NotInThisVersion => texts.Say("home.later", HomePicks.NameOf(home.Settings.Get(SettingsRegistry.Coverage), texts)),
+        _ => ReasonIn(home, why, texts).Headline,
+    };
 
     private static string WhyNoProxy(ConnectionNotices notices) =>
         notices.HasFlag(ConnectionNotices.SystemProxyTakenAway) ? "home.proxyTaken" : notices.HasFlag(ConnectionNotices.NoDesktop) ? "home.noDesktop" : "home.proxyIsNotSet";
@@ -139,8 +160,10 @@ internal static class HomeText
             : home.IsBlocked ? texts[home.IsAllBlocked ? "home.allBlocked" : "home.appsOffline"]
             : home.HasNoInternet ? texts[StateWord.HadBeenConnected(home.Now, report) ? "home.nothingMore" : "home.nothing"]
             : "";
-        return (headline, Joined(home.HasLeftovers ? texts["home.cleanUpText"] : sentence, follows));
+        return (headline, Joined(home.HasLeftovers ? WhatIsLeft(home, texts) : sentence, follows));
     }
+
+    private static string WhatIsLeft(HomeCase home, Texts texts) => texts[home.Now.RepairNeeded ? "explain.notUndone" : "home.cleanUpText"];
 
     /// <summary>What was wrong, and what follows from it.</summary>
     public static (string Headline, string Sentence) ReasonIn(HomeCase home, ReasonCode code, Texts texts)
@@ -161,6 +184,7 @@ internal static class HomeText
                     && settings.Get(SettingsRegistry.Bridges) is BridgeUse.Snowflake or BridgeUse.Own ? "explain.proxyAndSnowflake" : "explain.proxySettings"]),
             ReasonCode.UpstreamProxyFailed => Both(NameOf(code), $"{settings.Get(SettingsRegistry.UpstreamAddress)!.Host}:{settings.Get(SettingsRegistry.UpstreamAddress)!.Port}"),
             ReasonCode.PortBusy => Both(NameOf(code), settings.Get(SettingsRegistry.SocksPort)),
+            ReasonCode.NotInThisVersion when home.LacksOnlyBlock => Both($"{NameOf(code)}Block", texts["protect.block"]),
             _ => Both(NameOf(code)),
         };
 
