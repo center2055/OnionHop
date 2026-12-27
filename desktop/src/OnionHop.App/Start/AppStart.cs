@@ -93,6 +93,7 @@ internal static class AppStart
 
             // Without the helper nothing can miss its rights, so no button copies this yet.
             "",
+            AppContext.BaseDirectory,
             programs,
             Path.Combine(programs, Contracts.Folders.Transports, OperatingSystem.IsWindows() ? "lyrebird.exe" : "lyrebird"),
             folder,

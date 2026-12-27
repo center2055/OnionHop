@@ -110,7 +110,7 @@ internal sealed partial class AboutViewModel : ObservableObject
     [RelayCommand]
     private void OpenLicence(ShippedPart part)
     {
-        if (part.ReadText(_outside.ProgramFolder) is { } text) Sheet = new LicenceSheet(part.Title, part.Licence, [.. text.ReplaceLineEndings("\n").Replace('\f', '\n').Split('\n')]);
+        if (part.ReadText(_outside.Package) is { } text) Sheet = new LicenceSheet(part.Title, part.Licence, [.. text.ReplaceLineEndings("\n").Replace('\f', '\n').Split('\n')]);
         else if (part.Website is { } website) _outside.OpenWebsite(website);
     }
 
@@ -129,7 +129,7 @@ internal sealed partial class AboutViewModel : ObservableObject
         return new LicencesSheet(
             Texts["about.licences"],
             Texts["about.licencesText"],
-            [.. parts.Select(part => new LicenceRow(part, part.ReadText(_outside.ProgramFolder) is null ? part.Website?.Host : null))]);
+            [.. parts.Select(part => new LicenceRow(part, part.ReadText(_outside.Package) is null ? part.Website?.Host : null))]);
     }
 
     private void Tell(UpdateAnswer? answer)

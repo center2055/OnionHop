@@ -26,6 +26,9 @@ internal sealed class FakeOutside(string folder, FirstOpening first, string vers
     /// <summary>Lets a test look at the moment in which a server has not answered yet.</summary>
     public Task Thinking { get; set; } = Task.CompletedTask;
 
+    /// <summary>Where OnionHop would have been unpacked. Empty until a test puts something into it.</summary>
+    public string Package { get; } = Path.Combine(folder, "package");
+
     public Outside Parts => field ??= new Outside(
         AskAsync,
         website => Opened.Add(website.AbsoluteUri),
@@ -36,6 +39,7 @@ internal sealed class FakeOutside(string folder, FirstOpening first, string vers
             return Task.CompletedTask;
         },
         "a command",
+        Package,
         "OnionHop",
         Path.Combine("OnionHop", "bridges", "lyrebird"),
         folder,

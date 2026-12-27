@@ -11,7 +11,7 @@ internal sealed record ShippedPart(string Name, string? Version, string Licence)
     /// <summary>The names of its texts inside the app.</summary>
     public ImmutableArray<string> Inside { get; init; } = [];
 
-    /// <summary>Its text in the folder of the program. Null: there is none.</summary>
+    /// <summary>Its text in the package of OnionHop. Null: there is none.</summary>
     public string? File { get; init; }
 
     /// <summary>Where the text can be read if it is not on this computer.</summary>
@@ -20,14 +20,14 @@ internal sealed record ShippedPart(string Name, string? Version, string Licence)
     public string Title => Version is null ? Name : $"{Name} {Version}";
 
     /// <summary>Null: only the website has it. Whoever builds OnionHop alone does not have the files of the programs.</summary>
-    /// <param name="programFolder">Where OnionHop lies.</param>
-    public string? ReadText(string programFolder)
+    /// <param name="package">Where OnionHop lies.</param>
+    public string? ReadText(string package)
     {
         if (!Inside.IsEmpty) return string.Join("\n\n", Inside.Select(Read));
         if (File is null) return null;
         try
         {
-            return System.IO.File.ReadAllText(Path.Combine(programFolder, File));
+            return System.IO.File.ReadAllText(Path.Combine(package, File));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

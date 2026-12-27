@@ -130,6 +130,22 @@ public sealed class AboutPageTests
         Assert.Null(Page(bench).Sheet);
     }
 
+    /// <summary>The licences lie beside the app. The folder where Tor runs has only what Tor needs.</summary>
+    [AvaloniaFact]
+    public async Task The_licence_of_a_program_is_read_from_the_package()
+    {
+        await using var bench = await ShowAsync();
+        Directory.CreateDirectory(Path.Combine(bench.Outside.Package, "licences"));
+        File.WriteAllText(Path.Combine(bench.Outside.Package, "licences", "tor.txt"), "The words\r\nof Tor");
+        var row = Page(bench).LicencesFor("linux-x64").Rows.Single(row => row.Part.Name == "Tor");
+        Assert.Null(row.Place);
+
+        Page(bench).OpenLicenceCommand.Execute(row.Part);
+
+        Assert.Equal(["The words", "of Tor"], Assert.IsType<LicenceSheet>(Page(bench).Sheet).Lines);
+        Assert.Empty(bench.Outside.Opened);
+    }
+
     [AvaloniaFact]
     public async Task Another_language_changes_every_word_at_once()
     {
