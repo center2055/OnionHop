@@ -4,7 +4,8 @@
 #   Round 2: the same, and nothing but web traffic gets out.
 #   Round 3: nothing gets out at all.
 # Each round is measured three times, every time like the first start of the program: with the normal settings and nothing
-# learned before. Whoever is blocked here gets no answer, because that is what takes the longest.
+# learned before. Then once with the clock of Iran and once with that of Moscow, because there OnionHop guesses the country
+# and begins in another way. Whoever is blocked here gets no answer, because that is what takes the longest.
 # Before the rounds it tries scan, with real bridges and without a way out.
 # It changes the firewall, so it runs only on a machine of GitHub. It never fails, because every failed run sends a mail:
 # what came out is in censored-result.txt, which the workflow puts into the summary of the run.
@@ -30,18 +31,21 @@ check() { # check <what it should be> <expected> <what came out>
 }
 
 rule() { sudo iptables -A censor "$@"; }
+# A queue that nobody reads swallows what comes. DROP would tell a program at once that its UDP packet was not let out, also
+# the one that asks for a name, and no censor does that.
+swallow() { rule "$@" -j NFQUEUE --queue-num 99; }
 block() { # block <round>
   sudo iptables -N censor
   sudo ip6tables -N censor
   rule -o lo -j RETURN
   sudo ip6tables -A censor -o lo -j RETURN
   sudo ip6tables -A censor -j DROP # the list of the relays has only the older addresses
-  [ "$1" = 3 ] || rule -m set --match-set relays dst -j DROP
+  [ "$1" = 3 ] || swallow -m set --match-set relays dst
   if [ "$1" = 2 ]; then
     rule -p tcp -m multiport --dports 80,443 -j RETURN
     rule -p udp --dport 53 -j RETURN
   fi
-  [ "$1" = 1 ] || rule -j DROP
+  [ "$1" = 1 ] || swallow
   sudo iptables -I OUTPUT -j censor
   sudo ip6tables -I OUTPUT -j censor
 }
@@ -86,14 +90,14 @@ in_seconds() { printf '%d.%d s' $(($1 / 1000)) $(($1 % 1000 / 100)); }
 # What it shows on the screen, for a round that went wrong.
 show() { sed 's/^/      /' "$work/out.txt" "$work/err.txt"; }
 
-measure() { # measure <round> <number>
-  local round=$1 name="round $1, start $2" home="$work/home-$1-$2" before began took id kind
+measure() { # measure <round> <number> [time zone of the computer]
+  local round=$1 zone=${3:-UTC} name="round $1, start $2${3:+ in $3}" home="$work/home-$1-$2" before began took id kind
   mkdir "$home"
   before=$(network)
   : > "$work/out.txt"
   block "$round"
   began=$(milliseconds)
-  env -u XDG_CONFIG_HOME HOME="$home" "$cli" connect > "$work/out.txt" 2> "$work/err.txt" < /dev/null &
+  env -u XDG_CONFIG_HOME HOME="$home" TZ="$zone" "$cli" connect > "$work/out.txt" 2> "$work/err.txt" < /dev/null &
   id=$!
   until grep -q '^Connected via' "$work/out.txt" || ! kill -0 $id 2> /dev/null || [ $(($(milliseconds) - began)) -gt 420000 ]; do sleep 0.1; done
   took=$(($(milliseconds) - began))
@@ -122,16 +126,16 @@ measure() { # measure <round> <number>
   if [ "$failed" = 1 ] && [ ! -e "$work/shown" ]; then
     touch "$work/shown"
     say "$(show | tail -40)"
-    explain "$round"
+    explain "$round" "$zone"
   fi
 }
 
 # Once more with the log, to see why. The program takes everything out of it that names a bridge or a computer.
-explain() { # explain <round>
+explain() { # explain <round> <time zone>
   say "Once more round $1 with the log:"
   mkdir "$work/home-log"
   block "$1"
-  env -u XDG_CONFIG_HOME HOME="$work/home-log" timeout -k 30 420 "$cli" <<< $'logs on\nconnect' > "$work/out.txt" 2> "$work/err.txt"
+  env -u XDG_CONFIG_HOME HOME="$work/home-log" TZ="$2" timeout -k 30 420 "$cli" <<< $'logs on\nconnect' > "$work/out.txt" 2> "$work/err.txt"
   unblock
   say "$(show | tail -120)"
 }
@@ -146,6 +150,19 @@ scan() { # scan <limit in seconds> <arguments>
   code=$?
   took=$(($(milliseconds) - began))
 }
+# If the block is not what it should be, all the rest says nothing.
+say "== The block"
+reaches() { timeout 5 bash -c "exec 3<> /dev/tcp/$1/443" 2> /dev/null; echo $?; }
+relay=$(sudo ipset list relays | grep -m 1 '^[0-9]')
+block 1
+check "a relay gives no answer, not even a refusal" 124 "$(reaches "$relay")"
+check "a website is there" 0 "$(reaches check.torproject.org)"
+unblock
+block 3
+check "nobody gives an answer" 124 "$(reaches 9.9.9.9)"
+check "a UDP packet vanishes without a word" 0 "$(bash -c 'echo > /dev/udp/9.9.9.9/53' 2> /dev/null; echo $?)"
+unblock
+
 say "== Scan"
 mkdir "$work/home-scan"
 before=$(network)
@@ -173,6 +190,8 @@ check "scan: the network is as before" "$(sha256sum <<< "$before")" "$(network |
 for round in 1 2 3; do
   say "== Round $round"
   for number in 1 2 3; do measure "$round" "$number"; done
+  measure "$round" 4 Asia/Tehran
+  measure "$round" 5 Europe/Moscow
 done
 sudo ipset destroy relays
 check "and a page loads without Tor again" 200 "$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 --retry 3 https://check.torproject.org/api/ip)"
