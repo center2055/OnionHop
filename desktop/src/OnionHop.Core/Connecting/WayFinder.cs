@@ -39,6 +39,9 @@ internal sealed class WayFinder(BridgeKnowledge bridges, NetworkParts network, R
     /// <summary>Whether that test has really asked somebody and nobody has answered.</summary>
     public bool IsAllSilent => _test is { Asked: > 0, Answered.IsEmpty: true };
 
+    /// <summary>Whether a bridge of this kind has answered the test in this round.</summary>
+    public bool HasAnswered(Transport kind) => _test is { } test && test.Answered.Any(line => line.Transport == kind);
+
     /// <summary>Before every round. What was found out in the last one may be over, or belong to another network.</summary>
     /// <param name="keepsLists">
     /// Whether the tries keep to the bridges of the round before. A tunnel that stands knows only their names, and the lists

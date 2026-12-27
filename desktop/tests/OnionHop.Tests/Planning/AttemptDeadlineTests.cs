@@ -41,6 +41,18 @@ public sealed class AttemptDeadlineTests
         Assert.Equal(DeadlineDecision.GoOn, Decide(kind, 90, false, 30, 10, 20));
     }
 
+    /// <summary>Another kind has answered and waits. Whoever moves keeps its time, and so does a limit of the user.</summary>
+    [Theory]
+    [InlineData(Transport.Obfs4, false, 100, 72, 29, nameof(DeadlineDecision.GoOnLonger))]
+    [InlineData(Transport.Obfs4, false, 100, 72, 30, nameof(DeadlineDecision.LetOthersFirst))]
+    [InlineData(Transport.Snowflake, false, 30, 0, 30, nameof(DeadlineDecision.LetOthersFirst))]
+    [InlineData(Transport.Direct, false, 60, 50, 30, nameof(DeadlineDecision.LetOthersFirst))]
+    [InlineData(Transport.Direct, false, 30, 5, 30, nameof(DeadlineDecision.End))]
+    [InlineData(Transport.Obfs4, true, 44, 5, 44, nameof(DeadlineDecision.GoOn))]
+    [InlineData(Transport.Obfs4, true, 45, 5, 45, nameof(DeadlineDecision.End))]
+    public void A_standstill_ends_early_while_somebody_else_waits(Transport kind, bool isExact, int elapsed, int percent, int sinceProgress, string wanted) =>
+        Assert.Equal(wanted, Decide(kind, 45, isExact, elapsed, percent, sinceProgress, othersWait: true).ToString());
+
     /// <summary>Tor reports each bridge that does not answer. It is no input here, and 60 dead ones look like this.</summary>
     [Fact]
     public void Many_failed_bridges_do_not_end_a_try_that_moves() => // (#44)
@@ -50,7 +62,7 @@ public sealed class AttemptDeadlineTests
     [Fact]
     public void A_long_plan_is_never_cut() => Assert.Equal(DeadlineDecision.GoOn, Decide(Transport.Snowflake, 600, true, 500, 0, 500));
 
-    private static DeadlineDecision Decide(Transport kind, int budget, bool isExact, int elapsed, int percent, int sinceProgress) => AttemptDeadline.Decide(
+    private static DeadlineDecision Decide(Transport kind, int budget, bool isExact, int elapsed, int percent, int sinceProgress, bool othersWait = false) => AttemptDeadline.Decide(
         new PlannedAttempt(new Way(kind, BridgeOrigin.Known), AttemptOrigin.General, TimeSpan.FromSeconds(budget), isExact, []),
-        TimeSpan.FromSeconds(elapsed), percent, TimeSpan.FromSeconds(sinceProgress));
+        TimeSpan.FromSeconds(elapsed), percent, TimeSpan.FromSeconds(sinceProgress), othersWait);
 }

@@ -136,7 +136,8 @@ public sealed class LookAroundTests
 
         var shot = await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed, step: 5);
 
-        Assert.Equal([Transport.Direct, Transport.Obfs4, Transport.Snowflake, Transport.WebTunnel], shot.Attempts.Select(attempt => attempt.Way.Transport));
+        // Some get a second try after that, see StandstillTests.
+        Assert.Equal([Transport.Direct, Transport.Obfs4, Transport.Snowflake, Transport.WebTunnel], shot.Attempts.Take(4).Select(attempt => attempt.Way.Transport));
     }
 
     /// <summary>Where the plan has the test before the first try, a second one shows nothing new.</summary>

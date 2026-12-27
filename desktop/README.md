@@ -119,6 +119,9 @@ place that puts the rest together. The command line does it in `OpenConnection.c
 - Call `CleanUpAsync` once at the start of the program. It takes away what a crash has left.
 - `WhyNot(request)` says what this version cannot do yet, before anything starts. Today that is the tunnel on Linux and
   macOS, and the block.
+- `Connecting/TryRunner.cs` tries one way after the other. A bridge that stands still is given up after a minute, and after
+  half a minute as long as another kind that has answered the test waits for its first turn. Then it gets a second try with
+  all its time. A time that the user has set is exact.
 - `Covering/TunnelPlanner.cs` makes the plan of the tunnel out of the request and of what the network says. It asks nobody.
   `TunnelKeeper.cs` leads the helper by it, starts, checks and ends the tunnel, and hears when it dies.
 - "Connected" with a tunnel means that a page came through the tunnel itself. When its program ends, Tor is paused at once,
