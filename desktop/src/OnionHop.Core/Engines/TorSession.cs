@@ -111,6 +111,7 @@ internal sealed class TorSession : ITorSession
             var firstHop = _withBridges ? null : await _relays.FindAsync(first, cancel).ConfigureAwait(false);
             var middle = path.Length > 2 ? await _relays.FindAsync(path[1], cancel).ConfigureAwait(false) : null;
             var route = new RouteInfo(RouteKnowledge.Known, firstHop, _withBridges, middle, await _relays.FindAsync(exit, cancel).ConfigureAwait(false));
+            if (_withBridges) route = route.Through(first);
             _named = new NamedRoute(path, route);
             return route;
         }

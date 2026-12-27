@@ -5,13 +5,11 @@ using OnionHop.Core.Connecting;
 namespace OnionHop.Core.Bridges.Testing;
 
 /// <summary>One test from its first contact to its last. Two tests at the same time share nothing.</summary>
-internal sealed class TestRun(TestDoor door, ServerCheck servers, Func<CancellationToken, Task<BridgeProgram>> startProgram, TimeProvider time, CancellationToken over) : IAsyncDisposable
+internal sealed class TestRun(
+    TestDoor door, ServerCheck servers, Func<CancellationToken, Task<BridgeProgram>> startProgram, TimeSpan timeForOne, TimeProvider time, CancellationToken over) : IAsyncDisposable
 {
     /// <summary>More at the same time disturb each other on a slow line, and look strange to the provider.</summary>
     private const int AtOnce = 8;
-
-    /// <summary>A bridge that needs longer for a few small messages is of no use.</summary>
-    private static readonly TimeSpan TimeForOne = TimeSpan.FromSeconds(5);
 
     /// <summary>So many obfs4 bridges without an answer are a reason to look at the bridge program itself.</summary>
     private const int Suspicious = 3;
@@ -51,7 +49,7 @@ internal sealed class TestRun(TestDoor door, ServerCheck servers, Func<Cancellat
     /// <summary>Without its proxy this computer reaches nobody, and all bridges would look dead (#88).</summary>
     private async Task<Reason?> WhyNoProxyAsync()
     {
-        using var limit = new CancellationTokenSource(TimeForOne, time);
+        using var limit = new CancellationTokenSource(timeForOne, time);
         using var both = CancellationTokenSource.CreateLinkedTokenSource(over, limit.Token);
         try
         {
@@ -71,7 +69,7 @@ internal sealed class TestRun(TestDoor door, ServerCheck servers, Func<Cancellat
         {
             // Its start takes a moment, for which the bridge can do nothing.
             var program = contact.Kind == Transport.Obfs4 ? await ProgramAsync().ConfigureAwait(false) : null;
-            using var limit = new CancellationTokenSource(TimeForOne, time);
+            using var limit = new CancellationTokenSource(timeForOne, time);
             using var both = CancellationTokenSource.CreateLinkedTokenSource(over, limit.Token);
             var began = time.GetTimestamp();
             await (contact switch
@@ -119,7 +117,7 @@ internal sealed class TestRun(TestDoor door, ServerCheck servers, Func<Cancellat
         if (obfs4.Count < Suspicious || obfs4.Exists(one => one.Answer == TestAnswer.Works) || others.Count == 0) return null;
 
         var program = await ProgramAsync().ConfigureAwait(false);
-        using var limit = new CancellationTokenSource(TimeForOne, time);
+        using var limit = new CancellationTokenSource(timeForOne, time);
         using var both = CancellationTokenSource.CreateLinkedTokenSource(over, limit.Token);
         try
         {

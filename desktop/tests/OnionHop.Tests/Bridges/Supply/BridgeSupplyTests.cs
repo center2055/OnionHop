@@ -467,6 +467,24 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         Assert.Equal(LoadResult.Loaded, await Supply.LoadNewListsAsync(new WebWay.Direct(), null, Cancel));
     }
 
+    /// <summary>Plain bridges show the provider that somebody uses Tor, so a search leaves them out unless it is only for them.</summary>
+    [Fact]
+    public async Task A_search_begins_with_what_Tor_gave_the_user_and_asks_plain_bridges_only_if_they_are_wanted()
+    {
+        _bench.Everything();
+        await Supply.AskTorAsync(SupplyBench.Tor, "IR", Cancel);
+
+        var all = Supply.ToSearch(null, "IR");
+
+        Assert.Equal(Sample.Obfs4(88), all[0].Raw);
+        Assert.DoesNotContain(all, bridge => bridge.Transport == Transport.Plain);
+        Assert.Equal(all.Length, all.Select(bridge => bridge.Identity).Distinct().Count());
+        Assert.DoesNotContain(Supply.ToSearch(null, "DE"), bridge => bridge.Raw == Sample.Obfs4(88));
+        Assert.All(Supply.ToSearch(Transport.Plain, null), bridge => Assert.Equal(Transport.Plain, bridge.Transport));
+        Assert.NotEmpty(Supply.ToSearch(Transport.Plain, null));
+        Assert.NotEqual(Supply.ToSearch(Transport.WebTunnel, null), Supply.ToSearch(Transport.WebTunnel, null));
+    }
+
     [Fact]
     public async Task The_log_has_no_bridge_no_address_and_no_country_81()
     {

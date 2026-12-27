@@ -54,7 +54,7 @@ public sealed class BridgeTester
         using var limit = new CancellationTokenSource(limits.Time, _time);
         using var over = CancellationTokenSource.CreateLinkedTokenSource(cancel, limit.Token);
         Reason? problem;
-        var run = new TestRun(_door, _servers, _startProgram, _time, over.Token);
+        var run = new TestRun(_door, _servers, _startProgram, limits.TimeForOne, _time, over.Token);
         await using (run.ConfigureAwait(false)) problem = await run.AskAllAsync(Contact.For(all, limits.MostContacts), limits.EnoughAnswers, notes).ConfigureAwait(false);
         cancel.ThrowIfCancellationRequested();
 

@@ -1,5 +1,6 @@
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Testing;
+using OnionHop.Core.Connecting;
 
 namespace OnionHop.Tests.Bridges.Testing;
 
@@ -52,6 +53,28 @@ public sealed class BridgeTestReportTests
         Assert.Empty(result.Answered);
         Assert.Empty(result.Silent);
         Assert.Empty(result.DeadFronts);
+    }
+
+    [Theory]
+    [InlineData(4, false)]
+    [InlineData(5, true)]
+    public void The_page_warns_when_fewer_than_one_in_five_answer_74(int silent, bool isDoubtful) =>
+        Assert.Equal(isDoubtful, Report([Works(1, 100), .. Enumerable.Range(2, silent).Select(Silent)]).IsDoubtful);
+
+    /// <summary>Without a network, or behind a firewall, the silence of a bridge says nothing about it.</summary>
+    [Theory]
+    [InlineData(null, 2)]
+    [InlineData(ReasonCode.NoNetwork, 1)]
+    [InlineData(ReasonCode.TransportBlockedLocally, 1)]
+    public void A_silence_is_only_kept_if_nothing_is_wrong_here(ReasonCode? problem, int kept)
+    {
+        var report = Report(Works(1, 100), Silent(2), new TestedBridge(Sample.Line(Sample.Obfs4(3)), TestAnswer.NotAsked)) with { Problem = problem is { } code ? new Reason(code) : null };
+
+        var toKeep = report.ToKeep(DateTimeOffset.UnixEpoch);
+
+        Assert.Equal(kept, toKeep.Count);
+        Assert.Equal(new LastTest(DateTimeOffset.UnixEpoch, Worked: true, 100), toKeep[Sample.Line(Sample.Obfs4(1)).Identity]);
+        if (kept == 2) Assert.False(toKeep[Sample.Line(Sample.Obfs4(2)).Identity].Worked);
     }
 
     /// <summary>With three own bridges the page can say that none answers, and all three stay.</summary>

@@ -65,9 +65,7 @@ public sealed class BridgeSupply : IAsyncDisposable
     /// <summary>The daily renewal and a click never load at the same time.</summary>
     private readonly SemaphoreSlim _turn = new(1);
 
-    private readonly CancellationTokenSource _end = new();
-    private readonly Lock _door = new();
-    private Task _clicks = Task.CompletedTask;
+    private readonly Clicks _clicks = new();
 
     /// <param name="computer">Has the bridge program, which hides the question to Tor without a connection.</param>
     /// <param name="data">Has the copy of what was loaded before.</param>
@@ -116,7 +114,7 @@ public sealed class BridgeSupply : IAsyncDisposable
     /// <param name="way">Through Tor if there is a connection, else <see cref="WebWay.WithoutTor"/>.</param>
     /// <param name="country">Where the user is. Null: unknown.</param>
     /// <param name="cancel">When the user does not want it any more.</param>
-    public Task<LoadResult> LoadNewListsAsync(WebWay way, string? country, CancellationToken cancel) => UntilTheEndAsync(over => LoadAsync(way, country, over), cancel);
+    public Task<LoadResult> LoadNewListsAsync(WebWay way, string? country, CancellationToken cancel) => _clicks.RunAsync(over => LoadAsync(way, country, over), cancel);
 
     /// <summary>
     /// The click on "Ask Tor for bridges". Without a connection the question is hidden behind a large website, so it also gets
@@ -125,33 +123,29 @@ public sealed class BridgeSupply : IAsyncDisposable
     /// <param name="way">Through Tor if there is a connection, else <see cref="WebWay.WithoutTor"/>.</param>
     /// <param name="country">Where the user is. Null: unknown.</param>
     /// <param name="cancel">When the user does not want it any more.</param>
-    public Task<TorsAnswer> AskTorAsync(WebWay way, string? country, CancellationToken cancel) => UntilTheEndAsync(over => AskAsync(way, country, over), cancel);
+    public Task<TorsAnswer> AskTorAsync(WebWay way, string? country, CancellationToken cancel) => _clicks.RunAsync(over => AskAsync(way, country, over), cancel);
+
+    /// <summary>
+    /// Whom to ask in a search for bridges that work here: first what Tor gave the user, then the public ones in a new order
+    /// each time.
+    /// </summary>
+    /// <param name="kind">Null: every kind that hides Tor. Plain ones do not, so only somebody who wants them asks them.</param>
+    /// <param name="country">Where the user is. Null: unknown.</param>
+    public ImmutableArray<BridgeLine> ToSearch(Transport? kind, string? country)
+    {
+        var known = Known;
+        var others = known.All.Where(Fits).ToArray();
+        _random.Shuffle(others);
+        return [.. known.FromTor(country).Where(Fits).Concat(others).DistinctBy(bridge => bridge.Identity)];
+
+        bool Fits(BridgeLine bridge) => kind is null ? bridge.Transport != Transport.Plain : bridge.Transport == kind;
+    }
 
     /// <summary>Ends what a click has begun and waits for it, so that no program and no question of it outlives OnionHop.</summary>
     public async ValueTask DisposeAsync()
     {
-        await _end.CancelAsync().ConfigureAwait(false);
-        Task clicks;
-        lock (_door) clicks = _clicks;
-        await clicks.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await _clicks.DisposeAsync().ConfigureAwait(false);
         _turn.Dispose();
-        _end.Dispose();
-    }
-
-    private async Task<T> UntilTheEndAsync<T>(Func<CancellationToken, Task<T>> click, CancellationToken cancel)
-    {
-        CancellationTokenSource over;
-        Task<T> work;
-        lock (_door)
-        {
-            // The window stays for a moment after the end has begun.
-            if (_end.IsCancellationRequested) throw new OperationCanceledException();
-            over = CancellationTokenSource.CreateLinkedTokenSource(cancel, _end.Token);
-            work = click(over.Token);
-            _clicks = Task.WhenAll(_clicks, work);
-        }
-
-        using (over) return await work.ConfigureAwait(false);
     }
 
     private async Task<TorsAnswer> AskAsync(WebWay way, string? country, CancellationToken cancel)
@@ -183,7 +177,7 @@ public sealed class BridgeSupply : IAsyncDisposable
     /// The click can come before the first connect, which else puts the programs into their folder. The place is held
     /// while the program runs, so that a connect does not take it for one that a crash has left behind.
     /// </summary>
-    private static async Task<BridgeProgram> StartProgramAsync(ComputerParts computer, UpstreamProxy? proxy, CancellationToken cancel)
+    internal static async Task<BridgeProgram> StartProgramAsync(ComputerParts computer, UpstreamProxy? proxy, CancellationToken cancel)
     {
         var place = await new RuntimeFiles(computer.Package, computer.Programs, computer.Time, computer.Log).PrepareAsync(cancel).ConfigureAwait(false);
         try
