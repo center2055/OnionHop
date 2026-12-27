@@ -25,6 +25,9 @@ internal sealed class Watcher : IAsyncDisposable
 
     private static readonly TimeSpan BetweenLooks = TimeSpan.FromMinutes(5);
 
+    /// <summary>A program that makes Tor go back and forth between relays must not set off a look each time.</summary>
+    private static readonly TimeSpan BetweenOtherExits = TimeSpan.FromSeconds(10);
+
     /// <summary>A change of the network comes as several in a row, and Tor needs a moment too.</summary>
     private static readonly TimeSpan UntilNetworkSettles = TimeSpan.FromSeconds(3);
 
@@ -48,6 +51,7 @@ internal sealed class Watcher : IAsyncDisposable
     private Task<Look>? _look;
     private CancellationTokenSource? _stopLook;
     private DateTimeOffset _nextLook;
+    private DateTimeOffset _nextOtherExit;
     private int _looksWithoutInternet;
 
     /// <summary>Since when nobody answers. Only a page ends that, whatever else Tor takes meanwhile.</summary>
@@ -116,10 +120,30 @@ internal sealed class Watcher : IAsyncDisposable
     {
         if (await _link.Session.ReadTrafficAsync(_over.Token).ConfigureAwait(false) is { } traffic) _run.Tell(now => now with { Traffic = traffic });
         if (++_ticks % TicksBetweenProxyLooks == 0) await _run.Cover.LookAsync(_over.Token).ConfigureAwait(false);
-        if (_look is null && !_isTunnelAway && _run.Parts.Time.GetUtcNow() >= _nextLook)
+        if (_look is not null || _isTunnelAway) return;
+        if (_run.Parts.Time.GetUtcNow() >= _nextLook) BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, cancel));
+        else await FollowRouteAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Tor takes other relays every few minutes and whenever some fail. The next page that a browser opens then comes out
+    /// somewhere else, and that has to be what Home says.
+    /// </summary>
+    private async Task FollowRouteAsync()
+    {
+        var route = await _link.Session.ReadRouteAsync(_over.Token).ConfigureAwait(false);
+        if (route == _route || route.Knowledge != RouteKnowledge.Known) return;
+        if (route.Exit == _route.Exit)
         {
-            BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, cancel));
+            _route = route;
+            ShowLink();
+            return;
         }
+
+        var now = _run.Parts.Time.GetUtcNow();
+        if (now < _nextOtherExit) return;
+        _nextOtherExit = now + BetweenOtherExits;
+        await LookForNewExitAsync(route).ConfigureAwait(false);
     }
 
     private async Task<WatchEnd?> HearAllAsync()
@@ -140,7 +164,7 @@ internal sealed class Watcher : IAsyncDisposable
                 return null;
             case RunEvent.NewRoute(var app, var answer):
                 var result = await _routes.TakeAsync(app, _over.Token).ConfigureAwait(false);
-                if (app is null && result is NewRouteResult.Taken) await LookForNewExitAsync().ConfigureAwait(false);
+                if (app is null && result is NewRouteResult.Taken) await LookForNewExitAsync(RouteInfo.Unknown).ConfigureAwait(false);
                 _run.Answer(answer, result);
                 return null;
 
@@ -189,7 +213,7 @@ internal sealed class Watcher : IAsyncDisposable
 
             needsNewEngine = problem is not null;
             _run.Tell(now => now with { Notices = now.Notices & ~ConnectionNotices.OtherExit });
-            if (!needsNewEngine) await LookForNewExitAsync().ConfigureAwait(false);
+            if (!needsNewEngine) await LookForNewExitAsync(RouteInfo.Unknown).ConfigureAwait(false);
         }
 
         _request = wanted;
@@ -197,10 +221,10 @@ internal sealed class Watcher : IAsyncDisposable
     }
 
     /// <summary>The old exit is not shown any more, because it may be wrong from now on.</summary>
-    private async Task LookForNewExitAsync()
+    private async Task LookForNewExitAsync(RouteInfo route)
     {
         await StopLookAsync().ConfigureAwait(false);
-        (_exit, _route) = (null, RouteInfo.Unknown);
+        (_exit, _route) = (null, route);
         ShowLink();
         if (!_isTunnelAway) BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, cancel));
     }

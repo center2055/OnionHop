@@ -14,4 +14,8 @@ public enum RouteKnowledge
 }
 
 /// <summary>Null is what nobody knows: Tor does not tell in which country a bridge is.</summary>
-public sealed record RelayHop(string? Name, string? Country);
+public sealed record RelayHop(string? Name, string? Country)
+{
+    /// <summary>Many relays can have the same name, and then these are not equal.</summary>
+    internal string? Fingerprint { get; init; }
+}

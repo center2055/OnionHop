@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Net;
 using System.Text.Json;
 using OnionHop.Core.Connecting;
 using OnionHop.Platform;
@@ -49,7 +50,7 @@ public sealed class RealConnectionTests : IAsyncLifetime
     [InlineData(TorEngineKind.ArtiHop)]
     public async Task Connect_page_new_route_other_country_killed_engine_reconnect_and_disconnect(TorEngineKind kind)
     {
-        Assert.SkipWhen(kind == TorEngineKind.ArtiHop && !Directory.Exists(Path.Combine(RealBench.Package!, "artihop")), "ArtiHop is not in the folder.");
+        SkipWithout(kind);
         var request = _whole.Request with { Engine = kind };
         await Service.ConnectAsync(request);
         var first = await ConnectedAsync("connected", TimeForDirect);
@@ -83,6 +84,38 @@ public sealed class RealConnectionTests : IAsyncLifetime
         }
     }
 
+    /// <summary>People compare: if a website tells another country than Home, they take it for a leak.</summary>
+    [Theory]
+    [InlineData(TorEngineKind.Classic)]
+    [InlineData(TorEngineKind.ArtiHop)]
+    public async Task Home_shows_the_exit_that_a_browser_gets(TorEngineKind kind)
+    {
+        SkipWithout(kind);
+        var expert = _whole.Request.Expert;
+        await Service.ConnectAsync(_whole.Request with { Engine = kind, Expert = expert with { Tor = expert.Tor with { CircuitMinutes = 1 } } });
+        await ConnectedAsync("connected", TimeForDirect);
+        await SameExitAsync("after the connect");
+        var alike = 0;
+        for (var login = 0; login < 5; login++)
+        {
+            if (Equals(await AddressAsync(Socks(new NetworkCredential("check", $"{login}"))), ShownExit)) alike++;
+        }
+        RealBench.Say($"  with a login of its own {alike} of 5 pages come out there");
+
+        Assert.IsType<NewRouteResult.Taken>(await Service.NewRouteAsync());
+        await ConnectedAsync("new route", TimeForDirect);
+        await SameExitAsync("after a new route");
+
+        // Only Tor itself tells its route. With ArtiHop the next look finds out, and that can take minutes.
+        for (var minute = 1; kind == TorEngineKind.Classic && minute <= 3; minute++)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(65), TestContext.Current.CancellationToken);
+            await SameExitAsync("after Tor took other relays by itself");
+        }
+
+        await DisconnectAsync();
+    }
+
     [Fact]
     public async Task Through_bridges_only()
     {
@@ -103,6 +136,51 @@ public sealed class RealConnectionTests : IAsyncLifetime
 
         await DisconnectAsync();
         Assert.DoesNotContain(_whole.Shown, now => now.State is ConnectionState.Connected or ConnectionState.Failed);
+    }
+
+    private IPAddress? ShownExit => (Service.Current.State as ConnectionState.Connected)?.Exit?.Address;
+
+    private static void SkipWithout(TorEngineKind kind) =>
+        Assert.SkipWhen(kind == TorEngineKind.ArtiHop && !Directory.Exists(Path.Combine(RealBench.Package!, "artihop")), "ArtiHop is not in the folder.");
+
+    /// <summary>Opens pages as a browser does, by the HTTP proxy and by the SOCKS port, until both come out where Home says.</summary>
+    private async Task SameExitAsync(string when)
+    {
+        var began = Stopwatch.GetTimestamp();
+        for (var rounds = 1; ; rounds++)
+        {
+            var byHttp = await AddressAsync(new WebProxy($"http://127.0.0.1:{Service.Current.Ports!.Http}"));
+            var bySocks = await AddressAsync(Socks(null));
+            var took = Stopwatch.GetElapsedTime(began);
+            if (byHttp is not null && byHttp.Equals(ShownExit) && byHttp.Equals(bySocks))
+            {
+                RealBench.Say($"  {when} Home and the browser say the same in round {rounds}, after {took.TotalSeconds:0.0} s");
+                return;
+            }
+
+            RealBench.Say($"  {when}: HTTP {Compared(byHttp)}, SOCKS {Compared(bySocks)}");
+            Assert.True(took < TimeSpan.FromSeconds(60), "Home shows another exit than the browser gets.");
+            await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+        }
+
+        string Compared(IPAddress? seen) => seen is null ? "no page" : Equals(seen, ShownExit) ? "as shown" : ShownExit is null ? "not shown yet" : "another one";
+    }
+
+    private WebProxy Socks(NetworkCredential? login) => new($"socks5://127.0.0.1:{Service.Current.Ports!.Socks}") { Credentials = login };
+
+    /// <summary>What a website sees. Null: this one does not answer.</summary>
+    private static async Task<IPAddress?> AddressAsync(WebProxy proxy)
+    {
+        using var client = new HttpClient(new SocketsHttpHandler { Proxy = proxy }) { Timeout = TimeSpan.FromSeconds(30) };
+        try
+        {
+            using var answer = JsonDocument.Parse(await client.GetStringAsync(Page, TestContext.Current.CancellationToken));
+            return IPAddress.Parse(answer.RootElement.GetProperty("IP").GetString()!);
+        }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException && !TestContext.Current.CancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
     }
 
     private async Task<Snapshot> ConnectedAsync(string what, TimeSpan limit)

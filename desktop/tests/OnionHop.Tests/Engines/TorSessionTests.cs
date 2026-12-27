@@ -74,13 +74,13 @@ public sealed class TorSessionTests : SessionTests
     }
 
     [Fact]
-    public async Task The_route_is_that_of_our_own_check()
+    public async Task The_route_is_that_of_a_browser()
     {
         var session = await Bench.ConnectedAsync(Site);
-        Assert.Equal(0, await Bench.AskAsync("example.org", user: "browser"));
+        Assert.Equal(0, await Bench.AskAsync("example.org", password: "token of a program"));
         Assert.Equal(RouteInfo.Unknown, await session.ReadRouteAsync(Cancel));
 
-        var route = await RouteOfCheckAsync(session, "1");
+        var route = await RouteOfPageAsync(session);
         Assert.False(route.FirstIsBridge);
         Assert.StartsWith("guard", route.First!.Name, StringComparison.Ordinal);
         Assert.StartsWith("middle", route.Middle!.Name, StringComparison.Ordinal);
@@ -93,7 +93,7 @@ public sealed class TorSessionTests : SessionTests
     public async Task Of_a_bridge_the_route_tells_only_that_it_is_one()
     {
         var script = WithSite(ReadyScripts.GoodBridgeStart);
-        var route = await RouteOfCheckAsync(await Bench.ConnectedAsync(script, Starts.Direct(Bench.Port).With(Starts.Obfs4)), "1");
+        var route = await RouteOfPageAsync(await Bench.ConnectedAsync(script, Starts.Direct(Bench.Port).With(Starts.Obfs4)));
         Assert.True(route.FirstIsBridge);
         Assert.Null(route.First);
         Assert.NotNull(route.Exit!.Country);

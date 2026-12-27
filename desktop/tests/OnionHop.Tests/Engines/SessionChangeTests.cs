@@ -13,10 +13,9 @@ public sealed class SessionChangeTests : SessionTests
     public async Task A_new_route_goes_over_another_circuit()
     {
         var session = await Bench.ConnectedAsync(Site);
-        var before = await RouteOfCheckAsync(session, "1");
+        var before = await RouteOfPageAsync(session);
         Assert.Null(await session.TakeNewRouteAsync(Cancel));
-        Assert.Equal(0, await Bench.AskAsync("example.org", password: "1"));
-        await EngineBench.UntilAsync(() => session.ReadRouteAsync(Cancel).Result != before);
+        Assert.NotEqual(before, await RouteOfPageAsync(session));
     }
 
     [Fact]

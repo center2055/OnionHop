@@ -81,6 +81,7 @@ public sealed class RightsWhileConnectedTests
         var question = new Question(bench);
         await bench.ConnectAsync(ConnectionBench.Whole);
         await question.IsOpen;
+        await bench.UntilAsync<ConnectionState.NeedsPermission>();
         bench.Time.Advance(TimeSpan.FromMinutes(2));
         Assert.IsType<ConnectionState.NeedsPermission>(bench.Service.Current.State);
         bench.Time.Advance(TimeSpan.FromMinutes(3));

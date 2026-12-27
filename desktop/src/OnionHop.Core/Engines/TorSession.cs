@@ -29,6 +29,7 @@ internal sealed class TorSession : ITorSession
     private readonly CancellationTokenSource _over = new();
     private readonly Lock _lock = new();
     private BootstrapProgress _now = new(0);
+    private NamedRoute? _named;
     private volatile RelayPin? _exit;
     private volatile bool _isPaused;
     private volatile bool _missesItsProgram;
@@ -101,13 +102,17 @@ internal sealed class TorSession : ITorSession
 
     public async Task<RouteInfo> ReadRouteAsync(CancellationToken cancel)
     {
-        if (_route.Relays is not [var first, .., var exit] path) return RouteInfo.Unknown;
+        var path = _route.Relays;
+        if (_named is { } known && known.Relays == path) return known.Route;
+        if (path is not [var first, .., var exit]) return RouteInfo.Unknown;
         try
         {
             // Of a bridge Tor knows as little as we want to tell.
             var firstHop = _withBridges ? null : await _relays.FindAsync(first, cancel).ConfigureAwait(false);
             var middle = path.Length > 2 ? await _relays.FindAsync(path[1], cancel).ConfigureAwait(false) : null;
-            return new RouteInfo(RouteKnowledge.Known, firstHop, _withBridges, middle, await _relays.FindAsync(exit, cancel).ConfigureAwait(false));
+            var route = new RouteInfo(RouteKnowledge.Known, firstHop, _withBridges, middle, await _relays.FindAsync(exit, cancel).ConfigureAwait(false));
+            _named = new NamedRoute(path, route);
+            return route;
         }
         catch (Exception error) when (error is IOException or TimeoutException)
         {
@@ -235,6 +240,9 @@ internal sealed class TorSession : ITorSession
             _progress.Writer.TryWrite(next);
         }
     }
+
+    /// <summary>Kept, so that Tor is not asked the same thing every second.</summary>
+    private sealed record NamedRoute(ImmutableArray<string> Relays, RouteInfo Route);
 
     private Task<Reason?> DoAsync(string command, CancellationToken cancel) => TryAsync(async () =>
     {

@@ -84,11 +84,18 @@ internal sealed class EngineBench : IAsyncDisposable
         throw new InvalidOperationException($"The engine has ended: {await session.Exited}");
     }
 
-    /// <summary>One request as the check makes it. Gives the first byte of the answer that counts, 0 is good.</summary>
-    public async Task<byte> AskAsync(string host, string user = "onionhop-check", string password = "1")
+    /// <summary>One request as a browser makes it. Gives the byte of the answer that counts, 0 is good.</summary>
+    public async Task<byte> AskAsync(string host)
+    {
+        using var browser = await RawSocks.ConnectAsync(new IPEndPoint(IPAddress.Loopback, Port));
+        return (await browser.ConnectToAsync(host, 443))[1];
+    }
+
+    /// <summary>The same by a program that has relays of its own.</summary>
+    public async Task<byte> AskAsync(string host, string password)
     {
         using var app = await RawSocks.ConnectAsync(new IPEndPoint(IPAddress.Loopback, Port));
-        return (await app.ConnectToAsync(host, 443, user, password))[1];
+        return (await app.ConnectToAsync(host, 443, "app", password))[1];
     }
 
     /// <summary>How many programs run from the folders of this test.</summary>

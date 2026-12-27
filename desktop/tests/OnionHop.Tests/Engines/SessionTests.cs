@@ -39,11 +39,11 @@ public abstract class SessionTests : IAsyncLifetime
         Bench = new EngineBench(Clock);
     }
 
-    /// <summary>The route after one more check with this password.</summary>
-    protected async Task<RouteInfo> RouteOfCheckAsync(ITorSession session, string password)
+    /// <summary>The route after one more page that goes over other relays than the last one.</summary>
+    protected async Task<RouteInfo> RouteOfPageAsync(ITorSession session)
     {
         var before = await session.ReadRouteAsync(Cancel);
-        Assert.Equal(0, await Bench.AskAsync("example.org", password: password));
+        Assert.Equal(0, await Bench.AskAsync("example.org"));
         var route = before;
         for (var i = 0; route == before && i < 200; i++)
         {

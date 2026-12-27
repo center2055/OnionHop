@@ -75,7 +75,10 @@ public interface ITorSession : IAsyncDisposable
     /// </summary>
     Task<Reason?> SetNetworkAsync(bool enabled, CancellationToken cancel);
 
-    /// <summary>The relays that the newest check request went over.</summary>
+    /// <summary>
+    /// The relays that a page gets which is opened now without a login, as a browser and the check of OnionHop do. Tor takes
+    /// others every few minutes by itself, so this can be asked all the time.
+    /// </summary>
     Task<RouteInfo> ReadRouteAsync(CancellationToken cancel);
 
     /// <summary>Null: the engine does not count, or is gone.</summary>

@@ -10,14 +10,15 @@ internal sealed class RelayFacts(ControlConnection control, TimeProvider time)
     /// <summary>Whatever Tor does not know is null.</summary>
     public async Task<RelayHop> FindAsync(string fingerprint, CancellationToken cancel)
     {
-        if (await EntryAsync(fingerprint, cancel).ConfigureAwait(false) is not { } entry) return new RelayHop(null, null);
+        var unknown = new RelayHop(null, null) { Fingerprint = fingerprint };
+        if (await EntryAsync(fingerprint, cancel).ConfigureAwait(false) is not { } entry) return unknown;
         // r <name> <identity> <digest> <day> <time> <address> <port> <directory port>
-        if (Line(entry, 'r') is not [_, var name, _, _, _, _, var address, ..]) return new RelayHop(null, null);
+        if (Line(entry, 'r') is not [_, var name, _, _, _, _, var address, ..]) return unknown;
 
         var key = $"ip-to-country/{address}";
         var answer = await control.AskAsync($"GETINFO {key}", cancel).ConfigureAwait(false);
         var country = answer.IsOk ? answer.Value(key) : null;
-        return new RelayHop(name, country is { Length: 2 } && country != "??" ? country.ToUpperInvariant() : null);
+        return unknown with { Name = name, Country = country is { Length: 2 } && country != "??" ? country.ToUpperInvariant() : null };
     }
 
     /// <summary>

@@ -16,7 +16,7 @@ public sealed class ExitChangeTests : SessionTests
     {
         var session = await Bench.ConnectedAsync(Site);
         Assert.Null(await session.ChangeExitAsync(new RelayPin.Country("US"), Cancel));
-        Assert.Equal("US", (await RouteOfCheckAsync(session, "2")).Exit!.Country);
+        Assert.Equal("US", (await RouteOfPageAsync(session)).Exit!.Country);
         Assert.Null(await session.ChangeExitAsync(null, Cancel));
         Assert.Equal(ReasonCode.CountryHasNoExit, (await session.ChangeExitAsync(new RelayPin.Country("aq"), Cancel))!.Code);
     }

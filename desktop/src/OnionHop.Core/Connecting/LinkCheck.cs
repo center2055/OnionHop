@@ -6,7 +6,7 @@ namespace OnionHop.Core.Connecting;
 /// <summary>What one look at a connection has shown.</summary>
 /// <param name="Problem">Null: real data comes through.</param>
 /// <param name="Exit">What websites see. Null: not known this time.</param>
-/// <param name="Route">The relays of the check request.</param>
+/// <param name="Route">The relays of the check request, which are those of a browser too.</param>
 /// <param name="IsOnline">Whether anybody answers past Tor. Asked only if there is a problem.</param>
 internal sealed record Look(Reason? Problem, ExitInfo? Exit, RouteInfo Route, bool IsOnline);
 

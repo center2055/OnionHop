@@ -29,6 +29,62 @@ public sealed class WhileConnectedTests
         Assert.Equal(new TrafficCount(1000, 10), (await bench.UntilAsync(shot => shot.Traffic is not null)).Traffic);
     }
 
+    /// <summary>Every ten minutes Tor takes other relays by itself. A website then sees another country, and Home has to say the same.</summary>
+    [Fact]
+    public async Task When_Tor_changes_the_exit_the_new_one_is_shown_soon_and_asked_for_its_address()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session =>
+        {
+            session.Route = RouteTo("one", "SE");
+            session.Report(100);
+        };
+        await bench.ConnectAsync();
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected { Exit.Country: "SE" });
+        var asked = new TaskCompletionSource();
+        bench.OnCheck = async cancel =>
+        {
+            await asked.Task.WaitAsync(cancel);
+            return null;
+        };
+
+        bench.Engine.Session.Route = RouteTo("two", "NL");
+        await bench.RunUntilAsync(shot => shot.Route.Exit?.Country == "NL", most: 3);
+
+        // The address of before is not shown with the new country.
+        Assert.Null(((ConnectionState.Connected)bench.Service.Current.State).Exit);
+        asked.SetResult();
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected { Exit.Country: "NL" });
+        Assert.DoesNotContain("Reconnecting", bench.States);
+    }
+
+    /// <summary>A connection can go over two circuits that end at the same relay, and a program can make Tor go back and forth.</summary>
+    [Theory]
+    [InlineData(true, 0, 0)]
+    [InlineData(false, 2, 3)]
+    public async Task Relays_that_change_all_the_time_do_not_set_off_a_check_each_time(bool isSameExit, int least, int most)
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected { Exit: not null });
+        bench.Engine.Session.Route = RouteTo("same", "NL");
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Connected { Exit.Country: "NL" });
+        var before = bench.Calls.All.Count(call => call == "check traffic");
+
+        for (var second = 0; second < 25; second++)
+        {
+            var route = RouteTo(isSameExit ? "same" : $"exit {second}", "NL") with { Middle = new RelayHop($"middle {second}", "FR") };
+            bench.Engine.Session.Route = route;
+            await bench.RunForAsync(1);
+            if (isSameExit) await bench.UntilAsync(shot => shot.Route == route);
+        }
+
+        Assert.InRange(bench.Calls.All.Count(call => call == "check traffic") - before, least, most);
+    }
+
+    private static RouteInfo RouteTo(string exit, string country) =>
+        new(RouteKnowledge.Known, new RelayHop("guard", "DE"), false, new RelayHop("middle", "FR"), new RelayHop(exit, country));
+
     [Fact]
     public async Task The_traffic_is_told_at_most_once_a_second()
     {

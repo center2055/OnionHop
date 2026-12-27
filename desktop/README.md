@@ -60,8 +60,8 @@ The engines are tried with the real programs only on machines of GitHub: `.githu
 `ci/real-tor.sh` when it is started by hand, or for a push to a branch `ci/v4-tor-*`.
 
 Whole connections with the real Tor and the real proxy setting are tried in the same way, from the click to the end:
-`.github/workflows/desktop-connection.yml` runs `ci/real-tor.sh RealConnectionTests`, by hand or for a push to a branch
-`ci/v4-loop-*`.
+`.github/workflows/desktop-connection.yml` runs `ci/real-tor.sh RealConnectionTests RealTorTests`, by hand or for a push to
+a branch `ci/v4-loop-*`.
 
 ## Rules
 

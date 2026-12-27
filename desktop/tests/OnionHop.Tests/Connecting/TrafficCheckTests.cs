@@ -2,7 +2,6 @@ using System.Net;
 using FakeTor;
 using FakeTor.Scripts;
 using OnionHop.Core.Connecting;
-using OnionHop.Core.TorControl;
 using OnionHop.Tests.Engines;
 using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Net;
@@ -24,21 +23,16 @@ public sealed class TrafficCheckTests : IAsyncDisposable
         var (tor, result) = await CheckAsync(false, Address("one.example", "192.0.2.7\n"), Words("two.example", "Welcome"), Hangs("three.example"));
 
         Assert.Equal(new CheckResult(null, IPAddress.Parse("192.0.2.7")), result);
-        Assert.All(tor.Requests, request => Assert.Equal(RouteReader.CheckUser, request.User));
-        Assert.Single(tor.Requests.Select(request => request.Password).Distinct());
     }
 
-    /// <summary>Tor keeps the relays of a password, so an old one could make a dead connection look alive.</summary>
+    /// <summary>With a login Tor would give the check other relays, and Home would show another country than a website does.</summary>
     [Fact]
-    public async Task Each_check_has_a_password_of_its_own_and_so_its_own_relays()
+    public async Task The_check_goes_the_way_of_a_browser()
     {
-        CheckPage[] pages = [Address("one.example", "192.0.2.7"), Words("two.example", "Welcome")];
-        var tor = _lab.Start(_script);
-        var check = new TrafficCheck(pages, PageThroughTor.OpenAsync, _time);
+        var (tor, _) = await CheckAsync(false, Address("one.example", "192.0.2.7"), Words("two.example", "Welcome"));
 
-        for (var checks = 0; checks < 2; checks++) Assert.Null((await check.RunAsync(tor.SocksPort.Port, TestContext.Current.CancellationToken)).Problem);
-
-        Assert.Equal(2, tor.Requests.Select(request => request.Password).Distinct().Count());
+        Assert.Equal(2, tor.Requests.Count);
+        Assert.All(tor.Requests, request => Assert.Equal((null, null), (request.User, request.Password)));
     }
 
     /// <summary>A single site can be down, refuse Tor, or be the page of a hotel that wants a login.</summary>

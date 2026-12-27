@@ -115,21 +115,24 @@ public sealed partial class RealTorTests : IAsyncLifetime
 
         // From here on Tor starts with any exit, so there are pairs of circuits when the first change comes.
         session = await _bench.ConnectAsync(_bench.Classic, Direct, TimeForDirect);
-        for (var i = 0; i < 3; i++) await _bench.OpenPageAsync();
-        var (left, asSeen) = (new List<string>(), 0);
-        foreach (var country in new[] { "de", "nl", "us", "de", "nl", "us" })
+        for (var i = 0; i < 3; i++) await _bench.OpenPageAsync(withOwnRelays: true);
+        var (asSeen, before) = (0, "");
+        foreach (var country in new[] { "DE", "NL", "US", "DE", "NL", "US" })
         {
             Assert.Null(await session.ChangeExitAsync(new RelayPin.Country(country), Cancel));
             for (var i = 0; i < 5; i++)
             {
-                if (string.Equals(await _bench.OpenPageAsync(), country, StringComparison.OrdinalIgnoreCase)) asSeen++;
-                left.Add($"{country} {(await session.ReadRouteAsync(Cancel)).Exit?.Country?.ToLowerInvariant()}");
+                // First as a browser, then as programs that have relays of their own.
+                var seen = await _bench.OpenPageAsync(withOwnRelays: i > 0);
+                if (i == 0) Assert.Equal(country, (await session.ReadRouteAsync(Cancel)).Exit?.Country);
+                Assert.NotEqual(before, seen);
+                if (seen == country) asSeen++;
             }
+
+            before = country;
         }
 
-        RealBench.Say($"{left.Count} requests, for {asSeen} of them the page saw an address of the wanted country");
-        Assert.Equal(30, left.Count);
-        Assert.All(left, pair => Assert.Equal(pair[..2], pair[3..]));
+        RealBench.Say($"For {asSeen} of 30 requests the page saw an address of the wanted country");
 
         Assert.Null(await session.ChangeExitAsync(null, Cancel));
         await _bench.OpenPageAsync();

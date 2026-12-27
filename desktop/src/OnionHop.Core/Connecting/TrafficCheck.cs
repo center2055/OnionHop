@@ -1,7 +1,5 @@
 using System.Net;
-using System.Security.Cryptography;
 using System.Text.Json;
-using OnionHop.Core.TorControl;
 
 namespace OnionHop.Core.Connecting;
 
@@ -12,8 +10,9 @@ internal sealed record CheckPage(Uri Address, Func<string, PageAnswer?> Read);
 internal sealed record PageAnswer(IPAddress? Visitor);
 
 /// <summary>
-/// Whether websites really load through Tor, which can say 100 percent while next to nothing gets through (#98). More than
-/// one site has to answer, and with what it always says, because a single one can be down or refuse Tor.
+/// Whether websites really load through Tor, which can say 100 percent while next to nothing gets through (#98), and where
+/// they come out. More than one site has to answer, and with what it always says, because a single one can be down or
+/// refuse Tor.
 /// </summary>
 /// <param name="pages">What is asked, the best ones first.</param>
 /// <param name="open">Opens them.</param>
@@ -38,8 +37,6 @@ internal sealed class TrafficCheck(IReadOnlyList<CheckPage> pages, OpenPage open
 
     public async Task<CheckResult> RunAsync(int socksPort, CancellationToken cancel)
     {
-        // New each time, and with it the relays, so an old route cannot make a dead connection look alive.
-        var password = RandomNumberGenerator.GetHexString(16);
         var good = new List<PageAnswer>();
         foreach (var round in pages.Chunk(PagesAtOnce))
         {
@@ -65,7 +62,7 @@ internal sealed class TrafficCheck(IReadOnlyList<CheckPage> pages, OpenPage open
         {
             try
             {
-                return page.Read(await open(socksPort, RouteReader.CheckUser, password, page.Address, over).ConfigureAwait(false));
+                return page.Read(await open(socksPort, page.Address, over).ConfigureAwait(false));
             }
             catch (Exception)
             {

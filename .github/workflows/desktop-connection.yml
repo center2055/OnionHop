@@ -2,7 +2,8 @@ name: Desktop V4, connection
 
 # Whole connections with the real Tor network and the real proxy setting of the system: connect, open a page, new route,
 # another exit country, the engine is killed, reconnect, disconnect, and nothing is left. Once with each engine, and once
-# through bridges. The machines are thrown away afterwards, and these tests are skipped everywhere else.
+# through bridges. Also whether a website sees the exit that Home shows, and the engines alone. The machines are thrown away
+# afterwards, and these tests are skipped everywhere else.
 #
 # GitHub sends a mail for every failed or cancelled run, so nothing here fails one, and all steps together have less time
 # than the job. Look at the summary: it says RED or GREEN for each system and names the tests.
@@ -85,7 +86,7 @@ jobs:
       - name: Real connections
         continue-on-error: true
         timeout-minutes: 50
-        run: ${{ matrix.session }} bash desktop/ci/real-tor.sh RealConnectionTests
+        run: ${{ matrix.session }} bash desktop/ci/real-tor.sh RealConnectionTests RealTorTests
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         continue-on-error: true
