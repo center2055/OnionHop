@@ -23,6 +23,7 @@ public sealed partial class AndroidCopyTests
         { "bridges/builtin.txt", Assets + "bridges/builtin.txt" },
         { "bridges/obfs4.txt", Assets + "bridges/obfs4.txt" },
         { "bridges/webtunnel.txt", Assets + "bridges/webtunnel.txt" },
+        { "bridges/vanilla.txt", Assets + "bridges/vanilla.txt" },
     };
 
     /// <summary>
@@ -35,10 +36,6 @@ public sealed partial class AndroidCopyTests
             "exit-countries.json", "383389efb60596c1", Assets + "exit-countries.json", "3569c121e168c005",
             "The desktop copy was counted on 2026-12-24, the Android one on 2026-12-12."
         },
-        {
-            "bridges/vanilla.txt", "f40728025f40e156", Assets + "bridges/vanilla.txt", "missing",
-            "The Android app of this branch cannot use plain bridges yet."
-        },
     };
 
     /// <summary>
@@ -48,11 +45,11 @@ public sealed partial class AndroidCopyTests
     public static TheoryData<string, string> BridgeCases => new()
     {
         { "desktop/data/bridge-cases.json", "907176c19a6ec56f" },
-        { KotlinTests + "BridgeValidatorTest.kt", "0055a5bf7c95ee2c" },
+        { KotlinTests + "BridgeValidatorTest.kt", "eaa43aeae2c9935a" },
         { KotlinTests + "BridgeParserTest.kt", "d23a7a0917e73235" },
-        { KotlinTests + "BridgeTextTest.kt", "a2be180c92b06804" },
+        { KotlinTests + "BridgeTextTest.kt", "b4fc73a7c5272df6" },
         { KotlinTests + "BridgeListTest.kt", "a9aa2d7a8b9e4489" },
-        { KotlinTests + "FrontRulesTest.kt", "11c1552373b4d9df" },
+        { KotlinTests + "FrontRulesTest.kt", "0a76535d3063acb9" },
     };
 
     [Theory]
