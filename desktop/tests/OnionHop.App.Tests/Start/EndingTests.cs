@@ -1,13 +1,12 @@
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Time.Testing;
 using OnionHop.App.Start;
+using OnionHop.Tests;
 
 namespace OnionHop.App.Tests.Start;
 
 public sealed class EndingTests
 {
-    private static readonly TimeSpan LongEnough = TimeSpan.FromSeconds(30);
-
     private readonly Clock _time = new();
     private readonly List<string> _done = [];
     private readonly List<string> _log = [];
@@ -22,7 +21,7 @@ public sealed class EndingTests
         var end = ending.RunAsync();
         Assert.Empty(_done);
         undoing.SetResult();
-        await end;
+        await end.InTimeAsync();
 
         Assert.Equal(["undone", "saved"], _done);
     }
@@ -32,7 +31,7 @@ public sealed class EndingTests
     {
         var ending = Make();
 
-        await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => Task.Run(ending.RunAsync)));
+        await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => Task.Run(ending.RunAsync))).InTimeAsync();
 
         Assert.Equal(["undone", "saved"], _done);
     }
@@ -55,11 +54,11 @@ public sealed class EndingTests
         var hangs = new TaskCompletionSource();
         var end = Make(undo: Hang, save: Hang).RunAsync();
 
-        await _time.IsWaitedFor.WaitAsync(LongEnough, TestContext.Current.CancellationToken);
+        await _time.IsWaitedFor.InTimeAsync();
         _time.Advance(TimeSpan.FromSeconds(9));
         Assert.False(end.IsCompleted, "It gave up too early.");
         _time.Advance(TimeSpan.FromSeconds(1));
-        await end.WaitAsync(LongEnough, TestContext.Current.CancellationToken);
+        await end.InTimeAsync();
 
         Assert.Equal(2, _log.Count);
         door.Set();
@@ -67,7 +66,7 @@ public sealed class EndingTests
 
         Task Hang()
         {
-            if (blocksItsThread) door.Wait(LongEnough);
+            if (blocksItsThread) door.Wait(Patience.Limit);
             return hangs.Task;
         }
     }
@@ -85,7 +84,7 @@ public sealed class EndingTests
         var end = signals.TakeAsync(signal);
         Assert.Empty(_done);
         undoing.SetResult();
-        await end;
+        await end.InTimeAsync();
 
         Assert.Equal(["undone", "saved", "left"], _done);
     }
@@ -99,11 +98,11 @@ public sealed class EndingTests
         var first = signals.TakeAsync(PosixSignal.SIGINT);
         var other = signals.TakeAsync(PosixSignal.SIGTERM);
         Assert.Empty(_done);
-        await signals.TakeAsync(PosixSignal.SIGINT).WaitAsync(LongEnough, TestContext.Current.CancellationToken);
+        await signals.TakeAsync(PosixSignal.SIGINT).InTimeAsync();
         Assert.Equal(["left at once"], _done);
 
         undoing.SetResult();
-        await Task.WhenAll(first, other);
+        await Task.WhenAll(first, other).InTimeAsync();
     }
 
     private StopSignals Signals(Ending ending) => new(ending.RunAsync, () => Add("left"), () => Add("left at once"));

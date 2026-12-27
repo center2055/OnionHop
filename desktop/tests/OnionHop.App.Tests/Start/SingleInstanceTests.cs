@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.IO.Pipes;
 using OnionHop.App.Start;
+using OnionHop.Tests;
 
 namespace OnionHop.App.Tests.Start;
 
@@ -10,7 +11,6 @@ namespace OnionHop.App.Tests.Start;
 /// </summary>
 public sealed class SingleInstanceTests
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan ShortPatience = TimeSpan.FromMilliseconds(100);
 
     private readonly string _name = $"OnionHop.Test.{Guid.NewGuid():N}";
@@ -25,7 +25,7 @@ public sealed class SingleInstanceTests
 
         Assert.Equal(Entry.Done, Start(instance => instance.Open()));
 
-        Assert.True(_heard.TryTake(out var message, Patience));
+        Assert.True(_heard.TryTake(out var message, Patience.Limit));
         Assert.Equal("show", message);
     }
 
@@ -37,7 +37,7 @@ public sealed class SingleInstanceTests
     {
         using (new Running(this, listens))
         {
-            Assert.Equal(Entry.Done, Start(instance => instance.Open(isInTray: true), listens ? Patience : ShortPatience));
+            Assert.Equal(Entry.Done, Start(instance => instance.Open(isInTray: true), listens ? Patience.Limit : ShortPatience));
             Assert.Empty(_heard);
         }
 
@@ -51,7 +51,7 @@ public sealed class SingleInstanceTests
 
         for (var i = 0; i < 5; i++) Assert.Equal(Entry.Done, Start(instance => instance.Open()));
 
-        for (var i = 0; i < 5; i++) Assert.True(_heard.TryTake(out _, Patience));
+        for (var i = 0; i < 5; i++) Assert.True(_heard.TryTake(out _, Patience.Limit));
     }
 
     /// <summary>A double click on a file, or somebody who is impatient. On Linux only the first one was heard.</summary>
@@ -63,7 +63,7 @@ public sealed class SingleInstanceTests
         var starts = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => Task.Run(() => Start(instance => instance.Open()))));
 
         Assert.All(starts, entry => Assert.Equal(Entry.Done, entry));
-        for (var i = 0; i < 5; i++) Assert.True(_heard.TryTake(out _, Patience));
+        for (var i = 0; i < 5; i++) Assert.True(_heard.TryTake(out _, Patience.Limit));
     }
 
     /// <summary>
@@ -94,7 +94,7 @@ public sealed class SingleInstanceTests
         using var first = new Running(this, patience: ShortPatience, hangs: new TaskCompletionSource().Task);
         await using var early = await ConnectAsync();
         await early.WriteAsync("show\n"u8.ToArray(), TestContext.Current.CancellationToken);
-        Assert.True(_heard.TryTake(out _, Patience));
+        Assert.True(_heard.TryTake(out _, Patience.Limit));
 
         first.Hangs = Task.CompletedTask;
 
@@ -112,7 +112,7 @@ public sealed class SingleInstanceTests
 
         // A thread that ends without giving it back is for the system the same as a program that has crashed.
         SingleInstance? lost = null;
-        Run(() => lost = Make(Patience));
+        Run(() => lost = Make(Patience.Limit));
         Assert.Equal(Entry.First, Start(instance => instance.Open()));
         GC.KeepAlive(lost);
     }
@@ -122,14 +122,14 @@ public sealed class SingleInstanceTests
     public async Task Ending_the_other_one_waits_until_it_is_gone()
     {
         using var first = new Running(this);
-        var order = Task.Run(() => Start(instance => instance.ShutDownOther(Patience)), TestContext.Current.CancellationToken);
+        var order = Task.Run(() => Start(instance => instance.ShutDownOther(Patience.Limit)), TestContext.Current.CancellationToken);
 
-        Assert.True(_heard.TryTake(out var message, Patience));
+        Assert.True(_heard.TryTake(out var message, Patience.Limit));
         Assert.Equal("shutdown", message);
         Assert.False(order.IsCompleted);
         first.Dispose();
 
-        Assert.Equal(Entry.Done, await order);
+        Assert.Equal(Entry.Done, await order.InTimeAsync());
     }
 
     [Fact]
@@ -152,14 +152,14 @@ public sealed class SingleInstanceTests
         Assert.Equal(Entry.Done, Start(instance => instance.Open()));
 
         string? message;
-        while (_heard.TryTake(out message, Patience) && message != "show") Assert.True(message.Length <= 64);
+        while (_heard.TryTake(out message, Patience.Limit) && message != "show") Assert.True(message.Length <= 64);
         Assert.Equal("show", message);
     }
 
     private async Task<NamedPipeClientStream> ConnectAsync()
     {
         var pipe = new NamedPipeClientStream(".", _name, PipeDirection.InOut, PipeOptions.Asynchronous);
-        await pipe.ConnectAsync(5000, TestContext.Current.CancellationToken);
+        await pipe.ConnectAsync((int)Patience.Limit.TotalMilliseconds, TestContext.Current.CancellationToken);
         return pipe;
     }
 
@@ -171,7 +171,7 @@ public sealed class SingleInstanceTests
         var entry = Entry.First;
         Run(() =>
         {
-            using var instance = Make(patience ?? Patience);
+            using var instance = Make(patience ?? Patience.Limit);
             entry = order(instance);
         });
         return entry;
@@ -196,7 +196,7 @@ public sealed class SingleInstanceTests
             using var ready = new ManualResetEventSlim();
             _thread = new Thread(() =>
             {
-                using var instance = test.Make(patience ?? Patience);
+                using var instance = test.Make(patience ?? Patience.Limit);
                 Entry = instance.Open();
                 if (listens) instance.Listen(Take, _ => { });
                 ready.Set();

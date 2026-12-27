@@ -6,6 +6,7 @@ using OnionHop.App.Tests.Shell;
 using OnionHop.App.Tests.Start;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
+using OnionHop.Tests;
 
 namespace OnionHop.App.Tests.Home;
 
@@ -77,7 +78,7 @@ public sealed class HomeAddressTests
 
         bench.Tell(Homes.Connected());
         thinking.SetResult();
-        await asking;
+        await asking.InTimeAsync();
         bench.Settle();
 
         Assert.True(bench.Home.Ui.Address.IsHidden);

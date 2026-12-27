@@ -14,4 +14,9 @@
     <ProjectReference Include="../../src/OnionHop.Core/OnionHop.Core.csproj" />
     <ProjectReference Include="../../src/OnionHop.App/OnionHop.App.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The one time limit of all tests. -->
+    <Compile Include="../OnionHop.Tests/Patience.cs" />
+    <Compile Include="../OnionHop.Tests/NoStandstill.cs" />
+  </ItemGroup>
 </Project>
