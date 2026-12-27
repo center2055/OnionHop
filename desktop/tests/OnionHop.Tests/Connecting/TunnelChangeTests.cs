@@ -44,6 +44,24 @@ public sealed class TunnelChangeTests
         Assert.Contains(bench.Shown[^10..], shot => shot.Tunnel == TunnelCarrying.No);
     }
 
+    /// <summary>The helper has started another program, which has not heard yet that Tor is there. Without that word it asks nobody for names.</summary>
+    [Fact]
+    public async Task Whoever_goes_back_to_the_browser_and_then_to_the_computer_gets_a_tunnel_that_knows_of_Tor()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.Request));
+        await bench.RunUntilAsync(shot => shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.NotApplicable }, step: 0);
+        var before = bench.Calls.All.Length;
+
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.Whole));
+        await bench.RunUntilAsync(shot => shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes }, step: 0);
+
+        string[] ofTunnel = ["start tunnel", "Tor is ready", "check tunnel"];
+        Assert.Equal(ofTunnel, bench.Calls.All[before..].Where(ofTunnel.Contains));
+        Assert.Single(bench.Engine.Starts);
+    }
+
     /// <summary>Tor may need a push after the pause, as after an end of the tunnel program. That is no failure of the new plan.</summary>
     [Fact]
     public async Task After_a_new_plan_Tor_gets_the_same_patience_as_after_an_end_of_the_tunnel_program()
