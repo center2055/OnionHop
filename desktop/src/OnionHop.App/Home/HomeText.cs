@@ -103,9 +103,9 @@ internal static class HomeText
 
     private static string WhatIsOffline(HomeCase home, Texts texts) => texts[home.Covered switch
     {
-        Covered.Ports => "home.awayPort",
+        Covered.Ports => "home.awayApps",
         Covered.Browser => "home.awayBrowser",
-        Covered.Computer when home.IsBlocked => "home.awayComputer",
+        Covered.Computer when home is { IsBlocked: true, PastTor: PastTor.Nothing } => "home.awayComputer",
         _ when home is { IsBlocked: false, HasTunnel: false } => "home.awayOpen",
         _ when home is { IsBlocked: false, Now.Tunnel: TunnelCarrying.NotSure } => "home.unsureHead",
         Covered.Computer when home.PastTor == PastTor.Nothing => "home.awayOffline",

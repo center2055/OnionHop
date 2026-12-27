@@ -109,7 +109,10 @@ internal sealed record HomeCase(Snapshot Now, AppSettings Settings, HomeFacts Fa
         _ when IsAllBlocked && !HasTunnel => PastTor.Nothing,
         Covered.Computer when IsOn || HasTunnel => HasDirectApps || HasDirectSites ? PastTor.LeftOut : PastTor.Nothing,
         Covered.Apps when AppsThroughTor > 0 && (IsOn || HasTunnel || IsBlocked) => PastTor.Others,
-        Covered.Browser or Covered.Ports when IsOn || IsAway || (State is ConnectionState.Disconnecting && Now.SystemProxyOn) => PastTor.Others,
+        Covered.Browser or Covered.Ports when IsOn || IsAway => PastTor.Others,
+
+        // It stays when a changed setting starts Tor again, so the browser waits for us then.
+        _ when Now.SystemProxyOn => PastTor.Others,
         _ => PastTor.Everything,
     };
 

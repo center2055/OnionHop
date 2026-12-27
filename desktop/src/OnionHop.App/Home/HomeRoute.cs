@@ -38,7 +38,7 @@ internal static class HomeRoute
     {
         { State: ConnectionState.Off, IsBlocked: false } or { HasNoInternet: true } or { HasLeftovers: true, Failure: null } => "",
         { PastTor: PastTor.Nothing } => !home.IsAllBlocked ? "" : texts[home.IsWorking ? "note.blockedUntil" : "note.blocked"],
-        { PastTor: PastTor.LeftOut } => texts[home.HasDirectApps ? "note.some" : "note.someSites"],
+        { PastTor: PastTor.LeftOut } => texts[!home.HasDirectApps ? "note.someSites" : home.HasDirectSites ? "note.someAndSites" : "note.some"],
         { PastTor: PastTor.Others, Covered: Covered.Ports } => texts["note.rest"],
         { PastTor: PastTor.Others } => texts[home.HasDirectSites && (home.IsOn || home.HasTunnel) ? "note.othersAndSites" : "note.others"],
         _ => texts[home.IsWorking ? "note.until" : "note.all"],

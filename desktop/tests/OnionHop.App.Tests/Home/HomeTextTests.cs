@@ -206,6 +206,9 @@ public sealed class HomeTextTests
         Assert.Equal("Your whole computer goes through Tor", Homes.Show(Homes.Connected(All), settings).Headline);
         var home = Homes.Show(Homes.Connected(All), settings.With(SettingsRegistry.BridgeCountry, "IR"));
         Assert.Equal(("Your computer uses Tor, except for some websites", "Some websites open without Tor."), (home.Headline, home.Note));
+
+        var both = Homes.Connected(new Coverage.WholeComputer([Homes.App("game.exe", TrafficPath.Direct)]));
+        Assert.Equal("Some apps and websites connect without Tor.", Homes.Show(both, settings.With(SettingsRegistry.BridgeCountry, "IR")).Note);
     }
 
     /// <summary>A program that uses Tor opens these websites without it too, and nobody expects that of "Some apps".</summary>

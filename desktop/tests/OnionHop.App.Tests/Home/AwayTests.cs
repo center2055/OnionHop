@@ -1,3 +1,4 @@
+using OnionHop.App.Tests.Shell;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
 using OnionHop.Tunnel;
@@ -30,7 +31,7 @@ public sealed class AwayTests
         { "reconnecting", "computer", "stands, unsure, gone", "on", Blocked, Lost, Nothing },
         { "reconnecting", "most of it", "stands", "off", Offline, Lost, Some },
         { "reconnecting", "most of it", "unsure", "off", Unsure, Lost, Some },
-        { "reconnecting", "most of it", "stands, unsure", "on", Blocked, Lost, Some },
+        { "reconnecting", "most of it", "stands, unsure", "on", Offline, Lost, Some },
         { "reconnecting", "most of it", "gone", "on", Blocked, Lost, Nothing },
         { "reconnecting", "apps, computer, most of it", "gone", "off", Open, Lost, All },
 
@@ -76,7 +77,7 @@ public sealed class AwayTests
     /// <summary>No tunnel stands there, but the browser still asks the proxy, which has no way out.</summary>
     [Theory]
     [InlineData("reconnecting", true, "Your browser is offline until Tor is back", Others)]
-    [InlineData("reconnecting", false, "These apps are offline until Tor is back", "Everything else connects without Tor.")]
+    [InlineData("reconnecting", false, Offline, "Everything else connects without Tor.")]
     [InlineData("disconnecting", true, Undoing, Others)]
     [InlineData("disconnecting", false, Undoing, All)]
     public void Without_a_tunnel_it_depends_on_the_proxy_of_the_system(string state, bool isProxyOn, string headline, string note)
@@ -84,6 +85,22 @@ public sealed class AwayTests
         var home = Homes.Show(In(state, "browser", TunnelCarrying.NotApplicable, isBlocked: false) with { SystemProxyOn = isProxyOn });
 
         Assert.Equal((headline, note), (home.Headline, home.Note));
+    }
+
+    /// <summary>A changed setting starts Tor again, and a failure can leave the proxy behind. In both the browser still asks OnionHop.</summary>
+    [Fact]
+    public void As_long_as_the_proxy_of_the_system_leads_to_us_the_browser_does_not_go_past_Tor()
+    {
+        foreach (var now in new[] { Snapshots.Preparing, Snapshots.Connecting, Snapshots.Checking, Homes.Failed(ReasonCode.EngineStopped) with { CleanUpNeeded = true } })
+        {
+            var asked = now with { Coverage = new Coverage.Browser() };
+
+            Assert.Equal(Others, Homes.Show(asked with { SystemProxyOn = true }).Note);
+            Assert.Contains("verything connects without Tor.", Homes.Show(asked).Note, StringComparison.Ordinal);
+        }
+
+        // The tunnel comes only when Tor works, and until then the old proxy stays.
+        Assert.Equal(Others, Homes.Show(Snapshots.Connecting with { Coverage = new Coverage.WholeComputer([]), SystemProxyOn = true }, Homes.Settings(CoverageMode.Computer)).Note);
     }
 
     [Fact]
