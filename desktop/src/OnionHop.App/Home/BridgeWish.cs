@@ -46,6 +46,8 @@ internal sealed class BridgeWish(IConnection connection, Store<AppSettings> sett
         }
         catch (OperationCanceledException)
         {
+            // The user has closed the sheet, or the program ends. Then nobody has stopped it here.
+            if (_running == running) _running = null;
             return;
         }
 

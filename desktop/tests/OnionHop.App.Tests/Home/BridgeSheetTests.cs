@@ -132,6 +132,25 @@ public sealed class BridgeSheetTests
         await asking;
     }
 
+    /// <summary>The end of the connection takes the question back, and not the sheet. An error after it would be a crash with a report.</summary>
+    [AvaloniaFact]
+    public async Task Whoever_quits_while_it_asks_gets_a_clean_end()
+    {
+        await using var bench = await OpenAsync();
+        var answer = new TaskCompletionSource<TorsAnswer?>();
+        bench.Connection.OnAskTor = _ => answer.Task;
+        await PressAsync(bench, "Ask Tor for bridges");
+        var asking = PressAsync(bench, "Ask Tor for bridges");
+
+        var hasHeard = bench.App.Take("shutdown");
+        answer.SetCanceled(TestContext.Current.CancellationToken);
+        bench.Settle();
+        await Task.WhenAll(asking, hasHeard, bench.Ending.RunAsync());
+        bench.Settle();
+
+        Assert.True(bench.HasLeft);
+    }
+
     /// <summary>Each step of it is a new sheet, and the button that had the focus goes with the old one.</summary>
     [AvaloniaFact]
     public async Task Escape_leads_back_from_every_step()
