@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using OnionHop.Core.Bridges;
+using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Onions;
 using OnionHop.Core.Planning;
 using OnionHop.Core.Runtime;
@@ -16,13 +17,14 @@ public sealed class UserData : IAsyncDisposable
     private readonly SafeFile _window;
     private readonly SecretsFile _secrets;
 
-    private UserData(ImmutableArray<SafeFile> files, SafeFile window, SecretsFile secrets, NetworkMemoryFile networks, Store<AppSettings> settings, Store<OwnBridges> bridges, Store<OnionAddresses> onions)
+    private UserData(ImmutableArray<SafeFile> files, SafeFile window, SecretsFile secrets, NetworkMemoryFile networks, Store<SavedLists> publicBridges, Store<AppSettings> settings, Store<OwnBridges> bridges, Store<OnionAddresses> onions)
     {
         _files = files;
         ClosedFiles = [.. files.Where(file => file.IsClosed).Select(file => file.Name)];
         _window = window;
         _secrets = secrets;
         Networks = networks;
+        PublicBridges = publicBridges;
         Settings = settings;
         Bridges = bridges;
         Onions = onions;
@@ -44,6 +46,9 @@ public sealed class UserData : IAsyncDisposable
     public ImmutableArray<string> ClosedFiles { get; }
 
     internal NetworkMemoryFile Networks { get; }
+
+    /// <summary>Only a copy of what can be loaded again, so nobody hears of it when it cannot be read or written.</summary>
+    internal Store<SavedLists> PublicBridges { get; }
 
     /// <summary>
     /// Always succeeds: what is missing or damaged is replaced by a copy or by the defaults.
@@ -93,7 +98,9 @@ public sealed class UserData : IAsyncDisposable
             log);
 
         var networks = new NetworkMemoryFile(Path.Combine(folder, Contracts.SettingsFiles.Networks));
-        return new UserData(files, window, secrets, networks, settings, bridges, onions);
+        var publicFile = File(SavedLists.FileName);
+        var publicBridges = new Store<SavedLists>(turns, SavedLists.Empty, () => publicFile.Read(SavedLists.FromJson), value => publicFile.Write(value.ToJson()), log);
+        return new UserData(files, window, secrets, networks, publicBridges, settings, bridges, onions);
     }
 
     /// <summary>Settings and ids of onion addresses whose secret is there but cannot be opened, so the user has to enter it again.</summary>
@@ -113,6 +120,7 @@ public sealed class UserData : IAsyncDisposable
     /// <summary>Waits until everything is on the disk. False: something could not be written.</summary>
     public async Task<bool> SavedAsync()
     {
+        await PublicBridges.SavedAsync().ConfigureAwait(false);
         var saved = await Task.WhenAll(Settings.SavedAsync(), Bridges.SavedAsync(), Onions.SavedAsync()).ConfigureAwait(false);
         return saved.All(isSaved => isSaved);
     }

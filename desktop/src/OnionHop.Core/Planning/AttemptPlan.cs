@@ -14,7 +14,11 @@ internal sealed record PlanInput(
     // The public lists, all kinds together.
     ImmutableArray<BridgeLine> Known,
     BridgeTestResult Test,
-    NetworkPast Past);
+    NetworkPast Past)
+{
+    /// <summary>What Tor's bridge service gave this user for this country. They go first, as few others have them.</summary>
+    public ImmutableArray<BridgeLine> FromTor { get; init; } = [];
+}
 
 /// <summary>What a test of bridges in this network has shown. It changes the order and never takes a way out.</summary>
 internal sealed record BridgeTestResult(

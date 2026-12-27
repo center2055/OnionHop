@@ -65,7 +65,9 @@ GitHub builds every push to `v4` and `master` that changes this folder. On `v4` 
 look at the summary of the run.
 
 The engines are tried with the real programs only on machines of GitHub: `.github/workflows/desktop-real-tor.yml` runs
-`ci/real-tor.sh` when it is started by hand, or for a push to a branch `ci/v4-tor-*`.
+`ci/real-tor.sh` when it is started by hand, or for a push to a branch `ci/v4-tor-*`. In the same way `desktop-bridges.yml`
+(branches `ci/v4-bridges-*`) runs `ci/bridges.sh`: it counts how many of the public bridges in `data/bridges` answer the
+bridge test, and loads new lists directly, through Tor and from Tor's bridge service. It prints numbers and never a bridge.
 
 The command line is tried there as people use it, as a service and with the real Tor: `.github/workflows/desktop-cli.yml`
 runs `ci/command-line.sh` when it is started by hand, or for a push to a branch `ci/v4-cli-*`.
@@ -93,6 +95,8 @@ name and value of 3.13 is still in them. What V4 does not have any more is accep
 - `ConfigureAwait(false)` in Core, Tunnel, Platform and Helper.
 - Only the helper changes the system or asks for administrator rights. An exception needs a line with its reason in
   `Guards/SystemChangeGuard.cs`.
+- Whoever asks a website uses `Net/RouteClient.cs` and names the way: through Tor, through the proxy of the user, or
+  directly. Nothing goes out by itself before Tor is connected.
 - Names that others rely on are in `src/OnionHop.Core/Contracts.cs`, for example files, pipes, rules and exit codes. Read
   who uses a name before you change it.
 - A comment says why, not what. A lesson from an old bug gets a comment or a test name with its issue number.

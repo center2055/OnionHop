@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.ComponentModel;
+using System.Globalization;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Runtime;
@@ -59,6 +60,23 @@ internal static class TransportPrograms
         return File.Exists(FullPath(folders, system)) ? null : new Reason(ReasonCode.TransportDidNotStart, "The file is gone. A virus scanner may have taken it");
     }
 
+    /// <summary>How Tor starts the program, but without Tor. It says which ports it has, and ends when its input is closed.</summary>
+    /// <param name="folders">Where the program is.</param>
+    /// <param name="system">Decides about the name of the file.</param>
+    /// <param name="names">Tor's names of the kinds that are needed.</param>
+    /// <param name="proxy">The proxy of the user.</param>
+    public static ProgramStart StartWithoutTor(EngineFolders folders, SystemKind system, IEnumerable<string> names, UpstreamProxy? proxy) => new(FullPath(folders, system), [], folders.Tor)
+    {
+        Environment = new Dictionary<string, string?>
+        {
+            ["TOR_PT_MANAGED_TRANSPORT_VER"] = "1",
+            ["TOR_PT_STATE_LOCATION"] = Path.Combine(folders.Data, "pt_state"),
+            ["TOR_PT_EXIT_ON_STDIN_CLOSE"] = "1",
+            ["TOR_PT_CLIENT_TRANSPORTS"] = string.Join(',', names),
+            ["TOR_PT_PROXY"] = proxy is null ? null : AddressOf(proxy),
+        },
+    };
+
     /// <summary>
     /// Finds out why the bridge program does not start, after Tor has said only that it does not (#74). It is started once
     /// in the same way, and ends by itself because its input is closed.
@@ -66,16 +84,7 @@ internal static class TransportPrograms
     public static async Task<Reason> WhyFailedAsync(EngineFolders folders, SystemKind system, TimeProvider time, CancellationToken cancel)
     {
         var words = new ConcurrentQueue<string>();
-        var start = new ProgramStart(FullPath(folders, system), [], folders.Tor)
-        {
-            Environment = new Dictionary<string, string?>
-            {
-                ["TOR_PT_MANAGED_TRANSPORT_VER"] = "1",
-                ["TOR_PT_STATE_LOCATION"] = Path.Combine(folders.Data, "pt_state"),
-                ["TOR_PT_EXIT_ON_STDIN_CLOSE"] = "1",
-                ["TOR_PT_CLIENT_TRANSPORTS"] = string.Join(',', Names),
-            },
-        };
+        var start = StartWithoutTor(folders, system, Names, proxy: null);
         try
         {
             var program = EngineProcess.Start(start, tieToUs: null, words.Enqueue, time);
@@ -87,5 +96,13 @@ internal static class TransportPrograms
         {
             return new Reason(ReasonCode.TransportDidNotStart, EngineProcess.WhyNotStarted(error));
         }
+    }
+
+    /// <summary>The login stands in front of the address, so every sign in it that has a meaning there is escaped.</summary>
+    private static string AddressOf(UpstreamProxy proxy)
+    {
+        var login = proxy.User is null ? "" : $"{Uri.EscapeDataString(proxy.User)}:{Uri.EscapeDataString(proxy.Password ?? "")}@";
+        var host = proxy.Host.Contains(':', StringComparison.Ordinal) ? $"[{proxy.Host}]" : proxy.Host;
+        return string.Create(CultureInfo.InvariantCulture, $"{(proxy.Kind == UpstreamProxyKind.Https ? "http" : "socks5")}://{login}{host}:{proxy.Port}");
     }
 }

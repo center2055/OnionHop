@@ -57,6 +57,10 @@ internal sealed class AttemptPlanner
         return new AttemptPlan(attempts, leftOut, _risk, IsTestWorthIt(attempts), attempts.IsEmpty ? NothingToTry(leftOut) : null);
     }
 
+    /// <summary>Tor uses no bridge on a port that it was told not to use. The other kinds only have made-up addresses in their lines.</summary>
+    public static bool GetsOut(BridgeLine line, TorOptions options) =>
+        options.AllowedPorts is not { IsEmpty: false } ports || line.Transport is not (Transport.Obfs4 or Transport.Plain) || ports.Contains(line.Port);
+
     private Transport ChosenKind => _choice.Kind ?? throw new ArgumentException("This choice needs a kind of bridge.");
 
     private ImmutableArray<Transport> WaysForCountry()
@@ -91,7 +95,7 @@ internal sealed class AttemptPlanner
     {
         if (kind == Transport.Direct) return [Try(Way.Direct, origin, [])];
 
-        ImmutableArray<BridgeLine> fromTor = [.. _advice.FirstOrDefault(advice => advice.Transport == kind)?.Lines.Where(GetsOut) ?? []];
+        ImmutableArray<BridgeLine> fromTor = [.. _input.FromTor.Concat(_advice.FirstOrDefault(advice => advice.Transport == kind)?.Lines ?? []).Where(line => line.Transport == kind && GetsOut(line))];
         (BridgeOrigin From, IEnumerable<BridgeLine> Bridges)[] tries = ChangesLines(kind)
             // Tor chose fronts that work in this country, so its lines stay as they are and get a try of their own.
             ? [(BridgeOrigin.Known, Best(kind, [], _known).Select(Changed).OfType<BridgeLine>()), (BridgeOrigin.TorForCountry, Best(kind, fromTor, []))]
@@ -107,9 +111,7 @@ internal sealed class AttemptPlanner
     private ImmutableArray<BridgeLine> Best(Transport kind, ImmutableArray<BridgeLine> first, ImmutableArray<BridgeLine> others) =>
         HasProgram(kind) ? BridgePicker.ForOneTry(kind, first, others, _input.Test.Answered, _random) : [];
 
-    /// <summary>Tor uses no bridge on a port that it was told not to use. The other kinds only have made-up addresses in their lines.</summary>
-    private bool GetsOut(BridgeLine line) =>
-        _input.Request.Expert.Tor.AllowedPorts is not { IsEmpty: false } ports || line.Transport is not (Transport.Obfs4 or Transport.Plain) || ports.Contains(line.Port);
+    private bool GetsOut(BridgeLine line) => GetsOut(line, _input.Request.Expert.Tor);
 
     /// <summary>The user's own bridges exactly as they are, until all of them had a try. The kinds take turns.</summary>
     private IEnumerable<PlannedAttempt> TriesWithOwn(ImmutableArray<Transport> kinds) =>

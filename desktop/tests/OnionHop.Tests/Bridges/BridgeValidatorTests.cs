@@ -58,6 +58,24 @@ public sealed class BridgeValidatorTests
         Assert.All(Cases.Addresses.MustNotBeProbed, text => Assert.False(PublicInternet.Holds(IPAddress.Parse(text)), text));
     }
 
+    /// <summary>In a network with addresses of the newer kind only, the router takes the end of such an address as one of the older kind.</summary>
+    [Theory]
+    [InlineData("64:ff9b::192.168.1.1", false)]
+    [InlineData("64:ff9b::10.0.0.1", false)]
+    [InlineData("64:ff9b::127.0.0.1", false)]
+    [InlineData("64:ff9b::198.18.0.1", false)]
+    [InlineData("64:ff9b::8.8.8.8", true)]
+    [InlineData("64:ff9b:1::8.8.8.8", false)]
+    [InlineData("::192.168.1.1", false)]
+    [InlineData("::ffff:192.168.1.1", false)]
+    [InlineData("::ffff:8.8.8.8", true)]
+    [InlineData("192.0.0.1", false)]
+    [InlineData("fec0::1", false)]
+    [InlineData("224.0.0.1", false)]
+    [InlineData("255.255.255.255", false)]
+    public void An_address_at_home_inside_of_another_one_is_found(string address, bool isPublic) =>
+        Assert.Equal(isPublic, PublicInternet.Holds(IPAddress.Parse(address)));
+
     [Fact]
     public void Counts_the_settings_as_Tor_does() => // (#93)
         Assert.All(Cases.ArgumentBytes, wanted => Assert.Equal(wanted.Bytes, BridgeArguments.Bytes(wanted.Arguments)));

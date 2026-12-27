@@ -7,8 +7,8 @@ namespace OnionHop.Core.Net;
 /// <summary>Where a program wants to go. The host is a name or an address, without the brackets of IPv6.</summary>
 internal sealed record Destination(string Host, int Port)
 {
-    /// <summary>The most that fits into a SOCKS request.</summary>
-    private const int LongestName = 255;
+    /// <summary>The most that fits into a SOCKS request, and that the system looks up.</summary>
+    public const int LongestName = 255;
 
     private static readonly SearchValues<char> NameLetters =
         SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-_");

@@ -1,0 +1,68 @@
+using System.Collections.Immutable;
+using OnionHop.Core.Connecting;
+using OnionHop.Core.Planning;
+
+namespace OnionHop.Core.Bridges.Testing;
+
+public enum TestAnswer
+{
+    /// <summary>The bridge itself has answered, or for Snowflake and meek the way to it.</summary>
+    Works,
+
+    Silent,
+
+    /// <summary>
+    /// It was not its turn before the end, or it cannot be asked: there is no program for it, or it lies at home.
+    /// </summary>
+    NotAsked,
+}
+
+/// <summary>What a test says about one bridge.</summary>
+/// <param name="Bridge">The bridge.</param>
+/// <param name="Answer">What it did.</param>
+/// <param name="Milliseconds">How long the right answer took. Null: there was none.</param>
+public sealed record TestedBridge(BridgeLine Bridge, TestAnswer Answer, int? Milliseconds = null)
+{
+    /// <summary>To keep with an own bridge. Null if the test says nothing about it, then the last result stays.</summary>
+    public LastTest? ToKeep(DateTimeOffset now) => Answer == TestAnswer.NotAsked ? null : new LastTest(now, Answer == TestAnswer.Works, Milliseconds);
+}
+
+/// <summary>What became of a whole test. What was found before its end is always in here.</summary>
+/// <param name="Bridges">One for each bridge, in the order in which they were given.</param>
+/// <param name="DeadFronts">Fronts that were asked and gave no right answer.</param>
+/// <param name="Problem">
+/// What is wrong here and not with the bridges: the bridge program does not start, has ended, or gets no connection where
+/// OnionHop gets one (#74), the proxy lets nobody through (#88), or the clock is wrong. Null: nothing was seen.
+/// </param>
+public sealed record BridgeTestReport(ImmutableArray<TestedBridge> Bridges, ImmutableHashSet<string> DeadFronts, Reason? Problem)
+{
+    /// <summary>Some bridges are always dead. This many without a single answer say something about the whole kind.</summary>
+    private const int Many = 5;
+
+    /// <summary>If fewer than one in this many answer, the test itself is probably blocked (#74).</summary>
+    private const int Share = 5;
+
+    /// <summary>The fastest one first.</summary>
+    public IEnumerable<BridgeLine> Answered => Bridges.Where(tested => tested.Answer == TestAnswer.Works).OrderBy(tested => tested.Milliseconds).Select(tested => tested.Bridge);
+
+    /// <summary>How many said something, or did not although they were asked.</summary>
+    public int Asked => Bridges.Count(tested => tested.Answer != TestAnswer.NotAsked);
+
+    /// <summary>
+    /// What the planner makes its order from. Without a kind in which enough have answered, silence is not believed at all:
+    /// it can be the network that blocks the test. What did answer still counts.
+    /// </summary>
+    internal BridgeTestResult ForPlan()
+    {
+        var kinds = Bridges.GroupBy(tested => tested.Bridge.Transport).Select(kind => (
+            Kind: kind.Key,
+            All: kind.Count(),
+            Asked: kind.Count(tested => tested.Answer != TestAnswer.NotAsked),
+            Answered: kind.Count(tested => tested.Answer == TestAnswer.Works))).ToList();
+        ImmutableArray<BridgeLine> answered = [.. Answered];
+        if (!kinds.Exists(kind => kind.Answered > 0 && kind.Answered * Share >= kind.Asked)) return BridgeTestResult.None with { Answered = answered };
+
+        var silent = kinds.Where(kind => kind.Answered == 0 && kind.Asked > 0 && kind.Asked >= Math.Min(Many, kind.All)).Select(kind => kind.Kind);
+        return new BridgeTestResult(answered, silent.ToImmutableHashSet(), DeadFronts);
+    }
+}

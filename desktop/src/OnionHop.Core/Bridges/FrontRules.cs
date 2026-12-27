@@ -57,6 +57,15 @@ internal static partial class FrontRules
         return [.. from target in targets let host = WebAddress.HostOf(target.Url) where host is not null from front in target.Fronts select new FrontCheck(front, host)];
     }
 
+    /// <summary>
+    /// The page that the AMP cache of the line has of the broker, and where it is: a cache has a name of its own for every
+    /// site. Null if the line does not use one.
+    /// </summary>
+    public static (string Host, string Path)? CachedPage(this BridgeLine line) =>
+        WebAddress.HostOf(line.Args.Value("ampcache")) is { } cache && WebAddress.HostOf(line.Args.Value("url")) is { } broker
+            ? ($"{broker.Replace("-", "--", StringComparison.Ordinal).Replace('.', '-')}.{cache}", $"/c/s/{broker}/")
+            : null;
+
     /// <summary>Leaves out fronts that gave no answer. If none would be left the line stays, because the test itself can be blocked.</summary>
     public static BridgeLine WithoutFronts(this BridgeLine line, IReadOnlySet<string> dead)
     {
