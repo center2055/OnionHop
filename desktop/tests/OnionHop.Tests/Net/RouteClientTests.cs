@@ -53,6 +53,21 @@ public sealed class RouteClientTests
         });
     }
 
+    /// <summary>A real address would lead past Tor, so then the site hears nothing at all.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_check_of_the_tunnel_goes_only_to_addresses_that_the_tunnel_has_made_up(bool isMadeUp)
+    {
+        var requests = new List<string>();
+        await using var site = TlsSite.Page("localhost", "hello", requests);
+        var page = Client.AskAsync(new WebWay.IntoTunnel(_ => isMadeUp), new WebQuestion(new Uri($"https://localhost:{site.EndPoint.Port}/")), Cancel);
+
+        if (isMadeUp) Assert.Equal("hello", (await page).Text);
+        else Assert.Equal(ReasonCode.TunnelNotCarrying, (await Assert.ThrowsAsync<ReasonException>(() => page)).Reason.Code);
+        Assert.Equal(isMadeUp ? 1 : 0, requests.Count);
+    }
+
     [Theory]
     [InlineData(null, 0)]
     [InlineData("jane", 2)]

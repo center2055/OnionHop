@@ -25,6 +25,24 @@ public sealed class TorSessionTests : SessionTests
         Assert.Equal("Clock skew 9 from [ip]", (await EngineBench.ReachesAsync(session, 14, withProblem: true)).Problem!.Detail);
     }
 
+    /// <summary>So the check of the tunnel can say whether its request has arrived. A login of a browser is none of the tunnel.</summary>
+    [Fact]
+    public async Task The_requests_of_a_login_of_the_tunnel_are_counted()
+    {
+        const string more = " SOURCE_ADDR=127.0.0.1:50000 PURPOSE=USER CLIENT_PROTOCOL=SOCKS5";
+        var script = ReadyScripts.StuckAt10.Then(
+            new ControlEvent("STREAM", "7 NEW 0 site.example:443 SOCKS_USERNAME=\"<torS0X>0\" SOCKS_PASSWORD=\"mine\"" + more),
+            new ControlEvent("STREAM", "7 SENTCONNECT 3 site.example:443 SOCKS_USERNAME=\"<torS0X>0\" SOCKS_PASSWORD=\"mine\"" + more),
+            new ControlEvent("STREAM", "8 NEW 0 site.example:443 SOCKS_USERNAME=\"site\" SOCKS_PASSWORD=\"mine\"" + more),
+            new ControlEvent("STREAM", "9 NEW 0 site.example:443 SOCKS_USERNAME=\"<torS0X>0\" SOCKS_PASSWORD=\"other\"" + more),
+            new ControlEvent("STREAM", "10 NEW 0 site.example:443 SOCKS_USERNAME=\"<torS0X>0\" SOCKS_PASSWORD=\"mine\"" + more),
+            new ControlEvent("STATUS_CLIENT", "NOTICE BOOTSTRAP PROGRESS=15 TAG=handshake_done SUMMARY=\"x\""));
+        var session = await Bench.StartAsync(script);
+        await EngineBench.ReachesAsync(session, 15);
+
+        Assert.Equal((2, 1, 0), (session.CountRequestsOf("mine"), session.CountRequestsOf("other"), session.CountRequestsOf("nobody")));
+    }
+
     [Fact]
     public async Task A_complaint_stays_until_Tor_gets_further()
     {

@@ -9,10 +9,10 @@ namespace OnionHop.Core.Covering;
 /// Whether a page really comes through the tunnel. It is opened as any other program would do it, with a new connection: a
 /// program that was online before can still go past the tunnel (#83).
 /// </summary>
-/// <param name="web">Opens the page.</param>
+/// <param name="ask">Opens the page.</param>
 /// <param name="time">The clock.</param>
 /// <param name="log">Gets why a try has failed.</param>
-internal sealed class TunnelProof(RouteClient web, TimeProvider time, Action<string> log)
+internal sealed class TunnelProof(Func<WebWay, WebQuestion, CancellationToken, Task<WebAnswer>> ask, TimeProvider time, Action<string> log)
 {
     private const int MostTries = 3, LargestPage = 1024 * 1024;
 
@@ -42,7 +42,7 @@ internal sealed class TunnelProof(RouteClient web, TimeProvider time, Action<str
         try
         {
             var question = new WebQuestion(new Uri($"https://{plan.Check.Name}:{plan.Check.Port}/")) { MostBytes = LargestPage, Limit = TimeForTry };
-            var page = await web.AskAsync(new WebWay.IntoTunnel(plan.IsMadeUp), question, cancel).ConfigureAwait(false);
+            var page = await ask(new WebWay.IntoTunnel(plan.IsMadeUp), question, cancel).ConfigureAwait(false);
             if (page.Text.Contains(OnThePage, StringComparison.Ordinal)) return TunnelCarrying.Yes;
             log("The check of the tunnel got another page");
         }
