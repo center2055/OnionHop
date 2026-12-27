@@ -36,6 +36,9 @@ internal static class TunnelSentences
         string[] blocked = [.. Apps(TrafficPath.Blocked), .. Sites(TrafficPath.Blocked)];
         if (direct.Length > 0) yield return $"Past Tor, as your settings say: {Names(direct)}.";
         if (blocked.Length > 0) yield return $"Blocked, as your settings say: {Names(blocked)}.";
+
+        // Measured (E2, E5), and only the block closes it.
+        if (!request.Block) yield return "A program that ties itself to your network adapter, as some torrent programs and calls in a browser do, can still get past the tunnel.";
         yield return request.AllowHomeNetwork ? "Devices in your own network are reached directly." : "Devices in your own network cannot be reached, as your settings say.";
 
         IEnumerable<string> Apps(TrafficPath path) => apps.Where(rule => rule.Path == path).Select(rule => NameOf(rule.App));

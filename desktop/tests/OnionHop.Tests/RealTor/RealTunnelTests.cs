@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Runtime.Versioning;
 using System.Text.Json;
 using OnionHop.Core.Connecting;
@@ -21,6 +23,9 @@ namespace OnionHop.Tests.RealTor;
 public sealed class RealTunnelTests : IAsyncLifetime
 {
     private static readonly TimeSpan TimeToConnect = TimeSpan.FromMinutes(4);
+    /// <summary>What ci/packets.py has to find on the network adapter.</summary>
+    private const string Must = "must", Never = "never";
+
     private static readonly Uri Page = new("https://check.torproject.org/api/ip");
 
     /// <summary>The machine must not lose its contact to GitHub, and that is what a program set to direct is for.</summary>
@@ -80,6 +85,7 @@ public sealed class RealTunnelTests : IAsyncLifetime
         await OpenPageAsync(DirectCurl, isTor: false);
         await LeaveMarksAsync("a program in Tor", TorCurl, isSeen: false);
         await LeaveMarksAsync("a program set to direct", DirectCurl, isSeen: true);
+        await TieToAdapterAsync("whole computer");
 
         Assert.IsType<NewRouteResult.Taken>(await Service.NewRouteAsync());
         var second = await OpenPageAsync(TorCurl, isTor: true);
@@ -111,6 +117,7 @@ public sealed class RealTunnelTests : IAsyncLifetime
         await OpenPageAsync(DirectCurl, isTor: false);
         await LeaveMarksAsync("the chosen program", TorCurl, isSeen: false);
         await LeaveMarksAsync("a program that is not chosen", DirectCurl, isSeen: true);
+        await TieToAdapterAsync("the chosen program");
 
         var tor = Assert.Single(Process.GetProcessesByName("tor")).Id;
         Assert.Null(await Service.ApplyAsync(Whole with { Sites = [new SiteRule(SiteKind.Domain, "example.org", TrafficPath.Direct)] }));
@@ -120,7 +127,7 @@ public sealed class RealTunnelTests : IAsyncLifetime
         Assert.True(Service.Current.Notices.HasFlag(ConnectionNotices.WereOutside));
         Assert.Equal(tor, Assert.Single(Process.GetProcessesByName("tor")).Id);
         await OpenPageAsync(TorCurl, isTor: true);
-        var site = Mark(isSeen: true, "a site set to direct, asked by a program in Tor");
+        var site = Mark(Must, "a site set to direct, asked by a program in Tor");
         await CurlAsync(TorCurl, $"https://{site}.example.org/");
         await LeaveMarksAsync("the same program at other sites", TorCurl, isSeen: false);
 
@@ -277,17 +284,30 @@ public sealed class RealTunnelTests : IAsyncLifetime
     /// </summary>
     private static async Task LeaveMarksAsync(string who, string program, bool isSeen)
     {
-        await CurlAsync(program, $"https://{Mark(isSeen, $"the name of a site, {who}")}.example.com/", "--max-time", "10");
-        await CurlAsync(program, $"http://{Mark(isSeen, $"an address, {who}", number => $"192.0.2.{number}")}/", "--max-time", "4");
-        await CurlAsync(program, $"tftp://{Mark(isSeen, $"UDP, {who}", number => $"198.51.100.{number}")}/file", "--max-time", "4");
-        await CurlAsync(program, $"http://[{Mark(isSeen, $"IPv6, {who}", number => $"2001:db8:77::{number:x}")}]/", "--max-time", "4");
+        await CurlAsync(program, $"https://{Mark(isSeen ? Must : Never, $"the name of a site, {who}")}.example.com/", "--max-time", "10");
+        await CurlAsync(program, $"http://{Mark(isSeen ? Must : Never, $"an address, {who}", number => $"192.0.2.{number}")}/", "--max-time", "4");
+        await CurlAsync(program, $"tftp://{Mark(isSeen ? Must : Never, $"UDP, {who}", number => $"198.51.100.{number}")}/file", "--max-time", "4");
+        await CurlAsync(program, $"http://[{Mark(isSeen ? Must : Never, $"IPv6, {who}", number => $"2001:db8:77::{number:x}")}]/", "--max-time", "4");
+    }
+
+    /// <summary>
+    /// As some torrent programs and calls in a browser do it. It gets past the tunnel (E2, E5) until the block of step 19 is
+    /// there. The packets are counted, and then the mark becomes a "never".
+    /// </summary>
+    private static async Task TieToAdapterAsync(string who)
+    {
+        var address = NetworkInterface.GetAllNetworkInterfaces()
+            .Where(card => card.OperationalStatus == OperationalStatus.Up && card.Name != Core.Contracts.TunnelAdapter.Name)
+            .Select(card => card.GetIPProperties()).Where(card => card.GatewayAddresses.Any(gateway => gateway.Address.AddressFamily == AddressFamily.InterNetwork))
+            .SelectMany(card => card.UnicastAddresses).First(card => card.Address.AddressFamily == AddressFamily.InterNetwork).Address;
+        await CurlAsync(TorCurl, $"http://{Mark("known", $"tied to the network adapter, {who}", number => $"192.0.2.{number}")}/", "--interface", address.ToString(), "--max-time", "4");
     }
 
     /// <summary>What the tunnel says to a program that asks for a name of this kind, and after how long. It waits for 15 s.</summary>
     private static async Task<string> AskForNameAsync(string type)
     {
         var began = Stopwatch.GetTimestamp();
-        var name = Mark(isSeen: false, $"a question for {type} by a program in Tor");
+        var name = Mark(Never, $"a question for {type} by a program in Tor");
         var (_, text) = await RunAsync(Path.Combine(Environment.SystemDirectory, "nslookup.exe"), $"-type={type}", "-timeout=15", "-retry=1", $"{name}.example.com");
         var took = Stopwatch.GetElapsedTime(began);
 
@@ -297,15 +317,15 @@ public sealed class RealTunnelTests : IAsyncLifetime
     }
 
     /// <summary>For ci/packets.py, which looks for it in all that went over the network adapter.</summary>
-    /// <param name="isSeen">Whether it must be there or must not.</param>
+    /// <param name="rule">Whether it must be there or must not.</param>
     /// <param name="what">For the reader of the result.</param>
     /// <param name="address">Makes an address from a number that no other mark has. Null: a part of a name.</param>
-    private static string Mark(bool isSeen, string what, Func<int, string>? address = null)
+    private static string Mark(string rule, string what, Func<int, string>? address = null)
     {
         var file = Path.Combine(Lab!, "marks.txt");
         var number = File.ReadAllLines(file).Length + 1;
         var word = address is null ? $"onionhop{number}x{Random.Shared.Next(100000, 1000000)}" : address(number);
-        File.AppendAllLines(file, [$"{(isSeen ? "must" : "never")} {word} {what}"]);
+        File.AppendAllLines(file, [$"{rule} {word} {what}"]);
         return word;
     }
 

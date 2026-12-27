@@ -97,6 +97,9 @@ place that puts the rest together. The command line does it in `OpenConnection.c
   `TunnelKeeper.cs` leads the helper by it, starts, checks and ends the tunnel, and hears when it dies.
 - "Connected" with a tunnel means that a page came through the tunnel itself. When its program ends, Tor is paused at once,
   so that nothing hangs that could go out elsewhere, and goes on when the tunnel is back.
+- What the tunnel alone does not hold: programs that were online before the connect, all programs in the moment its own
+  program starts again, and a program that ties itself to the network adapter. The first two are notices in the snapshot.
+  The third is for the block, and until then the real run counts what gets out that way.
 - If the helper dies, something of the tunnel can stay in Windows. The snapshot then says `RepairNeeded`, and `RepairAsync`
   takes it away. It asks for the rights again.
 - `Settings/RequestFrom.cs` makes a request out of the settings, and it is the only place that knows both.

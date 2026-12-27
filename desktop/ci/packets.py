@@ -1,7 +1,8 @@
 """Reads what went over the real network adapter: packets.py <capture.pcapng> <marks.txt> <result.txt>
 
-A line of the marks is "never" or "must", then a name or an address, then what it stands for. The result says for each one
-how many packets had it. It never says anything about other packets, because they belong to the machine."""
+A line of the marks is "never", "must" or "known", then a name or an address, then what it stands for. "Known" is a gap that
+nobody has closed yet, so it is counted and not judged. The result says for each one how many packets had it. It never says
+anything about other packets, because they belong to the machine."""
 import ipaddress
 import struct
 import sys
@@ -58,7 +59,8 @@ def main():
         file.write(f"{total} packets were looked at.\n")
         for rule, word, what in wanted:
             count = seen.get(word, 0)
-            file.write(f"{'ok   ' if (count > 0) == (rule == 'must') else 'WRONG'} {count:4} packets, {rule}: {what}\n")
+            verdict = "     " if rule == "known" else "ok   " if (count > 0) == (rule == "must") else "WRONG"
+            file.write(f"{verdict} {count:4} packets, {rule}: {what}\n")
 
 
 main()

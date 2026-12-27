@@ -50,10 +50,12 @@ public sealed class CommandLineTunnelTests : IAsyncLifetime
             [
                 "Past Tor, as your settings say: steam.exe, bank.example.",
                 "Blocked, as your settings say: spy.exe, 192.0.2.0/24.",
+                "A program that ties itself to your network adapter, as some torrent programs and calls in a browser do, can still get past the tunnel.",
                 "Devices in your own network cannot be reached, as your settings say.",
             ],
             TunnelSentences.Of(request).Skip(1));
         Assert.Equal("The tunnel leads only these programs into Tor: Chat.", TunnelSentences.Of(request with { Coverage = new Coverage.SomeApps(apps) }).First());
+        Assert.DoesNotContain(TunnelSentences.Of(request with { Block = true }), line => line.Contains("get past the tunnel", StringComparison.Ordinal));
         Assert.Empty(TunnelSentences.Of(request with { Coverage = new Coverage.Browser() }));
     }
 
