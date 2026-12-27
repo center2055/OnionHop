@@ -17,6 +17,7 @@ public sealed class TestChoiceTests
         var planned = plan.Attempts.SelectMany(attempt => attempt.Bridges).Distinct().ToList();
         Assert.Equal(planned, chosen.Take(planned.Count));
         Assert.True(chosen.Length > planned.Count);
+        Assert.All(chosen.Skip(planned.Count), bridge => Assert.Contains(bridge.Transport, new[] { Transport.Obfs4, Transport.WebTunnel }));
         Assert.Equal(chosen.Length, chosen.DistinctBy(bridge => bridge.Identity).Count());
     }
 
@@ -54,6 +55,10 @@ public sealed class TestChoiceTests
         var expert = input.Request.Expert;
         input = input with { Request = input.Request with { Expert = expert with { Tor = expert.Tor with { AllowedPorts = [443] } } } };
         Assert.Empty(TestChoice.For(input.Planned(), input, new Random(1)));
+
+        var allowed = Sample.Line($"203.0.113.250:443 {Sample.Fingerprint}");
+        input = input with { Known = [.. input.Known, allowed] };
+        Assert.Equal(allowed, Assert.Single(TestChoice.For(input.Planned(), input, new Random(1))));
     }
 
     [Fact]

@@ -265,9 +265,12 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         }
 
         var line = other.Length > 0 ? Sample.Snowflake() : Sample.Snowflake().Replace(",b1.example", "", StringComparison.Ordinal);
-        var report = await _internet.TestAsync([Sample.Line(line)]);
+
+        // This one cannot be asked, so it is no sign that the clock is right.
+        _internet.Name("c1.example", "198.18.0.7");
+        var report = await _internet.TestAsync([Sample.Line(line), Sample.Line(Sample.Meek())]);
         Assert.Equal(isClockWrong ? ReasonCode.ClockWrong : null, report.Problem?.Code);
-        Assert.Equal(TestAnswer.Silent, Assert.Single(report.Bridges).Answer);
+        Assert.Equal([TestAnswer.Silent, TestAnswer.NotAsked], report.Bridges.Select(tested => tested.Answer));
     }
 
     /// <summary>The page of a censor often has an old certificate of its own, and that says nothing about the clock.</summary>
@@ -375,6 +378,56 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         Assert.DoesNotContain(report.Bridges, tested => tested.Answer == TestAnswer.Silent);
     }
 
+    /// <summary>The user waits for the connection meanwhile (3.9). Eight at a time would need 15 seconds for all of them.</summary>
+    [Fact]
+    public async Task Before_a_connect_the_test_ends_after_12_seconds()
+    {
+        foreach (var number in Enumerable.Range(1, 24)) _internet.SilentForProgram.Add($"192.0.2.{number}");
+        var test = _internet.Tester().TestAsync(Enumerable.Range(1, 24).Select(Obfs4), TestLimits.BeforeConnect, null, Cancel);
+        foreach (var round in new[] { 1, 2 })
+        {
+            await EngineBench.UntilAsync(() => _internet.Contacted.Count == 8 * round);
+            _internet.Time.Advance(TimeSpan.FromSeconds(5));
+        }
+
+        await EngineBench.UntilAsync(() => _internet.Contacted.Count == 24);
+        Assert.False(test.IsCompleted);
+        _internet.Time.Advance(TimeSpan.FromSeconds(2));
+        Assert.Equal(16, (await test.WaitAsync(FakeTorLab.Patience, Cancel)).Asked);
+    }
+
+    /// <summary>One dead front says nothing about the bridge while nobody knows what the other one does.</summary>
+    [Fact]
+    public async Task A_bridge_with_a_front_that_was_not_asked_to_the_end_is_not_silent_74()
+    {
+        _internet.Site("b1.example", "198.51.100.2", Servers.Silent());
+        List<TestedBridge> told = [];
+        var test = _internet.Tester().TestAsync([Sample.Line(Sample.Snowflake())], new TestLimits(24, 10, TimeSpan.FromSeconds(4)), told.Add, Cancel);
+        await EngineBench.UntilAsync(() => _internet.Contacted.Any(place => place.Address.Equals(IPAddress.Parse("198.51.100.2"))));
+        _internet.Time.Advance(TimeSpan.FromSeconds(4));
+        Assert.Equal(TestAnswer.NotAsked, Assert.Single((await test.WaitAsync(FakeTorLab.Patience, Cancel)).Bridges).Answer);
+        Assert.Empty(told);
+    }
+
+    [Fact]
+    public async Task The_fastest_front_counts()
+    {
+        var mayAnswer = new TaskCompletionSource();
+        _internet.Site("a1.example", "198.51.100.1", Servers.Website("a1.example", "HTTP/1.1 200 OK\r\n\r\n"));
+        _internet.Site("b1.example", "198.51.100.2", TlsSite.Start(TlsSite.For("b1.example"), async visit =>
+        {
+            await visit.ReadHeadAsync();
+            await mayAnswer.Task;
+            await visit.SendAsync("HTTP/1.1 200 OK\r\n\r\n");
+        }));
+        List<TestedBridge> told = [];
+        var test = _internet.Tester().TestAsync([Sample.Line(Sample.Snowflake())], TestLimits.EveryOne, told.Add, Cancel);
+        await EngineBench.UntilAsync(() => told.Count > 0);
+        _internet.Time.Advance(TimeSpan.FromSeconds(3));
+        mayAnswer.SetResult();
+        Assert.Equal(0, Assert.Single((await test.WaitAsync(FakeTorLab.Patience, Cancel)).Bridges).Milliseconds);
+    }
+
     [Fact]
     public async Task A_slow_bridge_holds_up_only_itself()
     {
@@ -398,8 +451,9 @@ public sealed class BridgeTesterTests : IAsyncDisposable
     {
         foreach (var front in new[] { "a", "b" }) _internet.Site($"{front}1.example", front == "a" ? "198.51.100.1" : "198.51.100.2", Servers.Website($"{front}1.example", "HTTP/1.1 200 OK\r\n\r\n"));
         List<TestedBridge> told = [];
-        await _internet.TestAsync([Sample.Line(Sample.Snowflake()), Obfs4(1), Obfs4(1)], tell: told.Add);
+        var report = await _internet.TestAsync([Sample.Line(Sample.Snowflake()), Obfs4(1), Obfs4(1)], tell: told.Add);
         Assert.Equal([Transport.Obfs4, Transport.Snowflake], told.Select(tested => tested.Bridge.Transport).Order());
+        Assert.Equal(2, report.Bridges.Length);
     }
 
     [Fact]
@@ -464,6 +518,29 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         Assert.Equal(webTunnel, report.Answered.Count());
     }
 
+    [Fact]
+    public async Task Bridges_that_were_not_asked_are_no_sign_of_a_firewall()
+    {
+        _internet.Site("site1.example", "198.51.100.1", Servers.Website("site1.example", Servers.Switching));
+        var report = await _internet.TestAsync([WebTunnel(1), .. Enumerable.Range(1, 5).Select(Obfs4)], new TestLimits(24, 1, TimeSpan.FromSeconds(12)));
+        Assert.Null(report.Problem);
+        Assert.Equal(0, _internet.ProgramStarts);
+    }
+
+    /// <summary>The look at the bridge program itself is the last thing, and the time can be up in the middle of it.</summary>
+    [Fact]
+    public async Task Without_time_for_the_last_look_no_firewall_is_named()
+    {
+        _internet.Site("site1.example", "198.51.100.1", Servers.Website("site1.example", Servers.Switching));
+        _internet.SilentForProgram.Add("2001:db8::1");
+        var test = _internet.Tester().TestAsync([.. Enumerable.Range(1, 3).Select(Obfs4), WebTunnel(1)], new TestLimits(24, 10, TimeSpan.FromSeconds(4)), null, Cancel);
+        await EngineBench.UntilAsync(() => _internet.ProgramQuestions.Count == 6);
+        _internet.Time.Advance(TimeSpan.FromSeconds(4));
+        var report = await test.WaitAsync(FakeTorLab.Patience, Cancel);
+        Assert.Null(report.Problem);
+        Assert.Equal(WebTunnel(1), Assert.Single(report.Answered));
+    }
+
     /// <summary>The real program refuses some connections by chance.</summary>
     [Fact]
     public async Task One_refusal_by_chance_is_no_firewall()
@@ -519,6 +596,16 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         Assert.All(report.Bridges, tested => Assert.Equal(TestAnswer.NotAsked, tested.Answer));
         Assert.Equal(ReasonCode.UpstreamProxyFailed, report.Problem?.Code);
         Assert.Equal(0, _internet.ProgramStarts);
+    }
+
+    [Fact]
+    public async Task Without_time_no_proxy_is_named_as_dead()
+    {
+        await using var gone = await LocalService.StoppedAsync();
+        var tester = _internet.Tester(new UpstreamProxy(UpstreamProxyKind.Socks5, "127.0.0.1", gone.EndPoint.Port, null, null));
+        var report = await tester.TestAsync([WebTunnel(1)], new TestLimits(24, 10, TimeSpan.Zero), null, Cancel);
+        Assert.Null(report.Problem);
+        Assert.Equal(TestAnswer.NotAsked, Assert.Single(report.Bridges).Answer);
     }
 
     /// <summary>A wrong password is no reason to call every own bridge dead.</summary>

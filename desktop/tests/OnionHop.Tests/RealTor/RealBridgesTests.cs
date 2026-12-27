@@ -3,6 +3,7 @@ using System.Net;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Bridges.Testing;
+using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Storage;
@@ -53,6 +54,32 @@ public sealed class RealBridgesTests : IAsyncLifetime
         RealBench.Say($"  dead fronts: {report.DeadFronts.Count}");
         Assert.Equal(0, _bench.Running());
         Assert.True(report.Answered.Any(), "None has answered.");
+    }
+
+    /// <summary>No list has such lines, OnionHop makes them itself if the user wants that.</summary>
+    [Fact]
+    public async Task The_AMP_cache_gives_out_the_page_of_the_broker()
+    {
+        var began = Stopwatch.GetTimestamp();
+        var report = await Tester.TestAsync(BundledData.BuiltIn.Where(bridge => bridge.Transport == Transport.Snowflake).Select(bridge => bridge.ViaAmpCache()), TestLimits.EveryOne, null, Cancel);
+        Say("Through the AMP cache", report, began);
+        Assert.True(report.Answered.Any(), "None has answered.");
+    }
+
+    /// <summary>The bridge program refuses the name of a proxy. This one here passes everything on.</summary>
+    [Fact]
+    public async Task Behind_a_proxy_with_a_name_the_bridges_answer_too_88()
+    {
+        await using var proxy = new FakeSocks(async (question, over) => await new WebWay.Direct().OpenAsync(new Destination(question.Host, question.Port), over), method: 0);
+        var tester = new BridgeTester(_bench.Parts, new UpstreamProxy(UpstreamProxyKind.Socks5, "localhost", proxy.Port, null, null));
+        var began = Stopwatch.GetTimestamp();
+        var report = await tester.TestAsync(Transports(12, Transport.Obfs4, Transport.WebTunnel), TestLimits.EveryOne, null, Cancel);
+        Say("Behind a proxy", report, began);
+        Assert.Null(report.Problem);
+        Assert.Contains(report.Answered, bridge => bridge.Transport == Transport.Obfs4);
+        Assert.Contains(report.Answered, bridge => bridge.Transport == Transport.WebTunnel);
+
+        static IEnumerable<BridgeLine> Transports(int count, params Transport[] kinds) => kinds.SelectMany(kind => BundledData.Lists.Where(bridge => bridge.Transport == kind).Take(count));
     }
 
     /// <summary>As before a connect in a country where Tor is blocked: a few of all kinds in a few seconds.</summary>
@@ -166,6 +193,31 @@ public sealed class RealBridgesTests : IAsyncLifetime
         Assert.Equal(LoadResult.Loaded, await supply.LoadNewListsAsync(WebWay.WithoutTor(null), "IR", Cancel));
         RealBench.Say($"Loaded without Tor: {Loaded(data)}");
         Assert.Null(supply.RenewedAt);
+    }
+
+    /// <summary>
+    /// ci/bridges.sh takes the authority of the lists out of Windows and runs this first. Without the copy in OnionHop the
+    /// lists would not come then.
+    /// </summary>
+    [Fact]
+    public async Task The_lists_come_on_a_new_Windows_too()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The others have all authorities from the beginning.");
+        RealBench.Say($"Without the copy: {await AskAsync(TlsSite.Trusted)}, with it: {await AskAsync(Certificates.Usual)}");
+        Assert.Equal("it comes", await AskAsync(Certificates.Usual));
+
+        static async Task<string> AskAsync(Certificates certificates)
+        {
+            try
+            {
+                await new RouteClient(TimeProvider.System, certificates).AskAsync(new WebWay.Direct(), new WebQuestion(PublicLists.AddressesOf(Transport.WebTunnel).First()), Cancel);
+                return "it comes";
+            }
+            catch (WebFailure error)
+            {
+                return error.Message;
+            }
+        }
     }
 
     [Fact]
