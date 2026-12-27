@@ -8,6 +8,8 @@
     <string name="bridge_webtunnel_hint">شبیه وب‌گردی معمولی به نظر می‌رسد.</string>
     <string name="bridge_obfs4_hint">شبیه داده‌های تصادفی به نظر می‌رسد.</string>
     <string name="bridge_meek_hint">سرعت آن کم است. وقتی هیچ راه دیگری کار نمی‌کند، این را امتحان کنید.</string>
+    <string name="bridge_vanilla_hint">وقتی به کار می‌آید که فقط رله‌های عمومی Tor مسدود باشند. ارائه‌دهنده اینترنت شما می‌تواند ببیند که از Tor استفاده می‌کنید.</string>
+    <string name="bridge_shows_tor">پنهان نمی‌کند که از Tor استفاده می‌کنید</string>
     <string name="bridge_own">پل‌های شما</string>
     <string name="bridge_own_none">هنوز پلی ندارید. برای افزودن ضربه بزنید.</string>
     <plurals name="bridge_own_count">
@@ -62,6 +64,7 @@
     </plurals>
     <string name="own_bridges_use">استفاده از پل‌های شما</string>
     <string name="own_bridges_use_hint">در این حالت، OnionHop فقط از طریق این پل‌ها وصل می‌شود.</string>
+    <string name="own_bridges_vanilla">پل‌های Vanilla پنهان نمی‌کنند که از Tor استفاده می‌کنید.</string>
     <plurals name="own_bridges_count">
         <item quantity="one">%d پل</item>
         <item quantity="other">%d پل</item>
@@ -96,7 +99,6 @@
 
     <string name="own_bridges_problem_not_a_bridge">این خط پل نیست.</string>
     <string name="own_bridges_problem_unknown">&#x200F;OnionHop این نوع پل را نمی‌شناسد.</string>
-    <string name="own_bridges_problem_plain">این پل پنهان نمی‌کند که شما از Tor استفاده می‌کنید.</string>
     <string name="own_bridges_problem_address">آدرس وجود ندارد یا اشتباه است.</string>
     <string name="own_bridges_problem_fingerprint">شناسه‌ای که ۴۰ حرف و رقم دارد وجود ندارد یا کامل نیست.</string>
     <string name="own_bridges_problem_character">نویسه‌ای در این خط هست که جایش در خط پل نیست.</string>

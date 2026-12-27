@@ -30,7 +30,7 @@ internal fun connectedFor(since: Long): String {
             }
         }
     }
-    if (minutes == 0L) return stringResource(R.string.home_connected_now)
+    if (minutes <= 0L) return stringResource(R.string.home_connected_now)
     return stringResource(R.string.home_connected_for, durationText(minutes, textLocale()))
 }
 

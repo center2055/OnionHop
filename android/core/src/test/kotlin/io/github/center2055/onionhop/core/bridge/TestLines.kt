@@ -15,6 +15,8 @@ fun obfs4(address: String) = "obfs4 $address $FINGERPRINT cert=$CERT iat-mode=0"
 fun webtunnel(address: String, url: String, fingerprint: String = FINGERPRINT) =
     "webtunnel $address $fingerprint url=$url ver=0.0.3"
 
+fun vanilla(address: String) = "$address $FINGERPRINT"
+
 fun snowflake(args: String) = "snowflake 192.0.2.3:80 $SNOWFLAKE_FINGERPRINT $args"
 
 fun valid(line: String): BridgeLine = when (val check = BridgeValidator.check(line)) {

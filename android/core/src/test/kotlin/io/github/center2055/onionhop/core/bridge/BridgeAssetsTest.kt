@@ -2,6 +2,7 @@ package io.github.center2055.onionhop.core.bridge
 
 import io.github.center2055.onionhop.core.BridgeLine
 import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.core.map.Collector
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonArray
@@ -24,7 +25,7 @@ class BridgeAssetsTest {
 
     @Test
     fun `every snapshot line is usable`() {
-        for (transport in listOf(Transport.OBFS4, Transport.WEBTUNNEL)) {
+        for (transport in Collector.TRANSPORTS) {
             val lines = linesOf("${transport.id}.txt")
             assertTrue("${transport.id}: ${lines.size} lines", lines.size in 20..60)
             assertTrue(lines.all { it.transport == transport })
@@ -32,9 +33,9 @@ class BridgeAssetsTest {
     }
 
     @Test
-    fun `every built-in line is usable and all transports are there`() {
+    fun `every built-in line is usable and all pluggable transports are there`() {
         val transports = linesOf("builtin.txt").map { it.transport }.toSet()
-        assertEquals(Transport.entries.toSet() - Transport.DIRECT, transports)
+        assertEquals(Transport.entries.filter { it.isPluggable }.toSet(), transports)
     }
 
     @Test

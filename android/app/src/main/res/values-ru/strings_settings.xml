@@ -61,6 +61,12 @@
     <string name="about_text">OnionHop направляет ваши приложения через сеть Tor. Это бесплатное приложение с открытым исходным кодом.</string>
     <string name="about_version">Версия %1$s</string>
     <string name="about_tor_version">С Tor %1$s</string>
+    <string name="about_check">Проверить обновления</string>
+    <string name="about_check_hint">OnionHop и сам делает это раз в день.</string>
+    <string name="about_check_not_connected">Сначала подключитесь: OnionHop проверяет через Tor.</string>
+    <string name="about_check_asking">Идёт проверка через Tor</string>
+    <string name="about_check_newest">У вас последняя версия.</string>
+    <string name="about_check_no_answer">Нет ответа. Попробуйте позже.</string>
     <string name="about_website">Сайт</string>
     <string name="about_source">Исходный код</string>
     <string name="about_issues">Сообщить о проблеме</string>

@@ -21,6 +21,7 @@ class FrontRulesTest {
         val redirected = valid(webtunnel(address, "https://a.example/x") + " addr=b.example:8443")
         assertEquals(listOf("b.example"), redirected.contactHosts())
         assertEquals(emptyList<String>(), valid(obfs4("1.2.3.4:443")).contactHosts())
+        assertEquals(emptyList<String>(), valid(vanilla("1.2.3.4:443")).contactHosts())
     }
 
     @Test

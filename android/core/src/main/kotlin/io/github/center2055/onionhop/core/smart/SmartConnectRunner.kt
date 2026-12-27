@@ -162,8 +162,8 @@ class SmartConnectRunner(
         try {
             onBootstrap(NOT_STARTED)
             val budget = attempt.budgetMillis.milliseconds
-            // Only for direct Tor: the transport programs report their connections later or not at all.
-            val answerLimit = if (attempt.transport == Transport.DIRECT) DIRECT_ANSWER_LIMIT else budget
+            // Only where Tor connects by itself: the transport programs report their connections later or not at all.
+            val answerLimit = if (attempt.transport.isPluggable) budget else DIRECT_ANSWER_LIMIT
             val end = awaitBootstrap(attempts.start(attempt), budget, answerLimit, timeSource, onBootstrap)
             val problem = end.failure ?: trafficFailure(attempt.transport, onEvent)
             if (problem != null) {

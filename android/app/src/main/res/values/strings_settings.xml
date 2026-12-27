@@ -65,6 +65,13 @@
     <string name="about_version">Version %1$s</string>
     <!-- Below the version of the app. 1: version number of Tor, such as 0.4.9.18 -->
     <string name="about_tor_version">With Tor %1$s</string>
+    <!-- Button. The next five say below it how it stands. -->
+    <string name="about_check">Check for updates</string>
+    <string name="about_check_hint">OnionHop also does this by itself once a day.</string>
+    <string name="about_check_not_connected">Connect first, because OnionHop asks through Tor.</string>
+    <string name="about_check_asking">Asking through Tor</string>
+    <string name="about_check_newest">You have the newest version.</string>
+    <string name="about_check_no_answer">No answer. Try again later.</string>
     <string name="about_website">Website</string>
     <string name="about_telegram" translatable="false">Telegram</string>
     <string name="about_discord" translatable="false">Discord</string>

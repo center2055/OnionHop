@@ -9,7 +9,7 @@ import kotlin.random.Random
 /** The public bridge lists of the OnionHop project, which are tested every day. */
 object Collector {
     /** The transports it has lists for. The other ones have fixed servers. */
-    val TRANSPORTS = listOf(Transport.OBFS4, Transport.WEBTUNNEL)
+    val TRANSPORTS = listOf(Transport.OBFS4, Transport.WEBTUNNEL, Transport.VANILLA)
 
     private val MIRRORS = listOf(
         "https://raw.githubusercontent.com/center2055/OnionHop-Bridges-Collector/main/bridge/",

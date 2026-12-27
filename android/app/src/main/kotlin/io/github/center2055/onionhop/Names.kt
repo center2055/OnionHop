@@ -15,6 +15,7 @@ val Transport.label: Int
         Transport.WEBTUNNEL -> R.string.transport_webtunnel
         Transport.SNOWFLAKE -> R.string.transport_snowflake
         Transport.MEEK -> R.string.transport_meek
+        Transport.VANILLA -> R.string.transport_vanilla
     }
 
 /** The name of the country with this two-letter [code], in the language of [locale]. */

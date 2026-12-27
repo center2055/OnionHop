@@ -10,6 +10,7 @@ import io.github.center2055.onionhop.core.Transport.DIRECT
 import io.github.center2055.onionhop.core.Transport.MEEK
 import io.github.center2055.onionhop.core.Transport.OBFS4
 import io.github.center2055.onionhop.core.Transport.SNOWFLAKE
+import io.github.center2055.onionhop.core.Transport.VANILLA
 import io.github.center2055.onionhop.core.Transport.WEBTUNNEL
 import io.github.center2055.onionhop.core.smart.SmartConnectResult.Reason
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -203,6 +204,13 @@ class SmartConnectRunnerTest {
     fun `a bridge that reports nothing keeps its full time`() = runTest {
         tor.on(SNOWFLAKE) { delay(80_000); emit(Bootstrap(100, "done")) }
         assertEquals(SmartConnectResult.Connected(SNOWFLAKE), connect(Ladder.of(listOf(SNOWFLAKE))))
+    }
+
+    @Test
+    fun `vanilla bridges without any answer end as early as direct Tor`() = runTest {
+        tor.on(VANILLA) { emit(Bootstrap(5, "conn")); awaitCancellation() }
+        assertEquals(SmartConnectResult.Failed(Reason.NOTHING_GOT_THROUGH, VANILLA, 5, ways = 1), connect(Ladder.of(listOf(VANILLA))))
+        assertEquals(30.seconds, failures.single().after)
     }
 
     @Test

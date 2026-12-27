@@ -10,6 +10,9 @@
     <string name="bridge_webtunnel_hint">Looks like normal web browsing.</string>
     <string name="bridge_obfs4_hint">Looks like random data.</string>
     <string name="bridge_meek_hint">Slow. Try it when nothing else works.</string>
+    <string name="bridge_vanilla_hint">Helps if only Tor\'s public relays are blocked. Your provider can see that you use Tor.</string>
+    <!-- Below a vanilla bridge in a list -->
+    <string name="bridge_shows_tor">Does not hide that you use Tor</string>
     <string name="bridge_own">Your bridges</string>
     <string name="bridge_own_none">None yet. Tap to add some.</string>
     <plurals name="bridge_own_count">
@@ -67,6 +70,8 @@
     </plurals>
     <string name="own_bridges_use">Use your bridges</string>
     <string name="own_bridges_use_hint">OnionHop then connects through these bridges only.</string>
+    <!-- Vanilla is the name of a kind of bridge. -->
+    <string name="own_bridges_vanilla">Vanilla bridges do not hide that you use Tor.</string>
     <plurals name="own_bridges_count">
         <item quantity="one">%d bridge</item>
         <item quantity="other">%d bridges</item>
@@ -107,7 +112,6 @@
     <!-- Why a line cannot be used -->
     <string name="own_bridges_problem_not_a_bridge">This is not a bridge line.</string>
     <string name="own_bridges_problem_unknown">OnionHop does not know this kind of bridge.</string>
-    <string name="own_bridges_problem_plain">This bridge does not hide that you use Tor.</string>
     <string name="own_bridges_problem_address">The address is missing or wrong.</string>
     <string name="own_bridges_problem_fingerprint">The ID with 40 letters and digits is missing or not complete.</string>
     <string name="own_bridges_problem_character">There is a character that does not belong in a bridge line.</string>

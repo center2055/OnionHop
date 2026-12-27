@@ -30,7 +30,11 @@ internal data class HomeUi(
     /** Changes with every new attempt; null if there is none. */
     val attempt: Int? = null,
     val connectedSince: Long? = null,
-)
+) {
+    /** Those above the line with the bridge, if there is one. */
+    val rowsAboveBridge: List<HomeRow>
+        get() = if (rows.any { it is HomeRow.Bridge }) rows.takeWhile { it !is HomeRow.Bridge } else emptyList()
+}
 
 /** [strong]: pressing it is what most people want now. [clickLabel] is for TalkBack: "Double tap to connect to Tor". */
 internal enum class HomeButton(@StringRes val label: Int, @StringRes val clickLabel: Int, val strong: Boolean) {
@@ -155,12 +159,23 @@ internal fun homeUi(
     }
 }
 
+/**
+ * Home while everything is well, which takes more room than the way there. Only for measuring: first without an exit,
+ * as after connecting, then with a common one whose name is long in many languages.
+ */
+internal fun usualUi(settings: Settings, scope: AppScope): List<HomeUi> =
+    listOf(null, ExitInfo("0.0.0.0", settings.exitCountry ?: "us")).map { exit ->
+        // This moment never comes, so it always says that the connection is new.
+        val state = ConnectionState.Connected(Long.MAX_VALUE, Transport.DIRECT, exit, scope)
+        homeUi(state, settings, scope, lockdown = false)
+    }
+
 private fun name(transport: Transport): HomeText = Words(transport.label)
 
 private fun step(percent: Int, transport: Transport): HomeText = when (BootstrapStage.of(percent)) {
     BootstrapStage.STARTING, BootstrapStage.STARTING_BRIDGE_PROGRAM ->
-        if (transport == Transport.DIRECT) Words(R.string.home_step_starting_tor)
-        else Words(R.string.home_step_starting, Part.Way(transport))
+        if (transport.isPluggable) Words(R.string.home_step_starting, Part.Way(transport))
+        else Words(R.string.home_step_starting_tor)
     BootstrapStage.CONNECTING_TO_PROXY, BootstrapStage.CONNECTING -> Words(R.string.home_step_looking)
     BootstrapStage.REACHED, BootstrapStage.HANDSHAKE -> Words(R.string.home_step_found)
     BootstrapStage.SECURE_CONNECTION, BootstrapStage.LOADING_NETWORK_LIST -> Words(R.string.home_step_network)

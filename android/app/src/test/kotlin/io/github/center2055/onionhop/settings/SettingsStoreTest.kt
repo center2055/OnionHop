@@ -105,6 +105,16 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun `vanilla bridges are stored like the others`() = runTest {
+        val chosen = Settings(transport = Transport.VANILLA, useOwnBridges = true, ownBridges = "192.0.2.7:9001 ${"A".repeat(40)}")
+        val storage = FakeStorage()
+        store(storage).update { chosen }
+        assertEquals(chosen, store(storage).loaded.first())
+        assertEquals(listOf(Transport.VANILLA), chosen.connectChoices().ownBridges.map { it.transport })
+    }
+
+    /** So a way into Tor that a newer version has saved only becomes Automatic again. */
+    @Test
     fun `values that make no sense become defaults and the rest stays`() = runTest {
         val storage = FakeStorage(
             preferencesOf(

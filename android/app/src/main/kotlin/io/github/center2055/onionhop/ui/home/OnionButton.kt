@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -119,6 +120,17 @@ internal fun OnionButton(button: HomeButton, look: BulbLook, onClick: () -> Unit
         measurePolicy = OnionButtonPolicy,
     )
 }
+
+/** The buttons that people see most of the time. */
+internal val UsualButtons = listOf(HomeButton.CONNECT, HomeButton.CANCEL, HomeButton.DISCONNECT)
+
+/** Has the least size of an [OnionButton] with the word of this [button], but is not for showing. */
+@Composable
+internal fun OnionButtonRoom(button: HomeButton) = Layout(
+    content = { Text(stringResource(button.label), style = MaterialTheme.typography.titleMedium) },
+    Modifier.clearAndSetSemantics {},
+    measurePolicy = OnionButtonPolicy,
+)
 
 /** Where the onion and the word are in the circle, from its top. */
 internal data class CircleFit(val onionTop: Dp, val onion: Dp, val wordTop: Dp)

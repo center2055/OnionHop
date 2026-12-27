@@ -36,12 +36,13 @@ class BridgeScanTest {
 
     @Test
     fun `asks every bridge once and in order`() = runBlocking {
-        val servers = FakeServers(alive = setOf(obfs4(2), webtunnel(4)))
-        val bridges = listOf(obfs4(1), obfs4(2), webtunnel(3), webtunnel(4))
+        val servers = FakeServers(alive = setOf(obfs4(2), webtunnel(4), vanilla(5)))
+        val bridges = listOf(obfs4(1), obfs4(2), webtunnel(3), webtunnel(4), vanilla(5), vanilla(6))
         val results = BridgeScan(servers).check(bridges).toList()
         val expected = listOf(
             CheckedBridge(obfs4(1), answered = false), CheckedBridge(obfs4(2), answered = true, millis = 100),
             CheckedBridge(webtunnel(3), answered = false), CheckedBridge(webtunnel(4), answered = true, millis = 100),
+            CheckedBridge(vanilla(5), answered = true, millis = 100), CheckedBridge(vanilla(6), answered = false),
         )
         assertEquals(expected, results)
         assertEquals(bridges.map { it.host }, servers.asked)

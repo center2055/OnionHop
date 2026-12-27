@@ -15,8 +15,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.center2055.onionhop.BuildConfig
 import io.github.center2055.onionhop.R
+import io.github.center2055.onionhop.connect.UpdateStatus
 import io.github.center2055.onionhop.core.update.LatestVersion
 import io.github.center2055.onionhop.ui.Destination
+import io.github.center2055.onionhop.ui.components.ActionRow
 import io.github.center2055.onionhop.ui.components.Intro
 import io.github.center2055.onionhop.ui.components.LinkRow
 import io.github.center2055.onionhop.ui.components.RowGap
@@ -35,13 +37,15 @@ private const val TELEGRAM = "https://t.me/centerhop"
 private const val DISCORD = "https://discord.gg/y3MVspPzKQ"
 private const val DONATIONS = "https://ko-fi.com/center2055"
 
-/** [torVersion] is null until Tor has said it, or if it cannot. */
+/** [torVersion] is null until Tor has said it, or if it cannot. Without an [updateStatus] a store looks after updates. */
 @Composable
 fun AboutScreen(
     torVersion: String?,
     onOpen: (Destination) -> Unit,
     onBack: () -> Unit,
     newVersion: LatestVersion? = null,
+    updateStatus: UpdateStatus? = null,
+    onCheckForUpdates: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -54,6 +58,8 @@ fun AboutScreen(
         onBack = onBack,
         snackbar = snackbar,
         newVersion,
+        updateStatus,
+        onCheckForUpdates,
     )
 }
 
@@ -65,9 +71,10 @@ private fun About(
     onBack: () -> Unit,
     snackbar: SnackbarHostState,
     newVersion: LatestVersion?,
+    updateStatus: UpdateStatus?,
+    onCheckForUpdates: () -> Unit,
 ) = ScreenFrame(stringResource(R.string.about_title), onBack = onBack, snackbar = snackbar) { padding ->
-    // A new version comes first and pushes the other rows down.
-    val above = if (newVersion == null) 0 else 1
+    val above = if (newVersion == null && updateStatus == null) 0 else 1
     fun position(index: Int) = RowPosition(above + index, above + 7)
 
     Column(
@@ -76,10 +83,18 @@ private fun About(
     ) {
         Intro(stringResource(R.string.about_text))
         Intro(versions(torVersion))
-        newVersion?.let {
+        // The new version takes the place of the button that found it, so nothing moves.
+        if (newVersion != null) {
             LinkRow(
-                newVersionText(it), { onBrowse(DOWNLOADS) }, RowPosition(0, above + 7),
+                newVersionText(newVersion), { onBrowse(DOWNLOADS) }, RowPosition(0, above + 7),
                 hint = stringResource(R.string.home_new_version_hint),
+            )
+        } else if (updateStatus != null) {
+            ActionRow(
+                stringResource(R.string.about_check), onCheckForUpdates, RowPosition(0, above + 7),
+                hint = stringResource(updateStatus.hint),
+                enabled = updateStatus != UpdateStatus.NOT_CONNECTED,
+                isBusy = updateStatus == UpdateStatus.ASKING,
             )
         }
         LinkRow(stringResource(R.string.about_website), { onBrowse(WEBSITE) }, position(0), hint = WEBSITE)
@@ -99,6 +114,15 @@ private fun About(
     }
 }
 
+private val UpdateStatus.hint
+    get() = when (this) {
+        UpdateStatus.NOT_CONNECTED -> R.string.about_check_not_connected
+        UpdateStatus.READY -> R.string.about_check_hint
+        UpdateStatus.ASKING -> R.string.about_check_asking
+        UpdateStatus.ANSWERED -> R.string.about_check_newest
+        UpdateStatus.NO_ANSWER -> R.string.about_check_no_answer
+    }
+
 /** Always two lines, so that nothing moves when Tor's version arrives. */
 @Composable
 private fun versions(torVersion: String?): String {
@@ -111,5 +135,5 @@ private fun versions(torVersion: String?): String {
 @Preview(heightDp = 1400, fontScale = 2f, locale = "fa")
 @Composable
 private fun AboutPreview() = OnionHopTheme {
-    About("0.4.9.18", {}, {}, {}, remember { SnackbarHostState() }, LatestVersion(3_14_00_90, "3.14.0"))
+    About("0.4.9.18", {}, {}, {}, remember { SnackbarHostState() }, LatestVersion(3_14_00_90, "3.14.0"), null, {})
 }

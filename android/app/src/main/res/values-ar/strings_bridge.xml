@@ -8,6 +8,8 @@
     <string name="bridge_webtunnel_hint">يبدو كتصفح عادي للويب.</string>
     <string name="bridge_obfs4_hint">يبدو كبيانات عشوائية.</string>
     <string name="bridge_meek_hint">بطيء. جرّبه عندما لا ينجح أي شيء آخر.</string>
+    <string name="bridge_vanilla_hint">يفيد إذا كانت مرحّلات Tor العامة وحدها محظورة. يمكن لمزوّد الإنترنت لديك أن يرى أنك تستخدم Tor.</string>
+    <string name="bridge_shows_tor">لا يخفي أنك تستخدم Tor</string>
     <string name="bridge_own">جسورك</string>
     <string name="bridge_own_none">لا توجد جسور بعد. انقر لإضافتها.</string>
     <plurals name="bridge_own_count">
@@ -78,6 +80,7 @@
     </plurals>
     <string name="own_bridges_use">استخدام جسورك</string>
     <string name="own_bridges_use_hint">عندها يتصل OnionHop عبر هذه الجسور فقط.</string>
+    <string name="own_bridges_vanilla">جسور Vanilla لا تخفي أنك تستخدم Tor.</string>
     <plurals name="own_bridges_count">
         <item quantity="zero">لا جسور</item>
         <item quantity="one">جسر واحد</item>
@@ -124,7 +127,6 @@
 
     <string name="own_bridges_problem_not_a_bridge">هذا ليس سطر جسر.</string>
     <string name="own_bridges_problem_unknown">لا يعرف OnionHop هذا النوع من الجسور.</string>
-    <string name="own_bridges_problem_plain">هذا الجسر لا يخفي أنك تستخدم Tor.</string>
     <string name="own_bridges_problem_address">العنوان غير موجود أو غير صحيح.</string>
     <string name="own_bridges_problem_fingerprint">المعرّف المكوّن من 40 حرفًا ورقمًا غير موجود أو غير مكتمل.</string>
     <string name="own_bridges_problem_character">يوجد رمز لا مكان له في سطر الجسر.</string>

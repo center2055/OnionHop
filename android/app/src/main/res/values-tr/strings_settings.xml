@@ -61,6 +61,12 @@
     <string name="about_text">OnionHop, uygulamalarınızı internete Tor ağı üzerinden bağlar. Ücretsiz ve açık kaynaklıdır.</string>
     <string name="about_version">Sürüm %1$s</string>
     <string name="about_tor_version">Tor sürümü %1$s</string>
+    <string name="about_check">Güncellemeleri denetle</string>
+    <string name="about_check_hint">OnionHop bunu günde bir kez kendiliğinden de yapar.</string>
+    <string name="about_check_not_connected">Önce bağlanın, çünkü OnionHop bunu Tor üzerinden sorar.</string>
+    <string name="about_check_asking">Tor üzerinden soruluyor</string>
+    <string name="about_check_newest">En yeni sürümü kullanıyorsunuz.</string>
+    <string name="about_check_no_answer">Yanıt yok. Daha sonra yeniden deneyin.</string>
     <string name="about_website">Web sitesi</string>
     <string name="about_source">Kaynak kodu</string>
     <string name="about_issues">Sorun bildir</string>

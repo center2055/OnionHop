@@ -76,6 +76,52 @@ class UpdateCheckTest {
     }
 
     @Test
+    fun `asks right away when the user wants, also twice on one day`() = runTest {
+        val updates = updates()
+        updates.askNow()
+        assertEquals("only through Tor", UpdateStatus.NOT_CONNECTED, updates.status.value)
+        connected(updates, web)
+        val checking = launch { updates.keepChecking(web) }
+        runCurrent()
+        assertEquals(UpdateStatus.READY, updates.status.value)
+        for (asked in 2..3) {
+            updates.askNow()
+            assertEquals(UpdateStatus.ASKING, updates.status.value)
+            advanceTimeBy(5_000)
+            assertEquals(UpdateStatus.ANSWERED, updates.status.value)
+            assertEquals(asked, web.asked.size)
+        }
+        checking.cancelAndJoin()
+        assertEquals(UpdateStatus.NOT_CONNECTED, updates.status.value)
+    }
+
+    @Test
+    fun `says so if a question by hand gets no answer, but not after its own`() = runTest {
+        val updates = updates()
+        val checking = launch { updates.keepChecking(FakeWeb(emptyMap())) }
+        advanceTimeBy(40_000)
+        assertEquals(UpdateStatus.READY, updates.status.value)
+        updates.askNow()
+        advanceTimeBy(5_000)
+        assertEquals(UpdateStatus.NO_ANSWER, updates.status.value)
+        checking.cancelAndJoin()
+    }
+
+    @Test
+    fun `a question by hand does not hang on a slow route, and ends with the connection`() = runTest {
+        val updates = updates()
+        val checking = launch { updates.keepChecking { _, _ -> awaitCancellation() } }
+        runCurrent()
+        updates.askNow()
+        advanceTimeBy(61_000)
+        assertEquals(UpdateStatus.NO_ANSWER, updates.status.value)
+        updates.askNow()
+        runCurrent()
+        checking.cancelAndJoin()
+        assertEquals(UpdateStatus.NOT_CONNECTED, updates.status.value)
+    }
+
+    @Test
     fun `asks every day while one connection lasts`() = runTest {
         connected(updates(), web, seconds = 3 * 24 * 60 * 60)
         assertEquals(3, web.asked.size)

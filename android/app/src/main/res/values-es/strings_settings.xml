@@ -61,6 +61,12 @@
     <string name="about_text">OnionHop hace que tus apps pasen por la red Tor. Es gratis y de código abierto.</string>
     <string name="about_version">Versión %1$s</string>
     <string name="about_tor_version">Con Tor %1$s</string>
+    <string name="about_check">Buscar actualizaciones</string>
+    <string name="about_check_hint">OnionHop también lo hace solo una vez al día.</string>
+    <string name="about_check_not_connected">Conéctate primero, porque OnionHop pregunta a través de Tor.</string>
+    <string name="about_check_asking">Preguntando a través de Tor</string>
+    <string name="about_check_newest">Tienes la versión más reciente.</string>
+    <string name="about_check_no_answer">Sin respuesta. Inténtalo más tarde.</string>
     <string name="about_website">Sitio web</string>
     <string name="about_source">Código fuente</string>
     <string name="about_issues">Informar de un problema</string>
