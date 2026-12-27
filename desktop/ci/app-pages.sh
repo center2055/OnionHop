@@ -66,9 +66,9 @@ sleep 1
 use "Licences"
 has 'Avalonia'
 picture page-7-licences
-use "Avalonia"
-has '.*Permission is hereby granted.*'
-check "the licences are in the program" yes "$(says_that '.*Permission is hereby granted.*')"
+use "$(says | grep -m1 -xE 'Tor [0-9.]+')"
+has '.*the license for Tor,'
+check "a licence can be read without the internet" yes "$(says_that '.*the license for Tor,')"
 press Escape
 press Escape
 
@@ -116,7 +116,7 @@ write 9150
 press Return
 until_is 90 "0 1 'manual'" at_ports
 check "Tor listens at the new port and not at the old one" "0 1 'manual'" "$(at_ports)"
-check "the desktop has it too" 9150 "$(gsettings get org.gnome.system.proxy.socks port)"
+check "the desktop has it too" 9150 "$(proxy_port)"
 check "a page through it says so" true "$(is_tor 9150)"
 picture settings-other-port
 use "Back to: 9050"

@@ -58,11 +58,11 @@ foreach ($part in "Network", "Advanced") { Use $part; Picture "page-2-$($part.To
 Check "the last part of the settings is there" $true (SaysThat "Tor engine")
 Press "^7"
 Button "Licences"
-WaitUntil 10 { SaysThat "Avalonia(: .*)?" }
+WaitUntil 10 { SaysThat "Avalonia" }
 Picture "page-7-licences"
-Button "$(Says | Where-Object { $_ -match '^Avalonia(: .*)?$' } | Select-Object -First 1)"
-WaitUntil 10 { SaysThat ".*Permission is hereby granted.*" }
-Check "the licences are in the program" $true (SaysThat ".*Permission is hereby granted.*")
+Button "$(Says | Where-Object { $_ -match '^Tor [\d.]+$' } | Select-Object -First 1)"
+WaitUntil 10 { SaysThat ".*the license for Tor," }
+Check "a licence can be read without the internet" $true (SaysThat ".*the license for Tor,")
 Press "{ESC}"
 Press "{ESC}"
 

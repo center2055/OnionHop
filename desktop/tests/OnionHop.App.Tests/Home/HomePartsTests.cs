@@ -13,7 +13,7 @@ namespace OnionHop.App.Tests.Home;
 /// <summary>The row with the tries and the amounts, the three choices, and the card with the address.</summary>
 public sealed class HomePartsTests
 {
-    private static readonly Dictionary<string, int> Exits = new() { ["DE"] = 700, ["AT"] = 40, ["AX"] = 0, ["US"] = 500, ["AE"] = 1 };
+    private static readonly IReadOnlyDictionary<string, int> Exits = new Dictionary<string, int> { ["DE"] = 700, ["AT"] = 40, ["AX"] = 0, ["US"] = 500, ["AE"] = 1 };
 
     [Fact]
     public void A_connection_shows_how_long_and_how_much() => Assert.Equal(

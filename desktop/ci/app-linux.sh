@@ -22,7 +22,7 @@ if [ "${1:-}" != inside ]; then
     say "RED: the build failed."
     exit 0
   fi
-  cp -R "$work/package/tor" "$folder/"
+  cp -R "$work/package/tor" "$work/package/licences" "$folder/"
   on_a_desktop app-linux.sh
   exit 0
 fi
