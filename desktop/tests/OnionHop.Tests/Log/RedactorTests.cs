@@ -62,6 +62,8 @@ public sealed class RedactorTests
         "[notice] new bridge descriptor '[hidden]' (fresh): [relay] at [ip]")]
     [InlineData($"[warn] Problem bootstrapping. Stuck at 5% (conn): Connecting to a relay. (Connection refused; CONNECTREFUSED; count 10; recommendation warn; host {Print} at 192.0.2.1:443)",
         "[warn] Problem bootstrapping. Stuck at 5% (conn): Connecting to a relay. (Connection refused; CONNECTREFUSED; count 10; recommendation warn; host [relay] at [ip])")]
+    [InlineData("[notice] Bridge 'mybridge' has both an IPv4 and an IPv6 address.  Will prefer using its IPv6 address ([2001:db8::1]:443) based on the configured Bridge address.",
+        "[notice] Bridge '[hidden]' has both an IPv4 and an IPv6 address.  Will prefer using its IPv6 address ([ip]) based on the configured Bridge address.")]
     [InlineData("Using TLS SNI: www.example.com", "Using TLS SNI: [host]")]
     [InlineData("Using TLS SNI: intranet", "Using TLS SNI: [host]")]
     [InlineData("Error dialing: dial tcp: lookup front.example.net: no such host", "Error dialing: dial tcp: lookup [host]: no such host")]

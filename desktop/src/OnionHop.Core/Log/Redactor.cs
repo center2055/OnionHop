@@ -134,9 +134,12 @@ public sealed partial class Redactor
     [GeneratedRegex(@"\b(ed25519-v3|rsa1024|x25519):[A-Za-z0-9+/=]+", AnyCase, Patience)]
     private static partial Regex Key();
 
-    /// <summary>Tor and the bridge programs repeat a piece of a line that they refuse.</summary>
+    /// <summary>
+    /// Tor and the bridge programs repeat a piece of a line that they refuse. Tor also says the name of a bridge, by which
+    /// the public search for relays finds it.
+    /// </summary>
     [GeneratedRegex(
-        @"(?<=(?:bridge descriptor|bridge address|cannot parse|, found|, at) ')[^'\r\n]*(?=')|(?<=(?:cannot parse|, found|, at) "")[^""\r\n]*(?="")" +
+        @"(?<=(?:bridge|bridge descriptor|bridge address|cannot parse|, found|, at) ')[^'\r\n]*(?=')|(?<=(?:cannot parse|, found|, at) "")[^""\r\n]*(?="")" +
         @"|(?<=')[^'\r\n]*(?=' is (?:not a (?:valid )?|too short to be a )k=v)|(?<=not a c identifier \()[^)\r\n]*",
         AnyCase, Patience)]
     private static partial Regex RefusedPiece();
