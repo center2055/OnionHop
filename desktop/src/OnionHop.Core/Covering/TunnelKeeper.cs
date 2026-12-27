@@ -23,7 +23,6 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     private readonly Task _hearing;
     private volatile Standing? _standing;
     private volatile bool _isTorReady;
-    private Task _lastWord = Task.CompletedTask;
 
     /// <summary>
     /// Whether the helper has said that the tunnel runs, and whether its program has ended since. Only then its end is news.
@@ -98,7 +97,7 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     {
         if (!_isTorReady) return;
         _isTorReady = false;
-        if (_standing is not null) _lastWord = SendTorReadyAsync();
+        if (_standing is not null) _ = SendTorReadyAsync();
     }
 
     /// <summary>Whether requests really go through it. One that does not carry is worse than none, because it looks like one (#83).</summary>
@@ -133,7 +132,6 @@ internal sealed class TunnelKeeper : IAsyncDisposable
         _parts.Host.Happened -= Hear;
         _inOrder.Writer.TryComplete();
         await _hearing.ConfigureAwait(false);
-        await _lastWord.ConfigureAwait(false);
     }
 
     private void Hear(HelperEvent said) => _inOrder.Writer.TryWrite(() => TakeAsync(said));
