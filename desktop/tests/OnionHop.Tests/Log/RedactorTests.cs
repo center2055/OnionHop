@@ -63,6 +63,7 @@ public sealed class RedactorTests
     [InlineData($"[warn] Problem bootstrapping. Stuck at 5% (conn): Connecting to a relay. (Connection refused; CONNECTREFUSED; count 10; recommendation warn; host {Print} at 192.0.2.1:443)",
         "[warn] Problem bootstrapping. Stuck at 5% (conn): Connecting to a relay. (Connection refused; CONNECTREFUSED; count 10; recommendation warn; host [relay] at [ip])")]
     [InlineData("Using TLS SNI: www.example.com", "Using TLS SNI: [host]")]
+    [InlineData("Using TLS SNI: intranet", "Using TLS SNI: [host]")]
     [InlineData("Error dialing: dial tcp: lookup front.example.net: no such host", "Error dialing: dial tcp: lookup [host]: no such host")]
     [InlineData("broker failure Post \"https://broker.example/client?x=1\": EOF", "broker failure Post \"https://[host]\": EOF")]
     public void The_words_of_the_engines_stay_readable(string line, string clean) => Assert.Equal(clean, Clean(line));
@@ -80,6 +81,12 @@ public sealed class RedactorTests
     [InlineData("socks5://jane:swordfish@proxy.example:1080 refused", "socks5://[host] refused")]
     [InlineData("http://jane:swordfish@127.0.0.1:1080/x", "http://[host]")]
     [InlineData("GET http://127.0.0.1:9080/secret/page", "GET http://127.0.0.1:9080")]
+    [InlineData(@"{""link"":""https:\/\/secret.example\/path""}", @"{""link"":""https://[host]""}")]
+    [InlineData("rule .example.com matched, and *.secret.example.co.uk", "rule .[host] matched, and *.[host]")]
+    [InlineData("connecting to -secret.example.com", "connecting to -[host]")]
+    [InlineData("connecting to nottorproject.org", "connecting to [host]")]
+    [InlineData("connecting to \u0909\u0926\u093e\u0939\u0930\u0923.\u092a\u0930\u0940\u0915\u094d\u0937\u093e:443", "connecting to [host]:443")]
+    [InlineData("connecting to \u0646\u0627\u0645\u0647\u200c\u0627\u06cc.example now", "connecting to [host] now")]
     public void Sites_that_people_visit_are_hidden(string line, string clean) => Assert.Equal(clean, Clean(line));
 
     [Theory]
@@ -110,6 +117,15 @@ public sealed class RedactorTests
     [InlineData("""{"password": "sword fish","port":1080}""", """{"password": [hidden],"port":1080}""")]
     [InlineData("SOCKS_USERNAME=\"jane\" SOCKS_PASSWORD=\"swordfish\"", "SOCKS_USERNAME=[hidden] SOCKS_PASSWORD=[hidden]")]
     [InlineData("jane:swordfish@proxy.example:1080 refused", "[hidden] refused")]
+    [InlineData("jane:swordfish@proxy:1080 refused", "[hidden] refused")]
+    [InlineData("jane:swordfish@[2001:db8::1]:1080 refused", "[hidden] refused")]
+    [InlineData("jane:sword@fish@proxy.example:1080 refused", "[hidden] refused")]
+    [InlineData("SETCONF Socks5ProxyUsername=\"jane\" Socks5ProxyPassword=\"s3 cret\"", "SETCONF Socks5ProxyUsername=[hidden] Socks5ProxyPassword=[hidden]")]
+    [InlineData("--HTTPSProxy=proxy:8080 --HTTPSProxyAuthenticator=\"jane:sword fish\"", "--HTTPSProxy=[hidden] --HTTPSProxyAuthenticator=[hidden]")]
+    [InlineData("proxyPassword: swordfish and proxy_user=jane", "proxyPassword: [hidden] and proxy_user=[hidden]")]
+    [InlineData("password='sword fish' next", "password=[hidden] next")]
+    [InlineData("password=\"sword fi", "password=[hidden]")]
+    [InlineData(@"{\""password\"":\""sword fish\"",\""port\"":1080}", @"{\""password\"":[hidden],\""port\"":1080}")]
     [InlineData("mail to jane.doe@mail.example now", "mail to [hidden] now")]
     [InlineData("ADD_ONION ED25519-V3:aGVsbG8gd29ybGQ= Port=80", "ADD_ONION ED25519-V3:[hidden] Port=80")]
     public void Logins_and_keys_are_hidden(string line, string clean) => Assert.Equal(clean, Clean(line));
@@ -140,6 +156,8 @@ public sealed class RedactorTests
         var redactor = new Redactor(home);
         Assert.Equal(@"at C:\Users\[hidden]\tor", redactor.Clean(@"at C:\Users\Jane O'Doe\tor"));
         Assert.Equal("at /Users/[hidden]/Library, /var/home/[hidden]/x", redactor.Clean("at /Users/jane/Library, /var/home/jane/x"));
+        Assert.Equal(@"at \\PC\c$\Users\[hidden]\tor", redactor.Clean(@"at \\PC\c$\Users\Jane Doe\tor"));
+        Assert.Equal(@"at \Device\HarddiskVolume3\Users\[hidden]\tor", redactor.Clean(@"at \Device\HarddiskVolume3\Users\Jane Doe\tor"));
         Assert.Equal(@"at C:\Users\Public\x and 12:30 / 5", redactor.Clean(@"at C:\Users\Public\x and 12:30 / 5"));
     }
 
@@ -160,6 +178,8 @@ public sealed class RedactorTests
     [InlineData("route.exitCountry and proxy.scope do not count")]
     [InlineData("OnionHop 3.99.0 on Windows 10.0.26300, .NET 10.0.1, sing-box 1.14.9")]
     [InlineData("iat-mode=0 ver=0.0.1")]
+    [InlineData("the files are in /Users/shared/x")]
+    [InlineData("bypass: on, onionhop.service: Main process exited, No such schema org.gnome.system.proxy")]
     public void What_helps_to_find_a_fault_stays(string line) => Assert.Equal(line, Clean(line));
 
     [Fact]
@@ -169,7 +189,7 @@ public sealed class RedactorTests
         [
             Sample.Obfs4(), Sample.WebTunnel(), Sample.Snowflake(), Sample.Meek(), Sample.Dnstt(),
             $"https://a.example/x b.example {OnionName}.onion user: jane --HTTPSProxy proxy:8080", @"C:\Users\Jane Doe\x C:\Users\Jane", "/home/jane",
-            "Authorization: Basic abc", "SNI: a.example", "bridge descriptor 'x'", "x@y.example 00:00:5e:00:53:01",
+            "Authorization: Basic abc", """{"password": "a b","port":1080}""", "jane:swordfish@proxy:1080", "SNI: a.example", "bridge descriptor 'x'", "x@y.example 00:00:5e:00:53:01",
         ];
         Assert.All(lines, line => Assert.Equal(Clean(line), Clean(Clean(line))));
     }

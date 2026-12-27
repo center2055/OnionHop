@@ -24,6 +24,9 @@ public sealed partial class Redactor
 
     private const string FourNumbers = @"\d{1,3}(?:\.\d{1,3}){3}";
 
+    /// <summary>What stands behind the name of a setting. A line can be cut off before the last quotation mark.</summary>
+    private const string Value = @"(?:\[hidden\]|""(?:[^""\\\r\n]|\\.)*""?|\\""[^""\r\n]*""?|'[^'\r\n]*'?|[^\s""']\S*)";
+
     private readonly Regex? _home;
 
     /// <param name="homeFolder">
@@ -62,7 +65,7 @@ public sealed partial class Redactor
         text = UnixUser().Replace(text, "$1" + Hidden);
         text = LoginLine().Replace(text, "$1" + Hidden);
         text = Login().Replace(text, "$1" + Hidden);
-        text = TorOption().Replace(text, "$1 " + Hidden);
+        text = TorOption().Replace(text, "$1" + Hidden);
         text = Argument().Replace(text, "$1=" + Hidden);
         text = Key().Replace(text, "$1:" + Hidden);
         text = RefusedPiece().Replace(text, Hidden);
@@ -70,6 +73,7 @@ public sealed partial class Redactor
         text = Link().Replace(text, link => IsPublic(link.Groups["host"].Value) ? link.Value
             : IsThisComputer(link.Groups["host"].Value) ? $"{link.Groups["kind"].Value}://{link.Groups["host"].Value}"
             : $"{link.Groups["kind"].Value}://{Host}");
+        text = LoginOfProxy().Replace(text, Hidden);
         text = Mail().Replace(text, Hidden);
         text = OnionName().Replace(text, Onion);
         text = Fingerprint().Replace(text, Relay);
@@ -97,8 +101,11 @@ public sealed partial class Redactor
     private static bool IsName(string name, string ending) =>
         FileEnding().IsMatch(ending) || CodeName().IsMatch(name) || Library().IsMatch(name) || SettingsRegistry.Find(name) is not null;
 
-    /// <summary>The name of an account can have blanks. Without a slash behind it the rest of the line goes too.</summary>
-    [GeneratedRegex(@"(\b[a-z]:[/\\]+(?:users|documents and settings)[/\\]+)(?!(?:public|default|\[hidden\])[/\\])[^/\\""<>|:*?\r\n]+", AnyCase, Patience)]
+    /// <summary>
+    /// The name of an account can have blanks. Without a slash behind it the rest of the line goes too. In front of the folder
+    /// can stand C:, \\PC\c$ or \Device\HarddiskVolume3.
+    /// </summary>
+    [GeneratedRegex(@"((?:\b[a-z]:[/\\]+|\\)(?:users|documents and settings)[/\\]+)(?!(?:public|default|\[hidden\])[/\\])[^/\\""<>|:*?\r\n]+", AnyCase, Patience)]
     private static partial Regex WindowsUser();
 
     [GeneratedRegex(@"(/(?:home|users|media)/+)(?!shared/|\[hidden\])[^/\s""'<>|:;,)]+", AnyCase, Patience)]
@@ -107,11 +114,13 @@ public sealed partial class Redactor
     [GeneratedRegex(@"((?:proxy-)?authorization:\s*)[^\r\n""]+", AnyCase, Patience)]
     private static partial Regex LoginLine();
 
-    [GeneratedRegex(@"(?<![\w-])((?:user|username|login|pass|password|passwort|passwd|token|secret|socks_username|socks_password)""?\s*[:=]\s*)(?:""(?:[^""\\\r\n]|\\.)*""|[^\s""]+)", AnyCase, Patience)]
+    /// <summary>Also with something in front, such as proxyPassword, and in JSON that stands in a text itself.</summary>
+    [GeneratedRegex(
+        @"(?<![\w-])((?:login|pass|[\w-]*(?:user|username|password|passwort|passwd|passphrase|pwd|token|secret))(?:\\?[""'])?\s*[:=]\s*)" + Value, AnyCase, Patience)]
     private static partial Regex Login();
 
-    /// <summary>As in Tor's configuration and as arguments of a program. The proxy can be a name without a dot.</summary>
-    [GeneratedRegex(@"\b(socks5proxyusername|socks5proxypassword|https?proxyauthenticator|hashedcontrolpassword|socks[45]proxy|https?proxy)\s+(?:""(?:[^""\\\r\n]|\\.)*""|\S+)", AnyCase, Patience)]
+    /// <summary>As in Tor's configuration, in its control protocol and as arguments of a program. The proxy can be a name without a dot.</summary>
+    [GeneratedRegex(@"\b((?:socks5proxyusername|socks5proxypassword|https?proxyauthenticator|hashedcontrolpassword|socks[45]proxy|https?proxy)(?:\s*=\s*|\s+))" + Value, AnyCase, Patience)]
     private static partial Regex TorOption();
 
     /// <summary>The settings in a bridge line.</summary>
@@ -135,13 +144,16 @@ public sealed partial class Redactor
     [GeneratedRegex(@"\b(SNI: ?)[^\s""']+", Plain, Patience)]
     private static partial Regex ServerName();
 
-    [GeneratedRegex(@"\b(?<kind>[a-z][a-z0-9+.-]{0,30})://(?<host>\[[0-9a-f:.]*\](?::\d+)?|[^\s/""'<>]+)[^\s""'<>]*", AnyCase, Patience)]
+    [GeneratedRegex(@"\b(?<kind>[a-z][a-z0-9+.-]{0,30}):\\?/\\?/(?<host>\[[0-9a-f:.]*\](?::\d+)?|[^\s/""'<>]+)[^\s""'<>]*", AnyCase, Patience)]
     private static partial Regex Link();
 
     [GeneratedRegex(@"^(?:127\.\d+\.\d+\.\d+|localhost|\[::1\])(?::\d+)?$", AnyCase, Patience)]
     private static partial Regex LocalHost();
 
-    /// <summary>Also a login in front of a proxy.</summary>
+    /// <summary>In front of any proxy, also of one without a dot. The password can have an @.</summary>
+    [GeneratedRegex(@"(?<![^\s""'<>()])[^\s:""'<>()]+:[^\s""'<>()]*@(?:\[[0-9a-f:.]*\]|[\p{L}\p{N}_.-]+)(?::\d{1,5})?", AnyCase, Patience)]
+    private static partial Regex LoginOfProxy();
+
     [GeneratedRegex(@"(?<![^\s@""'<>()])[^\s@""'<>()]+@[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)+(?::\d{1,5})?", Plain, Patience)]
     private static partial Regex Mail();
 
@@ -166,14 +178,18 @@ public sealed partial class Redactor
     [GeneratedRegex(@"(?<![\w.])(" + FourNumbers + @")(?:[.:]\d{1,5})?(?!\w|\.\d)", Plain, Patience)]
     private static partial Regex Address4();
 
-    [GeneratedRegex(@"(?<![\p{L}\p{N}_.-])(?:[\p{L}\p{N}_](?:[\p{L}\p{N}_-]*[\p{L}\p{N}_])?\.)+(\p{L}[\p{L}\p{N}-]*[\p{L}\p{N}])(?![\p{L}\p{N}_-])", Plain, Patience)]
+    /// <summary>In every script: some write their vowels as marks, or put a mark without a width between two letters.</summary>
+    [GeneratedRegex(
+        @"(?<![\p{L}\p{M}\p{N}_][.-]?)(?:[\p{L}\p{N}_](?:[\p{L}\p{M}\p{N}\u200C\u200D_-]*[\p{L}\p{M}\p{N}_])?\.)+" +
+        @"(\p{L}[\p{L}\p{M}\p{N}\u200C\u200D-]*[\p{L}\p{M}\p{N}])(?![\p{L}\p{M}\p{N}_-])",
+        Plain, Patience)]
     private static partial Regex HostName();
 
-    [GeneratedRegex("^(?:exe|dll|json|toml|txt|log|tmp|lock|yml|cs|conf|dylib|plist|desktop|cmd|v4-new|appimage)$", AnyCase, Patience)]
+    [GeneratedRegex("^(?:exe|dll|json|toml|txt|log|tmp|lock|yml|cs|conf|dylib|plist|desktop|service|cmd|v4-new|appimage)$", AnyCase, Patience)]
     private static partial Regex FileEnding();
 
-    /// <summary>The names of .NET, ours, and those of other languages, whose last part has a capital letter inside.</summary>
-    [GeneratedRegex(@"^(?:System|Microsoft|OnionHop|OnionHopV3|Avalonia)\.|\.\w*(?:[a-z][A-Z]|[A-Z]{2}[a-z])\w*$", Plain, Patience)]
+    /// <summary>The names of .NET, ours, those of the Linux desktops, and those of other languages, whose last part has a capital letter inside.</summary>
+    [GeneratedRegex(@"^(?:System|Microsoft|OnionHop|OnionHopV3|Avalonia|org\.(?:freedesktop|gnome|kde))\.|\.\w*(?:[a-z][A-Z]|[A-Z]{2}[a-z])\w*$", Plain, Patience)]
     private static partial Regex CodeName();
 
     [GeneratedRegex(@"^lib[\w-]+(?:\.[\w-]+)*\.so$", Plain, Patience)]
