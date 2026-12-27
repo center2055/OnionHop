@@ -57,6 +57,12 @@ internal sealed class SnapshotSource(Snapshot first, TimeProvider time, Action<A
         }
     }
 
+    /// <summary>A state of which the connection knows nothing, on top of the last that it has told.</summary>
+    public void Take(ConnectionState state)
+    {
+        lock (_door) Take(_latest with { State = state });
+    }
+
     public void Dispose() => _timer?.Dispose();
 
     private void Show()

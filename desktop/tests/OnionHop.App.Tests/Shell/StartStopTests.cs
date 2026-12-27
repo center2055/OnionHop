@@ -15,7 +15,7 @@ public sealed class StartStopTests : IAsyncDisposable
     private bool _isAsked;
     private bool? _wasOnlyBrowser;
 
-    public StartStopTests() => _startStop = new StartStop(() => _seen, onlyBrowser => Request(onlyBrowser), _connection.ConnectAsync, _connection.DisconnectAsync, now => _seen = now, () => _isAsked);
+    public StartStopTests() => _startStop = new StartStop(() => _seen, onlyBrowser => Request(onlyBrowser), _connection.ConnectAsync, _connection.DisconnectAsync, state => _seen = _seen with { State = state }, () => _isAsked);
 
     public ValueTask DisposeAsync() => _connection.DisposeAsync();
 

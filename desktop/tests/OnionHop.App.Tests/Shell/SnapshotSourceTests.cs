@@ -73,6 +73,21 @@ public sealed class SnapshotSourceTests : IDisposable
         Assert.Equal([2], _shown);
     }
 
+    /// <summary>The user clicks a moment after the connection has told something, and the wish is refused at once.</summary>
+    [Fact]
+    public void A_refusal_is_shown_also_if_newer_news_are_on_their_way()
+    {
+        _source.Take(Version(1));
+        LetWindowWork();
+        _source.Take(Version(2) with { CleanUpNeeded = true });
+        _source.Take(Snapshots.Failed.State);
+        _time.Advance(SnapshotSource.Pause);
+        LetWindowWork();
+
+        Assert.IsType<ConnectionState.Failed>(_source.Current.State);
+        Assert.Equal((2, true), (_source.Current.Version, _source.Current.CleanUpNeeded));
+    }
+
     /// <summary>The clean up at the start can end in just that moment, and nobody would tell the window of it again.</summary>
     [Fact]
     public void Nothing_is_lost_between_the_first_look_and_the_first_news()
