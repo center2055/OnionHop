@@ -14,6 +14,9 @@ internal static class Gallery
 {
     public static IReadOnlyList<string> Pages { get; } = ["start", "route", "rows", "fields"];
 
+    /// <summary>The window that shows all of it with small letters.</summary>
+    public static double HeightOf(string name) => name == "route" ? 1240 : 680;
+
     public static Control Page(string name, string language) => name switch
     {
         "start" => Start(),
@@ -76,6 +79,7 @@ internal static class Gallery
                 new SettingRow { Title = words.Rows[2], Hint = words.Hints[0], WhyNot = words.WhyNot, Content = stuck },
                 new SettingRow { Title = words.Rows[3], Content = new ChoiceBox { ItemsSource = words.Choices, Value = 1 } },
                 new SettingRow { Title = words.Rows[4], Content = new NumberBox { Number = 65535, Smallest = 1, Largest = 65535 } },
+                new SettingRow { Title = words.Rows[6], Content = new TextBox { Classes = { "address" }, Text = "192.0.2.7:8080" } },
                 new LinkRow { Title = words.Rows[5], Hint = words.Hints[1], Value = words.Choices[0].Text, Command = Nothing },
                 new Notice { Text = words.Hints[1], Margin = new Thickness(0, 8, 0, 0) }),
             new Sheet
@@ -113,18 +117,23 @@ internal static class Gallery
 
     private static DynamicResourceExtension Text(string key) => new(key);
 
-    private static StackPanel Below(params Control[] parts) => Stack(Orientation.Vertical, 12, parts);
+    private static StackPanel Below(params Control[] parts) => Stack(12, parts);
 
-    private static StackPanel Spaced(params Control[] parts) => Stack(Orientation.Vertical, 8, parts);
+    private static StackPanel Spaced(params Control[] parts) => Stack(8, parts);
 
-    private static StackPanel Beside(params Control[] parts) => Stack(Orientation.Horizontal, 12, parts);
-
-    private static StackPanel Stack(Orientation orientation, double gap, Control[] parts)
+    private static WrapPanel Beside(params Control[] parts)
     {
-        var panel = new StackPanel { Orientation = orientation, Spacing = gap };
+        var panel = new WrapPanel { ItemSpacing = 12, LineSpacing = 12 };
         panel.Children.AddRange(parts);
         return panel;
     }
 
-    private static Border Card(params Control[] parts) => new() { Classes = { "card" }, Child = Stack(Orientation.Vertical, 0, parts) };
+    private static StackPanel Stack(double gap, Control[] parts)
+    {
+        var panel = new StackPanel { Spacing = gap };
+        panel.Children.AddRange(parts);
+        return panel;
+    }
+
+    private static Border Card(params Control[] parts) => new() { Classes = { "card" }, Child = Stack(0, parts) };
 }
