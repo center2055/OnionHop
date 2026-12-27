@@ -64,6 +64,9 @@ internal sealed class HelperTalk(HelperConnection connection, string code, Actio
                 {
                     if (Next() is not { } waiting) break;
                     waiting.TrySetResult(next);
+
+                    // Also news: this helper has put back what an earlier one had left. What it could not it says next.
+                    if (next is HelperEvent.Welcome && _isHelper) happened(next);
                 }
                 else if (_isHelper)
                 {

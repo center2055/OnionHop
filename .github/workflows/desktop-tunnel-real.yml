@@ -1,0 +1,107 @@
+name: Desktop V4, tunnel with the real Tor on Windows
+
+# Installs the helper on a Windows Server and leads the whole computer and some apps through the real Tor network, ends
+# every program of it by force, and looks at the packets on the network adapter. See desktop/ci/tunnel-real.ps1.
+#
+# GitHub sends a mail for every failed run, so a red test never fails this one. Look at the summary: it says RED or GREEN.
+on:
+  push:
+    branches: ["ci/v4-tunnel-2", "ci/v4-tunnel-real**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+defaults:
+  run:
+    shell: bash
+    working-directory: desktop
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 100
+    continue-on-error: true
+    env:
+      # The scripts change the machine they run on and refuse to start without this.
+      ONIONHOP_DISPOSABLE_MACHINE: 1
+    steps:
+      - name: Keep the name and the addresses of this machine out of the log
+        timeout-minutes: 2
+        continue-on-error: true
+        shell: pwsh
+        working-directory: .
+        run: |
+          $addresses = [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
+            ForEach-Object { $_.GetIPProperties().UnicastAddresses.Address } |
+            Where-Object { $_ -and -not [Net.IPAddress]::IsLoopback($_) } |
+            ForEach-Object { $_.ToString() -replace '%.*' }
+          @([Net.Dns]::GetHostName()) + @($addresses) | Sort-Object -Unique | ForEach-Object { "::add-mask::$_" }
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          global-json-file: desktop/global.json
+
+      - name: Get the bundled programs
+        timeout-minutes: 10
+        continue-on-error: true
+        run: dotnet run --project tools/OnionHop.Fetch -c Release -- fetch win-x64 "$RUNNER_TEMP/programs"
+
+      - name: Build the tests, the helper and the command line
+        timeout-minutes: 20
+        continue-on-error: true
+        run: |
+          dotnet build tests/OnionHop.Tests -c Release -v quiet -nologo
+          dotnet publish src/OnionHop.Helper -c Release -r win-x64 -o "$RUNNER_TEMP/helper" -v quiet -nologo
+          dotnet publish src/OnionHop.Cli -c Release -r win-x64 --self-contained -o "$RUNNER_TEMP/cli" -v quiet -nologo
+
+      - name: Whole computer and some apps through Tor
+        timeout-minutes: 48
+        continue-on-error: true
+        shell: powershell
+        run: ./ci/tunnel-real.ps1 "$env:RUNNER_TEMP\helper" "$env:RUNNER_TEMP\programs" "$env:RUNNER_TEMP\cli"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          name: tunnel with the real Tor
+          path: desktop/artifacts/tunnel-real.txt
+          if-no-files-found: ignore
+          retention-days: 5
+
+  # All other tests of the same state, on a system that the one who wrote it may not have.
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          global-json-file: desktop/global.json
+
+      # The script writes GREEN or RED into the summary.
+      - name: Build and test
+        timeout-minutes: 20
+        continue-on-error: true
+        run: bash ci/build-and-test.sh

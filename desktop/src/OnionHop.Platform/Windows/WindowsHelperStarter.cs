@@ -62,6 +62,8 @@ internal sealed class WindowsHelperStarter(
         }
     }
 
+    public bool HasLeftovers() => WindowsLeftovers.AreThere();
+
     /// <summary>
     /// Windows may not let the app watch a program of another account. The helper works all the same, and then only the time
     /// limit tells that it never comes.
@@ -97,10 +99,14 @@ internal sealed class WindowsHelperStarter(
     /// <exception cref="ReasonException">The user said no, or the file cannot be started.</exception>
     private static async Task<Task<int>> AskAndRunAsync(string helper, HelperStart start)
     {
+        // In a service or a remote shell nobody sees the question, and Windows would wait for an answer.
+        if (!Environment.IsPrivilegedProcess && !Environment.UserInteractive) throw new ReasonException(new Reason(ReasonCode.NoRightsHere));
         var question = new ProcessStartInfo(helper, string.Join(' ', start.Arguments))
         {
             UseShellExecute = true,
-            Verb = "runas",
+
+            // Whoever has the rights already is not asked.
+            Verb = Environment.IsPrivilegedProcess ? "" : "runas",
             WindowStyle = ProcessWindowStyle.Hidden,
             WorkingDirectory = Path.GetDirectoryName(helper),
         };

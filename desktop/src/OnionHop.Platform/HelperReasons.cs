@@ -17,7 +17,8 @@ internal static class HelperReasons
         HelperProblem.BlockNotReleased => ReasonCode.BlockNotReleased,
         HelperProblem.TorOnlyRefused => ReasonCode.TorOnlyRefused,
         // A plan that the helper refuses is a mistake of the app.
-        HelperProblem.PlanRefused or HelperProblem.NotUndone or HelperProblem.Internal => ReasonCode.Internal,
+        HelperProblem.PlanRefused or HelperProblem.Internal => ReasonCode.Internal,
+        HelperProblem.NotUndone => ReasonCode.NotUndone,
         _ => throw new ArgumentOutOfRangeException(nameof(failed)),
     }, $"{failed.Problem}: {failed.Detail}");
 }

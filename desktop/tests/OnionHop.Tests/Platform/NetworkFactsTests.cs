@@ -31,13 +31,15 @@ public sealed class NetworkFactsTests
         using var facts = Read();
         Assert.Equal(["home.example", "fritz.box", "corp", "container"], facts.SearchDomains);
 
-        // The address of the router comes first, and only then what it has to say.
+        // The address of the router comes first, and only then what it has to say. The tunnel has to hear of that too.
         _adapters = [Loopback, Home with { SearchDomains = ["later"] }];
         facts.Look();
         _adapters = [Loopback, Home];
         facts.Look();
         Assert.Equal(["home.example", "fritz.box"], facts.SearchDomains);
-        Assert.Equal(1, _changes);
+        Assert.Equal(2, _changes);
+        facts.Look();
+        Assert.Equal(2, _changes);
     }
 
     /// <summary>PPPoE has no router, and it is a network all the same (#43).</summary>

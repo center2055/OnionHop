@@ -152,7 +152,7 @@ public sealed class RequestFromTests
     [InlineData("upstreamProxy.type=socks5;upstreamProxy.address=p.example:80", "")]
     [InlineData("tor.engine=artihop;tor.ipv6=on", "tor.ipv6 ArtiHopDecides")]
     [InlineData("coverage.mode=computer;sites.myCountryDirect=on", "sites.myCountryDirect CountryIsMissing")]
-    [InlineData("coverage.mode=apps;sites.myCountryDirect=on;bridges.country=DE;sites.rules=direct domain:example.org", "")]
+    [InlineData("coverage.mode=apps;sites.myCountryDirect=on;bridges.country=DE;sites.rules=direct domain:example.org", "sites.myCountryDirect ListsComeLater")]
     [InlineData("sites.myCountryDirect=on;sites.rules=blocked domain:example.org", "sites.rules NeedsTunnel, sites.myCountryDirect NeedsTunnel")]
     // Below a switch that is off, nobody expects anything.
     [InlineData("bridges.use=never;bridges.tryFirst=meek;bridges.ampCache=on;bridges.fronts=a.example", "")]
@@ -218,6 +218,16 @@ public sealed class RequestFromTests
         var settings = With("sites.myCountryDirect=on;bridges.country=DE").WithText(SettingsRegistry.Sites, "direct domain:example.org" + more)!;
         Assert.Equal(expected, string.Join(", ", Settle(settings).Request.Sites.Select(site => $"{site.Kind} {site.Value} {site.Path}")));
     }
+
+    /// <summary>A rule that does nothing must not look as if it did.</summary>
+    [Theory]
+    [InlineData("coverage.mode=computer;sites.myCountryDirect=on;bridges.country=DE", "direct domain:example.org", "sites.myCountryDirect ListsComeLater")]
+    [InlineData("coverage.mode=computer", "direct country:de", "sites.rules ListsComeLater")]
+    [InlineData("coverage.mode=apps", "blocked category:category-ads-all", "sites.rules ListsComeLater")]
+    [InlineData("coverage.mode=computer", "direct domain:example.org\nblocked range:192.0.2.0/24", "")]
+    [InlineData("", "direct country:de", "sites.rules NeedsTunnel")]
+    public void Rules_that_need_lists_are_said_until_there_are_some(string settings, string sites, string said) =>
+        Assert.Equal(said, Said(Settle(With(settings).WithText(SettingsRegistry.Sites, sites)!)));
 
     [Fact]
     public void Pasted_fronts_can_be_web_addresses() =>

@@ -40,14 +40,24 @@ public sealed class AskedSettingsTests
         Assert.Equal(new Coverage.Browser(SocksOnly: false), Request(AskedSettings.Over(New.WithImported([]), ImmutableDictionary<string, string>.Empty)).Coverage);
 
     [Theory]
-    [InlineData("--mode tun", "", "")]
-    [InlineData("--mode tun --proxy-scope local", "", "--proxy-scope does not count with --mode tun: the tunnel carries all programs.")]
+    [InlineData("--mode tun", "protection.block=off", "")]
+    [InlineData("--mode tun", "protection.block=off;coverage.mode=apps", "")]
+    [InlineData("--mode tun --proxy-scope local", "protection.block=off", "--proxy-scope does not count with --mode tun: the tunnel carries all programs.")]
     [InlineData("--mode proxy", "coverage.mode=computer", "")]
     public void With_a_tunnel_there_is_no_proxy_to_choose(string words, string saved, string note)
     {
         var asked = Ask(words, saved);
         Assert.Equal(words.StartsWith("--mode tun", StringComparison.Ordinal), Request(asked).Coverage is Coverage.WholeComputer);
         Assert.Equal(note, string.Join('\n', asked.Notes));
+    }
+
+    /// <summary>The command line of 3.13 had no block. Whoever expects one from the app has to know.</summary>
+    [Fact]
+    public void A_tunnel_from_the_command_line_blocks_nothing_and_says_so()
+    {
+        var asked = Ask("--mode tun", "");
+        Assert.False(Request(asked).Block);
+        Assert.StartsWith("Nothing is blocked here", Assert.Single(asked.Notes), StringComparison.Ordinal);
     }
 
     /// <summary>A script must not suddenly need the rights of an administrator, but the user has to know that less goes through Tor.</summary>
@@ -215,7 +225,7 @@ public sealed class AskedSettingsTests
 
     [Theory]
     [InlineData("--tun-stack mixed", "--tun-stack counts only with --mode tun.")]
-    [InlineData("--tun-stack mixed --mode tun", "")]
+    [InlineData("--tun-stack mixed --mode tun", "Nothing is blocked here while Tor or the tunnel is away. Programs can get out past Tor then.")]
     [InlineData("--strict-exit-fingerprint off", "--strict-exit-fingerprint counts only with a relay (--exit-fingerprint).")]
     [InlineData("--strict-exit-fingerprint on", "")]
     [InlineData("--strict-exit-fingerprint off --exit-fingerprint " + Print, "")]

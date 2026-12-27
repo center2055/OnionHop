@@ -28,6 +28,9 @@ public interface ITunnelHost : IAsyncDisposable
     /// <summary>Whether Tor can answer right now. Decides if the tunnel may ask it for addresses.</summary>
     Task<Reason?> TellTorReadyAsync(bool ready);
 
+    /// <summary>Whether a helper that is gone has left something on this computer, after a crash or a power cut. Only a look.</summary>
+    bool HasLeftovers();
+
     /// <summary>Undoes everything that any earlier session has left behind. Asks the user if no helper runs.</summary>
     Task<Reason?> RepairAsync(CancellationToken cancel);
 }

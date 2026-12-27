@@ -22,7 +22,7 @@ public sealed class TunnelKeeperTests : IAsyncDisposable
     private readonly TunnelKeeper _keeper;
 
     public TunnelKeeperTests() => _keeper = new TunnelKeeper(
-        new TunnelParts(_host, Plan, (_, _) => Task.FromResult(TunnelCarrying.Yes)),
+        new TunnelParts(_host, Plan, (_, _, _) => Task.FromResult(TunnelCarrying.Yes), _ => null),
         new EngineSlot(),
         _ => { },
         _posted.Enqueue,
@@ -90,6 +90,20 @@ public sealed class TunnelKeeperTests : IAsyncDisposable
         Assert.Equal(ReasonCode.TunnelStopped, (await look.InTimeAsync())?.Code);
 
         // The next one has nothing to do with that.
+        Assert.Null(await _keeper.StartAsync(Needs with { Request = Needs.Request with { Block = true } }, TestContext.Current.CancellationToken));
+        Assert.Null(await _keeper.CheckAsync(TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>The program had ended before, so whoever looks was waiting for it.</summary>
+    [Fact]
+    public async Task What_happened_to_an_earlier_tunnel_does_not_count_for_a_look_at_the_next_one()
+    {
+        Assert.Null(await _keeper.StartAsync(Needs, TestContext.Current.CancellationToken));
+        _host.Say(new HelperEvent.CoreExited(7, CoreProblem.Unknown));
+        var look = _keeper.CheckAsync(TestContext.Current.CancellationToken);
+        _host.Say(Says(TunnelState.Off));
+        Assert.Equal(ReasonCode.TunnelStopped, (await look)?.Code);
+
         Assert.Null(await _keeper.StartAsync(Needs with { Request = Needs.Request with { Block = true } }, TestContext.Current.CancellationToken));
         Assert.Null(await _keeper.CheckAsync(TestContext.Current.CancellationToken));
     }

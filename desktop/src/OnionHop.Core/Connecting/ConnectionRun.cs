@@ -136,6 +136,9 @@ internal sealed class ConnectionRun
     {
         // A round that was broken off leaves its engine behind, and nothing of the next one may run beside it.
         await _run.Engine.StopAsync().ConfigureAwait(false);
+
+        // The wishes can have changed since the first look.
+        if (Cover.WhyNot(_request, _parts.Tunnel) is { } missing) return RoundEnd.Failed(missing);
         if (_run.Cover.NeedsPermission(_request))
         {
             _run.Tell(now => now with { State = new ConnectionState.NeedsPermission() });
@@ -232,14 +235,14 @@ internal sealed class ConnectionRun
     /// <summary>Until the connection is lost or the user wants another one. Null: a new engine is needed.</summary>
     private async Task<Link?> StayAsync(Link link, CancellationToken stop)
     {
-        var watcher = new Watcher(_run, _routes, _request, link, stop);
+        var watcher = new Watcher(_run, _routes, _needs!, link, stop);
         WatchEnd end;
         await using (watcher.ConfigureAwait(false)) end = await watcher.StayAsync().ConfigureAwait(false);
         _request = watcher.Request;
         if (end is WatchEnd.Changed)
         {
             _failures = 0;
-            _needs = _needs! with { Request = _request };
+            _needs = _needs! with { Request = _request, SearchDomains = _parts.Network.Facts.SearchDomains };
             if (end is WatchEnd.Changed { KeepsEngine: true }) return link with { Seen = null };
         }
 

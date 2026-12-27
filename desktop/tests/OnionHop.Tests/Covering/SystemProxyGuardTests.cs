@@ -33,9 +33,7 @@ public sealed class SystemProxyGuardTests
         { ProxyMoment.ProgramStart, ProxyOwner.Foreign, false, ProxyStep.Nothing },
         { ProxyMoment.Connected, ProxyOwner.Nobody, false, ProxyStep.Nothing },
         { ProxyMoment.Connected, ProxyOwner.OwnOld, false, ProxyStep.PutBack },
-        { ProxyMoment.Connected, ProxyOwner.Foreign, false, ProxyStep.Nothing },
         { ProxyMoment.WhileConnected, ProxyOwner.Nobody, false, ProxyStep.Nothing },
-        { ProxyMoment.WhileConnected, ProxyOwner.Foreign, false, ProxyStep.Nothing },
     };
 
     [Theory]
@@ -47,6 +45,17 @@ public sealed class SystemProxyGuardTests
         Assert.All(
             onlyBrowser ? [new Coverage.Browser(), new Coverage.Browser(SocksOnly: true)] : others,
             coverage => Assert.Equal(step, SystemProxyGuard.Decide(moment, owner, coverage, wasPutBack: false)));
+    }
+
+    /// <summary>The tunnel sees only the program behind that proxy. Whoever wants only the ports has nothing to do with it (3.7.5).</summary>
+    [Theory]
+    [InlineData(ProxyMoment.Connected)]
+    [InlineData(ProxyMoment.WhileConnected)]
+    public void With_a_tunnel_the_proxy_of_somebody_else_is_told(ProxyMoment moment)
+    {
+        Coverage[] byTunnel = [new Coverage.SomeApps([]), new Coverage.WholeComputer([])];
+        Assert.All(byTunnel, coverage => Assert.Equal(ProxyStep.Warn, SystemProxyGuard.Decide(moment, ProxyOwner.Foreign, coverage, wasPutBack: false)));
+        Assert.Equal(ProxyStep.Nothing, SystemProxyGuard.Decide(moment, ProxyOwner.Foreign, new Coverage.PortOnly(), wasPutBack: false));
     }
 
     /// <summary>Whoever takes it away twice means it, and a fight would last forever.</summary>

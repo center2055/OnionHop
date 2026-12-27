@@ -25,11 +25,11 @@ internal sealed class WholeConnection : IAsyncDisposable
 
     private readonly ConcurrentQueue<Snapshot> _shown = new();
 
-    private WholeConnection(ComputerParts computer, string settings, UserData data, RouteClient? web, Func<ConnectionParts, ConnectionParts> change)
+    private WholeConnection(ComputerParts computer, string settings, UserData data, RouteClient? web, Func<ConnectionParts, ConnectionParts> change, ITunnelHost helper)
     {
         (_computer, _settings, _data) = (computer, settings, data);
         Supply = web is null ? new BridgeSupply(computer, data) : new BridgeSupply(data.PublicBridges, OnlyThroughTor(web), (_, _) => throw new NotSupportedException(), computer.Time, new Random(1), computer.Log);
-        Service = new ConnectionService(change(RealParts.Of(computer, data, Supply, new FakeTunnelHost(new CallLog()), web ?? new RouteClient(computer.Time))));
+        Service = new ConnectionService(change(RealParts.Of(computer, data, Supply, helper, web ?? new RouteClient(computer.Time))));
         Service.Changed += _shown.Enqueue;
     }
 
@@ -40,10 +40,11 @@ internal sealed class WholeConnection : IAsyncDisposable
     /// <param name="computer">Where it runs.</param>
     /// <param name="web">Knows the websites of the test. Null: the real ones.</param>
     /// <param name="change">Puts something else in the place of a part.</param>
-    public static async Task<WholeConnection> OpenAsync(ComputerParts computer, RouteClient? web, Func<ConnectionParts, ConnectionParts> change)
+    /// <param name="helper">Null: one that only acts as if it had a tunnel.</param>
+    public static async Task<WholeConnection> OpenAsync(ComputerParts computer, RouteClient? web, Func<ConnectionParts, ConnectionParts> change, ITunnelHost? helper = null)
     {
         var settings = Directory.CreateTempSubdirectory("settings-").FullName;
-        return new WholeConnection(computer, settings, await UserData.OpenAsync(settings, Systems.Current, new FakeSecretProtection(), TimeProvider.System, computer.Log), web, change);
+        return new WholeConnection(computer, settings, await UserData.OpenAsync(settings, Systems.Current, new FakeSecretProtection(), TimeProvider.System, computer.Log), web, change, helper ?? new FakeTunnelHost(new CallLog()));
     }
 
     /// <summary>"Only my browser", the direct way, and ports that nobody else has.</summary>

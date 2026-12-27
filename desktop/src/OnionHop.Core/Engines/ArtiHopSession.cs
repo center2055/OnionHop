@@ -54,6 +54,8 @@ internal sealed class ArtiHopSession : ITorSession
     public Task<RouteInfo> ReadRouteAsync(CancellationToken cancel) =>
         Task.FromResult(new RouteInfo(RouteKnowledge.EngineDoesNotTell, null, _withBridges, null, null));
 
+    public int? CountRequestsOf(string login) => null;
+
     public Task<TrafficCount?> ReadTrafficAsync(CancellationToken cancel) => Task.FromResult<TrafficCount?>(null);
 
     public async ValueTask DisposeAsync()

@@ -18,7 +18,7 @@ public sealed class EveryReasonTests
     [MemberData(nameof(Reasons))]
     public async Task The_page_shows_what_was_wrong(ReasonCode code)
     {
-        await using var bench = new ConnectionBench(noTunnel: code == ReasonCode.NotInThisVersion ? new Reason(code) : null);
+        await using var bench = new ConnectionBench { NoTunnel = code == ReasonCode.NotInThisVersion ? new Reason(code) : null };
         var request = Break(bench, code);
         await bench.ConnectAsync(request);
 
@@ -108,7 +108,7 @@ public sealed class EveryReasonTests
             case ReasonCode.AdminDeclined or ReasonCode.NoRightsHere or ReasonCode.HelperDidNotStart or ReasonCode.HelperTooSlow:
                 bench.Helper.AnswerToPermission = new Reason(code);
                 return ConnectionBench.Blocked;
-            case ReasonCode.TunnelStartFailed or ReasonCode.NoFirewallTool or ReasonCode.BlockNotConfirmed or ReasonCode.TorOnlyRefused:
+            case ReasonCode.TunnelStartFailed or ReasonCode.NoFirewallTool or ReasonCode.BlockNotConfirmed or ReasonCode.TorOnlyRefused or ReasonCode.NotUndone:
                 bench.Helper.AnswerToStart = new Reason(code);
                 return ConnectionBench.Blocked;
             case ReasonCode.BlockNotReleased:

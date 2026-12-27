@@ -37,7 +37,7 @@ public sealed class RouteClientTests
     public void No_way_ever_uses_the_proxy_of_the_system()
     {
         var proxy = new UpstreamProxy(UpstreamProxyKind.Socks5, "192.0.2.1", 1080, null, null);
-        WebWay[] ways = [new WebWay.ThroughTor(9050, "a", "b"), new WebWay.AsBrowser(9050), new WebWay.ThroughProxy(proxy), new WebWay.Direct(), new WebWay.BehindFront(_ => throw new NotSupportedException())];
+        WebWay[] ways = [new WebWay.ThroughTor(9050, "a", "b"), new WebWay.AsBrowser(9050), new WebWay.ThroughProxy(proxy), new WebWay.Direct(), new WebWay.IntoTunnel(_ => true), new WebWay.BehindFront(_ => throw new NotSupportedException())];
         Assert.Equal(ways.Length, typeof(WebWay).GetNestedTypes(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic).Count(type => type.IsSubclassOf(typeof(WebWay))));
         Assert.All(ways, way =>
         {
@@ -50,6 +50,21 @@ public sealed class RouteClientTests
             // A website would see by the ticket that a visit through Tor and one without it are from the same computer.
             Assert.False(handler.SslOptions.AllowTlsResume);
         });
+    }
+
+    /// <summary>A real address would lead past Tor, so then the site hears nothing at all.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_check_of_the_tunnel_goes_only_to_addresses_that_the_tunnel_has_made_up(bool isMadeUp)
+    {
+        var requests = new List<string>();
+        await using var site = TlsSite.Page("localhost", "hello", requests);
+        var page = Client.AskAsync(new WebWay.IntoTunnel(_ => isMadeUp), new WebQuestion(new Uri($"https://localhost:{site.EndPoint.Port}/")), Cancel);
+
+        if (isMadeUp) Assert.Equal("hello", (await page).Text);
+        else Assert.Equal(ReasonCode.TunnelNotCarrying, (await Assert.ThrowsAsync<ReasonException>(() => page)).Reason.Code);
+        Assert.Equal(isMadeUp ? 1 : 0, requests.Count);
     }
 
     [Theory]

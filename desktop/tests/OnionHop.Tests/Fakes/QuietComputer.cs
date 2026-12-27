@@ -9,5 +9,6 @@ internal static class QuietComputer
     /// <param name="programs">Where they are put.</param>
     /// <param name="log">Gets every line.</param>
     public static ComputerParts Of(string package, string programs, Action<string> log) => new(
-        package, programs, new FakeSystemProxy(new CallLog()), new FakeNetwork(), IsListening: _ => false, IsOldVersionOpen: () => false, Languages: [], TieToUs: null, TimeProvider.System, log);
+        package, programs, new FakeSystemProxy(new CallLog()), new FakeNetwork(), IsListening: _ => false, IsOldVersionOpen: () => false, Languages: [],
+        OwnProgram: Path.GetFullPath("OnionHop"), RealPath: path => path, TieToUs: null, TimeProvider.System, log);
 }

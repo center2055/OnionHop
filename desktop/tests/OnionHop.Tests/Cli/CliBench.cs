@@ -20,7 +20,7 @@ internal sealed class CliBench : IAsyncDisposable
     private readonly CallLog _output = new();
     private readonly CallLog _errors = new();
     private readonly CancellationTokenSource _stop = new();
-    private readonly ConnectionBench _connection = new(noTunnel: new Reason(ReasonCode.NotInThisVersion, "The tunnel"));
+    private readonly ConnectionBench _connection = new();
 
     public CliBench() => Engine.Script = session =>
     {
@@ -50,7 +50,7 @@ internal sealed class CliBench : IAsyncDisposable
 
     public TextWriter? BrokenOutput { get; init; }
 
-    public Func<Task> OnCleanUp { get; set; } = () => Task.CompletedTask;
+    public Func<Task<Reason?>> OnCleanUp { get; set; } = () => Task.FromResult<Reason?>(null);
 
     /// <summary>What websites answer the search for new lists.</summary>
     public Func<WebWay, WebQuestion, Task<WebAnswer>> OnAsk { get; set; } = (_, _) => throw new WebFailure("Nobody is there");
@@ -88,7 +88,7 @@ internal sealed class CliBench : IAsyncDisposable
             async () =>
             {
                 Calls.Add("clean up");
-                await OnCleanUp();
+                return await OnCleanUp();
             },
             () => [new NetworkCard("wlan0", "", NetworkInterfaceType.Wireless80211, HasNetwork, false, [IPAddress.Parse("192.168.4.1")])],
             new Redactor("/home/jane"),

@@ -16,6 +16,10 @@ public sealed record ComputerParts(
     Func<bool> IsOldVersionOpen,
     // The languages that it is set to, with their region, such as fa-IR. They say something about the country.
     ImmutableArray<string> Languages,
+    // The file of OnionHop itself as it was started. The tunnel lets it out past Tor.
+    string OwnProgram,
+    // The same file by its real path, without links and as the disk writes it.
+    Func<string, string> RealPath,
     // Makes the system end a program together with OnionHop. Null where it cannot do that.
     Func<Process, IDisposable>? TieToUs,
     TimeProvider Time,

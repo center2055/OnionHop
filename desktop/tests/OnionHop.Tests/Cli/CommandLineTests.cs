@@ -198,6 +198,11 @@ public sealed class CommandLineTests : IAsyncDisposable
         _bench.OnCleanUp = () => throw new IOException("The proxy cannot be written in /home/jane/x");
         Assert.Equal(ExitCodes.Failure, await _bench.RunAsync("disconnect"));
         Assert.Equal("It did not work: The proxy cannot be written in ~/x\n", _bench.Errors);
+
+        // What a tunnel has left needs rights.
+        _bench.OnCleanUp = () => Task.FromResult<Reason?>(new Reason(ReasonCode.NotUndone));
+        Assert.Equal(ExitCodes.Failure, await _bench.RunAsync("disconnect"));
+        Assert.EndsWith("The helper of OnionHop could not put everything back as it was.\n", _bench.Errors, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -483,12 +488,13 @@ public sealed class CommandLineTests : IAsyncDisposable
         Assert.Empty(_bench.Calls.All);
     }
 
-    /// <summary>This version has no tunnel yet. It must never connect with less than was asked for, and ask nobody for rights.</summary>
+    /// <summary>It must never connect with less than was asked for, and ask nobody for rights.</summary>
     [Fact]
     public async Task What_this_version_cannot_do_is_said_before_anything_starts()
     {
+        _bench.Connection.NoTunnel = new Reason(ReasonCode.NotInThisVersion, "The tunnel");
         Assert.Equal(ExitCodes.Failure, await _bench.RunAsync("connect", "--mode", "tun"));
-        Assert.Equal("This preview of OnionHop 4 cannot do that yet. (The tunnel) Nothing was connected.\n", _bench.Errors);
+        Assert.EndsWith("This preview of OnionHop 4 cannot do that yet. (The tunnel) Nothing was connected.\n", _bench.Errors, StringComparison.Ordinal);
         Assert.Empty(_bench.Output);
         Assert.Equal(["close"], _bench.Calls.All);
     }
@@ -548,11 +554,11 @@ public sealed class CommandLineTests : IAsyncDisposable
     public async Task Disconnect_at_the_prompt_can_be_tried_again_until_the_old_proxy_is_back()
     {
         var tries = 0;
-        _bench.Proxy.OnRestore = () => _bench.Proxy.State?.Socks is not null && ++tries < 3 ? throw new IOException("no") : Task.CompletedTask;
+        _bench.Proxy.OnRestore = () => _bench.Proxy.State?.Socks is not null && ++tries < 4 ? throw new IOException("no") : Task.CompletedTask;
         Assert.Equal(ExitCodes.Success, await _bench.TypeAsync("connect", "disconnect", "disconnect", "disconnect", "disconnect"));
-        Assert.Equal(string.Concat(Enumerable.Repeat("The proxy of the system could not be put back. Type disconnect to try it again.\n", 2)), _bench.Errors);
+        Assert.Equal(string.Concat(Enumerable.Repeat("The proxy of the system could not be put back, so your browser may have no connection. Type disconnect to try it again.\n", 2)), _bench.Errors);
         Assert.EndsWith("There is no connection.\nThere is no connection.\n", _bench.Output, StringComparison.Ordinal);
-        Assert.Equal(3, tries);
+        Assert.Equal(4, tries);
     }
 
     private sealed class BrokenWriter : StringWriter

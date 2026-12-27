@@ -3,7 +3,9 @@
 GitHub tries the helper with every other case (`.github/workflows/desktop-helper.yml`). It cannot click on the question
 of Windows for administrator rights. That needs a person with a real computer and about 20 minutes.
 
-This list can be used as soon as the window has a button for the tunnel. Before that there is nothing to click on.
+Until the window has a button for the tunnel, use the command line. Start `OnionHopV3.Cli.exe` without anything behind it,
+in a normal window and not as an administrator. "Turn on the tunnel" is then `connect --mode tun`, "turn it off" is
+`disconnect`, and "close OnionHop" is `quit`.
 
 ## Before you start
 

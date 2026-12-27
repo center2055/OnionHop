@@ -42,7 +42,7 @@ public enum ProxyStep
     /// <summary>Puts back what was there before, but only where our own values still stand.</summary>
     PutBack,
 
-    /// <summary>Tells the user that programs do not go through Tor any more. Nothing is changed.</summary>
+    /// <summary>Tells the user that programs which follow the system may not go through Tor. Nothing is changed.</summary>
     Warn,
 }
 
@@ -69,6 +69,9 @@ public static class SystemProxyGuard
         (ProxyMoment.End, _) => ProxyStep.PutBack,
         (ProxyMoment.ProgramStart, _) => owner == ProxyOwner.OwnOld ? ProxyStep.PutBack : ProxyStep.Nothing,
         (ProxyMoment.Connected, ProxyOwner.OwnOld) when coverage is not Coverage.Browser => ProxyStep.PutBack,
+
+        // The tunnel only sees the program behind that proxy, and not who asks it.
+        (_, ProxyOwner.Foreign) when coverage is Coverage.SomeApps or Coverage.WholeComputer => ProxyStep.Warn,
         _ when coverage is not Coverage.Browser => ProxyStep.Nothing,
 
         // The user asked for it. A foreign one is written down and comes back at the end.

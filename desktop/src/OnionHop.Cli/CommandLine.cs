@@ -169,6 +169,7 @@ internal sealed class CommandLine(CommandLineParts parts)
         }
 
         if (IsOver(result)) return Failure;
+        foreach (var line in TunnelSentences.Of(request, result.Tunnel == TunnelCarrying.Yes)) Tell(line);
         if (!holds || isPrompt)
         {
             await SeeAddressAsync(stop);
@@ -294,18 +295,18 @@ internal sealed class CommandLine(CommandLineParts parts)
     {
         if (_narrator is null)
         {
-            await parts.CleanUp();
+            if (await parts.CleanUp() is { } problem) return Refuse(Sentences.Of(problem));
             Tell("What a crashed OnionHop may have left in the settings of the system is gone. A connection in another window or in a service has to be ended there.");
             return Success;
         }
 
         var wasOff = Now.State is ConnectionState.Off;
         await _open!.Service.DisconnectAsync();
-        await _narrator.UntilAsync(Now.Version - 1, _ => true, stop);
 
-        // The end of the connection has tried it already. Whoever asks again wants another try.
-        if (wasOff && Now.CleanUpNeeded) await _open.Service.CleanUpAsync();
-        if (Now.CleanUpNeeded) return Refuse("The proxy of the system could not be put back. Type disconnect to try it again.");
+        // Once more, now with the rights that a tunnel needs. Only if something is left.
+        var left = Now.CleanUpNeeded ? await _open.Service.RepairAsync() : null;
+        await _narrator.UntilAsync(Now.Version - 1, _ => true, stop);
+        if (left is not null) return Refuse(Now.RepairNeeded ? Sentences.Of(left) : $"{Sentences.OfLeftovers(Now)} {Sentences.TryAgainHere}");
         if (wasOff) Tell("There is no connection.");
         return Success;
     }
@@ -459,6 +460,6 @@ internal sealed class CommandLine(CommandLineParts parts)
 
         if (_narrator is not null) await _narrator.DisposeAsync();
         if (_data is not null) await _data.DisposeAsync();
-        if (Now.CleanUpNeeded) _terminal.Warn("Something in the settings of the system could not be put back, so your browser may have no connection. To try it again, start OnionHop once more and type disconnect.");
+        if (Now.CleanUpNeeded) _terminal.Warn($"{Sentences.OfLeftovers(Now)} To try it again, start OnionHop once more and type disconnect.");
     }
 }

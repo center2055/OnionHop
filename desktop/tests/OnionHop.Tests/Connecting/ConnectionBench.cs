@@ -7,6 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Engines;
 using OnionHop.Core.Net;
 using OnionHop.Core.Planning;
 using OnionHop.Core.Runtime;
@@ -25,8 +26,7 @@ internal sealed class ConnectionBench : IAsyncDisposable
     private bool _isDeleted;
 
     /// <param name="systemProxy">Instead of the fake one.</param>
-    /// <param name="noTunnel">Why there is no tunnel. Null: there is one.</param>
-    public ConnectionBench(ISystemProxy? systemProxy = null, Reason? noTunnel = null)
+    public ConnectionBench(ISystemProxy? systemProxy = null)
     {
         Engine = new FakeTorEngine(Calls);
         Proxy = new FakeSystemProxy(Calls);
@@ -46,13 +46,16 @@ internal sealed class ConnectionBench : IAsyncDisposable
             CheckTraffic = CheckTrafficAsync,
             SystemProxy = systemProxy ?? Proxy,
             IsListening = port => ListeningPorts.Contains(port),
-            Tunnel = new TunnelParts(Helper, PlanTunnel, CheckTunnelAsync) { Missing = noTunnel },
+            Tunnel = new TunnelParts(Helper, PlanTunnel, CheckTunnelAsync, _ => NoTunnel),
             Time = Time,
             Random = new Random(1),
             Log = Log.Enqueue,
         });
         Service.Changed += _shown.Enqueue;
     }
+
+    /// <summary>Why there is no tunnel. Null: there is one.</summary>
+    public Reason? NoTunnel { get; set; }
 
     /// <summary>The system proxy and one direct try.</summary>
     public static ConnectionRequest Request { get; } = new(
@@ -306,7 +309,7 @@ internal sealed class ConnectionBench : IAsyncDisposable
             new NamePlan(tor, needs.EndingsAtHome, needs.EngineNames), new TunnelCheck("check.example", 443, "check"), needs.Request.AllowHomeNetwork, 0, needs.Request.Expert.Tunnel);
     }
 
-    private Task<TunnelCarrying> CheckTunnelAsync(RoutingPlan plan, CancellationToken cancel)
+    private Task<TunnelCarrying> CheckTunnelAsync(RoutingPlan plan, ITorSession? tor, CancellationToken cancel)
     {
         Calls.Add("check tunnel");
         return OnTunnelCheck(cancel);

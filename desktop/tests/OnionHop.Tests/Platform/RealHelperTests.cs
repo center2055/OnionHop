@@ -129,7 +129,7 @@ public sealed class RealHelperTests : IAsyncDisposable
         }
 
         Assert.NotEqual(0, canceled);
-        Assert.DoesNotContain(Heard<HelperEvent.LogLine>(), line => line.Text.StartsWith("Not undone", StringComparison.Ordinal));
+        Assert.Empty(Heard<HelperEvent.NotUndone>());
     }
 
     /// <summary>Installed, portable or on the command line: the first one that has a tunnel keeps it.</summary>

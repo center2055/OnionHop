@@ -30,6 +30,7 @@ public sealed class HelperConnectionTests
         new HelperEvent.StateChanged(State),
         new HelperEvent.CoreExited(-1, CoreProblem.Ipv6AddressRefused),
         new HelperEvent.ListLeftOut("geosite-xx"),
+        new HelperEvent.NotUndone("FirewallRules: The firewall is off."),
         new HelperEvent.LogLine("line \"with\" quotes\n"),
     ];
 

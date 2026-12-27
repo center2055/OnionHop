@@ -65,6 +65,7 @@ public sealed class ReportTests
             ! A part of the block is missing, so something may get out past Tor.
             ! It is not certain that everything goes through the tunnel.
             ! Nothing goes through the tunnel.
+            Programs go through the tunnel again.
             ! Not connected. The tunnel ended by itself.
             """.ReplaceLineEndings("\n"),
             Told(
@@ -80,6 +81,8 @@ public sealed class ReportTests
                 stands with { Tunnel = TunnelCarrying.NotSure },
                 stands with { Tunnel = TunnelCarrying.No },
                 stands with { Tunnel = TunnelCarrying.No, Traffic = new TrafficCount(1, 1) },
+                stands with { Tunnel = TunnelCarrying.Yes },
+                stands with { Tunnel = TunnelCarrying.Yes, Traffic = new TrafficCount(1, 1) },
                 Of(new ConnectionState.Failed(FailureReport.Of(new Reason(ReasonCode.TunnelStopped))))).Split('\n').Skip(1).Aggregate((a, b) => $"{a}\n{b}"));
     }
 
@@ -118,9 +121,13 @@ public sealed class ReportTests
               System proxy: on
               Uptime      : 26:03:04
               Traffic     : down 12.3 MB   up 999 B
-              Attention   : something on this computer could not be put back
+              Attention   : The proxy of the system could not be put back, so your browser may have no connection. Type disconnect to try it again.
             """.ReplaceLineEndings("\n"),
             string.Join('\n', TextReport.Dashboard(now, Noon.AddSeconds(71).Add(new TimeSpan(1, 2, 3, 4)))));
+        Assert.Equal(
+            ["on", "nothing goes through it right now", "it is not certain that everything goes through it"],
+            new[] { TunnelCarrying.Yes, TunnelCarrying.No, TunnelCarrying.NotSure }.Select(seen => TextReport.Dashboard(now with { Tunnel = seen }, Noon).Single(line => line.StartsWith("  Tunnel", StringComparison.Ordinal))[16..]));
+        Assert.Contains("To take it away OnionHop needs the rights of an administrator. Type disconnect", string.Join('\n', TextReport.Dashboard(now with { RepairNeeded = true }, Noon)), StringComparison.Ordinal);
         Assert.Equal("Connected   IP 192.0.2.7 (NL)   down 12.3 MB   up 999 B", TextReport.Short(now));
         Assert.Equal("Disconnected   IP --", TextReport.Short(Snapshot.Off));
         Assert.Contains("  Reason      : The clock", string.Join('\n', TextReport.Dashboard(Of(new ConnectionState.Failed(FailureReport.Of(new Reason(ReasonCode.ClockWrong)))), Noon)), StringComparison.Ordinal);

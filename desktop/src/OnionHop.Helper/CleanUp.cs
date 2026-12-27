@@ -11,6 +11,9 @@ internal sealed class CleanUp(HelperFolder folder, CoreFolder core, IComputer co
     /// <summary>The same at every connect, so that Windows knows the network again.</summary>
     public const string AdapterName = "OnionHop";
 
+    /// <summary>All rules in the firewall have this name, so that one call removes them.</summary>
+    public const string FirewallRule = "OnionHop tunnel";
+
     /// <summary>Windows takes 0.3 seconds. After this time it hangs, and the rest is done without waiting for it.</summary>
     private static readonly TimeSpan TimeForAdapter = TimeSpan.FromSeconds(2);
 
