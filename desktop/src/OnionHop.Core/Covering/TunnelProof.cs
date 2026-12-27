@@ -1,3 +1,4 @@
+using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Engines;
 using OnionHop.Core.Net;
@@ -22,15 +23,30 @@ internal sealed class TunnelProof(Func<WebWay, WebQuestion, CancellationToken, T
     /// <summary>In this time Tor takes a request that hangs to other relays once or twice.</summary>
     internal static readonly TimeSpan TimeForTry = TimeSpan.FromSeconds(20);
 
-    private static readonly TimeSpan Pause = TimeSpan.FromSeconds(1);
+    /// <summary>
+    /// All tries together take longer than a system keeps a made-up address, or one from before the last start of the tunnel
+    /// program would fail them all.
+    /// </summary>
+    internal static readonly TimeSpan Pause = TimeSpan.FromSeconds(3);
 
-    /// <returns>"No" and "yes" only when it is certain. If the request has arrived in Tor and no page came, the site can be the reason.</returns>
+    /// <returns>
+    /// If the request has arrived in Tor and no page came, the site can be the reason, so that is not certain. An engine that
+    /// tells of no requests leaves only the page, and without one it is a no.
+    /// </returns>
     public async Task<TunnelCarrying> RunAsync(RoutingPlan plan, ITorSession? tor, CancellationToken cancel)
     {
         var before = tor?.CountRequestsOf(plan.Check.RouteToken);
         for (var tries = 1; ; tries++)
         {
-            if (await TryAsync(plan, cancel).ConfigureAwait(false) is { } answer) return answer;
+            var answer = await TryAsync(plan, cancel).ConfigureAwait(false);
+            if (answer == TunnelCarrying.Yes && tor?.CountRequestsOf(plan.Check.RouteToken) is { } seen && seen == before)
+            {
+                // Other programs that make tunnels use the same range of made-up addresses.
+                log("The page for the check of the tunnel came on another way than through Tor");
+                answer = null;
+            }
+
+            if (answer is not null) return answer.Value;
             if (tries == MostTries) return tor?.CountRequestsOf(plan.Check.RouteToken) > before ? TunnelCarrying.NotSure : TunnelCarrying.No;
             await Task.Delay(Pause, time, cancel).ConfigureAwait(false);
         }
@@ -42,7 +58,7 @@ internal sealed class TunnelProof(Func<WebWay, WebQuestion, CancellationToken, T
         try
         {
             var question = new WebQuestion(new Uri($"https://{plan.Check.Name}:{plan.Check.Port}/")) { MostBytes = LargestPage, Limit = TimeForTry };
-            var page = await ask(new WebWay.IntoTunnel(plan.IsMadeUp), question, cancel).ConfigureAwait(false);
+            var page = await ask(new WebWay.IntoTunnel(PublicInternet.IsMadeUp), question, cancel).ConfigureAwait(false);
             if (page.Text.Contains(OnThePage, StringComparison.Ordinal)) return TunnelCarrying.Yes;
             log("The check of the tunnel got another page");
         }

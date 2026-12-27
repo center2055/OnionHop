@@ -27,12 +27,12 @@ public sealed record RoutingPlan(
     TunnelCheck Check,
     // Counts for the block too. Closed, the network also hears no names of devices. The user's own ranges come first.
     bool AllowLocalNetwork,
-    // Which of the ranges for made-up addresses is used. Counted up at every start, so that an old address never leads to
-    // another site.
+    // Which of the ranges for made-up addresses is used. Another one at every start, also when the helper starts the tunnel
+    // program again by itself, so that an old address never leads to another site.
     byte FakeAddressEpoch,
     TunnelOptions Options)
 {
-    /// <summary>Whether an address is one that only this tunnel gives out. Nothing that is sent to it can go past the tunnel.</summary>
+    /// <summary>Whether an address is one that this start of the tunnel program gives out, and no earlier one.</summary>
     public bool IsMadeUp(IPAddress address) =>
         IPNetwork.Parse(MadeUpAddresses.Range4(FakeAddressEpoch)).Contains(address) || IPNetwork.Parse(MadeUpAddresses.Range6(FakeAddressEpoch)).Contains(address);
 }

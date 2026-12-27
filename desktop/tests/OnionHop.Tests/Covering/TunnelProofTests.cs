@@ -34,7 +34,29 @@ public sealed class TunnelProofTests
         Assert.Equal((TunnelCarrying.Yes, 1), (answer, _tries));
         Assert.Equal("https://check.example/", address!.AbsoluteUri);
         var isMadeUp = Assert.IsType<WebWay.IntoTunnel>(way).IsMadeUp;
-        Assert.Equal((false, true, false), (isMadeUp(IPAddress.Parse("192.0.2.7")), isMadeUp(IPAddress.Parse("198.18.200.1")), isMadeUp(IPAddress.Parse("198.18.99.1"))));
+
+        // The helper can have taken another range than the plan says.
+        Assert.Equal((false, true, true), (isMadeUp(IPAddress.Parse("192.0.2.7")), isMadeUp(IPAddress.Parse("198.18.200.1")), isMadeUp(IPAddress.Parse("198.18.99.1"))));
+    }
+
+    /// <summary>The tunnel of another program can use the same made-up addresses, and then the page comes past Tor.</summary>
+    [Theory]
+    [InlineData(0, 0, TunnelCarrying.No)]
+    [InlineData(4, 4, TunnelCarrying.No)]
+    [InlineData(4, 5, TunnelCarrying.Yes)]
+    [InlineData(null, null, TunnelCarrying.Yes)]
+    public async Task A_page_that_Tor_knows_nothing_of_is_no_proof(int? before, int? after, TunnelCarrying expected)
+    {
+        var tor = new FakeTorSession(new CallLog(), () => Task.CompletedTask, () => { }) { OnCount = login => login != "c4D5" ? null : _tries == 0 ? before : after };
+        Assert.Equal(expected, await RunAsync((_, _) => Page, tor));
+    }
+
+    /// <summary>The system keeps a made-up address for 5 seconds, also over a new start of the tunnel program. It leads nowhere then.</summary>
+    [Fact]
+    public async Task An_address_from_before_the_last_start_does_not_fail_all_tries()
+    {
+        var start = _time.GetUtcNow();
+        Assert.Equal(TunnelCarrying.Yes, await RunAsync((_, _) => _time.GetUtcNow() - start <= TimeSpan.FromSeconds(5) ? throw new WebFailure("Refused") : Page));
     }
 
     /// <summary>Tor needs a moment after a start, and a site can be slow.</summary>

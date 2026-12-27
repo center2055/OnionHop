@@ -59,7 +59,8 @@ public abstract record WebWay
 
     /// <summary>
     /// As any other program, for the check of the tunnel. That one knows a site by a made-up address. With a real one nothing
-    /// is sent, because it would go out past Tor.
+    /// is sent, because it would go out past Tor. All that a tunnel of OnionHop ever gives out count: the helper changes them
+    /// at each start of its program.
     /// </summary>
     internal sealed record IntoTunnel(Func<IPAddress, bool> IsMadeUp) : WebWay
     {

@@ -93,6 +93,7 @@ internal sealed class TunnelRunner(
         // A command that came first has already stopped it or put another one in its place.
         if (gone != _running) return;
         await EndProgramAsync().ConfigureAwait(false);
+        _plan = _plan!.WithOtherAddresses();
         var isBack = false;
         try
         {
