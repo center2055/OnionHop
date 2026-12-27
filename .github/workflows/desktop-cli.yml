@@ -1,8 +1,8 @@
 name: Desktop command line
 
-# Runs the command line of OnionHop V4 as people do: with the real Tor, as a service with an empty home, without a
-# terminal, without libicu and from a script. Start it from the Actions tab after a change of the command line, or push the
-# change to a ci/v4-cli branch.
+# Runs the command line of OnionHop V4 as people do: with the real Tor, through public bridges, with ArtiHop, as a service
+# with an empty home, without a terminal, without libicu and from a script. Start it from the Actions tab after a change of
+# the command line, or push the change to a ci/v4-cli branch.
 #
 # It always ends green, because GitHub sends a mail for every failed run. Look at the summary.
 on:
@@ -26,7 +26,7 @@ jobs:
         os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025]
     runs-on: ${{ matrix.os }}
     continue-on-error: true
-    timeout-minutes: 75
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         continue-on-error: true
@@ -49,7 +49,7 @@ jobs:
       - name: Command line
         continue-on-error: true
         shell: bash
-        timeout-minutes: 30
+        timeout-minutes: 65
         run: bash desktop/ci/command-line.sh
 
       # On its own, so that it is there even if the step before ran out of time.

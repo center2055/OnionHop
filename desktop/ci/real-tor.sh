@@ -31,21 +31,6 @@ case "$(uname -s)-$(uname -m)" in
   *) system=win-x64 ;;
 esac
 
-# The programs of ArtiHop do not exist anywhere, so it is built as versions.json says.
-build_artihop() {
-  local entry address commit
-  entry=$(jq -c --arg system "$system" '.builds[] | select(.program == "ArtiHop") | { source: .sources[0], commands: [.targets[] | select(.system == $system) | .commands[]] }' versions.json) || return 1
-  address=$(jq -r .source.address <<< "$entry" | tr -d '\r')
-  commit=$(jq -r .source.commit <<< "$entry" | tr -d '\r')
-  (
-    set -e
-    cd "$work"
-    git clone --quiet "$address" ArtiHop
-    git -C ArtiHop checkout --quiet "$commit"
-    jq -r '.commands[]' <<< "$entry" | tr -d '\r' | sed "s|{folder}|'$1'|g" > build.sh
-    bash -e build.sh
-  )
-}
 
 if ! dotnet build OnionHop.slnx -c Release -v quiet --nologo; then
   say "The build failed."
@@ -57,7 +42,7 @@ if ! dotnet artifacts/bin/OnionHop.Fetch/release/OnionHop.Fetch.dll fetch "$syst
   say "The programs could not be fetched."
   finish "NOTHING TRIED"
 fi
-build_artihop "$package" || say "ArtiHop could not be built, so it was not tried."
+bash ci/build-artihop.sh "$system" "$package" || say "ArtiHop could not be built, so it was not tried."
 
 if [ "$system" = win-x64 ]; then package=$(cygpath -w "$package"); fi
 ONIONHOP_REAL_TOR="$package" dotnet artifacts/bin/OnionHop.Tests/release/OnionHop.Tests.dll -noLogo -noColor -showLiveOutput -parallel none "${classes[@]}" 2>&1 | tee -a "$result"
