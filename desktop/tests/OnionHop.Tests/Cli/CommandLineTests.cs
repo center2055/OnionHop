@@ -512,12 +512,34 @@ public sealed class CommandLineTests : IAsyncDisposable
         Assert.DoesNotContain("now off", _bench.Errors, StringComparison.Ordinal);
     }
 
+    /// <summary>A service or a script has to hear it, because browsers go on asking a proxy that is gone.</summary>
     [Fact]
-    public async Task Something_that_could_not_be_put_back_is_said_at_the_end()
+    public async Task If_the_old_proxy_cannot_be_put_back_it_ends_with_1_and_says_so()
     {
         _bench.Proxy.OnRestore = () => throw new IOException("no");
-        Assert.Equal(ExitCodes.Success, await _bench.RunAsync("connect", "--hold", "off"));
+        Assert.Equal(ExitCodes.Failure, await _bench.RunAsync("connect", "--hold", "off"));
         Assert.EndsWith("`onionhop disconnect` tries it again.\n", _bench.Errors, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_end_of_hold_gives_1_too_if_the_old_proxy_cannot_be_put_back()
+    {
+        var run = _bench.StartAsync("connect");
+        await _bench.SeesAsync("Connected. Press Ctrl+C");
+        _bench.Proxy.OnRestore = () => throw new IOException("no");
+        _bench.Stop();
+        Assert.Equal(ExitCodes.Failure, await run);
+    }
+
+    [Fact]
+    public async Task Disconnect_at_the_prompt_can_be_tried_again_until_the_old_proxy_is_back()
+    {
+        var tries = 0;
+        _bench.Proxy.OnRestore = () => _bench.Proxy.State?.Socks is not null && ++tries < 3 ? throw new IOException("no") : Task.CompletedTask;
+        Assert.Equal(ExitCodes.Success, await _bench.TypeAsync("connect", "disconnect", "disconnect", "disconnect", "disconnect"));
+        Assert.Equal(string.Concat(Enumerable.Repeat("The proxy of the system could not be put back. Type disconnect to try it again.\n", 2)), _bench.Errors);
+        Assert.EndsWith("There is no connection.\nThere is no connection.\n", _bench.Output, StringComparison.Ordinal);
+        Assert.Equal(3, tries);
     }
 
     private sealed class BrokenWriter : StringWriter

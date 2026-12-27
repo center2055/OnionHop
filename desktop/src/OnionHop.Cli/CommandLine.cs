@@ -42,20 +42,23 @@ internal sealed class CommandLine(CommandLineParts parts)
     /// <summary>Gives the exit code.</summary>
     public async Task<int> RunAsync(IReadOnlyList<string> arguments, CancellationToken stop)
     {
+        var code = Success;
         try
         {
-            if (arguments.Count > 0) return await ExecuteAsync([.. arguments], isPrompt: false, stop);
-            await PromptAsync(stop);
-            return Success;
+            if (arguments.Count > 0) code = await ExecuteAsync([.. arguments], isPrompt: false, stop);
+            else await PromptAsync(stop);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
-            return Contracts.ExitCodes.Stopped;
+            code = Contracts.ExitCodes.Stopped;
         }
         finally
         {
             await CloseAsync();
         }
+
+        // A script or a service has to hear that programs may still be sent to a Tor that is gone.
+        return code == Success && Now.CleanUpNeeded ? Failure : code;
     }
 
     private async Task PromptAsync(CancellationToken stop)
@@ -286,6 +289,10 @@ internal sealed class CommandLine(CommandLineParts parts)
         var wasOff = Now.State is ConnectionState.Off;
         await _open!.Service.DisconnectAsync();
         await _narrator.UntilAsync(Now.Version - 1, _ => true, stop);
+
+        // The end of the connection has tried it already. Whoever asks again wants another try.
+        if (wasOff && Now.CleanUpNeeded) await _open.Service.CleanUpAsync();
+        if (Now.CleanUpNeeded) return Refuse("The proxy of the system could not be put back. Type disconnect to try it again.");
         if (wasOff) Tell("There is no connection.");
         return Success;
     }
