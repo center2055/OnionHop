@@ -2,7 +2,6 @@ using System.IO.Pipes;
 using OnionHop.Core.Connecting;
 using OnionHop.Helper;
 using OnionHop.Platform;
-using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Helper;
 using OnionHop.Tunnel;
 
@@ -92,12 +91,12 @@ public sealed class TunnelHostTests
             var asking = talk.AskAsync(new HelperCommand.Hello(HelperConnection.Protocol));
             await stranger.ReadCommandAsync(Cancel);
             await stranger.SendAsync(new HelperEvent.Welcome(HelperConnection.Protocol, "a guess", state, new Leftovers(false, false, false, false)), Cancel);
-            await asking.WaitAsync(FakeTorLab.Patience, Cancel);
+            await asking.InTimeAsync();
         }
 
         await stranger.SendAsync(new HelperEvent.StateChanged(state), Cancel);
 
-        Assert.Equal("over", await end.Task.WaitAsync(FakeTorLab.Patience, Cancel));
+        Assert.Equal("over", await end.Task.InTimeAsync());
     }
 
     /// <summary>The pipe takes no such message, and the answers to all later commands would be mixed up.</summary>
@@ -113,7 +112,7 @@ public sealed class TunnelHostTests
         var refused = await host.StartAsync(plan, block: false, Cancel);
 
         Assert.Equal(new Reason(ReasonCode.Internal, "The plan is refused: SiteListTooLarge."), refused);
-        Assert.Null(await host.StartAsync(HelperLab.Plan(), block: false, Cancel).WaitAsync(FakeTorLab.Patience, Cancel));
+        Assert.Null(await host.StartAsync(HelperLab.Plan(), block: false, Cancel).InTimeAsync());
     }
 
     /// <summary>A mistake in the window must not become a connect that waits forever.</summary>
@@ -125,7 +124,7 @@ public sealed class TunnelHostTests
         host.Happened += _ => throw new InvalidOperationException("A mistake in the window.");
         await host.AskPermissionAsync(Cancel);
 
-        var answer = await host.StartAsync(HelperLab.Plan(), block: false, Cancel).WaitAsync(FakeTorLab.Patience, Cancel);
+        var answer = await host.StartAsync(HelperLab.Plan(), block: false, Cancel).InTimeAsync();
 
         Assert.Equal(ReasonCode.TunnelStopped, answer!.Code);
         await Assert.ThrowsAsync<InvalidOperationException>(() => host.DisposeAsync().AsTask());
@@ -143,7 +142,7 @@ public sealed class TunnelHostTests
 
         await talk.DisposeAsync();
 
-        Assert.Null(await asking.WaitAsync(FakeTorLab.Patience, Cancel));
+        Assert.Null(await asking.InTimeAsync());
     }
 
     [Fact]
@@ -173,7 +172,7 @@ public sealed class TunnelHostTests
         };
         lab.Computer.SaysThatItRuns = false;
         lab.Computer.Core!.End(7);
-        await startsAgain.Task.WaitAsync(FakeTorLab.Patience, Cancel);
+        await startsAgain.Task.InTimeAsync();
 
         Assert.Null(await lab.Clock.RunUntilAsync(host.TellTorReadyAsync(ready: false), secondsPerStep: 1));
 
@@ -194,7 +193,7 @@ public sealed class TunnelHostTests
             if (happened is HelperEvent.LogLine) cancel.Cancel();
         };
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => host.StartAsync(HelperLab.Plan(), block: false, cancel.Token).WaitAsync(FakeTorLab.Patience, Cancel));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => host.StartAsync(HelperLab.Plan(), block: false, cancel.Token).InTimeAsync());
 
         lab.NothingIsLeft();
         lab.Computer.NamesComeFromTunnel = true;
@@ -214,11 +213,11 @@ public sealed class TunnelHostTests
             if (happened is HelperEvent.LogLine) starts.TrySetResult();
         };
         var starting = host.StartAsync(HelperLab.Plan(), block: false, Cancel);
-        await starts.Task.WaitAsync(FakeTorLab.Patience, Cancel);
+        await starts.Task.InTimeAsync();
 
         await lab.EndAppAsync();
 
-        Assert.Equal(ReasonCode.TunnelStopped, (await starting.WaitAsync(FakeTorLab.Patience, Cancel))!.Code);
+        Assert.Equal(ReasonCode.TunnelStopped, (await starting.InTimeAsync())!.Code);
     }
 
     /// <summary>A broken network without a word was the worst of it (3.13).</summary>
@@ -234,7 +233,7 @@ public sealed class TunnelHostTests
 
         await lab.EndAppAsync();
 
-        Assert.Equal(ReasonCode.TunnelStopped, (await lost.Task.WaitAsync(FakeTorLab.Patience, Cancel)).Code);
+        Assert.Equal(ReasonCode.TunnelStopped, (await lost.Task.InTimeAsync()).Code);
         Assert.Equal(ReasonCode.TunnelStopped, (await host.StartAsync(HelperLab.Plan(), block: false, Cancel))!.Code);
 
         await using var next = new HelperLab { Computer = lab.Computer };

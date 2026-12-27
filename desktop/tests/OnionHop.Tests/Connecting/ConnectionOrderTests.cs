@@ -142,7 +142,7 @@ public sealed class ConnectionOrderTests
             return BridgeTestResult.None;
         };
         await bench.ConnectAsync(ConnectionBench.Bridges(BridgePolicy.Always, "RU"));
-        await testing.Task;
+        await testing.Task.InTimeAsync();
         bench.Time.Advance(TimeSpan.FromMinutes(1));
 
         await bench.UntilAsync<ConnectionState.Connected>();

@@ -57,7 +57,7 @@ internal sealed class WholeConnection : IAsyncDisposable
     public int Running => EngineBench.Running(_computer.Programs);
 
     /// <summary>Fails if the connection does before.</summary>
-    public async Task<Snapshot> UntilAsync(Func<Snapshot, bool> isIt, TimeSpan limit)
+    public async Task<Snapshot> UntilAsync(Func<Snapshot, bool> isIt, TimeSpan? limit = null)
     {
         var started = Stopwatch.GetTimestamp();
         while (true)
@@ -65,13 +65,13 @@ internal sealed class WholeConnection : IAsyncDisposable
             var shot = Service.Current;
             if (isIt(shot)) return shot;
             if (shot.State is ConnectionState.Failed failed) throw new InvalidOperationException($"The connection has failed: {failed.Report.Main}");
-            if (Stopwatch.GetElapsedTime(started) > limit) throw new TimeoutException($"Still {shot.State.GetType().Name}, {shot.Attempts.LastOrDefault()?.Percent} percent");
+            if (Stopwatch.GetElapsedTime(started) > (limit ?? Patience.Limit)) throw new TimeoutException($"Still {shot.State.GetType().Name}, {shot.Attempts.LastOrDefault()?.Percent} percent");
             await Task.Delay(20, TestContext.Current.CancellationToken);
         }
     }
 
     /// <summary>With the address of the exit, which a new connection does not know for a moment, if the engine tells its route at all.</summary>
-    public Task<Snapshot> ConnectedAsync(TimeSpan limit) => UntilAsync(
+    public Task<Snapshot> ConnectedAsync(TimeSpan? limit = null) => UntilAsync(
         shot => shot is { State: ConnectionState.Connected { Exit: not null }, Route.Knowledge: RouteKnowledge.Known }
             or { State: ConnectionState.Connected { Exit: null }, Route.Knowledge: RouteKnowledge.EngineDoesNotTell },
         limit);

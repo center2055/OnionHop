@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using OnionHop.Core.Bridges;
 
@@ -166,14 +165,15 @@ public sealed class BridgeTextTests
         Assert.Equal(4, BridgeText.Read(JsonSerializer.Serialize(JsonDocument.Parse(answer))).Length);
     }
 
+    /// <summary>If each entry counted the lines from the beginning again, this would take many minutes on any computer.</summary>
     [Fact]
-    public void A_big_text_is_read_in_a_moment()
+    public async Task A_big_text_is_read_in_a_moment()
     {
-        var json = "[" + string.Join(",\n", Enumerable.Repeat($"\"{new string('x', 60)}\"", 100_000)) + "]";
-        var watch = Stopwatch.StartNew();
+        var json = "[" + string.Join(",\n", Enumerable.Repeat($"\"{new string('x', 60)}\"", 400_000)) + "]";
 
-        Assert.Equal(100_000, BridgeText.Split(json)[^1].Number);
-        Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(3));
+        var lines = await Task.Run(() => BridgeText.Split(json), TestContext.Current.CancellationToken).InTimeAsync();
+
+        Assert.Equal(400_000, lines[^1].Number);
     }
 
     /// <summary>Somebody who copies only a part of it still gets the bridges in that part.</summary>

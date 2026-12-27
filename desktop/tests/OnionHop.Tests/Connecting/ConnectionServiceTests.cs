@@ -167,7 +167,7 @@ public sealed class ConnectionServiceTests
         Assert.Null(await bench.ApplyAsync(ConnectionBench.OnlyPorts));
         Assert.Single(bench.Engine.Starts);
         gate.SetResult();
-        await disconnected;
+        await disconnected.InTimeAsync();
         Assert.Equal(new Coverage.PortOnly(), (await bench.UntilAsync<ConnectionState.Connected>()).Coverage);
 
         Assert.Equal(["Disconnecting", "Off", "Preparing"], bench.States.SkipWhile(state => state != "Disconnecting").Take(3));
@@ -192,7 +192,7 @@ public sealed class ConnectionServiceTests
             gate.Wait(TimeSpan.FromSeconds(10));
         };
         await bench.ConnectAsync();
-        await held.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await held.Task.InTimeAsync();
         var clicked = bench.ConnectAsync();
         var applied = bench.Service.ApplyAsync(ConnectionBench.OnlyPorts);
         var disconnected = thenDisconnect ? bench.DisconnectAsync() : Task.CompletedTask;
@@ -211,7 +211,7 @@ public sealed class ConnectionServiceTests
         {
             Assert.Equal(new Coverage.PortOnly(), (await bench.UntilAsync<ConnectionState.Connected>()).Coverage);
             Assert.Contains("Failed", bench.States);
-            await applied;
+            await applied.InTimeAsync();
         }
     }
 
@@ -224,7 +224,7 @@ public sealed class ConnectionServiceTests
         await bench.ConnectedAsync();
         var clicks = Task.WhenAll(bench.DisconnectAsync(), bench.ConnectAsync(), bench.DisconnectAsync());
         gate.SetResult();
-        await clicks;
+        await clicks.InTimeAsync();
 
         Assert.IsType<ConnectionState.Off>(bench.Service.Current.State);
         Assert.Single(bench.Engine.Starts);
@@ -253,7 +253,7 @@ public sealed class ConnectionServiceTests
 
         await Assert.ThrowsAsync<ObjectDisposedException>(() => bench.ConnectAsync());
         gate.SetResult();
-        await closed;
+        await closed.InTimeAsync();
         Assert.Single(bench.Engine.Starts);
     }
 

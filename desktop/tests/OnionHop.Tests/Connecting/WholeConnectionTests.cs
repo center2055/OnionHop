@@ -77,23 +77,23 @@ public sealed class WholeConnectionTests : IAsyncLifetime
     {
         var service = _whole.Service;
         await service.ConnectAsync(_whole.Request);
-        var first = await _whole.ConnectedAsync(FakeTorLab.Patience);
+        var first = await _whole.ConnectedAsync();
         Assert.Equal("192.0.2.7", ((ConnectionState.Connected)first.State).Exit?.Address.ToString());
         Assert.Equal("192.0.2.7", await _whole.OpenAsync(Page));
 
         Assert.IsType<NewRouteResult.Taken>(await service.NewRouteAsync());
-        await _whole.ConnectedAsync(FakeTorLab.Patience);
+        await _whole.ConnectedAsync();
 
         var abroad = _whole.Request with { Route = new RouteChoice(null, new RelayPin.Country("us")) };
         Assert.Null(await service.ApplyAsync(abroad));
-        Assert.Equal("US", (await _whole.UntilAsync(shot => shot.State is ConnectionState.Connected { Exit.Country: "US" }, FakeTorLab.Patience)).Route.Exit?.Country);
+        Assert.Equal("US", (await _whole.UntilAsync(shot => shot.State is ConnectionState.Connected { Exit.Country: "US" })).Route.Exit?.Country);
         Assert.Equal(ReasonCode.CountryHasNoExit, (await service.ApplyAsync(abroad with { Route = new RouteChoice(null, new RelayPin.Country("aq")) }))?.Code);
-        await _whole.UntilAsync(shot => shot.Traffic is { Down: > 0 }, FakeTorLab.Patience);
+        await _whole.UntilAsync(shot => shot.Traffic is { Down: > 0 });
 
         _whole.KillEngine();
         // This Tor is back so soon that a look now and then can miss it.
-        await _whole.UntilAsync(_ => _whole.Shown.Any(shot => shot.State is ConnectionState.Reconnecting), FakeTorLab.Patience);
-        var again = await _whole.ConnectedAsync(FakeTorLab.Patience);
+        await _whole.UntilAsync(_ => _whole.Shown.Any(shot => shot.State is ConnectionState.Reconnecting));
+        var again = await _whole.ConnectedAsync();
         Assert.Equal((first.Ports!.Socks, first.Ports.Http), (again.Ports!.Socks, again.Ports.Http));
         Assert.Equal("US", ((ConnectionState.Connected)again.State).Exit?.Country);
         Assert.Equal("192.0.2.7", await _whole.OpenAsync(Page));

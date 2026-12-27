@@ -231,7 +231,7 @@ public sealed class StartTests : IAsyncDisposable
         {
             await app.GreetAsync();
             await app.SendAsync([5, 1, 0, .. RawSocks.Target("example.org", 443)]);
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => tor.Exited.WaitAsync(FakeTorLab.Patience, TestContext.Current.CancellationToken));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => tor.Exited.InTimeAsync());
         }
         await Assert.ThrowsAnyAsync<SocketException>(() => RawSocks.ConnectAsync(port));
     }
@@ -243,7 +243,7 @@ public sealed class StartTests : IAsyncDisposable
         var tor = FakeTorProcess.Start(_lab.Torrc(), ReadyScripts.GoodDirectStart, new BrokenClock());
         using var control = await FakeTorLab.ReadyAsync(tor);
         await control.AskAsync("SIGNAL SHUTDOWN");
-        await Assert.ThrowsAsync<InvalidOperationException>(() => tor.Exited.WaitAsync(FakeTorLab.Patience, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => tor.Exited.InTimeAsync());
     }
 
     [Fact]

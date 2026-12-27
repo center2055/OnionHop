@@ -3,7 +3,6 @@ using System.Net;
 using System.Net.Sockets;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Testing;
-using OnionHop.Tests.Engines;
 using OnionHop.Tests.FakeTorTests;
 
 namespace OnionHop.Tests.Bridges.Testing;
@@ -35,7 +34,7 @@ public sealed class UdpCheckTests : IDisposable
     public async Task One_server_that_answers_is_enough()
     {
         _ = AnswerAsync(question => [1, 1, 0, 0, .. question.AsSpan(4, 16)]);
-        Assert.True(await Check.AnybodyAnswersAsync(["damaged::", "stun:127.0.0.1:1", Server], Cancel).WaitAsync(FakeTorLab.Patience, Cancel));
+        Assert.True(await Check.AnybodyAnswersAsync(["damaged::", "stun:127.0.0.1:1", Server], Cancel).InTimeAsync());
         Assert.True(_questions.TryPeek(out var question));
         Assert.Equal([0, 1, 0, 0, 0x21, 0x12, 0xA4, 0x42], question[..8]);
         Assert.Equal(20, question.Length);
@@ -57,7 +56,7 @@ public sealed class UdpCheckTests : IDisposable
     {
         _ = AnswerAsync(_ => answersWrong ? [1, 1, 0, 0, 0x21, 0x12, 0xA4, 0x42, .. new byte[12]] : null);
         var check = Check.AnybodyAnswersAsync([Server], Cancel);
-        await EngineBench.UntilAsync(() => !_questions.IsEmpty);
+        await Patience.UntilAsync(() => !_questions.IsEmpty);
         Assert.False(await _time.RunUntilAsync(check, secondsPerStep: 1));
         Assert.True(_time.Passed <= TimeSpan.FromSeconds(5), $"It took {_time.Passed}.");
     }
@@ -66,7 +65,7 @@ public sealed class UdpCheckTests : IDisposable
     [Fact]
     public async Task Nobody_at_home_is_asked()
     {
-        Assert.False(await new UdpCheck(PublicInternet.Holds, _time).AnybodyAnswersAsync([Server, "stun:192.168.1.1:3478", "stun:localhost:3478"], Cancel).WaitAsync(FakeTorLab.Patience, Cancel));
+        Assert.False(await new UdpCheck(PublicInternet.Holds, _time).AnybodyAnswersAsync([Server, "stun:192.168.1.1:3478", "stun:localhost:3478"], Cancel).InTimeAsync());
         Assert.Equal(0, _server.Available);
     }
 
@@ -76,7 +75,7 @@ public sealed class UdpCheckTests : IDisposable
         using var stop = new CancellationTokenSource();
         var check = Check.AnybodyAnswersAsync([Server], stop.Token);
         await stop.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => check.WaitAsync(FakeTorLab.Patience, Cancel));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => check.InTimeAsync());
     }
 
     /// <param name="answer">Null: it says nothing.</param>

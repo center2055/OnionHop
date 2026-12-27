@@ -2,7 +2,6 @@ using System.Net;
 using Microsoft.Extensions.Time.Testing;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Engines;
-using OnionHop.Tests.FakeTorTests;
 
 namespace OnionHop.Tests.Engines;
 
@@ -24,8 +23,8 @@ public sealed class ArtiHopEngineTests : SessionTests
 
         Assert.Equal([5, 15, 45, 95, 100], seen);
         await session.DisposeAsync();
-        Assert.Equal(new Reason(ReasonCode.EngineStopped, "OnionHop has ended it"), await session.Exited);
-        await EngineBench.UntilAsync(() => Bench.Running() == 0);
+        Assert.Equal(new Reason(ReasonCode.EngineStopped, "OnionHop has ended it"), await session.Exited.InTimeAsync());
+        await Patience.UntilAsync(() => Bench.Running() == 0);
         Assert.False(File.Exists(Config));
     }
 
@@ -39,7 +38,7 @@ public sealed class ArtiHopEngineTests : SessionTests
         Assert.Null(await session.TakeNewRouteAsync(Cancel));
         Assert.Equal(new Reason(ReasonCode.ConfigRefused, "ERR not a two-letter country code or auto"), await session.ChangeExitAsync(new RelayPin.Country("zz"), Cancel));
         Assert.Equal(ReasonCode.CountryHasNoExit, (await session.ChangeExitAsync(new RelayPin.Country("aq"), Cancel))!.Code);
-        await EngineBench.UntilAsync(() => Bench.Log.Contains("ArtiHop: INFO artihop::control: EXITCOUNTRY zz"));
+        await Patience.UntilAsync(() => Bench.Log.Contains("ArtiHop: INFO artihop::control: EXITCOUNTRY zz"));
         Assert.Equal(["EXITCOUNTRY de", "EXITCOUNTRY auto", "NEWNYM", "EXITCOUNTRY zz"], Bench.Log.Where(line => line.Contains("control: ", StringComparison.Ordinal)).Select(line => line.Split("control: ")[1]).Where(line => !line.StartsWith("control", StringComparison.Ordinal)));
     }
 
@@ -98,7 +97,7 @@ public sealed class ArtiHopEngineTests : SessionTests
     public async Task Its_own_end_has_a_reason()
     {
         var session = await Bench.StartArtiHopAsync(null, "WARN artihop::tor_client: bootstrap is blocked blockage=\"Clock is skewed.\"", "Error: failed to bootstrap the Tor client", "exit 3");
-        Assert.Equal(new Reason(ReasonCode.EngineStopped, "It ended with code 3. Error: failed to bootstrap the Tor client"), await session.Exited.WaitAsync(FakeTorLab.Patience, Cancel));
+        Assert.Equal(new Reason(ReasonCode.EngineStopped, "It ended with code 3. Error: failed to bootstrap the Tor client"), await session.Exited.InTimeAsync());
         Assert.Contains(await session.Progress.ToListAsync(Cancel), progress => progress.Problem?.Code == ReasonCode.ClockWrong);
         Assert.Equal(ReasonCode.EngineStopped, (await session.TakeNewRouteAsync(Cancel))!.Code);
         Assert.False(File.Exists(Config));
@@ -113,7 +112,7 @@ public sealed class ArtiHopEngineTests : SessionTests
         var session = await bench.StartArtiHopAsync(null, "INFO artihop::tor_client: bootstrap progress: 15%: fetching a consensus percent=15");
         var asked = session.TakeNewRouteAsync(Cancel);
         await session.DisposeAsync();
-        Assert.Equal(ReasonCode.EngineStopped, (await asked.WaitAsync(FakeTorLab.Patience, Cancel))!.Code);
+        Assert.Equal(ReasonCode.EngineStopped, (await asked.InTimeAsync())!.Code);
     }
 
     [Fact]

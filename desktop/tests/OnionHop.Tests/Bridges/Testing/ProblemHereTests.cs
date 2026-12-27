@@ -2,8 +2,6 @@ using System.Text;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
-using OnionHop.Tests.Engines;
-using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Net;
 
 namespace OnionHop.Tests.Bridges.Testing;
@@ -135,9 +133,9 @@ public sealed class ProblemHereTests : IAsyncDisposable
         _internet.Site("site1.example", "198.51.100.1", Servers.Website("site1.example", Servers.Switching));
         _internet.SilentForProgram.Add("2001:db8::1");
         var test = _internet.Tester().TestAsync([.. Enumerable.Range(1, 3).Select(Obfs4), WebTunnel(1)], new TestLimits(24, 10, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(5)), null, Cancel);
-        await EngineBench.UntilAsync(() => _internet.ProgramQuestions.Count == 6);
+        await Patience.UntilAsync(() => _internet.ProgramQuestions.Count == 6);
         _internet.Time.Advance(TimeSpan.FromSeconds(4));
-        var report = await test.WaitAsync(FakeTorLab.Patience, Cancel);
+        var report = await test.InTimeAsync();
         Assert.Null(report.Problem);
         Assert.Equal(WebTunnel(1), Assert.Single(report.Answered));
     }

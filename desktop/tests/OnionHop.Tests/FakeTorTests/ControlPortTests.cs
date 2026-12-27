@@ -108,7 +108,7 @@ public sealed class ControlPortTests : IAsyncDisposable
         var noise = tor.PlayAsync([.. Enumerable.Range(0, 2000).Select(i => new LogLine(LogLevel.Notice, $"line {i}"))]);
         for (int i = 0; i < 200; i++)
             Assert.StartsWith("r exittwo", await control.InfoAsync("ns/id/" + SecondExit), StringComparison.Ordinal);
-        await noise;
+        await noise.InTimeAsync();
         for (int i = 0; i < 2000; i++)
             Assert.Equal($"650 NOTICE line {i}\r\n", await control.NextEventAsync());
     }

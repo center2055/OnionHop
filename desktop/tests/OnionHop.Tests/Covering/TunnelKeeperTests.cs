@@ -46,7 +46,7 @@ public sealed class TunnelKeeperTests : IAsyncDisposable
         _host.Say(Says(TunnelState.Off));
         var start = _keeper.StartAsync(Needs, TestContext.Current.CancellationToken);
         _maySay.SetResult();
-        Assert.Null(await start);
+        Assert.Null(await start.InTimeAsync());
         await _keeper.DisposeAsync();
 
         Assert.Empty(_posted);
@@ -60,7 +60,7 @@ public sealed class TunnelKeeperTests : IAsyncDisposable
         _host.Say(Says(TunnelState.Running));
         var end = _keeper.EndAsync(keepBlock: false);
         _maySay.SetResult();
-        await end;
+        await end.InTimeAsync();
         await _keeper.DisposeAsync();
 
         Assert.Empty(_posted);
@@ -87,7 +87,7 @@ public sealed class TunnelKeeperTests : IAsyncDisposable
         var look = _keeper.CheckAsync(TestContext.Current.CancellationToken);
         _maySay.SetResult();
 
-        Assert.Equal(ReasonCode.TunnelStopped, (await look)?.Code);
+        Assert.Equal(ReasonCode.TunnelStopped, (await look.InTimeAsync())?.Code);
 
         // The next one has nothing to do with that.
         Assert.Null(await _keeper.StartAsync(Needs with { Request = Needs.Request with { Block = true } }, TestContext.Current.CancellationToken));

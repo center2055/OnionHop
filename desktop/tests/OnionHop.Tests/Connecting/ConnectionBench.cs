@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Time.Testing;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Computer;
@@ -18,9 +19,6 @@ namespace OnionHop.Tests.Connecting;
 /// <summary>A connection service among fakes, and a list of everything it has shown. Only the HTTP proxy is real, on any free port.</summary>
 internal sealed class ConnectionBench : IAsyncDisposable
 {
-    /// <summary>Only so that a broken test ends. Nothing here waits for real time.</summary>
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
-
     private readonly ConcurrentQueue<Snapshot> _shown = new();
     private readonly string _folder = Directory.CreateTempSubdirectory("connection-").FullName;
     private int _filesInUse;
@@ -173,7 +171,7 @@ internal sealed class ConnectionBench : IAsyncDisposable
         return null;
     }
 
-    public async Task<Snapshot> UntilAsync(Func<Snapshot, bool> isIt)
+    public async Task<Snapshot> UntilAsync(Func<Snapshot, bool> isIt, [CallerArgumentExpression(nameof(isIt))] string what = "")
     {
         var found = new TaskCompletionSource<Snapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
         void Look(Snapshot shot)
@@ -185,7 +183,7 @@ internal sealed class ConnectionBench : IAsyncDisposable
         Look(Service.Current);
         try
         {
-            return await found.Task.WaitAsync(Patience, TestContext.Current.CancellationToken);
+            return await found.Task.InTimeAsync($"{what}. It stays at {Service.Current}, after {string.Join(", ", Calls.All)}");
         }
         finally
         {
@@ -193,7 +191,7 @@ internal sealed class ConnectionBench : IAsyncDisposable
         }
     }
 
-    public Task<Snapshot> UntilAsync<TState>() where TState : ConnectionState => UntilAsync(shot => shot.State is TState);
+    public Task<Snapshot> UntilAsync<TState>() where TState : ConnectionState => UntilAsync(shot => shot.State is TState, typeof(TState).Name);
 
     /// <summary>
     /// Until it is connected for this many times. The count of the engines does not tell: a new one starts a moment before the
@@ -224,12 +222,12 @@ internal sealed class ConnectionBench : IAsyncDisposable
         }
     }
 
-    public Task ConnectAsync(ConnectionRequest? request = null) => Service.ConnectAsync(request ?? Request).WaitAsync(Patience, CancellationToken.None);
+    public Task ConnectAsync(ConnectionRequest? request = null) => Service.ConnectAsync(request ?? Request).InTimeAsync();
 
     /// <summary>The answer to other wishes, which can take until the user has answered a question.</summary>
-    public Task<Reason?> ApplyAsync(ConnectionRequest request) => Service.ApplyAsync(request).WaitAsync(Patience, CancellationToken.None);
+    public Task<Reason?> ApplyAsync(ConnectionRequest request) => Service.ApplyAsync(request).InTimeAsync();
 
-    public Task DisconnectAsync() => Service.DisconnectAsync().WaitAsync(Patience, CancellationToken.None);
+    public Task DisconnectAsync() => Service.DisconnectAsync().InTimeAsync();
 
     public async Task<Snapshot> ConnectedAsync(ConnectionRequest? request = null)
     {
@@ -249,7 +247,7 @@ internal sealed class ConnectionBench : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await Service.DisposeAsync().AsTask().WaitAsync(Patience, CancellationToken.None);
+        await Service.DisposeAsync().AsTask().InTimeAsync();
         if (Interlocked.Exchange(ref _isDeleted, true)) return;
         Directory.Delete(_folder, recursive: true);
     }

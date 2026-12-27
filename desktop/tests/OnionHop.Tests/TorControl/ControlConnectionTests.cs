@@ -43,7 +43,7 @@ public sealed class ControlConnectionTests : IAsyncLifetime
             await SayAsync($"650 STREAM {number} NEW\r\n250-answer={number}\r\n250 OK\r\n");
         }
 
-        var answers = await Task.WhenAll(asked).WaitAsync(FakeTorLab.Patience, Cancel);
+        var answers = await Task.WhenAll(asked).InTimeAsync();
         Assert.Equal(Enumerable.Range(0, 50).Select(number => $"{number}"), answers.Select(answer => answer.Value("answer")));
         for (var i = 0; i < 50; i++) Assert.True((await _control.Events.ReadAsync(Cancel)).IsEvent);
     }
@@ -58,7 +58,7 @@ public sealed class ControlConnectionTests : IAsyncLifetime
             await Task.Delay(1, Cancel);
         }
 
-        Assert.Equal("0.4.9.18", (await asked.WaitAsync(FakeTorLab.Patience, Cancel)).Value("version"));
+        Assert.Equal("0.4.9.18", (await asked.InTimeAsync()).Value("version"));
     }
 
     /// <summary>In 3.x the late answer went to the next question, and all after that were wrong.</summary>
@@ -79,7 +79,7 @@ public sealed class ControlConnectionTests : IAsyncLifetime
         Assert.DoesNotContain("second", error.Message, StringComparison.Ordinal);
 
         await SayAsync("250 one\r\n250 two\r\n250 three\r\n");
-        Assert.Equal("three", (await patient.WaitAsync(FakeTorLab.Patience, Cancel)).Text);
+        Assert.Equal("three", (await patient.InTimeAsync()).Text);
     }
 
     /// <summary>Then a stop must not wait forever either. How much the system takes before a write waits is different everywhere.</summary>
@@ -90,7 +90,7 @@ public sealed class ControlConnectionTests : IAsyncLifetime
         await Task.Delay(200, Cancel);
         asked.Add(_control.AskAsync("SIGNAL HALT", TimeSpan.FromSeconds(3), Cancel));
         _time.Advance(TimeSpan.FromSeconds(10));
-        var errors = await Task.WhenAll(asked.Select(question => Record.ExceptionAsync(() => question).AsTask())).WaitAsync(FakeTorLab.Patience, Cancel);
+        var errors = await Task.WhenAll(asked.Select(question => Record.ExceptionAsync(() => question).AsTask())).InTimeAsync();
         Assert.All(errors, error => Assert.IsType<TimeoutException>(error));
     }
 
@@ -105,9 +105,9 @@ public sealed class ControlConnectionTests : IAsyncLifetime
         await SayAsync(lastWords);
         if (!lastWords.EndsWith('\n')) _tor.Close();
 
-        foreach (var question in asked) await Assert.ThrowsAsync<IOException>(() => question.WaitAsync(FakeTorLab.Patience, Cancel));
+        foreach (var question in asked) await Assert.ThrowsAsync<IOException>(() => question.InTimeAsync());
         await Assert.ThrowsAsync<IOException>(() => _control.AskAsync("GETINFO c", Cancel));
-        Assert.False(await _control.Events.WaitToReadAsync(Cancel).AsTask().WaitAsync(FakeTorLab.Patience, Cancel));
+        Assert.False(await _control.Events.WaitToReadAsync(Cancel).AsTask().InTimeAsync());
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public sealed class ControlConnectionTests : IAsyncLifetime
         await Assert.ThrowsAsync<IOException>(() => ControlConnection.OpenAsync(FakeTorLab.FreePort(), _time, Cancel));
     }
 
-    private async Task<string> HearAsync() => (await _heard.ReadLineAsync(Cancel).AsTask().WaitAsync(FakeTorLab.Patience, Cancel))!;
+    private async Task<string> HearAsync() => (await _heard.ReadLineAsync(Cancel).AsTask().InTimeAsync())!;
 
     private async Task SayAsync(string text) => await _tor.SendAsync(Encoding.ASCII.GetBytes(text), Cancel);
 }

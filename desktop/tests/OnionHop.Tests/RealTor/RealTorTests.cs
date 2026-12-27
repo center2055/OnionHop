@@ -203,11 +203,11 @@ public sealed partial class RealTorTests : IAsyncLifetime
     {
         SkipWithoutArtiHop(kind);
         using var owner = KilledOwner.Start(kind, _bench.Folders.Root, _bench.Port);
-        await EngineBench.UntilAsync(() => _bench.Running() > 1, TimeSpan.FromSeconds(60));
+        await Patience.UntilAsync(() => _bench.Running() > 1);
         owner.Kill();
         await owner.WaitForExitAsync(Cancel);
         var began = Stopwatch.GetTimestamp();
-        await EngineBench.UntilAsync(() => _bench.Running() == 0, TimeSpan.FromSeconds(20));
+        await Patience.UntilAsync(() => _bench.Running() == 0);
         RealBench.Say($"all gone {Stopwatch.GetElapsedTime(began).TotalSeconds:0.0} s after OnionHop");
     }
 

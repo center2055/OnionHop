@@ -359,7 +359,7 @@ public sealed class SocksPortTests : IAsyncDisposable
         Assert.Equal("1 NEW 0 example.org:443", await control.InfoAsync("stream-status"));
         Assert.False(reply.IsCompleted);
         await tor.PlayAsync(new Phase("done"));
-        Assert.Equal(Good, await reply);
+        Assert.Equal(Good, await reply.InTimeAsync());
     }
 
     [Fact]
@@ -505,7 +505,7 @@ public sealed class SocksPortTests : IAsyncDisposable
             await Task.Delay(200, TestContext.Current.CancellationToken);
             Assert.InRange(int.Parse(await control.InfoAsync("traffic/written"), CultureInfo.InvariantCulture), 1, 29_999_999);
             await control.AskAsync("CLOSECIRCUIT 1");
-            await sending;
+            await sending.InTimeAsync();
             Assert.Empty(await app.ReadToEndAsync());
         }
         await control.AskAsync("SIGNAL HALT");
@@ -522,7 +522,7 @@ public sealed class SocksPortTests : IAsyncDisposable
         new Random(1).NextBytes(data);
         var sending = app.SendAsync(data);
         Assert.Equal(data, await app.ReadAsync(data.Length));
-        await sending;
+        await sending.InTimeAsync();
     }
 
     public async ValueTask DisposeAsync()

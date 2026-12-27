@@ -204,7 +204,7 @@ public sealed class ScanTests : IAsyncDisposable
         var run = _bench.StartAsync("scan", "custom");
         await _bench.UntilAsync(() => !_internet.Contacted.IsEmpty, "a contact");
         _bench.Stop();
-        Assert.Equal(ExitCodes.Stopped, await run);
+        Assert.Equal(ExitCodes.Stopped, await run.InTimeAsync());
         await using var data = await OpenAsync();
         Assert.Null(Assert.Single(data.Bridges.Current.All).Test);
     }
@@ -217,7 +217,7 @@ public sealed class ScanTests : IAsyncDisposable
         using var reader = new SilentReader("connect");
         _bench.Input = reader;
         var run = _bench.StartAsync();
-        await reader.Asked;
+        await reader.Asked.InTimeAsync();
         var gate = new TaskCompletionSource();
         _bench.Engine.OnStart = _ => gate.Task;
         _bench.Engine.Session.Exit(ReasonCode.EngineStopped);
@@ -228,7 +228,7 @@ public sealed class ScanTests : IAsyncDisposable
         Assert.Empty(_internet.Contacted);
         _bench.Stop();
         gate.SetResult();
-        await run;
+        await run.InTimeAsync();
     }
 
     [Fact]

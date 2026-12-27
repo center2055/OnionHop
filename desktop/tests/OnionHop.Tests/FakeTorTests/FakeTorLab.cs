@@ -9,9 +9,6 @@ namespace OnionHop.Tests.FakeTorTests;
 /// <summary>A folder of its own for one test, and the FakeTors that run in it.</summary>
 public sealed class FakeTorLab : IAsyncDisposable
 {
-    /// <summary>Nothing here takes that long, also on a computer that is busy. It only turns a hanging test into a red one.</summary>
-    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
-
     private readonly List<FakeTorProcess> _running = [];
 
     public FakeTorLab() => Folder = Directory.CreateTempSubdirectory("faketor-").FullName;
@@ -43,10 +40,10 @@ public sealed class FakeTorLab : IAsyncDisposable
     }
 
     /// <summary>Not at once: on Linux a program that another test just starts has a copy of every open port until it runs.</summary>
-    public static Task UntilFreeAsync(int port) => EngineBench.UntilAsync(() => IsFree(port));
+    public static Task UntilFreeAsync(int port) => Patience.UntilAsync(() => IsFree(port));
 
     /// <summary>Windows also keeps some for itself.</summary>
-    private static bool IsFree(int port)
+    public static bool IsFree(int port)
     {
         using var probe = new TcpListener(IPAddress.Loopback, port) { ExclusiveAddressUse = true };
         try
@@ -88,7 +85,7 @@ public sealed class FakeTorLab : IAsyncDisposable
 
     public static Task<RawSocks> AppAsync(FakeTorProcess tor) => RawSocks.ConnectAsync(tor.SocksPort);
 
-    public static Task<int> ExitCodeAsync(FakeTorProcess tor) => tor.Exited.WaitAsync(Patience, TestContext.Current.CancellationToken);
+    public static Task<int> ExitCodeAsync(FakeTorProcess tor) => tor.Exited.InTimeAsync();
 
     public async ValueTask DisposeAsync()
     {

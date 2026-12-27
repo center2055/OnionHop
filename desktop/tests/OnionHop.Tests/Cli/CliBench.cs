@@ -17,9 +17,6 @@ namespace OnionHop.Tests.Cli;
 /// <summary>The command line with a connection among fakes and an empty folder for the settings.</summary>
 internal sealed class CliBench : IAsyncDisposable
 {
-    /// <summary>Only so that a broken test ends.</summary>
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
-
     private readonly CallLog _output = new();
     private readonly CallLog _errors = new();
     private readonly CancellationTokenSource _stop = new();
@@ -72,7 +69,7 @@ internal sealed class CliBench : IAsyncDisposable
 
     public void Stop() => _stop.Cancel();
 
-    public Task<int> RunAsync(params string[] arguments) => StartAsync(arguments).WaitAsync(Patience, CancellationToken.None);
+    public Task<int> RunAsync(params string[] arguments) => StartAsync(arguments).InTimeAsync();
 
     /// <summary>Types these lines at the prompt, then the input ends.</summary>
     public Task<int> TypeAsync(params string[] lines)
@@ -102,15 +99,7 @@ internal sealed class CliBench : IAsyncDisposable
     /// <summary>Waits until this stands in the output or the errors.</summary>
     public Task SeesAsync(string text) => UntilAsync(() => (Output + Errors).Contains(text, StringComparison.Ordinal), text);
 
-    public async Task UntilAsync(Func<bool> isSo, string what)
-    {
-        using var over = new CancellationTokenSource(Patience);
-        while (!isSo())
-        {
-            Assert.False(over.IsCancellationRequested, $"Never seen: {what}\n{Output}\n{Errors}");
-            await Task.Delay(5, CancellationToken.None);
-        }
-    }
+    public Task UntilAsync(Func<bool> isSo, string what) => Patience.UntilAsync(isSo, () => $"{Output}\n{Errors}", what);
 
     public async ValueTask DisposeAsync()
     {

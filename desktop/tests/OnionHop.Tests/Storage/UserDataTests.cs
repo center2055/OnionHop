@@ -192,7 +192,7 @@ public sealed class UserDataTests : IDisposable
         held.Dispose();
         while (!opening.IsCompleted) time.Advance(TimeSpan.FromMilliseconds(100));
 
-        await using var late = await opening;
+        await using var late = await opening.InTimeAsync();
         Assert.Equal(BridgeUse.Always, late.Settings.Current.Get(SettingsRegistry.Bridges));
         Assert.Empty(late.ClosedFiles);
     }

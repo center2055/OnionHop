@@ -1,59 +1,21 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using OnionHop.Tests.FakeTorTests;
 
 namespace OnionHop.Tests.Net;
 
 /// <summary>A website on this computer that does for each visitor what the test says.</summary>
-internal sealed class ScriptedSite : IAsyncDisposable
+internal sealed class ScriptedSite(Func<Visitor, Task> serve) : IAsyncDisposable
 {
-    private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
-    private readonly Func<Visitor, Task> _serve;
-    private readonly Task _accepting;
-
-    public ScriptedSite(Func<Visitor, Task> serve)
+    private readonly LocalService _service = new(async (stream, _) =>
     {
-        _serve = serve;
-        _listener.Start();
-        EndPoint = (IPEndPoint)_listener.LocalEndpoint;
-        _accepting = AcceptAsync();
-    }
+        using var visitor = new Visitor(stream.Socket);
+        await serve(visitor);
+    });
 
-    public IPEndPoint EndPoint { get; }
+    public IPEndPoint EndPoint => _service.EndPoint;
 
-    public async ValueTask DisposeAsync()
-    {
-        _listener.Dispose();
-        await _accepting.WaitAsync(FakeTorLab.Patience);
-    }
-
-    private async Task AcceptAsync()
-    {
-        var visits = new List<Task>();
-        try
-        {
-            while (true) visits.Add(ServeAsync(await _listener.AcceptSocketAsync()));
-        }
-        catch (Exception error) when (error is SocketException or InvalidOperationException)
-        {
-            // The listener was closed, while it waited or just before.
-            await Task.WhenAll(visits);
-        }
-    }
-
-    private async Task ServeAsync(Socket socket)
-    {
-        using var visitor = new Visitor(socket);
-        try
-        {
-            await _serve(visitor);
-        }
-        catch (IOException)
-        {
-            // The visitor is gone, which some tests want.
-        }
-    }
+    public ValueTask DisposeAsync() => _service.DisposeAsync();
 }
 
 /// <summary>One end of a connection, for a test that wants to see every byte.</summary>
@@ -75,7 +37,7 @@ internal sealed class Visitor(Socket socket) : IDisposable
         return new Visitor(socket);
     }
 
-    public Task SendAsync(string text) => _stream.WriteAsync(Encoding.Latin1.GetBytes(text)).AsTask().WaitAsync(FakeTorLab.Patience);
+    public Task SendAsync(string text) => _stream.WriteAsync(Encoding.Latin1.GetBytes(text)).AsTask().InTimeAsync();
 
     /// <summary>Says that nothing more comes, and still listens.</summary>
     public void EndSending() => socket.Shutdown(SocketShutdown.Send);
@@ -127,7 +89,7 @@ internal sealed class Visitor(Socket socket) : IDisposable
 
     private async Task<bool> ReadMoreAsync()
     {
-        var count = await _stream.ReadAsync(_buffer).AsTask().WaitAsync(FakeTorLab.Patience);
+        var count = await _stream.ReadAsync(_buffer).AsTask().InTimeAsync();
         _ahead += Encoding.Latin1.GetString(_buffer, 0, count);
         return count > 0;
     }

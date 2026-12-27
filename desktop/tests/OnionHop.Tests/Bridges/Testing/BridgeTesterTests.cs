@@ -2,8 +2,6 @@ using System.Net;
 using System.Text;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Testing;
-using OnionHop.Tests.Engines;
-using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Net;
 
 namespace OnionHop.Tests.Bridges.Testing;
@@ -163,7 +161,7 @@ public sealed class BridgeTesterTests : IAsyncDisposable
             isAlone.SetResult();
         }));
         Assert.Equal(TestAnswer.Silent, await _internet.TestOneAsync(WebTunnel(1)));
-        await isAlone.Task.WaitAsync(TimeSpan.FromSeconds(5), Cancel);
+        await isAlone.Task.InTimeAsync();
     }
 
     [Theory]
@@ -384,12 +382,12 @@ public sealed class BridgeTesterTests : IAsyncDisposable
     {
         foreach (var number in Enumerable.Range(1, 12)) _internet.SilentForProgram.Add($"192.0.2.{number}");
         var test = _internet.Tester().TestAsync(Enumerable.Range(1, 12).Select(Obfs4), TestLimits.EveryOne, null, Cancel);
-        await EngineBench.UntilAsync(() => _internet.Contacted.Count >= 8);
+        await Patience.UntilAsync(() => _internet.Contacted.Count >= 8);
         await Task.Delay(100, Cancel);
         Assert.Equal(8, _internet.Contacted.Count);
 
         _internet.Time.Advance(TestLimits.EveryOne.TimeForOne);
-        await EngineBench.UntilAsync(() => _internet.Contacted.Count == 12);
+        await Patience.UntilAsync(() => _internet.Contacted.Count == 12);
         Assert.All((await _internet.Time.RunUntilAsync(test)).Bridges, tested => Assert.Equal(TestAnswer.Silent, tested.Answer));
     }
 
@@ -401,9 +399,9 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         foreach (var number in Enumerable.Range(4, 20)) _internet.SilentForProgram.Add($"192.0.2.{number}");
         var limits = new TestLimits(24, 10, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(5));
         var test = _internet.Tester().TestAsync(Enumerable.Range(1, 23).Select(Obfs4), limits, null, Cancel);
-        await EngineBench.UntilAsync(() => _internet.Contacted.Count >= 10);
+        await Patience.UntilAsync(() => _internet.Contacted.Count >= 10);
         _internet.Time.Advance(limits.Time);
-        var report = await test.WaitAsync(FakeTorLab.Patience, Cancel);
+        var report = await test.InTimeAsync();
 
         Assert.Equal(["192.0.2.1", "192.0.2.2", "192.0.2.3"], report.Answered.Select(bridge => bridge.Host).Order());
         Assert.Equal(20, report.Bridges.Count(tested => tested.Answer == TestAnswer.NotAsked));
@@ -418,14 +416,14 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         var test = _internet.Tester().TestAsync(Enumerable.Range(1, 24).Select(Obfs4), TestLimits.BeforeConnect, null, Cancel);
         foreach (var round in new[] { 1, 2 })
         {
-            await EngineBench.UntilAsync(() => _internet.Contacted.Count == 8 * round);
+            await Patience.UntilAsync(() => _internet.Contacted.Count == 8 * round);
             _internet.Time.Advance(TimeSpan.FromSeconds(5));
         }
 
-        await EngineBench.UntilAsync(() => _internet.Contacted.Count == 24);
+        await Patience.UntilAsync(() => _internet.Contacted.Count == 24);
         Assert.False(test.IsCompleted);
         _internet.Time.Advance(TimeSpan.FromSeconds(2));
-        Assert.Equal(16, (await test.WaitAsync(FakeTorLab.Patience, Cancel)).Asked);
+        Assert.Equal(16, (await test.InTimeAsync()).Asked);
     }
 
     /// <summary>One dead front says nothing about the bridge while nobody knows what the other one does.</summary>
@@ -435,9 +433,9 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         _internet.Site("b1.example", "198.51.100.2", Servers.Silent());
         List<TestedBridge> told = [];
         var test = _internet.Tester().TestAsync([Sample.Line(Sample.Snowflake())], new TestLimits(24, 10, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(5)), told.Add, Cancel);
-        await EngineBench.UntilAsync(() => _internet.Contacted.Any(place => place.Address.Equals(IPAddress.Parse("198.51.100.2"))));
+        await Patience.UntilAsync(() => _internet.Contacted.Any(place => place.Address.Equals(IPAddress.Parse("198.51.100.2"))));
         _internet.Time.Advance(TimeSpan.FromSeconds(4));
-        Assert.Equal(TestAnswer.NotAsked, Assert.Single((await test.WaitAsync(FakeTorLab.Patience, Cancel)).Bridges).Answer);
+        Assert.Equal(TestAnswer.NotAsked, Assert.Single((await test.InTimeAsync()).Bridges).Answer);
         Assert.Empty(told);
     }
 
@@ -454,10 +452,10 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         }));
         List<TestedBridge> told = [];
         var test = _internet.Tester().TestAsync([Sample.Line(Sample.Snowflake())], TestLimits.EveryOne, told.Add, Cancel);
-        await EngineBench.UntilAsync(() => told.Count > 0);
+        await Patience.UntilAsync(() => told.Count > 0);
         _internet.Time.Advance(TimeSpan.FromSeconds(3));
         mayAnswer.SetResult();
-        Assert.Equal(0, Assert.Single((await test.WaitAsync(FakeTorLab.Patience, Cancel)).Bridges).Milliseconds);
+        Assert.Equal(0, Assert.Single((await test.InTimeAsync()).Bridges).Milliseconds);
     }
 
     /// <summary>
@@ -495,7 +493,7 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         _internet.GoodForProgram.Add("192.0.2.2");
         List<TestedBridge> told = [];
         var test = _internet.Tester().TestAsync([Obfs4(1), Obfs4(2)], TestLimits.EveryOne, told.Add, Cancel);
-        await EngineBench.UntilAsync(() => told.Count > 0);
+        await Patience.UntilAsync(() => told.Count > 0);
         Assert.Equal((Obfs4(2), TestAnswer.Works), (told[0].Bridge, told[0].Answer));
         Assert.False(test.IsCompleted);
 
@@ -522,9 +520,9 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         _internet.SilentForProgram.Add("192.0.2.1");
         using var stop = new CancellationTokenSource();
         var test = _internet.Tester().TestAsync([Obfs4(1)], TestLimits.EveryOne, null, stop.Token);
-        await EngineBench.UntilAsync(() => !_internet.Contacted.IsEmpty);
+        await Patience.UntilAsync(() => !_internet.Contacted.IsEmpty);
         await stop.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => test.WaitAsync(FakeTorLab.Patience, Cancel));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => test.InTimeAsync());
     }
 
     [Fact]
@@ -541,7 +539,7 @@ public sealed class BridgeTesterTests : IAsyncDisposable
     public async Task A_name_that_is_never_found_does_not_hold_up_the_test_65()
     {
         _internet.NeverFound.Add("site1.example");
-        Assert.Equal(TestAnswer.Silent, await _internet.TestOneAsync(WebTunnel(1)).WaitAsync(FakeTorLab.Patience, Cancel));
+        Assert.Equal(TestAnswer.Silent, await _internet.TestOneAsync(WebTunnel(1)).InTimeAsync());
     }
 
     [Fact]

@@ -72,7 +72,7 @@ public sealed class RawSocks : IDisposable
     public async Task<byte[]> ReadAsync(int count)
     {
         byte[] bytes = new byte[count];
-        await _stream.ReadExactlyAsync(bytes).AsTask().WaitAsync(FakeTorLab.Patience);
+        await _stream.ReadExactlyAsync(bytes).AsTask().InTimeAsync();
         return bytes;
     }
 
@@ -80,7 +80,7 @@ public sealed class RawSocks : IDisposable
     public async Task<byte[]> ReadToEndAsync()
     {
         using var all = new MemoryStream();
-        await _stream.CopyToAsync(all).WaitAsync(FakeTorLab.Patience);
+        await _stream.CopyToAsync(all).InTimeAsync();
         return all.ToArray();
     }
 

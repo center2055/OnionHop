@@ -162,7 +162,7 @@ public sealed class WhileConnectedTests
         };
 
         Assert.IsType<NewRouteResult.Taken>(await bench.Service.NewRouteAsync());
-        await asked.Task;
+        await asked.Task.InTimeAsync();
         Assert.Null(((ConnectionState.Connected)bench.Service.Current.State).Exit);
         bench.OnCheck = _ =>
         {
@@ -454,7 +454,7 @@ public sealed class WhileConnectedTests
         };
         answer = bench.Service.NewRouteAsync();
         clicked.Set();
-        await answer;
+        await answer.InTimeAsync();
 
         Assert.False(cameBefore);
     }
@@ -471,10 +471,10 @@ public sealed class WhileConnectedTests
         var route = bench.Service.NewRouteAsync();
         var change = bench.Service.ApplyAsync(ConnectionBench.OnlyPorts);
         gate.SetResult();
-        await gone;
+        await gone.InTimeAsync();
 
-        Assert.IsType<NewRouteResult.NotConnected>(await route.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
-        await change.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.IsType<NewRouteResult.NotConnected>(await route.InTimeAsync());
+        await change.InTimeAsync();
     }
 
     /// <summary>The question to Tor is cancelled together with everything else, and nobody is left to answer.</summary>
@@ -492,10 +492,10 @@ public sealed class WhileConnectedTests
             await ConnectionBench.HangAsync(cancel);
         };
         Task answer = forRoute ? bench.Service.NewRouteAsync() : bench.Service.ApplyAsync(ConnectionBench.Request with { Route = new RouteChoice(null, Dutch) });
-        await asked.Task;
+        await asked.Task.InTimeAsync();
         await bench.DisconnectAsync();
 
-        await answer.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await answer.InTimeAsync();
     }
 
 }

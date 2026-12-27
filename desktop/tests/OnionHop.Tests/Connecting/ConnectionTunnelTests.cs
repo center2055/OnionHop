@@ -90,7 +90,7 @@ public sealed class ConnectionTunnelTests
         bench.OnCheck = async _ =>
         {
             asks.TrySetResult();
-            await isPaused.Task;
+            await isPaused.Task.InTimeAsync();
             return new Reason(ReasonCode.NoTraffic);
         };
         await bench.UntilAsync(shot => shot.State is ConnectionState.Connected { Exit: not null });
@@ -105,7 +105,7 @@ public sealed class ConnectionTunnelTests
             await Task.WhenAny(lost, Task.Delay(100, CancellationToken.None));
         };
         bench.Helper.Say(Exited);
-        await isPaused.Task;
+        await isPaused.Task.InTimeAsync();
         if (what == "the network changes") bench.Network.MoveTo(new NetworkKey("other"));
         if (what == "a new route") Assert.IsType<NewRouteResult.Taken>(await bench.Service.NewRouteAsync());
         await bench.RunForAsync(20);
@@ -192,7 +192,7 @@ public sealed class ConnectionTunnelTests
         await using var bench = new ConnectionBench();
         bench.Engine.Script = _ => { };
         await bench.ConnectAsync(ConnectionBench.Blocked with { Bridges = ConnectionBench.Bridges(BridgePolicy.Always).Bridges });
-        await bench.Engine.Followed;
+        await bench.Engine.Followed.InTimeAsync();
         bench.Helper.Say(Exited);
         await bench.RunUntilAsync(_ => bench.Calls.All.Contains("pause Tor"), step: 0);
         bench.Engine.Session.Exit(ReasonCode.EngineStopped);
@@ -257,7 +257,7 @@ public sealed class ConnectionTunnelTests
         var starts = new TaskCompletionSource();
         bench.Helper.OnCall = (call, cancel) => call == "start tunnel with block" && starts.TrySetResult() ? ConnectionBench.HangAsync(cancel) : Task.CompletedTask;
         await bench.ConnectAsync(ConnectionBench.Blocked);
-        await starts.Task;
+        await starts.Task.InTimeAsync();
         bench.Network.MoveTo(new NetworkKey("other"));
 
         Assert.True((await bench.UntilAsync<ConnectionState.Connected>()).TrafficBlocked);
@@ -289,7 +289,7 @@ public sealed class ConnectionTunnelTests
         }
 
         Assert.Null(await bench.ApplyAsync(ConnectionBench.Blocked));
-        await hangs.Task;
+        await hangs.Task.InTimeAsync();
         bench.Engine.Session.Exit(ReasonCode.EngineStopped);
 
         await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes, SystemProxyOn: false, TrafficBlocked: true });
@@ -459,7 +459,7 @@ public sealed class ConnectionTunnelTests
             await ConnectionBench.HangAsync(cancel);
         };
         await bench.ConnectAsync();
-        await looking.Task;
+        await looking.Task.InTimeAsync();
 
         await bench.DisconnectAsync();
 
@@ -525,7 +525,7 @@ public sealed class ConnectionTunnelTests
         var gone = bench.Service.ReleaseTrafficAsync();
         gate.SetResult();
 
-        Assert.Null(await gone);
+        Assert.Null(await gone.InTimeAsync());
         Assert.Equal("release block", bench.Calls.All[^1]);
         Assert.Equal(Snapshot.Off with { Version = bench.Service.Current.Version }, bench.Service.Current);
         Assert.Equal(["Disconnecting", "Off"], bench.States[^2..]);

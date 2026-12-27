@@ -6,6 +6,7 @@
 # It changes the proxy and makes files, so it runs only on a machine of GitHub. It never fails, because every failed run
 # sends a mail: what came out is in testers-result.txt, which the workflow puts into the summary of the run.
 set -uo pipefail
+archives=$(cd "$1" && pwd)
 cd "$(dirname "$0")/.."
 
 if [ "${CI:-}" != true ] || [ -z "${ONIONHOP_DISPOSABLE_MACHINE:-}" ]; then
@@ -13,7 +14,6 @@ if [ "${CI:-}" != true ] || [ -z "${ONIONHOP_DISPOSABLE_MACHINE:-}" ]; then
   exit 0
 fi
 
-archives=$(cd "$1" && pwd)
 result="$PWD/artifacts/testers-result.txt"
 work=$(mktemp -d)
 mkdir -p artifacts

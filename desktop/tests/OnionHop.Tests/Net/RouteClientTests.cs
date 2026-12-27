@@ -3,7 +3,6 @@ using System.Net.Sockets;
 using System.Text;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
-using OnionHop.Tests.Engines;
 using OnionHop.Tests.FakeTorTests;
 
 namespace OnionHop.Tests.Net;
@@ -86,7 +85,7 @@ public sealed class RouteClientTests
 
         var page = Client.AskAsync(way, new WebQuestion(new Uri($"https://{Site}/")), Cancel);
         if (expected is null) await Assert.ThrowsAsync<WebFailure>(() => page);
-        else Assert.Equal(expected, (await page).Text);
+        else Assert.Equal(expected, (await page.InTimeAsync()).Text);
         Assert.Equal($"CONNECT {Site}:443 HTTP/1.1\r\nHost: {Site}:443\r\nProxy-Authorization: Basic amFuZTpzZWNyZXQ=\r\n\r\n", asked);
     }
 
@@ -106,7 +105,7 @@ public sealed class RouteClientTests
         using var newer = new TcpListener(IPAddress.IPv6Loopback, site.EndPoint.Port);
         newer.Start();
         await using var connection = await new WebWay.Direct().OpenAsync(new Destination("localhost", site.EndPoint.Port), Cancel);
-        await EngineBench.UntilAsync(() => site.Visits == 1);
+        await Patience.UntilAsync(() => site.Visits == 1);
         Assert.False(newer.Pending());
     }
 
@@ -195,7 +194,7 @@ public sealed class RouteClientTests
             hungUp.SetResult();
         });
         await FailsAsync(new WebWay.ThroughTor(proxy.EndPoint.Port, "a", "b"), $"https://{Site}/");
-        await hungUp.Task.WaitAsync(FakeTorLab.Patience, Cancel);
+        await hungUp.Task.InTimeAsync();
     }
 
     /// <summary>.NET would fetch it by itself, past Tor and without protection.</summary>
@@ -244,7 +243,7 @@ public sealed class RouteClientTests
         var question = new WebQuestion(new Uri($"https://{Site}/start")) { MayGoElsewhere = mayGoElsewhere, Body = method == "POST" ? new WebBody("text/plain", "secret") : null };
 
         var answer = Client.AskAsync(new WebWay.ThroughTor(tor.Port, "a", "b"), question, Cancel);
-        if (arrives) Assert.Equal("here", (await answer).Text);
+        if (arrives) Assert.Equal("here", (await answer.InTimeAsync()).Text);
         else await Assert.ThrowsAsync<WebFailure>(() => answer);
         Assert.Equal(arrives && next.Contains("other", StringComparison.Ordinal), tor.Questions.Any(asked => asked.Host == "other.example"));
         Assert.Equal(arrives && !next.Contains("other", StringComparison.Ordinal) ? 2 : 1, requests.Count);
@@ -273,7 +272,7 @@ public sealed class RouteClientTests
         await using var site = TlsSite.Page(Site, new string('x', length));
         await using var tor = new FakeSocks(_ => site.EndPoint);
         var answer = Client.AskAsync(new WebWay.ThroughTor(tor.Port, "a", "b"), new WebQuestion(new Uri($"https://{Site}/")) { MostBytes = 100 }, Cancel);
-        if (isFine) Assert.Equal(length, (await answer).Text.Length);
+        if (isFine) Assert.Equal(length, (await answer.InTimeAsync()).Text.Length);
         else Assert.Equal("The answer is too long", (await Assert.ThrowsAsync<WebFailure>(() => answer)).Message);
     }
 
@@ -293,11 +292,11 @@ public sealed class RouteClientTests
         });
         await using var tor = new FakeSocks(_ => site.EndPoint);
         var answer = Client.AskAsync(new WebWay.ThroughTor(tor.Port, "a", "b"), new WebQuestion(new Uri($"https://{Site}/")) { Limit = TimeSpan.FromSeconds(20) }, Cancel);
-        await isAsked.Task.WaitAsync(FakeTorLab.Patience, Cancel);
+        await isAsked.Task.InTimeAsync();
         _time.Advance(TimeSpan.FromSeconds(19));
         Assert.False(answer.IsCompleted);
         _time.Advance(TimeSpan.FromSeconds(1));
-        Assert.Equal("It took too long", (await Assert.ThrowsAsync<WebFailure>(() => answer.WaitAsync(FakeTorLab.Patience, Cancel))).Message);
+        Assert.Equal("It took too long", (await Assert.ThrowsAsync<WebFailure>(() => answer.InTimeAsync())).Message);
     }
 
     [Fact]
@@ -307,7 +306,7 @@ public sealed class RouteClientTests
         using var stop = new CancellationTokenSource();
         var answer = Client.AskAsync(new WebWay.ThroughTor(silent.EndPoint.Port, "a", "b"), new WebQuestion(new Uri($"https://{Site}/")), stop.Token);
         await stop.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => answer.WaitAsync(FakeTorLab.Patience, Cancel));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => answer.InTimeAsync());
     }
 
     /// <summary>With "charset" behind the type the bridge service refuses the question.</summary>
@@ -352,5 +351,5 @@ public sealed class RouteClientTests
     [Fact]
     public void A_way_does_not_show_its_login() => Assert.DoesNotContain("secret", $"{new WebWay.ThroughTor(1, "secret", "secret")} {new WebWay.ThroughProxy(new UpstreamProxy(UpstreamProxyKind.Https, "secret", 1, "secret", "secret"))}");
 
-    private Task<WebFailure> FailsAsync(WebWay way, string address) => Assert.ThrowsAsync<WebFailure>(() => Client.AskAsync(way, new WebQuestion(new Uri(address)), Cancel).WaitAsync(FakeTorLab.Patience, Cancel));
+    private Task<WebFailure> FailsAsync(WebWay way, string address) => Assert.ThrowsAsync<WebFailure>(() => Client.AskAsync(way, new WebQuestion(new Uri(address)), Cancel).InTimeAsync());
 }

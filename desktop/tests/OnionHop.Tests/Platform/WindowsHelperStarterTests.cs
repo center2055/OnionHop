@@ -46,7 +46,7 @@ public sealed class WindowsHelperStarterTests
     {
         var starter = new WindowsHelperStarter(_ => Task.FromResult(Task.FromResult(1)), _clock);
 
-        var error = await Assert.ThrowsAsync<ReasonException>(() => starter.StartAsync("c3D4", Cancel).WaitAsync(FakeTorLab.Patience, Cancel));
+        var error = await Assert.ThrowsAsync<ReasonException>(() => starter.StartAsync("c3D4", Cancel).InTimeAsync());
 
         Assert.Equal(new Reason(ReasonCode.HelperDidNotStart, "The helper ended at once with code 1."), error.Reason);
     }
@@ -64,9 +64,9 @@ public sealed class WindowsHelperStarterTests
             return Task.FromResult(Task.FromException<int>(new Win32Exception(5)));
         }, _clock);
 
-        await using var app = await starter.StartAsync("c3D4", Cancel).WaitAsync(FakeTorLab.Patience, Cancel);
+        await using var app = await starter.StartAsync("c3D4", Cancel).InTimeAsync();
 
-        await connecting;
+        await connecting.InTimeAsync();
         await client!.DisposeAsync();
     }
 
@@ -81,7 +81,7 @@ public sealed class WindowsHelperStarterTests
             return new TaskCompletionSource<int>().Task;
         }, _clock);
 
-        var error = await Assert.ThrowsAsync<ReasonException>(() => starter.StartAsync("c3D4", Cancel).WaitAsync(FakeTorLab.Patience, Cancel));
+        var error = await Assert.ThrowsAsync<ReasonException>(() => starter.StartAsync("c3D4", Cancel).InTimeAsync());
 
         Assert.Equal(ReasonCode.HelperDidNotStart, error.Reason.Code);
     }
@@ -118,7 +118,7 @@ public sealed class WindowsHelperStarterTests
         var starting = starter.StartAsync("c3D4", cancel.Token);
         await cancel.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => starting.WaitAsync(FakeTorLab.Patience, Cancel));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => starting.InTimeAsync());
     }
 
     /// <summary>A portable version brings its own helper, and no version takes the one of another.</summary>

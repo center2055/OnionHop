@@ -8,7 +8,6 @@ using OnionHop.Core.Planning;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Storage;
 using OnionHop.Tests.Engines;
-using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Fakes;
 using OnionHop.Tests.Net;
 using OnionHop.Tests.Planning;
@@ -41,7 +40,7 @@ public sealed class RealPartsTests : IAsyncLifetime
     {
         await using var service = new ConnectionService(Of(Computer with { IsOldVersionOpen = () => true }));
         await service.ConnectAsync(ConnectionBench.Request);
-        await EngineBench.UntilAsync(() => service.Current.State is ConnectionState.Failed);
+        await Patience.UntilAsync(() => service.Current.State is ConnectionState.Failed);
         Assert.Equal(ReasonCode.OldVersionRunning, ((ConnectionState.Failed)service.Current.State).Report.Main.Code);
         Assert.False(Directory.Exists(Computer.Programs));
     }
@@ -99,7 +98,7 @@ public sealed class RealPartsTests : IAsyncLifetime
         input = input with { Request = input.Request with { UpstreamProxy = new UpstreamProxy(UpstreamProxyKind.Socks5, "127.0.0.1", proxy.Port, null, null) } };
         var order = new BridgeTestOrder(AttemptPlanner.Plan(input, new Random(1)), input, new EngineFolders(Computer.Programs));
 
-        var result = await Of(Computer).Bridges.Test(order, Cancel).WaitAsync(FakeTorLab.Patience, Cancel);
+        var result = await Of(Computer).Bridges.Test(order, Cancel).WaitAsync(Patience.Limit, Cancel);
         Assert.Empty(result.Answered);
         Assert.NotEmpty(proxy.Questions);
         Assert.All(proxy.Questions, question => Assert.EndsWith(".example", question.Host, StringComparison.Ordinal));

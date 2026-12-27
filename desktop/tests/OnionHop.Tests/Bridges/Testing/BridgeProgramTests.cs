@@ -41,7 +41,7 @@ public sealed class BridgeProgramTests : IAsyncDisposable
         Assert.Equal(1, EngineBench.Running(_folder));
         Assert.NotEqual(0, tied);
 
-        await program.DisposeAsync().AsTask().WaitAsync(FakeTorLab.Patience, Cancel);
+        await program.DisposeAsync().AsTask().InTimeAsync();
         Assert.Equal(0, EngineBench.Running(_folder));
     }
 
@@ -108,12 +108,12 @@ public sealed class BridgeProgramTests : IAsyncDisposable
         if (why.Contains("time", StringComparison.Ordinal))
         {
             // It takes them away when it has said them.
-            await EngineBench.UntilAsync(() => !File.Exists(script));
+            await Patience.UntilAsync(() => !File.Exists(script));
             Assert.False(start.IsCompleted);
             time.Advance(TimeSpan.FromSeconds(10));
         }
 
-        var error = await Assert.ThrowsAsync<ReasonException>(() => start.WaitAsync(FakeTorLab.Patience, Cancel));
+        var error = await Assert.ThrowsAsync<ReasonException>(() => start.InTimeAsync());
         Assert.Equal(new Reason(ReasonCode.TransportDidNotStart, why), error.Reason);
         Assert.Equal(0, EngineBench.Running(_folder));
     }

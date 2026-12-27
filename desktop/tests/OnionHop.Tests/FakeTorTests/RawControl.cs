@@ -83,5 +83,5 @@ public sealed class RawControl : IDisposable
         _stream.Dispose();
     }
 
-    private Task<string?> ReadLineAsync() => _reader.ReadLineAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(FakeTorLab.Patience);
+    private Task<string?> ReadLineAsync() => _reader.ReadLineAsync(TestContext.Current.CancellationToken).AsTask().InTimeAsync();
 }

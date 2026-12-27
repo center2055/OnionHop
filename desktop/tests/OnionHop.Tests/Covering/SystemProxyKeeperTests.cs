@@ -59,7 +59,7 @@ public sealed class SystemProxyKeeperTests
 
         var shot = await bench.RunUntilAsync(shot => shot.Notices == ConnectionNotices.SystemProxyTakenAway);
 
-        Assert.Equal(1, await looksUntilTold.Task);
+        Assert.Equal(1, await looksUntilTold.Task.InTimeAsync());
         Assert.False(shot.SystemProxyOn);
         Assert.IsType<ConnectionState.Connected>(shot.State);
     }
@@ -145,7 +145,7 @@ public sealed class SystemProxyKeeperTests
         await bench.ConnectAsync();
         Assert.DoesNotContain("start Tor", bench.Calls.All);
         gate.SetResult();
-        await isClean;
+        await isClean.InTimeAsync();
         await bench.UntilAsync<ConnectionState.Connected>();
         Assert.Equal(["restore proxy", "proxy is as before", "start Tor"], bench.Calls.All[..3]);
 
@@ -170,7 +170,7 @@ public sealed class SystemProxyKeeperTests
             if (isClean.IsCompleted) shownLate++;
         };
         gate.SetException(new IOException("in use"));
-        await isClean;
+        await isClean.InTimeAsync();
 
         // The answer comes from the same loop, so nothing of the clean-up is left when it is here.
         await bench.ApplyAsync(ConnectionBench.Request);

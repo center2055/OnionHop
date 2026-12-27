@@ -199,8 +199,8 @@ public sealed class HelperConnectionTests
         var second = connection.SendAsync(new HelperEvent.Done(), Cancel);
         connection.Dispose();
 
-        await Assert.ThrowsAsync<IOException>(() => first.WaitAsync(TimeSpan.FromSeconds(10), Cancel));
-        await Assert.ThrowsAsync<IOException>(() => second.WaitAsync(TimeSpan.FromSeconds(10), Cancel));
+        await Assert.ThrowsAsync<IOException>(() => first.InTimeAsync());
+        await Assert.ThrowsAsync<IOException>(() => second.InTimeAsync());
     }
 
     [Fact]

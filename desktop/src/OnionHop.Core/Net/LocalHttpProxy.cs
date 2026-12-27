@@ -72,6 +72,9 @@ internal sealed class LocalHttpProxy : IAsyncDisposable
     {
         await _stop.CancelAsync().ConfigureAwait(false);
         await _accepting.ConfigureAwait(false);
+
+        // Only when nobody accepts there any more. .NET on Windows can otherwise forget the program that calls at just this
+        // moment: its connection stays open, and it waits for good (measured, about one in a hundred).
         foreach (var listener in _listeners) listener.Dispose();
     }
 

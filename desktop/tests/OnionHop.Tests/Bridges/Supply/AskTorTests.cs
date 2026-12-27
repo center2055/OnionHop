@@ -2,7 +2,6 @@ using System.Text.Json;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
-using OnionHop.Tests.FakeTorTests;
 
 namespace OnionHop.Tests.Bridges.Supply;
 
@@ -137,11 +136,11 @@ public sealed class AskTorTests : IAsyncLifetime
         _bench.Time.Advance(TimeSpan.FromSeconds(44));
         Assert.False(answer.IsCompleted);
         _bench.Time.Advance(TimeSpan.FromSeconds(1));
-        Assert.IsType<TorsAnswer.NoAnswer>(await answer.WaitAsync(FakeTorLab.Patience, Cancel));
+        Assert.IsType<TorsAnswer.NoAnswer>(await answer.InTimeAsync());
 
         using var stop = new CancellationTokenSource();
         var cancelled = Supply.AskTorAsync(SupplyBench.Tor, null, "IR", stop.Token);
         await stop.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.WaitAsync(FakeTorLab.Patience, Cancel));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.InTimeAsync());
     }
 }

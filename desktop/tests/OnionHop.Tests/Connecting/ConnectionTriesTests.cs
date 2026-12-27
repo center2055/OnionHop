@@ -342,7 +342,7 @@ public sealed class ConnectionTriesTests
             await goesOn.Task.WaitAsync(cancel);
         };
         bench.Network.MoveTo(new NetworkKey("other"));
-        await starts.Task;
+        await starts.Task.InTimeAsync();
 
         // The other network says something again, and the tries have already begun anew for it.
         bench.Network.MoveTo(bench.Network.Current);
@@ -391,7 +391,7 @@ public sealed class ConnectionTriesTests
             await answer.Task.WaitAsync(cancel);
         };
         await bench.ConnectAsync(ConnectionBench.Whole);
-        await asked.Task;
+        await asked.Task.InTimeAsync();
         bench.Network.MoveTo(new NetworkKey("other"));
         await Task.Delay(20, TestContext.Current.CancellationToken); // Time for a second question that would be wrong.
         answer.SetResult();

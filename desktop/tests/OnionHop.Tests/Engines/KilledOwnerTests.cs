@@ -20,11 +20,11 @@ public sealed class KilledOwnerTests : IAsyncLifetime
     {
         await File.WriteAllTextAsync(Path.Combine(_bench.Folders.Data, "faketor.json"), (FakeTor.Scripts.ReadyScripts.GoodBridgeStart with { StartsTransports = true }).ToJson(), Cancel);
         using var owner = KilledOwner.Start(kind, _bench.Folders.Root, _bench.Port);
-        await EngineBench.UntilAsync(() => _bench.Running() == programs);
+        await Patience.UntilAsync(() => _bench.Running() == programs);
 
         // Only this one and not its children, as the system does it.
         owner.Kill();
         await owner.WaitForExitAsync(Cancel);
-        await EngineBench.UntilAsync(() => _bench.Running() == 0);
+        await Patience.UntilAsync(() => _bench.Running() == 0);
     }
 }

@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Testing;
@@ -87,12 +89,46 @@ internal sealed class TestInternet : IAsyncDisposable
         return new BridgeTester(new TestParts(door, new ServerCheck(door, TlsSite.Trusted), StartProgramAsync, UdpGetsOutAsync, Time), Log.Enqueue, anybodyAnswers);
     }
 
-    /// <summary>Runs until all that are left wait for a server that says nothing, and then as long as they are allowed to.</summary>
+    /// <summary>
+    /// The clock only runs while all that are left wait for a server that says nothing. If it ran by itself, a computer that is
+    /// busy with something else would be too slow for the limits, and good bridges would look silent.
+    /// </summary>
     public async Task<BridgeTestReport> TestAsync(IEnumerable<BridgeLine> bridges, TestLimits? limits = null, Action<TestedBridge>? tell = null)
     {
-        var test = Tester().TestAsync(bridges, limits ?? TestLimits.EveryOne, tell, TestContext.Current.CancellationToken);
-        await Task.WhenAny(test, Task.Delay(TimeSpan.FromMilliseconds(300)));
-        return await Time.RunUntilAsync(test, secondsPerStep: 1);
+        await using var probe = Servers.Website("probe.example", Servers.Switching);
+        var told = 0;
+        var test = Tester().TestAsync(bridges, limits ?? TestLimits.EveryOne, Tell, TestContext.Current.CancellationToken);
+        var began = Stopwatch.GetTimestamp();
+        while (!test.IsCompleted && Stopwatch.GetElapsedTime(began) < Patience.Limit)
+        {
+            if (await IsQuietAsync()) Time.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        return await test.InTimeAsync();
+
+        void Tell(TestedBridge tested)
+        {
+            Interlocked.Increment(ref told);
+            tell?.Invoke(tested);
+        }
+
+        // Whoever gets an answer at all has it by the time that the probe has had several, one after the other.
+        async Task<bool> IsQuietAsync()
+        {
+            var before = Steps();
+            for (var i = 0; i < 4 && !test.IsCompleted; i++) await VisitAsync(probe.EndPoint);
+            return !test.IsCompleted && Steps() == before;
+        }
+
+        int Steps() => Volatile.Read(ref told) + Contacted.Count + LookedUp.Count + ProgramQuestions.Count + StunQuestions.Count;
+    }
+
+    private static async Task VisitAsync(IPEndPoint place)
+    {
+        await using var visit = new SslStream(await FakeSocks.ConnectAsync(place, TestContext.Current.CancellationToken), false, (_, shown, _, _) => shown?.Subject == "CN=probe.example");
+        await visit.AuthenticateAsClientAsync("probe.example");
+        await visit.WriteAsync("GET / HTTP/1.1\r\n\r\n"u8.ToArray());
+        await visit.ReadAtLeastAsync(new byte[16], 16);
     }
 
     public async Task<TestAnswer> TestOneAsync(BridgeLine bridge) => Assert.Single((await TestAsync([bridge])).Bridges).Answer;

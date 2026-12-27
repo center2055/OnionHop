@@ -58,7 +58,8 @@ public sealed class EntrancesTests : IAsyncDisposable
     [Fact]
     public async Task Without_any_free_port_SOCKS_still_works() // (#28)
     {
-        using var other = Taken(IPEndPoint.MaxPort);
+        // If somebody else has it at this moment, that is as good.
+        using var other = FakeTorLab.IsFree(IPEndPoint.MaxPort) ? Taken(IPEndPoint.MaxPort) : null;
 
         var ports = await _entrances.OpenAsync(With(9050, IPEndPoint.MaxPort));
 

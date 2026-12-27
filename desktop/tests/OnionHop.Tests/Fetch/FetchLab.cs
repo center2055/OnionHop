@@ -43,7 +43,7 @@ public sealed class FetchLab : IAsyncDisposable
             time.Advance(TimeSpan.FromSeconds(2));
             await Task.WhenAny(work, Task.Delay(20));
         }
-        return await work.WaitAsync(TimeSpan.FromSeconds(10));
+        return await work.InTimeAsync();
     }
 
     public Task<string> DownloadAsync(Download download) => RunAsync(Cache.GetAsync(download, TestContext.Current.CancellationToken));

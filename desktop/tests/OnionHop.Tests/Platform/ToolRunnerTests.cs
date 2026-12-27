@@ -36,7 +36,7 @@ public sealed class ToolRunnerTests
         var running = new ToolRunner(TimeProvider.System).RunAsync(tool, arguments, cancel.Token);
         await cancel.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running.WaitAsync(FakeTorLab.Patience, Cancel));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running.InTimeAsync());
         await UntilGoneAsync(tool, others);
     }
 
@@ -58,11 +58,6 @@ public sealed class ToolRunnerTests
 
     private static async Task UntilGoneAsync(string tool, HashSet<int> others)
     {
-        var patience = Stopwatch.StartNew();
-        while (!Running(tool).IsSubsetOf(others))
-        {
-            Assert.True(patience.Elapsed < FakeTorLab.Patience, $"{tool} still runs.");
-            await Task.Delay(10, Cancel);
-        }
+        await Patience.UntilAsync(() => Running(tool).IsSubsetOf(others), () => $"{tool} still runs.");
     }
 }

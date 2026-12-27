@@ -90,7 +90,7 @@ public sealed class ConnectionEndTests
         await using var bench = new ConnectionBench();
         bench.Engine.Script = session => session.Report(percent);
         await bench.ConnectAsync();
-        await bench.Engine.Followed;
+        await bench.Engine.Followed.InTimeAsync();
         await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting { Now: var now } && now.Percent == percent);
         bench.Time.Advance(TimeSpan.FromSeconds(seconds));
 
@@ -160,7 +160,7 @@ public sealed class ConnectionEndTests
             return ConnectionBench.HangAsync(cancel);
         };
         await bench.ConnectAsync(ConnectionBench.Request with { Expert = ConnectionBench.Request.Expert with { TimePerTry = TimeSpan.FromSeconds(20) } });
-        await starts.Task;
+        await starts.Task.InTimeAsync();
         bench.Time.Advance(TimeSpan.FromSeconds(20));
 
         Assert.Equal((ReasonCode.EngineStopped, 20), ((await bench.FailureAsync()).Code, Assert.Single(bench.Service.Current.Attempts).Elapsed.TotalSeconds));
@@ -256,12 +256,12 @@ public sealed class ConnectionEndTests
             return null;
         };
         await bench.ConnectAsync();
-        await started.Task;
+        await started.Task.InTimeAsync();
         if (!byUser) bench.Engine.Session.Exit(ReasonCode.EngineStopped);
         var disconnected = byUser ? bench.DisconnectAsync() : bench.FailureAsync();
         await Task.Delay(50, TestContext.Current.CancellationToken); // Time for an undo that would be too early.
         gate.SetResult();
-        await disconnected;
+        await disconnected.InTimeAsync();
 
         Assert.Equal(["proxy is set", .. AllUndone], bench.Calls.All[^5..]);
         Assert.DoesNotContain("Connected", bench.States);
@@ -280,11 +280,11 @@ public sealed class ConnectionEndTests
             return null;
         };
         await bench.ConnectAsync();
-        await started.Task;
+        await started.Task.InTimeAsync();
         var disconnected = bench.DisconnectAsync();
         await bench.UntilAsync<ConnectionState.Disconnecting>();
         gate.SetResult();
-        await disconnected;
+        await disconnected.InTimeAsync();
 
         Assert.Equal(["start Tor", "check traffic", .. TorUndone], bench.Calls.All);
     }
@@ -311,12 +311,12 @@ public sealed class ConnectionEndTests
             gate.Wait(TimeSpan.FromSeconds(10));
         };
         await bench.ConnectAsync();
-        await held.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await held.Task.InTimeAsync();
         var disconnected = bench.DisconnectAsync();
         bench.Engine.Session.Report(100);
-        await checking.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await checking.Task.InTimeAsync();
         gate.Set();
-        await disconnected;
+        await disconnected.InTimeAsync();
 
         Assert.Equal(["Preparing", "Connecting", "Disconnecting", "Off"], bench.States);
     }
@@ -356,7 +356,7 @@ public sealed class ConnectionEndTests
         await bench.ConnectAsync();
 
         gate.Set();
-        await disconnected;
+        await disconnected.InTimeAsync();
         Assert.True(inTime);
     }
 
@@ -401,7 +401,7 @@ public sealed class ConnectionEndTests
             return ConnectionBench.HangAsync(cancel);
         };
         await bench.ConnectAsync();
-        await checking.Task;
+        await checking.Task.InTimeAsync();
         await bench.DisconnectAsync();
 
         Assert.Equal("Off", bench.States[^1]);
@@ -429,7 +429,7 @@ public sealed class ConnectionEndTests
         {
             Moment.Bootstrapping => bench.UntilAsync(shot => shot.State is ConnectionState.Connecting { Now.Percent: 40 }),
             Moment.Connected => bench.UntilAsync<ConnectionState.Connected>(),
-            _ => reached.Task.WaitAsync(TimeSpan.FromSeconds(10)),
+            _ => reached.Task.InTimeAsync(),
         });
     }
 

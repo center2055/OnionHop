@@ -22,7 +22,7 @@ public sealed class CommandLineTests : IAsyncDisposable
         Assert.False(run.IsCompleted);
 
         _bench.Stop();
-        Assert.Equal(ExitCodes.Success, await run);
+        Assert.Equal(ExitCodes.Success, await run.InTimeAsync());
         Assert.Equal([.. CleanUp, "start Tor", "check traffic", "set proxy to 9050, SOCKS only", "restore proxy", "proxy is as before", "stop Tor", "Tor is gone", "close"], _bench.Calls.All);
         Assert.EndsWith("Disconnected.\n", _bench.Output, StringComparison.Ordinal);
         Assert.Empty(_bench.Errors);
@@ -36,7 +36,7 @@ public sealed class CommandLineTests : IAsyncDisposable
         var run = _bench.StartAsync("connect");
         await _bench.SeesAsync("10 percent");
         _bench.Stop();
-        Assert.Equal(ExitCodes.Stopped, await run);
+        Assert.Equal(ExitCodes.Stopped, await run.InTimeAsync());
         Assert.Equal([.. CleanUp, "start Tor", "stop Tor", "Tor is gone", "close"], _bench.Calls.All);
     }
 
@@ -60,7 +60,7 @@ public sealed class CommandLineTests : IAsyncDisposable
         Assert.Equal("The connection was lost and is being made again. Tor ended by itself.\n", _bench.Errors);
 
         _bench.Stop();
-        Assert.Equal(ExitCodes.Success, await run);
+        Assert.Equal(ExitCodes.Success, await run.InTimeAsync());
         Assert.Single(_bench.Calls.All, "set proxy to 9050, SOCKS only");
     }
 
@@ -72,7 +72,7 @@ public sealed class CommandLineTests : IAsyncDisposable
         await _bench.SeesAsync("Connected. Press Ctrl+C");
         _bench.Engine.OnStart = _ => throw new ReasonException(new Reason(ReasonCode.EngineMissing));
         _bench.Engine.Session.Exit(ReasonCode.EngineStopped);
-        Assert.Equal(ExitCodes.Failure, await run.WaitAsync(TimeSpan.FromSeconds(20), CancellationToken.None));
+        Assert.Equal(ExitCodes.Failure, await run.InTimeAsync());
         Assert.EndsWith("Not connected. Tor is missing or cannot be put into its folder.\n", _bench.Errors, StringComparison.Ordinal);
     }
 
@@ -103,7 +103,7 @@ public sealed class CommandLineTests : IAsyncDisposable
         Assert.DoesNotContain("Tor exit IP", _bench.Output, StringComparison.Ordinal);
 
         gate.SetResult();
-        Assert.Equal(ExitCodes.Success, await run);
+        Assert.Equal(ExitCodes.Success, await run.InTimeAsync());
         Assert.Contains("Tor exit IP: 192.0.2.7\n", _bench.Output, StringComparison.Ordinal);
     }
 
@@ -130,7 +130,7 @@ public sealed class CommandLineTests : IAsyncDisposable
         await _bench.UntilAsync(() => _bench.Output.Split("Connected via direct").Length == 3, "connected again");
         Assert.False(run.IsCompleted);
         _bench.Stop();
-        Assert.Equal(ExitCodes.Success, await run);
+        Assert.Equal(ExitCodes.Success, await run.InTimeAsync());
         Assert.StartsWith("There is no desktop here whose proxy could be set, so tell your programs where Tor is: SOCKS 127.0.0.1:9050", _bench.Errors, StringComparison.Ordinal);
         Assert.Equal(2, _bench.Errors.Split("There is no desktop here").Length);
     }
@@ -297,9 +297,9 @@ public sealed class CommandLineTests : IAsyncDisposable
         using var reader = new SilentReader();
         _bench.Input = reader;
         var run = _bench.StartAsync();
-        await reader.Asked;
+        await reader.Asked.InTimeAsync();
         _bench.Stop();
-        Assert.Equal(ExitCodes.Success, await run.WaitAsync(TimeSpan.FromSeconds(20), CancellationToken.None));
+        Assert.Equal(ExitCodes.Success, await run.InTimeAsync());
     }
 
     [Fact]
@@ -320,7 +320,7 @@ public sealed class CommandLineTests : IAsyncDisposable
         var run = bench.StartAsync("connect");
         await bench.UntilAsync(() => bench.Calls.All.Contains("set proxy to 9050, SOCKS only"), "the proxy is set");
         bench.Stop();
-        await run;
+        await run.InTimeAsync();
         Assert.Contains("proxy is as before", bench.Calls.All);
         Assert.True(broken.Tries > 0);
     }
@@ -331,7 +331,7 @@ public sealed class CommandLineTests : IAsyncDisposable
         var run = _bench.StartAsync("connect", "--json");
         await _bench.SeesAsync("\"ip\":\"192.0.2.7\"");
         _bench.Stop();
-        Assert.Equal(ExitCodes.Success, await run);
+        Assert.Equal(ExitCodes.Success, await run.InTimeAsync());
 
         var lines = _bench.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(
@@ -419,7 +419,7 @@ public sealed class CommandLineTests : IAsyncDisposable
         }
 
         _bench.Stop();
-        Assert.Equal(ExitCodes.Success, await run);
+        Assert.Equal(ExitCodes.Success, await run.InTimeAsync());
     }
 
     /// <summary>"watch 0" would fill the disk of a service.</summary>
@@ -432,7 +432,7 @@ public sealed class CommandLineTests : IAsyncDisposable
         _bench.Time.Advance(TimeSpan.FromSeconds(0.9));
         Assert.Single(_bench.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries));
         _bench.Stop();
-        await run;
+        await run.InTimeAsync();
     }
 
     [Fact]
@@ -470,7 +470,7 @@ public sealed class CommandLineTests : IAsyncDisposable
         await using var held = new FileStream(Path.Combine(_bench.Folder, SettingsFiles.Preferences), FileMode.Create, FileAccess.ReadWrite, FileShare.None);
         var run = _bench.StartAsync("connect", "--hold", "off");
         while (!run.IsCompleted) _bench.Time.Advance(TimeSpan.FromMilliseconds(100)); // It waits for a while, in case another program saves.
-        Assert.Equal(ExitCodes.Failure, await run);
+        Assert.Equal(ExitCodes.Failure, await run.InTimeAsync());
         Assert.Contains($"cannot be read right now ({SettingsFiles.Preferences})", _bench.Errors, StringComparison.Ordinal);
         Assert.Empty(_bench.Calls.All);
     }
@@ -500,7 +500,7 @@ public sealed class CommandLineTests : IAsyncDisposable
         using var reader = new SilentReader("connect", "logs on", "logs off");
         _bench.Input = reader;
         var run = _bench.StartAsync();
-        await reader.Asked;
+        await reader.Asked.InTimeAsync();
         _bench.Log("now off");
 
         reader.Type("logs on");
@@ -508,7 +508,7 @@ public sealed class CommandLineTests : IAsyncDisposable
         _bench.Log("Tor: now on");
         await _bench.SeesAsync("Tor: now on");
         _bench.Stop();
-        await run;
+        await run.InTimeAsync();
         Assert.DoesNotContain("now off", _bench.Errors, StringComparison.Ordinal);
     }
 
@@ -528,7 +528,7 @@ public sealed class CommandLineTests : IAsyncDisposable
         await _bench.SeesAsync("Connected. Press Ctrl+C");
         _bench.Proxy.OnRestore = () => throw new IOException("no");
         _bench.Stop();
-        Assert.Equal(ExitCodes.Failure, await run);
+        Assert.Equal(ExitCodes.Failure, await run.InTimeAsync());
     }
 
     [Fact]

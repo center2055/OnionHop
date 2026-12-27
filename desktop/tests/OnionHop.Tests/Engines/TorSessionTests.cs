@@ -66,7 +66,7 @@ public sealed class TorSessionTests : SessionTests
     public async Task A_Tor_that_dies_later_says_with_which_code()
     {
         var session = await Bench.ConnectedAsync(Good.Then(new Pause(TimeSpan.FromMilliseconds(100)), new Crash(7)));
-        Assert.Equal(new Reason(ReasonCode.EngineStopped, "It ended with code 7"), await session.Exited.WaitAsync(FakeTorLab.Patience, Cancel));
+        Assert.Equal(new Reason(ReasonCode.EngineStopped, "It ended with code 7"), await session.Exited.InTimeAsync());
         Assert.Null(await session.ReadTrafficAsync(Cancel));
         Assert.Equal(ReasonCode.EngineStopped, (await session.TakeNewRouteAsync(Cancel))!.Code);
         Assert.Equal(ReasonCode.EngineStopped, (await session.ChangeExitAsync(new RelayPin.Country("de"), Cancel))!.Code);
@@ -118,7 +118,7 @@ public sealed class TorSessionTests : SessionTests
         var session = await Bench.ConnectedAsync(Good);
         await Task.WhenAll(session.DisposeAsync().AsTask(), session.DisposeAsync().AsTask()).WaitAsync(TimeSpan.FromSeconds(3), Cancel);
         Assert.Contains(Bench.Log, line => line.Contains("Catching signal TERM, exiting cleanly.", StringComparison.Ordinal));
-        Assert.Equal(new Reason(ReasonCode.EngineStopped, "OnionHop has ended it"), await session.Exited);
+        Assert.Equal(new Reason(ReasonCode.EngineStopped, "OnionHop has ended it"), await session.Exited.InTimeAsync());
         Assert.Equal(0, Bench.Running());
     }
 
@@ -129,10 +129,10 @@ public sealed class TorSessionTests : SessionTests
         await UseClockAsync();
         var script = (ReadyScripts.GoodBridgeStart with { StartsTransports = true }).With(new ScriptedAnswer("SIGNAL HALT", "250 OK\r\n"));
         var session = await Bench.ConnectedAsync(script, Starts.Direct(Bench.Port).With(Starts.Obfs4));
-        await EngineBench.UntilAsync(() => Bench.Running() == 2);
+        await Patience.UntilAsync(() => Bench.Running() == 2);
         var stopping = session.DisposeAsync().AsTask();
         for (var second = 0; second < 9 && await Task.WhenAny(stopping, Task.Delay(300, Cancel)) != stopping; second++) Clock.Advance(TimeSpan.FromSeconds(1));
-        await stopping.WaitAsync(FakeTorLab.Patience, Cancel);
-        await EngineBench.UntilAsync(() => Bench.Running() == 0);
+        await stopping.InTimeAsync();
+        await Patience.UntilAsync(() => Bench.Running() == 0);
     }
 }

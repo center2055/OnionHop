@@ -75,7 +75,7 @@ internal sealed class EngineBench : IAsyncDisposable
     /// <summary>Reads on until the engine is this far.</summary>
     public static async Task<BootstrapProgress> ReachesAsync(ITorSession session, int percent, bool withProblem = false)
     {
-        using var limit = new CancellationTokenSource(FakeTorLab.Patience);
+        using var limit = new CancellationTokenSource(Patience.Limit);
         await foreach (var progress in session.Progress.WithCancellation(limit.Token))
         {
             if (progress.Percent >= percent && (progress.Problem is not null || !withProblem)) return progress;
@@ -133,18 +133,6 @@ internal sealed class EngineBench : IAsyncDisposable
     {
         foreach (var session in _sessions) await session.DisposeAsync();
         await DeleteAsync(_folder);
-    }
-
-    /// <param name="condition">Looked at again and again.</param>
-    /// <param name="limit">Null: as long as FakeTor may need.</param>
-    public static async Task UntilAsync(Func<bool> condition, TimeSpan? limit = null)
-    {
-        var started = Stopwatch.GetTimestamp();
-        while (!condition())
-        {
-            Assert.True(Stopwatch.GetElapsedTime(started) < (limit ?? FakeTorLab.Patience), "It never happened.");
-            await Task.Delay(20, TestContext.Current.CancellationToken);
-        }
     }
 
     /// <summary>On macOS the usual name of the temporary folder is a link, and programs are found by their real path.</summary>
