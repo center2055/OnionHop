@@ -29,21 +29,19 @@ public sealed class BridgeProgramTests : IAsyncDisposable
     public async Task It_starts_with_all_kinds_and_ends_when_nobody_needs_it()
     {
         var tied = 0;
+
+        // In this time nothing is killed, because it stands still.
         var parts = Parts(process =>
         {
             tied = process.Id;
             return new Nothing();
-        });
+        }, new FastClock());
         var program = await BridgeProgram.StartAsync(parts, null, Cancel);
         Assert.Equal(1, EngineBench.Running(_folder));
         Assert.NotEqual(0, tied);
 
-        var began = Stopwatch.GetTimestamp();
-        await program.DisposeAsync();
+        await program.DisposeAsync().AsTask().WaitAsync(FakeTorLab.Patience, Cancel);
         Assert.Equal(0, EngineBench.Running(_folder));
-
-        // It ended by itself when its input was closed, and was not killed after a wait.
-        Assert.True(Stopwatch.GetElapsedTime(began) < TimeSpan.FromSeconds(0.9));
     }
 
     /// <summary>FakeTor refuses a login that is not escaped, as lyrebird does.</summary>
@@ -195,6 +193,21 @@ public sealed class BridgeProgramTests : IAsyncDisposable
         using var supply = new BridgeSupply(data, Parts(), new Random(1));
         var answer = Assert.IsType<TorsAnswer.NoAnswer>(await supply.AskTorAsync(null, null, "IR", Cancel));
         Assert.Equal(ReasonCode.TransportDidNotStart, answer.Why?.Code);
+        Assert.Equal(0, EngineBench.Running(_folder));
+    }
+
+    /// <summary>With the real parts too. The program starts for the obfs4 bridge, which then turns out to be nobody's.</summary>
+    [Fact]
+    public async Task After_a_test_no_program_is_left_74()
+    {
+        var starts = 0;
+        var tester = new BridgeTester(Parts(_ =>
+        {
+            starts++;
+            return new Nothing();
+        }), null);
+        var report = await tester.TestAsync([Sample.Line(Sample.Obfs4())], TestLimits.EveryOne, null, Cancel);
+        Assert.Equal((TestAnswer.NotAsked, 1), (Assert.Single(report.Bridges).Answer, starts));
         Assert.Equal(0, EngineBench.Running(_folder));
     }
 

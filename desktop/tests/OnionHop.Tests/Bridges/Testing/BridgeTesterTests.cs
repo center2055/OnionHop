@@ -67,6 +67,7 @@ public sealed class BridgeTesterTests : IAsyncDisposable
     [InlineData("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n\r\n", TestAnswer.Silent)]
     [InlineData("HTTP/1.1 101 Switching Protocols\r\nUpgrade: h2c\r\nConnection: Upgrade\r\n\r\n", TestAnswer.Silent)]
     [InlineData("HTTP/1.1 101 Switching Protocols\r\n\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n", TestAnswer.Silent)]
+    [InlineData("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n", TestAnswer.Silent)]
     public async Task A_WebTunnel_bridge_works_only_if_the_bridge_program_would_take_its_answer(string answer, TestAnswer expected)
     {
         List<string> heads = [];
@@ -274,6 +275,16 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         Assert.Equal(TestAnswer.Works, Assert.Single(report.Bridges).Answer);
         Assert.Equal("a1.example", Assert.Single(report.DeadFronts));
         Assert.Equal("a1.example", Assert.Single(report.ForPlan().DeadFronts));
+    }
+
+    /// <summary>The line works as well as the best way to it, whichever front was asked first.</summary>
+    [Fact]
+    public void Of_several_fronts_the_fastest_one_counts()
+    {
+        var bridge = Sample.Line(Sample.Snowflake());
+        var notes = new TestNotes([bridge], null);
+        foreach (var (contact, milliseconds) in Contact.For(bridge).Zip([500, 40])) notes.Add(new ContactResult(contact, TestAnswer.Works, milliseconds));
+        Assert.Equal(new TestedBridge(bridge, TestAnswer.Works, 40), Assert.Single(notes.All));
     }
 
     /// <summary>In 3.10 some lists had the same few fronts in all lines, and each was contacted many times.</summary>

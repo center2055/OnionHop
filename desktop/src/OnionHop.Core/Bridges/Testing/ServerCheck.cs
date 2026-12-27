@@ -138,7 +138,7 @@ internal sealed class ServerCheck(TestDoor door, Certificates? certificates = nu
         while (count < buffer.Length && buffer.AsSpan(0, count).IndexOf("\r\n\r\n"u8) < 0)
         {
             var more = await site.ReadAsync(buffer.AsMemory(count), cancel).ConfigureAwait(false);
-            if (more == 0) break;
+            if (more == 0) throw new IOException("It hung up before the end of its answer");
             count += more;
         }
 
