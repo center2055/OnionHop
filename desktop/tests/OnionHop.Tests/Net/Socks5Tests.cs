@@ -23,6 +23,24 @@ public sealed class Socks5Tests
         await Assert.ThrowsAsync<SocksException>(() => Socks5.ConnectAsync(app, new Destination("site.example", 443), null, Cancel));
     }
 
+    /// <summary>In front of the first bytes of the site stands the address that the server used, in one of three kinds.</summary>
+    [Theory]
+    [InlineData(1, 4)]
+    [InlineData(3, 10)]
+    [InlineData(4, 16)]
+    public async Task The_first_byte_behind_the_answer_is_from_the_site(byte kind, int length)
+    {
+        await using var server = new LocalService(async (app, over) =>
+        {
+            byte[] name = kind == 3 ? [(byte)length] : [];
+            await app.WriteAsync((byte[])[5, 0, 5, 0, 0, kind, .. name, .. new byte[length + 2], 42], over);
+            await Task.Delay(Timeout.Infinite, over);
+        });
+        await using var app = await FakeSocks.ConnectAsync(server.EndPoint, Cancel);
+        await Socks5.ConnectAsync(app, new Destination("site.example", 443), null, Cancel);
+        Assert.Equal(42, app.ReadByte());
+    }
+
     /// <summary>Their length has one byte. What is longer would arrive as another login.</summary>
     [Theory]
     [InlineData(255, 255, true)]
