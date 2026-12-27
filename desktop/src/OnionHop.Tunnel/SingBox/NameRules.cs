@@ -102,13 +102,19 @@ internal static class NameRules
 
     private static Rule Answer(Rule names, Rule answer) => names with { Action = answer.Action, Rcode = answer.Rcode };
 
-    /// <summary>Windows: "does not exist" becomes an empty answer, for the reason above.</summary>
-    private static IEnumerable<Rule> Ask(Rule names, string server, TunnelSystem system) => system != TunnelSystem.Windows
-        ? [names with { Action = "route", Server = server }]
-        :
+    /// <summary>
+    /// A server that does not answer becomes a clear "failed". The tunnel program itself would say nothing at all then, and the
+    /// program that has asked would wait. Windows: "does not exist" becomes an empty answer, for the reason above.
+    /// </summary>
+    private static IEnumerable<Rule> Ask(Rule names, string server, TunnelSystem system)
+    {
+        var unknown = names with { MatchResponse = true, ResponseRcode = "NXDOMAIN" };
+        return
         [
             names with { Action = "evaluate", Server = server },
-            Answer(names with { MatchResponse = true, ResponseRcode = "NXDOMAIN" }, Empty),
-            names with { Action = "respond" },
+            names with { MatchResponse = true, ResponseRcode = "NOERROR", Action = "respond" },
+            system == TunnelSystem.Windows ? Answer(unknown, Empty) : unknown with { Action = "respond" },
+            Answer(names, Empty with { Rcode = "SERVFAIL" }),
         ];
+    }
 }

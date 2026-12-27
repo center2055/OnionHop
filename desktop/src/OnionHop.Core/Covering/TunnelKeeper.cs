@@ -194,7 +194,6 @@ internal sealed class TunnelKeeper : IAsyncDisposable
         _ = InTurnAsync(() =>
         {
             _hasPermission = false;
-            if (_standing is not null) TellLeftovers();
             GiveUp(why);
         });
 

@@ -106,7 +106,8 @@ internal sealed class WindowsHelperStarter(
             UseShellExecute = true,
 
             // Whoever has the rights already is not asked.
-            Verb = Environment.IsPrivilegedProcess ? "" : "runas",            WindowStyle = ProcessWindowStyle.Hidden,
+            Verb = Environment.IsPrivilegedProcess ? "" : "runas",
+            WindowStyle = ProcessWindowStyle.Hidden,
             WorkingDirectory = Path.GetDirectoryName(helper),
         };
         try

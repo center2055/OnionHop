@@ -25,7 +25,10 @@
       { "query_type": ["A"], "clash_mode": "ready", "action": "evaluate", "server": "through-tor", "timeout": "4500ms" },
       { "query_type": ["A"], "match_response": true, "ip_cidr": ["192.168.1.77"], "action": "respond" },
       { "query_type": ["A", "AAAA"], "action": "route", "server": "fake", "rewrite_ttl": 5 },
-      { "action": "route", "server": "through-tor" }
+      { "action": "evaluate", "server": "through-tor" },
+      { "match_response": true, "response_rcode": "NOERROR", "action": "respond" },
+      { "match_response": true, "response_rcode": "NXDOMAIN", "action": "respond" },
+      { "action": "predefined", "rcode": "SERVFAIL" }
     ],
     "final": "through-tor"
   },
