@@ -103,6 +103,19 @@ public sealed class AwayTests
         Assert.Equal(Others, Homes.Show(Snapshots.Connecting with { Coverage = new Coverage.WholeComputer([]), SystemProxyOn = true }, Homes.Settings(CoverageMode.Computer)).Note);
     }
 
+    /// <summary>A changed setting starts Tor again in a tunnel that stands. The headline only says how far Tor is, and without the block nothing else would say why no page opens.</summary>
+    [Theory]
+    [InlineData("computer", TunnelCarrying.Yes, Nothing)]
+    [InlineData("computer", TunnelCarrying.NotSure, Silent)]
+    [InlineData("most of it", TunnelCarrying.Yes, Some)]
+    [InlineData("apps", TunnelCarrying.Yes, Others)]
+    public void While_Tor_starts_again_in_the_tunnel_the_page_says_what_waits_for_it(string mode, TunnelCarrying tunnel, string note)
+    {
+        var settings = Homes.Settings(mode == "apps" ? CoverageMode.Apps : CoverageMode.Computer);
+
+        Assert.All([Snapshots.Preparing, Snapshots.Connecting, Snapshots.Checking], now => Assert.Equal(note, Homes.Show(In("", mode, tunnel, isBlocked: false) with { State = now.State }, settings).Note));
+    }
+
     [Fact]
     public void Websites_that_were_left_out_are_said_only_while_there_is_a_way_for_them()
     {

@@ -30,11 +30,12 @@ internal static class HomeRoute
             IsCertain: home is { IsOn: true, IsUnsure: false });
     }
 
-    /// <summary>Who goes past Tor. While nothing runs, and while the whole computer waits for Tor, the headline says it.</summary>
+    /// <summary>Who goes past Tor. While nothing runs, and when the whole computer has lost Tor, the headline says it.</summary>
     public static string NoteOf(HomeCase home, Texts texts) => home switch
     {
         { State: ConnectionState.Off, IsBlocked: false } or { HasNoInternet: true } => "",
-        { PastTor: PastTor.Nothing } => !home.IsAllBlocked ? "" : texts[home.IsWorking ? "note.blockedUntil" : "note.blocked"],
+        { PastTor: PastTor.Nothing, IsAllBlocked: true } => texts[home.IsWorking ? "note.blockedUntil" : "note.blocked"],
+        { PastTor: PastTor.Nothing } => home is { IsWorking: true, Now.Tunnel: TunnelCarrying.Yes } ? texts["note.blocked"] : "",
         { PastTor: PastTor.LeftOut } => texts[!home.HasDirectApps ? "note.someSites" : home.HasDirectSites ? "note.someAndSites" : "note.some"],
         { PastTor: PastTor.Others, Covered: Covered.Ports } => texts["note.rest"],
         { PastTor: PastTor.Others } => texts[home.HasDirectSites && (home.IsOn || home.HasTunnel) ? "note.othersAndSites" : "note.others"],
