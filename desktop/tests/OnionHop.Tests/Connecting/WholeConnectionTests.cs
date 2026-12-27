@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using FakeTor.Scripts;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Computer;
@@ -22,6 +23,7 @@ public sealed class WholeConnectionTests : IAsyncLifetime
     private readonly string _folder = EngineBench.NewFolder();
     private readonly CallLog _calls = new();
     private readonly ConcurrentQueue<string> _log = new();
+    private readonly ConcurrentQueue<int> _tied = new();
 
     private readonly RouteClient _web = new(TimeProvider.System, TlsSite.Trusted);
     private readonly List<LocalService> _sites = [];
@@ -95,6 +97,7 @@ public sealed class WholeConnectionTests : IAsyncLifetime
         Assert.Equal((first.Ports!.Socks, first.Ports.Http), (again.Ports!.Socks, again.Ports.Http));
         Assert.Equal("US", ((ConnectionState.Connected)again.State).Exit?.Country);
         Assert.Equal("192.0.2.7", await _whole.OpenAsync(Page));
+        Assert.Equal(2, _tied.Distinct().Count()); // Both engines, so that none of them outlives a crash of OnionHop.
 
         await service.DisconnectAsync();
         Assert.Equal(Snapshot.Off with { Version = service.Current.Version }, service.Current);
@@ -116,5 +119,11 @@ public sealed class WholeConnectionTests : IAsyncLifetime
     }
 
     private ComputerParts Computer(string package) =>
-        QuietComputer.Of(package, Programs, _log.Enqueue) with { SystemProxy = new FakeSystemProxy(_calls) };
+        QuietComputer.Of(package, Programs, _log.Enqueue) with { SystemProxy = new FakeSystemProxy(_calls), TieToUs = Tie };
+
+    private MemoryStream Tie(Process program)
+    {
+        _tied.Enqueue(program.Id);
+        return new MemoryStream();
+    }
 }
