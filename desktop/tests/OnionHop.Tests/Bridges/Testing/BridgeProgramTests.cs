@@ -53,6 +53,13 @@ public sealed class BridgeProgramTests : IAsyncDisposable
         await using var program = await BridgeProgram.StartAsync(Parts(), new UpstreamProxy(kind, host, 1080, "jane doe", "a@b/c:d%#?ä"), Cancel);
     }
 
+    /// <summary>With the wrong name of the language it would talk to the proxy in a way that this one does not understand.</summary>
+    [Theory]
+    [InlineData(UpstreamProxyKind.Https, null, "http://192.0.2.1:1080")]
+    [InlineData(UpstreamProxyKind.Socks5, "jane", "socks5://jane:@192.0.2.1:1080")]
+    public void The_program_hears_which_kind_of_proxy_it_is_88(UpstreamProxyKind kind, string? user, string expected) =>
+        Assert.Equal(expected, TransportPrograms.StartWithoutTor(new EngineFolders(_folder), Systems.Current, ["obfs4"], new UpstreamProxy(kind, "192.0.2.1", 1080, user, null)).Environment["TOR_PT_PROXY"]);
+
     /// <summary>Tor takes the name and looks it up itself. The program does not start with one.</summary>
     [Fact]
     public async Task The_proxy_of_the_user_can_have_a_name_88()

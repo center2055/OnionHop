@@ -31,11 +31,11 @@ public sealed class ProblemHereTests : IAsyncDisposable
 
         var line = other.Length > 0 ? Sample.Snowflake() : Sample.Snowflake().Replace(",b1.example", "", StringComparison.Ordinal);
 
-        // This one cannot be asked, so it is no sign that the clock is right.
+        // One cannot be asked, and one has no certificate and answers nobody with a wrong clock. Neither says that the clock is right.
         _internet.Name("c1.example", "198.18.0.7");
-        var report = await _internet.TestAsync([Sample.Line(line), Sample.Line(Sample.Meek())]);
+        var report = await _internet.TestAsync([Sample.Line(line), Sample.Line(Sample.Meek()), Sample.Line(Sample.Obfs4())]);
         Assert.Equal(isClockWrong ? ReasonCode.ClockWrong : null, report.Problem?.Code);
-        Assert.Equal([TestAnswer.Silent, TestAnswer.NotAsked], report.Bridges.Select(tested => tested.Answer));
+        Assert.Equal([TestAnswer.Silent, TestAnswer.NotAsked, TestAnswer.Silent], report.Bridges.Select(tested => tested.Answer));
     }
 
     /// <summary>The page of a censor often has an old certificate of its own, and that says nothing about the clock.</summary>

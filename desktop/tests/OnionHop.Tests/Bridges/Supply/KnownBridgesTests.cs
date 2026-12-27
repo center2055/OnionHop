@@ -1,6 +1,8 @@
+using System.Globalization;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Planning;
 using OnionHop.Tests.Planning;
 
 namespace OnionHop.Tests.Bridges.Supply;
@@ -86,6 +88,10 @@ public sealed class KnownBridgesTests
         Assert.Equal(BridgeOrigin.TorForCountry, obfs4.Way.Origin);
         Assert.Equal(given.FromTor, obfs4.Bridges.Take(2));
         Assert.True(obfs4.Bridges.Length > 2);
+
+        // The bridges in the advice for the country are the same for everybody there, so they come behind.
+        var advised = given with { Advice = CircumventionMap.Parse("""{"ir": {"settings": [{"bridges": {"type": "obfs4", "bridge_strings": ["LINE"]}}]}}""".Replace("LINE", Sample.Obfs4(203), StringComparison.Ordinal), Now)! };
+        Assert.Equal([201, 202, 203], advised.Planned().Attempts[0].Bridges.Take(3).Select(bridge => int.Parse(bridge.Host.Split('.')[^1], CultureInfo.InvariantCulture)));
     }
 
     [Fact]

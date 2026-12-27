@@ -192,6 +192,17 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         Assert.Equal([TestAnswer.Silent, TestAnswer.Works], report.Bridges.Select(tested => tested.Answer));
     }
 
+    /// <summary>A website behind an unusual port is asked with it, as the bridge program does it.</summary>
+    [Fact]
+    public async Task The_port_of_the_website_is_in_the_request()
+    {
+        List<string> heads = [];
+        _internet.Site("site1.example", "198.51.100.1", Servers.Website("site1.example", Servers.Switching, heads));
+        Assert.Equal(TestAnswer.Works, await _internet.TestOneAsync(Sample.Line(Sample.WebTunnel().Replace("site1.example", "site1.example:8443", StringComparison.Ordinal))));
+        Assert.Contains("\r\nHost: site1.example:8443\r\n", Assert.Single(heads));
+        Assert.Equal(8443, Assert.Single(_internet.Contacted).Port);
+    }
+
     [Fact]
     public async Task A_line_with_the_address_of_its_website_needs_no_question_for_the_name()
     {
