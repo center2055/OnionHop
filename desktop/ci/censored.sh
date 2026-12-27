@@ -153,10 +153,11 @@ scan() { # scan <limit in seconds> <arguments>
   kill $watch 2> /dev/null
   took=$(($(milliseconds) - began))
 }
+
 # If the block is not what it should be, all the rest says nothing.
 say "== The block"
 reaches() { docker run --rm person timeout 5 bash -c "exec 3<> /dev/tcp/$1/443" 2> /dev/null; echo $?; }
-relay=$(sudo ipset list relays | grep -m 1 '^[0-9]')
+relay=$(sudo ipset list relays | awk '/^[0-9]/ { last = $1 } END { print last }')
 block 1
 check "a relay gives no answer, not even a refusal" 124 "$(reaches "$relay")"
 check "a website is there" 0 "$(reaches check.torproject.org)"
