@@ -26,11 +26,11 @@ internal sealed record Words(
     };
 
     private static Words English { get; } = new(
-        ["Entry", "Middle", "Exit"],
-        ["Bridge", "Netherlands", "United Arab Emirates"],
+        ["Bridge", "Middle", "Exit"],
+        ["Snowflake", "Netherlands", "United Arab Emirates"],
         ["The first relay", "The second relay", "The last relay"],
-        "Relays",
-        "ArtiHop chooses them",
+        "Tor",
+        "Relays not shown",
         "General",
         ["Connect when OnionHop starts", "Close to tray", "Block everything without Tor", "Language", "Port", "Exit country", "Address"],
         ["You are asked nothing.", "Sites that you open see this country instead of yours."],
@@ -41,11 +41,11 @@ internal sealed record Words(
         "Nothing has been written down yet.");
 
     private static Words German { get; } = new(
-        ["Eingang", "Mitte", "Ausgang"],
-        ["Brücke", "Deutschland", "Vereinigte Arabische Emirate"],
+        ["Brücke", "Mitte", "Austritt"],
+        ["Snowflake", "Deutschland", "Vereinigte Arabische Emirate"],
         ["Das erste Relay", "Das zweite Relay", "Das letzte Relay"],
-        "Relays",
-        "ArtiHop wählt sie aus",
+        "Tor",
+        "Relays unbekannt",
         "Allgemeines",
         ["Beim Start von OnionHop verbinden", "Beim Schließen in den Infobereich", "Alles sperren, was nicht durch Tor geht", "Sprache", "Port", "Ausgangsland", "Adresse"],
         ["Du wirst nicht gefragt.", "Seiten, die du öffnest, sehen dieses Land statt deinem."],
@@ -56,11 +56,11 @@ internal sealed record Words(
         "Bisher wurde nichts aufgeschrieben.");
 
     private static Words Persian { get; } = new(
-        ["ورودی", "میانی", "خروجی"],
-        ["پل", "هلند", "امارات متحدهٔ عربی"],
+        ["پل", "رله میانی", "خروجی"],
+        ["Snowflake", "هلند", "امارات متحدهٔ عربی"],
         ["اولین رله", "دومین رله", "آخرین رله"],
-        "رله‌ها",
-        "ArtiHop آن‌ها را انتخاب می‌کند",
+        "Tor",
+        "رله‌ها نامشخص",
         "عمومی",
         ["هنگام شروع OnionHop وصل شو", "بستن به سینی", "مسدود کردن همه چیز بدون Tor", "زبان", "درگاه", "کشور خروجی", "آدرس"],
         ["از شما چیزی پرسیده نمی‌شود.", "سایت‌ها این کشور را به جای کشور شما می‌بینند."],
