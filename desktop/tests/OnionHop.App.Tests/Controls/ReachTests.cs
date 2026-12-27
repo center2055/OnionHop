@@ -1,10 +1,13 @@
 using System.Net;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using OnionHop.App.Controls;
 using OnionHop.App.Shell;
 using OnionHop.App.Start;
 using OnionHop.App.Tests.Home;
@@ -70,6 +73,35 @@ public sealed class ReachTests
 
         var names = bench.Window.GetVisualDescendants().OfType<Button>().Where(button => button.Name?.EndsWith("Button", StringComparison.Ordinal) == true).ToDictionary(button => button.Name!, button => Peer(button).GetName());
         Assert.Equal("Menü einklappen, Minimieren, Maximieren, Schließen", $"{names["FoldButton"]}, {names["MinimizeButton"]}, {names["MaximizeButton"]}, {names["CloseButton"]}");
+    }
+
+    /// <summary>The button looks the same all the time, and the list beside it has no title that could be seen.</summary>
+    [AvaloniaTheory]
+    [InlineData(1000, true)]
+    [InlineData(760, false)]
+    public async Task A_screen_reader_hears_whether_the_menu_is_open_and_what_the_list_in_it_is(double width, bool isOpen)
+    {
+        await using var bench = await AppBench.OpenAsync(Stage.Settings("de"), new(0, 0, width, 680, false));
+        bench.Window.Show();
+        Stage.Settle();
+        var button = bench.Window.GetVisualDescendants().OfType<FoldButton>().Single();
+        var menu = Assert.IsType<IExpandCollapseProvider>(Peer(button), exactMatch: false);
+        var heard = new List<object?>();
+        Peer(button).PropertyChanged += (_, change) => heard.Add(change.NewValue);
+        var (before, after) = isOpen ? (ExpandCollapseState.Expanded, ExpandCollapseState.Collapsed) : (ExpandCollapseState.Collapsed, ExpandCollapseState.Expanded);
+        Assert.Equal(before, menu.ExpandCollapseState);
+
+        Stage.Click(bench.Window, button);
+        Assert.Equal(after, menu.ExpandCollapseState);
+        Assert.Equal([after], heard.OfType<ExpandCollapseState>());
+
+        menu.Expand();
+        menu.Expand();
+        Assert.Equal(ExpandCollapseState.Expanded, menu.ExpandCollapseState);
+        menu.Collapse();
+        menu.Collapse();
+        Assert.Equal(ExpandCollapseState.Collapsed, menu.ExpandCollapseState);
+        Assert.Equal("Seiten", Peer(bench.Window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "PageList")).GetName());
     }
 
     /// <summary>

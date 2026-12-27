@@ -125,12 +125,18 @@
     <Border Name="Outside" Grid.ColumnSpan="2" Background="Transparent" IsVisible="{Binding IsMenuOver}" />
     <Border Name="Menu" Grid.ColumnSpan="2" Padding="4" HorizontalAlignment="Left" Background="{DynamicResource MenuBrush}" BorderBrush="{DynamicResource EdgeBrush}">
       <DockPanel>
-        <Button Name="FoldButton" Height="40" Margin="0,0,0,4" AutomationProperties.Name="{DynamicResource nav.fold}" Command="{Binding FoldCommand}" DockPanel.Dock="Top" Theme="{StaticResource MenuAction}" ToolTip.Placement="Right" ToolTip.Tip="{DynamicResource nav.fold}">
+        <c:FoldButton Name="FoldButton" Height="40" Margin="0,0,0,4" AutomationProperties.Name="{DynamicResource nav.fold}" Command="{Binding FoldCommand}" DockPanel.Dock="Top" Theme="{StaticResource MenuAction}" ToolTip.Placement="Right" ToolTip.Tip="{DynamicResource nav.fold}">
+          <c:FoldButton.IsOpen>
+            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+              <Binding Path="!IsMenuFolded" />
+              <Binding Path="IsMenuOver" />
+            </MultiBinding>
+          </c:FoldButton.IsOpen>
           <DockPanel>
             <c:Icon Data="{StaticResource MenuSign}" />
             <TextBlock FontSize="16" FontWeight="SemiBold" Text="OnionHop" />
           </DockPanel>
-        </Button>
+        </c:FoldButton>
         <Button Name="State"
                 Classes.protected="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static s:StateTone.Protected}}"
                 Classes.trouble="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static s:StateTone.Trouble}}"
@@ -162,7 +168,7 @@
             <TextBlock Text="{Binding UpdateText}" />
           </DockPanel>
         </Button>
-        <c:ChoiceList Name="PageList" AutomationProperties.Name="OnionHop" ItemContainerTheme="{StaticResource MenuPage}" ItemsSource="{Binding Pages}" TakenCommand="{Binding CloseMenuCommand}" Value="{Binding Page}">
+        <c:ChoiceList Name="PageList" AutomationProperties.Name="{DynamicResource nav.pages}" ItemContainerTheme="{StaticResource MenuPage}" ItemsSource="{Binding Pages}" TakenCommand="{Binding CloseMenuCommand}" Value="{Binding Page}">
           <c:ChoiceList.ItemsPanel>
             <ItemsPanelTemplate>
               <StackPanel Spacing="4" />
