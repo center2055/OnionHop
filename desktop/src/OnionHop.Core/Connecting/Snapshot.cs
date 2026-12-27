@@ -65,7 +65,10 @@ public enum ConnectionNotices
     /// </summary>
     NoIpv6InTunnel = 32,
 
-    /// <summary>The tunnel was away for a moment without a block. What programs sent meanwhile went out past Tor.</summary>
+    /// <summary>
+    /// The tunnel was away for a moment without a block. What programs sent meanwhile went out past Tor, and what they opened
+    /// then can stay there.
+    /// </summary>
     WereOutside = 64,
 
     /// <summary>Programs that were online before the tunnel came can go on past it until they are started again (#83).</summary>

@@ -97,7 +97,7 @@ internal static class TextReport
         if (now.Notices.HasFlag(ConnectionNotices.BlockDamaged)) yield return "A part of the block is missing, so something may get out past Tor.";
         if (now.Notices.HasFlag(ConnectionNotices.ForeignProxy)) yield return "The system is set to a proxy that is not from OnionHop. Programs that use it may not go through Tor. If websites do not open, switch that proxy off.";
         if (now.Notices.HasFlag(ConnectionNotices.NoIpv6InTunnel)) yield return "IPv6 is switched off in parts of this system, so the tunnel has only IPv4. Most websites open all the same.";
-        if (now.Notices.HasFlag(ConnectionNotices.WereOutside)) yield return "The tunnel was away for a moment. What programs sent in that time may have gone out past Tor.";
+        if (now.Notices.HasFlag(ConnectionNotices.WereOutside)) yield return "The tunnel was away for a moment. What programs sent in that time may have gone out past Tor, and connections that they opened then can stay there. Close those programs and open them again.";
         if (now.Notices.HasFlag(ConnectionNotices.OldConnections)) yield return "Programs that were online before can keep their old connections past Tor. Close them and open them again.";
     }
 
