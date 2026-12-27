@@ -50,6 +50,7 @@ public sealed class ReachTests
     [InlineData("from 3.x")]
     [InlineData("failed")]
     [InlineData("shared")]
+    [InlineData("new bridges")]
     public async Task So_has_everything_that_Home_can_show(string what)
     {
         var first = new FirstOpening(IsNew: what == "new user", what == "from 3.x" ? Homes.Report : null);
@@ -58,6 +59,12 @@ public sealed class ReachTests
         bench.Settle();
         if (what == "failed") bench.Tell(Homes.Failed(ReasonCode.EngineMissing));
         if (what == "shared") bench.Tell(Homes.Connected() with { Ports = new LocalPorts(9050, 9080, [new IPEndPoint(IPAddress.Parse("192.0.2.7"), 9050)]) });
+        if (what == "new bridges")
+        {
+            bench.Tell(Homes.Failed(ReasonCode.NothingAnswered));
+            bench.Home.DoCommand.Execute(bench.Home.Ui.Buttons[0]);
+            bench.Settle();
+        }
 
         Assert.Empty(ProblemsOf(bench.Window));
     }
@@ -162,6 +169,7 @@ public sealed class ReachTests
             .. used.Where(control => !HasName(control)).Select(control => $"{Describe(control)} has no name"),
             .. used.Where(control => Peer(control).GetAutomationControlType() is AutomationControlType.Custom or AutomationControlType.None).Select(control => $"{Describe(control)} has no role"),
             .. used.Where(control => control.IsEffectivelyEnabled && !IsReached(control)).Select(control => $"{Describe(control)} cannot be reached"),
+            .. NotTold(window).Select(text => $"A screen reader does not find '{text}'"),
         ];
 
         // A sign without a name says the kind of its drawing.
@@ -171,6 +179,16 @@ public sealed class ReachTests
         bool IsReached(Control control) => reached.Contains(control)
             || (control is ListBoxItem && reached.Exists(stop => stop.FindAncestorOfType<ListBox>() == control.FindAncestorOfType<ListBox>()))
             || control.FindAncestorOfType<CaptionButtons>() is not null;
+    }
+
+    /// <summary>
+    /// Narrator leaves out the texts that belong to a control, because the control is to say them itself, as its name or as help.
+    /// </summary>
+    private static IEnumerable<string> NotTold(Window window)
+    {
+        var visible = window.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible).ToList();
+        var told = visible.Select(Peer).Where(peer => peer.IsControlElement()).SelectMany(peer => new[] { peer.GetName(), peer.GetHelpText() }).ToHashSet();
+        return visible.OfType<TextBlock>().Where(block => block.GetSelfAndVisualAncestors().All(part => part.Opacity > 0)).Select(block => block.Text).Where(text => !string.IsNullOrEmpty(text) && !told.Any(words => words?.Contains(text, StringComparison.Ordinal) == true)).Distinct()!;
     }
 
     /// <summary>What reacts to the mouse. A relay that opens nothing is only a text.</summary>

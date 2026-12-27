@@ -40,6 +40,7 @@ internal sealed class MainWindow : AppWindow
         PositionChanged += (_, _) => NotePlaceLater();
         PropertyChanged += OnOwnPropertyChanged;
         AddHandler(KeyDownEvent, ScrollPage, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, PressStart, RoutingStrategies.Tunnel);
     }
 
     public ShellViewModel Model { get; }
@@ -90,11 +91,16 @@ internal sealed class MainWindow : AppWindow
         e.Handled = (e.Key, e.KeyModifiers) switch
         {
             (Key.Escape, KeyModifiers.None) when Model.IsMenuOver => Run(() => Model.CloseMenuCommand.Execute(null)),
-            (Key.Enter, KeyModifiers.Control) => Run(() => Model.Home.PressCommand.Execute(null)),
             ( >= Key.D1 and <= Key.D7, KeyModifiers.Control) => Run(() => Model.OpenCommand.Execute((PageKind)(e.Key - Key.D1))),
             ( >= Key.NumPad1 and <= Key.NumPad7, KeyModifiers.Control) => Run(() => Model.OpenCommand.Execute((PageKind)(e.Key - Key.NumPad1))),
             _ => false,
         };
+    }
+
+    /// <summary>A button takes Enter also together with Ctrl, so after a choice from a list this would open the list again.</summary>
+    private void PressStart(object? sender, KeyEventArgs e)
+    {
+        if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.Control }) e.Handled = Run(() => Model.Home.PressCommand.Execute(null));
     }
 
     /// <summary>

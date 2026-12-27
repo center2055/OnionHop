@@ -263,10 +263,15 @@ Check "the place of the window is saved" $true (Test-Path "$saved/window-state.j
 if (Test-Path "$saved/crash-report.txt") { Say (Get-Content -Raw "$saved/crash-report.txt"); $script:failed = $true }
 
 Say "== New bridges after a failure"
-# This address belongs to nobody, so the only bridge never answers.
-$choices = Get-Content -Raw "$saved/preferences.json" | ConvertFrom-Json -AsHashtable
-$choices["bridges.use"], $choices["bridges.country"], $choices["connect.timeout"] = "own", "IR", "30"
-$choices | ConvertTo-Json | Set-Content "$saved/preferences.json"
+# This address belongs to nobody, so the only bridge never answers. The lists are taken away, because the connection above has
+# loaded new ones and nobody gets others within the hour.
+Remove-Item "$saved/public-bridges.json" -ErrorAction SilentlyContinue
+function Choose($new) {
+  $choices = Get-Content -Raw "$saved/preferences.json" | ConvertFrom-Json -AsHashtable
+  foreach ($name in $new.Keys) { $choices[$name] = $new[$name] }
+  $choices | ConvertTo-Json -Depth 9 | Set-Content "$saved/preferences.json"
+}
+Choose @{ "bridges.use" = "own"; "bridges.country" = "IR"; "connect.timeout" = "30" }
 Set-Content "$saved/bridges.json" '{"bridges": [{"text": "192.0.2.1:443 0123456789ABCDEF0123456789ABCDEF01234567"}]}'
 Open
 WaitUntil 40 { Visible }
@@ -304,6 +309,28 @@ $end = Start-Process $app "--shutdown-existing" -PassThru
 [void]$end.WaitForExit(40000)
 EndsWith 0 "--shutdown-existing while connected"
 Check "the proxy is as before" $before (Proxy)
+
+Say "== What this version cannot do yet"
+Choose @{ "coverage.mode" = "computer" }
+Open
+WaitUntil 40 { Visible }
+Start-Sleep 2
+Press "^{ENTER}"
+WaitUntil 20 { SaysThat "This preview cannot do that yet" }
+Check "the page says that the tunnel comes later" $true (SaysThat "This preview cannot do that yet")
+Picture "19-not-yet"
+Button "Only my browser this time"
+WaitUntil 240 { (Proxy) -eq 1 }
+Start-Sleep 2
+Check "the browser can use Tor all the same" "1 True" "$(Proxy) $(SaysThat "Only your browser goes through Tor")"
+Check "and the choice stays for later" $true (Select-String -Quiet '"coverage.mode": "computer"' "$saved/preferences.json")
+Picture "20-only-the-browser"
+$end = Start-Process $app "--shutdown-existing" -PassThru
+[void]$end.Handle
+[void]$end.WaitForExit(40000)
+EndsWith 0 "--shutdown-existing while connected"
+Check "the proxy is as before" $before (Proxy)
+Choose @{ "coverage.mode" = "browser" }
 
 Say "== A crash"
 $env:DOTNET_STARTUP_HOOKS = "$PWD/artifacts/crash/crash-on-request.dll"

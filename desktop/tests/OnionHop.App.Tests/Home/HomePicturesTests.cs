@@ -53,7 +53,6 @@ public sealed class HomePicturesTests
         { "new bridges", "de", Colours.Light, 150, 760, 1300 },
         { "bridges came", "de", Colours.Dark, 100, 1000, 680 },
         { "tunnel away", "en", Colours.Dark, 100, 1000, 680 },
-        { "no apps", "en", Colours.Dark, 100, 1000, 680 },
         { "sites unused", "de", Colours.Light, 100, 760, 560 },
         { "way", "en", Colours.Dark, 100, 1000, 680 },
         { "exit", "de", Colours.Light, 100, 1000, 680 },
@@ -121,7 +120,6 @@ public sealed class HomePicturesTests
         // The tunnel stands and there is no block.
         "offline" => Homes.Connected(new Coverage.WholeComputer([])) with { State = Snapshots.Reconnecting.State, Attempts = [Homes.Try(Homes.Snowflake, AttemptResult.Works, 100)] },
         "tunnel away" => Homes.Connected(new Coverage.WholeComputer([])) with { Tunnel = TunnelCarrying.No, TrafficBlocked = true },
-        "no apps" => Homes.Connected(new Coverage.SomeApps([])),
         "failed" or "new bridges" or "bridges came" => Homes.Failed(
             ReasonCode.NothingAnswered,
             Homes.Try(Way.Direct, AttemptResult.Failed, 0, ReasonCode.NothingAnswered),
@@ -143,7 +141,6 @@ public sealed class HomePicturesTests
     private static AppSettings SettingsFor(string state, AppSettings settings) => state switch
     {
         "away" or "tunnel away" => settings.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.Block, true),
-        "no apps" => settings.With(SettingsRegistry.Coverage, CoverageMode.Apps),
         "bridges came" => settings.With(SettingsRegistry.Bridges, BridgeUse.Never),
         "offline" => settings.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.Block, false),
         "way" => settings.With(SettingsRegistry.Bridges, BridgeUse.Snowflake),

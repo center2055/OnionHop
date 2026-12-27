@@ -62,7 +62,7 @@ route() { echo "$(relay 'First relay') | $(relay Middle) | $(relay Exit)"; }
 address() { says | grep -xE '([0-9]{1,3}\.){3}[0-9]{1,3}|[0-9a-f]*:[0-9a-f:]+' | head -1; }
 country() { python3 ci/country-of.py "$folder/tor" "$1" 2> /dev/null || echo "no address"; }
 through_tor() { curl -s --max-time 60 --retry 3 --retry-all-errors --socks5-hostname 127.0.0.1:9050 "$@"; }
-downloaded() { says | grep -A1 -x Downloaded | tail -1 | tr -cd '0-9.A-Za-z' | sed 's/kB/ 1000/; s/MB/ 1000000/; s/GB/ 1000000000/' | awk '{ printf "%d", $1 * $2 }'; }
+downloaded() { says | sed -n '/^Downloaded$/,/^Uploaded$/p' | grep -m1 -E '^[0-9.]+.*[kMG]B$' | tr -cd '0-9.A-Za-z' | sed 's/kB/ 1000/; s/MB/ 1000000/; s/GB/ 1000000000/' | awk '{ printf "%d", $1 * $2 }'; }
 programs() { pgrep -fc "^$folder/"; }
 listening() { ss -ltnH | grep -cE '127\.0\.0\.1:(9050|9080) '; }
 
@@ -237,6 +237,7 @@ loaded=$(through_tor -r 0-4999999 -o /dev/null -w '%{size_download}' https://arc
 grown() { [ $(($(downloaded) - before_loading)) -ge $((loaded * 9 / 10)) ] && echo yes; } # The page rounds.
 until_is 15 yes grown
 check "the amount grows with what is loaded ($loaded bytes, from $before_loading to $(downloaded))" yes "$([ "$loaded" -gt 1000000 ] && grown)"
+[ "$(downloaded)" -gt 0 ] || say "      the row says: $(says | grep -A9 '^Time connected$' | paste -sd '|')"
 picture 9-amounts
 
 old=$(address)
@@ -291,13 +292,12 @@ ends_with 130 "SIGINT while connecting"
 check "the proxy is as before" "$before" "$(mode)"
 
 say "== New bridges after a failure"
-# This address belongs to nobody, so the only bridge never answers.
-python3 - "$choices" <<'PY'
-import json, pathlib, sys
-choices = pathlib.Path(sys.argv[1])
-choices.write_text(json.dumps(json.loads(choices.read_text()) | {"bridges.use": "own", "bridges.country": "IR", "connect.timeout": "30"}))
-(choices.parent / "bridges.json").write_text('{"bridges": [{"text": "192.0.2.1:443 0123456789ABCDEF0123456789ABCDEF01234567"}]}')
-PY
+# This address belongs to nobody, so the only bridge never answers. The lists are taken away, because the connection above has
+# loaded new ones and nobody gets others within the hour.
+choose() { jq ". + $1" "$choices" > "$work/choices.json" && mv "$work/choices.json" "$choices"; }
+choose '{"bridges.use": "own", "bridges.country": "IR", "connect.timeout": "30"}'
+echo '{"bridges": [{"text": "192.0.2.1:443 0123456789ABCDEF0123456789ABCDEF01234567"}]}' > ~/.config/OnionHop-preview/bridges.json
+rm -f ~/.config/OnionHop-preview/public-bridges.json
 open
 until_is 40 yes visible
 sleep 2
@@ -332,6 +332,26 @@ say "      the relays: $(says | grep -E '^(First relay|Bridge|Middle|Exit): ' | 
 timeout 40 "$app" --shutdown-existing > /dev/null 2>&1
 ends_with 0 "--shutdown-existing while connected"
 check "the proxy is as before" "$before" "$(mode)"
+
+say "== What this version cannot do yet"
+choose '{"coverage.mode": "computer"}'
+open
+until_is 40 yes visible
+sleep 2
+press ctrl+Return
+until_is 20 yes says_that 'This preview cannot do that yet'
+check "the page says that the tunnel comes later" yes "$(says_that 'This preview cannot do that yet')"
+picture 20-not-yet
+button "Only my browser this time"
+until_is 240 "'manual'" mode
+sleep 2
+check "the browser can use Tor all the same" "'manual' yes" "$(mode) $(says_that 'Only your browser goes through Tor')"
+check "and the choice stays for later" 1 "$(grep -c '"coverage.mode": "computer"' "$choices")"
+picture 21-only-the-browser
+timeout 40 "$app" --shutdown-existing > /dev/null 2>&1
+ends_with 0 "--shutdown-existing while connected"
+check "the proxy is as before" "$before" "$(mode)"
+choose '{"coverage.mode": "browser"}'
 
 say "== A crash"
 report=~/.config/OnionHop-preview/crash-report.txt

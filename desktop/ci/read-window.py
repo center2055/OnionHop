@@ -24,6 +24,7 @@ def parts(node):
 def main():
     process, name = int(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else None
     desktop = Atspi.get_desktop(0)
+    desktop.set_cache_mask(Atspi.Cache.NONE)
     programs = [desktop.get_child_at_index(place) for place in range(desktop.get_child_count())]
     window = [part for program in programs if program is not None and program.get_process_id() == process for part in parts(program)]
     if name is None:

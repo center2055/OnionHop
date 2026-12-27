@@ -81,13 +81,14 @@
       <ControlTemplate>
         <Border Classes="card">
           <StackPanel>
+            <!-- Narrator leaves out the texts in the template of a control, unless they say that they count. -->
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
               <Button Classes="icon" AutomationProperties.Name="{DynamicResource common.close}" Command="{TemplateBinding CloseCommand}" ToolTip.Tip="{DynamicResource common.close}">
                 <c:Icon Data="{StaticResource BackSign}" Points="True" />
               </Button>
-              <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="17" FontWeight="SemiBold" LineHeight="24" Text="{TemplateBinding Title}" TextWrapping="Wrap" />
+              <TextBlock Grid.Column="1" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Content" AutomationProperties.HeadingLevel="2" FontSize="17" FontWeight="SemiBold" LineHeight="24" Text="{TemplateBinding Title}" TextWrapping="Wrap" />
             </Grid>
-            <TextBlock MaxWidth="640" Margin="0,4,0,0" HorizontalAlignment="Left" Classes="soft" IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{TemplateBinding Text}" />
+            <TextBlock MaxWidth="640" Margin="0,4,0,0" HorizontalAlignment="Left" AutomationProperties.AccessibilityView="Content" Classes="soft" IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{TemplateBinding Text}" />
             <ContentPresenter Name="PART_ContentPresenter" Margin="0,12,0,0" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
           </StackPanel>
         </Border>

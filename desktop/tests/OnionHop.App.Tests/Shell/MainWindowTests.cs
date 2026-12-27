@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using OnionHop.App.Home;
 using OnionHop.App.Languages;
 using OnionHop.App.Shell;
 using OnionHop.App.Tests.Look;
@@ -129,6 +130,22 @@ public sealed class MainWindowTests
         Stage.Press(bench.Window, PhysicalKey.Enter, RawInputModifiers.Control);
 
         Assert.Contains("connect", bench.Connection.Calls);
+    }
+
+    /// <summary>Whoever has just chosen something from a list has the focus on the button that opened it.</summary>
+    [AvaloniaFact]
+    public async Task Ctrl_and_Enter_connect_also_while_another_button_has_the_focus()
+    {
+        await using var bench = await ShowAsync();
+        bench.Home.Choices.Open = HomeList.Exit;
+        bench.Settle();
+        Stage.Press(bench.Window, PhysicalKey.Escape);
+        bench.Settle();
+        Assert.IsType<Button>(bench.Window.FocusManager!.GetFocusedElement(), exactMatch: false);
+
+        Stage.Press(bench.Window, PhysicalKey.Enter, RawInputModifiers.Control);
+
+        Assert.Equal((1, HomeList.None), (bench.Connection.Calls.Count(call => call == "connect"), bench.Home.Choices.Open));
     }
 
     /// <summary>In 3.9 some pages could only be scrolled with the mouse.</summary>
