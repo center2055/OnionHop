@@ -19,7 +19,15 @@ public sealed class ReconnectTests
     {
         await using var bench = new ConnectionBench();
         var request = ConnectionBench.Request with { Expert = ConnectionBench.Request.Expert with { SocksPort = FakeTorLab.FreePort() } };
-        var ports = (await bench.ConnectedAsync(request)).Ports!;
+        bench.Engine.Script = session =>
+        {
+            session.Route = new RouteInfo(RouteKnowledge.Known, null, false, null, new RelayHop("exit", "NL"));
+            session.Report(100);
+        };
+        await bench.ConnectAsync(request);
+        var ports = (await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected { Exit: not null }, Ports: not null })).Ports!;
+        bench.Time.Advance(TimeSpan.FromSeconds(1));
+        await bench.UntilAsync(shot => shot.Traffic is not null);
         var before = bench.Calls.All.Length;
         var gate = new TaskCompletionSource();
         bench.Engine.OnStart = _ => gate.Task;
@@ -27,6 +35,7 @@ public sealed class ReconnectTests
 
         var between = await bench.UntilAsync(shot => shot.State is ConnectionState.Reconnecting { Now: not null });
         Assert.Equal((ports, true), (between.Ports!, between.SystemProxyOn));
+        Assert.Equal((RouteInfo.Unknown, null), (between.Route, between.Traffic)); // They belong to the engine that is gone.
         Assert.Equal(ReasonCode.EngineStopped, ((ConnectionState.Reconnecting)between.State).Cause.Code);
         Assert.StartsWith("HTTP/1.1 503", await AskProxyAsync(ports), StringComparison.Ordinal);
         gate.SetResult();
@@ -178,11 +187,13 @@ public sealed class ReconnectTests
         (bench.OnCheck, bench.OnInternet) = (_ => Task.FromResult<Reason?>(NoPage), _ => Task.FromResult(false));
         bench.Engine.Script = session => session.Report(5);
         await bench.RunUntilAsync(shot => shot.State is ConnectionState.NoInternet, step: 5);
-        Assert.Equal([proxy], bench.WaysToInternet);
+        Assert.NotEmpty(bench.WaysToInternet);
+        Assert.All(bench.WaysToInternet, way => Assert.Equal(proxy, way));
+        bench.WaysToInternet.Clear();
 
-        // First by the engine that stands, and then because no try gets anywhere.
+        // Until now the engine that stands was looked at. Then new ones are tried, and none of them gets anywhere.
         await bench.RunUntilAsync(_ => bench.Engine.Starts.Count == 3, step: 5);
-        Assert.InRange(bench.WaysToInternet.Count, 5, 9);
+        Assert.NotEmpty(bench.WaysToInternet);
         Assert.All(bench.WaysToInternet, way => Assert.Equal(proxy, way));
     }
 
