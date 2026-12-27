@@ -126,19 +126,16 @@ public sealed class BridgeSupply : IAsyncDisposable
     public Task<TorsAnswer> AskTorAsync(WebWay way, string? country, CancellationToken cancel) => _clicks.RunAsync(over => AskAsync(way, country, over), cancel);
 
     /// <summary>
-    /// Whom to ask in a search for bridges that work here: first what Tor gave the user, then the public ones in a new order
-    /// each time.
+    /// Whom a search for bridges that work here can ask: first those that Tor gave the user, then the public ones in a new
+    /// order each time. Whoever asks the plain ones shows the provider that they use Tor.
     /// </summary>
-    /// <param name="kind">Null: every kind that hides Tor. Plain ones do not, so only somebody who wants them asks them.</param>
     /// <param name="country">Where the user is. Null: unknown.</param>
-    public ImmutableArray<BridgeLine> ToSearch(Transport? kind, string? country)
+    public ImmutableArray<BridgeLine> ToSearch(string? country)
     {
         var known = Known;
-        var others = known.All.Where(Fits).ToArray();
+        var others = known.All.ToArray();
         _random.Shuffle(others);
-        return [.. known.FromTor(country).Where(Fits).Concat(others).DistinctBy(bridge => bridge.Identity)];
-
-        bool Fits(BridgeLine bridge) => kind is null ? bridge.Transport != Transport.Plain : bridge.Transport == kind;
+        return [.. known.FromTor(country).Concat(others).DistinctBy(bridge => bridge.Identity)];
     }
 
     /// <summary>Ends what a click has begun and waits for it, so that no program and no question of it outlives OnionHop.</summary>

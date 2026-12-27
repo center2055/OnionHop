@@ -64,6 +64,7 @@ internal static class AppStart
                     ending.RunAsync,
                     () => desktop.Shutdown(Contracts.ExitCodes.Success),
                     ToOutside(folder, lines, time, FirstOpening.Of(data, taken)),
+                    window => new WindowFiles(window),
                     time,
                     lines.Add));
                 instance.Listen(running.Take, lines.Add);

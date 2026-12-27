@@ -1,0 +1,260 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:b="using:OnionHop.App.Bridges"
+             xmlns:c="using:OnionHop.App.Controls"
+             x:Class="OnionHop.App.Bridges.BridgesView"
+             x:DataType="b:BridgesViewModel"
+             Focusable="False">
+  <UserControl.Resources>
+    <ControlTheme x:Key="{x:Type b:BridgeTable}" TargetType="b:BridgeTable">
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate>
+          <VirtualizingStackPanel />
+        </ItemsPanelTemplate>
+      </Setter>
+      <Setter Property="ItemContainerTheme">
+        <ControlTheme x:DataType="b:BridgeRow" TargetType="ListBoxItem">
+          <Setter Property="AutomationProperties.Name" Value="{Binding Ui.Name}" />
+          <Setter Property="Background" Value="Transparent" />
+          <Setter Property="MinHeight" Value="42" />
+          <Setter Property="Template">
+            <ControlTemplate>
+              <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0">
+                <Panel>
+                  <Border Name="Mark" Width="3" HorizontalAlignment="Left" Background="{DynamicResource RunBrush}" IsVisible="False" />
+                  <ContentPresenter Name="PART_ContentPresenter" Padding="{DynamicResource StripPadding}" VerticalContentAlignment="Center" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                </Panel>
+              </Border>
+            </ControlTemplate>
+          </Setter>
+          <Style Selector="^:pointerover, ^:selected">
+            <Setter Property="Background" Value="{DynamicResource InsetBrush}" />
+          </Style>
+          <Style Selector="^:selected /template/ Border#Mark">
+            <Setter Property="IsVisible" Value="True" />
+          </Style>
+        </ControlTheme>
+      </Setter>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ScrollViewer Name="PART_ScrollViewer"
+                        HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                        VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
+            <!-- The bar stands in the padding of the lines, so that they reach from side to side. -->
+            <ScrollViewer.Template>
+              <ControlTemplate TargetType="ScrollViewer">
+                <Panel Background="Transparent">
+                  <ScrollContentPresenter Name="PART_ContentPresenter" />
+                  <ScrollBar Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Orientation="Vertical" />
+                </Panel>
+              </ControlTemplate>
+            </ScrollViewer.Template>
+            <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+          </ScrollViewer>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <!-- The three places of a line that have a width of their own. The address has the rest. -->
+    <Style Selector="TextBlock.kind">
+      <Setter Property="Width" Value="96" />
+      <Setter Property="Margin" Value="0,0,12,0" />
+    </Style>
+    <Style Selector="TextBlock.ping, TextBlock.tested">
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="Width" Value="112" />
+      <Setter Property="Margin" Value="12,0,0,0" />
+      <Setter Property="TextAlignment" Value="Right" />
+    </Style>
+    <Style Selector="TextBlock.tested">
+      <Setter Property="Foreground" Value="{DynamicResource SoftBrush}" />
+      <Setter Property="Grid.Column" Value="3" />
+      <Setter Property="Width" Value="96" />
+    </Style>
+    <Style Selector="Grid.row TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="Grid.row.head TextBlock">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Foreground" Value="{DynamicResource SoftBrush}" />
+    </Style>
+    <Style Selector="Grid.row.unused TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource SoftBrush}" />
+    </Style>
+    <Style Selector="TextBlock.where">
+      <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+    <Style Selector="Grid.row.used TextBlock.where">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource VioletTextBrush}" />
+    </Style>
+    <Style Selector="Grid.row.used TextBlock.tested">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource GreenBrush}" />
+    </Style>
+    <!-- Each line has its button (#56). It is only seen where somebody is, so that the list stays calm. -->
+    <Style Selector="Button.copyRow">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover Button.copyRow, ListBoxItem:selected Button.copyRow, ListBoxItem:focus-within Button.copyRow">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+
+    <Style Selector="b|BridgeTable">
+      <Setter Property="MaxHeight" Value="252" />
+    </Style>
+    <Style Selector="Window.wide b|BridgeTable">
+      <Setter Property="MaxHeight" Value="336" />
+    </Style>
+    <Style Selector="Window.huge b|BridgeTable">
+      <Setter Property="MaxHeight" Value="504" />
+    </Style>
+    <Style Selector="c|PickField#WayField">
+      <Setter Property="Width" Value="304" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="StackPanel#Actions">
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="Margin" Value="10,22,0,0" />
+    </Style>
+
+    <!-- In a narrow window the buttons stand below the choice. -->
+    <Style Selector="Window.narrow c|PickField#WayField">
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+      <Setter Property="Width" Value="384" />
+    </Style>
+    <Style Selector="Window.narrow StackPanel#Actions">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+      <Setter Property="Margin" Value="0,8,0,0" />
+    </Style>
+    <Style Selector="Window.pico TextBlock.kind">
+      <Setter Property="Width" Value="88" />
+    </Style>
+    <Style Selector="Window.pico TextBlock.ping">
+      <Setter Property="Width" Value="100" />
+    </Style>
+    <Style Selector="Window.pico TextBlock.tested">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <b:BridgeSheets />
+    <StackPanel IsVisible="{Binding IsUsual}" Spacing="{DynamicResource PageGap}">
+      <TextBlock MaxWidth="736" HorizontalAlignment="Left" Classes="soft" Text="{DynamicResource bridge.lead}" />
+
+      <Border Padding="{DynamicResource StripPadding}" Classes="card">
+        <Grid Margin="0,14" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+          <c:PickField Name="WayField" Title="{DynamicResource bridge.usedOnHome}" Classes.live="{Binding Ui.Way.IsLive}" Hint="{Binding Ui.Way.Hint}" IsOpen="{Binding Choices.IsWayOpen}" Text="{Binding Ui.Way.Text}">
+            <StackPanel>
+              <c:Notice Margin="10,6,10,8" IsVisible="{Binding Choices.IsWayUsed}" Text="{DynamicResource choice.reconnects}" />
+              <c:ChoiceList AutomationProperties.Name="{DynamicResource bridge.usedOnHome}" ItemsSource="{Binding Choices.Ways}" TakenCommand="{Binding Choices.CloseCommand}" Value="{Binding Choices.Way}" />
+              <c:Chips Margin="38,2,8,6" AutomationProperties.Name="{DynamicResource way.onlyKind}" IsVisible="{Binding Choices.HasKinds}" ItemsSource="{Binding Choices.Kinds}" Value="{Binding Choices.Way}" />
+            </StackPanel>
+          </c:PickField>
+          <StackPanel Name="Actions" Spacing="5">
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Name="Scan" Classes="go" Command="{Binding ScanCommand}">
+                <Panel>
+                  <TextBlock IsVisible="{Binding !Ui.IsScanning}" Text="{DynamicResource bridge.scan}" />
+                  <TextBlock IsVisible="{Binding Ui.IsScanning}" Text="{DynamicResource bridge.stop}" />
+                </Panel>
+              </Button>
+              <Button Name="Ask" Command="{Binding AskCommand}" Content="{DynamicResource button.ask}" />
+              <Button Name="Add" Command="{Binding AddCommand}" Content="{DynamicResource button.add}" />
+            </WrapPanel>
+            <TextBlock Name="ScanLine" Classes="hint" IsVisible="{Binding Ui.ScanLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Ui.ScanLine}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <Border Padding="0" Classes="card" ClipToBounds="True">
+        <StackPanel>
+          <Border Padding="{DynamicResource StripPadding}">
+            <b:TextAndButtons Margin="0,12,0,4" Least="Infinity">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Name="Back" AutomationProperties.Name="{DynamicResource way.yours}" Classes="icon" Command="{Binding ShowOwnCommand}" IsVisible="{Binding Ui.IsPublic}" ToolTip.Tip="{DynamicResource way.yours}">
+                  <c:Icon Data="{StaticResource BackSign}" Points="True" />
+                </Button>
+                <TextBlock Name="ListTitle" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.HeadingLevel="2" Classes="heading" Text="{Binding Ui.Title}" />
+                <c:ChoiceBox Name="TypeField" Width="144" AutomationProperties.Name="{DynamicResource bridge.type}" ItemsSource="{Binding Types}" Value="{Binding Type}" />
+              </StackPanel>
+              <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button Name="Load" Command="{Binding LoadCommand}" Content="{DynamicResource bridge.load}" />
+                <Button Name="Import" Command="{Binding ImportCommand}" Content="{DynamicResource bridge.import}" IsVisible="{Binding !Ui.IsPublic}" />
+                <Button Name="Export" Command="{Binding ExportCommand}" Content="{DynamicResource bridge.export}" IsEnabled="{Binding !!Rows.Count}" />
+              </WrapPanel>
+            </b:TextAndButtons>
+          </Border>
+          <Grid MinHeight="38" Margin="{DynamicResource StripPadding}" Classes="row head" ColumnDefinitions="Auto,*,Auto,Auto">
+            <TextBlock Classes="kind" Text="{DynamicResource bridge.type}" />
+            <TextBlock Grid.Column="1" Text="{DynamicResource bridge.address}" />
+            <TextBlock Classes="ping" Text="{DynamicResource bridge.ping}" />
+            <TextBlock Classes="tested" Text="{DynamicResource bridge.testedOn}" />
+          </Grid>
+          <b:BridgeTable Name="Table" AutomationProperties.Name="{Binding Ui.Title}" IsScrolled="{Binding IsScrolled}" ItemsSource="{Binding Rows}" Selection="{Binding Chosen}" SelectionMode="Multiple">
+            <b:BridgeTable.KeyBindings>
+              <KeyBinding Command="{Binding DeleteChosenCommand}" Gesture="Delete" />
+              <KeyBinding Command="{Binding CopyChosenCommand}" Gesture="Ctrl+C" />
+              <KeyBinding Command="{Binding LetGoCommand}" Gesture="Escape" />
+            </b:BridgeTable.KeyBindings>
+            <b:BridgeTable.ItemTemplate>
+              <DataTemplate x:DataType="b:BridgeRow">
+                <Grid Classes="row" Classes.unused="{Binding !Ui.IsUsable}" Classes.used="{Binding Ui.IsInUse}" ColumnDefinitions="Auto,*,Auto,Auto">
+                  <TextBlock Classes="kind" Text="{Binding Ui.Kind}" />
+                  <Grid Grid.Column="1" ColumnDefinitions="*,Auto">
+                    <WrapPanel VerticalAlignment="Center" ItemSpacing="10">
+                      <TextBlock Classes="where" FlowDirection="LeftToRight" Text="{Binding Ui.Address}" />
+                      <TextBlock Classes="hint" IsVisible="{Binding Ui.Aside, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Ui.Aside}" TextWrapping="NoWrap" />
+                    </WrapPanel>
+                    <Button Grid.Column="1" AutomationProperties.Name="{DynamicResource bridge.copyOne}" Classes="icon copyRow" Command="{Binding $parent[b:BridgesView].((b:BridgesViewModel)DataContext).CopyRowCommand}" CommandParameter="{Binding}" ToolTip.Tip="{DynamicResource bridge.copyOne}">
+                      <Panel>
+                        <c:Icon Data="{StaticResource CopySign}" IsVisible="{Binding !Ui.IsCopied}" />
+                        <c:Icon Data="{StaticResource DoneSign}" IsVisible="{Binding Ui.IsCopied}" />
+                      </Panel>
+                    </Button>
+                  </Grid>
+                  <TextBlock Classes="ping" Text="{Binding Ui.Ping}" />
+                  <TextBlock Classes="tested" Text="{Binding Ui.Tested}" />
+                </Grid>
+              </DataTemplate>
+            </b:BridgeTable.ItemTemplate>
+          </b:BridgeTable>
+          <TextBlock Name="Empty" Classes="soft" IsVisible="{Binding !Rows.Count}" Margin="{DynamicResource CardPadding}" Text="{Binding Ui.Empty}" />
+          <Border Name="Foot" MinHeight="52" Padding="{DynamicResource SwitchPadding}" BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0" IsVisible="{Binding Ui.Foot.IsThere}">
+            <b:TextAndButtons Margin="0,3" VerticalAlignment="Center">
+              <Panel VerticalAlignment="Center">
+                <TextBlock Name="FootAddress" HorizontalAlignment="Left" VerticalAlignment="Center" FlowDirection="LeftToRight" FontWeight="SemiBold" IsVisible="{Binding Ui.Foot.IsAddress}" Text="{Binding Ui.Foot.Text}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Name="FootText" AutomationProperties.LiveSetting="Polite" Classes="soft" IsVisible="{Binding !Ui.Foot.IsAddress}" Text="{Binding Ui.Foot.Text}" />
+              </Panel>
+              <ItemsControl Name="FootButtons" VerticalAlignment="Center" ItemsSource="{Binding Ui.Foot.Buttons}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel ItemSpacing="8" LineSpacing="8" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="b:BridgesButton">
+                    <Button Classes.next="{Binding IsNext}" Command="{Binding $parent[b:BridgesView].((b:BridgesViewModel)DataContext).DoCommand}" CommandParameter="{Binding}" Content="{Binding Text}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </b:TextAndButtons>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <Border Padding="{DynamicResource StripPadding}" Classes="card">
+        <c:LinkRow Title="{DynamicResource bridge.fronts}" MinHeight="48" Classes="first" Command="{Binding OpenFrontsCommand}" Hint="{DynamicResource bridge.frontsHint}" Value="{Binding Ui.Fronts}" />
+      </Border>
+      <c:Notice Text="{DynamicResource bridge.scanSeen}" />
+    </StackPanel>
+  </Panel>
+</UserControl>

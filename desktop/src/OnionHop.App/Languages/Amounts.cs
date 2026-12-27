@@ -26,6 +26,9 @@ internal static class Amounts
     /// <summary>A pause has the unit of the few bytes before and after it, or the unit would change every second.</summary>
     public static string Speed(this Language language, long bytesInSecond) => language.Isolated($"{language.Size(Math.Max(bytesInSecond, 1))}/s");
 
+    /// <summary>How long an answer took.</summary>
+    public static string Milliseconds(this Language language, int time) => language.Isolated($"{language.Number(time)}{NoBreak}ms");
+
     /// <summary>Minutes and seconds.</summary>
     public static string Clock(this Language language, TimeSpan time)
     {
