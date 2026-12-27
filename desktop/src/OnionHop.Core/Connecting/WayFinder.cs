@@ -96,7 +96,8 @@ internal sealed class WayFinder(BridgeKnowledge bridges, NetworkParts network, R
     public PlannedAttempt? Again(PlannedAttempt tried, Attempt end, int triesOfKind)
     {
         // A direct start can hang at 50 percent for no reason, and the next one goes well (E4). The way itself was open.
-        if (tried.Way.Transport == Transport.Direct) return end.Reason?.Code == ReasonCode.DownloadStalled && triesOfKind == 1 ? tried : null;
+        // Without the list of the relays it was not: see TryRunner.
+        if (tried.Way.Transport == Transport.Direct) return end.Reason?.Code == ReasonCode.DownloadStalled && end.Reached >= BootstrapStage.Relays && triesOfKind == 1 ? tried : null;
 
         if (end.Reason?.Code != ReasonCode.NoTraffic || triesOfKind >= MostTriesOfOneKind || tried.Way.Origin == BridgeOrigin.Own) return null;
         // Planned like the first ones, so that the fronts and the ports of the user count here too.

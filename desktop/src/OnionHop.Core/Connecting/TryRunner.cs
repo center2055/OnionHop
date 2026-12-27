@@ -10,7 +10,7 @@ namespace OnionHop.Core.Connecting;
 /// <param name="Plan">The tries in their order.</param>
 /// <param name="Start">How the engine starts. The bridges come from the try.</param>
 /// <param name="LookAround">
-/// After a first try that nobody has answered: what is still worth a try. The plan has a problem if that is nothing.
+/// After a first try that looks blocked: what is still worth a try. The plan has a problem if that is nothing.
 /// </param>
 /// <param name="Show">Gets all tries so far, how many there are to be, and whether Tor is ready already.</param>
 internal sealed record Round(ITorEngine Engine, AttemptPlan Plan, EngineStart Start, Func<Attempt, CancellationToken, Task<AttemptPlan>> LookAround, Action<ImmutableArray<Attempt>, int, bool> Show);
@@ -58,7 +58,7 @@ internal sealed class TryRunner(ConnectionParts parts, EngineSlot slot, WayFinde
             {
                 tries.Insert(i + 1, again);
             }
-            else if (i == 0 && tries.Count > 1 && end.Reason.Code is ReasonCode.NothingAnswered or ReasonCode.NoConnectionToBridge or ReasonCode.HandshakeNotFinished)
+            else if (i == 0 && tries.Count > 1 && LooksBlocked(end))
             {
                 var rest = await round.LookAround(end, stop).ConfigureAwait(false);
                 if (rest.Problem is { } nobody) return RoundEnd.Failed(nobody);
@@ -68,6 +68,13 @@ internal sealed class TryRunner(ConnectionParts parts, EngineSlot slot, WayFinde
 
         return RoundEnd.Failed(ended.MaxBy(attempt => attempt.Percent)!.Reason!);
     }
+
+    /// <summary>
+    /// Nobody has answered, or only a relay that the censor has missed. Then Tor hangs before it has the list of the others.
+    /// </summary>
+    private static bool LooksBlocked(Attempt end) =>
+        end.Reason!.Code is ReasonCode.NothingAnswered or ReasonCode.NoConnectionToBridge or ReasonCode.HandshakeNotFinished
+        || end.Reason.Code == ReasonCode.DownloadStalled && end.Reached < BootstrapStage.Relays;
 
     private async Task<(Attempt End, Link? Link)> TryAsync(Round round, PlannedAttempt planned, int number, Action<Attempt, bool> show, CancellationToken stop)
     {

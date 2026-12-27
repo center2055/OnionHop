@@ -23,14 +23,15 @@ internal static class HelpText
         Row($"{Program} connect --bridge-type snowflake", "Snowflake first"),
         Row($"{Program} connect --proxy-scope local --lan-interface wlan0", "a router that shares Tor in its own Wi-Fi"),
         "",
-        "It ends with 0 after a connection that you ended, 1 if something did not work, 2 after a typing mistake and 130",
-        "if you stopped it before it was connected. A service should not start it again after 2.",
+        "It ends with 0 after a connection that you ended, 1 if something did not work, also if the proxy of the system could",
+        "not be put back, 2 after a typing mistake and 130 if you stopped it before it was connected. A service should not",
+        "start it again after 2.",
     ];
 
     /// <summary>Null: there is no such command.</summary>
     public static IEnumerable<string>? Of(string word) => Command.Find(word) switch
     {
-        null => null,
+        null => word.Equals("all", StringComparison.OrdinalIgnoreCase) ? Overview() : null,
         { ComesLater: true } later => [NotYet(later)],
         { Name: "connect" } connect => [$"connect [options]: {connect.Help}", "", .. ConnectOptions.All.Where(option => option.Help.Length > 0).SelectMany(Of)],
         var command => [$"{command.Name} {command.Arguments}".Trim() + $": {command.Help}"],

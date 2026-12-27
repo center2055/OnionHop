@@ -7,7 +7,7 @@ using OnionHop.Tests.Planning;
 namespace OnionHop.Tests.Connecting;
 
 /// <summary>
-/// What happens after a first try that nobody has answered. In a network that blocks Tor the other ways took up to four
+/// What happens after a first try that looks blocked. In a network that blocks Tor the other ways took up to four
 /// minutes, one after the other, although only one of them could work there, and without internet none.
 /// </summary>
 public sealed class LookAroundTests
@@ -16,13 +16,19 @@ public sealed class LookAroundTests
 
     private static BridgeTestResult AllSilent => BridgeTestResult.None with { Asked = 24 };
 
-    [Fact]
-    public async Task Then_the_bridges_are_asked_and_those_that_answer_come_next()
+    /// <param name="percent">
+    /// 5: no relay has answered. 30: one has, because the censor has missed it, but the list of the others does not come. A
+    /// second direct try would take as long and lead to the same end (seen in one of three starts on a censored network).
+    /// </param>
+    [Theory]
+    [InlineData(5)]
+    [InlineData(30)]
+    public async Task Then_the_bridges_are_asked_and_those_that_answer_come_next(int percent)
     {
         await using var bench = new ConnectionBench();
         var answered = PlanningSamples.Known.Where(line => line.Transport == Transport.WebTunnel).Skip(3).Take(2).ToImmutableArray();
         bench.OnTest = (_, _) => Task.FromResult(new BridgeTestResult(answered, new HashSet<Transport> { Transport.Obfs4, Transport.Snowflake }, new HashSet<string>()) { Asked = 24 });
-        bench.Engine.Script = session => session.Report(bench.Engine.Starts.Count == 1 ? 5 : 100);
+        bench.Engine.Script = session => session.Report(bench.Engine.Starts.Count == 1 ? percent : 100);
         await bench.ConnectAsync(Automatic);
 
         var shot = await bench.RunUntilAsync(shot => shot.State is ConnectionState.Connected);

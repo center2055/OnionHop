@@ -32,7 +32,6 @@ internal sealed record Command(string Name, ImmutableArray<string> OtherNames, s
         Later("ip"),
         Later("bridges", "bridge-types"),
         Later("reachability", "race"),
-
         Later("countries", "country", "locations"),
         Later("snowflake", "sf"),
         Later("plan"),

@@ -22,8 +22,8 @@ public sealed class OptionTests
         "smart=on", "smart=off", "hold=yes", "hold=0", "censored=on", "censored=off", "onion-dns-proxy=on", "onion-dns-proxy=off", "snowflake-amp=true", "lan=on", "lan=off",
         "tun-core=sing-box", "tun-core=xray", "strict-exit-fingerprint=on", "strict-exit-fingerprint=n", "lan-interface=wlan0", "lan-interface=192.168.4.1",
         "dns=auto", "dns=cloudflare", "dns=quad9", "dns=adguard", "dns=mullvad", "dns=opendns", "dns=google", "dns=custom",
-        "sni=a.example", "sni=a.example,b.example", "exit=de", "exit=auto", "exit=automatic", "exit=any", "exit=*", "exit-country=US", "exit=Germany", "exit=United States", "exit=United States of America", "exit=united kingdom", "exit=Viet Nam", "location=no", "country=ch", "entry=nl", "entry-country=any",
-        "exit-fingerprint=" + Print, "exit-fingerprint=$" + Print, "exit-fingerprint=none", "fingerprint=off", "fingerprint=" + Print,
+        "sni=a.example", "sni=a.example,b.example", "sni=a.example; b.example c.example", "sni=https://a.example/page", "sni=a.example:443", "exit=de", "exit=auto", "exit=automatic", "exit=any", "exit=*", "exit-country=US", "exit=Germany", "exit=United States", "exit=United States of America", "exit=united kingdom", "exit=Viet Nam", "location=no", "country=ch", "entry=nl", "entry-country=any",
+        "exit-fingerprint=" + Print, "exit-fingerprint=$" + Print, "exit-fingerprint=" + string.Join(' ', Print.Chunk(4).Select(part => new string(part))), "exit-fingerprint=none", "fingerprint=off", "fingerprint=" + Print,
     ];
 
     public static ImmutableArray<string> OldCommands { get; } =
@@ -126,6 +126,10 @@ public sealed class OptionTests
         Assert.Null(read.Problem);
         Assert.Equal(warning, string.Join('\n', read.Warnings));
     }
+
+    /// <summary>3.13 takes "help all" too.</summary>
+    [Fact]
+    public void The_whole_help_also_has_a_name() => Assert.Equal(HelpText.Overview(), HelpText.Of("All"));
 
     [Fact]
     public void The_help_has_every_command_and_every_option_that_is_not_gone()

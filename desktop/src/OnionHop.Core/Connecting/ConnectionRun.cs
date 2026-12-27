@@ -193,7 +193,7 @@ internal sealed class ConnectionRun
     }
 
     /// <summary>
-    /// Nobody has answered the first try. The others would take minutes, and perhaps only one of them can work here or none
+    /// The first try looks blocked. The others would take minutes, and perhaps only one of them can work here or none
     /// at all. A few seconds show who answers.
     /// </summary>
     private async Task<AttemptPlan> LookAroundAsync(AttemptPlan plan, Attempt first, CancellationToken cancel)
