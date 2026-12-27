@@ -159,6 +159,10 @@ internal static class OldWords
         };
     }
 
+    /// <summary>"stable" was saved for everybody.</summary>
+    public static OldValue? UpdateChannel(OldSettings old) =>
+        old.Text("UpdateChannel")?.ToLowerInvariant() == "preview" ? Forms.WordOf(Settings.UpdateChannel.Preview) : null;
+
     public static OldValue? VolunteerCapacity(OldSettings old) => old.Number("SnowflakeProxyCapacity") is > 0 and var people
         ? Math.Min(people, 1000).ToString(CultureInfo.InvariantCulture)
         : null;

@@ -182,6 +182,25 @@ public sealed class UpdateNoticeTests
         Assert.Single(bench.Outside.Asked);
     }
 
+    /// <summary>Whoever runs a preview and has chosen nothing would not hear of the next one, and nobody else is told of them.</summary>
+    [AvaloniaTheory]
+    [InlineData("v3.99.0", null, "Version 3.99.1 is out")]
+    [InlineData("v4.1.0-beta.1", null, "Version 4.1.0-beta.2 is out")]
+    [InlineData("v3.99.0", UpdateChannel.Stable, null)]
+    [InlineData("v3.98.0", null, null)]
+    [InlineData("v3.98.0", UpdateChannel.Preview, "Version 3.99.1 is out")]
+    public async Task A_running_preview_hears_of_previews_until_the_user_has_chosen(string version, UpdateChannel? chosen, string? told)
+    {
+        await using var bench = await OpenAsync(Stage.Settings().With(SettingsRegistry.UpdateChannel, chosen), version);
+        bench.Outside.Answer = question => question.AbsolutePath.EndsWith("latest", StringComparison.Ordinal)
+            ? LeadsTo("https://github.com/center2055/OnionHop/releases/tag/v3.13.1")
+            : HomeViewModelTests.Says($"003f1a2b refs/tags/v3.13.1\n003f1a2b refs/tags/{(version[1] == '3' ? "v3.99.1" : "v4.1.0-beta.2")}\n");
+
+        await WaitAsync(bench, UpdateNotice.HeadStart);
+
+        Assert.Equal(told, bench.Window.Model.UpdateText);
+    }
+
     /// <summary>The answer about finished versions says nothing about the others, and the choice would only count on the next day.</summary>
     [AvaloniaFact]
     public async Task Whoever_chooses_previews_does_not_wait_until_tomorrow()
@@ -248,9 +267,9 @@ public sealed class UpdateNoticeTests
         Assert.Single(bench.Outside.Asked);
     }
 
-    private static async Task<AppBench> OpenAsync(AppSettings? settings = null)
+    private static async Task<AppBench> OpenAsync(AppSettings? settings = null, string version = "v4.0.0")
     {
-        var bench = await AppBench.OpenAsync(settings);
+        var bench = await AppBench.OpenAsync(settings, version: version);
         await bench.App.OpenAsync(isInTray: false);
         bench.Tell(Homes.Connected());
         return bench;

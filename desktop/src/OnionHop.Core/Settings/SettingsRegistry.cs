@@ -277,9 +277,10 @@ public static class SettingsRegistry
         FromV3 = OldWords.UpdateNotice,
     };
 
-    public static Setting<UpdateChannel> UpdateChannel { get; } = new("updates.channel", Forms.Word<UpdateChannel>(), Settings.UpdateChannel.Stable)
+    /// <summary>Null: nobody has chosen, so a preview hears of previews and a finished version of finished ones.</summary>
+    public static Setting<UpdateChannel?> UpdateChannel { get; } = new("updates.channel", Forms.OrAuto(Forms.Word<UpdateChannel>()), (UpdateChannel?)null)
     {
-        FromV3 = old => old.Text("UpdateChannel"),
+        FromV3 = OldWords.UpdateChannel,
     };
 
     public static Setting<bool> Volunteer { get; } = new("volunteer.autoStart", Forms.Switch, false)

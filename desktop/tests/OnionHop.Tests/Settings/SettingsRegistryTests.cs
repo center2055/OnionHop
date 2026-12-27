@@ -73,7 +73,7 @@ public sealed class SettingsRegistryTests
             tor.padding auto|on|off
             tor.circuitMinutes
             updates.notify on|off
-            updates.channel stable|preview
+            updates.channel auto|stable|preview
             volunteer.autoStart on|off
             volunteer.capacity
             """;
@@ -114,6 +114,16 @@ public sealed class SettingsRegistryTests
     [InlineData(SystemKind.MacOS, StackKind.System)]
     public void Linux_starts_with_the_stack_that_firewalls_let_through_issue_97(SystemKind system, StackKind expected) =>
         Assert.Equal(expected, AppSettings.New(system).Get(SettingsRegistry.TunnelStack));
+
+    /// <summary>"stable" is what a finished version tells of anyway. On a preview it is a choice, so it has to be kept as one.</summary>
+    [Fact]
+    public void Whoever_wants_only_finished_versions_has_chosen_that()
+    {
+        var settings = AppSettings.New(SystemKind.Windows);
+
+        Assert.Null(settings.Get(SettingsRegistry.UpdateChannel));
+        Assert.Equal(UpdateChannel.Stable, AppSettings.FromJson(settings.With(SettingsRegistry.UpdateChannel, UpdateChannel.Stable).ToJson(), SystemKind.Windows)!.Get(SettingsRegistry.UpdateChannel));
+    }
 
     [Fact]
     public void A_fresh_install_of_3_13_and_later_switches_the_system_proxy_on()

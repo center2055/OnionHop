@@ -174,6 +174,7 @@ picture 5-address
 news=~/.config/OnionHop-preview/newest-version.txt
 until_is 60 yes eval '[ -e "$news" ] && echo yes'
 check "after half a minute it has asked for a new version" 1 "$(grep -c "^20..-" "$news")"
+check "a preview asks for previews, although nobody has chosen that" Preview "$(sed -n 2p "$news")"
 check "and knows none that is newer than itself: below the time and the kind of versions stands nothing" 2 "$(wc -l < "$news")"
 kill -TERM $id
 ends_with 130 "SIGTERM while connected"

@@ -42,6 +42,9 @@ internal sealed partial record AppVersion(Version Number, VersionStage Stage, in
         return new AppVersion(number, stage, match.Groups[3].Success ? int.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture) : 0);
     }
 
+    /// <summary>What somebody hears of who has chosen nothing: whoever runs a preview wants the next one too.</summary>
+    public static UpdateChannel ChannelOf(string own) => Parse(own) is null or { Stage: VersionStage.Finished } ? UpdateChannel.Stable : UpdateChannel.Preview;
+
     /// <summary>The newest release that this user wants to hear of. Null: this is the newest one.</summary>
     /// <param name="own">The version that runs, as in a tag.</param>
     /// <param name="tags">All tags of the repository, also those that are no version of the desktop.</param>

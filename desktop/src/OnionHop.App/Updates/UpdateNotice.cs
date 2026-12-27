@@ -27,6 +27,9 @@ internal sealed class UpdateNotice(Func<int?, HttpMessageHandler> web, string fo
     /// <summary>Kept here too: where it cannot be saved, the next question would come at once.</summary>
     private volatile Answer? _last;
 
+    /// <summary>For a user who has chosen nothing.</summary>
+    public UpdateChannel UsualChannel { get; } = AppVersion.ChannelOf(own);
+
     /// <param name="At">When it was asked, also if nobody has answered.</param>
     /// <param name="Channel">Which versions it was about. An answer about unfinished ones names the finished ones too.</param>
     /// <param name="Tags">The newest versions.</param>

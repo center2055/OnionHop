@@ -5,7 +5,7 @@ using OnionHop.App.Start;
 namespace OnionHop.App.Tests.Start;
 
 /// <summary>Opens nothing and asks nobody. The test says what a server answers and sees what was wanted.</summary>
-internal sealed class FakeOutside(string folder, FirstOpening first)
+internal sealed class FakeOutside(string folder, FirstOpening first, string version = "v4.0.0")
 {
     /// <summary>What would have been opened, in the order in which it came.</summary>
     public List<string> Opened { get; } = [];
@@ -33,7 +33,7 @@ internal sealed class FakeOutside(string folder, FirstOpening first)
         "OnionHop",
         Path.Combine("OnionHop", "bridges", "lyrebird"),
         folder,
-        "v4.0.0",
+        version,
         first);
 
     private sealed class Web(FakeOutside outside, int? port) : HttpMessageHandler

@@ -18,9 +18,9 @@ internal sealed class AppBench : IAsyncDisposable
 {
     private readonly DirectoryInfo _folder;
 
-    private AppBench(DirectoryInfo folder, UserData data, FirstOpening first)
+    private AppBench(DirectoryInfo folder, UserData data, FirstOpening first, string version)
     {
-        (_folder, Data, Outside) = (folder, data, new FakeOutside(folder.FullName, first));
+        (_folder, Data, Outside) = (folder, data, new FakeOutside(folder.FullName, first, version));
         Ending = new Ending(Connection.DisposeAsync, () => App!.SaveAsync(), Time, Log.Add);
         App = new RunningApp(
             Application.Current!,
@@ -57,14 +57,15 @@ internal sealed class AppBench : IAsyncDisposable
     /// <param name="place">Where the window was the last time.</param>
     /// <param name="heldFile">Cannot be read while the app starts.</param>
     /// <param name="first">Null: OnionHop 4 has run here before.</param>
-    public static async Task<AppBench> OpenAsync(AppSettings? settings = null, WindowPlace? place = null, string? heldFile = null, FirstOpening? first = null)
+    /// <param name="version">Of the app that runs.</param>
+    public static async Task<AppBench> OpenAsync(AppSettings? settings = null, WindowPlace? place = null, string? heldFile = null, FirstOpening? first = null, string version = "v4.0.0")
     {
         var folder = Directory.CreateTempSubdirectory("onionhop-app-");
         using var held = heldFile is null ? null : new FileStream(Path.Combine(folder.FullName, heldFile), FileMode.Create, FileAccess.Write, FileShare.None);
         var data = await ReadAsync(folder);
         data.Settings.Update(_ => settings ?? Stage.Settings());
         if (place is not null) data.Remember(place);
-        return new AppBench(folder, data, first ?? new FirstOpening(IsNew: false, Taken: null));
+        return new AppBench(folder, data, first ?? new FirstOpening(IsNew: false, Taken: null), version);
     }
 
     /// <summary>What the next start would find.</summary>

@@ -35,7 +35,7 @@ internal sealed class UpdateWatch : IDisposable
 
     private bool IsWanted => _settings.Current.Get(SettingsRegistry.UpdateNotice);
 
-    private UpdateChannel Channel => _settings.Current.Get(SettingsRegistry.UpdateChannel);
+    private UpdateChannel Channel => _settings.Current.Get(SettingsRegistry.UpdateChannel) ?? _notice.UsualChannel;
 
     /// <summary>For a click, whatever the setting says. False: no answer, or no connection that the question could go through.</summary>
     public async Task<bool> AskNowAsync()
