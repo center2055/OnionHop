@@ -53,9 +53,9 @@ internal sealed class Watcher : IAsyncDisposable
     private DateTimeOffset _nextLook;
     private DateTimeOffset _nextOtherExit;
     private int _looksWithoutInternet;
-
     private int _ticks;
     private bool _isTunnelAway;
+    private bool _isOtherExit;
 
     /// <param name="run">What it shares with the rest of the connection.</param>
     /// <param name="routes">Has the limit for new routes, which also counts after a reconnect.</param>
@@ -125,23 +125,22 @@ internal sealed class Watcher : IAsyncDisposable
 
     /// <summary>
     /// Tor takes other relays every few minutes and whenever some fail. The next page that a browser opens then comes out
-    /// somewhere else, and that has to be what Home says.
+    /// somewhere else, and that has to be what Home says. The old address goes at once, the new one can take some seconds.
     /// </summary>
     private async Task FollowRouteAsync()
     {
         var route = await _link.Session.ReadRouteAsync(_over.Token).ConfigureAwait(false);
-        if (route == _route || route.Knowledge != RouteKnowledge.Known) return;
-        if (route.Exit == _route.Exit)
+        if (route != _route && route.Knowledge == RouteKnowledge.Known)
         {
+            if (route.Exit != _route.Exit) (_exit, _isOtherExit) = (null, true);
             _route = route;
             ShowLink();
-            return;
         }
 
         var now = _run.Parts.Time.GetUtcNow();
-        if (now < _nextOtherExit) return;
+        if (!_isOtherExit || now < _nextOtherExit) return;
         _nextOtherExit = now + BetweenOtherExits;
-        await LookForNewExitAsync(route).ConfigureAwait(false);
+        BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, cancel));
     }
 
     private async Task<WatchEnd?> HearAllAsync()
@@ -162,7 +161,7 @@ internal sealed class Watcher : IAsyncDisposable
                 return null;
             case RunEvent.NewRoute(var app, var answer):
                 var result = await _routes.TakeAsync(app, _over.Token).ConfigureAwait(false);
-                if (app is null && result is NewRouteResult.Taken) await LookForNewExitAsync(RouteInfo.Unknown).ConfigureAwait(false);
+                if (app is null && result is NewRouteResult.Taken) await LookForNewExitAsync().ConfigureAwait(false);
                 _run.Answer(answer, result);
                 return null;
 
@@ -211,7 +210,7 @@ internal sealed class Watcher : IAsyncDisposable
 
             needsNewEngine = problem is not null;
             _run.Tell(now => now with { Notices = now.Notices & ~ConnectionNotices.OtherExit });
-            if (!needsNewEngine) await LookForNewExitAsync(RouteInfo.Unknown).ConfigureAwait(false);
+            if (!needsNewEngine) await LookForNewExitAsync().ConfigureAwait(false);
         }
 
         _request = wanted;
@@ -219,16 +218,17 @@ internal sealed class Watcher : IAsyncDisposable
     }
 
     /// <summary>The old exit is not shown any more, because it may be wrong from now on.</summary>
-    private async Task LookForNewExitAsync(RouteInfo route)
+    private async Task LookForNewExitAsync()
     {
         await StopLookAsync().ConfigureAwait(false);
-        (_exit, _route) = (null, route);
+        (_exit, _route) = (null, RouteInfo.Unknown);
         ShowLink();
         if (!_isTunnelAway) BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, cancel));
     }
 
     private void BeginLook(Func<CancellationToken, Task<Look>> look)
     {
+        _isOtherExit = false;
         _stopLook = CancellationTokenSource.CreateLinkedTokenSource(_over.Token);
         _look = look(_stopLook.Token);
     }

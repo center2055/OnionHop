@@ -76,6 +76,29 @@ public sealed class WhileConnectedTests
         Assert.DoesNotContain("Reconnecting", bench.States);
     }
 
+    /// <summary>The next check has to wait for some seconds then. No address is better than one that is known to be wrong.</summary>
+    [Fact]
+    public async Task An_exit_that_changes_again_at_once_is_not_shown_with_the_address_of_the_last_one()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected { Exit: not null });
+        bench.Engine.Session.Route = RouteTo("one", "SE");
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Connected { Exit.Country: "SE" });
+        var checks = Checks();
+
+        bench.Engine.Session.Route = RouteTo("two", "NL");
+        var shot = await bench.RunUntilAsync(shot => shot.Route.Exit?.Country == "NL", most: 3);
+        Assert.Null(((ConnectionState.Connected)shot.State).Exit);
+        Assert.Equal(checks, Checks());
+
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Connected { Exit.Country: "NL" }, most: 12);
+        await bench.RunForAsync(30);
+        Assert.Equal(checks + 1, Checks());
+
+        int Checks() => bench.Calls.All.Count(call => call == "check traffic");
+    }
+
     /// <summary>A connection can go over two circuits that end at the same relay, and a program can make Tor go back and forth.</summary>
     [Theory]
     [InlineData(true, 0, 0)]
