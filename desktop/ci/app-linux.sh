@@ -168,13 +168,13 @@ sleep 2
 picture 4-connected
 
 # The button "Refresh IP" of the drawing. The address in the picture is that of the exit, asked for through Tor.
-xdotool search --onlyvisible --name '^OnionHop$' mousemove --window %1 666 201 click 1
+xdotool search --onlyvisible --name '^OnionHop$' mousemove --window %1 597 320 click 1
 sleep 12
 picture 5-address
 news=~/.config/OnionHop-preview/newest-version.txt
 until_is 60 yes eval '[ -e "$news" ] && echo yes'
 check "after half a minute it has asked for a new version" 1 "$(grep -c "^20..-" "$news")"
-check "and knows none that is newer than itself" 1 "$(wc -l < "$news")"
+check "and knows none that is newer than itself: below the time and the kind of versions stands nothing" 2 "$(wc -l < "$news")"
 kill -TERM $id
 ends_with 130 "SIGTERM while connected"
 check "the proxy is as before" "$before" "$(mode)"
