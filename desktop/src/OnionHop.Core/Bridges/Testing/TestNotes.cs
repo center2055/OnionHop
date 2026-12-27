@@ -6,8 +6,19 @@ namespace OnionHop.Core.Bridges.Testing;
 /// <param name="Contact">Who was asked.</param>
 /// <param name="Answer">What came back.</param>
 /// <param name="Milliseconds">Until the right answer.</param>
-/// <param name="IsDateWrong">The certificate is good, but not today.</param>
-internal sealed record ContactResult(Contact Contact, TestAnswer Answer, int? Milliseconds = null, bool IsDateWrong = false);
+/// <param name="Why">What the silence means.</param>
+internal sealed record ContactResult(Contact Contact, TestAnswer Answer, int? Milliseconds = null, Silence Why = Silence.OfTheServer);
+
+internal enum Silence
+{
+    OfTheServer,
+
+    /// <summary>Its certificate is good, but not today.</summary>
+    WrongDate,
+
+    /// <summary>Snowflake would get nowhere here, so its front was not even asked.</summary>
+    NoUdp,
+}
 
 /// <summary>Turns the answers of the contacts into results of the bridges, as they come in.</summary>
 /// <param name="bridges">All that were given.</param>
@@ -22,10 +33,13 @@ internal sealed class TestNotes(ImmutableArray<BridgeLine> bridges, Action<Teste
     public int Works => _results.Values.Count(result => result.Answer == TestAnswer.Works);
 
     /// <summary>Whether every front has a certificate of another time. A single one may really have let it expire.</summary>
-    public bool IsClockWrong => _results.Values.Where(result => result.Contact is Contact.Front && result.Answer != TestAnswer.NotAsked).ToList() is { Count: > 1 } fronts && fronts.TrueForAll(front => front.IsDateWrong);
+    public bool IsClockWrong => _results.Values.Where(result => result.Contact is Contact.Front && result.Answer != TestAnswer.NotAsked).ToList() is { Count: > 1 } fronts && fronts.TrueForAll(front => front.Why == Silence.WrongDate);
 
     /// <summary>A front can be asked for two hosts. One right answer is enough for it.</summary>
     public ImmutableHashSet<string> DeadFronts => FrontsThat(TestAnswer.Silent).ToImmutableHashSet(StringComparer.OrdinalIgnoreCase).Except(FrontsThat(TestAnswer.Works));
+
+    /// <summary>Those of the Snowflake lines, each once.</summary>
+    public ImmutableArray<string> StunServers => [.. bridges.SelectMany(bridge => bridge.StunServers()).Distinct()];
 
     /// <summary>In the order in which they were given.</summary>
     public ImmutableArray<TestedBridge> All => [.. bridges.Select(bridge => ResultOf(bridge) ?? new TestedBridge(bridge, TestAnswer.NotAsked))];
@@ -48,5 +62,5 @@ internal sealed class TestNotes(ImmutableArray<BridgeLine> bridges, Action<Teste
         return new TestedBridge(bridge, results.Exists(result => result!.Answer == TestAnswer.Silent) ? TestAnswer.Silent : TestAnswer.NotAsked);
     }
 
-    private IEnumerable<string> FrontsThat(TestAnswer answer) => _results.Values.Where(result => result.Answer == answer).Select(result => result.Contact).OfType<Contact.Front>().Select(contact => contact.Check.Front);
+    private IEnumerable<string> FrontsThat(TestAnswer answer) => _results.Values.Where(result => result.Answer == answer && result.Why != Silence.NoUdp).Select(result => result.Contact).OfType<Contact.Front>().Select(contact => contact.Check.Front);
 }

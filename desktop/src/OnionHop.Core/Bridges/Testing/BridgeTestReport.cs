@@ -12,7 +12,8 @@ public enum TestAnswer
     Silent,
 
     /// <summary>
-    /// It was not its turn before the end, or it cannot be asked: there is no program for it, or it lies at home.
+    /// Nobody knows: it was not its turn before the end, there is no program for it, it lies at home, or nothing got out of
+    /// this network.
     /// </summary>
     NotAsked,
 }
@@ -21,17 +22,13 @@ public enum TestAnswer
 /// <param name="Bridge">The bridge.</param>
 /// <param name="Answer">What it did.</param>
 /// <param name="Milliseconds">How long the right answer took. Null: there was none.</param>
-public sealed record TestedBridge(BridgeLine Bridge, TestAnswer Answer, int? Milliseconds = null)
-{
-    /// <summary>To keep with an own bridge. Null if the test says nothing about it, then the last result stays.</summary>
-    public LastTest? ToKeep(DateTimeOffset now) => Answer == TestAnswer.NotAsked ? null : new LastTest(now, Answer == TestAnswer.Works, Milliseconds);
-}
+public sealed record TestedBridge(BridgeLine Bridge, TestAnswer Answer, int? Milliseconds = null);
 
 /// <summary>What became of a whole test. What was found before its end is always in here.</summary>
 /// <param name="Bridges">One for each bridge, in the order in which they were given.</param>
 /// <param name="DeadFronts">Fronts that were asked and gave no right answer.</param>
 /// <param name="Problem">
-/// What is wrong here and not with the bridges: the bridge program does not start, has ended, or gets no connection where
+/// What is wrong here and not with the bridges: nothing gets out of this network, the bridge program does not start, has ended, or gets no connection where
 /// OnionHop gets one (#74), the proxy lets nobody through (#88), or the clock is wrong. Null: nothing was seen.
 /// </param>
 public sealed record BridgeTestReport(ImmutableArray<TestedBridge> Bridges, ImmutableHashSet<string> DeadFronts, Reason? Problem)
@@ -47,6 +44,23 @@ public sealed record BridgeTestReport(ImmutableArray<TestedBridge> Bridges, Immu
 
     /// <summary>How many said something, or did not although they were asked.</summary>
     public int Asked => Bridges.Count(tested => tested.Answer != TestAnswer.NotAsked);
+
+    /// <summary>
+    /// Writes the results to the user's own bridges. If something is wrong here, silence says nothing about a bridge, and
+    /// the result from before stays.
+    /// </summary>
+    public OwnBridges KeptIn(OwnBridges own, DateTimeOffset now) => Bridges
+        .Where(tested => tested.Answer == TestAnswer.Works || tested.Answer == TestAnswer.Silent && Problem is null)
+        .Aggregate(own, (all, tested) => all.Change(tested.Bridge.Identity, bridge => bridge with { Test = new LastTest(now, tested.Answer == TestAnswer.Works, tested.Milliseconds) }));
+
+    /// <summary>Whether a bridge gave no answer although it was asked.</summary>
+    internal bool HasSilent => Bridges.Any(tested => tested.Answer == TestAnswer.Silent);
+
+    /// <summary>For a network that nobody answers in, or not any more. Then silence says nothing about a bridge or a front.</summary>
+    internal BridgeTestReport WithoutInternet() => new(
+        [.. Bridges.Select(tested => tested.Answer == TestAnswer.Silent ? tested with { Answer = TestAnswer.NotAsked } : tested)],
+        [],
+        Problem ?? (Answered.Any() ? null : new Reason(ReasonCode.NothingGetsOut)));
 
     /// <summary>
     /// What the planner makes its order from. Without a kind in which enough have answered, silence is not believed at all:

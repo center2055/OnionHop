@@ -175,8 +175,8 @@ public sealed class CommandLineTests : IAsyncDisposable
     [Fact]
     public async Task What_is_not_there_yet_says_so()
     {
-        Assert.Equal(ExitCodes.Failure, await _bench.RunAsync("scan", "obfs4"));
-        Assert.StartsWith("`scan` is not in this preview", _bench.Errors, StringComparison.Ordinal);
+        Assert.Equal(ExitCodes.Failure, await _bench.RunAsync("plan", "--mode", "tun"));
+        Assert.StartsWith("`plan` is not in this preview", _bench.Errors, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -27,7 +27,7 @@ public sealed class RealPartsTests : IAsyncLifetime
     private ComputerParts Computer => QuietComputer.Of("no package", Path.Combine(_folder, "programs"), _ => { }) with { Time = _time };
 
     public async ValueTask InitializeAsync() =>
-        _data = await UserData.OpenAsync(Path.Combine(_folder, "settings"), Systems.Current, new FakeSecretProtection(), _time, _ => { });
+        _data = await UserData.OpenAsync(Path.Combine(_folder, "settings"), Systems.Current, new FakeSecretProtection(), TimeProvider.System, _ => { });
 
     public async ValueTask DisposeAsync()
     {

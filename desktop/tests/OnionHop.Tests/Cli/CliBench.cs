@@ -3,6 +3,7 @@ using System.Net.NetworkInformation;
 using Microsoft.Extensions.Time.Testing;
 using OnionHop.Cli;
 using OnionHop.Core.Bridges.Supply;
+using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Log;
 using OnionHop.Core.Net;
@@ -29,7 +30,6 @@ internal sealed class CliBench : IAsyncDisposable
         session.Route = Route;
         session.Report(100);
     };
-
 
     public CallLog Calls => _connection.Calls;
 
@@ -58,6 +58,11 @@ internal sealed class CliBench : IAsyncDisposable
     /// <summary>What websites answer the search for new lists.</summary>
     public Func<WebWay, WebQuestion, Task<WebAnswer>> OnAsk { get; set; } = (_, _) => throw new WebFailure("Nobody is there");
 
+    /// <summary>Gives the tester of bridges, behind the proxy of the user.</summary>
+    public Func<UpstreamProxy?, BridgeTester> OnTest { get; set; } = _ => throw new NotSupportedException();
+
+    public bool HasNetwork { get; set; } = true;
+
     /// <summary>Gets the log as the parts of the connection write it.</summary>
     public Action<string> Log { get; private set; } = _ => { };
 
@@ -81,14 +86,14 @@ internal sealed class CliBench : IAsyncDisposable
         var terminal = new Terminal(Input, BrokenOutput ?? new Writer(_output), BrokenOutput ?? new Writer(_errors), HasPerson);
         return new CommandLine(new CommandLineParts(
             terminal,
-            () => UserData.OpenAsync(Folder, SystemKind.Linux, new FakeSecretProtection(), Time, _ => { }),
+            () => UserData.OpenAsync(Folder, SystemKind.Linux, new FakeSecretProtection(), TimeProvider.System, _ => { }),
             Open,
             async () =>
             {
                 Calls.Add("clean up");
                 await OnCleanUp();
             },
-            () => [new NetworkCard("wlan0", "", NetworkInterfaceType.Wireless80211, true, false, [IPAddress.Parse("192.168.4.1")])],
+            () => [new NetworkCard("wlan0", "", NetworkInterfaceType.Wireless80211, HasNetwork, false, [IPAddress.Parse("192.168.4.1")])],
             new Redactor("/home/jane"),
             Time,
             "3.99.0+0123456789abcdef")).RunAsync(arguments, _stop.Token);
@@ -118,7 +123,7 @@ internal sealed class CliBench : IAsyncDisposable
     {
         Log = log;
         var supply = new BridgeSupply(data.PublicBridges, (way, question, _) => OnAsk(way, question), (_, _) => throw new NotSupportedException(), Time, new Random(1), log);
-        return new OpenConnection(_connection.Service, supply, () =>
+        return new OpenConnection(_connection.Service, supply, OnTest, () =>
         {
             Calls.Add("close");
             supply.Dispose();

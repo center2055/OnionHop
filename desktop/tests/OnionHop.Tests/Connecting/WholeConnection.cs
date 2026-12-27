@@ -43,7 +43,7 @@ internal sealed class WholeConnection : IAsyncDisposable
     public static async Task<WholeConnection> OpenAsync(ComputerParts computer, RouteClient? web, Func<ConnectionParts, ConnectionParts> change)
     {
         var settings = Directory.CreateTempSubdirectory("settings-").FullName;
-        return new WholeConnection(computer, settings, await UserData.OpenAsync(settings, Systems.Current, new FakeSecretProtection(), computer.Time, computer.Log), web, change);
+        return new WholeConnection(computer, settings, await UserData.OpenAsync(settings, Systems.Current, new FakeSecretProtection(), TimeProvider.System, computer.Log), web, change);
     }
 
     /// <summary>"Only my browser", the direct way, and ports that nobody else has.</summary>

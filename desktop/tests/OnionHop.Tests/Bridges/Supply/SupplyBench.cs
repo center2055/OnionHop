@@ -66,7 +66,7 @@ internal sealed class SupplyBench : IAsyncDisposable
     public async Task OpenAsync()
     {
         if (Data is not null) await Data.DisposeAsync();
-        Data = await UserData.OpenAsync(_folder, SystemKind.Linux, new FakeSecretProtection(), Time, Log.Enqueue);
+        Data = await UserData.OpenAsync(_folder, SystemKind.Linux, new FakeSecretProtection(), TimeProvider.System, Log.Enqueue);
         Supply = new BridgeSupply(Data.PublicBridges, AskAsync, StartProgramAsync, Time, new Random(1), Log.Enqueue);
     }
 

@@ -39,6 +39,12 @@ internal sealed class TestInternet : IAsyncDisposable
     /// <summary>Bridges from which the bridge program hears nothing.</summary>
     public HashSet<string> SilentForProgram { get; } = [];
 
+    /// <summary>Whether a STUN server answers.</summary>
+    public bool LetsUdpOut { get; set; } = true;
+
+    /// <summary>Each time that this was asked, the servers.</summary>
+    public ConcurrentQueue<IReadOnlyList<string>> StunQuestions { get; } = new();
+
     /// <summary>A bridge that the bridge program does not reach the first time.</summary>
     public string? RefusedOnceByProgram { get; set; }
 
@@ -73,7 +79,13 @@ internal sealed class TestInternet : IAsyncDisposable
 
     public TestDoor Door(UpstreamProxy? proxy = null) => new(proxy, LookUpAsync, ConnectAsync, IsPublic);
 
-    public BridgeTester Tester(UpstreamProxy? proxy = null) => new(Door(proxy), door => new ServerCheck(door, TlsSite.Trusted), StartProgramAsync, Time, Log.Enqueue);
+    /// <param name="proxy">The proxy of the user.</param>
+    /// <param name="anybodyAnswers">Null: the test does not ask.</param>
+    public BridgeTester Tester(UpstreamProxy? proxy = null, Func<CancellationToken, Task<bool>>? anybodyAnswers = null)
+    {
+        var door = Door(proxy);
+        return new BridgeTester(new TestParts(door, new ServerCheck(door, TlsSite.Trusted), StartProgramAsync, UdpGetsOutAsync, Time), Log.Enqueue, anybodyAnswers);
+    }
 
     /// <summary>Runs until all that are left wait for a server that says nothing, and then as long as they are allowed to.</summary>
     public async Task<BridgeTestReport> TestAsync(IEnumerable<BridgeLine> bridges, TestLimits? limits = null, Action<TestedBridge>? tell = null)
@@ -102,6 +114,12 @@ internal sealed class TestInternet : IAsyncDisposable
         Contacted.Enqueue(place);
         if (!_servers.TryGetValue(place.Address, out var server)) throw new SocketException((int)SocketError.ConnectionRefused);
         return await FakeSocks.ConnectAsync(server.EndPoint, cancel);
+    }
+
+    private Task<bool> UdpGetsOutAsync(IReadOnlyList<string> servers, CancellationToken cancel)
+    {
+        StunQuestions.Enqueue(servers);
+        return Task.FromResult(LetsUdpOut);
     }
 
     /// <summary>It stands in for lyrebird, which says yes only after the handshake with the bridge.</summary>

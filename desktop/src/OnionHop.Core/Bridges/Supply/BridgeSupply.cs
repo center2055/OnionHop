@@ -85,6 +85,17 @@ public sealed class BridgeSupply : IDisposable
     /// <summary>For a connect. Reads only what is here and asks nobody.</summary>
     internal KnownBridges Known => new(_saved.Current, _time.GetUtcNow());
 
+    /// <summary>The public bridges of one kind that are here, for a test that the user starts. Asks nobody.</summary>
+    public ImmutableArray<BridgeLine> ListOf(Transport kind) => [.. Known.All.Where(bridge => bridge.Transport == kind)];
+
+    /// <summary>
+    /// For a test that the user starts, which can come before the first connect. It goes past Tor, so the provider can see
+    /// whom it asks.
+    /// </summary>
+    /// <param name="proxy">The proxy of the user.</param>
+    public BridgeTester TesterThrough(UpstreamProxy? proxy) => new(
+        TestParts.Of(proxy, cancel => _startProgram(proxy, cancel), _time), _log, cancel => new InternetTest(InternetTest.Addresses, _time).AnybodyAnswersAsync(proxy, cancel));
+
     /// <summary>
     /// The daily renewal. To be started when Tor is connected, and ended together with the connection. Never fails.
     /// </summary>

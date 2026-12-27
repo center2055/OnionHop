@@ -388,7 +388,7 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         await Task.Delay(100, Cancel);
         Assert.Equal(8, _internet.Contacted.Count);
 
-        _internet.Time.Advance(TimeSpan.FromSeconds(5));
+        _internet.Time.Advance(TestLimits.EveryOne.TimeForOne);
         await EngineBench.UntilAsync(() => _internet.Contacted.Count == 12);
         Assert.All((await _internet.Time.RunUntilAsync(test)).Bridges, tested => Assert.Equal(TestAnswer.Silent, tested.Answer));
     }
@@ -399,7 +399,7 @@ public sealed class BridgeTesterTests : IAsyncDisposable
     {
         foreach (var number in Enumerable.Range(1, 3)) _internet.GoodForProgram.Add($"192.0.2.{number}");
         foreach (var number in Enumerable.Range(4, 20)) _internet.SilentForProgram.Add($"192.0.2.{number}");
-        var limits = new TestLimits(24, 10, TimeSpan.FromSeconds(4));
+        var limits = new TestLimits(24, 10, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(5));
         var test = _internet.Tester().TestAsync(Enumerable.Range(1, 23).Select(Obfs4), limits, null, Cancel);
         await EngineBench.UntilAsync(() => _internet.Contacted.Count >= 10);
         _internet.Time.Advance(limits.Time);
@@ -434,7 +434,7 @@ public sealed class BridgeTesterTests : IAsyncDisposable
     {
         _internet.Site("b1.example", "198.51.100.2", Servers.Silent());
         List<TestedBridge> told = [];
-        var test = _internet.Tester().TestAsync([Sample.Line(Sample.Snowflake())], new TestLimits(24, 10, TimeSpan.FromSeconds(4)), told.Add, Cancel);
+        var test = _internet.Tester().TestAsync([Sample.Line(Sample.Snowflake())], new TestLimits(24, 10, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(5)), told.Add, Cancel);
         await EngineBench.UntilAsync(() => _internet.Contacted.Any(place => place.Address.Equals(IPAddress.Parse("198.51.100.2"))));
         _internet.Time.Advance(TimeSpan.FromSeconds(4));
         Assert.Equal(TestAnswer.NotAsked, Assert.Single((await test.WaitAsync(FakeTorLab.Patience, Cancel)).Bridges).Answer);
@@ -460,6 +460,34 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         Assert.Equal(0, Assert.Single((await test.WaitAsync(FakeTorLab.Patience, Cancel)).Bridges).Milliseconds);
     }
 
+    /// <summary>
+    /// Its front answers in many networks that let no UDP out. Then a try would wait 90 seconds for nothing, so it has to
+    /// look silent, and the front itself is not dead.
+    /// </summary>
+    [Fact]
+    public async Task Snowflake_does_not_work_where_no_UDP_gets_out()
+    {
+        _internet.LetsUdpOut = false;
+        _internet.Site("a1.example", "198.51.100.1", Servers.Website("a1.example", "HTTP/1.1 200 OK\r\n\r\n"));
+        _internet.Site("c1.example", "198.51.100.3", Servers.Website("c1.example", "HTTP/1.1 200 OK\r\n\r\n"));
+        var report = await _internet.TestAsync([Sample.Line(Sample.Snowflake()), Sample.Line(Sample.Meek())]);
+        Assert.Equal([TestAnswer.Silent, TestAnswer.Works], report.Bridges.Select(tested => tested.Answer));
+        Assert.Equal([Transport.Snowflake], report.ForPlan().Silent);
+        Assert.Empty(report.DeadFronts);
+        Assert.Equal(["stun:stun1.example:3478"], Assert.Single(_internet.StunQuestions));
+    }
+
+    /// <summary>Nobody has asked for Snowflake then, or there is nobody to ask.</summary>
+    [Fact]
+    public async Task Without_a_Snowflake_line_that_names_STUN_servers_nobody_is_asked_for_UDP()
+    {
+        _internet.LetsUdpOut = false;
+        _internet.Site("a1.example", "198.51.100.1", Servers.Website("a1.example", "HTTP/1.1 200 OK\r\n\r\n"));
+        var bridge = Sample.Line(Sample.Snowflake().Replace(" ice=stun:stun1.example:3478", "", StringComparison.Ordinal));
+        Assert.Equal([TestAnswer.Works, TestAnswer.Silent], (await _internet.TestAsync([bridge, Obfs4(1)])).Bridges.Select(tested => tested.Answer));
+        Assert.Empty(_internet.StunQuestions);
+    }
+
     [Fact]
     public async Task A_slow_bridge_holds_up_only_itself()
     {
@@ -472,7 +500,7 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         Assert.False(test.IsCompleted);
 
         // A little less than the limit for one.
-        _internet.Time.Advance(TimeSpan.FromSeconds(4.9));
+        _internet.Time.Advance(TestLimits.EveryOne.TimeForOne - TimeSpan.FromSeconds(0.1));
         Assert.Single(told);
         await _internet.Time.RunUntilAsync(test, 1);
         Assert.Equal((Obfs4(1), TestAnswer.Silent), (told[1].Bridge, told[1].Answer));

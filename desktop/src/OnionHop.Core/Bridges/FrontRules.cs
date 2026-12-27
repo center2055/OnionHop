@@ -44,10 +44,13 @@ internal static partial class FrontRules
     public static IEnumerable<string> NamesToLookUp(this BridgeLine line)
     {
         var resolver = WebAddress.HostOf(line.Args.Value("doh")) ?? line.Args.Value("dot")?.Split(':')[0];
-        var stunServers = line.Args.Value("ice")?.Split(',').Select(server => server.Split(':', '?').ElementAtOrDefault(1)) ?? [];
-        return line.ContactHosts().Concat(stunServers).Append(resolver).OfType<string>()
+        return line.ContactHosts().Concat(line.StunServers().Select(server => server.Split(':', '?').ElementAtOrDefault(1))).Append(resolver).OfType<string>()
             .Where(IsFront).Distinct(StringComparer.OrdinalIgnoreCase);
     }
+
+    /// <summary>What Snowflake finds its helpers with, such as stun:stun.example:3478.</summary>
+    public static ImmutableArray<string> StunServers(this BridgeLine line) =>
+        line.Transport == Transport.Snowflake && line.Args.Value("ice") is { } servers ? [.. servers.Split(',')] : [];
 
     /// <summary>One entry for each front that can be tested and left out.</summary>
     public static ImmutableArray<FrontCheck> FrontChecks(this BridgeLine line)

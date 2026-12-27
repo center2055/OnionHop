@@ -1,5 +1,6 @@
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Testing;
+using OnionHop.Core.Connecting;
 
 namespace OnionHop.Tests.Bridges.Testing;
 
@@ -65,13 +66,27 @@ public sealed class BridgeTestReportTests
         Assert.Empty(report.ForPlan().Silent);
     }
 
-    [Fact]
-    public void A_result_is_kept_only_when_the_bridge_was_asked()
+    /// <summary>Else a wrong clock or a bridge program that does not start would mark all bridges of the user as dead.</summary>
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(ReasonCode.ClockWrong, true)]
+    public void Silence_is_kept_only_if_nothing_is_wrong_here(ReasonCode? problem, bool isOldResultLeft)
     {
-        var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        Assert.Equal(new LastTest(now, true, 80), Works(1, 80).ToKeep(now));
-        Assert.Equal(new LastTest(now, false, null), Silent(1).ToKeep(now));
-        Assert.Null(new TestedBridge(Sample.Line(Sample.Obfs4()), TestAnswer.NotAsked).ToKeep(now));
+        var (before, now) = (new LastTest(DateTimeOffset.UnixEpoch, true, 7), new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var own = OwnBridges.Empty.Add(Enumerable.Range(1, 4).Select(number => new OwnBridge(Sample.Obfs4(number), Test: before)));
+        var report = new BridgeTestReport([Works(1, 80), Silent(2), new TestedBridge(Sample.Line(Sample.Obfs4(3)), TestAnswer.NotAsked)], [], problem is { } code ? new Reason(code) : null);
+        Assert.Equal([new LastTest(now, true, 80), isOldResultLeft ? before : new LastTest(now, false), before, before], report.KeptIn(own, now).All.Select(bridge => bridge.Test));
+    }
+
+    [Theory]
+    [InlineData(false, ReasonCode.NothingGetsOut)]
+    [InlineData(true, null)]
+    public void Without_a_way_out_silence_says_nothing_about_a_bridge(bool hasAnswer, ReasonCode? problem)
+    {
+        var report = new BridgeTestReport([hasAnswer ? Works(1, 80) : Silent(1), Silent(2)], ["dead.example"], null).WithoutInternet();
+        Assert.Equal([hasAnswer ? TestAnswer.Works : TestAnswer.NotAsked, TestAnswer.NotAsked], report.Bridges.Select(tested => tested.Answer));
+        Assert.Empty(report.DeadFronts);
+        Assert.Equal(problem, report.Problem?.Code);
     }
 
     private static BridgeTestReport Report(params TestedBridge[] bridges) => new([.. bridges], [], null);

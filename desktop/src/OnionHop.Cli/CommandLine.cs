@@ -107,6 +107,7 @@ internal sealed class CommandLine(CommandLineParts parts)
                 "exit-country" => await ChangeExitAsync(command, arguments, isPrompt, stop),
                 "proxy" => await SetProxyAsync(command, arguments, isPrompt, stop),
                 "update-bridges" => await UpdateBridgesAsync(stop),
+                "scan" => await ScanAsync(command, arguments, stop),
                 "json" => Switch(command, arguments, _isJson, on => _isJson = on),
                 "logs" => Switch(command, arguments, _showsLog, on => _showsLog = on),
                 "version" => Version(),
@@ -254,6 +255,18 @@ internal sealed class CommandLine(CommandLineParts parts)
             default:
                 return Refuse("No list of bridges came. What was there before still counts.");
         }
+    }
+
+    private async Task<int> ScanAsync(Command command, ImmutableArray<string> arguments, CancellationToken stop)
+    {
+        if (ScanOrder.Read(arguments) is not { } order) return WrongUse(command);
+        if (order.IsJson) _isJson = true;
+        if (order.IsGone) return Refuse($"OnionHop 4 does not use {order.Bridges}, so there is nothing to test.");
+        if (Now.State is not (ConnectionState.Off or ConnectionState.Failed or ConnectionState.Connected)) return Refuse("The connection does not stand right now, and a test would disturb it. Try it again when it stands, or type disconnect first.");
+        if (await OpenDataAsync() is not { } data) return Failure;
+        if (!LanAddressFinder.HasNetwork(parts.Cards())) return Refuse(Sentences.Of(new Reason(ReasonCode.NoNetwork)));
+
+        return await new BridgeScan(_terminal, data, parts.Time, _isJson).RunAsync(order, Open(data), stop);
     }
 
     /// <summary>Null: it cannot work, and that has been said.</summary>

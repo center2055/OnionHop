@@ -1,4 +1,6 @@
 using System.Globalization;
+using OnionHop.Core.Bridges;
+using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
 
 namespace OnionHop.Cli;
@@ -6,9 +8,12 @@ namespace OnionHop.Cli;
 /// <summary>One line for people. A problem goes to the errors.</summary>
 internal sealed record ReportLine(string Text, bool IsProblem = false);
 
-/// <summary>Makes text from snapshots, and nothing else.</summary>
+/// <summary>Makes text from what the program knows, and nothing else.</summary>
 internal static class TextReport
 {
+    /// <summary>Of a long list only the first ones are worth a look.</summary>
+    private const int MostRows = 15;
+
     /// <summary>What is new since the snapshot before.</summary>
     public static IEnumerable<ReportLine> News(Snapshot before, Snapshot now)
     {
@@ -74,6 +79,20 @@ internal static class TextReport
         .. now.Traffic is { } traffic ? [$"down {Bytes(traffic.Down)}", $"up {Bytes(traffic.Up)}"] : Array.Empty<string>(),
     ]);
 
+    /// <summary>What a test of bridges has shown.</summary>
+    /// <param name="report">The test.</param>
+    /// <param name="what">Such as "obfs4 bridges".</param>
+    public static IEnumerable<string> Scan(BridgeTestReport report, string what)
+    {
+        var answered = report.Bridges.Where(tested => tested.Answer == TestAnswer.Works).OrderBy(tested => tested.Milliseconds).ToList();
+        if (answered.Count > 0) yield return $"{answered.Count} of {report.Asked} {what} answered, the fastest first:";
+        else if (report.Asked > 0) yield return $"None of {report.Asked} {what} answered. This network may block them.";
+
+        foreach (var tested in answered.Take(MostRows)) yield return $"  {tested.Milliseconds,5} ms  {PlaceOf(tested.Bridge)}";
+        if (answered.Count > MostRows) yield return $"  ... and {answered.Count - MostRows} more.";
+        if (report.Asked < report.Bridges.Length) yield return $"Not asked, or nobody knows: {report.Bridges.Length - report.Asked}.";
+    }
+
     /// <summary>What is different from what was asked for. A server without a desktop is connected all the same (#89).</summary>
     private static IEnumerable<string> Notices(Snapshot now)
     {
@@ -81,6 +100,17 @@ internal static class TextReport
         if (now.Notices.HasFlag(ConnectionNotices.SystemProxyTakenAway)) yield return $"Another program has changed the proxy of the system. Programs that use it do not go through Tor any more. Tor is at {Ports(now)}";
         if (now.Notices.HasFlag(ConnectionNotices.OtherExit)) yield return "The chosen exit relay is gone, so another one is used until it is back.";
         if (now.Notices.HasFlag(ConnectionNotices.BlockDamaged)) yield return "A part of the block is missing, so something may get out past Tor.";
+    }
+
+    /// <summary>
+    /// Where the way to the bridge begins. The address in the line is made up if it has a website or a front. Of a website
+    /// only the name: the rest of its address is the key to the bridge, and people show their screen to others.
+    /// </summary>
+    private static string PlaceOf(BridgeLine line)
+    {
+        if (line.Args.FirstOrDefault(argument => argument.Key is "fronts" or "front").Value is { } fronts) return fronts;
+        if (Uri.TryCreate(line.Args.FirstOrDefault(argument => argument.Key == "url").Value, UriKind.Absolute, out var site)) return site.Host;
+        return line.Host.Contains(':', StringComparison.Ordinal) ? $"[{line.Host}]:{line.Port}" : $"{line.Host}:{line.Port}";
     }
 
     private static bool DoesNotTell(Snapshot now) => now.State is ConnectionState.Connected && now.Route.Knowledge == RouteKnowledge.EngineDoesNotTell;

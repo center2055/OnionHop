@@ -11,26 +11,27 @@ namespace OnionHop.Core.Bridges.Testing;
 /// </summary>
 public sealed class BridgeTester
 {
-    private readonly TestDoor _door;
-    private readonly ServerCheck _servers;
-    private readonly Func<CancellationToken, Task<BridgeProgram>> _startProgram;
-    private readonly TimeProvider _time;
+    private readonly TestParts _parts;
     private readonly Action<string> _log;
+    private readonly Func<CancellationToken, Task<bool>>? _anybodyAnswers;
 
     /// <param name="parts">
     /// For the bridge program, which makes the handshake of obfs4: the folders of the EnginePlace, and TieToUs of ChildPrograms.
     /// </param>
     /// <param name="proxy">The proxy of the user.</param>
     public BridgeTester(EngineParts parts, UpstreamProxy? proxy)
-        : this(TestDoor.ToInternet(proxy), door => new ServerCheck(door), cancel => BridgeProgram.StartAsync(parts, proxy, cancel), parts.Time, parts.Log)
+        : this(TestParts.Of(proxy, cancel => BridgeProgram.StartAsync(parts, proxy, cancel), parts.Time), parts.Log)
     {
     }
 
-    internal BridgeTester(TestDoor door, Func<TestDoor, ServerCheck> servers, Func<CancellationToken, Task<BridgeProgram>> startProgram, TimeProvider time, Action<string> log)
-    {
-        (_door, _servers) = (door, servers(door));
-        (_startProgram, _time, _log) = (startProgram, time, log);
-    }
+    /// <param name="parts">What comes from outside.</param>
+    /// <param name="log">Gets no bridge.</param>
+    /// <param name="anybodyAnswers">
+    /// Whether anybody in the internet answers. For a test whose results are shown and kept: without a way out all bridges
+    /// are silent, and that says nothing about them. Null: the caller finds that out.
+    /// </param>
+    internal BridgeTester(TestParts parts, Action<string> log, Func<CancellationToken, Task<bool>>? anybodyAnswers = null) =>
+        (_parts, _log, _anybodyAnswers) = (parts, log, anybodyAnswers);
 
     /// <summary>
     /// The test before the first try, if the plan says that it pays off (<see cref="AttemptPlan.TestFirst"/>). It has a time
@@ -51,14 +52,15 @@ public sealed class BridgeTester
     {
         ImmutableArray<BridgeLine> all = [.. bridges.Distinct()];
         var notes = new TestNotes(all, tell);
-        using var limit = new CancellationTokenSource(limits.Time, _time);
+        using var limit = new CancellationTokenSource(limits.Time, _parts.Time);
         using var over = CancellationTokenSource.CreateLinkedTokenSource(cancel, limit.Token);
         Reason? problem;
-        var run = new TestRun(_door, _servers, _startProgram, _time, over.Token);
-        await using (run.ConfigureAwait(false)) problem = await run.AskAllAsync(Contact.For(all, limits.MostContacts), limits.EnoughAnswers, notes).ConfigureAwait(false);
+        var run = new TestRun(_parts, limits, notes, over.Token);
+        await using (run.ConfigureAwait(false)) problem = await run.AskAllAsync(Contact.For(all, limits.MostContacts)).ConfigureAwait(false);
         cancel.ThrowIfCancellationRequested();
 
         var report = new BridgeTestReport(notes.All, notes.DeadFronts, notes.IsClockWrong ? new Reason(ReasonCode.ClockWrong, "The certificates of all fronts are from another time") : problem);
+        if (_anybodyAnswers is not null && report.HasSilent && !await _anybodyAnswers(cancel).ConfigureAwait(false)) report = report.WithoutInternet();
         _log($"Bridge test: {string.Join(", ", report.Bridges.GroupBy(tested => tested.Bridge.Transport).Select(kind => $"{kind.Key} {kind.Count(tested => tested.Answer == TestAnswer.Works)} of {kind.Count(tested => tested.Answer != TestAnswer.NotAsked)}"))} answered");
         if (report.Problem is not null) _log($"Bridge test: {report.Problem}");
         return report;
