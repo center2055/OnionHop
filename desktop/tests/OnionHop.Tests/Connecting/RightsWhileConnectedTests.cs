@@ -113,6 +113,47 @@ public sealed class RightsWhileConnectedTests
         Assert.Single(bench.Engine.Starts);
     }
 
+    /// <summary>The next question can be open by then. Whoever waited for that one would not notice that Tor has ended.</summary>
+    [Fact]
+    public async Task The_late_answer_to_a_closed_question_is_not_taken_for_one_to_the_next()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        var (closes, mayClose) = (new TaskCompletionSource(), new TaskCompletionSource());
+        var (isOpen, answer) = (new TaskCompletionSource(), new TaskCompletionSource());
+        var times = 0;
+        bench.Helper.OnCall = async (call, cancel) =>
+        {
+            if (call != "ask for rights") return;
+            if (++times == 1)
+            {
+                isOpen.SetResult();
+                await Task.Delay(Timeout.Infinite, cancel).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                closes.SetResult();
+                await mayClose.Task;
+                cancel.ThrowIfCancellationRequested();
+            }
+
+            await answer.Task.WaitAsync(cancel);
+        };
+        var first = bench.ApplyAsync(ConnectionBench.Blocked);
+        await isOpen.Task;
+        var back = bench.ApplyAsync(ConnectionBench.Request);
+        await closes.Task;
+
+        // The third wish is in the queue before the first question is over.
+        var third = bench.Service.ApplyAsync(ConnectionBench.Whole);
+        await bench.Service.CleanUpAsync();
+        mayClose.SetResult();
+        Assert.Equal((ReasonCode.Canceled, null), ((await first)?.Code, await back));
+        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+        await bench.UntilConnectedAsync(2);
+
+        Assert.Equal((2, false), (times, third.IsCompleted));
+        answer.SetResult();
+        Assert.Null(await third);
+    }
+
     [Fact]
     public async Task A_disconnect_ends_the_question_and_answers_the_wish()
     {
