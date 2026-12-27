@@ -190,12 +190,13 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     private void Hear(HelperEvent said) => _inOrder.Writer.TryWrite(() => TakeAsync(said));
 
     /// <summary>The helper itself has ended, and the tunnel with it. The next one needs the rights again.</summary>
-    private void Lose(Reason why) =>
-        _ = InTurnAsync(() =>
-        {
-            _hasPermission = false;
-            GiveUp(why);
-        });
+    private void Lose(Reason why)
+    {
+        _ = InTurnAsync(() => GiveUp(why));
+
+        // Only then, so that whoever sees it and wants to ask the user finds out why it is gone.
+        _hasPermission = false;
+    }
 
     /// <summary>Only a helper can put back the rest, the next one at its start.</summary>
     private void TellLeftovers() => _tell(now => now with { RepairNeeded = true, CleanUpNeeded = true });

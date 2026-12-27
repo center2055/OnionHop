@@ -146,7 +146,8 @@ public sealed class EveryDeathTests
             await KillAsync(bench, ProgramIsBack);
         }
 
-        var shot = await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed || shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes });
+        // It still says that all is well until the news of the last death is there.
+        var shot = await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed || (HasNoticedAll() && shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes }));
         if (order.Contains(Helper))
         {
             await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed, step: 0);
@@ -177,6 +178,9 @@ public sealed class EveryDeathTests
         Assert.True(bench.Proxy.Searches);
         Assert.False(bench.AreFilesInUse);
         Assert.False(bench.Helper.HasListeners);
+
+        bool HasNoticedAll() => before == 0
+            || ((!order.Contains(Tor) || bench.Engine.Starts.Count > 1) && (!order.Contains(Program) || bench.Shown.Any(shown => shown.Tunnel == TunnelCarrying.No)));
     }
 
     private static HelperEvent.StateChanged Now(ConnectionBench bench, TunnelState tunnel) =>
