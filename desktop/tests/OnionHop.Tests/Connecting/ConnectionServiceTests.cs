@@ -20,6 +20,8 @@ public sealed class ConnectionServiceTests
         var connected = await bench.ConnectedAsync();
         await bench.DisconnectAsync();
 
+        // A port that nobody listens on yet is not shown.
+        Assert.All(bench.Shown.Where(shot => shot.State is ConnectionState.Connecting { Now.Percent: < 100 }), shot => Assert.Null(shot.Ports));
         Assert.Equal(["Preparing", "Connecting", "Checking", "Connected", "Disconnecting", "Off"], bench.States);
         Assert.Equal(["start Tor", "check traffic", "set proxy to 9050", .. AllUndone], bench.Calls.All);
         Assert.Equal((true, 9050, new Coverage.Browser()), (connected.SystemProxyOn, connected.Ports?.Socks, connected.Coverage));
@@ -161,10 +163,12 @@ public sealed class ConnectionServiceTests
         var disconnected = bench.DisconnectAsync();
         await bench.ConnectAsync();
 
+        // What is chosen until then counts too.
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.OnlyPorts));
         Assert.Single(bench.Engine.Starts);
         gate.SetResult();
         await disconnected;
-        await bench.UntilAsync<ConnectionState.Connected>();
+        Assert.Equal(new Coverage.PortOnly(), (await bench.UntilAsync<ConnectionState.Connected>()).Coverage);
 
         Assert.Equal(["Disconnecting", "Off", "Preparing"], bench.States.SkipWhile(state => state != "Disconnecting").Take(3));
         Assert.Equal(["Tor is gone", "start Tor"], bench.Calls.All.SkipWhile(call => call != "Tor is gone").Take(2));
@@ -190,6 +194,7 @@ public sealed class ConnectionServiceTests
         await bench.ConnectAsync();
         await held.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         var clicked = bench.ConnectAsync();
+        var applied = bench.Service.ApplyAsync(ConnectionBench.OnlyPorts);
         var disconnected = thenDisconnect ? bench.DisconnectAsync() : Task.CompletedTask;
         bench.Engine.Session.Exit(ReasonCode.ConfigRefused);
         await bench.RunUntilAsync(_ => !bench.AreFilesInUse, step: 0);
@@ -204,8 +209,9 @@ public sealed class ConnectionServiceTests
         }
         else
         {
-            await bench.UntilAsync<ConnectionState.Connected>();
+            Assert.Equal(new Coverage.PortOnly(), (await bench.UntilAsync<ConnectionState.Connected>()).Coverage);
             Assert.Contains("Failed", bench.States);
+            await applied;
         }
     }
 

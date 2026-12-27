@@ -75,6 +75,16 @@ public sealed class EntrancesTests : IAsyncDisposable
         Assert.NotSame(first, await _entrances.OpenAsync(With(9051, 0)));
     }
 
+    /// <summary>What people have typed into other programs goes on working, and nothing of the old one stays open.</summary>
+    [Fact]
+    public async Task Another_wish_gets_the_same_HTTP_port()
+    {
+        var port = FakeTorLab.FreePort();
+        await _entrances.OpenAsync(With(9050, port));
+
+        Assert.Equal(port, (await _entrances.OpenAsync(With(9051, port))).Http);
+    }
+
     [Fact]
     public async Task The_ports_are_free_again_at_the_end()
     {

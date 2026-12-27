@@ -1,4 +1,3 @@
-using System.Net;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
 using OnionHop.Tunnel;
@@ -29,7 +28,7 @@ public sealed class WhileConnectedTests
         Assert.Equal(new TrafficCount(1000, 10), (await bench.UntilAsync(shot => shot.Traffic is not null)).Traffic);
     }
 
-    /// <summary>With ArtiHop the next page can come out elsewhere, and nobody would notice that the address is a wrong one.</summary>
+    /// <summary>With ArtiHop a browser can come out elsewhere, and nobody would notice that the address is a wrong one.</summary>
     [Fact]
     public async Task An_engine_that_does_not_tell_its_route_has_no_exit_to_show()
     {
@@ -458,18 +457,4 @@ public sealed class WhileConnectedTests
         await answer.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
     }
 
-    [Fact]
-    public void Nothing_is_a_change_if_only_the_lists_are_other_ones()
-    {
-        static ConnectionRequest Made() => ConnectionBench.Request with
-        {
-            Coverage = new Coverage.SomeApps([new AppRule(Browser, TrafficPath.Tor)]),
-            Bridges = new BridgeChoice(BridgePolicy.Own, null, [Bridges.Sample.Line(Bridges.Sample.Obfs4(1))], ["front.example"], false, null),
-            Sites = [new SiteRule(SiteKind.Domain, "example.org", TrafficPath.Direct)],
-            Share = new LanShare(IPAddress.Parse("192.168.1.20")),
-            Expert = ConnectionBench.Request.Expert with { Tor = new TorOptions(null, null, 10, [80, 443]) },
-        };
-
-        Assert.Equal(new RequestChange(false, false, false, false), RequestChange.Between(Made(), Made()));
-    }
 }

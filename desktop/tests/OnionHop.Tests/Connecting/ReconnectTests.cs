@@ -106,6 +106,25 @@ public sealed class ReconnectTests
         Assert.Equal(["restore proxy", "proxy is as before"], bench.Calls.All[^2..]);
     }
 
+    /// <summary>It is no longer the connection that was lost, so its reason says nothing about this one.</summary>
+    [Fact]
+    public async Task A_change_during_a_reconnect_begins_a_new_connection()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        bench.Engine.OnStart = _ => throw new ReasonException(new Reason(ReasonCode.EngineStopped));
+        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Reconnecting { NextTry: not null });
+        bench.Engine.OnStart = _ => Task.CompletedTask;
+        var before = bench.States.Length;
+
+        Assert.Null(await bench.Service.ApplyAsync(ConnectionBench.Request with { Engine = TorEngineKind.ArtiHop }));
+        await bench.UntilAsync<ConnectionState.Connected>();
+
+        Assert.DoesNotContain("Reconnecting", bench.States[before..]);
+        Assert.Contains("Connecting", bench.States[before..]);
+    }
+
     /// <summary>Another Wi-Fi is just what makes the next try worth it.</summary>
     [Fact]
     public async Task A_change_of_the_network_ends_the_pause()

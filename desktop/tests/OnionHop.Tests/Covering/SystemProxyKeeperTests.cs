@@ -39,6 +39,20 @@ public sealed class SystemProxyKeeperTests
     }
 
     [Fact]
+    public async Task A_proxy_that_got_lost_and_cannot_be_put_back_is_told()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        bench.Proxy.OnSet = _ => Task.FromResult<Reason?>(new Reason(ReasonCode.SystemProxyNotSet));
+        bench.Proxy.State = Nothing;
+
+        var shot = await bench.RunUntilAsync(shot => shot.Notices == ConnectionNotices.SystemProxyTakenAway);
+
+        Assert.False(shot.SystemProxyOn);
+        Assert.IsType<ConnectionState.Connected>(shot.State);
+    }
+
+    [Fact]
     public async Task The_proxy_of_somebody_else_is_never_changed_and_the_user_is_told() // (3.13)
     {
         await using var bench = new ConnectionBench();

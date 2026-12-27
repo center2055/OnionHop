@@ -21,9 +21,11 @@ public sealed class RealConnectionTests : IAsyncLifetime
     private static readonly Uri Page = new("https://check.torproject.org/api/ip");
 
     private readonly ConcurrentQueue<string> _log = new();
+    private readonly ConcurrentQueue<IPAddress?> _checked = new();
     private readonly long _began = Stopwatch.GetTimestamp();
     private ThisComputer _computer = null!;
     private WholeConnection _whole = null!;
+    private Func<int, CancellationToken, Task<CheckResult>> _check = null!;
     private string _settings = "";
 
     private ConnectionService Service => _whole.Service;
@@ -32,7 +34,11 @@ public sealed class RealConnectionTests : IAsyncLifetime
     {
         Assert.SkipUnless(RealBench.Package is not null && RealDesktop.IsDisposable, "Starts the real Tor and changes the proxy of the computer.");
         _computer = new ThisComputer(RealBench.Package!, preview: true, TimeProvider.System, _log.Enqueue);
-        _whole = new WholeConnection(_computer.Parts, parts => parts);
+        _whole = new WholeConnection(_computer.Parts, parts =>
+        {
+            _check = parts.CheckTraffic;
+            return parts with { CheckTraffic = CheckAsync };
+        });
         _settings = await RealDesktop.SettingsAsync();
     }
 
@@ -112,9 +118,9 @@ public sealed class RealConnectionTests : IAsyncLifetime
         await DisconnectAsync();
     }
 
-    /// <summary>Says how often the exit changes. That is why Home shows none with ArtiHop.</summary>
+    /// <summary>Also says how often a check comes out where a browser does. Only if it always did could Home show the address.</summary>
     [Fact]
-    public async Task With_ArtiHop_pages_come_out_at_several_exits_and_Home_names_none()
+    public async Task With_ArtiHop_Home_names_no_exit()
     {
         SkipWithout(TorEngineKind.ArtiHop);
         await Service.ConnectAsync(_whole.Request with { Engine = TorEngineKind.ArtiHop });
@@ -127,6 +133,15 @@ public sealed class RealConnectionTests : IAsyncLifetime
 
         RealBench.Say($"  {seen.Count} of 20 pages came, from {seen.Distinct().Count()} exits, {seen.Zip(seen.Skip(1)).Count(pair => !pair.First.Equals(pair.Second))} changes");
         Assert.NotEmpty(seen);
+        RealBench.Say($"  the check of the connect: {(_checked.FirstOrDefault() is { } first ? seen.Count(first.Equals) : 0)} of these pages came out there");
+        for (var look = 1; look <= 6; look++)
+        {
+            var found = (await CheckAsync(Service.Current.Ports!.Socks, TestContext.Current.CancellationToken)).Exit;
+            var page = await AddressAsync(Socks(null));
+            RealBench.Say($"  look {look}: {(found is null || page is null ? "no address" : found.Equals(page) ? "as the browser" : "another one than the browser")}");
+            await Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        }
+
         Assert.Null(ShownExit);
 
         await DisconnectAsync();
@@ -152,6 +167,13 @@ public sealed class RealConnectionTests : IAsyncLifetime
 
         await DisconnectAsync();
         Assert.DoesNotContain(_whole.Shown, now => now.State is ConnectionState.Connected or ConnectionState.Failed);
+    }
+
+    private async Task<CheckResult> CheckAsync(int socksPort, CancellationToken cancel)
+    {
+        var result = await _check(socksPort, cancel);
+        _checked.Enqueue(result.Exit);
+        return result;
     }
 
     private IPAddress? ShownExit => (Service.Current.State as ConnectionState.Connected)?.Exit?.Address;

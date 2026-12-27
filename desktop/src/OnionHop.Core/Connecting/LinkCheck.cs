@@ -32,8 +32,8 @@ internal sealed class LinkCheck(ConnectionParts parts, EngineSlot engine, Cover 
         }
 
         var route = await link.Session.ReadRouteAsync(cancel).ConfigureAwait(false);
-        // Arti takes any relays that stand ready, others for the next page, and does not tell which. So the address of this
-        // one page is not that of a browser, and none is better than a wrong one.
+        // Arti tells neither which relays a page has taken nor when it takes others. With the real one the address of this
+        // check was not that of a browser right afterwards, and none is better than a wrong one.
         var isLasting = route.Knowledge != RouteKnowledge.EngineDoesNotTell;
         return new Look(null, isLasting && seen.Exit is { } address ? new ExitInfo(address, route.Exit?.Country) : null, route, IsOnline: true);
     }
