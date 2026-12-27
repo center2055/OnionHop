@@ -26,6 +26,9 @@ internal sealed class TunnelRunner(
     /// <summary>Long, because a slow computer with a virus scanner takes its time. Until then the user sees that it starts.</summary>
     public static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(60);
 
+    /// <summary>For all tries of a restart together. The app waits a bit longer for its answers (TunnelHost.CommandLimit).</summary>
+    public static readonly TimeSpan RestartLimit = TimeSpan.FromMinutes(2);
+
     private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan LookUpLimit = TimeSpan.FromSeconds(3);
@@ -164,18 +167,26 @@ internal sealed class TunnelRunner(
 
     /// <summary>
     /// At most three times in a minute, counting those that failed. A program that hangs takes that minute for a single try,
-    /// so the time counts as well: whoever is without a tunnel for so long has to hear of it.
+    /// so the time counts as well: whoever is without a tunnel for so long has to hear of it. A try can have several starts,
+    /// so there is a limit for all of it too.
     /// </summary>
     private async Task<bool> ComesBackAsync(CancellationToken cancel)
     {
+        using var late = new CancellationTokenSource(RestartLimit, time);
+        using var over = CancellationTokenSource.CreateLinkedTokenSource(cancel, late.Token);
         var start = time.GetTimestamp();
         while (time.GetElapsedTime(start) < CountedFor && MayRestart())
         {
             Enter(TunnelState.Starting);
             try
             {
-                await LaunchAsync(cancel).ConfigureAwait(false);
+                await LaunchAsync(over.Token).ConfigureAwait(false);
                 return true;
+            }
+            catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
+            {
+                say(new HelperEvent.LogLine($"The tunnel did not come back in {RestartLimit.TotalSeconds} seconds"));
+                return false;
             }
             catch (Exception error) when (error is HelperException or IOException or UnauthorizedAccessException)
             {

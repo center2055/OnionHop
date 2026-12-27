@@ -20,7 +20,7 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
     private readonly Entrances _entrances = new(parts.Network.ReadCards, parts.Time, parts.Log);
     private readonly SystemProxyKeeper _systemProxy = new(parts.SystemProxy, parts.IsListening, tell, parts.Log);
     private readonly TunnelKeeper _tunnel = new(parts.Tunnel, engine, tell, post, parts.Log);
-    private bool _hasPermission;
+
     private bool _isStillBlocked = isBlocked;
 
     public LocalPorts? Ports => _entrances.Ports;
@@ -34,7 +34,7 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
     public static Reason? WhyNot(ConnectionRequest request, TunnelParts tunnel) => NeedsTunnel(request) ? tunnel.Missing : null;
 
     /// <summary>Whether the user has to be asked for admin rights first. All ways but the tunnel need none (#84).</summary>
-    public bool NeedsPermission(ConnectionRequest request) => !_hasPermission && NeedsTunnel(request);
+    public bool NeedsPermission(ConnectionRequest request) => !_tunnel.HasPermission && NeedsTunnel(request);
 
     public async Task<Reason?> AskPermissionAsync(CancellationToken cancel)
     {
@@ -44,9 +44,7 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
         using var over = CancellationTokenSource.CreateLinkedTokenSource(cancel, late.Token);
         try
         {
-            var refusal = await parts.Tunnel.Host.AskPermissionAsync(over.Token).ConfigureAwait(false);
-            _hasPermission = refusal is null;
-            return refusal;
+            return await _tunnel.AskPermissionAsync(over.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (late.IsCancellationRequested && !cancel.IsCancellationRequested)
         {

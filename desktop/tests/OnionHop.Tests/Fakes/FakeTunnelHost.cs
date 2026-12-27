@@ -11,6 +11,7 @@ namespace OnionHop.Tests.Fakes;
 internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
 {
     private HelperState _state = new(TunnelState.Off, BlockState.Off, TorOnly: false);
+    private Reason? _whyGone;
 
     /// <summary>Done unless the helper is just starting its program again.</summary>
     private TaskCompletionSource _isFree = Done();
@@ -32,7 +33,13 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
 
     public List<RoutingPlan> Plans { get; } = [];
 
-    public void Lose(Reason reason) => Lost?.Invoke(reason);
+    /// <summary>The helper itself ends. Whatever it is told gets this answer then, until the user lets another one start.</summary>
+    public void Lose(Reason why)
+    {
+        (_whyGone, _state) = (why, _state with { Tunnel = TunnelState.Off });
+        _isFree.TrySetResult();
+        Lost?.Invoke(why);
+    }
 
     public void Say(HelperEvent happened)
     {
@@ -45,6 +52,7 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
     public async Task<Reason?> AskPermissionAsync(CancellationToken cancel)
     {
         await Answer("ask for rights", null, cancel);
+        if (AnswerToPermission is null) _whyGone = null;
         return AnswerToPermission;
     }
 
@@ -74,7 +82,7 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
     {
         calls.Add(ready ? "Tor is ready" : "Tor is not ready");
         await _isFree.Task;
-        return null;
+        return _whyGone;
     }
 
     public async Task<Reason?> RepairAsync(CancellationToken cancel) => await AskPermissionAsync(cancel) ?? await Answer("repair", null, CancellationToken.None);
@@ -95,13 +103,13 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
     private void Enter(TunnelState tunnel, BlockState blocking)
     {
         var next = _state with { Tunnel = tunnel, Blocking = blocking };
-        if (next != _state) Say(new HelperEvent.StateChanged(next));
+        if (_whyGone is null && next != _state) Say(new HelperEvent.StateChanged(next));
     }
 
     private async Task<Reason?> Answer(string call, Reason? answer, CancellationToken cancel = default)
     {
         calls.Add(call);
         if (cancel.CanBeCanceled) await OnCall(call, cancel);
-        return answer;
+        return _whyGone ?? answer;
     }
 }

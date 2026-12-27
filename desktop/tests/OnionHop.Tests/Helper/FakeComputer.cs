@@ -28,6 +28,9 @@ internal sealed class FakeComputer : IComputer
 
     public bool RefusesEveryStart { get; set; }
 
+    /// <summary>How long a start takes until it is refused.</summary>
+    public Func<Task> BeforeRefusal { get; set; } = () => Task.CompletedTask;
+
     /// <summary>With which lists the configuration is refused.</summary>
     public Predicate<IReadOnlySet<string>> RefusesLists { get; set; } = _ => false;
 
@@ -145,6 +148,13 @@ internal sealed class FakeComputer : IComputer
         return core;
     }
 
+    private async Task RefuseAsync(FakeCore core, string problem, Action<string> line)
+    {
+        await BeforeRefusal();
+        line(problem);
+        core.End(1);
+    }
+
     private FakeCore Run(JsonElement config, Action<string> line)
     {
         Calls.Add($"run, journal: {ReadJournal()}");
@@ -156,8 +166,7 @@ internal sealed class FakeComputer : IComputer
             : null;
         if (problem is not null)
         {
-            line(problem);
-            core.End(1);
+            _ = RefuseAsync(core, problem, line);
             return core;
         }
 

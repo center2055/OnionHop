@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using OnionHop.Core.Connecting;
+using OnionHop.Helper;
 using OnionHop.Platform;
 using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Helper;
@@ -154,6 +155,29 @@ public sealed class TunnelHostTests
         await using var host = new TunnelHost(new Starter(lab) { Instead = ours }, lab.Clock);
 
         Assert.Equal(ReasonCode.HelperTooSlow, (await lab.Clock.RunUntilAsync(host.AskPermissionAsync(Cancel)))!.Code);
+    }
+
+    /// <summary>A helper that brings its program back answers nothing meanwhile. Taken for one that hangs, it would be ended.</summary>
+    [Fact]
+    public async Task The_app_waits_longer_for_an_answer_than_a_restart_can_take()
+    {
+        await using var lab = new HelperLab();
+        await using var host = new TunnelHost(new Starter(lab), lab.Clock);
+        var startsAgain = new TaskCompletionSource();
+        await host.AskPermissionAsync(Cancel);
+        Assert.Null(await host.StartAsync(HelperLab.Plan(), block: false, Cancel));
+        host.Lost += reason => Assert.Fail(reason.ToString());
+        host.Happened += happened =>
+        {
+            if (happened is HelperEvent.StateChanged { State.Tunnel: TunnelState.Starting }) startsAgain.TrySetResult();
+        };
+        lab.Computer.SaysThatItRuns = false;
+        lab.Computer.Core!.End(7);
+        await startsAgain.Task.WaitAsync(FakeTorLab.Patience, Cancel);
+
+        Assert.Null(await lab.Clock.RunUntilAsync(host.TellTorReadyAsync(ready: false), secondsPerStep: 1));
+
+        Assert.InRange(TunnelHost.CommandLimit, TunnelRunner.RestartLimit + TimeSpan.FromSeconds(30), TunnelHost.StartLimit);
     }
 
     /// <summary>3.13 heard "stop" too late, and the tunnel of a canceled connect stayed.</summary>

@@ -14,6 +14,8 @@ public sealed class TunnelKeeperTests : IAsyncDisposable
 {
     private static readonly TunnelNeeds Needs = new(ConnectionBench.Whole, new EngineFolders("engines"), [], WithSnowflake: false, SearchDomain: null);
 
+    private static readonly Reason HasEnded = new(ReasonCode.TunnelStopped, "The helper has ended.");
+
     private readonly FakeTunnelHost _host = new(new CallLog());
     private readonly ConcurrentQueue<RunEvent> _posted = new();
     private readonly TaskCompletionSource _maySay = new();
@@ -73,6 +75,55 @@ public sealed class TunnelKeeperTests : IAsyncDisposable
         await _keeper.DisposeAsync();
 
         Assert.IsType<RunEvent.TunnelLost>(Assert.Single(_posted));
+    }
+
+    /// <summary>The page of the test came through, and right then the tunnel was gone. That was called connected for a moment.</summary>
+    [Fact]
+    public async Task A_tunnel_that_has_ended_during_a_look_does_not_carry_whatever_was_seen()
+    {
+        Assert.Null(await _keeper.StartAsync(Needs, TestContext.Current.CancellationToken));
+        _host.Say(new HelperEvent.LogLine("wait"));
+        _host.Say(Says(TunnelState.Off));
+        var look = _keeper.CheckAsync(TestContext.Current.CancellationToken);
+        _maySay.SetResult();
+
+        Assert.Equal(ReasonCode.TunnelStopped, (await look)?.Code);
+
+        // The next one has nothing to do with that.
+        Assert.Null(await _keeper.StartAsync(Needs with { Request = Needs.Request with { Block = true } }, TestContext.Current.CancellationToken));
+        Assert.Null(await _keeper.CheckAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task The_end_of_the_helper_comes_after_what_it_has_said_and_counts_once()
+    {
+        await _keeper.AskPermissionAsync(TestContext.Current.CancellationToken);
+        Assert.Null(await _keeper.StartAsync(Needs, TestContext.Current.CancellationToken));
+        Assert.True(_keeper.HasPermission);
+        _host.Say(new HelperEvent.LogLine("wait"));
+        _host.Say(new HelperEvent.CoreExited(7, CoreProblem.Unknown));
+        _host.Lose(HasEnded);
+
+        Assert.False(_keeper.HasPermission);
+        Assert.Empty(_posted);
+        _host.Lose(HasEnded);
+        _maySay.SetResult();
+        await _keeper.DisposeAsync();
+        Assert.Equal([new RunEvent.TunnelAway(), new RunEvent.TunnelLost(HasEnded)], _posted);
+    }
+
+    /// <summary>The app ends it, or the user has gone back to the browser alone long ago.</summary>
+    [Fact]
+    public async Task The_end_of_a_helper_without_a_tunnel_is_no_loss()
+    {
+        await _keeper.AskPermissionAsync(TestContext.Current.CancellationToken);
+        Assert.Null(await _keeper.StartAsync(Needs, TestContext.Current.CancellationToken));
+        await _keeper.EndAsync(keepBlock: false);
+        _host.Lose(HasEnded);
+        await _keeper.DisposeAsync();
+
+        Assert.Empty(_posted);
+        Assert.False(_keeper.HasPermission);
     }
 
     private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.Off, false));

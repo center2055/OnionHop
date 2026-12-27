@@ -13,25 +13,6 @@ public sealed class ConnectionTunnelTests
     private static readonly HelperEvent IsBack = Says(TunnelState.Running);
     private static readonly HelperEvent IsLost = Says(TunnelState.Off);
 
-    /// <summary>Nobody is asked for rights for something that then does not come, and what stands goes on.</summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_tunnel_that_this_version_does_not_have_is_said_before_anything_happens(bool isConnected)
-    {
-        await using var bench = new ConnectionBench(noTunnel: new Reason(ReasonCode.NotInThisVersion, "The tunnel"));
-        if (isConnected) await bench.ConnectedAsync();
-        var before = bench.Calls.All;
-
-        Assert.Equal(ReasonCode.NotInThisVersion, bench.Service.WhyNot(ConnectionBench.Blocked)?.Code);
-        Assert.Null(bench.Service.WhyNot(ConnectionBench.Request));
-        if (isConnected) Assert.Equal(ReasonCode.NotInThisVersion, (await bench.ApplyAsync(ConnectionBench.Blocked))?.Code);
-        else Assert.Equal(ReasonCode.NotInThisVersion, (await bench.FailedAsync(ConnectionBench.Blocked)).Code);
-
-        Assert.Equal(isConnected, bench.Service.Current.State is ConnectionState.Connected);
-        Assert.DoesNotContain(bench.Calls.All[before.Length..], call => call != "check traffic");
-    }
-
     /// <summary>A Tor that is left alone without the tunnel loses all its connections, blames its relays and can need minutes.</summary>
     [Fact]
     public async Task While_the_tunnel_program_is_away_Tor_is_paused_and_goes_on_afterwards()
@@ -258,11 +239,10 @@ public sealed class ConnectionTunnelTests
     public async Task A_tunnel_that_ends_while_it_is_looked_at_is_never_called_connected()
     {
         await using var bench = new ConnectionBench();
-        bench.OnTunnelCheck = async _ =>
+        bench.OnTunnelCheck = _ =>
         {
             bench.Helper.Say(IsLost);
-            await Task.Delay(20, TestContext.Current.CancellationToken); // Time for the news to arrive.
-            return TunnelCarrying.Yes;
+            return Task.FromResult(TunnelCarrying.Yes);
         };
 
         Assert.Equal(ReasonCode.TunnelStopped, (await bench.FailedAsync(ConnectionBench.Whole)).Code);

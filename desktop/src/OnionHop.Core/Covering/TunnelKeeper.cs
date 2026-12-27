@@ -23,12 +23,16 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     private readonly Task _hearing;
     private volatile Standing? _standing;
     private volatile bool _isTorReady;
+    private volatile bool _hasPermission;
 
     /// <summary>
     /// Whether the helper has said that the tunnel runs, and whether its program has ended since. Only then its end is news.
-    /// Both change only when it is their turn.
+    /// Like the next one they change only when it is their turn.
     /// </summary>
     private bool _isUp, _isAway;
+
+    /// <summary>Why a tunnel that nobody has ended is gone.</summary>
+    private Reason? _whyLost;
 
     /// <param name="Plan">What the helper was told.</param>
     /// <param name="Request">What the plan was made from.</param>
@@ -45,12 +49,23 @@ internal sealed class TunnelKeeper : IAsyncDisposable
         (_parts, _engine, _tell, _post, _log) = (parts, engine, tell, post, log);
         _hearing = HearAsync();
         _parts.Host.Happened += Hear;
+        _parts.Host.Lost += Lose;
     }
 
     public RoutingPlan? Plan => _standing?.Plan;
 
+    /// <summary>Whether there is a helper with rights. Without one the user has to be asked.</summary>
+    public bool HasPermission => _hasPermission;
+
     /// <summary>Whether it stands and stays as it is for this request.</summary>
     public bool Fits(ConnectionRequest request) => _standing is { IsUp: true } standing && !RequestChange.Between(standing.Request, request).Tunnel;
+
+    public async Task<Reason?> AskPermissionAsync(CancellationToken cancel)
+    {
+        var refusal = await _parts.Host.AskPermissionAsync(cancel).ConfigureAwait(false);
+        _hasPermission = refusal is null;
+        return refusal;
+    }
 
     /// <summary>Starts the tunnel, or gives it a new plan if the user has changed something. A tunnel that fits is not touched.</summary>
     /// <returns>Null: it stands, and with the block nothing gets past it.</returns>
@@ -105,6 +120,11 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     {
         if (_standing is not { } standing) return null;
         var carrying = await _parts.Check(standing.Plan, cancel).ConfigureAwait(false);
+
+        // It can end while it is looked at, and then nobody may be called connected first.
+        Reason? lost = null;
+        await InTurnAsync(() => lost = _whyLost).WaitAsync(cancel).ConfigureAwait(false);
+        if (lost is not null) return lost;
         _tell(now => now with { Tunnel = carrying });
         return carrying == TunnelCarrying.No ? new Reason(ReasonCode.TunnelNotCarrying) : null;
     }
@@ -130,23 +150,41 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _parts.Host.Happened -= Hear;
+        _parts.Host.Lost -= Lose;
         _inOrder.Writer.TryComplete();
         await _hearing.ConfigureAwait(false);
     }
 
     private void Hear(HelperEvent said) => _inOrder.Writer.TryWrite(() => TakeAsync(said));
 
-    /// <summary>What the tunnel does from now on was wanted. Done when everything that was said before has been heard.</summary>
-    private Task BeforeOwnChangeAsync()
+    /// <summary>The helper itself has ended, and the tunnel with it. The next one needs the rights again.</summary>
+    private void Lose(Reason why)
+    {
+        _hasPermission = false;
+        _ = InTurnAsync(() => GiveUp(why));
+    }
+
+    /// <summary>What the tunnel does from now on was wanted.</summary>
+    private Task BeforeOwnChangeAsync() => InTurnAsync(() => (_isUp, _whyLost) = (false, null));
+
+    /// <summary>Done when everything that was said before has been heard.</summary>
+    private Task InTurnAsync(Action change)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _inOrder.Writer.TryWrite(() =>
         {
-            _isUp = false;
+            change();
             done.SetResult();
             return Task.CompletedTask;
         });
         return done.Task;
+    }
+
+    private void GiveUp(Reason why)
+    {
+        if (!_isUp) return;
+        (_isUp, _whyLost) = (false, why);
+        _post(new RunEvent.TunnelLost(why));
     }
 
     private async Task HearAsync()
@@ -191,10 +229,9 @@ internal sealed class TunnelKeeper : IAsyncDisposable
                     await _engine.GoOnAsync().ConfigureAwait(false);
                     _post(new RunEvent.TunnelBack());
                 }
-                else if (state.Tunnel == TunnelState.Off && _isUp)
+                else if (state.Tunnel == TunnelState.Off)
                 {
-                    _isUp = false;
-                    _post(new RunEvent.TunnelLost(new Reason(ReasonCode.TunnelStopped)));
+                    GiveUp(new Reason(ReasonCode.TunnelStopped));
                 }
 
                 break;

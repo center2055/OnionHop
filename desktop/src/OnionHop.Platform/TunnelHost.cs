@@ -15,7 +15,11 @@ public sealed class TunnelHost : ITunnelHost
     /// <summary>The helper has shorter limits for each step and says which one has failed. This one is for a helper that hangs.</summary>
     internal static readonly TimeSpan StartLimit = TimeSpan.FromMinutes(5);
 
-    internal static readonly TimeSpan CommandLimit = TimeSpan.FromSeconds(60);
+    /// <summary>
+    /// A helper that is just starting its program again answers only afterwards, and it must not be taken for one that hangs:
+    /// that would tear down a tunnel that is about to come back.
+    /// </summary>
+    internal static readonly TimeSpan CommandLimit = TimeSpan.FromMinutes(3);
 
     private const int CodeLength = 32;
 

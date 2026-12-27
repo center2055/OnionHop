@@ -1,3 +1,4 @@
+using OnionHop.Helper;
 using OnionHop.Tunnel;
 
 namespace OnionHop.Tests.Helper;
@@ -309,6 +310,26 @@ public sealed class TunnelRunnerTests
         lab.Computer.Core!.End(7);
 
         Assert.Equal([Exited(7), Starting, Off], await lab.HearUntilAsync(happened => happened.Equals(Off)));
+        lab.NothingIsLeft();
+    }
+
+    /// <summary>The starts of one try are not counted. The app waits for its answers meanwhile, and that has to end some time.</summary>
+    [Fact]
+    public async Task All_starts_of_a_restart_together_have_a_limit()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        await lab.StartAsync();
+        lab.Computer.StartsWithOldAdapter = int.MaxValue;
+        lab.Computer.BeforeRefusal = () => Task.Delay(TimeSpan.FromSeconds(50), lab.Clock);
+        lab.TimeRuns = true;
+        var begin = lab.Clock.GetUtcNow();
+
+        lab.Computer.Core!.End(7);
+        var heard = await lab.HearUntilAsync(happened => happened.Equals(Off));
+
+        Assert.Equal(2, heard.Count(happened => happened is HelperEvent.CoreExited { Problem: CoreProblem.AdapterStillThere }));
+        Assert.InRange(lab.Clock.GetUtcNow() - begin, TimeSpan.FromSeconds(110), TunnelRunner.RestartLimit + TimeSpan.FromSeconds(10));
         lab.NothingIsLeft();
     }
 
