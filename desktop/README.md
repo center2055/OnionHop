@@ -65,8 +65,8 @@ ONIONHOP_NEW_PICTURES=1 bash ci/build-and-test.sh It_looks_as
 ```
 
 `.github/workflows/desktop-app.yml` opens the real window on Windows and on a virtual desktop of Linux, connects with the
-real Tor and ends the app in every way (`ci/app-windows.ps1`, `ci/app-linux.sh`). Start it by hand, or push to a branch
-`ci/v4-app-*`. The run is always green, so read its summary and look at its pictures.
+real Tor and ends the app in every way, also with a crash (`ci/app-windows.ps1`, `ci/app-linux.sh`). Start it by hand, or
+push to a branch `ci/v4-app-*`. The run is always green, so read its summary, also for red tests, and look at its pictures.
 
 The engines are tried with the real programs only on machines of GitHub: `.github/workflows/desktop-real-tor.yml` runs
 `ci/real-tor.sh` when it is started by hand, or for a push to a branch `ci/v4-tor-*`.

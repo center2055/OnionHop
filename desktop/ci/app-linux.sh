@@ -27,6 +27,7 @@ if [ "${1:-}" != inside ]; then
   mkdir -p "$shots"
   : > "$result"
   if ! dotnet publish src/OnionHop.App -c Release -r linux-x64 --self-contained -v quiet --nologo -o "$folder" \
+    || ! dotnet build ci/crash-on-request.cs -c Release -v quiet --nologo -o "$folder/../crash" \
     || ! dotnet run --project tools/OnionHop.Fetch -c Release -- fetch linux-x64 "$work/package"; then
     say "RED: the build failed."
     exit 0
@@ -177,5 +178,26 @@ check "Tor has started" 1 "$(tors)"
 kill -INT $id
 ends_with 130 "SIGINT while connecting"
 check "the proxy is as before" "$before" "$(mode)"
+
+say "== A crash"
+report=~/.config/OnionHop-preview/crash-report.txt
+check "nothing has crashed until now" no "$([ -e "$report" ] && echo yes || echo no)"
+DOTNET_STARTUP_HOOKS="$PWD/artifacts/crash/crash-on-request.dll" CRASH_WHEN="$work/crash-now" open
+until_is 40 yes visible
+sleep 2
+press ctrl+Return
+until_is 180 "'manual'" mode
+check "connected, the desktop has the proxy" "'manual'" "$(mode)"
+touch "$work/crash-now"
+ends_with 134 "a crash while connected"
+check "the proxy is as before" "$before" "$(mode)"
+check "the report says what has happened" 1 "$(grep -c "InvalidOperationException: On request" "$report")"
+check "and neither the address nor the folder of the user" 0 "$(grep -cF -e 203.0.113.9 -e "$HOME" "$report")"
+say "$(sed 's/^/      /' "$report")"
+open
+until_is 40 yes visible
+check "after it the window opens again" yes "$(visible)"
+kill -TERM $id
+ends_with 130 SIGTERM
 
 if [ -e "$work/failed" ]; then say RED; else say GREEN; fi

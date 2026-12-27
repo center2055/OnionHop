@@ -23,6 +23,7 @@ function WaitUntil($seconds, [scriptblock] $done) {
 }
 
 dotnet publish src/OnionHop.App -c Release -r win-x64 --self-contained -v quiet --nologo -o $folder
+if ($LASTEXITCODE -eq 0) { dotnet build ci/crash-on-request.cs -c Release -v quiet --nologo -o artifacts/crash }
 if ($LASTEXITCODE -eq 0) { dotnet run --project tools/OnionHop.Fetch -c Release -- fetch win-x64 "$env:RUNNER_TEMP/package" }
 if ($LASTEXITCODE -ne 0) { Say "RED: the build failed."; exit 0 }
 Copy-Item -Recurse "$env:RUNNER_TEMP/package/tor" $folder
@@ -165,6 +166,26 @@ EndsWith 0 "the end of the session"
 $saved = "$env:APPDATA/OnionHop-preview"
 Check "the place of the window is saved" $true (Test-Path "$saved/window-state.json")
 if (Test-Path "$saved/crash-report.txt") { Say (Get-Content -Raw "$saved/crash-report.txt"); $script:failed = $true }
+
+Say "== A crash"
+$env:DOTNET_STARTUP_HOOKS = "$PWD/artifacts/crash/crash-on-request.dll"
+$env:CRASH_WHEN = "$env:RUNNER_TEMP/crash-now"
+Open
+Remove-Item env:DOTNET_STARTUP_HOOKS
+WaitUntil 40 { Visible }
+Start-Sleep 2
+Connect
+New-Item $env:CRASH_WHEN | Out-Null
+EndsWith -532462766 "a crash while connected"
+Check "the proxy is as before" $before (Proxy)
+$report = Get-Content -Raw "$saved/crash-report.txt"
+Check "the report says what has happened" $true ($report -match "InvalidOperationException: On request")
+Check "and neither the address nor the folder of the user" $false ($report.Contains("203.0.113.9") -or $report.Contains($env:USERPROFILE))
+Say $report
+Open
+WaitUntil 40 { Visible }
+Check "after it the window opens again" $true (Visible)
+$script:process.Kill()
 
 if ($script:failed) { Say "RED" } else { Say "GREEN" }
 exit 0
