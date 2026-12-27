@@ -1,15 +1,20 @@
-# What the real run of the tunnel needs from the machine of GitHub, for tunnel-real.ps1 and RealTunnelTests.cs:
+# What the real runs of the tunnel need from the machine of GitHub, for tunnel-real.ps1, app-tunnel.ps1 and
+# RealTunnelTests.cs:
 #   state             all that OnionHop has to leave as it was, one line each
 #   hold <program>    this program gets nothing out any more, as if its network were gone
 #   let go            it gets out again
 #   other names       the network has another server for names from now on
 #   old names         it has the first one again
-param([Parameter(Mandatory)][string]$What, [string]$Program)
+#   clock <minutes> <file>
+#                     if a test hangs, or the machine has lost its contact, everything goes back all the same when the time
+#                     is up, and the file says so. Whoever starts it ends it.
+param([Parameter(Mandatory)][string]$What, [string]$Program, [string]$File)
 if ($env:ONIONHOP_DISPOSABLE_MACHINE -ne '1' -or $env:GITHUB_ACTIONS -ne 'true') { Write-Host 'This is not a machine that is thrown away. Nothing was done.'; exit 0 }
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
 $Netsh = "$env:SystemRoot\System32\netsh.exe"
+$OfOnionHop = 'sing-box', 'OnionHopHelper', 'tor', 'lyrebird', 'conjure-client', 'OnionHopV3', 'OnionHopV3.Cli'
 
 function Get-Card { return (Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Where-Object InterfaceAlias -ne 'OnionHop' | Sort-Object RouteMetric | Select-Object -First 1).ifIndex }
 
@@ -33,9 +38,20 @@ function Get-State {
 
     Get-NetFirewallProfile | ForEach-Object { "firewall $($_.Name) $($_.Enabled), out $($_.DefaultOutboundAction)" }
     & $Netsh advfirewall firewall show rule name=all | Where-Object { $_ -match '^Rule Name:\s+(.+)$' } | ForEach-Object { $Matches[1].Trim() } | Group-Object | ForEach-Object { "firewall rule $($_.Name), $($_.Count) times" }
-    Get-Process sing-box, OnionHopHelper, tor, lyrebird, conjure-client, OnionHopV3.Cli -ErrorAction SilentlyContinue | ForEach-Object { "program $($_.ProcessName)" }
+    Get-Process $OfOnionHop -ErrorAction SilentlyContinue | ForEach-Object { "program $($_.ProcessName)" }
     # The lock is empty and stays, so that the next helper finds out whether another one is at work.
     Get-ChildItem "$env:ProgramFiles\OnionHop\helper" -Recurse -File -Exclude helper.lock -ErrorAction SilentlyContinue | ForEach-Object { "file of the helper $($_.Name)" }
+}
+
+function Wait-Clock([int]$minutes, [string]$file) {
+    Start-Sleep -Seconds ($minutes * 60)
+    $ErrorActionPreference = 'SilentlyContinue'
+    Get-Process ($OfOnionHop + 'OnionHop.Tests') | Stop-Process -Force
+    & $Netsh advfirewall firewall delete rule 'name=OnionHop tunnel'
+    & $Netsh advfirewall firewall delete rule 'name=held by the test'
+    Get-NetAdapter | Where-Object Name -ne 'OnionHop' | Set-DnsClientServerAddress -ResetServerAddresses
+    Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' ProxyEnable 0
+    Set-Content $file 'The time was up.'
 }
 
 switch ($What) {
@@ -44,6 +60,7 @@ switch ($What) {
     'let go' { & $Netsh advfirewall firewall delete rule 'name=held by the test' }
     'other names' { Set-DnsClientServerAddress -InterfaceIndex (Get-Card) -ServerAddresses '9.9.9.9', '149.112.112.112' }
     'old names' { Set-DnsClientServerAddress -InterfaceIndex (Get-Card) -ResetServerAddresses }
+    'clock' { Wait-Clock $Program $File }
     default { throw "Nobody knows what '$What' is." }
 }
 exit 0

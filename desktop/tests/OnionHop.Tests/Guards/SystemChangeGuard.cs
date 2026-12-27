@@ -13,8 +13,7 @@ public sealed partial class SystemChangeGuard
     private static readonly IReadOnlyDictionary<string, string> AllowedPlaces = new Dictionary<string, string>
     {
         ["src/OnionHop.Helper/"] = "The one program that runs as administrator or root.",
-        ["ci/tunnel-machine.ps1"] = "Reads the rules of the firewall and changes the server for names, on a machine that is thrown away afterwards.",
-        ["ci/tunnel-real.ps1"] = "Puts back what a run has left when its time is up, on a machine that is thrown away afterwards.",
+        ["ci/tunnel-machine.ps1"] = "Reads the rules of the firewall, changes the server for names and puts back what a run has left when its time is up, on a machine that is thrown away afterwards.",
         ["ci/helper-lab.ps1"] = "Looks at the rules that the helper has left, on a machine that is thrown away afterwards.",
         ["src/OnionHop.Platform/Windows/WindowsHelperStarter.cs"] = "Asks the user for the helper, the only place that does.",
         ["src/OnionHop.Platform/Windows/WinInet.cs"] = "The proxy belongs to the user, and Windows changes it without an administrator.",

@@ -73,20 +73,6 @@ function Read-Capture {
     $lines | ForEach-Object { Say $_ }
 }
 
-# If a test hangs, or the machine has lost its contact, everything goes back all the same.
-function Start-Clock {
-    [IO.File]::WriteAllText("$Lab\clock.ps1", @"
-Start-Sleep -Seconds $($Minutes * 60)
-Get-Process OnionHopV3.Cli, OnionHop.Tests, OnionHopHelper, sing-box, tor, lyrebird -ErrorAction SilentlyContinue | Stop-Process -Force
-& netsh.exe advfirewall firewall delete rule 'name=OnionHop tunnel'
-& netsh.exe advfirewall firewall delete rule 'name=held by the test'
-Get-NetAdapter | Where-Object Name -ne 'OnionHop' | Set-DnsClientServerAddress -ResetServerAddresses
-Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' ProxyEnable 0
-Set-Content '$Lab\clock.txt' 'The time was up.'
-"@)
-    return Start-Process powershell.exe "-NoProfile -ExecutionPolicy Bypass -File $Lab\clock.ps1" -WindowStyle Hidden -PassThru
-}
-
 # ---- the programs of the test ------------------------------------------------------------------------------------------
 function Get-Page([string]$program) {
     for ($try = 0; $try -lt 5; $try++) {
@@ -208,7 +194,7 @@ try {
     Set-Content $Result @() -Encoding UTF8
     Set-Content $Marks 'never onionhop-not-there nothing, to see that the search works' -Encoding UTF8
     Set-Content $Times @() -Encoding UTF8
-    $clock = Start-Clock
+    $clock = Start-Process powershell.exe "-NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\tunnel-machine.ps1`" clock $Minutes $Lab\clock.txt" -WindowStyle Hidden -PassThru
 
     # As the setup will do it.
     $version = [Reflection.AssemblyName]::GetAssemblyName("$Desktop\artifacts\bin\OnionHop.Tests\release\OnionHop.Tunnel.dll").Version.ToString(3)
