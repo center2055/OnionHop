@@ -205,7 +205,7 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
     private async Task TakeNewRouteAsync()
     {
         var news = await _parts.Connection.TakeNewRouteAsync();
-        if (news == RouteNews.Taken) ForgetAddress();
+        if (news == RouteNews.Taken) ForgetAddress(staysOpen: true);
         SayForAMoment(facts => facts with { News = news });
     }
 
@@ -278,12 +278,13 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Another connection, another address. What was found or is being looked up is wrong now.</summary>
-    private void ForgetAddress()
+    /// <summary>Another connection or another exit, another address. What was found or is being looked up is wrong now.</summary>
+    /// <param name="staysOpen">Whoever wanted to see the last one sees the next one too, as soon as the connection tells it.</param>
+    private void ForgetAddress(bool staysOpen = false)
     {
         _looking?.Cancel();
         _looking = null;
-        _facts = _facts with { Address = new AddressFacts() };
+        _facts = _facts with { Address = new AddressFacts(IsOpen: staysOpen && _facts.Address.IsOpen) };
     }
 
     private void Show(Func<Languages.Texts, HomeSheet>? sheet)
@@ -297,6 +298,7 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
         var before = _now;
         _now = now;
         if (StoodSince(before) != StoodSince(now) || (now.State is not ConnectionState.Off and not ConnectionState.Failed and not ConnectionState.Connected)) ForgetAddress();
+        else if (ExitOf(before) != ExitOf(now)) ForgetAddress(staysOpen: true);
         if (now.State is ConnectionState.Reconnecting) _facts = _facts with { LostSince = _facts.LostSince ?? _parts.Time.GetUtcNow() };
         else _facts = _facts with { LostSince = null };
         if (now.State is not (ConnectionState.Off or ConnectionState.Failed))
@@ -326,6 +328,9 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
     private static bool IsMoving(Snapshot now) => now.State is not (ConnectionState.Off or ConnectionState.Failed or ConnectionState.Disconnecting);
 
     private static DateTimeOffset? StoodSince(Snapshot now) => (now.State as ConnectionState.Connected)?.Since;
+
+    /// <summary>Tor takes another one every few minutes, and the connection stands all the time.</summary>
+    private static (ExitInfo?, RelayHop?) ExitOf(Snapshot now) => ((now.State as ConnectionState.Connected)?.Exit, now.Route.Exit);
 
     private void OnTick()
     {

@@ -122,6 +122,34 @@ public sealed class HomeViewModelTests
         Assert.Equal("192.0.2.44", bench.Home.Ui.Address.Shown);
     }
 
+    /// <summary>Tor takes another exit every few minutes, and also on a wish. The old address would be a wrong one from then on.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_address_goes_with_its_exit_and_the_next_one_comes_without_a_question(bool isWish)
+    {
+        await using var bench = await OpenAsync();
+        bench.Outside.Answer = _ => Says("192.0.2.45");
+        bench.Tell(Homes.Connected());
+        await PressAsync(bench, HomeAction.LookUpAddress);
+        Assert.Equal("192.0.2.45", bench.Home.Ui.Address.Shown);
+
+        if (isWish) await PressAsync(bench, HomeAction.NewIdentity);
+        bench.Tell(Exit(null) with { Route = RouteInfo.Unknown });
+        bench.Time.Advance(HomeViewModel.Moment);
+        bench.Settle();
+        Assert.Equal((null, true), (bench.Home.Ui.Address.Shown, bench.Home.Ui.Address.IsHidden));
+
+        bench.Tell(Exit("192.0.2.46"));
+        Assert.Equal(("192.0.2.46", "Address of the exit"), (bench.Home.Ui.Address.Shown, bench.Home.Ui.Address.Hint));
+        Assert.Single(bench.Outside.Asked);
+
+        static Snapshot Exit(string? address) => Homes.Connected() with
+        {
+            State = new ConnectionState.Connected(Homes.Noon, Homes.Snowflake, address is null ? null : new ExitInfo(IPAddress.Parse(address), "AT")),
+        };
+    }
+
     /// <summary>Whoever is on a button with the keyboard would lose it, if the page made new ones each second.</summary>
     [AvaloniaFact]
     public async Task While_time_passes_the_buttons_stay_the_same_ones()

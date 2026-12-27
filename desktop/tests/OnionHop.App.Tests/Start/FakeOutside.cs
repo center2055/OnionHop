@@ -41,7 +41,9 @@ internal sealed class FakeOutside(string folder, FirstOpening first)
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             outside.Asked.Add(string.Create(CultureInfo.InvariantCulture, $"{port} {request.RequestUri}").TrimStart());
-            await outside.Thinking.WaitAsync(cancellationToken);
+
+            // The real one does not go on on the thread of the window either.
+            await outside.Thinking.WaitAsync(cancellationToken).ConfigureAwait(false);
             return outside.Answer?.Invoke(request.RequestUri!) ?? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
         }
     }

@@ -30,9 +30,10 @@ internal sealed class AddressLookup(Func<int?, HttpMessageHandler> web, TimeProv
             {
                 if (AddressIn(await client.GetStringAsync(server, both.Token)) is { } address) return address;
             }
-            catch (Exception error) when (error is HttpRequestException or OperationCanceledException && !cancel.IsCancellationRequested)
+            catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
             {
-                // Some exits are blocked by some servers. The next server knows it too.
+                // Some exits are blocked by some servers. The next server knows it too. Not when Tor itself is gone.
+                cancel.ThrowIfCancellationRequested();
             }
         }
 
