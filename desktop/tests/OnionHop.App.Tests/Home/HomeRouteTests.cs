@@ -33,6 +33,21 @@ public sealed class HomeRouteTests
         Assert.Equal([false, true, true], Homes.Show(withoutNews).Route.Boxes.Select(box => box.IsPlan));
     }
 
+    /// <summary>Tor tells its relays a little later than the page that shows the address, and that page knows the country of the exit as well.</summary>
+    [Fact]
+    public void The_country_of_the_exit_can_also_come_from_the_page_that_showed_the_address()
+    {
+        var home = Homes.Show(Homes.Connected() with { Route = RouteInfo.Unknown });
+
+        Assert.Equal(["Snowflake", "Not known yet", "Austria"], home.Route.Boxes.Select(box => box.Value));
+        Assert.Equal((false, "The country is an estimate and can be wrong."), (home.Route.Boxes[2].IsPlan, home.Route.Boxes[2].Tip));
+    }
+
+    /// <summary>Nobody can choose it, so it says instead what it is good for.</summary>
+    [Fact]
+    public void The_middle_relay_explains_itself_whether_it_is_known_or_not() =>
+        Assert.All([Snapshots.Off, Homes.Connected()], now => Assert.StartsWith("It sees neither you nor the websites.", Homes.Show(now).Route.Boxes[1].Tip, StringComparison.Ordinal));
+
     /// <summary>The relays are real, but nobody knows whether the apps get to them. Green arrows would promise it (#73).</summary>
     [Fact]
     public void While_it_is_not_certain_the_route_promises_nothing()

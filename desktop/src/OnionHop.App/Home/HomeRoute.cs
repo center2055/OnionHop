@@ -17,7 +17,7 @@ internal static class HomeRoute
 
     public static RelayRoute Of(HomeCase home, Texts texts)
     {
-        var boxes = home.IsOn ? RealRelays(home, texts) : ChosenRelays(home, texts);
+        var boxes = home.State is ConnectionState.Connected connected ? RealRelays(home.Now.Route, connected, texts) : ChosenRelays(home, texts);
         var (next, broken) = (NextOf(home), BrokenAt(home));
         if (home.HidesRelays)
         {
@@ -62,18 +62,17 @@ internal static class HomeRoute
     /// <summary>The relay where it went wrong, or 0: on this computer or behind the exit. Then a mark would blame the wrong one, and the headline says it.</summary>
     private static int BrokenAt(HomeCase home) => home.Failure?.BrokeAt is { } stop and not (RouteStop.ThisComputer or RouteStop.Internet) ? (int)stop : 0;
 
-    private static ImmutableArray<RelayBox> RealRelays(HomeCase home, Texts texts)
+    private static ImmutableArray<RelayBox> RealRelays(RouteInfo route, ConnectionState.Connected connected, Texts texts)
     {
-        var (route, exit) = (home.Now.Route, (home.State as ConnectionState.Connected)?.Exit);
-        var kind = home.Way?.Transport;
-        var first = route.FirstIsBridge || kind is not (null or Transport.Direct)
-            ? new RelayBox(First, texts["route.bridge"], BridgeKinds.NameOf(kind ?? Transport.Plain, texts), BridgeKinds.TipOf(kind, texts), CanChoose: true)
-            : Relay(First, texts["route.first"], route.First, null, canChoose: true);
+        var kind = connected.Way.Transport;
+        var first = kind == Transport.Direct
+            ? Relay(First, texts["route.first"], route.First, null, canChoose: true)
+            : new RelayBox(First, texts["route.bridge"], BridgeKinds.NameOf(kind, texts), BridgeKinds.TipOf(kind, texts), CanChoose: true);
         return
         [
             first,
             Relay(Middle, texts["route.middle"], route.Middle, null, canChoose: false) with { Tip = texts["route.middleTip"] },
-            Relay(Exit, texts["route.exit"], route.Exit, exit?.Country, canChoose: true),
+            Relay(Exit, texts["route.exit"], route.Exit, connected.Exit?.Country, canChoose: true),
         ];
 
         RelayBox Relay(int place, string label, RelayHop? hop, string? otherCountry, bool canChoose) => (hop?.Country ?? otherCountry) is { } country
