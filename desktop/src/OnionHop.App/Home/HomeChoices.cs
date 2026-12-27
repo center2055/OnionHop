@@ -3,7 +3,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OnionHop.App.Controls;
 using OnionHop.App.Look;
-using OnionHop.Core.Bridges.Supply;
+using OnionHop.App.Relays;
+using OnionHop.Core.Relays;
 using OnionHop.Core.Settings;
 using OnionHop.Core.Storage;
 
@@ -35,7 +36,12 @@ internal sealed partial class HomeChoices(Store<AppSettings> settings, AppLook l
         set
         {
             if (!SetProperty(ref field, value)) return;
-            if (value == HomeList.Exit) Search = "";
+            if (value == HomeList.Exit)
+            {
+                Search = "";
+                OnPropertyChanged(nameof(Exits));
+            }
+
             OnPropertyChanged(nameof(IsModeOpen));
             OnPropertyChanged(nameof(IsExitOpen));
             OnPropertyChanged(nameof(IsWayOpen));
@@ -102,7 +108,10 @@ internal sealed partial class HomeChoices(Store<AppSettings> settings, AppLook l
 
     = "";
 
-    public ImmutableArray<Choice> Exits => HomePicks.Exits(BundledData.ExitCountries, Search, look.Texts);
+    /// <summary>What the network has. The page Bridges does not show it.</summary>
+    public Func<RelayList> Relays { private get; init; } = () => RelayList.None;
+
+    public ImmutableArray<Choice> Exits => HomePicks.Exits(RelayPicks.CountsOf(Relays(), RelayEnd.Exit), Search, look.Texts);
 
     public bool HasNoHit => Exits.IsEmpty;
 

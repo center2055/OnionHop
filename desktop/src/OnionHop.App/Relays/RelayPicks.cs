@@ -39,12 +39,12 @@ internal sealed record RelayPicks(ImmutableArray<Choice> Countries, object Count
     public static RelayPicks Of(RelayQuery query, Texts texts)
     {
         var typed = query.Search.Trim();
-        var usable = query.List.All.Where(relay => query.End == RelayEnd.Exit ? relay.CanBeExit : relay.CanBeFirst).ToList();
+        var usable = Usable(query.List, query.End).ToList();
         var chosen = usable.Find(relay => relay.Fingerprint == query.Relay);
         var country = query.Relay is null ? query.Country : chosen?.Country;
         var found = typed.Length == 0 ? [] : usable.Where(relay => IsMeant(relay, typed)).ToHashSet();
         var places = found.Select(relay => relay.Country).ToHashSet(StringComparer.Ordinal);
-        var hits = CountriesOf(query, usable, country, texts.Language).Where(hit => Languages.Countries.Fits(hit.Name, typed) || places.Contains(hit.Code)).ToList();
+        var hits = CountriesOf(query, country, texts.Language).Where(hit => Languages.Countries.Fits(hit.Name, typed) || places.Contains(hit.Code)).ToList();
 
         var open = hits.Find(hit => hit.Code == query.Clicked) ?? (typed.Length > 0 ? hits.FirstOrDefault() : hits.Find(hit => hit.Code == country));
         var isWhole = open is not null && Languages.Countries.Fits(open.Name, typed);
@@ -58,6 +58,13 @@ internal sealed record RelayPicks(ImmutableArray<Choice> Countries, object Count
             open is not null && !isWhole);
     }
 
+    /// <summary>How many the network has in each country. As long as Tor has never told it, the list in the program does.</summary>
+    public static Dictionary<string, int> CountsOf(RelayList list, RelayEnd end) => list.IsEmpty
+        ? BundledData.ExitCountries.ToDictionary(country => country.Code, country => end == RelayEnd.Exit ? country.Exits : country.Firsts, StringComparer.Ordinal)
+        : Usable(list, end).CountBy(relay => relay.Country, StringComparer.Ordinal).ToDictionary(StringComparer.Ordinal);
+
+    private static IEnumerable<Relay> Usable(RelayList list, RelayEnd end) => list.All.Where(relay => end == RelayEnd.Exit ? relay.CanBeExit : relay.CanBeFirst);
+
     /// <summary>What was chosen can always be found and taken back, also a relay that has left the network (3.8.3).</summary>
     private static ImmutableArray<Choice> Always(string? lost, Texts texts)
     {
@@ -65,11 +72,9 @@ internal sealed record RelayPicks(ImmutableArray<Choice> Countries, object Count
         return lost is null ? [auto] : [auto, new Choice(lost, texts.Say("exit.oneRelay", HomeText.ShortFingerprint(lost)), texts["relays.notListed"])];
     }
 
-    private static IEnumerable<CountryHit> CountriesOf(RelayQuery query, List<Relay> usable, string? chosen, Language language)
+    private static IEnumerable<CountryHit> CountriesOf(RelayQuery query, string? chosen, Language language)
     {
-        var counts = query.List.IsEmpty
-            ? BundledData.ExitCountries.ToDictionary(country => country.Code, country => query.End == RelayEnd.Exit ? country.Exits : country.Firsts, StringComparer.Ordinal)
-            : usable.CountBy(relay => relay.Country, StringComparer.Ordinal).ToDictionary(StringComparer.Ordinal);
+        var counts = CountsOf(query.List, query.End);
         if (chosen is not null) counts.TryAdd(chosen, 0);
         return counts.Where(country => query is { IsArtiHop: true, End: RelayEnd.First } ? country.Key == chosen : country.Value > 0 || country.Key == chosen)
             .Select(country => new CountryHit(country.Key, language.CountryName(country.Key), country.Value))

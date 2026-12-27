@@ -1,6 +1,7 @@
 using OnionHop.App.Settings;
 using OnionHop.App.Shell;
 using OnionHop.App.Start;
+using OnionHop.Core.Relays;
 using OnionHop.Core.Settings;
 using OnionHop.Core.Storage;
 
@@ -8,6 +9,7 @@ namespace OnionHop.App.Home;
 
 /// <summary>What Home needs from the rest of the app.</summary>
 /// <param name="Settings">What the user has chosen.</param>
+/// <param name="Relays">The last list of the network.</param>
 /// <param name="StartStop">The round button.</param>
 /// <param name="Connection">For what the other buttons do.</param>
 /// <param name="Outside">This computer and the internet.</param>
@@ -20,6 +22,7 @@ namespace OnionHop.App.Home;
 /// <param name="Log">Gets what went wrong.</param>
 internal sealed record HomeParts(
     Store<AppSettings> Settings,
+    Store<RelayList> Relays,
     StartStop StartStop,
     IConnection Connection,
     Outside Outside,

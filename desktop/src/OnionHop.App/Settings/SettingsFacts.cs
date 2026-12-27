@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
+using OnionHop.Core.Relays;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
 
@@ -16,6 +17,9 @@ internal sealed record SettingsFacts(SystemKind System, UpdateChannel Usual)
     public bool HasSystemProxy { get; init; } = true;
 
     public int OwnBridges { get; init; }
+
+    /// <summary>The last list of the network.</summary>
+    public RelayList Relays { get; init; } = RelayList.None;
 
     /// <summary>The network adapters. Null: nobody has looked yet.</summary>
     public ImmutableArray<NetworkCard>? Cards { get; init; }

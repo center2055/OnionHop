@@ -87,7 +87,7 @@ internal sealed class RunningApp : IDisposable
         parts.Connection.Changed += WriteDown;
         _startStop = new StartStop(() => _source.Current, RequestOnce, parts.Connection.ConnectAsync, parts.Connection.DisconnectAsync, _source.Take, AsksBeforeConnecting);
         _copied = new CopiedText(() => Window?.Clipboard, () => Settings.Get(SettingsRegistry.ClearClipboard), parts.Time, Later, parts.Log);
-        _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, _startStop, parts.Connection, parts.Outside, Open, OpenSetting, OpenReport, _copied.CopyAsync, parts.Time, Later, parts.Log));
+        _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, parts.Data.Relays, _startStop, parts.Connection, parts.Outside, Open, OpenSetting, OpenReport, _copied.CopyAsync, parts.Time, Later, parts.Log));
         _home.Choices.ModeTaken += OnModeTaken;
         Updates = new UpdateWatch(new UpdateNotice(parts.Outside.Ask, parts.Outside.DataFolder, parts.Outside.Version, parts.Time, parts.Log), parts.Data.Settings, _source, Later);
         _bridges = new BridgesViewModel(_look, _source, new BridgesParts(parts.Data.Settings, parts.Data.Bridges, parts.Connection, Files, () => OpenSetting(RowId.Fronts), parts.Outside.OpenSystemPage, _copied.CopyAsync, parts.Time, Later, parts.Log));

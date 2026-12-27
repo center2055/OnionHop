@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using OnionHop.App.Controls;
 using OnionHop.App.Languages;
 using OnionHop.Core.Bridges;
-using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
@@ -103,11 +102,11 @@ internal static class HomePicks
         [.. BridgeKinds.Uses.Select(use => new Choice(use, BridgeKinds.NameOf(BridgeKinds.KindOf(use)!.Value, texts)))];
 
     /// <summary>Automatic first, then the countries by their names. Only countries that have exits.</summary>
-    public static ImmutableArray<Choice> Exits(ImmutableArray<ExitCountry> known, string search, Texts texts)
+    public static ImmutableArray<Choice> Exits(IReadOnlyDictionary<string, int> known, string search, Texts texts)
     {
         var language = texts.Language;
-        var countries = known.Where(country => country.Exits > 0)
-            .Select(country => (country.Code, Name: language.CountryName(country.Code), country.Exits))
+        var countries = known.Where(country => country.Value > 0)
+            .Select(country => (Code: country.Key, Name: language.CountryName(country.Key), Exits: country.Value))
             .Where(country => Countries.Fits(country.Name, search))
             .OrderBy(country => country.Name, language.Order)
             .Select(country => new Choice(country.Code, country.Name, Aside: language.Number(country.Exits)));

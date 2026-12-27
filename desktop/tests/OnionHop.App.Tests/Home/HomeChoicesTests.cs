@@ -6,7 +6,10 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using OnionHop.App.Controls;
 using OnionHop.App.Home;
+using OnionHop.App.Settings;
 using OnionHop.App.Tests.Look;
+using OnionHop.App.Tests.Relays;
+using OnionHop.App.Tests.Settings;
 using OnionHop.App.Tests.Shell;
 using OnionHop.App.Tests.Start;
 using OnionHop.Core.Settings;
@@ -50,6 +53,29 @@ public sealed class HomeChoicesTests
         Assert.False(bench.Home.Choices.IsWayOpen);
         Assert.Equal(before, Settings(bench));
         Assert.True(Field(bench, "WayField").IsFocused);
+    }
+
+    /// <summary>The page Relays counts them in the list that Tor has told, and both have to say the same.</summary>
+    [AvaloniaFact]
+    public async Task The_numbers_of_exit_relays_are_those_of_the_newest_list()
+    {
+        await using var bench = await OpenAsync(Stage.Settings().With(SettingsRegistry.ExitCountry, "AX"));
+        bench.Settings.IsOpen = true;
+        bench.Settle();
+        bench.Home.Choices.Open = HomeList.Exit;
+        bench.Settle();
+        bench.Home.Choices.Open = HomeList.None;
+
+        bench.Data.Relays.Update(_ => RelayExamples.List);
+        bench.Home.Choices.Open = HomeList.Exit;
+        bench.Settle();
+
+        var list = bench.Window.GetVisualDescendants().OfType<ChoiceList>().Single(list => list.ItemsSource is IEnumerable<Choice> all && all.Any(choice => choice.Text == "Sweden"));
+        Assert.Equal("164", ((IEnumerable<Choice>)list.ItemsSource!).Single(choice => choice.Text == "Sweden").Aside);
+
+        // The chosen one has no exit any more, and the row in the settings still shows it.
+        var row = (ListRow)Rows.Get(bench, RowId.ExitCountry);
+        Assert.Contains(row.Ui.Choices, choice => (choice.Text, choice.Aside) == ("Åland Islands", null));
     }
 
     [AvaloniaFact]

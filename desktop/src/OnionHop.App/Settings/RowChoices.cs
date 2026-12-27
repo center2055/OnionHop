@@ -3,9 +3,10 @@ using System.Globalization;
 using OnionHop.App.Controls;
 using OnionHop.App.Home;
 using OnionHop.App.Languages;
-using OnionHop.Core.Bridges.Supply;
+using OnionHop.App.Relays;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
+using OnionHop.Core.Relays;
 using OnionHop.Core.Settings;
 
 namespace OnionHop.App.Settings;
@@ -23,7 +24,7 @@ internal static class RowChoices
         RowId.Language => [Automatic(texts, "settings.system"), .. Language.All.Select(language => new Choice(language.Code, language.OwnName))],
         RowId.TextSize => [.. SettingsRegistry.TextSize.Words.Select(size => new Choice(size, texts.Language.Percent(int.Parse(size, CultureInfo.InvariantCulture))))],
         RowId.Coverage => InWords(HomePicks.Modes(texts)),
-        RowId.ExitCountry => Exits(settings, texts),
+        RowId.ExitCountry => Exits(settings, facts.Relays, texts),
         RowId.Engine =>
         [
             Word(texts, TorEngineKind.Classic, "settings.classicTor") with { Hint = texts["settings.classicTorHint"] },
@@ -47,9 +48,12 @@ internal static class RowChoices
         _ => [],
     };
 
-    private static ImmutableArray<Choice> Exits(AppSettings settings, Texts texts)
+    private static ImmutableArray<Choice> Exits(AppSettings settings, RelayList relays, Texts texts)
     {
-        var countries = HomePicks.Exits(BundledData.ExitCountries, "", texts).Select(country => country.Value is "" ? country with { Value = RowValues.Auto } : country);
+        var countries = HomePicks.Exits(RelayPicks.CountsOf(relays, RelayEnd.Exit), "", texts).Select(country => country.Value is "" ? country with { Value = RowValues.Auto } : country).ToList();
+
+        // Its last exit can have left the network. Without a line the list would show nothing.
+        if (settings.Get(SettingsRegistry.ExitCountry) is { } chosen && !countries.Exists(country => Equals(country.Value, chosen))) countries.Add(new Choice(chosen, texts.Language.CountryName(chosen)));
 
         // It was chosen by its fingerprint and has no line of its own otherwise.
         return settings.Get(SettingsRegistry.ExitRelay) is { } relay ? [new Choice(RowValues.OneRelay, texts.Say("exit.oneRelay", HomeText.ShortFingerprint(relay))), .. countries] : [.. countries];

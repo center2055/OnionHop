@@ -1,10 +1,10 @@
-using System.Collections.Immutable;
 using OnionHop.App.Home;
 using OnionHop.App.Languages;
+using OnionHop.App.Relays;
 using OnionHop.App.Tests.Shell;
 using OnionHop.Core.Bridges;
-using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Relays;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
 
@@ -13,7 +13,7 @@ namespace OnionHop.App.Tests.Home;
 /// <summary>The row with the tries and the amounts, the three choices, and the card with the address.</summary>
 public sealed class HomePartsTests
 {
-    private static readonly ImmutableArray<ExitCountry> Exits = [new("DE", "", 700, 0), new("AT", "", 40, 0), new("AX", "", 0, 0), new("US", "", 500, 0), new("AE", "", 1, 0)];
+    private static readonly Dictionary<string, int> Exits = new() { ["DE"] = 700, ["AT"] = 40, ["AX"] = 0, ["US"] = 500, ["AE"] = 1 };
 
     [Fact]
     public void A_connection_shows_how_long_and_how_much() => Assert.Equal(
@@ -131,7 +131,7 @@ public sealed class HomePartsTests
 
     [Fact]
     public void Every_country_with_an_exit_has_a_name() =>
-        Assert.DoesNotContain(HomePicks.Exits(BundledData.ExitCountries, "", In("en")), choice => Equals(choice.Text, choice.Value));
+        Assert.DoesNotContain(HomePicks.Exits(RelayPicks.CountsOf(RelayList.None, RelayEnd.Exit), "", In("en")), choice => Equals(choice.Text, choice.Value));
 
     [Fact]
     public void No_choice_is_there_twice()

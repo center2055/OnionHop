@@ -48,7 +48,7 @@ internal sealed partial class HomeViewModel : ObservableObject, ISheetPage, IDis
         _bridges = new BridgeWish(parts.Connection, parts.Settings, ShowBridges);
         _clock = parts.Time.CreateTimer(_ => parts.Post(OnTick), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _moment = parts.Time.CreateTimer(_ => parts.Post(() => Say(facts => facts with { News = RouteNews.None, Copied = null })), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        Choices = new HomeChoices(parts.Settings, look);
+        Choices = new HomeChoices(parts.Settings, look) { Relays = () => parts.Relays.Current };
         First = parts.Outside.First.IsNew ? new FirstStart(parts.Settings, look) : null;
         Ui = Compute();
         Strip = PlacesFor(Ui.Strip.Cells);

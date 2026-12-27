@@ -234,7 +234,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     private void Refresh()
     {
         if (!IsOpen) return;
-        _facts = _facts with { OwnBridges = _parts.Data.Bridges.Current.All.Length };
+        _facts = _facts with { OwnBridges = _parts.Data.Bridges.Current.All.Length, Relays = _parts.Data.Relays.Current };
         if (_rows.IsEmpty) Build();
 
         var (settings, texts) = (_parts.Settings, _look.Texts);
