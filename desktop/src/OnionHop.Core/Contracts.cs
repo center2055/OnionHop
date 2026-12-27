@@ -129,6 +129,9 @@ public static class Contracts
         /// <summary>The newest public lists of bridges. Without it those in the program count.</summary>
         public const string PublicBridges = "public-bridges.json";
         public const string OnionAddresses = "onion-addresses.json";
+
+        /// <summary>The relays as the last Tor has listed them, for the choice while there is no connection.</summary>
+        public const string Relays = "relays.txt";
         public const string WindowState = "window-state.json";
 
         /// <summary>The password of the proxy in front of Tor and the keys of the onion addresses, never in one of the others.</summary>

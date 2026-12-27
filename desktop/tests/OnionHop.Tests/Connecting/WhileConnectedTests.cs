@@ -1,6 +1,7 @@
 using System.Net;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Relays;
 using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Net;
 using OnionHop.Tunnel;
@@ -29,6 +30,27 @@ public sealed class WhileConnectedTests
         Assert.Equal((new ExitInfo(ConnectionBench.ExitAddress, "NL"), route), (((ConnectionState.Connected)shot.State).Exit, shot.Route));
         bench.Time.Advance(TimeSpan.FromSeconds(1));
         Assert.Equal(new TrafficCount(1000, 10), (await bench.UntilAsync(shot => shot.Traffic is not null)).Traffic);
+    }
+
+    /// <summary>Before Tor is ready its list can be an old one, and after the end there is nobody to ask.</summary>
+    [Fact]
+    public async Task The_relays_are_asked_of_the_Tor_that_is_connected_and_only_of_that_one()
+    {
+        await using var bench = new ConnectionBench();
+        var list = new RelayList(bench.Time.GetUtcNow(), [new Relay(new string('A', 40), "one", "SE", 1000, CanBeExit: true, CanBeFirst: false)]);
+        bench.Engine.Script = session => session.Relays = list;
+        Assert.Null(await bench.Service.ReadRelaysAsync(TestContext.Current.CancellationToken));
+
+        await bench.ConnectAsync();
+        await bench.Engine.Followed;
+        Assert.Null(await bench.Service.ReadRelaysAsync(TestContext.Current.CancellationToken));
+
+        bench.Engine.Session.Report(100);
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected);
+        Assert.Same(list, await bench.Service.ReadRelaysAsync(TestContext.Current.CancellationToken));
+
+        await bench.Service.DisconnectAsync();
+        Assert.Null(await bench.Service.ReadRelaysAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>With ArtiHop a browser can come out elsewhere, and nobody would notice that the address is a wrong one.</summary>

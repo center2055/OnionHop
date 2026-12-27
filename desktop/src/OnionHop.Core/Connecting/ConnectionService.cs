@@ -2,7 +2,9 @@ using System.Threading.Channels;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Computer;
 using OnionHop.Core.Covering;
+using OnionHop.Core.Engines;
 using OnionHop.Core.Net;
+using OnionHop.Core.Relays;
 using OnionHop.Core.Storage;
 using OnionHop.Tunnel;
 
@@ -95,6 +97,13 @@ public sealed class ConnectionService : IAsyncDisposable
     /// Does nothing without a connection.
     /// </summary>
     public Task LookAgainAsync() => SendAsync(done => new Command.LookAgain(done));
+
+    /// <summary>The relays that a user can choose, from the list of the Tor that is connected. Null: there is none, or it does not tell.</summary>
+    public async Task<RelayList?> ReadRelaysAsync(CancellationToken cancel)
+    {
+        var engine = await SendAsync<ITorSession?>(done => new Command.FindEngine(done)).ConfigureAwait(false);
+        return engine is null ? null : await engine.ReadRelaysAsync(cancel).ConfigureAwait(false);
+    }
 
     /// <summary>Also cancels. Done only when everything on this computer is as before and the engine is gone.</summary>
     public Task DisconnectAsync() => SendAsync(done => new Command.Disconnect(done, ForGood: false));
@@ -210,6 +219,10 @@ public sealed class ConnectionService : IAsyncDisposable
             case Command.LookAgain look:
                 if (TakesWishes) _run!.Post(new RunEvent.LookAgain());
                 look.Heard.SetResult();
+                break;
+
+            case Command.FindEngine find:
+                find.Found.SetResult(Current.State is ConnectionState.Connected ? _run?.Engine : null);
                 break;
 
             case Command.CleanUp cleanUp:
@@ -391,6 +404,8 @@ public sealed class ConnectionService : IAsyncDisposable
         public sealed record NewRoute(AppMatcher? App, TaskCompletionSource<NewRouteResult> Answer) : Command;
 
         public sealed record LookAgain(TaskCompletionSource Heard) : Command;
+
+        public sealed record FindEngine(TaskCompletionSource<ITorSession?> Found) : Command;
 
         public sealed record Disconnect(TaskCompletionSource Gone, bool ForGood) : Command;
 

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Threading.Channels;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Relays;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.TorControl;
 
@@ -128,6 +129,18 @@ internal sealed class TorSession : ITorSession
             return Number("traffic/read") is { } down && Number("traffic/written") is { } up ? new TrafficCount(down, up) : null;
 
             long? Number(string key) => long.TryParse(answer.Value(key), NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
+        }
+        catch (Exception error) when (error is IOException or TimeoutException)
+        {
+            return null;
+        }
+    }
+
+    public async Task<RelayList?> ReadRelaysAsync(CancellationToken cancel)
+    {
+        try
+        {
+            return await _relays.ReadAllAsync(cancel).ConfigureAwait(false);
         }
         catch (Exception error) when (error is IOException or TimeoutException)
         {

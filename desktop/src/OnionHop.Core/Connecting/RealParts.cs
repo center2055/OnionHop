@@ -28,8 +28,8 @@ internal static class RealParts
             IsOldVersionOpen = computer.IsOldVersionOpen,
             PrepareFiles = new RuntimeFiles(computer.Package, computer.Programs, time, log).PrepareAsync,
             CreateEngine = (kind, folders) => kind == TorEngineKind.ArtiHop
-                ? new ArtiHopEngine(PartsIn(folders), BundledData.HasExit)
-                : new ClassicTorEngine(PartsIn(folders), BundledData.HasExit),
+                ? new ArtiHopEngine(PartsIn(folders), HasExit)
+                : new ClassicTorEngine(PartsIn(folders), HasExit),
             Bridges = new BridgeKnowledge(
                 () => ListsOf(supply.Known),
                 TestAsync,
@@ -45,6 +45,9 @@ internal static class RealParts
             Random = Random.Shared,
             Log = log,
         };
+
+        // The page offers the countries of both lists, and the one in this program gets old.
+        bool HasExit(string country) => BundledData.HasExit(country) || data.Relays.Current.HasExit(country);
 
         EngineParts PartsIn(EngineFolders folders) => new(folders, computer.TieToUs, time, log);
 

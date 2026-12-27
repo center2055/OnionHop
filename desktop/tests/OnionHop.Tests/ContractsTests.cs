@@ -61,6 +61,7 @@ public sealed class ContractsTests
         ["SettingsFiles.Networks"] = "networks.json",
         ["SettingsFiles.PublicBridges"] = "public-bridges.json",
         ["SettingsFiles.OnionAddresses"] = "onion-addresses.json",
+        ["SettingsFiles.Relays"] = "relays.txt",
         ["SettingsFiles.WindowState"] = "window-state.json",
         ["SettingsFiles.Secrets"] = "secrets.json",
         ["SettingsFiles.NewestVersion"] = "newest-version.txt",

@@ -31,6 +31,7 @@ internal sealed class TorInfo(FakeTorProcess tor, ScriptPlayer player, Listeners
         "consensus/valid-after" => ListTime(TimeSpan.FromHours(-1)),
         "consensus/fresh-until" => ListTime(TimeSpan.Zero),
         "consensus/valid-until" => ListTime(TimeSpan.FromHours(2)),
+        "ns/all" => player.ListTime is null ? (null, NoRelays) : (string.Concat(tor.Script.Relays.Select(Describe)), null),
         _ when key.StartsWith("ns/id/", StringComparison.Ordinal) => Relay(key["ns/id/".Length..]),
         _ when key.StartsWith("ip-to-country/", StringComparison.Ordinal) => Country(key["ip-to-country/".Length..]),
         _ => (null, null),
