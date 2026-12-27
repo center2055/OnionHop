@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -129,6 +130,36 @@ public sealed class HomeChoicesTests
         Stage.Click(bench.Window, box);
 
         Assert.Equal(list, $"{bench.Home.Choices.Open}");
+    }
+
+    /// <summary>The list belongs to a field further down, so the frame around what the keys act on goes from the box to the list and to that field.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Only_whoever_opens_a_list_with_the_keyboard_has_a_frame_to_follow(bool withKeyboard)
+    {
+        await using var bench = await OpenAsync();
+        bench.Tell(Homes.Connected());
+        var box = bench.Window.GetVisualDescendants().OfType<Button>().Single(button => button.DataContext is RelayBox { Place: 1 });
+
+        if (withKeyboard)
+        {
+            box.Focus(NavigationMethod.Tab);
+            Stage.Press(bench.Window, PhysicalKey.Enter);
+        }
+        else
+        {
+            Stage.Click(bench.Window, box);
+        }
+
+        bench.Settle();
+        Assert.Equal(("Smart Connect", withKeyboard), (Focused(bench), HasFrame()));
+
+        Stage.Press(bench.Window, PhysicalKey.Escape);
+        bench.Settle();
+        Assert.Equal((true, withKeyboard), (Field(bench, "WayField").IsFocused, HasFrame()));
+
+        bool HasFrame() => ((StyledElement)bench.Window.FocusManager!.GetFocusedElement()!).Classes.Contains(":focus-visible");
     }
 
     private static AppSettings Settings(AppBench bench) => bench.Data.Settings.Current;

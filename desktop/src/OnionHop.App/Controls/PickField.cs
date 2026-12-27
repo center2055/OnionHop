@@ -27,6 +27,9 @@ internal sealed class PickField : ContentControl
     private Button? _field;
     private Popup? _popup;
 
+    /// <summary>Whoever opened it with the keyboard has to see where they are, in it and after it. A press elsewhere on the page can open it too.</summary>
+    private NavigationMethod _focusMethod;
+
     public string? Title
     {
         get => GetValue(TitleProperty);
@@ -58,7 +61,7 @@ internal sealed class PickField : ContentControl
         _popup = e.NameScope.Get<Popup>("PART_Popup");
         _field.Click += (_, _) => SetCurrentValue(IsOpenProperty, !IsOpen);
         _popup.Opened += (_, _) => FocusInside();
-        _popup.Closed += (_, _) => _field.Focus();
+        _popup.Closed += (_, _) => _field.Focus(_focusMethod);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -74,6 +77,7 @@ internal sealed class PickField : ContentControl
     {
         var parts = Presenter?.GetVisualDescendants().OfType<InputElement>().Where(part => part is { Focusable: true, IsEffectivelyEnabled: true, IsEffectivelyVisible: true }).ToList() ?? [];
         var first = parts.FirstOrDefault(part => part is TextBox or ListBoxItem { IsSelected: true }) ?? parts.FirstOrDefault();
-        first?.Focus(_field?.Classes.Contains(":focus-visible") == true ? NavigationMethod.Directional : NavigationMethod.Unspecified);
+        _focusMethod = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is StyledElement now && now.Classes.Contains(":focus-visible") ? NavigationMethod.Directional : NavigationMethod.Unspecified;
+        first?.Focus(_focusMethod);
     }
 }
