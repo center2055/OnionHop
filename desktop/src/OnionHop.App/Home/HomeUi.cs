@@ -71,6 +71,9 @@ internal enum RouteNews
     None,
     Taken,
     TooSoon,
+
+    /// <summary>Tor stands and refuses.</summary>
+    Refused,
 }
 
 /// <param name="IsOpen">The user wants to see the address.</param>

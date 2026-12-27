@@ -57,7 +57,7 @@ internal sealed class RealConnection : IConnection
         }
     }
 
-    public async Task<RouteNews> TakeNewRouteAsync() => await _engine.TakeNewRouteAsync() ? RouteNews.Taken : RouteNews.None;
+    public Task<RouteNews> TakeNewRouteAsync() => _engine.TakeNewRouteAsync();
 
     public Task DisconnectAsync() => _service.DisconnectAsync();
 
@@ -116,7 +116,8 @@ internal sealed class RealConnection : IConnection
             return _session;
         }
 
-        public async Task<bool> TakeNewRouteAsync() => _session is { Exited.IsCompleted: false } session && await session.TakeNewRouteAsync(CancellationToken.None) is null;
+        public async Task<RouteNews> TakeNewRouteAsync() => _session is not { Exited.IsCompleted: false } session ? RouteNews.None
+            : await session.TakeNewRouteAsync(CancellationToken.None) is null ? RouteNews.Taken : RouteNews.Refused;
 
         public void Dispose() => _place?.Dispose();
     }

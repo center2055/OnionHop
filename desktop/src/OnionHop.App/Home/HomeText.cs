@@ -80,6 +80,7 @@ internal static class HomeText
     {
         { Facts.News: RouteNews.Taken } => texts["home.newRoute"],
         { Facts.News: RouteNews.TooSoon } => texts["home.tooSoon"],
+        { Facts.News: RouteNews.Refused } => texts["home.oldRoute"],
         { IsProxyMissing: true } => texts.Say("home.proxyIsNotSet", PlaceOfPort(home.Now.Ports?.Socks ?? home.Settings.Get(SettingsRegistry.SocksPort))),
         { HidesRelays: true } => texts["home.otherIsSeen"],
         _ => texts["home.exitIsSeen"],

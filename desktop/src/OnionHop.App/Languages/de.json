@@ -333,6 +333,7 @@
   "update.out": "Version {0} ist da",
   "home.onMostSites": "Dein Computer nutzt Tor, außer für einige Websites",
   "home.tooSoon": "Tor nimmt nur alle zehn Sekunden eine neue Route.",
+  "home.oldRoute": "Tor hat keine neue Route genommen. Die alte bleibt.",
   "home.proxyIsNotSet": "Der Systemproxy führt nicht zu OnionHop. Trag {0} in deinem Browser ein.",
   "note.someSites": "Einige Websites laufen ohne Tor.",
   "reason.proxySettings": "Der Proxy für Tor passt nicht",

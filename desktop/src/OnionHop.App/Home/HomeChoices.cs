@@ -26,6 +26,9 @@ internal sealed partial class HomeChoices(Store<AppSettings> settings, AppLook l
     /// <summary>What the line "Only one kind" stands for as long as no kind was chosen.</summary>
     private BridgeUse _kind = settings.Current.Get(SettingsRegistry.Bridges) is var use && BridgeKinds.KindOf(use) is null ? BridgeUse.Obfs4 : use;
 
+    /// <summary>The user has said what should use Tor, maybe with the line that was marked all the time.</summary>
+    public event Action? ModeTaken;
+
     public HomeList Open
     {
         get;
@@ -129,6 +132,13 @@ internal sealed partial class HomeChoices(Store<AppSettings> settings, AppLook l
     private void Close()
     {
         if (Open != HomeList.Way || !HasKinds) Open = HomeList.None;
+    }
+
+    [RelayCommand]
+    private void TakeMode()
+    {
+        Close();
+        ModeTaken?.Invoke();
     }
 
     [RelayCommand]

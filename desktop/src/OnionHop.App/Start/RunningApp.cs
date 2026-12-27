@@ -66,6 +66,7 @@ internal sealed class RunningApp : IDisposable
         parts.Connection.Changed += _source.Take;
         _startStop = new StartStop(() => _source.Current, RequestOnce, parts.Connection.ConnectAsync, parts.Connection.DisconnectAsync, _source.Take, AsksBeforeConnecting);
         _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, _startStop, parts.Connection, parts.Outside, Open, CopyAsync, parts.Time, Later, parts.Log));
+        _home.Choices.ModeTaken += OnModeTaken;
         Updates = new UpdateWatch(new UpdateNotice(parts.Outside.Web, parts.Outside.DataFolder, parts.Outside.Version, parts.Time, parts.Log), parts.Data.Settings, _source, Later);
         var model = new ShellViewModel(_look, _source, _home, Updates, parts.Outside.OpenWebsite);
         Window = new MainWindow(_look, model, parts.Data.WindowPlace(), WantsOwnBar(settings));
@@ -229,6 +230,15 @@ internal sealed class RunningApp : IDisposable
         var (before, choice) = (_autoStartWritten, _autoStart);
         _autoStartWritten = Task.Run(() => WriteAutoStartAsync(before, choice));
     });
+
+    /// <summary>With "only my browser this time" the list marks another line. Whoever takes that one changes no setting, but means it.</summary>
+    private void OnModeTaken()
+    {
+        var settings = Settings;
+        if (!_isOnlyBrowser || _coverage != settings.Get(SettingsRegistry.Coverage)) return;
+        _isOnlyBrowser = false;
+        ApplyToConnection(settings);
+    }
 
     /// <summary>A connection follows the settings while it stands. Most of them do not matter to it, and it knows which.</summary>
     private void ApplyToConnection(AppSettings settings)

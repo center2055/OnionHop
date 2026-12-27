@@ -1,5 +1,7 @@
 using System.Net;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
 using OnionHop.App.Controls;
@@ -220,6 +222,7 @@ public sealed class HomeViewModelTests
     [AvaloniaTheory]
     [InlineData(nameof(RouteNews.Taken), "New route. Open connections stay as they are.")]
     [InlineData(nameof(RouteNews.TooSoon), "Tor takes a new route only every ten seconds.")]
+    [InlineData(nameof(RouteNews.Refused), "Tor did not take a new route. The old one stays.")]
     public async Task A_new_route_is_told_for_a_moment(string news, string sentence)
     {
         await using var bench = await OpenAsync();
@@ -336,6 +339,43 @@ public sealed class HomeViewModelTests
         bench.Settle();
 
         Assert.IsType<Coverage.SomeApps>(bench.Connection.Request!.Coverage);
+    }
+
+    /// <summary>The list still marks the whole computer then, so taking that line changes no setting.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Whoever_takes_the_whole_computer_again_gets_it_also_where_it_was_marked(bool withKeyboard)
+    {
+        await using var bench = await OpenAsync(Stage.Settings().With(SettingsRegistry.Coverage, CoverageMode.Computer));
+        await PressAsync(bench, HomeAction.OnlyMyBrowser);
+        bench.Tell(Homes.Connected());
+        bench.Connection.Calls.Clear();
+
+        bench.Home.Choices.Open = HomeList.Mode;
+        bench.Settle();
+        var line = bench.Window.GetVisualDescendants().OfType<ListBoxItem>().Single(item => item.IsEffectivelyVisible && item.Content is Choice { Value: CoverageMode.Computer });
+        Assert.True(line.IsSelected);
+        if (withKeyboard) Stage.Press(bench.Window, PhysicalKey.Enter);
+        else Stage.Click(bench.Window, line);
+        bench.Settle();
+
+        Assert.Equal(["apply"], bench.Connection.Calls);
+        Assert.Equal(HomeList.None, bench.Home.Choices.Open);
+        Assert.IsType<Coverage.WholeComputer>(bench.Connection.Request!.Coverage);
+    }
+
+    [AvaloniaFact]
+    public async Task A_line_that_was_marked_all_the_time_changes_no_connection()
+    {
+        await using var bench = await OpenAsync(Stage.Settings().With(SettingsRegistry.Coverage, CoverageMode.Computer));
+        bench.Tell(Homes.Connected(new Coverage.WholeComputer([])));
+        bench.Connection.Calls.Clear();
+
+        bench.Home.Choices.TakeModeCommand.Execute(null);
+        bench.Settle();
+
+        Assert.Empty(bench.Connection.Calls);
     }
 
     [AvaloniaFact]
