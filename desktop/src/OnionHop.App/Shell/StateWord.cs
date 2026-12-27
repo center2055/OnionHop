@@ -28,7 +28,7 @@ internal sealed record StateWord(string Key, StateTone Tone)
         ConnectionState.Connected => new("state.notCertain", StateTone.Trouble),
         ConnectionState.Reconnecting => new("state.reconnecting", StateTone.Trouble),
         ConnectionState.NoInternet => new("state.noInternet", StateTone.Trouble),
-        ConnectionState.Failed failed => new(HadBeenConnected(now, failed) ? "state.ended" : "state.failed", StateTone.Trouble),
+        ConnectionState.Failed failed => new(HadBeenConnected(now, failed.Report) ? "state.ended" : "state.failed", StateTone.Trouble),
         ConnectionState.Disconnecting => new("state.disconnecting", StateTone.Rest),
         _ => new("state.off", StateTone.Rest),
     };
@@ -36,8 +36,8 @@ internal sealed record StateWord(string Key, StateTone Tone)
     /// <summary>Without a tunnel there is nothing that could fail to carry.</summary>
     public static bool IsCertain(Snapshot now) => now.Tunnel is TunnelCarrying.NotApplicable or TunnelCarrying.Yes;
 
-    private static bool HadBeenConnected(Snapshot now, ConnectionState.Failed failed) =>
-        failed.Report.Main.Code is ReasonCode.TunnelStopped or ReasonCode.BlockNotReleased || now.Attempts.Any(attempt => attempt.Result == AttemptResult.Works);
+    public static bool HadBeenConnected(Snapshot now, FailureReport report) =>
+        report.Main.Code is ReasonCode.TunnelStopped or ReasonCode.BlockNotReleased || now.Attempts.Any(attempt => attempt.Result == AttemptResult.Works);
 }
 
 /// <summary>The large round button.</summary>

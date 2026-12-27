@@ -1,3 +1,4 @@
+using OnionHop.App.Home;
 using OnionHop.Core.Connecting;
 
 namespace OnionHop.App.Start;
@@ -12,7 +13,21 @@ internal interface IConnection : IAsyncDisposable
 
     Task ConnectAsync(ConnectionRequest request);
 
+    /// <summary>
+    /// Changes a connection that stands or is on its way. Null: it is taken. Otherwise the connection goes on as before.
+    /// </summary>
+    Task<Reason?> ApplyAsync(ConnectionRequest request);
+
+    /// <summary>New relays for new connections. <see cref="RouteNews.None"/>: there is no connection that could have any.</summary>
+    Task<RouteNews> TakeNewRouteAsync();
+
     Task DisconnectAsync();
+
+    /// <summary>Lets everything out again, past Tor, and disconnects for that. Null: nothing is blocked any more.</summary>
+    Task<Reason?> ReleaseTrafficAsync();
+
+    /// <summary>Whether this desktop has a proxy setting that browsers follow.</summary>
+    Task<bool> HasSystemProxyAsync();
 
     /// <summary>Takes away a system proxy that an OnionHop has left behind that could not end properly.</summary>
     /// <exception cref="IOException">The system does not let us.</exception>

@@ -14,14 +14,21 @@ internal static class CrashReport
     /// <param name="recent">The last lines of the log, cleaned already.</param>
     /// <param name="redactor">Cleans the rest.</param>
     public static string Of(Exception error, DateTimeOffset when, IEnumerable<string> recent, Redactor redactor) => string.Join('\n', [
-        $"{Contracts.ProductName} {Version} has crashed.",
-        $"{when.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)} UTC",
-        $"{RuntimeInformation.OSDescription}, {RuntimeInformation.OSArchitecture}, .NET {Environment.Version}",
+        "This program has crashed.",
+        .. Head(when),
         "",
         redactor.Clean(error.ToString()),
         "",
         .. recent,
         ""]);
+
+    /// <summary>Which program it was, when and where.</summary>
+    public static IEnumerable<string> Head(DateTimeOffset when) =>
+    [
+        $"{Contracts.ProductName} {Version}",
+        $"{when.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)} UTC",
+        $"{RuntimeInformation.OSDescription}, {RuntimeInformation.OSArchitecture}, .NET {Environment.Version}",
+    ];
 
     /// <summary>Only the newest one is kept. It must never be the reason that something else is not undone.</summary>
     /// <param name="folder">The settings folder.</param>

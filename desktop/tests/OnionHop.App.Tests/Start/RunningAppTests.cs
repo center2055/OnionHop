@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using OnionHop.App.Shell;
 using OnionHop.App.Tests.Look;
 using OnionHop.App.Tests.Shell;
 using OnionHop.Core.Settings;
@@ -188,7 +189,13 @@ public sealed class RunningAppTests
         await bench.App.OpenAsync(isInTray: false);
         Assert.Equal(["clean up"], bench.Connection.Calls);
 
-        await bench.Window.Model.PressCommand.ExecuteAsync(null);
+        // Also from the tray and from another page: the question stands on Home.
+        bench.Window.Model.Page = PageKind.Logs;
+        await bench.Home.PressCommand.ExecuteAsync(null);
+        Assert.Equal(["clean up"], bench.Connection.Calls);
+        Assert.Equal((PageKind.Home, "OnionHop cannot read your settings"), (bench.Window.Model.Page, bench.Home.Ui.Headline));
+
+        await bench.Home.DoCommand.ExecuteAsync(Assert.Single(bench.Home.Ui.Buttons));
         Assert.Equal(["clean up", "connect"], bench.Connection.Calls);
     }
 
@@ -207,7 +214,7 @@ public sealed class RunningAppTests
     {
         await using var bench = await OpenAsync(Settings().With(SettingsRegistry.ShareLan, true).With(SettingsRegistry.ShareInterface, "eth7"));
 
-        await bench.Window.Model.PressCommand.ExecuteAsync(null);
+        await bench.Home.PressCommand.ExecuteAsync(null);
         bench.Settle();
 
         Assert.DoesNotContain("connect", bench.Connection.Calls);

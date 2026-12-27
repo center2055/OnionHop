@@ -2,8 +2,10 @@ using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Microsoft.Extensions.Time.Testing;
+using OnionHop.App.Home;
 using OnionHop.App.Shell;
 using OnionHop.App.Start;
+using OnionHop.App.Tests.Home;
 using OnionHop.App.Tests.Look;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
@@ -16,20 +18,22 @@ internal sealed class AppBench : IAsyncDisposable
 {
     private readonly DirectoryInfo _folder;
 
-    private AppBench(DirectoryInfo folder, UserData data)
+    private AppBench(DirectoryInfo folder, UserData data, FirstOpening first)
     {
-        (_folder, Data) = (folder, data);
+        (_folder, Data, Outside) = (folder, data, new FakeOutside(folder.FullName, first));
         Ending = new Ending(Connection.DisposeAsync, () => App!.SaveAsync(), Time, Log.Add);
         App = new RunningApp(
             Application.Current!,
-            new AppParts(Data, Connection, () => [], SetAutoStart, RepairAutoStart, () => Task.FromResult(HasTray), Ending.RunAsync, () => HasLeft = true, Time, Log.Add));
+            new AppParts(Data, Connection, () => [], SetAutoStart, RepairAutoStart, () => Task.FromResult(HasTray), Ending.RunAsync, () => HasLeft = true, Outside.Parts, Time, Log.Add));
     }
 
     public UserData Data { get; }
 
     public FakeConnection Connection { get; } = new();
 
-    public FakeTimeProvider Time { get; } = new();
+    public FakeOutside Outside { get; }
+
+    public FakeTimeProvider Time { get; } = new(Homes.Noon);
 
     public List<string> Log { get; } = [];
 
@@ -38,6 +42,8 @@ internal sealed class AppBench : IAsyncDisposable
     public RunningApp App { get; }
 
     public MainWindow Window => App.Window;
+
+    public HomeViewModel Home => Window.Model.Home;
 
     public bool HasTray { get; set; } = true;
 
@@ -50,14 +56,15 @@ internal sealed class AppBench : IAsyncDisposable
     /// <param name="settings">Null: those of a new user.</param>
     /// <param name="place">Where the window was the last time.</param>
     /// <param name="heldFile">Cannot be read while the app starts.</param>
-    public static async Task<AppBench> OpenAsync(AppSettings? settings = null, WindowPlace? place = null, string? heldFile = null)
+    /// <param name="first">Null: OnionHop 4 has run here before.</param>
+    public static async Task<AppBench> OpenAsync(AppSettings? settings = null, WindowPlace? place = null, string? heldFile = null, FirstOpening? first = null)
     {
         var folder = Directory.CreateTempSubdirectory("onionhop-app-");
         using var held = heldFile is null ? null : new FileStream(Path.Combine(folder.FullName, heldFile), FileMode.Create, FileAccess.Write, FileShare.None);
         var data = await ReadAsync(folder);
         data.Settings.Update(_ => settings ?? Stage.Settings());
         if (place is not null) data.Remember(place);
-        return new AppBench(folder, data);
+        return new AppBench(folder, data, first ?? new FirstOpening(IsNew: false, Taken: null));
     }
 
     /// <summary>What the next start would find.</summary>

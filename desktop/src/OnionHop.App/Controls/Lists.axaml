@@ -148,4 +148,97 @@
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
   </ControlTheme>
+  <!-- A few short words beside each other, below the line of a list that they belong to. -->
+  <ControlTheme x:Key="{x:Type c:Chips}" BasedOn="{StaticResource {x:Type c:ChoiceList}}" TargetType="c:Chips">
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="ItemTemplate" Value="{StaticResource ChoiceWord}" />
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <WrapPanel ItemSpacing="4" LineSpacing="4" />
+      </ItemsPanelTemplate>
+    </Setter>
+    <Setter Property="ItemContainerTheme">
+      <ControlTheme x:DataType="c:Choice" TargetType="ListBoxItem">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
+        <Setter Property="Background" Value="{DynamicResource ButtonBrush}" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Border Padding="8,2" Background="{TemplateBinding Background}" BackgroundSizing="OuterBorderEdge" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="2" CornerRadius="6">
+              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+            </Border>
+          </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+          <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+        </Style>
+        <Style Selector="^:selected">
+          <Setter Property="Background" Value="{DynamicResource RunBrush}" />
+          <Setter Property="Foreground" Value="{DynamicResource KnobBrush}" />
+          <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="^:focus-visible">
+          <Setter Property="BorderBrush" Value="{DynamicResource TextBrush}" />
+        </Style>
+      </ControlTheme>
+    </Setter>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type c:PickField}" TargetType="c:PickField">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel>
+          <TextBlock Name="Title" Margin="{DynamicResource PickTitlePlace}" FontSize="13" LineHeight="18" Text="{TemplateBinding Title}" />
+          <Panel>
+            <Button Name="PART_Field"
+                    Height="{DynamicResource PickHeight}"
+                    MinHeight="0"
+                    Padding="{DynamicResource PickPadding}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    AutomationProperties.HelpText="{TemplateBinding Hint}"
+                    BorderThickness="0"
+                    CornerRadius="6">
+              <AutomationProperties.Name>
+                <MultiBinding StringFormat="{}{0}: {1}">
+                  <Binding Path="Title" RelativeSource="{RelativeSource TemplatedParent}" />
+                  <Binding Path="Text" RelativeSource="{RelativeSource TemplatedParent}" />
+                </MultiBinding>
+              </AutomationProperties.Name>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock VerticalAlignment="Center" Text="{Binding Text, RelativeSource={RelativeSource AncestorType=c:PickField}}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource AncestorType=c:PickField}}" />
+                <c:Icon Grid.Column="1" Width="18" Height="18" VerticalAlignment="Center" Data="{StaticResource DownSign}" />
+              </Grid>
+            </Button>
+            <Popup Name="PART_Popup" IsLightDismissEnabled="True" IsOpen="{TemplateBinding IsOpen, Mode=TwoWay}" PlacementTarget="{Binding #PART_Field}" VerticalOffset="4">
+              <Border Width="352" MaxHeight="456" Padding="5" Background="{DynamicResource InsetBrush}" BorderBrush="{DynamicResource EdgeBrush}" BorderThickness="1" CornerRadius="10">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                  <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                </ScrollViewer>
+              </Border>
+            </Popup>
+          </Panel>
+          <TextBlock Name="Hint" Margin="{DynamicResource PickHintPlace}" FontSize="{DynamicResource PickHintSize}" LineHeight="{DynamicResource PickHintHeight}" Text="{TemplateBinding Hint}" ToolTip.Tip="{TemplateBinding Hint}" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^ /template/ TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource SoftBrush}" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="^ /template/ Button TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="^ /template/ Popup#PART_Popup">
+      <Setter Property="Placement" Value="BottomEdgeAlignedLeft" />
+    </Style>
+    <!-- The last one of a row. -->
+    <Style Selector="^.end /template/ Popup#PART_Popup">
+      <Setter Property="Placement" Value="BottomEdgeAlignedRight" />
+    </Style>
+    <!-- The hint says what is right now, and not what the choice means. -->
+    <Style Selector="^.live /template/ TextBlock#Hint">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+  </ControlTheme>
 </ResourceDictionary>

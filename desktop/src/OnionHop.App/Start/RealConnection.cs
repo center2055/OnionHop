@@ -1,4 +1,4 @@
-using System.Net;
+using OnionHop.App.Home;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Engines;
 using OnionHop.Core.Runtime;
@@ -30,9 +30,45 @@ internal sealed class RealConnection : IConnection
 
     public Snapshot Current => _service.Current;
 
-    public Task ConnectAsync(ConnectionRequest request) => _service.ConnectAsync(request);
+    /// <exception cref="ReasonException">It asks for something that this connection cannot do.</exception>
+    public async Task ConnectAsync(ConnectionRequest request)
+    {
+        try
+        {
+            await _service.ConnectAsync(request);
+        }
+        catch (NotSupportedException error)
+        {
+            throw new ReasonException(new Reason(request.Coverage is Coverage.SomeApps or Coverage.WholeComputer ? ReasonCode.HelperDidNotStart : ReasonCode.NoBridges, error.Message));
+        }
+    }
+
+    /// <summary>The service takes the new wishes, or does nothing while it cannot. It never lets anything out meanwhile.</summary>
+    public async Task<Reason?> ApplyAsync(ConnectionRequest request)
+    {
+        try
+        {
+            await ConnectAsync(request);
+            return null;
+        }
+        catch (ReasonException error)
+        {
+            return error.Reason;
+        }
+    }
+
+    public async Task<RouteNews> TakeNewRouteAsync() => await _engine.TakeNewRouteAsync() ? RouteNews.Taken : RouteNews.None;
 
     public Task DisconnectAsync() => _service.DisconnectAsync();
+
+    /// <summary>There is no tunnel yet, so nothing else can be blocked.</summary>
+    public async Task<Reason?> ReleaseTrafficAsync()
+    {
+        await _service.DisconnectAsync();
+        return null;
+    }
+
+    public Task<bool> HasSystemProxyAsync() => _proxy.IsThereAsync();
 
     public Task CleanUpAsync() => _proxy.RestoreAsync();
 
@@ -46,8 +82,7 @@ internal sealed class RealConnection : IConnection
     /// <summary>One page through Tor. That Tor says it is ready does not prove that anything comes through (#98).</summary>
     private static async Task<Reason?> CheckAsync(LocalPorts ports, CancellationToken cancel)
     {
-        using var handler = new SocketsHttpHandler { Proxy = new WebProxy($"socks5://127.0.0.1:{ports.Socks}") };
-        using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
+        using var client = new HttpClient(TorWeb.Open(ports.Socks)) { Timeout = TimeSpan.FromSeconds(30) };
         for (var tries = 0; tries < 3; tries++)
         {
             try
@@ -68,6 +103,7 @@ internal sealed class RealConnection : IConnection
     private sealed class PreparedEngine(RuntimeFiles files, TimeProvider time, Action<string> log) : ITorEngine, IDisposable
     {
         private EnginePlace? _place;
+        private ITorSession? _session;
 
         public TorEngineKind Kind => TorEngineKind.Classic;
 
@@ -76,8 +112,11 @@ internal sealed class RealConnection : IConnection
         public async Task<ITorSession> StartAsync(EngineStart start, CancellationToken cancel)
         {
             _place ??= await files.PrepareAsync(cancel);
-            return await new ClassicTorEngine(new EngineParts(_place.Folders, ChildPrograms.TieToUs, time, log), hasExit: _ => true).StartAsync(start, cancel);
+            _session = await new ClassicTorEngine(new EngineParts(_place.Folders, ChildPrograms.TieToUs, time, log), hasExit: _ => true).StartAsync(start, cancel);
+            return _session;
         }
+
+        public async Task<bool> TakeNewRouteAsync() => _session is { Exited.IsCompleted: false } session && await session.TakeNewRouteAsync(CancellationToken.None) is null;
 
         public void Dispose() => _place?.Dispose();
     }

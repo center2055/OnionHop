@@ -27,6 +27,9 @@ internal sealed record Language(string Code, string OwnName, bool IsRightToLeft 
         new("azb", "تۆرکجه", IsRightToLeft: true, PersianDigits),
     ];
 
+    /// <summary>How the language sorts names, large and small letters together.</summary>
+    public IComparer<string> Order => StringComparer.Create(CultureInfo.GetCultureInfo(Code), CompareOptions.IgnoreCase);
+
     /// <param name="setting">Null: the language of the system, or English if the app does not have it.</param>
     /// <param name="system">The language of the system.</param>
     public static Language Of(string? setting, CultureInfo system) =>
@@ -34,6 +37,12 @@ internal sealed record Language(string Code, string OwnName, bool IsRightToLeft 
 
     public string Number(int number) =>
         string.Concat(number.ToString(CultureInfo.InvariantCulture).Select(sign => char.IsAsciiDigit(sign) ? Digits[sign - '0'] : sign));
+
+    /// <summary>
+    /// Names and addresses in Latin letters stay as they are between words that are read from right to left. Otherwise the
+    /// signs at their ends jump to the other side.
+    /// </summary>
+    public string Isolated(string text) => IsRightToLeft ? $"\u2068{text}\u2069" : text;
 
     /// <summary>The form of a word beside a number, by the rules of Unicode. A form that a text does not have is "many".</summary>
     public string FormFor(int number) => Code switch

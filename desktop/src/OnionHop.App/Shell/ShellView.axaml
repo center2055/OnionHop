@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:OnionHop.App.Controls"
+             xmlns:h="using:OnionHop.App.Home"
              xmlns:s="using:OnionHop.App.Shell"
              x:Class="OnionHop.App.Shell.ShellView"
              x:DataType="s:ShellViewModel"
@@ -78,6 +79,9 @@
       <Setter Property="BorderThickness" Value="0,0,1,0" />
     </Style>
 
+    <Style Selector="Button#NewVersion">
+      <Setter Property="Foreground" Value="{DynamicResource VioletTextBrush}" />
+    </Style>
     <Style Selector="Button#State">
       <Setter Property="Height" Value="44" />
       <Setter Property="Foreground" Value="{DynamicResource SoftBrush}" />
@@ -109,18 +113,9 @@
       </Panel>
       <ScrollViewer Name="PageScroll" Classes="page" Focusable="False" HorizontalScrollBarVisibility="Disabled">
         <Panel MaxWidth="1216" Margin="{DynamicResource PagePlace}">
-          <Border VerticalAlignment="Top" Classes="card" IsVisible="{Binding IsHome}">
-            <StackPanel Spacing="20">
-              <c:StartButton Name="StartButton"
-                             HorizontalAlignment="Left"
-                             Command="{Binding PressCommand}"
-                             Content="{Binding StartText}"
-                             IsEnabled="{Binding Start.CanPress}"
-                             Look="{Binding Start.Look}"
-                             Percent="{Binding Start.Percent}" />
-              <TextBlock Classes="soft" Text="{DynamicResource home.later}" />
-            </StackPanel>
-          </Border>
+          <Panel VerticalAlignment="Top" IsVisible="{Binding IsHome}">
+            <h:HomeView Name="Home" DataContext="{Binding Home}" />
+          </Panel>
           <Border VerticalAlignment="Top" Classes="card" IsVisible="{Binding !IsHome}">
             <TextBlock Classes="empty" Text="{DynamicResource page.later}" />
           </Border>
@@ -152,6 +147,19 @@
           <DockPanel>
             <c:Icon Data="{StaticResource PowerSign}" Field="100" Line="10" />
             <TextBlock Text="{Binding StateText}" />
+          </DockPanel>
+        </Button>
+        <Button Name="NewVersion"
+                AutomationProperties.Name="{Binding UpdateText}"
+                Command="{Binding OpenUpdateCommand}"
+                DockPanel.Dock="Bottom"
+                IsVisible="{Binding UpdateText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                Theme="{StaticResource MenuAction}"
+                ToolTip.Placement="Right"
+                ToolTip.Tip="{Binding UpdateText}">
+          <DockPanel>
+            <c:Icon Data="{StaticResource NewVersionSign}" />
+            <TextBlock Text="{Binding UpdateText}" />
           </DockPanel>
         </Button>
         <c:ChoiceList Name="PageList" AutomationProperties.Name="OnionHop" ItemContainerTheme="{StaticResource MenuPage}" ItemsSource="{Binding Pages}" TakenCommand="{Binding CloseMenuCommand}" Value="{Binding Page}">

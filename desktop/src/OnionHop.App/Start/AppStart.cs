@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using OnionHop.Core;
+using OnionHop.Core.Import;
 using OnionHop.Core.Log;
 using OnionHop.Core.Net;
 using OnionHop.Core.Runtime;
@@ -30,6 +31,10 @@ internal static class AppStart
 
         // There is no window yet that this could freeze, and it has to know its language and its place.
         var data = UserData.OpenAsync(folder, Systems.Current, new SecretProtection(), time, lines.Add).GetAwaiter().GetResult();
+        var isNew = !data.Settings.Current.HasV3Import && data.ClosedFiles.IsEmpty;
+
+        // The names of the installed programs come with the list of apps. Without them no other browser gets a line.
+        var taken = new V3Import(SettingsFolder.Of(preview: false), Systems.Current, new SecretProtection(), lines.Add).AtFirstStartAsync(data, installed: []).GetAwaiter().GetResult();
         var connection = new RealConnection(isPreview, time, lines.Add);
         RunningApp? running = null;
         var ending = new Ending(connection.DisposeAsync, () => running?.SaveAsync() ?? data.DisposeAsync(), time, lines.Add);
@@ -63,6 +68,7 @@ internal static class AppStart
                     () => SystemTray.IsThereAsync(time, CancellationToken.None),
                     ending.RunAsync,
                     () => desktop.Shutdown(Contracts.ExitCodes.Success),
+                    ToOutside(folder, lines, time, new FirstOpening(isNew && taken is null, taken)),
                     time,
                     lines.Add));
                 instance.Listen(running.Take, lines.Add);
@@ -72,6 +78,28 @@ internal static class AppStart
                 await running.OpenAsync(isInTray);
             }
         });
+    }
+
+    private static Outside ToOutside(string folder, RecentLines lines, TimeProvider time, FirstOpening first)
+    {
+        // The engines run there for previews too, see RealConnection.
+        var programs = ProgramsFolder.Of(typeof(AppStart).Assembly.GetName().Version!.Major < 4);
+        return new Outside(
+            TorWeb.Open,
+            website => SystemPages.Open(website),
+            page => SystemPages.Open(page),
+
+            // Nothing finds an OnionHop 3 that is open yet, so nothing asks for this either.
+            () => Task.CompletedTask,
+            now => StateReport.Of(now, time.GetUtcNow(), lines.All()),
+
+            // Without the helper nothing can miss its rights, so no button copies this yet.
+            "",
+            programs,
+            Path.Combine(programs, Contracts.Folders.Transports, OperatingSystem.IsWindows() ? "lyrebird.exe" : "lyrebird"),
+            folder,
+            $"{Contracts.Releases.TagPrefix}{typeof(AppStart).Assembly.GetName().Version!.ToString(3)}",
+            first);
     }
 
     /// <summary>Not on the thread of the window.</summary>

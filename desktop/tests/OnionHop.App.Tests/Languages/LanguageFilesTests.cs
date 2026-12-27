@@ -1,7 +1,10 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using OnionHop.App.Home;
 using OnionHop.App.Languages;
+using OnionHop.Core.Connecting;
+using OnionHop.Core.Import;
 
 namespace OnionHop.App.Tests.Languages;
 
@@ -10,14 +13,19 @@ public sealed partial class LanguageFilesTests
 {
     /// <summary>The drawing has no Persian words for these. Until somebody writes them they are English.</summary>
     private static readonly IReadOnlyList<string> NotInPersianYet =
-        ["page.later", "home.later", "tray.open", "window.minimize", "window.maximize", "window.restore", "search.clear"];
+        ["page.later", "tray.open", "window.minimize", "window.maximize", "window.restore", "search.clear",
+        "home.onMostSites", "home.tooSoon", "home.proxyIsNotSet", "note.someSites", "reason.proxySettings", "explain.proxySettings", "explain.proxyAndSnowflake",
+        "exit.oneRelay", "protect.proxyMissing", "choice.reconnects", "button.command",
+        "home.closedHead", "home.closedText", "button.anyway", "address.copyShared",
+        "import.title", "import.bridges", "import.unusable", "import.onions", "import.damaged", "import.files", "import.changes", "import.done",
+        .. Enum.GetValues<ImportReason>().Select(HomeSheet.KeyOf)];
 
     public static TheoryData<string> Codes => [.. Language.All.Select(language => language.Code)];
 
     [Fact]
     public void All_languages_of_3x_are_there_and_no_other_file() => Assert.Equal(
         ["azb.json", "ckb.json", "de.json", "en.json", "fa.json", "fr.json", "ru.json", "zh.json"],
-        typeof(Texts).Assembly.GetManifestResourceNames().Where(name => name.EndsWith(".json", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+        typeof(Texts).Assembly.GetManifestResourceNames().Where(name => name.EndsWith(".json", StringComparison.Ordinal) && name != "exit-countries.json").Order(StringComparer.Ordinal));
 
     [Theory]
     [MemberData(nameof(Codes))]
@@ -45,12 +53,23 @@ public sealed partial class LanguageFilesTests
     public void German_has_every_text() => Assert.Empty(Keys(File("en")).Except(Keys(File("de"))));
 
     [Fact]
-    public void Persian_has_every_text_that_the_drawing_has() => Assert.Equal(NotInPersianYet.Order(), Keys(File("en")).Except(Keys(File("fa"))).Order());
+    public void Persian_has_every_text_that_the_drawing_has() =>
+        Assert.Equal(NotInPersianYet.Order(), WithoutForms(Keys(File("en"))).Except(WithoutForms(Keys(File("fa")))).Order());
+
+    /// <summary>A language without a form of its own for "one" or "none" takes "many" for it.</summary>
+    [Theory]
+    [MemberData(nameof(Codes))]
+    public void Every_text_with_forms_has_the_one_for_many(string code)
+    {
+        var keys = Keys(File(code)).ToHashSet();
+
+        Assert.All(WithoutForms(keys), key => Assert.True(keys.Contains(key) || keys.Contains($"{key}.many"), key));
+    }
 
     [Fact]
     public void Every_text_that_the_app_asks_for_exists()
     {
-        var known = Keys(File("en")).ToHashSet();
+        var known = WithoutForms(Keys(File("en"))).ToHashSet();
         var groups = known.Select(key => key.Split('.')[0]).ToHashSet();
 
         var asked = Asked().Where(key => groups.Contains(key.Split('.')[0])).ToList();
@@ -60,7 +79,7 @@ public sealed partial class LanguageFilesTests
     }
 
     [Fact]
-    public void Every_text_is_shown_somewhere() => Assert.Empty(Keys(File("en")).Except(Asked()));
+    public void Every_text_is_shown_somewhere() => Assert.Empty(WithoutForms(Keys(File("en"))).Except(Asked()));
 
     [Fact]
     public void The_checks_above_find_what_they_look_for()
@@ -75,7 +94,27 @@ public sealed partial class LanguageFilesTests
         AppSource.Read(".axaml").SelectMany(file => InLook().Matches(file.Text))
             .Concat(AppSource.Read(".cs").SelectMany(file => InCode().Matches(file.Text)))
             .Select(match => match.Groups[1].Value)
+            .Concat(AskedForReasons())
+            .Concat(Enum.GetValues<ImportReason>().Select(HomeSheet.KeyOf))
+            .Concat(AskedForHelp())
             .Distinct();
+
+    /// <summary>These keys are made of the names of the reasons, so they stand nowhere in the code.</summary>
+    private static IEnumerable<string> AskedForReasons() =>
+        from code in Enum.GetValues<ReasonCode>()
+        where code != ReasonCode.Canceled
+        from ending in (code switch
+        {
+            ReasonCode.NothingAnswered or ReasonCode.NoConnectionToBridge or ReasonCode.HandshakeNotFinished => ",Direct",
+            ReasonCode.PinnedFirstRelayUnavailable => ",Country",
+            _ => "",
+        }).Split(',')
+        from part in "reason,explain".Split(',')
+        select $"{part}.{HomeText.NameOf(code)}{ending}";
+
+    private static IEnumerable<string> AskedForHelp() => from name in "scanner,firewall,manual".Split(',') from part in "Title,Text".Split(',') select $"help.{name}{part}";
+
+    private static IEnumerable<string> WithoutForms(IEnumerable<string> keys) => keys.Select(key => string.Join('.', key.Split('.')[..2])).Distinct();
 
     private static List<string> Places(string text) => [.. Place().Matches(text).Select(match => match.Value).Distinct().Order(StringComparer.Ordinal)];
 

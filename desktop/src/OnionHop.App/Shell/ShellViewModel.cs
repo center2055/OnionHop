@@ -1,7 +1,10 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OnionHop.App.Home;
 using OnionHop.App.Look;
+using OnionHop.App.Updates;
+using OnionHop.Core;
 using OnionHop.Core.Connecting;
 
 namespace OnionHop.App.Shell;
@@ -10,12 +13,19 @@ namespace OnionHop.App.Shell;
 internal sealed partial class ShellViewModel : ObservableObject
 {
     private readonly AppLook _look;
-    private readonly StartStop _startStop;
+    private readonly UpdateWatch _updates;
+    private readonly Action<Uri> _openWebsite;
     private Snapshot _now;
 
-    public ShellViewModel(AppLook look, SnapshotSource source, StartStop startStop)
+    /// <param name="look">For the words and the signs.</param>
+    /// <param name="source">The state of the connection.</param>
+    /// <param name="home">The first page.</param>
+    /// <param name="updates">Knows of newer versions.</param>
+    /// <param name="openWebsite">In the browser of the user.</param>
+    public ShellViewModel(AppLook look, SnapshotSource source, HomeViewModel home, UpdateWatch updates, Action<Uri> openWebsite)
     {
-        (_look, _startStop, _now) = (look, startStop, source.Current);
+        (_look, _updates, _openWebsite, _now, Home) = (look, updates, openWebsite, source.Current, home);
+        updates.Changed += OnUpdateChanged;
         look.PropertyChanged += OnLookChanged;
         source.Changed += now =>
         {
@@ -23,6 +33,8 @@ internal sealed partial class ShellViewModel : ObservableObject
             OnStateChanged();
         };
     }
+
+    public HomeViewModel Home { get; }
 
     public IReadOnlyList<PageChoice> Pages => [.. Enum.GetValues<PageKind>().Select(ChoiceOf)];
 
@@ -72,9 +84,8 @@ internal sealed partial class ShellViewModel : ObservableObject
 
     public string StateText => _look.Texts[StateWord.Of(_now).Key];
 
-    public StartView Start => StartView.Of(_now);
-
-    public string StartText => _look.Texts[Start.Key];
+    /// <summary>Null: this is the newest version, as far as anybody knows.</summary>
+    public string? UpdateText => _updates.Tag is { } tag ? _look.Texts.Say("update.out", tag[Contracts.Releases.TagPrefix.Length..]) : null;
 
     [RelayCommand]
     private void Fold()
@@ -94,9 +105,12 @@ internal sealed partial class ShellViewModel : ObservableObject
         Page = page;
     }
 
-    /// <summary>Can be pressed again while it still disconnects, so that this never locks the button of the next connection.</summary>
-    [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task PressAsync() => _startStop.PressAsync(Start.Connects);
+    /// <summary>OnionHop downloads nothing by itself. The page says what is new and has the files.</summary>
+    [RelayCommand]
+    private void OpenUpdate()
+    {
+        if (_updates.Tag is { } tag) _openWebsite(ReleaseList.PageOf(tag));
+    }
 
     private static string NameKey(PageKind page) => page switch
     {
@@ -120,14 +134,15 @@ internal sealed partial class ShellViewModel : ObservableObject
         if (e.PropertyName != nameof(AppLook.Texts)) return;
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(PageTitle));
+        OnUpdateChanged();
         OnStateChanged();
     }
+
+    private void OnUpdateChanged() => OnPropertyChanged(nameof(UpdateText));
 
     private void OnStateChanged()
     {
         OnPropertyChanged(nameof(Tone));
         OnPropertyChanged(nameof(StateText));
-        OnPropertyChanged(nameof(Start));
-        OnPropertyChanged(nameof(StartText));
     }
 }

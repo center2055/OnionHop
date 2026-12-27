@@ -87,7 +87,7 @@
     <Setter Property="Width" Value="17" />
     <Setter Property="Height" Value="17" />
   </Style>
-  <Style Selector="Button.link:pointerover TextBlock">
+  <Style Selector="Button.link:pointerover TextBlock, Button.more:pointerover TextBlock">
     <Setter Property="TextDecorations" Value="Underline" />
   </Style>
   <Style Selector="c|SettingRow > :is(TextBox)">

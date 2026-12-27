@@ -11,6 +11,9 @@ internal sealed class RouteLine : TemplatedControl
 {
     public static readonly StyledProperty<RouteView?> RouteProperty = AvaloniaProperty.Register<RouteLine, RouteView?>(nameof(Route));
 
+    /// <summary>Words that can stand below a stop in this language. The letters fit them too, so that they rarely change their size with the state.</summary>
+    public static readonly StyledProperty<IReadOnlyList<string>> UsualProperty = AvaloniaProperty.Register<RouteLine, IReadOnlyList<string>>(nameof(Usual), []);
+
     /// <summary>Gets the <see cref="RouteStop"/> that was pressed.</summary>
     public static readonly StyledProperty<ICommand?> StopCommandProperty = AvaloniaProperty.Register<RouteLine, ICommand?>(nameof(StopCommand));
 
@@ -26,12 +29,18 @@ internal sealed class RouteLine : TemplatedControl
     /// <summary>What stands left and right of the words of a stop, and one point because letters do not shrink evenly.</summary>
     private const double Edges = 9;
 
-    static RouteLine() => AffectsMeasure<RouteLine>(RouteProperty);
+    static RouteLine() => AffectsMeasure<RouteLine>(RouteProperty, UsualProperty);
 
     public RouteView? Route
     {
         get => GetValue(RouteProperty);
         set => SetValue(RouteProperty, value);
+    }
+
+    public IReadOnlyList<string> Usual
+    {
+        get => GetValue(UsualProperty);
+        set => SetValue(UsualProperty, value);
     }
 
     public ICommand? StopCommand
@@ -54,15 +63,15 @@ internal sealed class RouteLine : TemplatedControl
     {
         var stops = Route?.Stops ?? [];
         var place = availableSize.Width / Places;
-        var labels = stops.Select(stop => (stop, Line(stop.Label)));
-        var values = stops.Select(stop => (stop, LongestWord(stop.Value))).ToLookup(value => value.stop.IsInternet);
+        var labels = stops.Select(stop => (stop.Width, Line(stop.Label)));
+        var values = stops.ToLookup(stop => stop.IsInternet, stop => (stop.Width, LongestWord(stop.Value)));
         LabelSize = Fitting(UsualLabelSize, labels.Concat(values[true]));
-        ValueSize = Fitting(FontSize, values[false]);
+        ValueSize = Fitting(FontSize, values[false].Concat(Usual.Select(word => (1, LongestWord(word)))));
         return base.MeasureOverride(availableSize);
 
-        double Fitting(double usual, IEnumerable<(RouteStop Stop, double Width)> texts)
+        double Fitting(double usual, IEnumerable<(int Places, double Width)> texts)
         {
-            var size = texts.Select(text => ((place * text.Stop.Width) - Edges) / text.Width).Append(usual).Min();
+            var size = texts.Select(text => ((place * text.Places) - Edges) / text.Width).Append(usual).Min();
             return Math.Max(Smallest, Math.Floor(size * 4) / 4);
         }
     }

@@ -76,6 +76,7 @@ internal class AppWindow : Window
         _sizes = sizes;
         Classes.Set("narrow", room.IsNarrow);
         Classes.Set("small", room.IsSmall);
+        Classes.Set("tiny", room.IsTiny);
         Classes.Set("pico", room.IsPico);
         OnRoomChanged();
     }

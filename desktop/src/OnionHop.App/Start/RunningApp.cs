@@ -1,9 +1,13 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
+using OnionHop.App.Home;
 using OnionHop.App.Look;
 using OnionHop.App.Shell;
+using OnionHop.App.Updates;
 using OnionHop.Core;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
@@ -21,6 +25,7 @@ namespace OnionHop.App.Start;
 /// <param name="IsTrayThere">Whether a sign in the tray can be seen right now.</param>
 /// <param name="EndAsync">Undoes and saves everything.</param>
 /// <param name="Leave">Ends the program after that.</param>
+/// <param name="Outside">What Home asks of this computer and of the internet.</param>
 /// <param name="Time">For pauses.</param>
 /// <param name="Log">Gets what went wrong.</param>
 internal sealed record AppParts(
@@ -32,6 +37,7 @@ internal sealed record AppParts(
     Func<Task<bool>> IsTrayThere,
     Func<Task> EndAsync,
     Action Leave,
+    Outside Outside,
     TimeProvider Time,
     Action<string> Log);
 
@@ -42,21 +48,27 @@ internal sealed class RunningApp : IDisposable
     private readonly AppLook _look;
     private readonly SnapshotSource _source;
     private readonly StartStop _startStop;
+    private readonly HomeViewModel _home;
+    private readonly UpdateWatch _updates;
     private readonly Tray _tray;
     private readonly AsyncRelayCommand _quit;
     private StartWithComputer _autoStart;
     private Task _autoStartWritten = Task.CompletedTask;
+    private CoverageMode _coverage;
+    private bool _isOnlyBrowser;
 
     public RunningApp(Application app, AppParts parts)
     {
         _parts = parts;
         var settings = Settings;
-        _autoStart = settings.Get(SettingsRegistry.StartWithComputer);
+        (_autoStart, _coverage) = (settings.Get(SettingsRegistry.StartWithComputer), settings.Get(SettingsRegistry.Coverage));
         _look = new AppLook(app, settings);
-        _source = new SnapshotSource(parts.Connection.Current, parts.Time, action => Dispatcher.UIThread.Post(action));
+        _source = new SnapshotSource(parts.Connection.Current, parts.Time, Later);
         parts.Connection.Changed += _source.Take;
-        _startStop = new StartStop(() => _source.Current, Request, parts.Connection.ConnectAsync, parts.Connection.DisconnectAsync, _source.Take);
-        var model = new ShellViewModel(_look, _source, _startStop);
+        _startStop = new StartStop(() => _source.Current, RequestOnce, parts.Connection.ConnectAsync, parts.Connection.DisconnectAsync, _source.Take, AsksBeforeConnecting);
+        _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, _startStop, parts.Connection, parts.Outside, Open, CopyAsync, parts.Time, Later, parts.Log));
+        _updates = new UpdateWatch(new UpdateNotice(parts.Outside.Web, parts.Outside.DataFolder, parts.Outside.Version, parts.Time, parts.Log), parts.Data.Settings, _source, Later);
+        var model = new ShellViewModel(_look, _source, _home, _updates, parts.Outside.OpenWebsite);
         Window = new MainWindow(_look, model, parts.Data.WindowPlace(), WantsOwnBar(settings));
         Window.Closing += OnClosing;
         _quit = new AsyncRelayCommand(QuitAsync);
@@ -80,6 +92,8 @@ internal sealed class RunningApp : IDisposable
     {
         if (!isInTray) Window.Show();
         else if (!await _parts.IsTrayThere()) ShowMinimized();
+
+        _ = LookForSystemProxyAsync();
 
         // It is tried again before the proxy is set.
         await TryAsync(_parts.Connection.CleanUpAsync(), "An old proxy setting could not be taken away");
@@ -107,6 +121,8 @@ internal sealed class RunningApp : IDisposable
     public void Dispose()
     {
         _tray.Dispose();
+        _updates.Dispose();
+        _home.Dispose();
         _source.Dispose();
     }
 
@@ -127,9 +143,57 @@ internal sealed class RunningApp : IDisposable
     /// <summary>Linux always has the bar of the system, because some desktops leave a window without any buttons (#99). macOS has its own way to draw them.</summary>
     private static bool WantsOwnBar(AppSettings settings) => OperatingSystem.IsWindows() && !settings.Get(SettingsRegistry.SystemTitleBar);
 
+    private static void Later(Action action) => Dispatcher.UIThread.Post(action);
+
+    private void Open(PageKind page) => Window.Model.Page = page;
+
+    private async Task CopyAsync(string text)
+    {
+        if (Window.Clipboard is not { } clipboard) return;
+        try
+        {
+            await clipboard.SetTextAsync(text);
+        }
+        catch (COMException error)
+        {
+            _parts.Log($"Another program holds the clipboard: {error.Message}");
+        }
+    }
+
+    /// <summary>
+    /// With a file that cannot be read, OnionHop does not know how the user wants to connect, and could contact Tor directly
+    /// although they never want that. Then only they can say it, wherever they have pressed.
+    /// </summary>
+    private bool AsksBeforeConnecting()
+    {
+        if (_parts.Data.ClosedFiles.IsEmpty || !_home.AsksBeforeConnecting()) return false;
+        Open(PageKind.Home);
+        Window.BringToFront();
+        return true;
+    }
+
+    private async Task LookForSystemProxyAsync()
+    {
+        try
+        {
+            _home.TellSystemProxy(await _parts.Connection.HasSystemProxyAsync());
+        }
+        catch (IOException error)
+        {
+            _parts.Log($"The proxy setting of this desktop could not be read: {error.Message}");
+        }
+    }
+
+    private ConnectionRequest RequestOnce(bool onlyBrowser)
+    {
+        _isOnlyBrowser = onlyBrowser;
+        return Request();
+    }
+
     private ConnectionRequest Request()
     {
-        var settled = RequestFrom.Settings(Settings, _parts.Data.Bridges.Current, _parts.Cards);
+        var settings = _isOnlyBrowser ? Settings.With(SettingsRegistry.Coverage, CoverageMode.Browser) : Settings;
+        var settled = RequestFrom.Settings(settings, _parts.Data.Bridges.Current, _parts.Cards);
         foreach (var unused in settled.Unused) _parts.Log($"{unused.Setting.Key} does not count in this connection: {unused.Why}");
         return settled.Request;
     }
@@ -155,6 +219,7 @@ internal sealed class RunningApp : IDisposable
         var settings = Settings;
         _look.Apply(settings);
         if (Window.HasOwnBar != WantsOwnBar(settings)) Window.HasOwnBar = WantsOwnBar(settings);
+        ApplyToConnection(settings);
         if (_autoStart == settings.Get(SettingsRegistry.StartWithComputer)) return;
         _autoStart = settings.Get(SettingsRegistry.StartWithComputer);
 
@@ -162,6 +227,27 @@ internal sealed class RunningApp : IDisposable
         var (before, choice) = (_autoStartWritten, _autoStart);
         _autoStartWritten = Task.Run(() => WriteAutoStartAsync(before, choice));
     });
+
+    /// <summary>A connection follows the settings while it stands. Most of them do not matter to it, and it knows which.</summary>
+    private void ApplyToConnection(AppSettings settings)
+    {
+        // Whoever chooses now what should use Tor means it from now on.
+        if (_coverage != settings.Get(SettingsRegistry.Coverage)) _isOnlyBrowser = false;
+        _coverage = settings.Get(SettingsRegistry.Coverage);
+        if (_source.Current.State is not (ConnectionState.Off or ConnectionState.Failed or ConnectionState.Disconnecting)) _ = ApplyAsync();
+    }
+
+    private async Task ApplyAsync()
+    {
+        try
+        {
+            if (await _parts.Connection.ApplyAsync(Request()) is { } reason) _parts.Log($"The connection goes on without the new settings: {reason}");
+        }
+        catch (ReasonException error)
+        {
+            _parts.Log($"The new settings do not fit together, so the connection goes on as before: {error.Reason}");
+        }
+    }
 
     private async Task WriteAutoStartAsync(Task before, StartWithComputer choice)
     {

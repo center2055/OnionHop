@@ -1,3 +1,4 @@
+using OnionHop.App.Home;
 using OnionHop.App.Start;
 using OnionHop.Core.Connecting;
 
@@ -18,6 +19,11 @@ internal sealed class FakeConnection : IConnection
     /// <summary>How long it takes until everything is undone.</summary>
     public Task Undoing { get; set; } = Task.CompletedTask;
 
+    /// <summary>What becomes of the wish for a new route.</summary>
+    public RouteNews NewRoute { get; set; } = RouteNews.Taken;
+
+    public bool HasSystemProxy { get; set; } = true;
+
     public void Tell(ConnectionState state) => Tell(Current with { State = state });
 
     public void Tell(Snapshot snapshot)
@@ -32,6 +38,27 @@ internal sealed class FakeConnection : IConnection
         Request = request;
         return Task.CompletedTask;
     }
+
+    public Task<Reason?> ApplyAsync(ConnectionRequest request)
+    {
+        Calls.Add("apply");
+        Request = request;
+        return Task.FromResult<Reason?>(null);
+    }
+
+    public Task<RouteNews> TakeNewRouteAsync()
+    {
+        Calls.Add("new route");
+        return Task.FromResult(NewRoute);
+    }
+
+    public Task<Reason?> ReleaseTrafficAsync()
+    {
+        Calls.Add("release");
+        return Task.FromResult<Reason?>(null);
+    }
+
+    public Task<bool> HasSystemProxyAsync() => Task.FromResult(HasSystemProxy);
 
     public Task DisconnectAsync()
     {

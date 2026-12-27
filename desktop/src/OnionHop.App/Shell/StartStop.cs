@@ -7,25 +7,29 @@ namespace OnionHop.App.Shell;
 /// the program.
 /// </summary>
 /// <param name="now">The state that the user sees.</param>
-/// <param name="request">Makes the connection out of the settings.</param>
+/// <param name="request">Makes the connection out of the settings. True: only for the browser this time, whatever they say.</param>
 /// <param name="connect">Begins to connect.</param>
 /// <param name="disconnect">Ends the connection, or the try.</param>
 /// <param name="show">Shows a state that does not come from the connection.</param>
-internal sealed class StartStop(Func<Snapshot> now, Func<ConnectionRequest> request, Func<ConnectionRequest, Task> connect, Func<Task> disconnect, Action<Snapshot> show)
+/// <param name="asksBefore">True: the user has to answer something first, and is being asked now.</param>
+internal sealed class StartStop(
+    Func<Snapshot> now, Func<bool, ConnectionRequest> request, Func<ConnectionRequest, Task> connect, Func<Task> disconnect, Action<Snapshot> show, Func<bool> asksBefore)
 {
     /// <summary>What the word on the button says. A press that comes too late, when it already says something else, does nothing.</summary>
     /// <param name="connects">Whether the word meant to connect.</param>
-    public Task PressAsync(bool connects)
+    /// <param name="onlyBrowser">Only for the browser this time. The settings stay as they are.</param>
+    public Task PressAsync(bool connects, bool onlyBrowser = false)
     {
         var view = StartView.Of(now());
-        return !view.CanPress || view.Connects != connects ? Task.CompletedTask : connects ? ConnectAsync() : disconnect();
+        if (!view.CanPress || view.Connects != connects) return Task.CompletedTask;
+        return !connects ? disconnect() : asksBefore() ? Task.CompletedTask : ConnectAsync(onlyBrowser);
     }
 
-    private async Task ConnectAsync()
+    private async Task ConnectAsync(bool onlyBrowser)
     {
         try
         {
-            await connect(request());
+            await connect(request(onlyBrowser));
         }
         catch (ReasonException error)
         {

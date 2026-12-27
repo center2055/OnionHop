@@ -1,0 +1,371 @@
+using System.Net;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input.Platform;
+using OnionHop.App.Home;
+using OnionHop.App.Start;
+using OnionHop.App.Tests.Look;
+using OnionHop.App.Tests.Shell;
+using OnionHop.App.Tests.Start;
+using OnionHop.Core.Connecting;
+using OnionHop.Core.Settings;
+
+namespace OnionHop.App.Tests.Home;
+
+/// <summary>What the page Home does, in the whole app and with a connection that connects to nothing.</summary>
+public sealed class HomeViewModelTests
+{
+    public static TheoryData<string> Actions => [.. Enum.GetNames<HomeAction>()];
+
+    /// <summary>A button that does nothing is worse than none. Each one is pressed here once, and something has to happen.</summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(Actions))]
+    public async Task Every_button_does_something(string action)
+    {
+        await using var bench = await OpenAsync(Stage.Settings().With(SettingsRegistry.Bridges, BridgeUse.Own));
+
+        await PressAsync(bench, Enum.Parse<HomeAction>(action));
+
+        var happened = string.Join(", ", bench.Connection.Calls.Skip(1).Concat(bench.Outside.Opened).Concat(bench.Outside.Asked.Take(1)).Append(bench.Home.Sheet?.Title ?? "").Append(bench.Home.Choices.Open is HomeList.None ? "" : "list").Append(bench.Window.Model.IsHome ? "" : $"{bench.Window.Model.Page}").Append(await bench.Window.Clipboard!.TryGetTextAsync()).Where(part => part?.Length > 0));
+        Assert.Equal(
+            Enum.Parse<HomeAction>(action) switch
+            {
+                HomeAction.Connect or HomeAction.ConnectAnyway or HomeAction.OnlyMyBrowser or HomeAction.OtherWay => "connect",
+                HomeAction.NewIdentity => "new route",
+                HomeAction.LookUpAddress => "https://check.torproject.org/api/ip",
+                HomeAction.ReleaseTraffic => "release",
+                HomeAction.Repair => "clean up",
+                HomeAction.CloseOldVersion => "connect, close OnionHop 3",
+                HomeAction.ChooseExit => "list",
+                HomeAction.OpenBridges => "Bridges",
+                HomeAction.OpenRelays => "Relays",
+                HomeAction.OpenApps => "Apps",
+                HomeAction.OpenSettings => "Settings",
+                HomeAction.OpenNetworkSettings => "Network",
+                HomeAction.OpenClockSettings => "Clock",
+                HomeAction.HelpWithScanner => "If a virus scanner stops Tor",
+                HomeAction.HelpWithFirewall => "Let the bridge program out",
+                HomeAction.HelpWithBrowser => "Set up your browser by hand",
+                HomeAction.CopyReport => "Report of Off",
+                _ => "a command",
+            },
+            happened);
+    }
+
+    /// <summary>3.13: nothing on this page sends anything by itself. Off, the own address would tell a server that somebody is here.</summary>
+    [AvaloniaFact]
+    public async Task Nobody_is_asked_for_the_address_before_a_click()
+    {
+        await using var bench = await OpenAsync(Stage.Settings().With(SettingsRegistry.UpdateNotice, false));
+        foreach (var state in new[] { Snapshots.Preparing, Snapshots.Connecting, Snapshots.Checking, Homes.Connected(), Snapshots.Reconnecting, Snapshots.Failed, Snapshots.Off })
+        {
+            bench.Tell(state);
+            bench.Time.Advance(TimeSpan.FromMinutes(1));
+            bench.Settle();
+        }
+
+        Assert.Empty(bench.Outside.Asked);
+    }
+
+    [AvaloniaFact]
+    public async Task The_address_is_asked_for_through_Tor_while_connected_and_can_be_hidden_again()
+    {
+        await using var bench = await OpenAsync();
+        bench.Outside.Answer = _ => Says("192.0.2.200");
+        await bench.Home.ToggleAddressCommand.ExecuteAsync(null);
+        Assert.Equal(("192.0.2.200", "Your own address"), (bench.Home.Ui.Address.Shown, bench.Home.Ui.Address.Hint));
+        Assert.Equal(["https://check.torproject.org/api/ip"], bench.Outside.Asked);
+
+        // Connected it is another one, and Tor has told it already.
+        bench.Tell(Homes.Connected());
+        Assert.Null(bench.Home.Ui.Address.Shown);
+        await bench.Home.ToggleAddressCommand.ExecuteAsync(null);
+        Assert.Equal(("192.0.2.44", "Address of the exit"), (bench.Home.Ui.Address.Shown, bench.Home.Ui.Address.Hint));
+        Assert.Single(bench.Outside.Asked);
+
+        await bench.Home.ToggleAddressCommand.ExecuteAsync(null);
+        Assert.True(bench.Home.Ui.Address.IsHidden);
+
+        bench.Outside.Answer = _ => Says("192.0.2.45");
+        await PressAsync(bench, HomeAction.LookUpAddress);
+        Assert.Equal(("192.0.2.45", "9050 https://check.torproject.org/api/ip"), (bench.Home.Ui.Address.Shown, bench.Outside.Asked[^1]));
+    }
+
+    /// <summary>The answer would say "this is the address of the exit" and be the one of the user.</summary>
+    [AvaloniaFact]
+    public async Task Connected_without_a_port_of_Tor_nobody_is_asked_past_it()
+    {
+        await using var bench = await OpenAsync();
+        bench.Tell(Homes.Connected() with { Ports = null });
+
+        await PressAsync(bench, HomeAction.LookUpAddress);
+
+        Assert.Empty(bench.Outside.Asked);
+        Assert.Equal("Address not known", bench.Home.Ui.Address.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task An_answer_that_comes_after_a_change_is_forgotten()
+    {
+        await using var bench = await OpenAsync();
+        var thinking = new TaskCompletionSource();
+        (bench.Outside.Thinking, bench.Outside.Answer) = (thinking.Task, _ => Says("192.0.2.200"));
+        var asking = PressAsync(bench, HomeAction.LookUpAddress);
+        Assert.Equal("Looking it up", bench.Home.Ui.Address.Text);
+
+        bench.Tell(Homes.Connected());
+        thinking.SetResult();
+        await asking;
+        bench.Settle();
+
+        Assert.True(bench.Home.Ui.Address.IsHidden);
+        await bench.Home.ToggleAddressCommand.ExecuteAsync(null);
+        Assert.Equal("192.0.2.44", bench.Home.Ui.Address.Shown);
+    }
+
+    /// <summary>Whoever is on a button with the keyboard would lose it, if the page made new ones each second.</summary>
+    [AvaloniaFact]
+    public async Task While_time_passes_the_buttons_stay_the_same_ones()
+    {
+        await using var bench = await OpenAsync();
+        bench.Tell(Homes.Connected());
+        var (buttons, stops, time) = (bench.Home.Ui.Buttons, bench.Home.Ui.Route.Stops, bench.Home.Ui.Strip.Cells[0].Value);
+
+        for (var i = 0; i < 61; i++)
+        {
+            bench.Time.Advance(TimeSpan.FromSeconds(1));
+            Stage.Settle();
+        }
+
+        Assert.NotEqual(time, bench.Home.Ui.Strip.Cells[0].Value);
+        Assert.True(buttons == bench.Home.Ui.Buttons && stops == bench.Home.Ui.Route.Stops);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(nameof(RouteNews.Taken), "New route. Open connections stay as they are.")]
+    [InlineData(nameof(RouteNews.TooSoon), "Tor takes a new route only every ten seconds.")]
+    public async Task A_new_route_is_told_for_a_moment(string news, string sentence)
+    {
+        await using var bench = await OpenAsync();
+        bench.Tell(Homes.Connected());
+        bench.Connection.NewRoute = Enum.Parse<RouteNews>(news);
+
+        await PressAsync(bench, HomeAction.NewIdentity);
+        Assert.Equal(sentence, bench.Home.Ui.Sentence);
+
+        bench.Time.Advance(HomeViewModel.Moment);
+        bench.Settle();
+        Assert.Equal("Websites see the address of the exit, not yours.", bench.Home.Ui.Sentence);
+    }
+
+    [AvaloniaFact]
+    public async Task A_button_that_has_copied_something_says_so_and_keeps_its_word()
+    {
+        await using var bench = await OpenAsync();
+        bench.Tell(Homes.Failed(ReasonCode.EngineStopped));
+        var button = bench.Home.Ui.Buttons.Single(button => button.Action == HomeAction.CopyReport);
+
+        await bench.Home.DoCommand.ExecuteAsync(button);
+        var done = bench.Home.Ui.Buttons.Single(button => button.Action == HomeAction.CopyReport);
+        Assert.Equal((true, "Copied", button.Text), (done.IsDone, done.Name, done.Text));
+        Assert.Equal("Report of Failed", await bench.Window.Clipboard!.TryGetTextAsync());
+
+        bench.Time.Advance(HomeViewModel.Moment);
+        bench.Settle();
+        Assert.Contains(button, bench.Home.Ui.Buttons);
+    }
+
+    /// <summary>With the switch the proxy of the system goes on and off, and the connection stays.</summary>
+    [AvaloniaFact]
+    public async Task The_switch_for_the_system_proxy_also_works_while_connected()
+    {
+        await using var bench = await OpenAsync();
+        bench.Home.IsProtected = false;
+        bench.Settle();
+        Assert.Equal(["clean up"], bench.Connection.Calls);
+        bench.Home.IsProtected = true;
+        bench.Tell(Homes.Connected());
+
+        bench.Home.IsProtected = false;
+        bench.Settle();
+        Assert.IsType<Coverage.PortOnly>(bench.Connection.Request!.Coverage);
+
+        bench.Home.IsProtected = true;
+        bench.Settle();
+        Assert.IsType<Coverage.Browser>(bench.Connection.Request!.Coverage);
+        Assert.Equal(["clean up", "apply", "apply"], bench.Connection.Calls);
+    }
+
+    [AvaloniaFact]
+    public async Task Another_choice_changes_the_connection_that_stands()
+    {
+        await using var bench = await OpenAsync();
+        bench.Tell(Homes.Connected());
+
+        bench.Home.Choices.Exit = "SE";
+        bench.Settle();
+        Assert.Equal(new RelayPin.Country("SE"), bench.Connection.Request!.Route.Exit);
+
+        bench.Home.Choices.Mode = CoverageMode.Computer;
+        bench.Settle();
+        Assert.IsType<Coverage.WholeComputer>(bench.Connection.Request!.Coverage);
+        Assert.Equal("Whole computer", bench.Home.Ui.Mode.Text);
+        Assert.Equal(["clean up", "apply", "apply"], bench.Connection.Calls);
+    }
+
+    /// <summary>A way that does not fit is told in the log, and the connection that stands goes on.</summary>
+    [AvaloniaFact]
+    public async Task A_choice_that_cannot_work_leaves_the_connection_alone()
+    {
+        await using var bench = await OpenAsync();
+        bench.Tell(Homes.Connected());
+
+        bench.Data.Settings.Update(settings => settings.With(SettingsRegistry.ShareLan, true).With(SettingsRegistry.ShareInterface, "eth7"));
+        bench.Settle();
+
+        Assert.Equal(["clean up"], bench.Connection.Calls);
+        Assert.Contains(bench.Log, line => line.Contains("ShareAddressGone", StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
+    public async Task Only_my_browser_this_time_leaves_the_settings_alone()
+    {
+        await using var bench = await OpenAsync(Stage.Settings().With(SettingsRegistry.Coverage, CoverageMode.Computer));
+
+        await PressAsync(bench, HomeAction.OnlyMyBrowser);
+        Assert.IsType<Coverage.Browser>(bench.Connection.Request!.Coverage);
+        Assert.Equal(CoverageMode.Computer, bench.Data.Settings.Current.Get(SettingsRegistry.Coverage));
+
+        // Another setting must not bring the whole computer back in the middle of it.
+        bench.Tell(Homes.Connected());
+        bench.Home.Choices.Exit = "SE";
+        bench.Settle();
+        Assert.IsType<Coverage.Browser>(bench.Connection.Request!.Coverage);
+
+        bench.Tell(Snapshots.Off);
+        await bench.Home.PressCommand.ExecuteAsync(null);
+        Assert.IsType<Coverage.WholeComputer>(bench.Connection.Request!.Coverage);
+    }
+
+    [AvaloniaFact]
+    public async Task Another_way_gives_up_a_fixed_choice_and_otherwise_opens_the_list()
+    {
+        await using var bench = await OpenAsync(Stage.Settings().With(SettingsRegistry.Bridges, BridgeUse.Meek));
+        await PressAsync(bench, HomeAction.OtherWay);
+        Assert.Equal((BridgeUse.Automatic, "connect"), (bench.Data.Settings.Current.Get(SettingsRegistry.Bridges), bench.Connection.Calls[^1]));
+
+        bench.Connection.Calls.Clear();
+        await PressAsync(bench, HomeAction.OtherWay);
+        Assert.Empty(bench.Connection.Calls);
+        Assert.True(bench.Home.Choices.IsWayOpen);
+    }
+
+    /// <summary>#85: a phone or a television needs the address of this computer, and nobody finds it by themselves.</summary>
+    [AvaloniaFact]
+    public async Task The_addresses_for_other_devices_stand_on_the_page_to_be_copied()
+    {
+        await using var bench = await OpenAsync();
+        bench.Tell(Homes.Connected() with { Ports = new LocalPorts(9050, 9080, [new IPEndPoint(IPAddress.Parse("192.0.2.7"), 9050)]) });
+
+        var shared = Assert.Single(bench.Home.Ui.Shared);
+        Assert.Equal("192.0.2.7:9050 for other devices", shared.Label);
+        await bench.Home.CopyCommand.ExecuteAsync(shared.Value);
+        Assert.Equal("192.0.2.7:9050", await bench.Window.Clipboard!.TryGetTextAsync());
+
+        bench.Tell(Snapshots.Off);
+        Assert.Empty(bench.Home.Ui.Shared);
+    }
+
+    [AvaloniaFact]
+    public async Task A_new_user_gets_three_questions_and_then_the_page()
+    {
+        await using var bench = await OpenAsync(first: new FirstOpening(IsNew: true, Taken: null));
+        var first = bench.Home.First!;
+        Assert.Equal((true, false), (bench.Home.IsFirst, bench.Home.IsUsual));
+        Assert.Equal(("en", "", CoverageMode.Browser), (first.Speaks, first.Place, first.Mode));
+
+        (first.Speaks, first.Place, first.Mode) = ("de", "IR", CoverageMode.Computer);
+        bench.Settle();
+        var settings = bench.Data.Settings.Current;
+        Assert.Equal(("de", "IR", CoverageMode.Computer), (settings.Get(SettingsRegistry.Language), settings.Get(SettingsRegistry.BridgeCountry), settings.Get(SettingsRegistry.Coverage)));
+        Assert.Equal(("Verbinden", "Der ganze Computer"), (bench.Home.StartText, first.Modes[2].Text));
+
+        first.Place = "";
+        Assert.Null(bench.Data.Settings.Current.Get(SettingsRegistry.BridgeCountry));
+
+        await bench.Home.PressCommand.ExecuteAsync(null);
+        bench.Tell(Snapshots.Preparing);
+        Assert.Equal((false, true, "connect"), (bench.Home.IsFirst, bench.Home.IsUsual, bench.Connection.Calls[^1]));
+    }
+
+    [AvaloniaFact]
+    public async Task A_new_user_can_look_around_first()
+    {
+        await using var bench = await OpenAsync(first: new FirstOpening(IsNew: true, Taken: null));
+
+        bench.Home.LookAroundCommand.Execute(null);
+
+        Assert.True(bench.Home.IsUsual);
+        Assert.Equal(["clean up"], bench.Connection.Calls);
+    }
+
+    [AvaloniaFact]
+    public async Task Somebody_who_comes_from_3x_reads_what_was_taken_and_is_asked_nothing()
+    {
+        await using var bench = await OpenAsync(first: new FirstOpening(IsNew: false, Homes.Report));
+        Assert.Equal((false, false), (bench.Home.IsFirst, bench.Home.IsUsual));
+        Assert.StartsWith("Your settings and bridges from OnionHop 3 are taken over. 12 bridges", bench.Home.Sheet!.Text, StringComparison.Ordinal);
+
+        await bench.Home.LeaveSheetCommand.ExecuteAsync(null);
+
+        Assert.True(bench.Home.IsUsual);
+        Assert.Equal(["clean up"], bench.Connection.Calls);
+    }
+
+    /// <summary>Some desktops of Linux have no proxy setting. There a browser has to be told by hand, and OnionHop says how.</summary>
+    [AvaloniaFact]
+    public async Task Without_a_system_proxy_the_page_says_what_to_type_in()
+    {
+        await using var bench = await AppBench.OpenAsync(first: new FirstOpening(IsNew: true, Taken: null));
+        bench.Connection.HasSystemProxy = false;
+        await bench.App.OpenAsync(isInTray: false);
+        bench.Settle();
+        Assert.Equal("This desktop has no system proxy. OnionHop shows you what to type in.", bench.Home.First!.Modes[0].Hint);
+
+        bench.Tell(Homes.Connected() with { SystemProxyOn = false });
+        Assert.Contains("127.0.0.1:9050", bench.Home.Ui.Sentence, StringComparison.Ordinal);
+        Assert.Equal((false, false), (bench.Home.Ui.Protection.CanChange, bench.Home.IsProtected));
+        await PressAsync(bench, HomeAction.HelpWithBrowser);
+        Assert.Equal(["127.0.0.1:9050", "127.0.0.1:9080"], bench.Home.Sheet!.Values.Select(line => line.Value));
+
+        // The connection stands, so there is nothing to try again.
+        await bench.Home.LeaveSheetCommand.ExecuteAsync(null);
+        Assert.Equal(["clean up"], bench.Connection.Calls);
+    }
+
+    [AvaloniaFact]
+    public async Task A_sheet_changes_its_language_too_and_leads_to_another_try()
+    {
+        await using var bench = await OpenAsync();
+        bench.Tell(Homes.Failed(ReasonCode.EngineMissing));
+        await PressAsync(bench, HomeAction.HelpWithScanner);
+
+        bench.Data.Settings.Update(settings => settings.With(SettingsRegistry.Language, "de"));
+        bench.Settle();
+        Assert.Equal("Wenn ein Virenscanner Tor stoppt", bench.Home.Sheet!.Title);
+
+        await bench.Home.LeaveSheetCommand.ExecuteAsync(null);
+        Assert.Equal((null, "connect"), (bench.Home.Sheet, bench.Connection.Calls[^1]));
+    }
+
+    internal static HttpResponseMessage Says(string text) => new(HttpStatusCode.OK) { Content = new StringContent(text) };
+
+    private static async Task PressAsync(AppBench bench, HomeAction action) => await bench.Home.DoCommand.ExecuteAsync(new HomeButton(action, "word"));
+
+    private static async Task<AppBench> OpenAsync(AppSettings? settings = null, FirstOpening? first = null)
+    {
+        var bench = await AppBench.OpenAsync(settings, first: first);
+        await bench.App.OpenAsync(isInTray: false);
+        bench.Settle();
+        return bench;
+    }
+}

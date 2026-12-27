@@ -54,7 +54,7 @@ internal sealed class Texts
         var text = this[key];
         for (var i = 0; i < values.Length; i++)
         {
-            text = text.Replace($"{{{i}}}", values[i] is int number ? Language.Number(number) : values[i].ToString(), StringComparison.Ordinal);
+            text = text.Replace($"{{{i}}}", values[i] is int number ? Language.Number(number) : Language.Isolated($"{values[i]}"), StringComparison.Ordinal);
         }
 
         return text;

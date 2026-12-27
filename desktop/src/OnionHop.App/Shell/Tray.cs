@@ -34,7 +34,7 @@ internal sealed class Tray : IDisposable
         (_app, _look, _model) = (app, look, model);
         _pixels = OperatingSystem.IsWindows() ? (int)Math.Ceiling(Size * scaling) : OperatingSystem.IsMacOS() ? MacSize * 2 : LinuxSize;
         _open = new NativeMenuItem { Command = open };
-        _press = new NativeMenuItem { Command = model.PressCommand };
+        _press = new NativeMenuItem { Command = model.Home.PressCommand };
         _quit = new NativeMenuItem { Command = quit };
         _icon = new TrayIcon { Command = open, Menu = [_state, new NativeMenuItemSeparator(), _open, _press, new NativeMenuItemSeparator(), _quit] };
         MacOSProperties.SetIsTemplateIcon(_icon, true);
@@ -52,8 +52,8 @@ internal sealed class Tray : IDisposable
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // The last one that is told, for a new state and for a new language.
-        if (e.PropertyName == nameof(ShellViewModel.StartText)) Show();
+        // The last one that is told, for a new state and for a new language. Home has heard of both before.
+        if (e.PropertyName == nameof(ShellViewModel.StateText)) Show();
     }
 
     private void Show()
@@ -62,8 +62,8 @@ internal sealed class Tray : IDisposable
         _icon.ToolTipText = state;
         _state.Header = state;
         _open.Header = _look.Texts["tray.open"];
-        _press.Header = _model.StartText;
-        _press.IsEnabled = _model.Start.CanPress;
+        _press.Header = _model.Home.StartText;
+        _press.IsEnabled = _model.Home.Ui.Start.CanPress;
         _quit.Header = _look.Texts["tray.quit"];
         if (_shown == _model.Tone) return;
         _shown = _model.Tone;

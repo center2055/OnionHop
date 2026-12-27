@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:OnionHop.App.Controls"
+             xmlns:h="using:OnionHop.App.Home"
+             x:Class="OnionHop.App.Home.FirstStartView"
+             x:DataType="h:HomeViewModel"
+             Focusable="False">
+  <UserControl.Styles>
+    <Style Selector="StackPanel#Start">
+      <Setter Property="DockPanel.Dock" Value="Left" />
+      <Setter Property="Width" Value="216" />
+      <Setter Property="Margin" Value="0,0,28,0" />
+    </Style>
+    <Style Selector="Window.small StackPanel#Start">
+      <Setter Property="Width" Value="176" />
+      <Setter Property="Margin" Value="0,0,20,0" />
+    </Style>
+    <Style Selector="c|SettingRow > c|ChoiceBox">
+      <Setter Property="Width" Value="176" />
+    </Style>
+    <!-- Below each other instead of beside each other. -->
+    <Style Selector="Window.pico StackPanel#Start">
+      <Setter Property="DockPanel.Dock" Value="Top" />
+      <Setter Property="Width" Value="NaN" />
+      <Setter Property="Margin" Value="0,0,0,20" />
+    </Style>
+  </UserControl.Styles>
+  <Border Classes="card">
+    <DockPanel>
+      <StackPanel Name="Start" Spacing="16">
+        <TextBlock AutomationProperties.HeadingLevel="2" FontSize="17" FontWeight="SemiBold" LineHeight="24" Text="{Binding Ui.Headline}" TextWrapping="Wrap" />
+        <c:StartButton Name="FirstStartButton"
+                       HorizontalAlignment="Center"
+                       Command="{Binding PressCommand}"
+                       Content="{Binding StartText}"
+                       IsEnabled="{Binding Ui.Start.CanPress}"
+                       Look="{Binding Ui.Start.Look}"
+                       Percent="{Binding Ui.Start.Percent}" />
+        <TextBlock Classes="hint" Text="{DynamicResource first.warning}" />
+        <Button Name="LookAround" HorizontalAlignment="Left" Classes="link" Command="{Binding LookAroundCommand}" Content="{DynamicResource first.skip}" ContentTemplate="{StaticResource LeadsOn}" />
+      </StackPanel>
+      <StackPanel>
+        <TextBlock AutomationProperties.HeadingLevel="2" Classes="heading" Text="{DynamicResource first.question}" />
+        <c:ChoiceList Name="FirstModes" Margin="-10,4,0,8" AutomationProperties.Name="{DynamicResource first.question}" ItemsSource="{Binding First.Modes}" Value="{Binding First.Mode}" />
+        <c:SettingRow Title="{DynamicResource first.language}">
+          <c:ChoiceBox Name="FirstLanguage" ItemsSource="{Binding First.LanguageNames}" Value="{Binding First.Speaks}" />
+        </c:SettingRow>
+        <c:SettingRow Title="{DynamicResource first.country}" Hint="{DynamicResource first.countryHint}">
+          <c:ChoiceBox Name="FirstCountry" ItemsSource="{Binding First.Places}" Value="{Binding First.Place}" />
+        </c:SettingRow>
+        <TextBlock Margin="0,8,0,0" Classes="hint" Text="{DynamicResource first.later}" />
+      </StackPanel>
+    </DockPanel>
+  </Border>
+</UserControl>

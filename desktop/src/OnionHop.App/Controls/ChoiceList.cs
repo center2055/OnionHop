@@ -72,3 +72,9 @@ internal sealed class Segments : ChoiceList
 {
     protected override Type StyleKeyOverride => typeof(Segments);
 }
+
+/// <summary>Short words that need no line of their own.</summary>
+internal sealed class Chips : ChoiceList
+{
+    protected override Type StyleKeyOverride => typeof(Chips);
+}

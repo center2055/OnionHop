@@ -137,6 +137,9 @@ public static class Contracts
         /// <summary>The password of the proxy in front of Tor and the keys of the onion addresses, never in one of the others.</summary>
         public const string Secrets = "secrets.json";
 
+        /// <summary>When OnionHop last asked for a newer version, and the answer.</summary>
+        public const string NewestVersion = "newest-version.txt";
+
         /// <summary>Cleaned like the log. Only the newest one is kept.</summary>
         public const string CrashReport = "crash-report.txt";
     }

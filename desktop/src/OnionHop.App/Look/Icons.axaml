@@ -8,12 +8,19 @@
   <StreamGeometry x:Key="AppsSign">M3 11H11V3H3M5 5H9V9H5M13 21H21V13H13M15 15H19V19H15M3 21H11V13H3M5 15H9V19H5M13 3V11H21V3M19 9H15V5H19Z</StreamGeometry>
   <StreamGeometry x:Key="LogsSign">M5 3C3.89 3 3 3.89 3 5V19C3 20.11 3.89 21 5 21H19C20.11 21 21 20.11 21 19V5C21 3.89 20.11 3 19 3H5M5 5H19V19H5V5M7 7V9H17V7H7M7 11V13H17V11H7M7 15V17H14V15H7Z</StreamGeometry>
   <StreamGeometry x:Key="AboutSign">M11 9H13V7H11M12 20C7.59 20 4 16.41 4 12C4 7.59 7.59 4 12 4C16.41 4 20 7.59 20 12C20 16.41 16.41 20 12 20M12 2A10 10 0 0 0 2 12A10 10 0 0 0 12 22A10 10 0 0 0 22 12A10 10 0 0 0 12 2M11 17H13V11H11V17Z</StreamGeometry>
+  <StreamGeometry x:Key="NewVersionSign">M5 20H19V18H5M19 9H15V3H9V9H5L12 16L19 9Z</StreamGeometry>
   <!-- These are lines. -->
   <StreamGeometry x:Key="ForwardSign">M9.5 6L15.5 12L9.5 18</StreamGeometry>
   <StreamGeometry x:Key="DownSign">M6 9.5L12 15.5L18 9.5</StreamGeometry>
   <StreamGeometry x:Key="BackSign">M14.5 6L8.5 12L14.5 18</StreamGeometry>
   <StreamGeometry x:Key="CloseSign">M6 6L18 18 M18 6L6 18</StreamGeometry>
   <StreamGeometry x:Key="SearchSign">M4 10.5A6.5 6.5 0 1 0 17 10.5A6.5 6.5 0 1 0 4 10.5Z M15.5 15.5L20 20</StreamGeometry>
+  <StreamGeometry x:Key="ShowSign">M2.5 12C6 5.5 18 5.5 21.5 12C18 18.5 6 18.5 2.5 12Z M9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12Z</StreamGeometry>
+  <StreamGeometry x:Key="HideSign">M2.5 12C6 5.5 18 5.5 21.5 12C18 18.5 6 18.5 2.5 12Z M4.5 19.5L19.5 4.5</StreamGeometry>
+  <StreamGeometry x:Key="CopySign">M10.5 9H18.5A1.5 1.5 0 0 1 20 10.5V18.5A1.5 1.5 0 0 1 18.5 20H10.5A1.5 1.5 0 0 1 9 18.5V10.5A1.5 1.5 0 0 1 10.5 9Z M5.5 15A1.5 1.5 0 0 1 4 13.5V5.5A1.5 1.5 0 0 1 5.5 4H13.5A1.5 1.5 0 0 1 15 5.5</StreamGeometry>
+  <StreamGeometry x:Key="DoneSign">M5 12.5L10 17.5L19 7</StreamGeometry>
+  <!-- Stands for an address that is hidden, 95 by 7. -->
+  <StreamGeometry x:Key="HiddenAddress">M0 3.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z M10 3.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z M20 3.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z M34 3.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z M44 3.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z M54 3.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z M68 3.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z M78 3.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z M88 3.5a3.5 3.5 0 1 1 7 0a3.5 3.5 0 1 1 -7 0Z</StreamGeometry>
   <!-- In a field of 100 by 100. -->
   <StreamGeometry x:Key="PowerSign">M50 12V48 M27 28A34 34 0 1 0 73 28</StreamGeometry>
   <!-- The three buttons of the window, in a field of 10 by 10. -->

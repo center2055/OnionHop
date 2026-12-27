@@ -56,6 +56,17 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
     /// <param name="time">Gives the time limits of the programs that are started.</param>
     public static SystemProxy OfThisComputer(string folder, TimeProvider time) => new(PlacesHere(new ToolRunner(time)), folder, IsListening);
 
+    /// <summary>Whether there is a setting that browsers follow. Some desktops have none.</summary>
+    public async Task<bool> IsThereAsync()
+    {
+        foreach (var place in _places.Where(place => place.Role == PlaceRole.Decides))
+        {
+            if (await place.Store.ReadAsync(CancellationToken.None).ConfigureAwait(false) is not null) return true;
+        }
+
+        return false;
+    }
+
     /// <summary>While our proxy is set: ours only if it stands everywhere, else the first one that is different.</summary>
     public Task<ProxyState> ReadAsync(CancellationToken cancel) => TakeTurnAsync(async () =>
     {

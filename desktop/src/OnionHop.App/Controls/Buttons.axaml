@@ -1,4 +1,13 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:OnionHop.App.Controls">
+  <!-- For a button that leads to another page. -->
+  <DataTemplate x:Key="LeadsOn" x:DataType="x:String">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="2">
+      <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" />
+      <!-- There is room around the sign in its field. -->
+      <c:Icon Grid.Column="1" Width="15" Height="15" Margin="0,0,-5,0" VerticalAlignment="Center" Data="{StaticResource ForwardSign}" Points="True" />
+    </Grid>
+  </DataTemplate>
+
   <ControlTheme x:Key="{x:Type Button}" TargetType="Button">
     <Setter Property="Background" Value="{DynamicResource ButtonBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
@@ -68,6 +77,20 @@
       <Style Selector="^:disabled">
         <Setter Property="Foreground" Value="{DynamicResource EdgeBrush}" />
       </Style>
+    </Style>
+
+    <!-- The last line of what a field opens. -->
+    <Style Selector="^.more">
+      <Setter Property="Margin" Value="0,6,0,0" />
+      <Setter Property="Padding" Value="10,8" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource EdgeBrush}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="ContentTemplate" Value="{StaticResource LeadsOn}" />
+      <Setter Property="Foreground" Value="{DynamicResource VioletTextBrush}" />
     </Style>
 
     <!-- Leads somewhere else and stands among text. -->
