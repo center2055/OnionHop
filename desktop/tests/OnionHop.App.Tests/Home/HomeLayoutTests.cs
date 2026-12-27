@@ -1,6 +1,7 @@
 using System.Net;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using OnionHop.App.Controls;
@@ -86,6 +87,30 @@ public sealed class HomeLayoutTests
         Assert.True(Place(bench, card).Contains(Place(bench, shown)), $"{Place(bench, shown)} is not in {Place(bench, card)}.");
         // One of version 6 is as wide as the card and no wider, so there its letters cannot be the largest.
         if (address.Contains('.')) Assert.All(texts.Where(text => text != shown), other => Assert.True(Place(bench, other).Height < Place(bench, shown).Height));
+    }
+
+    /// <summary>The headline stands in a box of its own that makes long ones smaller, and in a small window that box cut its Persian letters off below.</summary>
+    [AvaloniaTheory]
+    [InlineData(1000, 680)]
+    [InlineData(760, 560)]
+    public async Task No_text_loses_what_stands_below_its_line(double width, double height)
+    {
+        await using var bench = await AppBench.OpenAsync(Stage.Settings("fa"));
+        bench.Outside.Answer = _ => HomeViewModelTests.Says("192.0.2.144");
+        (bench.Window.MinWidth, bench.Window.MinHeight, bench.Window.Width, bench.Window.Height) = (0, 0, width, height);
+        bench.Window.Show();
+        bench.Settle();
+        await bench.Home.ToggleAddressCommand.ExecuteAsync(null);
+        bench.Settle();
+
+        // What scrolls may cut off, because the rest can be scrolled to.
+        var cut =
+            from text in Visible<TextBlock>(bench)
+            let below = new Point(0, text.Bounds.Height + (text.LineHeight / 4))
+            from box in text.GetSelfAndVisualAncestors().TakeWhile(box => box is not ScrollContentPresenter).OfType<Control>()
+            where box.ClipToBounds && text.TranslatePoint(below, box)!.Value.Y > box.Bounds.Height
+            select $"{text.Text} is cut off by {box.GetType().Name}";
+        Assert.Empty(cut.Distinct());
     }
 
     private static IEnumerable<(string Name, Snapshot Now)> States()

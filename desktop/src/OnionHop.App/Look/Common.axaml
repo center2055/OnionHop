@@ -20,8 +20,8 @@
   <Style Selector=":is(TemplatedControl)">
     <Setter Property="ClipToBounds" Value="False" />
   </Style>
-  <!-- Persian letters have dots below the line. Without them it is another word. -->
-  <Style Selector=":is(TextBlock)">
+  <!-- Persian letters have dots below the line. Without them it is another word. The box makes long words smaller. -->
+  <Style Selector=":is(TextBlock), Viewbox">
     <Setter Property="ClipToBounds" Value="False" />
   </Style>
   <Style Selector=":is(Control)">
