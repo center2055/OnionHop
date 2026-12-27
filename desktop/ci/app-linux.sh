@@ -185,7 +185,7 @@ picture 5-address
 # A press on the first relay opens the list of the bridges. Here a list is a window of its own, and the tests do not have those.
 # It covers a part of the card that is empty otherwise, so there is more than one colour then.
 eval "$(xdotool search --onlyvisible --name '^OnionHop$' getwindowgeometry --shell)"
-covered() { [ "$(import -window root -crop "300x30+$((X + 620))+$((Y + 175))" png:- | identify -format %k -)" -gt 1 ] && echo yes || echo no; }
+covered() { [ "$(import -window root -crop "300x20+$((X + 620))+$((Y + 172))" png:- | identify -format %k -)" -gt 1 ] && echo yes || echo no; }
 check "no list is open" no "$(covered)"
 xdotool mousemove $((X + 500)) $((Y + 257)) click 1
 sleep 1
