@@ -2,9 +2,9 @@ name: Desktop app
 
 # Opens the window of OnionHop V4 on a real desktop of Windows and on a virtual one of Linux, connects with the real Tor and
 # ends it in every way: a second start, close, the end of the session, signals, a crash. In between it reads the page as a
-# screen reader does: relays, address, amounts, New Identity, another country, new bridges after a failure. The first step also compares the
-# stored pictures of the controls on both systems. Start it from the Actions tab after a change of the start or of the end
-# of the app, or push the change to a ci/v4-app branch.
+# screen reader does: relays, address, amounts, New Identity, another country, new bridges after a failure. The first step
+# also compares the stored pictures of the controls on both systems. Start it from the Actions tab after a change of the
+# app, or push the change to a ci/v4-app branch.
 #
 # It always ends green, because GitHub sends a mail for every failed run. Look at the summary and at the pictures.
 on:
