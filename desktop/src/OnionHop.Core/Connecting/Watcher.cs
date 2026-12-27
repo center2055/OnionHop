@@ -37,6 +37,9 @@ internal sealed class Watcher : IAsyncDisposable
     /// </summary>
     private static readonly ImmutableArray<TimeSpan> WithoutInternet = [TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60)];
 
+    /// <summary>A computer that is only busy does not hold up a tick for so long.</summary>
+    private static readonly TimeSpan OnlyInStandby = TimeSpan.FromSeconds(30);
+
     private const int TicksBetweenProxyLooks = 5;
 
     private readonly RunContext _run;
@@ -52,6 +55,7 @@ internal sealed class Watcher : IAsyncDisposable
     private Task<Look>? _look;
     private CancellationTokenSource? _stopLook;
     private DateTimeOffset _nextLook;
+    private DateTimeOffset _lastTick;
     private DateTimeOffset _nextOtherExit;
     private int _looksWithoutInternet;
     private int _ticks;
@@ -77,14 +81,18 @@ internal sealed class Watcher : IAsyncDisposable
     /// <exception cref="ReasonException">The tunnel is gone for good, so programs are not led into Tor any more.</exception>
     public async Task<WatchEnd> StayAsync()
     {
+        _lastTick = _run.Parts.Time.GetUtcNow();
         using var clock = new PeriodicTimer(BetweenTicks, _run.Parts.Time);
         if (_link.Session.Exited.IsCompleted) return new WatchEnd.Lost(await _link.Session.Exited.ConfigureAwait(false));
+
+        // Tor is paused until a new plan is in place, so a look would find it dead.
+        _isTunnelAway = _run.Cover.IsTunnelComingBack;
 
         // What has happened until now comes first. The tunnel can be gone again already.
         if (await HearAllAsync().ConfigureAwait(false) is { } early) return early;
         _renewal = _run.Parts.Bridges.KeepFresh(_request.Expert.SocksPort, _run.Ways.Country, _over.Token);
         ShowLink();
-        if (_look is null && _nextLook == default) BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, _link.Seen?.Check, _link.Seen?.Route, cancel));
+        if (_look is null && _nextLook == default && !_isTunnelAway) BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, _link.Seen?.Check, _link.Seen?.Route, cancel));
         var tick = clock.WaitForNextTickAsync(_over.Token).AsTask();
         var said = _run.Inbox.WaitToReadAsync(_over.Token).AsTask();
         while (true)
@@ -117,6 +125,11 @@ internal sealed class Watcher : IAsyncDisposable
 
     private async Task<WatchEnd?> TickAsync()
     {
+        // The computer was in standby. The network can be another one now, and the connections of Tor are dead.
+        var before = _lastTick;
+        _lastTick = _run.Parts.Time.GetUtcNow();
+        if (_lastTick - before > OnlyInStandby) await LetNetworkSettleAsync().ConfigureAwait(false);
+
         if (await _link.Session.ReadTrafficAsync(_over.Token).ConfigureAwait(false) is { } traffic) _run.Tell(now => now with { Traffic = traffic });
         if (++_ticks % TicksBetweenProxyLooks == 0) await _run.Cover.LookAsync(_over.Token).ConfigureAwait(false);
         if (_look is not null || _isTunnelAway) return null;
@@ -181,10 +194,7 @@ internal sealed class Watcher : IAsyncDisposable
                 return end;
 
             case RunEvent.NetworkChanged:
-                // What runs now would only see how the old network goes away.
-                await StopLookAsync().ConfigureAwait(false);
-                _looksWithoutInternet = 0;
-                _nextLook = _run.Parts.Time.GetUtcNow() + UntilNetworkSettles;
+                await LetNetworkSettleAsync().ConfigureAwait(false);
                 return null;
 
             case RunEvent.TunnelAway:
@@ -205,6 +215,14 @@ internal sealed class Watcher : IAsyncDisposable
             default:
                 throw new InvalidOperationException($"Nobody knows what to do with {said.GetType().Name}.");
         }
+    }
+
+    /// <summary>What runs now would only see how the old network goes away.</summary>
+    private async Task LetNetworkSettleAsync()
+    {
+        await StopLookAsync().ConfigureAwait(false);
+        _looksWithoutInternet = 0;
+        _nextLook = _run.Parts.Time.GetUtcNow() + UntilNetworkSettles;
     }
 
     /// <summary>A wish that cannot be had leaves everything as it is.</summary>

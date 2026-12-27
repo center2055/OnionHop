@@ -1,0 +1,210 @@
+using OnionHop.Core.Connecting;
+using OnionHop.Core.Computer;
+using OnionHop.Tunnel;
+
+namespace OnionHop.Tests.Connecting;
+
+/// <summary>What gives a tunnel that stands a new plan, what the user hears of it, and what leaves it alone.</summary>
+public sealed class TunnelChangeTests
+{
+    private static readonly AppRule Mail = new(new AppMatcher(MatchKind.Name, "mail.exe"), TrafficPath.Tor);
+
+    /// <summary>The tunnel starts its program again for a new plan. Meanwhile Tor waits, and programs were past it if nothing is blocked.</summary>
+    [Theory]
+    [InlineData("apps", false)]
+    [InlineData("apps", true)]
+    [InlineData("sites", false)]
+    [InlineData("mode", false)]
+    [InlineData("home", false)]
+    public async Task A_change_of_what_goes_through_Tor_gives_a_new_plan_and_says_if_programs_were_outside(string what, bool block)
+    {
+        await using var bench = new ConnectionBench();
+        var first = ConnectionBench.Whole with { Block = block };
+        await bench.ConnectedAsync(first);
+        await bench.UntilAsync(shot => shot.Notices == (block ? ConnectionNotices.None : ConnectionNotices.OldConnections));
+        var before = bench.Calls.All.Length;
+
+        Assert.Null(await bench.ApplyAsync(what switch
+        {
+            "apps" => first with { Coverage = new Coverage.WholeComputer([Mail]) },
+            "sites" => first with { Sites = [new SiteRule(SiteKind.Domain, "bank.example", TrafficPath.Direct)] },
+            "mode" => first with { Coverage = new Coverage.SomeApps([Mail]) },
+            _ => first with { AllowHomeNetwork = !first.AllowHomeNetwork },
+        }));
+
+        await bench.RunUntilAsync(shot => bench.Calls.All.Skip(before).Contains("check tunnel") && shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes }, step: 0);
+        Assert.Equal(
+            ["pause Tor", block ? "start tunnel with block" : "start tunnel", "let Tor go on", "check traffic", "Tor is ready", "check tunnel"],
+            bench.Calls.All[before..].Take(6));
+        Assert.Equal(!block, bench.Service.Current.Notices.HasFlag(ConnectionNotices.WereOutside));
+        Assert.Single(bench.Engine.Starts);
+        Assert.Contains(bench.Shown[^10..], shot => shot.Tunnel == TunnelCarrying.No);
+    }
+
+    /// <summary>Tor may need a push after the pause, as after an end of the tunnel program. That is no failure of the new plan.</summary>
+    [Fact]
+    public async Task After_a_new_plan_Tor_gets_the_same_patience_as_after_an_end_of_the_tunnel_program()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+        await bench.RunForAsync(3);
+        var checks = 0;
+        bench.OnCheck = cancel => ++checks == 1 ? ConnectionBench.HangAsync(cancel) : Task.FromResult<Reason?>(null);
+        var before = bench.Calls.All.Length;
+
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.Whole with { Coverage = new Coverage.WholeComputer([Mail]) }));
+        await bench.RunUntilAsync(shot => checks > 1 && shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes });
+
+        Assert.Equal(2, bench.Calls.All[before..].Count(call => call == "pause Tor"));
+        Assert.Single(bench.Engine.Starts);
+        Assert.DoesNotContain("Failed", bench.States);
+    }
+
+    /// <summary>Else the names of devices at home would go to Tor, and the printer is gone.</summary>
+    [Fact]
+    public async Task Another_network_with_other_endings_gives_a_new_plan_once_it_has_settled()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Network.SearchDomains = ["fritz.box"];
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+        await bench.RunForAsync(3);
+
+        bench.Network.SearchDomains = ["corp"];
+        bench.Network.MoveTo(new NetworkKey("work"));
+        await Task.Delay(20, TestContext.Current.CancellationToken);
+        Assert.Single(bench.Helper.Plans);
+        await bench.RunUntilAsync(shot => bench.Helper.Plans.Count == 2 && shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes });
+
+        Assert.Equal(["fritz.box", "corp"], bench.Helper.Plans.Select(plan => Assert.Single(plan.Names.HomeSuffixes)));
+        Assert.Single(bench.Engine.Starts);
+    }
+
+    /// <summary>
+    /// For a moment there is no network at all, and a strange one calls itself like a website. A new plan each time would
+    /// cut every connection for nothing.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("site.example")]
+    [InlineData("fritz.box")]
+    public async Task A_network_that_brings_no_new_ending_leaves_the_tunnel_alone(string? ending)
+    {
+        await using var bench = new ConnectionBench();
+        bench.Network.SearchDomains = ["fritz.box"];
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+        await bench.RunForAsync(3);
+
+        bench.Network.SearchDomains = ending is null ? [] : [ending];
+        bench.Network.MoveTo(new NetworkKey("train"));
+        await bench.RunForAsync(10);
+
+        Assert.Single(bench.Helper.Plans);
+        Assert.Equal(TunnelCarrying.Yes, bench.Service.Current.Tunnel);
+    }
+
+    /// <summary>The network can be another one after the lid was closed, and no event tells it. The tunnel itself stays.</summary>
+    [Fact]
+    public async Task After_a_standby_it_is_looked_at_once_whether_the_connection_still_carries()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+        await bench.RunForAsync(5);
+        var before = bench.Calls.All.Length;
+
+        // Shorter than the time between two looks.
+        bench.Time.Advance(TimeSpan.FromMinutes(2));
+        await bench.RunUntilAsync(_ => bench.Calls.All.Skip(before).Contains("check traffic"), most: 10);
+
+        Assert.DoesNotContain(bench.Calls.All[before..], call => call.Contains("tunnel", StringComparison.Ordinal) && call != "check tunnel");
+        Assert.Single(bench.Engine.Starts);
+    }
+
+    /// <summary>The tunnel keeps one connection for all questions for names, and nobody could see that it stayed at the old relays.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_new_identity_also_counts_for_the_names_of_the_tunnel(bool withTunnel)
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(withTunnel ? ConnectionBench.Whole : ConnectionBench.Request);
+
+        Assert.IsType<NewRouteResult.Taken>(await bench.Service.NewRouteAsync());
+
+        Assert.Equal(withTunnel, bench.Calls.All.Contains($"take a new route for {TunnelLogins.ForNames}"));
+    }
+
+    /// <summary>Who has the rule for one program wants another route for that one alone.</summary>
+    [Fact]
+    public async Task A_new_route_for_one_program_leaves_the_names_alone()
+    {
+        await using var bench = new ConnectionBench();
+        bench.TunnelApps = [new AppRoute(Mail.App, TrafficPath.Tor, "a1B2")];
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+
+        Assert.IsType<NewRouteResult.Taken>(await bench.Service.NewRouteAsync(Mail.App));
+
+        Assert.DoesNotContain($"take a new route for {TunnelLogins.ForNames}", bench.Calls.All);
+    }
+
+    /// <summary>On Windows a tool that switches off parts of IPv6 (#81). The tunnel works with IPv4 alone, so that is no failure.</summary>
+    [Fact]
+    public async Task A_system_that_refuses_IPv6_is_a_notice_and_no_failure()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Helper.OnCall = (call, _) =>
+        {
+            if (call == "start tunnel") bench.Helper.Say(new HelperEvent.CoreExited(1, CoreProblem.Ipv6AddressRefused));
+            return Task.CompletedTask;
+        };
+
+        var shot = await bench.ConnectedAsync(ConnectionBench.Whole);
+        shot = await bench.UntilAsync(shot => shot.Tunnel == TunnelCarrying.Yes);
+
+        Assert.True(shot.Notices.HasFlag(ConnectionNotices.NoIpv6InTunnel));
+        await bench.DisconnectAsync();
+        Assert.Equal(ConnectionNotices.None, bench.Service.Current.Notices);
+    }
+
+    /// <summary>The proxy of a VPN or of a tool that is gone. Programs reach it before the tunnel sees them (3.7.5).</summary>
+    [Fact]
+    public async Task With_a_tunnel_the_proxy_of_somebody_else_is_told_and_left_alone()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Proxy.State = new ProxyState("127.0.0.1:7890", null, null);
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+        await bench.UntilAsync(shot => shot.Notices.HasFlag(ConnectionNotices.ForeignProxy));
+
+        bench.Proxy.State = new ProxyState(null, null, null);
+        await bench.RunUntilAsync(shot => !shot.Notices.HasFlag(ConnectionNotices.ForeignProxy));
+        bench.Proxy.State = new ProxyState("127.0.0.1:7890", null, null);
+        await bench.RunUntilAsync(shot => shot.Notices.HasFlag(ConnectionNotices.ForeignProxy));
+
+        Assert.DoesNotContain(bench.Calls.All, call => call.StartsWith("set proxy", StringComparison.Ordinal));
+        Assert.Single(bench.Calls.All, "stop search for a proxy");
+    }
+
+    /// <summary>Whoever cannot switch it off is still better off with a tunnel than without one.</summary>
+    [Fact]
+    public async Task A_search_for_a_proxy_that_cannot_be_stopped_is_no_failure()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Proxy.AnswerToStopSearch = new Reason(ReasonCode.SystemProxyNotSet, "no");
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+        await bench.RunUntilAsync(_ => bench.Log.Any(line => line.StartsWith("The system goes on searching for a proxy", StringComparison.Ordinal)), step: 0);
+        Assert.Equal(TunnelCarrying.Yes, bench.Service.Current.Tunnel);
+    }
+
+    /// <summary>Nobody should say yes to a question for rights if the wish then cannot be had. What stands goes on.</summary>
+    [Fact]
+    public async Task A_change_to_something_that_this_version_cannot_do_is_refused_and_the_tunnel_stays()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+        bench.NoTunnel = new Reason(ReasonCode.NotInThisVersion, "To block the internet");
+
+        Assert.Equal(ReasonCode.NotInThisVersion, (await bench.ApplyAsync(ConnectionBench.Blocked))?.Code);
+
+        await bench.RunForAsync(2);
+        Assert.Equal((TunnelCarrying.Yes, 1), (bench.Service.Current.Tunnel, bench.Helper.Plans.Count));
+    }
+}

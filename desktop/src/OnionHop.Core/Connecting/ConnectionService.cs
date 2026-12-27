@@ -191,6 +191,9 @@ public sealed class ConnectionService : IAsyncDisposable
                 if (_stop is null) Start(connect.Request);
                 else if (TakesWishes) PassOn(connect.Request);
                 else _next = connect.Request;
+
+                // A repair can stand at the question for the rights for minutes, and the click counts more.
+                if (_stop is not null && _run is null) _cancel = _stop.CancelAsync();
                 connect.Taken.SetResult(true);
                 break;
 
@@ -214,7 +217,7 @@ public sealed class ConnectionService : IAsyncDisposable
                 break;
 
             case Command.Repair repair when _stop is not null || _closing:
-                repair.Answer.SetResult(new Reason(ReasonCode.NotUndone, "Not while a connection stands"));
+                repair.Answer.SetResult(new Reason(ReasonCode.NotUndone, _run is null ? "It is being put back just now" : "Not while a connection stands"));
                 break;
 
             case Command.Repair repair:

@@ -68,8 +68,8 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     public bool Fits(ConnectionRequest request) => _standing is { IsUp: true } standing && !RequestChange.Between(standing.Request, request).Tunnel;
 
     /// <summary>
-    /// It has just got a new plan, for which its program had to start again. Tor was paused meanwhile and needs a moment, so
-    /// the news that the tunnel is back leads to the check.
+    /// It has just got a new plan while Tor was there. Tor was paused meanwhile and needs a moment, so the news that the
+    /// tunnel is back leads to the check, with all the patience that Tor needs then.
     /// </summary>
     public bool IsComingBack => _isComingBack;
 
@@ -91,10 +91,12 @@ internal sealed class TunnelKeeper : IAsyncDisposable
         var plan = _parts.Plan(needs);
         await BeforeOwnChangeAsync().ConfigureAwait(false);
         var standing = _standing = new Standing(plan, request, IsUp: false);
-        var hasTor = before is { IsUp: true } && _isTorReady;
-        if (hasTor)
+        if (_isComingBack = before is { IsUp: true } && _isTorReady)
         {
+            // The helper starts its program again for this, which is the same for Tor as an end of that program. What it
+            // says next, that the tunnel runs, lets Tor go on.
             _tell(now => now with { Tunnel = TunnelCarrying.No });
+            await InTurnAsync(() => _isAway = true).ConfigureAwait(false);
             await _engine.PauseAsync().ConfigureAwait(false);
             _isTorReady = false;
         }
@@ -105,12 +107,6 @@ internal sealed class TunnelKeeper : IAsyncDisposable
         _standing = standing with { IsUp = true };
         var isNews = request.Block ? ConnectionNotices.None : before is null ? ConnectionNotices.OldConnections : before is { IsUp: true, Request.Block: false } ? ConnectionNotices.WereOutside : ConnectionNotices.None;
         _tell(now => now with { TrafficBlocked = request.Block, Notices = now.Notices & ~ConnectionNotices.BlockDamaged | isNews });
-        if (hasTor)
-        {
-            _isComingBack = true;
-            await _engine.GoOnAsync().ConfigureAwait(false);
-            _post(new RunEvent.TunnelBack());
-        }
 
         // A helper that has just started its program knows of no Tor.
         if (_isTorReady) await SendTorReadyAsync().WaitAsync(cancel).ConfigureAwait(false);
@@ -139,6 +135,7 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     /// </summary>
     public void TellTorGone()
     {
+        _isComingBack = false;
         if (!_isTorReady) return;
         _isTorReady = false;
         if (_standing is not null) _ = SendTorReadyAsync();
@@ -286,7 +283,7 @@ internal sealed class TunnelKeeper : IAsyncDisposable
 
             // A helper that has just started has put back what an earlier one had left. What it could not it says next.
             case HelperEvent.Welcome:
-                _tell(now => now with { RepairNeeded = false, CleanUpNeeded = now.RepairNeeded ? now.SystemProxyOn : now.CleanUpNeeded });
+                _tell(now => now with { RepairNeeded = false, CleanUpNeeded = now.CleanUpNeeded && !now.RepairNeeded });
                 break;
 
             case HelperEvent.NotUndone(var what):
