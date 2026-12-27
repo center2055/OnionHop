@@ -191,16 +191,21 @@ internal sealed class RunningApp : IDisposable
     {
         _isOnlyBrowser = onlyBrowser;
         _home.TellNotTaken(null);
-        return Request();
+        var settled = Settle();
+        TellUnused(settled);
+        return settled.Request;
     }
 
-    private ConnectionRequest Request()
+    private SettledRequest Settle()
     {
         var settings = _isOnlyBrowser ? Settings.With(SettingsRegistry.Coverage, CoverageMode.Browser) : Settings;
-        var settled = RequestFrom.Settings(settings, _parts.Data.Bridges.Current, _parts.Cards);
+        return RequestFrom.Settings(settings, _parts.Data.Bridges.Current, _parts.Cards);
+    }
+
+    private void TellUnused(SettledRequest settled)
+    {
         foreach (var unused in settled.Unused) _parts.Log($"{unused.Setting.Key} does not count in this connection: {unused.Why}");
         _home.TellUnused(settled.Unused);
-        return settled.Request;
     }
 
     private void ShowMinimized()
@@ -256,7 +261,9 @@ internal sealed class RunningApp : IDisposable
         Reason? refusal;
         try
         {
-            refusal = await _parts.Connection.ApplyAsync(Request());
+            var settled = Settle();
+            refusal = await _parts.Connection.ApplyAsync(settled.Request);
+            if (refusal is null) TellUnused(settled);
         }
         catch (ReasonException error)
         {

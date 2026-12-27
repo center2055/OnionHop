@@ -13,6 +13,7 @@ using OnionHop.App.Tests.Shell;
 using OnionHop.App.Tests.Start;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
+using OnionHop.Tunnel;
 
 namespace OnionHop.App.Tests.Home;
 
@@ -213,6 +214,25 @@ public sealed class HomeViewModelTests
         bench.Home.Choices.Mode = CoverageMode.Browser;
         bench.Settle();
         Assert.Equal("Websites see the address of the exit, not yours.", bench.Home.Ui.Sentence);
+    }
+
+    [AvaloniaFact]
+    public async Task Rules_for_websites_that_do_not_count_are_said_as_long_as_the_connection_leaves_them_out()
+    {
+        await using var bench = await OpenAsync(Homes.Settings().With(SettingsRegistry.Sites, [new SiteRule(SiteKind.Domain, "example.org", TrafficPath.Direct)]));
+        await bench.Home.PressCommand.ExecuteAsync(null);
+        bench.Tell(Homes.Connected());
+        Assert.EndsWith("Your website rules do not count in this mode.", bench.Home.Ui.Note, StringComparison.Ordinal);
+
+        bench.Connection.NotTaken = new Reason(ReasonCode.NotInThisVersion);
+        bench.Home.Choices.Mode = CoverageMode.Computer;
+        bench.Settle();
+        Assert.EndsWith("Your website rules do not count in this mode.", bench.Home.Ui.Note, StringComparison.Ordinal);
+
+        bench.Connection.NotTaken = null;
+        bench.Home.Choices.Exit = "SE";
+        bench.Settle();
+        Assert.DoesNotContain("do not count", bench.Home.Ui.Note, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]

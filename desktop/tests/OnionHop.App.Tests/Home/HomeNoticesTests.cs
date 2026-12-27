@@ -90,6 +90,9 @@ public sealed class HomeNoticesTests
         Assert.Equal("Other apps connect without Tor. Your website rules do not count in this mode.", Homes.Show(Homes.Connected(), facts: facts).Note);
         Assert.Equal("", Homes.Show(Snapshots.Off, facts: facts).Note);
 
+        // On the way out of the tunnel they still count for a moment.
+        Assert.DoesNotContain("do not count", Homes.Show(Homes.Connected(new Coverage.WholeComputer([])), facts: facts).Note, StringComparison.Ordinal);
+
         var others = Homes.Facts with { Unused = [new UnusedSetting(SettingsRegistry.TryFirst, WhyUnused.WayIsChosen)] };
         Assert.Equal("Other apps connect without Tor.", Homes.Show(Homes.Connected(), facts: others).Note);
     }
@@ -106,6 +109,9 @@ public sealed class HomeNoticesTests
         Assert.Equal(("Address not known", "ArtiHop does not tell it", false), (home.Address.Text, home.Address.Hint, home.Address.CanAsk));
         var refresh = home.Buttons.Single(button => button.Action == HomeAction.LookUpAddress);
         Assert.Equal((false, "ArtiHop does not tell it"), (refresh.CanPress, refresh.Tip));
+
+        // It is chosen, and the engine before it still runs.
+        Assert.False(HomeAddress.CanAsk(new HomeCase(Homes.Connected(), Homes.Settings().With(SettingsRegistry.Engine, TorEngineKind.ArtiHop), Homes.Facts)));
     }
 
     /// <summary>Nothing can close it yet (step 23), and the sentence says what to do.</summary>
