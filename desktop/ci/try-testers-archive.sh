@@ -72,10 +72,10 @@ else
   folder="$work/$(basename "$archive" .tar.gz)"
   tar -xzf "$archive" -C "$work"
   mkdir "$work/home" "$work/tmp"
+  before=$(contents "$folder")
   # The user may write everywhere here. So if the program puts something beside itself, it is seen.
   sudo chown -R 5000:5000 "$folder" "$work/home" "$work/tmp"
   chmod 755 "$work"
-  before=$(contents "$folder")
   : > "$work/out.txt"
   docker pull -q debian:stable-slim > /dev/null
   check "the small Debian has no libicu" 0 "$(docker run --rm debian:stable-slim sh -c 'ls /usr/lib/*/libicu* 2> /dev/null | wc -l')"
