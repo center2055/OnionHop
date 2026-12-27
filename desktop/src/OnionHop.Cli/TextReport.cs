@@ -1,0 +1,138 @@
+using System.Globalization;
+using OnionHop.Core.Connecting;
+
+namespace OnionHop.Cli;
+
+/// <summary>One line for people. A problem goes to the errors.</summary>
+internal sealed record ReportLine(string Text, bool IsProblem = false);
+
+/// <summary>Makes text from snapshots, and nothing else.</summary>
+internal static class TextReport
+{
+    /// <summary>What is new since the snapshot before.</summary>
+    public static IEnumerable<ReportLine> News(Snapshot before, Snapshot now)
+    {
+        foreach (var attempt in now.Attempts.Where(attempt => attempt.Result == AttemptResult.Failed && !before.Attempts.Contains(attempt)))
+        {
+            yield return new($"{Sentences.Of(attempt.Way)} did not work after {Seconds(attempt.Elapsed)}: {(attempt.Reason is { } why ? Sentences.Of(why) : "")}");
+        }
+
+        if (OfState(before, now) is { } line) yield return line;
+        if (now.State is not ConnectionState.Connected connected) yield break;
+
+        var wasConnected = before.State as ConnectionState.Connected;
+        if (wasConnected is null)
+        {
+            if (now.Ports?.Shared is { IsDefaultOrEmpty: false } shared)
+            {
+                yield return new($"Shared with your network: SOCKS {string.Join(", ", shared)}. Anyone who can reach it can use it.");
+            }
+        }
+        else if (connected.Exit is { } exit && exit != wasConnected.Exit)
+        {
+            yield return new($"Tor exit IP: {exit.Address}");
+        }
+
+        if (now is { Coverage: Coverage.Browser, SystemProxyOn: false } && (wasConnected is null || before.SystemProxyOn))
+        {
+            yield return new($"The proxy of the system is not set, so tell your programs where Tor is: {Ports(now)}", IsProblem: true);
+        }
+
+        if (now.Tunnel is TunnelCarrying.No or TunnelCarrying.NotSure && (wasConnected is null || now.Tunnel != before.Tunnel))
+        {
+            yield return new(now.Tunnel == TunnelCarrying.No ? "Nothing goes through the tunnel." : "It is not certain that everything goes through the tunnel.", IsProblem: true);
+        }
+    }
+
+    /// <summary>All there is to know, for status.</summary>
+    public static IEnumerable<string> Dashboard(Snapshot now, DateTimeOffset time)
+    {
+        yield return Row("State", StateOf(now.State));
+        if (now.State is ConnectionState.Connecting { Now: var attempt }) yield return Row("Progress", $"{attempt.Percent} percent, {Sentences.Of(attempt.Reached)}");
+        if (now.State is ConnectionState.Failed { Report.Main: var failure }) yield return Row("Reason", Sentences.Of(failure));
+        if (now.State is ConnectionState.Connected { Way: var way }) yield return Row("Way", Sentences.Of(way));
+        yield return Row("Public IP", ExitOf(now));
+        if (now.Ports is { } ports)
+        {
+            yield return Row("SOCKS", $"127.0.0.1:{ports.Socks}");
+            yield return Row("HTTP", ports.Http is { } http ? $"127.0.0.1:{http}" : "off");
+            if (!ports.Shared.IsDefaultOrEmpty) yield return Row("LAN", string.Join(", ", ports.Shared));
+        }
+
+        yield return Row("System proxy", now.SystemProxyOn ? "on" : "off");
+        if (now.State is ConnectionState.Connected { Since: var since }) yield return Row("Uptime", Duration(time - since));
+        if (now.Traffic is { } traffic) yield return Row("Traffic", $"down {Bytes(traffic.Down)}   up {Bytes(traffic.Up)}");
+        if (now.CleanUpNeeded) yield return Row("Attention", "something on this computer could not be put back");
+
+        static string Row(string name, string value) => $"  {name,-12}: {value}";
+    }
+
+    /// <summary>The most important of it in one line, for watch.</summary>
+    public static string Short(Snapshot now) => string.Join("   ",
+    [
+        StateOf(now.State),
+        $"IP {ExitOf(now)}",
+        .. now.Traffic is { } traffic ? [$"down {Bytes(traffic.Down)}", $"up {Bytes(traffic.Up)}"] : Array.Empty<string>(),
+    ]);
+
+    private static ReportLine? OfState(Snapshot before, Snapshot now) => now.State switch
+    {
+        _ when now.State == before.State => null,
+        ConnectionState.Off => new(before.State is ConnectionState.Disconnecting ? "Disconnected." : "The connection is over."),
+        ConnectionState.NeedsPermission => new("Waiting for the rights of an administrator..."),
+        ConnectionState.Preparing { Step: var step } => new(step switch
+        {
+            PrepareStep.Files => "Preparing Tor...",
+            PrepareStep.Network => "Looking at the network...",
+            _ => "Looking for bridges...",
+        }),
+        ConnectionState.Connecting { Now: var attempt, Planned: var planned } => OfAttempt((before.State as ConnectionState.Connecting)?.Now, attempt, planned),
+        ConnectionState.Checking => before.State is ConnectionState.Checking ? null : new("Checking whether data comes through Tor..."),
+        ConnectionState.Connected connected => before.State is ConnectionState.Connected ? null : new(OfConnected(now, connected)),
+        ConnectionState.Reconnecting { Cause: var cause } =>
+            before.State is ConnectionState.Reconnecting old && old.Cause == cause ? null : new($"The connection was lost and is being made again. {Sentences.Of(cause)}", IsProblem: true),
+        ConnectionState.NoInternet => before.State is ConnectionState.NoInternet ? null : new("There is no internet right now. OnionHop goes on when it is back.", IsProblem: true),
+        ConnectionState.Failed { Report.Main: var reason } => new($"Not connected. {Sentences.Of(reason)}", IsProblem: true),
+        _ => null,
+    };
+
+    private static ReportLine? OfAttempt(Attempt? before, Attempt now, int planned)
+    {
+        if (before?.Number != now.Number) return new($"[{now.Number}/{planned}] {Sentences.Of(now.Way)}");
+        return before.Reached == now.Reached ? null : new($"  {now.Percent} percent, {Sentences.Of(now.Reached)}");
+    }
+
+    /// <summary>The same words as in 3.13, because scripts wait for them.</summary>
+    private static string OfConnected(Snapshot now, ConnectionState.Connected connected)
+    {
+        var took = now.Attempts.IsDefaultOrEmpty ? "" : $" after {Seconds(connected.Since - now.Attempts[0].StartedAt)}";
+        return $"Connected via {Sentences.Of(connected.Way)}{took}.  IP {connected.Exit?.Address.ToString() ?? "still being looked up"}   {Ports(now)}";
+    }
+
+    private static string Ports(Snapshot now) => now.Ports is { } ports
+        ? $"SOCKS 127.0.0.1:{ports.Socks}" + (ports.Http is { } http ? $"   HTTP 127.0.0.1:{http}" : "")
+        : "";
+
+    private static string StateOf(ConnectionState state) => state switch
+    {
+        ConnectionState.Checking => "Checking whether data comes through Tor",
+        ConnectionState.Reconnecting => "Connecting again",
+        ConnectionState.NoInternet => "No internet, waiting for it",
+        ConnectionState.Failed => "Not connected",
+        _ => StatusWords.Of(state),
+    };
+
+    private static string ExitOf(Snapshot now) => (now.State as ConnectionState.Connected)?.Exit is { } exit ? $"{exit.Address}{(exit.Country is null ? "" : $" ({exit.Country})")}" : "--";
+
+    private static string Seconds(TimeSpan time) => $"{Math.Max(0, time.TotalSeconds).ToString("0", CultureInfo.InvariantCulture)} s";
+
+    private static string Duration(TimeSpan time) => $"{(long)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}";
+
+    private static string Bytes(long count)
+    {
+        string[] units = ["B", "KB", "MB", "GB"];
+        var (value, unit) = ((double)count, 0);
+        for (; value >= 1000 && unit < units.Length - 1; unit++) value /= 1000;
+        return $"{value.ToString(unit == 0 ? "0" : "0.0", CultureInfo.InvariantCulture)} {units[unit]}";
+    }
+}
