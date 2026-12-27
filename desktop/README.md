@@ -56,6 +56,18 @@ scripts change the machine and refuse to run anywhere else.
 GitHub builds every push to `v4` and `master` that changes this folder. On `v4` a red job does not fail the run, so
 look at the summary of the run.
 
+The pictures of the controls and of the window are stored in `tests/OnionHop.App.Tests/Pictures`, in English, German and
+Persian, dark and light, with small and large letters. A picture that differs is written to
+`artifacts/bin/OnionHop.App.Tests/release/pictures`. If the look changes on purpose, store them anew and look at each one:
+
+```
+ONIONHOP_NEW_PICTURES=1 bash ci/build-and-test.sh It_looks_as
+```
+
+`.github/workflows/desktop-app.yml` opens the real window on Windows and on a virtual desktop of Linux, connects with the
+real Tor and ends the app in every way (`ci/app-windows.ps1`, `ci/app-linux.sh`). Start it by hand, or push to a branch
+`ci/v4-app-*`. The run is always green, so read its summary and look at its pictures.
+
 The engines are tried with the real programs only on machines of GitHub: `.github/workflows/desktop-real-tor.yml` runs
 `ci/real-tor.sh` when it is started by hand, or for a push to a branch `ci/v4-tor-*`.
 

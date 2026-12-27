@@ -1,0 +1,145 @@
+# Uses the real app on a real desktop of Windows as people do: pwsh ci/app-windows.ps1
+# It starts the real Tor and changes the proxy of the user, so it runs only on a machine of GitHub.
+# Never fails, because every failed run sends a mail: what came out is in app-result.txt, which the workflow puts into the
+# summary of the run.
+Set-Location (Join-Path $PSScriptRoot "..")
+if ($env:GITHUB_ACTIONS -ne "true") { "This changes the computer, so it runs only on GitHub."; exit 0 }
+
+$shots = "$PWD/artifacts/app-pictures"
+$result = "$PWD/artifacts/app-result.txt"
+$folder = "$PWD/artifacts/app"
+$app = "$folder/OnionHopV3.exe"
+$script:failed = $false
+New-Item -ItemType Directory -Force $shots | Out-Null
+Set-Content $result ""
+
+function Say($text) { $text = $text -replace '(?<![\d.])(?!127\.)(\d{1,3}\.){3}\d{1,3}', '[ip]'; $text; Add-Content $result $text }
+function Check($what, $expected, $got) {
+  if ("$expected" -eq "$got") { Say "ok    $what" } else { Say "WRONG ${what}: expected '$expected', got '$got'"; $script:failed = $true }
+}
+function WaitUntil($seconds, [scriptblock] $done) {
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  while ($clock.Elapsed.TotalSeconds -lt $seconds) { if (& $done) { return }; Start-Sleep -Milliseconds 200 }
+}
+
+dotnet publish src/OnionHop.App -c Release -r win-x64 --self-contained -v quiet --nologo -o $folder
+if ($LASTEXITCODE -eq 0) { dotnet run --project tools/OnionHop.Fetch -c Release -- fetch win-x64 "$env:RUNNER_TEMP/package" }
+if ($LASTEXITCODE -ne 0) { Say "RED: the build failed."; exit 0 }
+Copy-Item -Recurse "$env:RUNNER_TEMP/package/tor" $folder
+
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class Desktop
+{
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string kind, string title);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr window, uint message, IntPtr a, IntPtr b);
+    [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeoutW(IntPtr window, uint message, IntPtr a, IntPtr b, uint flags, uint wait, out IntPtr answer);
+}
+"@
+
+function Window { [Desktop]::FindWindowW([NullString]::Value, "OnionHop") }
+function Visible { $w = Window; $w -ne [IntPtr]::Zero -and [Desktop]::IsWindowVisible($w) -and -not [Desktop]::IsIconic($w) }
+function Front { [Desktop]::GetForegroundWindow() -eq (Window) }
+function Tors { @(Get-Process tor -ErrorAction SilentlyContinue).Count }
+function Proxy { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings').ProxyEnable }
+function Press($keys) { [void][Desktop]::SetForegroundWindow((Window)); Start-Sleep -Milliseconds 300; [Windows.Forms.SendKeys]::SendWait($keys) }
+function Picture($name) {
+  try {
+    $area = [Windows.Forms.SystemInformation]::VirtualScreen
+    $picture = [Drawing.Bitmap]::new($area.Width, $area.Height)
+    [Drawing.Graphics]::FromImage($picture).CopyFromScreen($area.Location, [Drawing.Point]::Empty, $area.Size)
+    $picture.Save("$shots/windows-$name.png")
+  } catch { Say "      no picture: $($_.Exception.Message)" }
+}
+function Open([string[]] $arguments) {
+  $script:process = if ($arguments) { Start-Process $app $arguments -PassThru } else { Start-Process $app -PassThru }
+  [void]$script:process.Handle
+}
+function SecondStart {
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  $second = Start-Process $app -PassThru
+  [void]$second.Handle
+  [void]$second.WaitForExit(30000)
+  Check "a second start ends with 0" 0 $second.ExitCode
+  WaitUntil 10 { Visible }
+  Check "and the window can be seen ($([int]$clock.Elapsed.TotalMilliseconds) ms)" $true (Visible)
+  Start-Sleep -Milliseconds 500
+  Check "in front of the others" $true (Front)
+}
+function EndsWith($code, $what) {
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  if (-not $script:process.WaitForExit(30000)) { Check "$what ends the program" $true $false; $script:process.Kill() }
+  Check "$what ends it with $code ($([int]$clock.Elapsed.TotalMilliseconds) ms)" $code $script:process.ExitCode
+  Check "no Tor is left" 0 (Tors)
+}
+function Connect {
+  Press "^2"
+  Press "^{ENTER}"
+  WaitUntil 180 { (Proxy) -eq 1 }
+  Check "connected, Windows has the proxy" 1 (Proxy)
+  Check "one Tor runs" 1 (Tors)
+}
+
+Say "== The window"
+Open
+WaitUntil 40 { Visible }
+Check "the window opens" $true (Visible)
+Start-Sleep 3
+Picture "1-start"
+Press "^2"
+Start-Sleep 1
+Picture "2-settings"
+[void][Desktop]::ShowWindow((Window), 3)
+Start-Sleep 2
+Picture "3-maximized"
+[void][Desktop]::ShowWindow((Window), 6)
+Start-Sleep 1
+Check "it can be minimized" $false (Visible)
+SecondStart
+Picture "4-after-second-start"
+[void][Desktop]::ShowWindow((Window), 9)
+[void][Desktop]::PostMessageW((Window), 0x10, 0, 0)
+WaitUntil 5 { -not (Visible) }
+Check "closed, it is hidden and the program goes on" "False False" "$([Desktop]::IsWindowVisible((Window))) $($script:process.HasExited)"
+SecondStart
+Check "there is one OnionHop" 1 @(Get-Process OnionHopV3 -ErrorAction SilentlyContinue).Count
+
+Say "== With the real Tor"
+$before = Proxy
+Connect
+$answer = curl.exe -s --max-time 60 --retry 3 --retry-all-errors --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip | ConvertFrom-Json
+Check "a page through Tor says so" $true $answer.IsTor
+Start-Sleep 2
+Picture "5-connected"
+$end = Start-Process $app "--shutdown-existing" -PassThru
+[void]$end.Handle
+[void]$end.WaitForExit(40000)
+Check "--shutdown-existing ends with 0" 0 $end.ExitCode
+EndsWith 0 "it"
+Check "the proxy is as before" $before (Proxy)
+
+Say "== The end of the session"
+Open "--minimized"
+Start-Sleep 8
+Check "with --minimized there is no window" $false (Visible)
+SecondStart
+Connect
+$answer = [IntPtr]::Zero
+[void][Desktop]::SendMessageTimeoutW((Window), 0x11, 0, 0, 0, 20000, [ref]$answer)
+Check "the window agrees to the end of the session" 1 $answer
+[void][Desktop]::SendMessageTimeoutW((Window), 0x16, 1, 0, 0, 20000, [ref]$answer)
+Check "the proxy is as before" $before (Proxy)
+EndsWith 0 "the end of the session"
+$saved = "$env:APPDATA/OnionHop-preview"
+Check "the place of the window is saved" $true (Test-Path "$saved/window-state.json")
+if (Test-Path "$saved/crash-report.txt") { Say (Get-Content -Raw "$saved/crash-report.txt"); $script:failed = $true }
+
+if ($script:failed) { Say "RED" } else { Say "GREEN" }
+exit 0

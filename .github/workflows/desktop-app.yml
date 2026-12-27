@@ -1,0 +1,94 @@
+name: Desktop app
+
+# Opens the window of OnionHop V4 on a real desktop of Windows and on a virtual one of Linux, connects with the real Tor and
+# ends it in every way: a second start, close, the end of the session, signals. The first step also compares the stored
+# pictures of the controls on both systems. Start it from the Actions tab after a change of the start or of the end of the
+# app, or push the change to a ci/v4-app branch.
+#
+# It always ends green, because GitHub sends a mail for every failed run. Look at the summary and at the pictures.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "ci/v4-app**"
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          global-json-file: desktop/global.json
+
+      - name: Build and test
+        continue-on-error: true
+        shell: bash
+        timeout-minutes: 15
+        run: bash desktop/ci/build-and-test.sh
+
+      - name: Install a virtual desktop
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb openbox xdotool wmctrl imagemagick dbus dbus-x11 python3-dbus python3-gi \
+            libglib2.0-bin gsettings-desktop-schemas dconf-gsettings-backend > /dev/null
+
+      - name: App on Linux
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        shell: bash
+        timeout-minutes: 20
+        run: bash desktop/ci/app-linux.sh
+
+      - name: App on Windows
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        timeout-minutes: 20
+        run: desktop/ci/app-windows.ps1
+
+      # On its own, so that it is there even if the step before ran out of time.
+      - name: Summary
+        if: always()
+        continue-on-error: true
+        shell: bash
+        timeout-minutes: 2
+        run: |
+          { echo "## App on ${{ matrix.os }}"; echo '```'; tail -c 30000 desktop/artifacts/app-result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          name: app-${{ matrix.os }}
+          path: |
+            desktop/artifacts/app-result.txt
+            desktop/artifacts/app-pictures/
+            desktop/artifacts/bin/OnionHop.App.Tests/release/pictures/
+          if-no-files-found: ignore
+          retention-days: 7
