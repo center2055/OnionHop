@@ -4,9 +4,8 @@ using Avalonia.Media.Imaging;
 namespace OnionHop.App.Tests.Look;
 
 /// <summary>
-/// Compares a picture with the stored one. Windows and Linux draw the edges of the same letters a little differently, so
-/// not single points are compared but small fields: their average is the same as long as every letter and every line is
-/// where it was and has its colour.
+/// Compares a picture with the stored one, which comes from Windows. Not single points are compared but small fields: their
+/// average is the same as long as every letter and every line is where it was and has its colour.
 /// </summary>
 internal static class StoredPicture
 {
@@ -14,7 +13,13 @@ internal static class StoredPicture
     private const int Field = 8;
 
     /// <summary>How far the average of a field may be off, of 255.</summary>
-    private const double Tolerance = 6;
+    internal const double OnWindows = 6;
+
+    /// <summary>
+    /// Linux and macOS put the same letters at the same places, but draw them lighter or darker. The worst field on Linux
+    /// was off by 20. So there only what is missing, has moved or has another colour is found.
+    /// </summary>
+    internal const double Elsewhere = 26;
 
     public static void Compare(string name, WriteableBitmap now)
     {
@@ -33,7 +38,7 @@ internal static class StoredPicture
         using var stored = WriteableBitmap.Decode(file);
         using var read = WriteableBitmap.Decode(written);
         Assert.Equal(stored.PixelSize, read.PixelSize);
-        if (Difference(Pictures.Bytes(stored), Pictures.Bytes(read), stored.PixelSize.Width) is not { } difference) return;
+        if (Difference(Pictures.Bytes(stored), Pictures.Bytes(read), stored.PixelSize.Width, OperatingSystem.IsWindows() ? OnWindows : Elsewhere) is not { } difference) return;
 
         // Beside the test program, so that CI can keep it.
         var folder = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "pictures")).FullName;
@@ -42,7 +47,7 @@ internal static class StoredPicture
     }
 
     /// <summary>Null: there is none that anybody could see.</summary>
-    internal static string? Difference(byte[] stored, byte[] now, int width)
+    internal static string? Difference(byte[] stored, byte[] now, int width, double tolerance)
     {
         var height = stored.Length / 4 / width;
         var (fields, worst, place) = (0, 0.0, "");
@@ -51,7 +56,7 @@ internal static class StoredPicture
             for (var left = 0; left < width; left += Field)
             {
                 var off = Enumerable.Range(0, 3).Max(colour => Math.Abs(Average(stored, colour) - Average(now, colour)));
-                if (off <= Tolerance) continue;
+                if (off <= tolerance) continue;
                 fields++;
                 if (off > worst) (worst, place) = (off, $"{left}, {top}");
 

@@ -204,6 +204,24 @@ public sealed class RunningAppTests
         Assert.False(bench.Window.HasOwnBar);
     }
 
+    /// <summary>In memory there is no bar, so this was seen only on a real Windows: two rows of buttons, one half cut off.</summary>
+    [AvaloniaFact]
+    public async Task Avalonia_has_no_time_to_add_buttons_beside_ours()
+    {
+        await using var bench = await OpenAsync();
+        var looks = new List<bool>();
+        bench.Window.HasOwnBar = false;
+        bench.Window.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == Window.ExtendClientAreaToDecorationsHintProperty) looks.Add(bench.Window.WindowDecorationsTheme is not null);
+        };
+
+        bench.Window.HasOwnBar = true;
+        bench.Window.HasOwnBar = false;
+
+        Assert.Equal([true, true], looks);
+    }
+
     [AvaloniaFact]
     public async Task The_place_of_the_window_is_remembered_and_that_it_was_full_too()
     {

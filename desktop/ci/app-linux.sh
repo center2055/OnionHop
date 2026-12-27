@@ -34,7 +34,7 @@ if [ "${1:-}" != inside ]; then
   cp -R "$work/package/tor" "$folder/"
   Xvfb :99 -screen 0 1280x800x24 > /dev/null 2>&1 &
   sleep 2
-  dbus-run-session -- bash "$0" inside
+  dbus-run-session -- bash ci/app-linux.sh inside
   exit 0
 fi
 

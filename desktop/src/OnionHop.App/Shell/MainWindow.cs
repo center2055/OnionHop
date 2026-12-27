@@ -51,8 +51,11 @@ internal sealed class MainWindow : AppWindow
         set
         {
             field = value;
+
+            // An empty look, or Avalonia adds buttons of its own. It has to be there first: they stay once they are drawn.
+            if (value) WindowDecorationsTheme = new ControlTheme(typeof(WindowDrawnDecorations));
             ExtendClientAreaToDecorationsHint = value;
-            WindowDecorationsTheme = value ? new ControlTheme(typeof(WindowDrawnDecorations)) : null;
+            if (!value) WindowDecorationsTheme = null;
             _captions.IsVisible = value;
             WindowDecorationProperties.SetElementRole(_view.PageBar, value ? WindowDecorationsElementRole.TitleBar : WindowDecorationsElementRole.None);
         }

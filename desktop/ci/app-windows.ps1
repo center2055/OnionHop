@@ -41,6 +41,32 @@ public static class Desktop
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr window, uint message, IntPtr a, IntPtr b);
     [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeoutW(IntPtr window, uint message, IntPtr a, IntPtr b, uint flags, uint wait, out IntPtr answer);
+    [DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr window, uint message, IntPtr a, IntPtr b);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Edges edges);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr extra);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    delegate bool Each(IntPtr window, IntPtr extra);
+    public struct Edges { public int Left, Top, Right, Bottom; }
+
+    // As Windows does it: every window of the program is asked, also the hidden ones, and then told.
+    public static string EndSession(int process)
+    {
+        var windows = new System.Collections.Generic.List<IntPtr>();
+        EnumWindows((window, _) => { uint owner; GetWindowThreadProcessId(window, out owner); if (owner == process) windows.Add(window); return true; }, IntPtr.Zero);
+        IntPtr answer;
+        var refused = 0;
+        foreach (var window in windows) if (SendMessageTimeoutW(window, 0x11, IntPtr.Zero, IntPtr.Zero, 0, 20000, out answer) != IntPtr.Zero && answer == IntPtr.Zero) refused++;
+        foreach (var window in windows) SendMessageTimeoutW(window, 0x16, new IntPtr(1), IntPtr.Zero, 0, 20000, out answer);
+        return refused + " refused";
+    }
+
+    // What Windows thinks is at this place of the window: 1 the page, 2 the title bar.
+    public static long PartAt(IntPtr window, int fromLeft, int fromTop)
+    {
+        Edges edges;
+        GetWindowRect(window, out edges);
+        return SendMessageW(window, 0x84, IntPtr.Zero, new IntPtr(((edges.Top + fromTop) << 16) | (edges.Left + fromLeft))).ToInt64();
+    }
 }
 "@
 
@@ -93,6 +119,8 @@ WaitUntil 40 { Visible }
 Check "the window opens" $true (Visible)
 Start-Sleep 3
 Picture "1-start"
+Check "the window can be moved at the top of the page" 2 ([Desktop]::PartAt((Window), 500, 30))
+Check "and not below it" 1 ([Desktop]::PartAt((Window), 500, 400))
 Press "^2"
 Start-Sleep 1
 Picture "2-settings"
@@ -131,10 +159,7 @@ Start-Sleep 8
 Check "with --minimized there is no window" $false (Visible)
 SecondStart
 Connect
-$answer = [IntPtr]::Zero
-[void][Desktop]::SendMessageTimeoutW((Window), 0x11, 0, 0, 0, 20000, [ref]$answer)
-Check "the window agrees to the end of the session" 1 $answer
-[void][Desktop]::SendMessageTimeoutW((Window), 0x16, 1, 0, 0, 20000, [ref]$answer)
+Check "no window refuses the end of the session" "0 refused" ([Desktop]::EndSession($script:process.Id))
 Check "the proxy is as before" $before (Proxy)
 EndsWith 0 "the end of the session"
 $saved = "$env:APPDATA/OnionHop-preview"
