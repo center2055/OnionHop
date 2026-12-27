@@ -117,6 +117,10 @@ internal sealed class ConnectionRun
             // ends it (#81). Later on it is lost like any other.
             var open = await Step.RunAsync(CoverAsync, IfCoverIsTooSlow, link.Session.Exited, stop).ConfigureAwait(false);
             if (open is not null && !(hasStood && link.Session.Exited.IsCompleted)) return open;
+
+            // A change can have moved the HTTP port while the engine went on.
+            var ports = _run.Cover.Ports;
+            _run.Tell(now => now with { Ports = ports });
             hasStood = true;
             link = await StayAsync(link, stop).ConfigureAwait(false);
         }

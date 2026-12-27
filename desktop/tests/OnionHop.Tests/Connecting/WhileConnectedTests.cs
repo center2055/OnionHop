@@ -1,5 +1,8 @@
+using System.Net;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
+using OnionHop.Tests.FakeTorTests;
+using OnionHop.Tests.Net;
 using OnionHop.Tunnel;
 
 namespace OnionHop.Tests.Connecting;
@@ -340,6 +343,21 @@ public sealed class WhileConnectedTests
         Assert.Null(await bench.ApplyAsync(ConnectionBench.OnlyPorts));
 
         await bench.RunUntilAsync(_ => bench.Calls.All.Count(call => call == "check traffic") == 2, step: 0);
+        Assert.Single(bench.Engine.Starts);
+    }
+
+    /// <summary>The HTTP proxy opens anew then. Whoever is told the old port gets nowhere.</summary>
+    [Fact]
+    public async Task After_a_change_the_port_is_shown_that_is_open_now()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        var port = FakeTorLab.FreePort();
+
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.Request with { Expert = ConnectionBench.Request.Expert with { HttpPort = port } }));
+
+        await bench.UntilAsync(shot => shot.Ports?.Http == port);
+        using var app = await Visitor.CallAsync(new IPEndPoint(IPAddress.Loopback, port));
         Assert.Single(bench.Engine.Starts);
     }
 
