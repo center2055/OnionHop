@@ -1,3 +1,4 @@
+using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
 
 namespace OnionHop.Tests.Connecting;
@@ -33,6 +34,7 @@ public sealed class ConnectionEndTests
         var end = bench.Service.Current;
         Assert.Equal(Snapshot.Off with { Version = end.Version }, end);
         Assert.Equal("Disconnecting", bench.States[^2]);
+        Assert.False(bench.Network.HasListeners);
         Assert.Equal(UndoneAfter(moment), bench.Calls.All.SkipWhile(call => call is not ("restore proxy" or "stop Tor")));
         var attempt = Assert.Single(bench.Shown.Last(shot => !shot.Attempts.IsEmpty).Attempts);
         Assert.Equal(moment is Moment.SettingTheProxy or Moment.Connected ? AttemptResult.Works : AttemptResult.Canceled, attempt.Result);
@@ -114,7 +116,39 @@ public sealed class ConnectionEndTests
         Assert.Equal(ReasonCode.NoConnectionToBridge, (await bench.FailureAsync()).Code);
     }
 
+    /// <summary>Otherwise somebody with a slow line, who gets there in three minutes, never gets there.</summary>
+    [Fact]
+    public async Task A_try_that_still_moves_gets_more_time()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session => session.Report(15);
+        await bench.ConnectAsync(ConnectionBench.Bridges(BridgePolicy.OnlyKind, kind: Transport.Obfs4));
+        for (var percent = 16; percent < 20; percent++)
+        {
+            await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting { Now: { } now } && now.Percent == percent - 1);
+            await bench.RunForAsync(45);
+            bench.Engine.Session.Report(percent);
+        }
+
+        bench.Engine.Session.Report(100);
+
+        Assert.Single((await bench.UntilAsync<ConnectionState.Connected>()).Attempts);
+    }
+
     /// <summary>Also a slow start of the engine is part of the time that the user has set.</summary>
+    [Fact]
+    public async Task A_slow_start_and_the_tries_to_get_in_share_the_time_of_the_user()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.OnStart = cancel => Task.Delay(TimeSpan.FromSeconds(30), bench.Time, cancel);
+        bench.Engine.Script = session => session.Report(5);
+        await bench.ConnectAsync(ConnectionBench.Request with { Expert = ConnectionBench.Request.Expert with { TimePerTry = TimeSpan.FromSeconds(40) } });
+
+        var shot = await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed);
+
+        Assert.InRange(Assert.Single(shot.Attempts).Elapsed.TotalSeconds, 40, 45);
+    }
+
     [Fact]
     public async Task An_engine_that_never_starts_does_not_hold_up_the_connect()
     {
@@ -130,6 +164,24 @@ public sealed class ConnectionEndTests
         bench.Time.Advance(TimeSpan.FromSeconds(20));
 
         Assert.Equal((ReasonCode.EngineStopped, 20), ((await bench.FailureAsync()).Code, Assert.Single(bench.Service.Current.Attempts).Elapsed.TotalSeconds));
+    }
+
+    /// <summary>Tor begins to count anew when it loses its network for a moment. On the page that would look like a step back.</summary>
+    [Fact]
+    public async Task The_percent_of_a_try_never_falls()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session =>
+        {
+            session.Report(50);
+            session.Report(10);
+            session.Report(55);
+        };
+        await bench.ConnectAsync();
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting { Now.Percent: 55 });
+
+        int[] shown = [.. bench.Shown.Select(shot => shot.State).OfType<ConnectionState.Connecting>().Select(state => state.Now.Percent)];
+        Assert.Equal(shown.Order(), shown);
     }
 
     [Fact]

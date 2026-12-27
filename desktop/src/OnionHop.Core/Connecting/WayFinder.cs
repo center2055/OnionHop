@@ -19,8 +19,11 @@ internal sealed class WayFinder(BridgeKnowledge bridges, NetworkParts network, R
     private static readonly TimeSpan LongestTest = TimeSpan.FromMinutes(1);
 
     private readonly List<(Transport Kind, ReasonCode Reason)> _failures = [];
-    private readonly HashSet<BridgeLine> _used = [];
+    /// <summary>The bridges of this round, by their fingerprints: the same one under another front is no other bridge.</summary>
+    private readonly HashSet<string> _used = [];
+
     private BridgeTestResult? _test;
+    private PlanInput? _planned;
 
     /// <summary>Where the user seems to be, by two letters. Null: nobody knows.</summary>
     public string? Country { get; private set; }
@@ -49,10 +52,10 @@ internal sealed class WayFinder(BridgeKnowledge bridges, NetworkParts network, R
     /// <param name="worked">The kind that this connection had until now. It leads, also in a network that has no name.</param>
     public AttemptPlan Plan(ConnectionRequest request, Transport? worked)
     {
-        var input = InputFor(request, worked);
-        var plan = AttemptPlanner.Plan(input, random);
+        _planned = InputFor(request, worked);
+        var plan = AttemptPlanner.Plan(_planned, random);
         _used.Clear();
-        _used.UnionWith(plan.Attempts.SelectMany(attempt => attempt.Bridges));
+        _used.UnionWith(plan.Attempts.SelectMany(attempt => attempt.Bridges).Select(KeyOf));
         return plan with { TestFirst = plan.TestFirst && _test is null };
     }
 
@@ -84,9 +87,17 @@ internal sealed class WayFinder(BridgeKnowledge bridges, NetworkParts network, R
         if (tried.Way.Transport == Transport.Direct) return end.Reason?.Code == ReasonCode.DownloadStalled && triesOfKind == 1 ? tried : null;
 
         if (end.Reason?.Code != ReasonCode.NoTraffic || triesOfKind >= MostTriesOfOneKind || tried.Way.Origin == BridgeOrigin.Own) return null;
-        var others = BridgePicker.ForOneTry(tried.Way.Transport, [], [.. bridges.Known().Where(line => !_used.Contains(line))], (_test ?? BridgeTestResult.None).Answered, random);
-        _used.UnionWith(others);
-        return others.IsEmpty ? null : tried with { Bridges = others, Way = new Way(tried.Way.Transport, BridgeOrigin.Known) };
+        // Planned like the first ones, so that the fronts and the ports of the user count here too.
+        var request = _planned!.Request;
+        var onlyOthers = _planned with
+        {
+            Request = request with { Bridges = request.Bridges with { Policy = BridgePolicy.OnlyKind, Kind = tried.Way.Transport } },
+            Country = null,
+            Known = [.. bridges.Known().Where(line => !_used.Contains(KeyOf(line)))],
+        };
+        if (AttemptPlanner.Plan(onlyOthers, random).Attempts is not [var next, ..]) return null;
+        _used.UnionWith(next.Bridges.Select(KeyOf));
+        return tried with { Bridges = next.Bridges, Way = next.Way };
     }
 
     /// <summary>How many of its bridges have answered the test. Null: they were not tested, or the test did not reach the bridges themselves.</summary>
@@ -117,6 +128,8 @@ internal sealed class WayFinder(BridgeKnowledge bridges, NetworkParts network, R
     {
         if (named is not null) network.Memory.Save(network.Memory.Load().WithCountry(named, time.GetUtcNow()));
     }
+
+    private static string KeyOf(BridgeLine line) => line.Fingerprint?.ToUpperInvariant() ?? line.Identity;
 
     private string? NetworkKey() => NetworkMemory.KeyOf(Country, network.Facts.Current);
 

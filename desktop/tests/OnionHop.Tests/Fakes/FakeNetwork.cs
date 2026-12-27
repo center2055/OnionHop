@@ -10,6 +10,8 @@ internal sealed class FakeNetwork : INetworkFacts
 
     public string? SearchDomain { get; private set; }
 
+    public bool HasListeners => Changed is not null;
+
     public void MoveTo(NetworkKey? network, string? searchDomain = null)
     {
         Current = network;

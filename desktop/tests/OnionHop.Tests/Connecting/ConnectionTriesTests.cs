@@ -4,6 +4,7 @@ using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Planning;
 using OnionHop.Tests.Bridges;
+using OnionHop.Tests.Planning;
 
 namespace OnionHop.Tests.Connecting;
 
@@ -30,11 +31,13 @@ public sealed class ConnectionTriesTests
             pair => Assert.True(pair.First.Bridges.All(line => line.Transport == pair.Second.Way.Transport) && pair.First.Bridges.Length == pair.Second.BridgesOffered));
     }
 
-    [Fact]
-    public async Task Own_bridges_are_used_alone_and_all_of_them_get_a_try() // (#70)
+    [Theory]
+    [InlineData(ReasonCode.TransportDidNotStart)]
+    [InlineData(ReasonCode.NoTraffic)]
+    public async Task Own_bridges_are_used_alone_and_all_of_them_get_a_try(ReasonCode reason) // (#70)
     {
-        await using var bench = new ConnectionBench();
-        bench.Engine.OnStart = _ => throw new ReasonException(new Reason(ReasonCode.TransportDidNotStart));
+        await using var bench = new ConnectionBench { OnCheck = _ => Task.FromResult<Reason?>(new Reason(reason)) };
+        if (reason != ReasonCode.NoTraffic) bench.Engine.OnStart = _ => throw new ReasonException(new Reason(reason));
         ImmutableArray<BridgeLine> own = [.. Enumerable.Range(1, 30).Select(number => Sample.Line(Sample.Obfs4(number)))];
         var request = ConnectionBench.Bridges(BridgePolicy.Own);
         await bench.FailedAsync(request with { Bridges = request.Bridges with { Own = own } });
@@ -128,7 +131,7 @@ public sealed class ConnectionTriesTests
     [Fact]
     public async Task Without_real_data_other_bridges_of_the_kind_get_a_try_but_at_most_three() // (#98)
     {
-        await using var bench = new ConnectionBench { Known = [.. Enumerable.Range(1, 90).Select(number => Sample.Line(Sample.Obfs4(number)))] };
+        await using var bench = new ConnectionBench { Known = Bridges(Sample.Obfs4, 90) };
         bench.OnCheck = _ => Task.FromResult<Reason?>(new Reason(ReasonCode.NoTraffic));
 
         Assert.Equal(ReasonCode.NoTraffic, (await bench.FailedAsync(ConnectionBench.Bridges(BridgePolicy.OnlyKind, kind: Transport.Obfs4))).Code);
@@ -136,6 +139,53 @@ public sealed class ConnectionTriesTests
         var used = bench.Engine.Starts.SelectMany(start => start.Bridges).ToList();
         Assert.Equal(used.Count, used.Distinct().Count());
         Assert.DoesNotContain("Connected", bench.States);
+    }
+
+    /// <summary>Whoever has chosen fronts of his own, or the AMP cache, may be cut off or seen without them. All tries have them.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Other_bridges_of_the_kind_are_reached_in_the_way_that_the_user_has_chosen(bool viaAmpCache) // (#45, #93)
+    {
+        await using var bench = new ConnectionBench { Known = Bridges(Sample.Snowflake, 30) };
+        bench.OnCheck = _ => Task.FromResult<Reason?>(new Reason(ReasonCode.NoTraffic));
+        var request = ConnectionBench.Bridges(BridgePolicy.OnlyKind, kind: Transport.Snowflake);
+        await bench.FailedAsync(request with { Bridges = request.Bridges with { ViaAmpCache = viaAmpCache, Fronts = ["own.example"] } });
+
+        var used = bench.Engine.Starts.Select(start => start.Bridges).ToList();
+        Assert.Equal([12, 12, 6], used.Select(bridges => bridges.Length));
+        Assert.Equal(30, used.SelectMany(bridges => bridges).Select(line => line.Fingerprint).Distinct().Count());
+        Assert.All(used.SelectMany(bridges => bridges), line => Assert.True(viaAmpCache ? line.UsesAmpCache() : line.Args.Value("fronts") == "own.example"));
+        Assert.All(bench.Service.Current.Attempts, attempt => Assert.Equal(viaAmpCache, attempt.Way.ViaAmpCache));
+    }
+
+    [Fact]
+    public async Task Other_bridges_of_the_kind_also_keep_to_the_ports_that_are_allowed()
+    {
+        var open = Bridges(Sample.Obfs4, 20);
+        await using var bench = new ConnectionBench { Known = [.. open, .. open.Select(line => Sample.Line(line.Raw.Replace(":443", ":8443", StringComparison.Ordinal).Replace("192.0.2.", "198.51.100.", StringComparison.Ordinal)))] };
+        bench.OnCheck = _ => Task.FromResult<Reason?>(new Reason(ReasonCode.NoTraffic));
+        var request = ConnectionBench.Bridges(BridgePolicy.OnlyKind, kind: Transport.Obfs4);
+        await bench.FailedAsync(request with { Expert = request.Expert with { Tor = request.Expert.Tor with { AllowedPorts = [443] } } });
+
+        Assert.Equal([12, 8], bench.Engine.Starts.Select(start => start.Bridges.Length));
+        Assert.All(bench.Engine.Starts.SelectMany(start => start.Bridges), line => Assert.Equal(443, line.Port));
+    }
+
+    /// <summary>What did not carry an hour ago may do so now, and otherwise nothing would be left at some time.</summary>
+    [Fact]
+    public async Task Every_round_has_all_bridges_again()
+    {
+        await using var bench = new ConnectionBench { Known = Bridges(Sample.Obfs4, 24) };
+        bench.OnCheck = _ => Task.FromResult(bench.Engine.Starts.Count % 2 == 1 ? new Reason(ReasonCode.NoTraffic) : null);
+        await bench.ConnectedAsync(ConnectionBench.Bridges(BridgePolicy.OnlyKind, kind: Transport.Obfs4));
+        Assert.Equal(2, bench.Engine.Starts.Count);
+
+        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+        await bench.UntilConnectedAsync(2);
+
+        Assert.Equal(4, bench.Engine.Starts.Count);
+        Assert.Equal(2, bench.Service.Current.Attempts.Length);
     }
 
     [Fact]
@@ -170,6 +220,37 @@ public sealed class ConnectionTriesTests
 
         Assert.Equal(new { Worked = (Transport?)Transport.Direct, Failed = 0 }, PastOf(bench, "??/home"));
         Assert.Equal(new { Worked = (Transport?)null, Failed = 0 }, PastOf(bench, "DE/home"));
+    }
+
+    /// <summary>A round that had no internet says nothing about the kinds, also when the next one has some.</summary>
+    [Fact]
+    public async Task Failures_without_internet_are_not_counted_later_either()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(AlwaysBridges);
+        bench.Engine.Script = session => session.Report(5);
+        bench.OnInternet = _ => Task.FromResult(false);
+        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.NoInternet, step: 10);
+        Assert.Equal(3, bench.Service.Current.Attempts.Length);
+
+        bench.Engine.Script = session => session.Report(100);
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Connected);
+
+        Assert.Equal(new { Worked = (Transport?)Transport.Obfs4, Failed = 0 }, PastOf(bench, "DE/home"));
+    }
+
+    [Fact]
+    public async Task Failures_count_as_soon_as_one_bridge_has_answered_the_test()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session => session.Report(5);
+        bench.OnTest = (_, _) => Task.FromResult(BridgeTestResult.None with { Answered = [PlanningSamples.Known.First(line => line.Transport == Transport.Snowflake)] });
+        await bench.ConnectAsync(ConnectionBench.Bridges(BridgePolicy.Always, "RU"));
+
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed, step: 5);
+
+        Assert.Equal(new { Worked = (Transport?)null, Failed = 3 }, PastOf(bench, "RU/home"));
     }
 
     [Theory]
@@ -218,6 +299,12 @@ public sealed class ConnectionTriesTests
         {
             Assert.Equal(ConnectionNotices.OtherExit, (await bench.UntilAsync<ConnectionState.Connected>()).Notices);
             Assert.Equal([route, route with { Exit = null }], bench.Engine.Starts.Select(start => start.Route));
+
+            // The next engine asks for the chosen one again, and it is back.
+            bench.Engine.Script = session => session.Report(100);
+            bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+            Assert.Equal(ConnectionNotices.None, (await bench.UntilConnectedAsync(2)).Notices);
+            Assert.Equal(route, bench.Engine.Starts[^1].Route);
         }
         else
         {
@@ -325,6 +412,10 @@ public sealed class ConnectionTriesTests
 
         Assert.Equal(NetworkMemory.Empty.ToJson(), bench.Memory.Load().ToJson());
     }
+
+    /// <summary>Of one kind, each with a fingerprint of its own like real ones.</summary>
+    private static ImmutableArray<BridgeLine> Bridges(Func<int, string> line, int count) =>
+        [.. Enumerable.Range(1, count).Select(number => Sample.Line(line(number).Replace(Sample.Fingerprint, $"{number:D40}", StringComparison.Ordinal)))];
 
     private static object PastOf(ConnectionBench bench, string network)
     {
