@@ -29,7 +29,7 @@ public abstract record TorsAnswer
     /// <param name="IsClockWrong">The clock of this computer is so far off that many bridges do not talk to it.</param>
     public sealed record Bridges(ImmutableArray<BridgeLine> Lines, bool IsClockWrong) : TorsAnswer;
 
-    /// <param name="Why">What is wrong with the bridge program. Null: the service was not reached.</param>
+    /// <param name="Why">What is wrong here: the bridge program, the proxy or the clock. Null: the service was not reached.</param>
     public sealed record NoAnswer(Reason? Why) : TorsAnswer;
 }
 
@@ -144,7 +144,7 @@ public sealed class BridgeSupply : IDisposable
         catch (Exception error) when (error is WebFailure or ReasonException || error is OperationCanceledException && !cancel.IsCancellationRequested)
         {
             _log($"The bridge service of Tor was not reached: {(error is OperationCanceledException ? "it took too long" : error.Message)}.");
-            return new TorsAnswer.NoAnswer((error as ReasonException)?.Reason);
+            return new TorsAnswer.NoAnswer(error is WebFailure { IsDateWrong: true } ? new Reason(ReasonCode.ClockWrong, "The certificate of the service is from another time") : (error as ReasonException)?.Reason);
         }
         finally
         {
@@ -254,12 +254,12 @@ public sealed class BridgeSupply : IDisposable
         return true;
     }
 
-    /// <summary>For kinds that are not in the answer the old ones stay.</summary>
+    /// <summary>As for a list: of each kind there are never fewer than before.</summary>
     private bool KeepBuiltIn(string text)
     {
-        if (BridgeService.BuiltInBridges(text) is not { IsEmpty: false } bridges) return false;
-        var kinds = bridges.Select(bridge => bridge.Transport).ToHashSet();
-        var list = SavedList.Of(bridges.Concat(Known.BuiltIn.Where(bridge => !kinds.Contains(bridge.Transport))), _time.GetUtcNow());
+        if (BridgeService.BuiltInBridges(text) is not { IsEmpty: false } fresh) return false;
+        var (old, now) = (Known.BuiltIn, _time.GetUtcNow());
+        var list = SavedList.Of(fresh.Concat(old).Select(bridge => bridge.Transport).Distinct().SelectMany(kind => InFrontOf([.. old.Where(bridge => bridge.Transport == kind)], [.. fresh.Where(bridge => bridge.Transport == kind)])), now);
         _saved.Update(saved => saved with { BuiltIn = list });
         return true;
     }

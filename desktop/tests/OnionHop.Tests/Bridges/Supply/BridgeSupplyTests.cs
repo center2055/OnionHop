@@ -273,6 +273,21 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         Assert.Equal((false, true, true), (known.Contains(Sample.Obfs4(77)), known.Contains(Sample.Obfs4(78)), known.Contains(Sample.Snowflake(77))));
     }
 
+    [Fact]
+    public async Task A_poorer_answer_with_built_in_bridges_goes_in_front_and_makes_them_no_fewer()
+    {
+        _bench.Everything().Says(SupplyBench.BuiltIn, $$"""{"obfs4": ["{{string.Join("\", \"", Enumerable.Range(60, 10).Select(number => Sample.Obfs4(number)))}}"]}""");
+        await Supply.LoadNewListsAsync(SupplyBench.Tor, null, Cancel);
+        var before = Supply.Known.BuiltIn;
+        Assert.Contains(before, bridge => bridge.Raw == Sample.Obfs4(69));
+
+        _bench.Time.Advance(TimeSpan.FromDays(1));
+        _bench.Says(SupplyBench.BuiltIn, $$"""{"obfs4": ["{{Sample.Obfs4(78)}}"]}""");
+        await Supply.LoadNewListsAsync(SupplyBench.Tor, null, Cancel);
+        Assert.Contains(Supply.Known.BuiltIn, bridge => bridge.Raw == Sample.Obfs4(78));
+        Assert.Equal(before.Length, Supply.Known.BuiltIn.Length);
+    }
+
     [Theory]
     [InlineData("""{"obfs4": null}""")]
     [InlineData("""{"obfs4": [null]}""")]
@@ -491,6 +506,11 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         Assert.Null(Assert.IsType<TorsAnswer.NoAnswer>(await Supply.AskTorAsync(null, null, "IR", Cancel)).Why);
         _bench.WhyNoProgram = new Reason(ReasonCode.TransportDidNotStart, "Blocked");
         Assert.Equal(_bench.WhyNoProgram, Assert.IsType<TorsAnswer.NoAnswer>(await Supply.AskTorAsync(null, null, "IR", Cancel)).Why);
+
+        // With a clock that is years behind, no certificate is good, and an answer that could tell the time never comes.
+        _bench.WhyNoProgram = null;
+        _bench.Pages[SupplyBench.Settings] = _ => throw new WebFailure("The certificate of the site is wrong") { IsDateWrong = true };
+        Assert.Equal(ReasonCode.ClockWrong, Assert.IsType<TorsAnswer.NoAnswer>(await Supply.AskTorAsync(null, null, "IR", Cancel)).Why?.Code);
 
         // A service that says something else is no answer either.
         _bench.Says(SupplyBench.Settings, "x");

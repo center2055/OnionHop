@@ -15,7 +15,7 @@ internal sealed record KnownBridges
     /// <param name="now">Something from later was saved while the clock was wrong. Nobody knows how old that is, so it does not count.</param>
     public KnownBridges(SavedLists saved, DateTimeOffset now)
     {
-        _lists = PublicLists.Kinds.ToImmutableDictionary(kind => kind, kind => saved.ListOf(kind) is { } list && Counts(list.At) && list.Read() is { IsEmpty: false } bridges
+        _lists = PublicLists.Kinds.ToImmutableDictionary(kind => kind, kind => saved.ListOf(kind) is { } list && Counts(list.At) && list.Read() is { Length: >= PublicLists.Fewest } bridges
             ? bridges
             : [.. BundledData.Lists.Where(bridge => bridge.Transport == kind)]);
 

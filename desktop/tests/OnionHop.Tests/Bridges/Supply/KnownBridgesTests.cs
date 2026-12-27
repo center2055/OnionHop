@@ -53,11 +53,15 @@ public sealed class KnownBridgesTests
         Assert.Equal(known.All.Length, known.All.DistinctBy(bridge => bridge.Identity).Count());
     }
 
-    [Fact]
-    public void A_list_with_no_good_line_left_does_not_count()
+    /// <summary>None shorter than this was ever saved, so the file is damaged.</summary>
+    [Theory]
+    [InlineData(0, 60)]
+    [InlineData(19, 60)]
+    [InlineData(20, 20)]
+    public void A_list_with_few_good_lines_left_does_not_count(int good, int expected)
     {
-        var known = new KnownBridges(new SavedLists(Obfs4: Newer with { Lines = ["obfs4 damaged", "", null!] }), Now);
-        Assert.Equal(60, known.ListOf(Transport.Obfs4).Length);
+        var known = new KnownBridges(new SavedLists(Obfs4: Newer with { Lines = [.. Newer.Lines.Take(good), "obfs4 damaged", "", null!] }), Now);
+        Assert.Equal(expected, known.ListOf(Transport.Obfs4).Length);
     }
 
     /// <summary>They are the first that a censor blocks, so they do not go in front of others.</summary>
