@@ -157,6 +157,23 @@ Check "a page through Tor says so" $true $answer.IsTor
 Press "^1"
 Start-Sleep 2
 Picture "5-connected"
+
+# Enter on the first relay opens the list of the bridges, and on the last one that of the countries. Here a list is a window of
+# its own, and the tests do not have those.
+Press "{TAB}{TAB}{ENTER}"
+Start-Sleep 1
+Picture "6-list-by-keyboard"
+Press "{ESC}"
+Start-Sleep 1
+Picture "7-list-closed"
+Press "^2"
+Press "^1"
+Press "{TAB}{TAB}{TAB}{ENTER}"
+Start-Sleep 1
+Press "swed"
+Start-Sleep 1
+Picture "8-countries"
+Press "{ESC}"
 $end = Start-Process $app "--shutdown-existing" -PassThru
 [void]$end.Handle
 [void]$end.WaitForExit(40000)
