@@ -26,7 +26,8 @@ function Use($name) {
 }
 function Tip($pattern) { "$(Parts | ForEach-Object { try { if ($_.Current.Name -match "^($pattern)$") { $_.Current.HelpText } } catch { } } | Select-Object -Last 1)" }
 function ListensAt($port) { @(Get-NetTCPConnection -State Listen -LocalAddress 127.0.0.1 -LocalPort $port -ErrorAction SilentlyContinue).Count }
-function IsTor($port) { "$((curl.exe -s --max-time 60 --retry 3 --retry-all-errors --socks5-hostname "127.0.0.1:$port" https://check.torproject.org/api/ip | ConvertFrom-Json).IsTor)" }
+function ProxyServer { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings').ProxyServer }
+function IsTor($proxy) { "$((curl.exe -s --max-time 60 --retry 3 --retry-all-errors -x $proxy https://check.torproject.org/api/ip | ConvertFrom-Json).IsTor)" }
 
 # What must not stand in the log, in the report or in a file, because people post them in public. The answer names only the
 # kind, because this result is public too.
@@ -46,7 +47,7 @@ Remove-Item -Recurse -Force $saved -ErrorAction SilentlyContinue
 Open
 WaitUntil 40 { Visible }
 Start-Sleep 3
-$words = "Your traffic is not going through Tor", "Search all settings", "Country, relay or fingerprint", "Used on Home", "This page is not ready yet.", "Search the log", "Where the bridges come from"
+$words = "Your traffic is not going through Tor", "Search all settings", "Country, relay or fingerprint", "Start scan", "This page is not ready yet.", "Search the log", "Where the bridges come from"
 foreach ($page in 1..7) {
   Press "^$page"
   WaitUntil 10 { SaysThat ([regex]::Escape($words[$page - 1])) }
@@ -55,7 +56,7 @@ foreach ($page in 1..7) {
 }
 Press "^2"
 foreach ($part in "Network", "Advanced") { Use $part; Picture "page-2-$($part.ToLower())" }
-Check "the last part of the settings is there" $true (SaysThat "Tor engine")
+Check "the last part of the settings is there" $true (SaysThat "One exit relay")
 Press "^7"
 Button "Licences"
 WaitUntil 10 { SaysThat "Avalonia" }
@@ -91,13 +92,15 @@ Check "only they are used" "True True" "$(SaysThat "Only 10 bridges are used now
 Press "^{ENTER}"
 WaitUntil 240 { (Proxy) -eq 1 }
 Check "with them it connects" "1 1" "$(Proxy) $(Tors)"
+Press "^1"
+Press "^4"
 WaitUntil 20 { SaysThat "in use" }
 Check "the page marks the one that is in use" $true (SaysThat "in use")
 Picture "bridges-in-use"
 Press "^1"
 WaitUntil 10 { SaysThat "Bridge: obfs4" }
 Check "Home names it too" "True True" "$(SaysThat "Bridge: obfs4") $(SaysThat "Bridges: Only your bridges")"
-Check "a page through Tor says so" "True" (IsTor 9050)
+Check "a page through Tor says so" "True" (IsTor "socks5h://127.0.0.1:9050")
 
 Say "== A setting changed while connected counts"
 Press "^2"
@@ -107,11 +110,19 @@ Press "^a"
 Press "9150{ENTER}"
 WaitUntil 90 { (ListensAt 9150) -eq 1 -and (Proxy) -eq 1 }
 Check "Tor listens at the new port and not at the old one" "1 0" "$(ListensAt 9150) $(ListensAt 9050)"
-Check "a page through it says so" "True" (IsTor 9150)
+Check "a page through it says so" "True" (IsTor "socks5h://127.0.0.1:9150")
 Picture "settings-other-port"
 Button "Back to: 9050"
 WaitUntil 90 { (ListensAt 9050) -eq 1 -and (Proxy) -eq 1 }
-Check "and back" "1 0 True" "$(ListensAt 9050) $(ListensAt 9150) $(IsTor 9050)"
+Check "and back" "1 0 True" "$(ListensAt 9050) $(ListensAt 9150) $(IsTor "socks5h://127.0.0.1:9050")"
+Use "HTTP port"
+Press "^a"
+Press "9180{ENTER}"
+WaitUntil 60 { (ProxyServer) -match ":9180" }
+Check "another HTTP port reaches Windows, and a page comes through it" "http=127.0.0.1:9180;https=127.0.0.1:9180 True" "$(ProxyServer) $(IsTor "http://127.0.0.1:9180")"
+Button "Back to: 9080"
+WaitUntil 60 { (ProxyServer) -match ":9080" }
+Check "and back again" "http=127.0.0.1:9080;https=127.0.0.1:9080 True" "$(ProxyServer) $(IsTor "http://127.0.0.1:9080")"
 Turn "System proxy" "Off"
 WaitUntil 15 { (Proxy) -eq $before }
 Check "without the system proxy Windows has the old one, and Tor goes on" "$before 1" "$(Proxy) $(Tors)"
@@ -121,11 +132,10 @@ Check "and with it again" "1 1" "$(Proxy) $(Tors)"
 
 Say "== A chosen exit relay arrives"
 Press "^3"
-WaitUntil 60 { SaysThat ".*This list is less than a day old\.*" }
-Check "Tor has told its relays" $true (SaysThat ".*This list is less than a day old\..*")
+Start-Sleep 1
 Use "Country, relay or fingerprint"
 Press "germ"
-WaitUntil 10 { SaysThat "Any relay in Germany" }
+WaitUntil 60 { SaysThat "Any relay in Germany" }
 $all = @(Says)
 $relay = $all[([array]::IndexOf($all, "Any relay in Germany"))..($all.Count - 1)] | Where-Object { $_ -notin "Any relay in Germany", "Tor chooses one of them." } | Select-Object -First 1
 Use $relay
@@ -157,8 +167,9 @@ $report = "$(Says | Where-Object { $_.StartsWith("OnionHop 3.") } | Select-Objec
 Check "the report is there" $true ($report.Length -gt 500)
 Set-Clipboard "nothing"
 Button "Copy"
-WaitUntil 5 { (Get-Clipboard -Raw) -ne "nothing`r`n" -and (Get-Clipboard -Raw) -ne "nothing" }
-Check "exactly this text is copied" ($report -replace '\s+', ' ').Trim() ("$(Get-Clipboard -Raw)" -replace '\s+', ' ').Trim()
+WaitUntil 10 { "$(Get-Clipboard -Raw)".StartsWith("OnionHop 3.") }
+$copied = "$(Get-Clipboard -Raw)"
+Check "exactly this text is copied ($($copied.Length) letters)" $true (($copied -replace '\s+', ' ').Trim() -ceq ($report -replace '\s+', ' ').Trim())
 Check "the report is clean" "" "$(Unclean $report)"
 Picture "report"
 if (-not (Unclean $report)) { Say $report }

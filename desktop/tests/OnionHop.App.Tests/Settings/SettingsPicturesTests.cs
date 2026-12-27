@@ -99,10 +99,16 @@ public sealed class SettingsPicturesTests
 
         // A line that blinks would be there in one picture and not in the next.
         if (what == "wrong") Stage.Press(bench.Window, PhysicalKey.Tab, RawInputModifiers.Shift);
-        if (what == "restored") settings.RestoreOrUndoCommand.Execute(null);
+        if (what == "restored")
+        {
+            settings.RestoreOrUndoCommand.Execute(null);
 
-        // Without a choice it would be that of the computer.
-        if (what == "restored") bench.Data.Settings.Update(now => now.With(SettingsRegistry.Theme, Colours.Dark));
+            // Without a choice the colours are those of the computer, and so is the bar.
+            bench.Data.Settings.Update(now => now.With(SettingsRegistry.Theme, Colours.Dark));
+            bench.Settle();
+            bench.Window.HasOwnBar = true;
+        }
+
         if (what == "load") bench.Files.Text = SettingsCopy.Write(bench.Data.Settings.Current.With(SettingsRegistry.SocksPort, 9150).With(SettingsRegistry.Bridges, BridgeUse.Snowflake).With(SettingsRegistry.CloseToTray, false), SystemKind.Windows);
         if (what is "load" or "delete") await settings.Files.OpenAsync(what == "load" ? RowId.LoadFile : RowId.DeleteAll);
     }

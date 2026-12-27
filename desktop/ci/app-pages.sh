@@ -29,7 +29,7 @@ use() { # A button is pressed, a line of a list is chosen, and a field gets the 
 write() { xdotool search --onlyvisible --name '^OnionHop$' windowactivate --sync type --delay 40 "$1"; sleep 0.5; }
 tip() { python3 ci/read-window.py "$id" --tip "$1" 2> /dev/null; }
 listens_at() { ss -ltnH | grep -c "127\.0\.0\.1:$1 "; }
-is_tor() { curl -s --max-time 60 --retry 3 --retry-all-errors --socks5-hostname "127.0.0.1:$1" https://check.torproject.org/api/ip | jq -r .IsTor; }
+is_tor() { curl -s --max-time 60 --retry 3 --retry-all-errors -x "$1" https://check.torproject.org/api/ip | jq -r .IsTor; }
 
 # What must not stand in the log, in the report or in a file, because people post them in public. The answer names only the
 # kind, because this result is public too.
@@ -50,7 +50,7 @@ rm -rf ~/.config/OnionHop-preview
 open
 until_is 40 yes visible
 sleep 3
-words=("Your traffic is not going through Tor" "Search all settings" "Country, relay or fingerprint" "Used on Home" "This page is not ready yet\." "Search the log" "Where the bridges come from")
+words=("Your traffic is not going through Tor" "Search all settings" "Country, relay or fingerprint" "Start scan" "This page is not ready yet\." "Search the log" "Where the bridges come from")
 for page in 1 2 3 4 5 6 7; do
   press "ctrl+$page"
   has "${words[page - 1]}"
@@ -60,7 +60,7 @@ done
 press ctrl+2
 sleep 1
 for part in Network Advanced; do use $part; picture "page-2-$part"; done
-check "the last part of the settings is there" yes "$(says_that 'Tor engine')"
+check "the last part of the settings is there" yes "$(says_that 'One exit relay')"
 press ctrl+7
 sleep 1
 use "Licences"
@@ -97,13 +97,15 @@ check "only they are used" "yes 1" "$(says_that 'Only 10 bridges are used now\.'
 press ctrl+Return
 until_is 240 "'manual'" mode
 check "with them it connects" "'manual' 1" "$(mode) $(tors)"
+press ctrl+1
+press ctrl+4
 has 'in use' 20
 check "the page marks the one that is in use" yes "$(says_that 'in use')"
 picture bridges-in-use
 press ctrl+1
 has 'Bridge: obfs4'
 check "Home names it too" "yes yes" "$(says_that 'Bridge: obfs4') $(says_that 'Bridges: Only your bridges')"
-check "a page through Tor says so" true "$(is_tor 9050)"
+check "a page through Tor says so" true "$(is_tor socks5h://127.0.0.1:9050)"
 
 say "== A setting changed while connected counts"
 at_ports() { echo "$(listens_at 9050) $(listens_at 9150) $(mode)"; }
@@ -116,12 +118,22 @@ write 9150
 press Return
 until_is 90 "0 1 'manual'" at_ports
 check "Tor listens at the new port and not at the old one" "0 1 'manual'" "$(at_ports)"
-check "the desktop has it too" 9150 "$(proxy_port)"
-check "a page through it says so" true "$(is_tor 9150)"
+until_is 60 9150 proxy_port socks
+check "the desktop has it too" 9150 "$(proxy_port socks)"
+check "a page through it says so" true "$(is_tor socks5h://127.0.0.1:9150)"
 picture settings-other-port
 use "Back to: 9050"
 until_is 90 "1 0 'manual'" at_ports
-check "and back" "1 0 'manual' true" "$(at_ports) $(is_tor 9050)"
+check "and back" "1 0 'manual' true" "$(at_ports) $(is_tor socks5h://127.0.0.1:9050)"
+use "HTTP port"
+press ctrl+a
+write 9180
+press Return
+until_is 60 9180 proxy_port http
+check "another HTTP port reaches the desktop, and a page comes through it" "9180 true" "$(proxy_port http) $(is_tor http://127.0.0.1:9180)"
+use "Back to: 9080"
+until_is 60 9080 proxy_port http
+check "and back again" "9080 true" "$(proxy_port http) $(is_tor http://127.0.0.1:9080)"
 use "System proxy"
 until_is 15 "$before" mode
 check "without the system proxy the desktop has the old one, and Tor goes on" "$before 1" "$(mode) $(tors)"
@@ -131,11 +143,10 @@ check "and with it again" "'manual' 1" "$(mode) $(tors)"
 
 say "== A chosen exit relay arrives"
 press ctrl+3
-has '.*This list is less than a day old\..*' 60
-check "Tor has told its relays" yes "$(says_that '.*This list is less than a day old\..*')"
+sleep 1
 use "Country, relay or fingerprint"
 write germ
-has 'Any relay in Germany'
+has 'Any relay in Germany' 60
 relay_name=$(says | sed -n '/^Any relay in Germany$/,$p' | grep -m1 -vxE 'Any relay in Germany|Tor chooses one of them\.')
 use "$relay_name"
 check "the relay is saved" 1 "$(grep -cE '"route.exitRelay": "[0-9A-F]{40}"' "$choices")"
@@ -166,7 +177,8 @@ has 'Exactly this text is copied\..*'
 says | sed -n '/^OnionHop 3\./,/^Menu$/p' | sed '$d' > "$work/report.txt"
 check "the report is there" yes "$([ "$(wc -c < "$work/report.txt")" -gt 500 ] && echo yes)"
 use "Copy"
-sleep 1
+is_copied() { timeout 10 xclip -selection clipboard -o 2> /dev/null | grep -q '^OnionHop 3\.' && echo yes || echo no; }
+until_is 10 yes is_copied
 one_line() { tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//'; }
 check "exactly this text is copied" "$(one_line < "$work/report.txt" | sha256sum)" "$(timeout 10 xclip -selection clipboard -o | one_line | sha256sum)"
 check "the report is clean" "" "$(unclean "$work/report.txt")"

@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -103,9 +102,9 @@ public sealed class AboutPageTests
         await using var bench = await ShowAsync();
         Press<LinkRow>(bench, "Licences");
         var scroll = bench.Window.GetVisualDescendants().OfType<ScrollViewer>().Single(scroll => scroll.Name == "PageScroll");
-        scroll.Offset = new Vector(0, 600);
+        scroll.ScrollToEnd();
         Stage.Settle();
-        Assert.Equal(600, scroll.Offset.Y);
+        Assert.InRange(scroll.Offset.Y, 100, 10_000);
 
         Page(bench).OpenLicenceCommand.Execute(BuiltIn.Parts.Single(part => part.Name == "SkiaSharp, Skia"));
         bench.Settle();

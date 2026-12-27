@@ -32,8 +32,10 @@ def way_to_use(part):
     """What a person would do with it. None: nothing, it is only a text."""
     if ask(part.get_role) == Atspi.Role.ENTRY:
         return lambda: part.get_component_iface().grab_focus()
+
+    # Everything that lies in something with a menu says that it can show this menu.
     action = ask(part.get_action_iface)
-    return None if action is None else lambda: action.do_action(0)
+    return None if action is None or ask(action.get_action_name, 0) in (None, "show menu") else lambda: action.do_action(0)
 
 
 def main():

@@ -27,7 +27,7 @@ start_desktop() { # The app only answers read-window.py if something for blind p
 visible() { [ -n "$(xdotool search --onlyvisible --name '^OnionHop$' 2> /dev/null)" ] && echo yes || echo no; }
 tors() { pgrep -xc tor; }
 mode() { gsettings get org.gnome.system.proxy mode 2> /dev/null || echo "no such setting"; }
-proxy_port() { gsettings get org.gnome.system.proxy.socks port; }
+proxy_port() { gsettings get "org.gnome.system.proxy.$1" port; } # proxy_port socks
 picture() { import -window root "$shots/linux-$1.png"; }
 until_is() { local end=$((SECONDS + $1)) wanted=$2; shift 2; until [ "$("$@")" = "$wanted" ]; do [ $SECONDS -lt $end ] || return 1; sleep 0.25; done; }
 press() { # The search ends without the key if any window closes just then, for example a tooltip.
