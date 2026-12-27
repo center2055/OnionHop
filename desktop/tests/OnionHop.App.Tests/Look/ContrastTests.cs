@@ -88,7 +88,7 @@ public sealed class ContrastTests
         return
         [
             .. texts
-                .Select(text => (text.Text, Contrast: Contrast(LettersOf(text.Control), Behind(text.Control, window, bytes, picture.PixelSize.Width))))
+                .Select(text => (text.Text, Contrast: Pictures.Contrast(LettersOf(text.Control), Behind(text.Control, window, bytes, picture.PixelSize.Width))))
                 .Where(text => text.Contrast < Enough),
         ];
     }
@@ -105,28 +105,16 @@ public sealed class ContrastTests
     {
         var place = new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(window)!.Value).Intersect(new Rect(window.ClientSize));
         Assert.True(place.Width >= 1 && place.Height >= 1, $"{control} is not in the picture.");
-        var points = new Dictionary<(byte Red, byte Green, byte Blue), int>();
+        var points = new Dictionary<Color, int>();
         for (var y = (int)place.Top; y < (int)place.Bottom; y++)
         {
             for (var x = (int)place.Left; x < (int)place.Right; x++)
             {
-                var start = ((y * width) + x) * 4;
-                var colour = (bytes[start], bytes[start + 1], bytes[start + 2]);
+                var colour = Pictures.Point(bytes, (y * width) + x);
                 points[colour] = points.GetValueOrDefault(colour) + 1;
             }
         }
 
-        var most = points.MaxBy(point => point.Value).Key;
-        return Color.FromRgb(most.Red, most.Green, most.Blue);
-    }
-
-    private static double Contrast(Color one, Color other)
-    {
-        var (light, dark) = (Math.Max(Light(one), Light(other)), Math.Min(Light(one), Light(other)));
-        return (light + 0.05) / (dark + 0.05);
-
-        static double Light(Color colour) => (0.2126 * Part(colour.R)) + (0.7152 * Part(colour.G)) + (0.0722 * Part(colour.B));
-
-        static double Part(byte value) => value / 255.0 is var part && part <= 0.04045 ? part / 12.92 : Math.Pow((part + 0.055) / 1.055, 2.4);
+        return points.MaxBy(point => point.Value).Key;
     }
 }

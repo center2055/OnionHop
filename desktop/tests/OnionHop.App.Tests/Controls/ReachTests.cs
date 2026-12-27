@@ -8,6 +8,7 @@ using OnionHop.App.Shell;
 using OnionHop.App.Tests.Look;
 using OnionHop.App.Tests.Shell;
 using OnionHop.App.Tests.Start;
+using OnionHop.Core.Settings;
 
 namespace OnionHop.App.Tests.Controls;
 
@@ -36,12 +37,15 @@ public sealed class ReachTests
         Assert.Empty(ProblemsOf(bench.Window));
     }
 
-    /// <summary>Whoever uses the keyboard has to see where they are, in light and dark.</summary>
+    /// <summary>
+    /// Whoever uses the keyboard has to see where they are, in light and dark. So as many points as the control has along its
+    /// edges have to change clearly, which a caret alone does not do.
+    /// </summary>
     [AvaloniaTheory]
     [MemberData(nameof(Pages))]
     public void Every_control_shows_that_it_has_the_focus(string page, string language)
     {
-        var stage = Stage.Show(() => Gallery.Page(page, language), language, height: 1400);
+        var stage = Stage.Show(() => Gallery.Page(page, language), language, language == "fa" ? Theme.Light : Theme.Dark, height: 1400);
         var stops = Walk(stage);
         Assert.NotEmpty(stops);
 
@@ -50,7 +54,16 @@ public sealed class ReachTests
             stage.FocusManager!.Focus(null);
             var before = Pictures.Bytes(stage.Picture());
             stop.Focus(NavigationMethod.Tab);
-            Assert.False(before.AsSpan().SequenceEqual(Pictures.Bytes(stage.Picture())), $"{Describe(stop)} does not show the focus.");
+            var after = Pictures.Bytes(stage.Picture());
+            var changed = 0;
+            for (var point = 0; point < after.Length / 4; point++)
+            {
+                var (old, now) = (Pictures.Point(before, point), Pictures.Point(after, point));
+                if (old != now && Pictures.Contrast(old, now) >= 3) changed++;
+            }
+
+            // A little less, because of round corners.
+            Assert.True(changed >= 1.8 * (stop.Bounds.Width + stop.Bounds.Height), $"{Describe(stop)} of {stop.Bounds.Size} shows the focus with only {changed} points.");
         }
     }
 
