@@ -101,6 +101,20 @@ public sealed class HomeTextTests
     }
 
     [Theory]
+    [InlineData(ReasonCode.ClockWrong, "Tor needs the right time.", "Set the clock", null)]
+    [InlineData(ReasonCode.NoRightsHere, "or use Tor only for the browser.", "Copy the command", "Only my browser this time")]
+    [InlineData(ReasonCode.ConfigRefused, "The report says which one it was.", "Copy report", "Try again")]
+    [InlineData(ReasonCode.CountryHasNoExit, "You chose: Iceland. Take another one or let Tor choose.", "Choose another country", "Use any country")]
+    [InlineData(ReasonCode.PinnedFirstRelayUnavailable, "You chose: Norway. Take another one or let Tor choose.", "Choose another country", "Use any relay")]
+    public void The_buttons_do_what_the_sentence_says(ReasonCode code, string sentence, string first, string? second)
+    {
+        var home = Homes.Show(Homes.Failed(code), Homes.Settings().With(SettingsRegistry.ExitCountry, "IS").With(SettingsRegistry.EntryCountry, "NO"));
+
+        Assert.EndsWith(sentence, home.Sentence, StringComparison.Ordinal);
+        Assert.Equal(second is null ? [first] : [first, second], home.Buttons.Select(button => button.Text));
+    }
+
+    [Theory]
     [InlineData(ReasonCode.NothingAnswered, "No relay answered")]
     [InlineData(ReasonCode.NoConnectionToBridge, "No relay can be reached")]
     [InlineData(ReasonCode.HandshakeNotFinished, "The relay answered, then stopped")]

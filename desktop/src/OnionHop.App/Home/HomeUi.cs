@@ -109,6 +109,8 @@ internal enum HomeAction
     ReleaseTraffic,
     Repair,
     OtherWay,
+    AnyExit,
+    AnyFirstRelay,
     OnlyMyBrowser,
     CloseOldVersion,
     ChooseExit,

@@ -284,6 +284,8 @@
   "button.bridges": "Brücken öffnen",
   "button.country": "Anderes Land wählen",
   "button.relay": "Anderes Relay wählen",
+  "button.anyCountry": "Beliebiges Land",
+  "button.anyRelay": "Beliebiges Relay",
   "button.proxy": "Proxy prüfen",
   "button.direct": "Auf Direkt stellen",
   "button.port": "Port ändern",

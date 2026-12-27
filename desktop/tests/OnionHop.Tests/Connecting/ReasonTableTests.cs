@@ -56,6 +56,16 @@ public sealed class ReasonTableTests
         Assert.Equal(code == ReasonCode.ClockWrong, row.NextSteps.Contains(NextStep.SetClock));
     }
 
+    /// <summary>Whoever has chosen too much, or has no rights, gets out of it with one press.</summary>
+    [Theory]
+    [InlineData(ReasonCode.CountryHasNoExit, NextStep.OtherExit, NextStep.AnyExit)]
+    [InlineData(ReasonCode.PinnedExitUnavailable, NextStep.OtherExit, NextStep.AnyExit)]
+    [InlineData(ReasonCode.PinnedFirstRelayUnavailable, NextStep.OtherFirstRelay, NextStep.AnyFirstRelay)]
+    [InlineData(ReasonCode.NoRightsHere, NextStep.ShowCommandForRights, NextStep.OnlyMyBrowser)]
+    [InlineData(ReasonCode.ConfigRefused, NextStep.CopyReport, NextStep.TryAgain)]
+    public void A_choice_that_cannot_work_can_be_given_up_at_once(ReasonCode code, NextStep first, NextStep second) =>
+        Assert.Equal([first, second], ReasonTable.Of(code).NextSteps);
+
     [Fact]
     public void Every_step_is_offered_somewhere() =>
         Assert.Empty(Enum.GetValues<NextStep>().Except(Enum.GetValues<ReasonCode>().SelectMany(code => ReasonTable.Of(code).NextSteps)));

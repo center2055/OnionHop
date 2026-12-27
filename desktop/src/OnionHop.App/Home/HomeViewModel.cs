@@ -166,6 +166,8 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
         HomeAction.ReleaseTraffic => ReleaseTrafficAsync(),
         HomeAction.Repair => RepairAsync(),
         HomeAction.OtherWay => TakeOtherWayAsync(),
+        HomeAction.AnyExit => ConnectWithAsync(now => now.With(SettingsRegistry.ExitRelay, null).With(SettingsRegistry.ExitCountry, null)),
+        HomeAction.AnyFirstRelay => ConnectWithAsync(now => now.With(SettingsRegistry.EntryRelay, null).With(SettingsRegistry.EntryCountry, null)),
         HomeAction.CloseOldVersion => CloseOldVersionAsync(),
         HomeAction.CopyReport => CopyForAsync(button.Action, _parts.Outside.Report(_now)),
         HomeAction.CopyCommand => CopyForAsync(button.Action, _parts.Outside.CommandForRights),
@@ -232,7 +234,12 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
             return Task.CompletedTask;
         }
 
-        _parts.Settings.Update(now => now.With(SettingsRegistry.Bridges, BridgeUse.Automatic));
+        return ConnectWithAsync(now => now.With(SettingsRegistry.Bridges, BridgeUse.Automatic));
+    }
+
+    private Task ConnectWithAsync(Func<AppSettings, AppSettings> change)
+    {
+        _parts.Settings.Update(change);
         return _parts.StartStop.PressAsync(connects: true);
     }
 

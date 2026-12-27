@@ -32,7 +32,7 @@ public sealed class HomeViewModelTests
         Assert.Equal(
             Enum.Parse<HomeAction>(action) switch
             {
-                HomeAction.Connect or HomeAction.ConnectAnyway or HomeAction.OnlyMyBrowser or HomeAction.OtherWay => "connect",
+                HomeAction.Connect or HomeAction.ConnectAnyway or HomeAction.OnlyMyBrowser or HomeAction.OtherWay or HomeAction.AnyExit or HomeAction.AnyFirstRelay => "connect",
                 HomeAction.NewIdentity => "new route",
                 HomeAction.LookUpAddress => "https://check.torproject.org/api/ip",
                 HomeAction.ReleaseTraffic => "release",
@@ -349,6 +349,23 @@ public sealed class HomeViewModelTests
         await PressAsync(bench, HomeAction.OtherWay);
         Assert.Empty(bench.Connection.Calls);
         Assert.True(bench.Home.Choices.IsWayOpen);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(nameof(HomeAction.AnyExit), null, null, "SE", "ABCDEF0123456789ABCDEF0123456789ABCDEF01")]
+    [InlineData(nameof(HomeAction.AnyFirstRelay), "IS", "0123456789ABCDEF0123456789ABCDEF01234567", null, null)]
+    public async Task A_relay_that_is_gone_is_given_up_and_the_other_choice_stays(string action, string? exitCountry, string? exitRelay, string? firstCountry, string? firstRelay)
+    {
+        await using var bench = await OpenAsync(Stage.Settings()
+            .With(SettingsRegistry.ExitCountry, "IS").With(SettingsRegistry.ExitRelay, "0123456789ABCDEF0123456789ABCDEF01234567")
+            .With(SettingsRegistry.EntryCountry, "SE").With(SettingsRegistry.EntryRelay, "ABCDEF0123456789ABCDEF0123456789ABCDEF01"));
+
+        await PressAsync(bench, Enum.Parse<HomeAction>(action));
+
+        var now = bench.Data.Settings.Current;
+        Assert.Equal((exitCountry, exitRelay), (now.Get(SettingsRegistry.ExitCountry), now.Get(SettingsRegistry.ExitRelay)));
+        Assert.Equal((firstCountry, firstRelay), (now.Get(SettingsRegistry.EntryCountry), now.Get(SettingsRegistry.EntryRelay)));
+        Assert.Equal((exitRelay is not null, firstRelay is not null), (bench.Connection.Request!.Route.Exit is RelayPin.Relay, bench.Connection.Request.Route.First is RelayPin.Relay));
     }
 
     /// <summary>#85: a phone or a television needs the address of this computer, and nobody finds it by themselves.</summary>

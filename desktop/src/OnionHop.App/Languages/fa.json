@@ -278,6 +278,8 @@
   "button.bridges": "باز کردن پل‌ها",
   "button.country": "انتخاب کشور دیگر",
   "button.relay": "انتخاب رله دیگر",
+  "button.anyCountry": "هر کشوری",
+  "button.anyRelay": "هر رله‌ای",
   "button.proxy": "بررسی پروکسی",
   "button.direct": "تغییر به مستقیم",
   "button.port": "تغییر پورت",
