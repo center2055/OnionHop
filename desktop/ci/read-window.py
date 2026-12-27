@@ -48,7 +48,9 @@ def main():
     desktop = Atspi.get_desktop(0)
     desktop.set_cache_mask(Atspi.Cache.NONE)
     programs = [ask(desktop.get_child_at_index, place) for place in range(desktop.get_child_count())]
-    window = [part for program in programs if program is not None and ask(program.get_process_id) == process for part in parts(program)]
+    # The first of this process. A window of the system to choose a file answers as a second one, and that can take for ever.
+    first = next((program for program in programs if program is not None and ask(program.get_process_id) == process), None)
+    window = [] if first is None else list(parts(first))
     if name is None or wish == "--lines":
         print(*filter(None, [ask(part.get_name) for part in window if name is None or ask(part.get_role) == Atspi.Role.LIST_ITEM]), sep="\n")
         return 0

@@ -207,10 +207,12 @@ picture logs-exported
 press ctrl+1
 has 'Your traffic is not going through Tor'
 check "after the window of the system the keys belong to the page again" yes "$(says_that 'Your traffic is not going through Tor')"
+picture home-after-all
 timeout 40 "$app" --shutdown-existing > /dev/null 2>&1
 ends_with 0 "--shutdown-existing after all pages"
 report=~/.config/OnionHop-preview/crash-report.txt
 check "nothing has crashed" no "$([ -e "$report" ] && echo yes || echo no)"
 [ -e "$report" ] && say "$(sed 's/^/      /' "$report")"
+[ -e "$work/failed" ] && [ -s "$work/app.txt" ] && say "$(tail -20 "$work/app.txt" | sed 's/^/      /')"
 
 if [ -e "$work/failed" ]; then say "RED: the pages"; else say "GREEN: the pages"; fi
