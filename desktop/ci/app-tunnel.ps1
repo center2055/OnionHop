@@ -112,6 +112,7 @@ Press "^{ENTER}"
 WaitUntil 20 { SaysThat "This preview cannot block the internet yet" }
 Check "the page says that the block comes later" $true (SaysThat "This preview cannot block the internet yet")
 Check "and nothing was started" "" (OfTheTunnel)
+Check "and the switch promises nothing" $true ((HelpOf $block) -match "does not have it yet, so nothing is blocked")
 Picture "t02-no-block-yet"
 Turn $block "Off"
 WaitUntil 5 { (HelpOf $block).StartsWith("Kill switch. Off: programs that tie themselves to the network adapter can get past Tor") }
@@ -185,6 +186,7 @@ Picture "t10-from-the-browser"
 Turn $block "On"
 WaitUntil 20 { SaysThat ".*$block.* comes in a later version, so switch it off for now\. The connection goes on as before\." }
 Check "the block is not taken, and the page says so" $true (SaysThat ".*$block.* comes in a later version, so switch it off for now\. The connection goes on as before\.")
+Check "nor does its switch promise one" $true ((HelpOf $block) -match "does not have it yet, so nothing is blocked")
 Check "the tunnel goes on" "OnionHopHelper sing-box true" "$(OfTheTunnel) $(IsTor $inTor)"
 Picture "t11-block-not-taken"
 ShutDown "while the tunnel stands"

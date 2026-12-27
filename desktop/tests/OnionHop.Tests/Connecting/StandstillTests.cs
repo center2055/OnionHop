@@ -73,6 +73,37 @@ public sealed class StandstillTests
         Assert.Equal([4, 5, 6, 6, 6, 6, 7], shot.Attempts.Select(attempt => bench.Shown.Select(shown => shown.State).OfType<ConnectionState.Connecting>().Last(now => now.Now.Number == attempt.Number).Planned));
     }
 
+    /// <summary>The program of the second kind breaks. That is no reason to let the third one wait for a second try of the first.</summary>
+    [Fact]
+    public async Task Somebody_who_fails_by_himself_does_not_bring_the_second_tries_forward()
+    {
+        await using var bench = Bench(Snowflake, WebTunnel, Obfs4);
+        bench.Engine.Script = session =>
+        {
+            if (KindOf(bench) == WebTunnel) session.Exit(ReasonCode.TransportDidNotStart);
+            else session.Report(KindOf(bench) == Obfs4 ? 100 : 72);
+        };
+        await bench.ConnectAsync(ConnectionBench.Bridges(BridgePolicy.Automatic, "RU"));
+
+        var shot = await bench.RunUntilAsync(shot => shot.State is ConnectionState.Connected);
+
+        Assert.Equal([Snowflake, WebTunnel, Obfs4], Kinds(shot));
+    }
+
+    /// <summary>A direct start that hangs is tried again at once, but not where it has just been told to wait.</summary>
+    [Fact]
+    public async Task Whoever_lets_others_first_is_not_tried_again_before_them()
+    {
+        await using var bench = Bench(Snowflake);
+        bench.Memory.Save(bench.Memory.Load().WithSuccess("RU/home", Direct, bench.Time.GetUtcNow()));
+        bench.Engine.Script = session => session.Report(KindOf(bench) == Direct ? 50 : 100);
+        await bench.ConnectAsync(ConnectionBench.Bridges(BridgePolicy.Automatic, "RU"));
+
+        var shot = await bench.RunUntilAsync(shot => shot.State is ConnectionState.Connected);
+
+        Assert.Equal([Direct, Snowflake], Kinds(shot));
+    }
+
     [Fact]
     public async Task Those_that_were_silent_come_after_the_second_try()
     {
