@@ -15,8 +15,6 @@ permissions:
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   DOTNET_NOLOGO: 1
-  # The scripts change the machine they run on and refuse to start without this.
-  ONIONHOP_DISPOSABLE_MACHINE: 1
 
 defaults:
   run:
@@ -28,6 +26,9 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 100
     continue-on-error: true
+    env:
+      # The scripts change the machine they run on and refuse to start without this.
+      ONIONHOP_DISPOSABLE_MACHINE: 1
     steps:
       - name: Keep the name and the addresses of this machine out of the log
         timeout-minutes: 2
