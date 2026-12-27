@@ -40,7 +40,7 @@ internal static class BridgeSheet
             BridgeNews.Asking => Sheet(texts["bridges.asking"], [Button(HomeAction.CloseSheet, "common.cancel")]),
             BridgeNews.Loading => Sheet(texts["bridges.loading"], [Button(HomeAction.CloseSheet, "common.cancel")]),
             BridgeNews.FromTor { Answer: TorsAnswer.Bridges { Lines.IsEmpty: true } } => Sheet(texts["bridges.none"], [load]),
-            BridgeNews.FromTor { Answer: TorsAnswer.Bridges { IsClockWrong: true } got } => Sheet($"{texts.Count("bridges.got", got.Lines.Length)} {texts["bridges.clock"]}", [Button(HomeAction.OpenClockSettings, "button.clock"), tryThem]),
+            BridgeNews.FromTor { Answer: TorsAnswer.Bridges { IsClockWrong: true } got } => Sheet($"{texts.Count("bridges.got", got.Lines.Length)} {texts["bridges.clock"]}", [Button(HomeAction.OpenClockSettings, "button.clock"), tryThem]) with { After = WhatChanges() },
             BridgeNews.FromTor { Answer: TorsAnswer.Bridges got } => Sheet(texts.Count("bridges.got", got.Lines.Length), [tryThem]) with { After = WhatChanges() },
             BridgeNews.FromTor { Answer: TorsAnswer.NoAnswer { Why: { } why } } => Sheet(WhyNot(why), [.. ReasonTable.Of(why.Code).NextSteps.Take(1).Select(step => HomeButtons.Of(step, home, texts)), ask]),
             BridgeNews.FromTor => Sheet(texts["bridges.noAnswer"], [ask, load]),
@@ -53,7 +53,11 @@ internal static class BridgeSheet
 
         HomeButton Button(HomeAction action, string key) => new(action, texts[key]);
 
-        string WhatChanges() => WillUse(news, home.Settings.Get(SettingsRegistry.Bridges)) ? "" : texts["bridges.wayChanges"];
+        string WhatChanges()
+        {
+            var use = home.Settings.Get(SettingsRegistry.Bridges);
+            return WillUse(news, use) ? "" : texts.Say("bridges.wayChanges", HomePicks.NameOf(BridgeKinds.WiderThan(use), texts));
+        }
 
         string WhyNot(Reason why)
         {

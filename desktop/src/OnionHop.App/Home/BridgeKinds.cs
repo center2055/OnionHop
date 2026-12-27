@@ -21,6 +21,9 @@ internal static class BridgeKinds
         _ => null,
     };
 
+    /// <summary>What to try when a choice is too narrow. Whoever never wanted to reach Tor directly still does not.</summary>
+    public static BridgeUse WiderThan(BridgeUse use) => use is BridgeUse.Automatic or BridgeUse.Never ? BridgeUse.Automatic : BridgeUse.Always;
+
     public static string NameOf(Transport kind, Texts texts) => kind switch
     {
         Transport.Direct => texts["tries.direct"],

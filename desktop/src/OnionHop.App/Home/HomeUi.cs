@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using OnionHop.App.Controls;
 using OnionHop.App.Shell;
+using OnionHop.Core.Connecting;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
 
@@ -64,6 +65,9 @@ internal sealed record HomeFacts
 
     /// <summary>Choices that this connection cannot follow.</summary>
     public ImmutableArray<UnusedSetting> Unused { get; init; } = [];
+
+    /// <summary>Why the connection goes on without a setting that was changed meanwhile. Null: it has taken them all.</summary>
+    public ReasonCode? NotTaken { get; init; }
 
     /// <summary>The button that has just copied something.</summary>
     public HomeAction? Copied { get; init; }

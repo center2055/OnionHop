@@ -38,14 +38,7 @@ internal static class HomePicks
     public static HomePick Way(HomeCase home, Texts texts)
     {
         var use = home.Settings.Get(SettingsRegistry.Bridges);
-        var name = use switch
-        {
-            BridgeUse.Automatic => texts["way.auto"],
-            BridgeUse.Always => texts["way.always"],
-            BridgeUse.Never => texts["way.never"],
-            BridgeUse.Own => texts["way.own"],
-            _ => texts.Say("way.kind", BridgeKinds.NameOf(BridgeKinds.KindOf(use)!.Value, texts)),
-        };
+        var name = NameOf(use, texts);
         if (home.Way is { } way)
         {
             var isDirect = way.Transport == Transport.Direct;
@@ -116,7 +109,16 @@ internal static class HomePicks
         return search.Trim().Length > 0 ? [.. countries] : [new Choice("", texts["exit.auto"], texts["exit.autoLong"]), .. countries];
     }
 
-    private static string NameOf(CoverageMode mode, Texts texts) => texts[mode switch
+    public static string NameOf(BridgeUse use, Texts texts) => use switch
+    {
+        BridgeUse.Automatic => texts["way.auto"],
+        BridgeUse.Always => texts["way.always"],
+        BridgeUse.Never => texts["way.never"],
+        BridgeUse.Own => texts["way.own"],
+        _ => texts.Say("way.kind", BridgeKinds.NameOf(BridgeKinds.KindOf(use)!.Value, texts)),
+    };
+
+    public static string NameOf(CoverageMode mode, Texts texts) => texts[mode switch
     {
         CoverageMode.Apps => "mode.apps",
         CoverageMode.Computer => "mode.computer",

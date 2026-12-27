@@ -78,23 +78,27 @@ public sealed class BridgeSheetTests
         Assert.Equal((null, "connect", BridgeUse.WebTunnel), (bench.Home.Sheet, bench.Connection.Calls[^1], bench.Data.Settings.Current.Get(SettingsRegistry.Bridges)));
     }
 
-    /// <summary>#70: whoever wants only their own bridges gets others only after a sentence that says so.</summary>
+    /// <summary>
+    /// #70: whoever wants only their own bridges gets others only after a sentence that says so. And whoever has chosen
+    /// bridges never reaches Tor directly because of it, because the provider would see that.
+    /// </summary>
     [AvaloniaTheory]
-    [InlineData(BridgeUse.Own)]
-    [InlineData(BridgeUse.Never)]
-    [InlineData(BridgeUse.Obfs4)]
-    public async Task A_way_that_would_not_use_them_changes_only_after_it_was_said(BridgeUse chosen)
+    [InlineData(BridgeUse.Own, false, BridgeUse.Always, "Always with a bridge")]
+    [InlineData(BridgeUse.Own, true, BridgeUse.Always, "Always with a bridge")]
+    [InlineData(BridgeUse.Obfs4, false, BridgeUse.Always, "Always with a bridge")]
+    [InlineData(BridgeUse.Never, false, BridgeUse.Automatic, "Smart Connect")]
+    public async Task A_way_that_would_not_use_them_changes_only_after_it_was_said(BridgeUse chosen, bool isClockWrong, BridgeUse wider, string name)
     {
         await using var bench = await OpenAsync(settings => settings.With(SettingsRegistry.Bridges, chosen));
-        bench.Connection.OnAskTor = _ => Task.FromResult<TorsAnswer?>(new TorsAnswer.Bridges(Two, IsClockWrong: false));
+        bench.Connection.OnAskTor = _ => Task.FromResult<TorsAnswer?>(new TorsAnswer.Bridges(Two, isClockWrong));
         await PressAsync(bench, "Ask Tor for bridges");
         await PressAsync(bench, "Ask Tor for bridges");
 
-        Assert.Contains("Smart Connect", bench.Home.Sheet!.After, StringComparison.Ordinal);
+        Assert.Contains(name, bench.Home.Sheet!.After, StringComparison.Ordinal);
         Assert.Equal(chosen, bench.Data.Settings.Current.Get(SettingsRegistry.Bridges));
 
         await PressAsync(bench, "Try again");
-        Assert.Equal((BridgeUse.Automatic, "connect"), (bench.Data.Settings.Current.Get(SettingsRegistry.Bridges), bench.Connection.Calls[^1]));
+        Assert.Equal((wider, "connect"), (bench.Data.Settings.Current.Get(SettingsRegistry.Bridges), bench.Connection.Calls[^1]));
     }
 
     [AvaloniaTheory]

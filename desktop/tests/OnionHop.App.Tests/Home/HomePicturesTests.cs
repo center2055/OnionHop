@@ -54,6 +54,7 @@ public sealed class HomePicturesTests
         { "bridges came", "de", Colours.Dark, 100, 1000, 680 },
         { "tunnel away", "en", Colours.Dark, 100, 1000, 680 },
         { "sites unused", "de", Colours.Light, 100, 760, 560 },
+        { "not taken", "de", Colours.Light, 100, 760, 560 },
         { "way", "en", Colours.Dark, 100, 1000, 680 },
         { "exit", "de", Colours.Light, 100, 1000, 680 },
         { "shared", "en", Colours.Dark, 100, 1000, 680 },
@@ -72,6 +73,7 @@ public sealed class HomePicturesTests
         bench.Settle();
         if (state == "sites unused") bench.Home.TellUnused([new UnusedSetting(SettingsRegistry.Sites, WhyUnused.NeedsTunnel)]);
         Show(bench, StateFor(state));
+        if (state == "not taken") bench.Home.TellNotTaken(new Reason(ReasonCode.NotInThisVersion));
         if (state is "scanner" or "new bridges" or "bridges came") bench.Home.DoCommand.Execute(bench.Home.Ui.Buttons[0]);
         if (state == "bridges came")
         {
@@ -134,7 +136,7 @@ public sealed class HomePicturesTests
             Route = new RouteInfo(RouteKnowledge.Known, new RelayHop("bear", "GB"), FirstIsBridge: false, new RelayHop("tulip", "BA"), new RelayHop("kestrel", "AE")),
         },
         "scanner" => Homes.Failed(ReasonCode.EngineMissing),
-        "sites unused" => Homes.Connected(),
+        "sites unused" or "not taken" => Homes.Connected(),
         _ => Snapshots.Off,
     };
 
@@ -142,7 +144,7 @@ public sealed class HomePicturesTests
     {
         "away" or "tunnel away" => settings.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.Block, true),
         "bridges came" => settings.With(SettingsRegistry.Bridges, BridgeUse.Never),
-        "offline" => settings.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.Block, false),
+        "offline" or "not taken" => settings.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.Block, false),
         "way" => settings.With(SettingsRegistry.Bridges, BridgeUse.Snowflake),
         "exit" => settings.With(SettingsRegistry.ExitCountry, "AT"),
         _ => settings,

@@ -14,7 +14,7 @@ public sealed partial class LanguageFilesTests
     /// <summary>The drawing has no Persian words for these. Until somebody writes them they are English.</summary>
     private static readonly IReadOnlyList<string> NotInPersianYet =
         ["nav.pages", "page.later", "tray.open", "window.minimize", "window.maximize", "window.restore", "search.clear",
-        "home.awayOffline", "home.onMostSites", "home.tooSoon", "home.oldRoute", "home.proxyIsNotSet", "home.proxyTaken", "home.noDesktop", "home.otherExit", "home.hole", "home.noTunnelHead", "home.noTunnelText", "home.signInOff", "home.chooseApps", "note.sitesUnused", "note.someSites", "note.someAndSites", "note.othersAndSites", "reason.notInThisVersion", "explain.notInThisVersion", "reason.proxySettings", "explain.proxySettings", "explain.proxyAndSnowflake",
+        "home.awayOffline", "home.onMostSites", "home.tooSoon", "home.oldRoute", "home.proxyIsNotSet", "home.proxyTaken", "home.noDesktop", "home.otherExit", "home.notTaken", "home.later", "home.hole", "home.noTunnelHead", "home.noTunnelText", "home.signInOff", "home.chooseApps", "note.sitesUnused", "note.someSites", "note.someAndSites", "note.othersAndSites", "reason.notInThisVersion", "explain.notInThisVersion", "reason.proxySettings", "explain.proxySettings", "explain.proxyAndSnowflake",
         "exit.oneRelay", "protect.proxyMissing", "choice.reconnects", "button.command",
         "home.closedHead", "home.closedText", "button.anyway", "address.copyShared",
         "address.artiHop", "address.askProxy", "address.ofProxy", "common.cancel", "button.load",

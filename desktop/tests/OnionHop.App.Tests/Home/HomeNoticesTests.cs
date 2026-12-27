@@ -31,7 +31,7 @@ public sealed class HomeNoticesTests
     {
         var home = Homes.Show(Homes.Connected() with { Notices = ConnectionNotices.OtherExit });
 
-        Assert.Equal(("Only your browser goes through Tor", "Your exit relay is gone. Tor uses another one until it is back."), (home.Headline, home.Sentence));
+        Assert.Equal(("Only your browser goes through Tor", "Your exit relay is not available. Tor uses another one for now."), (home.Headline, home.Sentence));
     }
 
     /// <summary>The engine keeps the promise of the block only as long as it stands in one piece.</summary>

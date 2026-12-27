@@ -35,7 +35,7 @@ public sealed class HomeViewModelTests
         Assert.Equal(
             Enum.Parse<HomeAction>(action) switch
             {
-                HomeAction.Connect or HomeAction.ConnectAnyway or HomeAction.OnlyMyBrowser or HomeAction.OtherWay or HomeAction.AnyExit or HomeAction.AnyFirstRelay or HomeAction.ConnectWithNewBridges => "connect",
+                HomeAction.Connect or HomeAction.ConnectAnyway or HomeAction.OnlyMyBrowser or HomeAction.AnyExit or HomeAction.AnyFirstRelay or HomeAction.ConnectWithNewBridges => "connect",
                 HomeAction.NewIdentity => "new route",
                 HomeAction.LookUpAddress => "https://api.ipify.org/",
                 HomeAction.GetBridges => "Get new bridges",
@@ -44,7 +44,7 @@ public sealed class HomeViewModelTests
                 HomeAction.ReleaseTraffic => "release",
                 HomeAction.Repair => "clean up",
                 HomeAction.CloseOldVersion => "connect, close OnionHop 3",
-                HomeAction.ChooseExit => "list",
+                HomeAction.ChooseExit or HomeAction.OtherWay => "list",
                 HomeAction.OpenBridges => "Bridges",
                 HomeAction.OpenRelays => "Relays",
                 HomeAction.OpenApps => "Apps",
@@ -191,7 +191,48 @@ public sealed class HomeViewModelTests
         Assert.Equal(["clean up", "apply", "apply"], bench.Connection.Calls);
     }
 
-    /// <summary>A way that does not fit is told in the log, and the connection that stands goes on.</summary>
+    /// <summary>Nothing else on the page would tell why the whole computer is chosen and still only the browser uses Tor.</summary>
+    [AvaloniaFact]
+    public async Task A_choice_that_the_connection_does_not_take_is_said_until_it_takes_one()
+    {
+        await using var bench = await OpenAsync();
+        bench.Tell(Homes.Connected());
+        bench.Connection.NotTaken = new Reason(ReasonCode.NotInThisVersion);
+
+        bench.Home.Choices.Mode = CoverageMode.Computer;
+        bench.Settle();
+        Assert.Equal(("Only your browser goes through Tor", "\u201CWhole computer\u201D comes in a later version. The connection goes on as before."), (bench.Home.Ui.Headline, bench.Home.Ui.Sentence));
+
+        // Only newer choices count, so this says nothing about the connection.
+        bench.Connection.NotTaken = new Reason(ReasonCode.Canceled);
+        bench.Home.Choices.Exit = "SE";
+        bench.Settle();
+        Assert.EndsWith("The connection goes on as before.", bench.Home.Ui.Sentence, StringComparison.Ordinal);
+
+        bench.Connection.NotTaken = null;
+        bench.Home.Choices.Mode = CoverageMode.Browser;
+        bench.Settle();
+        Assert.Equal("Websites see the address of the exit, not yours.", bench.Home.Ui.Sentence);
+    }
+
+    [AvaloniaFact]
+    public async Task What_the_last_connection_did_not_take_says_nothing_about_the_next_one()
+    {
+        await using var bench = await OpenAsync();
+        bench.Tell(Homes.Connected());
+        bench.Connection.NotTaken = new Reason(ReasonCode.CountryHasNoExit);
+        bench.Home.Choices.Exit = "SE";
+        bench.Settle();
+        Assert.Equal("No exit in this country right now. The connection goes on as before.", bench.Home.Ui.Sentence);
+
+        bench.Tell(Snapshots.Off);
+        await bench.Home.PressCommand.ExecuteAsync(null);
+        bench.Tell(Homes.Connected());
+
+        Assert.Equal("Websites see the address of the exit, not yours.", bench.Home.Ui.Sentence);
+    }
+
+    /// <summary>A way that does not fit is never passed on, and the connection that stands goes on.</summary>
     [AvaloniaFact]
     public async Task A_choice_that_cannot_work_leaves_the_connection_alone()
     {
@@ -203,6 +244,7 @@ public sealed class HomeViewModelTests
 
         Assert.Equal(["clean up"], bench.Connection.Calls);
         Assert.Contains(bench.Log, line => line.Contains("ShareAddressGone", StringComparison.Ordinal));
+        Assert.EndsWith("The connection goes on as before.", bench.Home.Ui.Sentence, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]
@@ -277,17 +319,21 @@ public sealed class HomeViewModelTests
         Assert.Empty(bench.Connection.Calls);
     }
 
-    [AvaloniaFact]
-    public async Task Another_way_gives_up_a_fixed_choice_and_otherwise_opens_the_list()
+    /// <summary>Nobody asks before, so with a bridge chosen it never leads to a direct try, and own bridges never get company (#70).</summary>
+    [AvaloniaTheory]
+    [InlineData(BridgeUse.Meek, BridgeUse.Always)]
+    [InlineData(BridgeUse.Never, BridgeUse.Automatic)]
+    [InlineData(BridgeUse.Always, null)]
+    [InlineData(BridgeUse.Automatic, null)]
+    [InlineData(BridgeUse.Own, null)]
+    public async Task Another_way_gives_up_a_narrow_choice_and_otherwise_opens_the_list(BridgeUse chosen, BridgeUse? wider)
     {
-        await using var bench = await OpenAsync(Stage.Settings().With(SettingsRegistry.Bridges, BridgeUse.Meek));
-        await PressAsync(bench, HomeAction.OtherWay);
-        Assert.Equal((BridgeUse.Automatic, "connect"), (bench.Data.Settings.Current.Get(SettingsRegistry.Bridges), bench.Connection.Calls[^1]));
+        await using var bench = await OpenAsync(Stage.Settings().With(SettingsRegistry.Bridges, chosen));
 
-        bench.Connection.Calls.Clear();
         await PressAsync(bench, HomeAction.OtherWay);
-        Assert.Empty(bench.Connection.Calls);
-        Assert.True(bench.Home.Choices.IsWayOpen);
+
+        Assert.Equal(wider ?? chosen, bench.Data.Settings.Current.Get(SettingsRegistry.Bridges));
+        Assert.Equal((wider is not null, wider is null), (bench.Connection.Calls[^1] == "connect", bench.Home.Choices.IsWayOpen));
     }
 
     [AvaloniaTheory]
@@ -402,7 +448,6 @@ public sealed class HomeViewModelTests
         Assert.Equal(["clean up"], bench.Connection.Calls);
     }
 
-    /// <summary>Some desktops of Linux have no proxy setting. There a browser has to be told by hand, and OnionHop says how.</summary>
     [Fact]
     public void Damaged_files_of_3x_are_not_called_taken_over()
     {
@@ -414,6 +459,7 @@ public sealed class HomeViewModelTests
         static Texts English() => Texts.Of(Language.All.First(known => known.Code == "en"));
     }
 
+    /// <summary>Some desktops of Linux have no proxy setting. There a browser has to be told by hand, and OnionHop says how.</summary>
     [AvaloniaFact]
     public async Task Without_a_system_proxy_the_page_says_what_to_type_in()
     {

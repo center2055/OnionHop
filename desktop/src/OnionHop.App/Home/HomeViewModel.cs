@@ -110,6 +110,10 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
     /// <summary>What the next connection cannot follow.</summary>
     public void TellUnused(ImmutableArray<UnusedSetting> unused) => Say(facts => facts with { Unused = unused });
 
+    /// <summary>What became of a changed setting while a connection stands.</summary>
+    /// <param name="why">Why the connection goes on without it. Null: it has taken it, or a new one begins.</param>
+    public void TellNotTaken(Reason? why) => Say(facts => facts with { NotTaken = why?.Code });
+
     public void Dispose()
     {
         _bridges.Stop();
@@ -246,21 +250,25 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>A fixed choice that does not work is given up for the automatic one, which tries the others by itself.</summary>
+    /// <summary>A narrow choice that does not work is given up. With the others only the user can say what else to try.</summary>
     private Task TakeOtherWayAsync()
     {
-        if (Settings.Get(SettingsRegistry.Bridges) == BridgeUse.Automatic)
+        var chosen = Settings.Get(SettingsRegistry.Bridges);
+        if (chosen is BridgeUse.Automatic or BridgeUse.Always or BridgeUse.Own)
         {
             Choices.Open = HomeList.Way;
             return Task.CompletedTask;
         }
 
-        return ConnectWithAsync(now => now.With(SettingsRegistry.Bridges, BridgeUse.Automatic));
+        return ConnectWithAsync(now => now.With(SettingsRegistry.Bridges, BridgeKinds.WiderThan(chosen)));
     }
 
     /// <summary>The sheet has said that the way changes, if the chosen one would not try them.</summary>
-    private static AppSettings WithNewBridges(AppSettings now, BridgeNews? news) =>
-        news is null || BridgeSheet.WillUse(news, now.Get(SettingsRegistry.Bridges)) ? now : now.With(SettingsRegistry.Bridges, BridgeUse.Automatic);
+    private static AppSettings WithNewBridges(AppSettings now, BridgeNews? news)
+    {
+        var use = now.Get(SettingsRegistry.Bridges);
+        return news is null || BridgeSheet.WillUse(news, use) ? now : now.With(SettingsRegistry.Bridges, BridgeKinds.WiderThan(use));
+    }
 
     private void ShowBridges(BridgeNews? news)
     {

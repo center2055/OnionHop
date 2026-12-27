@@ -190,6 +190,7 @@ internal sealed class RunningApp : IDisposable
     private ConnectionRequest RequestOnce(bool onlyBrowser)
     {
         _isOnlyBrowser = onlyBrowser;
+        _home.TellNotTaken(null);
         return Request();
     }
 
@@ -252,14 +253,21 @@ internal sealed class RunningApp : IDisposable
 
     private async Task ApplyAsync()
     {
+        Reason? refusal;
         try
         {
-            if (await _parts.Connection.ApplyAsync(Request()) is { } reason) _parts.Log($"The connection goes on without the new settings: {reason}");
+            refusal = await _parts.Connection.ApplyAsync(Request());
         }
         catch (ReasonException error)
         {
-            _parts.Log($"The new settings do not fit together, so the connection goes on as before: {error.Reason}");
+            // The new settings do not fit together, so the connection has never heard of them.
+            refusal = error.Reason;
         }
+
+        // A newer change has taken its place, and that one is answered too.
+        if (refusal?.Code == ReasonCode.Canceled) return;
+        if (refusal is not null) _parts.Log($"The connection goes on without the new settings: {refusal}");
+        _home.TellNotTaken(refusal);
     }
 
     private async Task WriteAutoStartAsync(Task before, StartWithComputer choice)

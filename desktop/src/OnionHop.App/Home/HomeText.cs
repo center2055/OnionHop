@@ -84,12 +84,18 @@ internal static class HomeText
         { Facts.News: RouteNews.TooSoon } => texts["home.tooSoon"],
         { Facts.News: RouteNews.Refused } => texts["home.oldRoute"],
         { HasHole: true } => texts["home.hole"],
+        { Facts.NotTaken: { } why } => texts.Say("home.notTaken", WhyNotTaken(home, why, texts)),
         { IsProxyMissing: true } => texts.Say(WhyNoProxy(home.Now.Notices), PlaceOfPort(home.Now.Ports?.Socks ?? home.Settings.Get(SettingsRegistry.SocksPort))),
         _ when home.Now.Notices.HasFlag(ConnectionNotices.OtherExit) => texts["home.otherExit"],
         { Covered: Covered.Apps, AppsThroughTor: 0 } => texts["home.chooseApps"],
         { HidesRelays: true } => texts["home.otherIsSeen"],
         _ => texts["home.exitIsSeen"],
     };
+
+    /// <summary>Another setting can have been changed since, so what this version cannot do is called by its name.</summary>
+    private static string WhyNotTaken(HomeCase home, ReasonCode why, Texts texts) => why == ReasonCode.NotInThisVersion
+        ? texts.Say("home.later", HomePicks.NameOf(home.Settings.Get(SettingsRegistry.Coverage), texts))
+        : ReasonIn(home, why, texts).Headline;
 
     private static string WhyNoProxy(ConnectionNotices notices) =>
         notices.HasFlag(ConnectionNotices.SystemProxyTakenAway) ? "home.proxyTaken" : notices.HasFlag(ConnectionNotices.NoDesktop) ? "home.noDesktop" : "home.proxyIsNotSet";
