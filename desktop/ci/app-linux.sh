@@ -39,17 +39,32 @@ if [ "${1:-}" != inside ]; then
   exit 0
 fi
 
-# Everything from here on has a desktop of its own.
+# Everything from here on has a desktop of its own. The app only answers read-window.py if something for blind people is on.
 openbox > /dev/null 2>&1 &
 sleep 1
+gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled "<true>" > /dev/null
 
 visible() { [ -n "$(xdotool search --onlyvisible --name '^OnionHop$' 2> /dev/null)" ] && echo yes || echo no; }
 listed() { wmctrl -l | grep -c 'OnionHop$'; }
 tors() { pgrep -xc tor; }
 mode() { gsettings get org.gnome.system.proxy mode 2> /dev/null || echo "no such setting"; }
 picture() { import -window root "$shots/linux-$1.png"; }
-until_is() { local seconds=$1 wanted=$2; shift 2; for _ in $(seq $((seconds * 4))); do [ "$("$@")" = "$wanted" ] && return 0; sleep 0.25; done; return 1; }
+until_is() { local end=$((SECONDS + $1)) wanted=$2; shift 2; until [ "$("$@")" = "$wanted" ]; do [ $SECONDS -lt $end ] || return 1; sleep 0.25; done; }
 press() { xdotool search --onlyvisible --name '^OnionHop$' windowactivate --sync key --clearmodifiers "$1"; }
+
+
+# What the page says is read as a screen reader does it.
+says() { python3 ci/read-window.py "$id" 2> /dev/null; }
+says_that() { says | grep -qxE "$1" && echo yes || echo no; }
+button() { python3 ci/read-window.py "$id" "$1" 2> "$work/button.txt"; check "the button '$1' can be pressed" 0 $?; }
+relay() { says | sed -n "s/^$1: //p" | head -1; } # relay <the word in front of it in its box>
+route() { echo "$(relay 'First relay') | $(relay Middle) | $(relay Exit)"; }
+address() { says | grep -xE '([0-9]{1,3}\.){3}[0-9]{1,3}|[0-9a-f]*:[0-9a-f:]+' | head -1; }
+country() { python3 ci/country-of.py "$folder/tor" "$1" 2> /dev/null || echo "no address"; }
+through_tor() { curl -s --max-time 60 --retry 3 --retry-all-errors --socks5-hostname 127.0.0.1:9050 "$@"; }
+downloaded() { says | grep -A1 -x Downloaded | tail -1 | tr -cd '0-9.A-Za-z' | sed 's/kB/ 1000/; s/MB/ 1000000/; s/GB/ 1000000000/' | awk '{ printf "%d", $1 * $2 }'; }
+programs() { pgrep -fc "^$folder/"; }
+listening() { ss -ltnH | grep -cE '127\.0\.0\.1:(9050|9080) '; }
 
 open() { # Bash lets a program in the background ignore Ctrl+C, so that is taken back first.
   python3 -c 'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execv(sys.argv[1], sys.argv[1:])' "$app" "$@" > "$work/app.txt" 2>&1 < /dev/null &
@@ -71,6 +86,7 @@ ends_with() { # ends_with <code> <what was done>
   wait $id
   check "$2 ends it with $1 ($((SECONDS - began)) s)" "$1" $?
   check "no Tor is left" 0 "$(tors)"
+  check "and no other program and no port of it" "0 0" "$(programs) $(listening)"
 }
 
 say "== Without a tray"
@@ -173,7 +189,7 @@ check "whoever connects has answered them" 1 "$(answers)"
 until_is 180 "'manual'" mode
 check "connected, the desktop has the proxy" "'manual'" "$(mode)"
 check "one Tor runs" 1 "$(tors)"
-check "a page through Tor says so" true "$(curl -s --max-time 60 --retry 3 --retry-all-errors --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip | jq -r .IsTor)"
+check "a page through Tor says so" true "$(through_tor https://check.torproject.org/api/ip | jq -r .IsTor)"
 sleep 2
 picture 4-connected
 
@@ -210,6 +226,56 @@ until_is 60 yes eval '[ -e "$news" ] && echo yes'
 check "after half a minute it has asked for a new version" 1 "$(grep -c "^20..-" "$news")"
 check "a preview asks for previews, although nobody has chosen that" Preview "$(sed -n 2p "$news")"
 check "and knows none that is newer than itself: below the time and the kind of versions stands nothing" 2 "$(wc -l < "$news")"
+
+say "== What Home says about the connection"
+check "the headline" yes "$(says_that 'Only your browser goes through Tor')"
+say "      the relays: $(route)"
+check "all three relays are named" 0 "$(route | grep -cE 'Not known yet|Tor chooses|Any country|^ \||\|  \||\| $')"
+check "the address belongs to the country of the exit" "$(relay Exit)" "$(country "$(address)")"
+before_loading=$(downloaded)
+loaded=$(through_tor -r 0-4999999 -o /dev/null -w '%{size_download}' https://archive.torproject.org/tor-package-archive/tor-0.4.8.12.tar.gz)
+grown() { [ $(($(downloaded) - before_loading)) -ge $((loaded * 9 / 10)) ] && echo yes; } # The page rounds.
+until_is 15 yes grown
+check "the amount grows with what is loaded ($loaded bytes, from $before_loading to $(downloaded))" yes "$([ "$loaded" -gt 1000000 ] && grown)"
+picture 9-amounts
+
+old=$(address)
+button "New Identity"
+sleep 1
+picture 10-new-identity
+other_address() { [ -n "$(address)" ] && [ "$(address)" != "$old" ] && echo yes; }
+until_is 60 yes other_address
+check "New Identity: another address" yes "$(other_address)"
+say "      the relays: $(route)"
+check "the address belongs to the country of the exit" "$(relay Exit)" "$(country "$(address)")"
+picture 11-other-route
+
+# The third stop of the keyboard is the exit: nobody can choose the middle one.
+press ctrl+2
+press ctrl+1
+sleep 1
+xdotool key Tab Tab Tab Return
+sleep 1
+xdotool type --delay 100 germ
+sleep 1
+picture 12-germany
+xdotool key Return
+in_germany() { [ "$(relay Exit) $(country "$(address)")" = "Germany Germany" ] && echo yes; }
+until_is 60 yes in_germany
+check "a chosen exit country arrives" "Germany Germany" "$(relay Exit) $(country "$(address)")"
+check "also for the next page" Germany "$(country "$(through_tor https://check.torproject.org/api/ip | jq -r .IP)")"
+picture 13-in-germany
+
+press ctrl+Return
+until_is 20 0 tors
+check "disconnected, no Tor is left" "0 0" "$(tors) $(listening)"
+check "the proxy is as before" "$before" "$(mode)"
+until_is 5 yes says_that 'Your traffic is not going through Tor'
+check "and the page says so" "yes yes" "$(says_that 'Your traffic is not going through Tor') $(visible)"
+picture 14-disconnected
+press ctrl+Return
+until_is 180 "'manual'" mode
+check "it connects again" "'manual'" "$(mode)"
 kill -TERM $id
 ends_with 130 "SIGTERM while connected"
 check "the proxy is as before" "$before" "$(mode)"
@@ -222,6 +288,49 @@ until_is 30 1 tors
 check "Tor has started" 1 "$(tors)"
 kill -INT $id
 ends_with 130 "SIGINT while connecting"
+check "the proxy is as before" "$before" "$(mode)"
+
+say "== New bridges after a failure"
+# This address belongs to nobody, so the only bridge never answers.
+python3 - "$choices" <<'PY'
+import json, pathlib, sys
+choices = pathlib.Path(sys.argv[1])
+choices.write_text(json.dumps(json.loads(choices.read_text()) | {"bridges.use": "own", "bridges.country": "IR", "connect.timeout": "30"}))
+(choices.parent / "bridges.json").write_text('{"bridges": [{"text": "192.0.2.1:443 0123456789ABCDEF0123456789ABCDEF01234567"}]}')
+PY
+open
+until_is 40 yes visible
+sleep 2
+press ctrl+Return
+until_is 90 yes says_that 'Ask Tor for bridges'
+sleep 1
+picture 15-failed
+say "      it says: $(says | grep -E -A1 'answered|reached|stuck' | head -2 | paste -sd ' ')"
+button "Ask Tor for bridges"
+sleep 1
+picture 16-what-the-provider-sees
+button "Load new lists"
+until_is 150 yes says_that 'New lists of bridges are here\.'
+picture 17-lists
+check "new lists came" yes "$(says_that 'New lists of bridges are here\.')"
+check "and are kept" yes "$([ -s ~/.config/OnionHop-preview/public-bridges.json ] && echo yes)"
+xdotool key Escape
+sleep 1
+button "Ask Tor for bridges"
+sleep 1
+button "Ask Tor for bridges"
+until_is 90 yes says_that 'Tor has sent [0-9]+ bridges?\.'
+picture 18-from-tor
+check "Tor has sent bridges" yes "$(says_that 'Tor has sent [0-9]+ bridges?\.')"
+button "Try again"
+until_is 240 "'manual'" mode
+check "with them it connects" "'manual' yes" "$(mode) $(visible)"
+check "and the only bridge is not the only way any more" 0 "$(grep -c '"own"' "$choices")"
+sleep 2
+picture 19-connected-again
+say "      the relays: $(says | grep -E '^(First relay|Bridge|Middle|Exit): ' | paste -sd '|')"
+timeout 40 "$app" --shutdown-existing > /dev/null 2>&1
+ends_with 0 "--shutdown-existing while connected"
 check "the proxy is as before" "$before" "$(mode)"
 
 say "== A crash"

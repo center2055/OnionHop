@@ -28,7 +28,7 @@ if ($LASTEXITCODE -eq 0) { dotnet run --project tools/OnionHop.Fetch -c Release 
 if ($LASTEXITCODE -ne 0) { Say "RED: the build failed."; exit 0 }
 Copy-Item -Recurse "$env:RUNNER_TEMP/package/tor" $folder
 
-Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
@@ -85,6 +85,30 @@ function Picture($name) {
     $picture.Save("$shots/windows-$name.png")
   } catch { Say "      no picture: $($_.Exception.Message)" }
 }
+
+# What the page says is read as a screen reader does it.
+function Parts { try { @([Windows.Automation.AutomationElement]::FromHandle((Window)).FindAll("Descendants", [Windows.Automation.Condition]::TrueCondition)) } catch { @() } }
+function Says { @(Parts | ForEach-Object { try { $_.Current.Name } catch { } } | Where-Object { $_ }) }
+function SaysThat($pattern) { @(Says | Where-Object { $_ -match "^($pattern)$" }).Count -gt 0 }
+function Button($name) {
+  # The last one, because a sheet lies over the page.
+  $button = Parts | Where-Object { try { $_.Current.Name -eq $name -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } catch { $false } } | Select-Object -Last 1
+  try { $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); $pressed = $true } catch { $pressed = $false }
+  Check "the button '$name' can be pressed" $true $pressed
+}
+function Relay($label) { "$(Says | Where-Object { $_.StartsWith("${label}: ") } | Select-Object -First 1)" -replace "^${label}: " } # The label is the word in front of it in its box.
+function Route { "$(Relay 'First relay') | $(Relay 'Middle') | $(Relay 'Exit')" }
+function Address { "$(Says | Where-Object { $_ -match '^((\d{1,3}\.){3}\d{1,3}|[0-9a-f]*:[0-9a-f:]+)$' } | Select-Object -First 1)" }
+function Country($address) { if ($address) { python ci/country-of.py "$folder/tor" $address } else { "no address" } }
+function ThroughTor { curl.exe -s --max-time 60 --retry 3 --retry-all-errors --socks5-hostname 127.0.0.1:9050 @args }
+function Downloaded {
+  $all = Says
+  $place = [array]::IndexOf($all, "Downloaded")
+  if ($place -ge 0 -and $all[$place + 1] -match '([\d.]+)\W*(kB|MB|GB)') { [double]$Matches[1] * @{ kB = 1e3; MB = 1e6; GB = 1e9 }[$Matches[2]] } else { 0 }
+}
+function Programs { @(Get-Process | Where-Object { $_.Path -and $_.Path.Replace("\", "/").StartsWith("$folder/".Replace("\", "/")) }).Count }
+function Listening { @(Get-NetTCPConnection -State Listen -LocalAddress 127.0.0.1 -LocalPort 9050, 9080 -ErrorAction SilentlyContinue).Count }
+
 function Open([string[]] $arguments) {
   $script:process = if ($arguments) { Start-Process $app $arguments -PassThru } else { Start-Process $app -PassThru }
   [void]$script:process.Handle
@@ -105,6 +129,7 @@ function EndsWith($code, $what) {
   if (-not $script:process.WaitForExit(30000)) { Check "$what ends the program" $true $false; $script:process.Kill() }
   Check "$what ends it with $code ($([int]$clock.Elapsed.TotalMilliseconds) ms)" $code $script:process.ExitCode
   Check "no Tor is left" 0 (Tors)
+  Check "and no other program and no port of it" "0 0" "$(Programs) $(Listening)"
 }
 function Connect {
   Press "^2"
@@ -152,7 +177,7 @@ $saved = "$env:APPDATA/OnionHop-preview"
 Check "nobody has answered the first questions yet" $false (Select-String -Quiet answeredFirstQuestions "$saved/preferences.json")
 Connect
 Check "whoever connects has answered them" $true (Select-String -Quiet answeredFirstQuestions "$saved/preferences.json")
-$answer = curl.exe -s --max-time 60 --retry 3 --retry-all-errors --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip | ConvertFrom-Json
+$answer = ThroughTor https://check.torproject.org/api/ip | ConvertFrom-Json
 Check "a page through Tor says so" $true $answer.IsTor
 Press "^1"
 Start-Sleep 2
@@ -174,6 +199,50 @@ Press "swed"
 Start-Sleep 1
 Picture "8-countries"
 Press "{ESC}"
+
+Say "== What Home says about the connection"
+Check "the headline" $true (SaysThat "Only your browser goes through Tor")
+Say "      the relays: $(Route)"
+Check "all three relays are named" $false ((Route) -match 'Not known yet|Tor chooses|Any country|^ \||\|  \||\| $')
+Button "Refresh IP"
+WaitUntil 20 { Address }
+Check "the address belongs to the country of the exit" (Relay "Exit") (Country (Address))
+$beforeLoading = Downloaded
+$loaded = [int](ThroughTor -r 0-4999999 -o NUL -w '%{size_download}' https://archive.torproject.org/tor-package-archive/tor-0.4.8.12.tar.gz)
+WaitUntil 15 { (Downloaded) - $beforeLoading -ge 0.9 * $loaded }
+Check "the amount grows with what is loaded ($loaded bytes, from $beforeLoading to $(Downloaded))" $true ($loaded -gt 1000000 -and (Downloaded) - $beforeLoading -ge 0.9 * $loaded)
+Picture "9-amounts"
+
+$old = Address
+Button "New Identity"
+Start-Sleep 1
+Picture "10-new-identity"
+WaitUntil 60 { (Address) -and (Address) -ne $old }
+Check "New Identity: another address" $true ((Address) -and (Address) -ne $old)
+Say "      the relays: $(Route)"
+Check "the address belongs to the country of the exit" (Relay "Exit") (Country (Address))
+Picture "11-other-route"
+
+Press "^2"
+Press "^1"
+Press "{TAB}{TAB}{TAB}{ENTER}"
+Start-Sleep 1
+Press "germ"
+Start-Sleep 1
+Press "{ENTER}"
+WaitUntil 60 { "$(Relay 'Exit') $(Country (Address))" -eq "Germany Germany" }
+Check "a chosen exit country arrives" "Germany Germany" "$(Relay 'Exit') $(Country (Address))"
+Check "also for the next page" "Germany" (Country (ThroughTor https://check.torproject.org/api/ip | ConvertFrom-Json).IP)
+Picture "12-in-germany"
+
+Press "^{ENTER}"
+WaitUntil 20 { (Tors) -eq 0 }
+Check "disconnected, no Tor is left" "0 0" "$(Tors) $(Listening)"
+Check "the proxy is as before" $before (Proxy)
+WaitUntil 5 { SaysThat "Your traffic is not going through Tor" }
+Check "and the page says so" "True True" "$(SaysThat "Your traffic is not going through Tor") $(Visible)"
+Picture "13-disconnected"
+Connect
 $end = Start-Process $app "--shutdown-existing" -PassThru
 [void]$end.Handle
 [void]$end.WaitForExit(40000)
@@ -192,6 +261,49 @@ Check "the proxy is as before" $before (Proxy)
 EndsWith 0 "the end of the session"
 Check "the place of the window is saved" $true (Test-Path "$saved/window-state.json")
 if (Test-Path "$saved/crash-report.txt") { Say (Get-Content -Raw "$saved/crash-report.txt"); $script:failed = $true }
+
+Say "== New bridges after a failure"
+# This address belongs to nobody, so the only bridge never answers.
+$choices = Get-Content -Raw "$saved/preferences.json" | ConvertFrom-Json -AsHashtable
+$choices["bridges.use"], $choices["bridges.country"], $choices["connect.timeout"] = "own", "IR", "30"
+$choices | ConvertTo-Json | Set-Content "$saved/preferences.json"
+Set-Content "$saved/bridges.json" '{"bridges": [{"text": "192.0.2.1:443 0123456789ABCDEF0123456789ABCDEF01234567"}]}'
+Open
+WaitUntil 40 { Visible }
+Start-Sleep 2
+Press "^{ENTER}"
+WaitUntil 90 { SaysThat "Ask Tor for bridges" }
+Start-Sleep 1
+Picture "14-failed"
+Say "      it says: $((Says | Where-Object { $_ -match 'answered|reached|stuck' }) -join ' ')"
+Button "Ask Tor for bridges"
+Start-Sleep 1
+Picture "15-what-the-provider-sees"
+Button "Load new lists"
+WaitUntil 150 { SaysThat "New lists of bridges are here\." }
+Picture "16-lists"
+Check "new lists came" $true (SaysThat "New lists of bridges are here\.")
+Check "and are kept" $true (Test-Path "$saved/public-bridges.json")
+Press "{ESC}"
+Start-Sleep 1
+Button "Ask Tor for bridges"
+Start-Sleep 1
+Button "Ask Tor for bridges"
+WaitUntil 90 { SaysThat "Tor has sent \d+ bridges?\." }
+Picture "17-from-tor"
+Check "Tor has sent bridges" $true (SaysThat "Tor has sent \d+ bridges?\.")
+Button "Try again"
+WaitUntil 240 { (Proxy) -eq 1 }
+Check "with them it connects" "1 True" "$(Proxy) $(Visible)"
+Check "and the only bridge is not the only way any more" $false (Select-String -Quiet '"own"' "$saved/preferences.json")
+Start-Sleep 2
+Picture "18-connected-again"
+Say "      the relays: $((Says | Where-Object { $_ -match '^(First relay|Bridge|Middle|Exit): ' }) -join ' | ')"
+$end = Start-Process $app "--shutdown-existing" -PassThru
+[void]$end.Handle
+[void]$end.WaitForExit(40000)
+EndsWith 0 "--shutdown-existing while connected"
+Check "the proxy is as before" $before (Proxy)
 
 Say "== A crash"
 $env:DOTNET_STARTUP_HOOKS = "$PWD/artifacts/crash/crash-on-request.dll"

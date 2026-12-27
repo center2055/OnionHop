@@ -1,7 +1,8 @@
 name: Desktop app
 
 # Opens the window of OnionHop V4 on a real desktop of Windows and on a virtual one of Linux, connects with the real Tor and
-# ends it in every way: a second start, close, the end of the session, signals, a crash. The first step also compares the
+# ends it in every way: a second start, close, the end of the session, signals, a crash. In between it reads the page as a
+# screen reader does: relays, address, amounts, New Identity, another country, new bridges after a failure. The first step also compares the
 # stored pictures of the controls on both systems. Start it from the Actions tab after a change of the start or of the end
 # of the app, or push the change to a ci/v4-app branch.
 #
@@ -55,20 +56,20 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends xvfb openbox xdotool wmctrl imagemagick dbus dbus-x11 python3-dbus python3-gi \
-            libglib2.0-bin gsettings-desktop-schemas dconf-gsettings-backend > /dev/null
+            at-spi2-core gir1.2-atspi-2.0 libglib2.0-bin gsettings-desktop-schemas dconf-gsettings-backend > /dev/null
 
       - name: App on Linux
         if: runner.os == 'Linux'
         continue-on-error: true
         shell: bash
-        timeout-minutes: 20
+        timeout-minutes: 25
         run: bash desktop/ci/app-linux.sh
 
       - name: App on Windows
         if: runner.os == 'Windows'
         continue-on-error: true
         shell: pwsh
-        timeout-minutes: 20
+        timeout-minutes: 25
         run: desktop/ci/app-windows.ps1
 
       # On its own, so that it is there even if the step before ran out of time.
