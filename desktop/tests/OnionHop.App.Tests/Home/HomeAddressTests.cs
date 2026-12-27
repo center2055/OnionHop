@@ -67,6 +67,24 @@ public sealed class HomeAddressTests
         Assert.Equal("192.0.2.45", bench.Home.Ui.Address.Shown);
     }
 
+    /// <summary>Tor still has its exit, but the programs come out at the own address or nowhere.</summary>
+    [AvaloniaFact]
+    public async Task While_the_tunnel_is_away_the_address_of_the_exit_is_nobodys()
+    {
+        await using var bench = await OpenAsync();
+        var stands = Homes.Connected(new Coverage.WholeComputer([]));
+        bench.Tell(stands);
+        await bench.Home.ToggleAddressCommand.ExecuteAsync(null);
+
+        bench.Tell(stands with { Tunnel = TunnelCarrying.No });
+        Assert.Equal(("Waiting for Tor", null, false), (bench.Home.Ui.Address.Text, bench.Home.Ui.Address.Shown, bench.Home.Ui.Address.CanAsk));
+        Assert.False(bench.Home.Ui.Buttons.Single(button => button.Action == HomeAction.LookUpAddress).CanPress);
+
+        // Whoever had opened it does not have to do it again.
+        bench.Tell(stands);
+        Assert.Equal("192.0.2.44", bench.Home.Ui.Address.Shown);
+    }
+
     [AvaloniaFact]
     public async Task An_answer_that_comes_after_a_change_is_forgotten()
     {

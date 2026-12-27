@@ -13,7 +13,7 @@ internal static class HomeAddress
     /// <summary>Not while everything is changing: the answer would be wrong before it is there.</summary>
     public static bool CanAsk(HomeCase home) => home.State switch
     {
-        ConnectionState.Connected { Exit: not null } => !home.HidesRelays,
+        ConnectionState.Connected { Exit: not null } => !home.HidesRelays && !home.IsTunnelAway,
         ConnectionState.Off or ConnectionState.Failed => !home.Facts.Address.IsLooking && !home.HasNoInternet && !home.HasBlock,
         _ => false,
     };
@@ -25,6 +25,9 @@ internal static class HomeAddress
         {
             // With ArtiHop every page can come out somewhere else, so any address would be a wrong one soon.
             if (home.HidesRelays) return new AddressView(texts["address.unknown"], null, texts["address.artiHop"], show);
+
+            // The programs do not come out at the exit now, and the own address is not asked for either.
+            if (home.IsTunnelAway) return new AddressView(texts["address.wait"], null, "", show);
             if (connected.Exit is not { } exit) return new AddressView(texts["address.looking"], null, "", show);
             return facts.IsOpen
                 ? new AddressView(null, $"{exit.Address}", texts["address.exit"], texts["address.hide"], CanAsk: true)
