@@ -117,14 +117,7 @@ internal sealed class AppBench : IAsyncDisposable
         _folder.Delete(recursive: true);
     }
 
-    private static async Task<UserData> ReadAsync(DirectoryInfo folder)
-    {
-        // It has patience with a file that it cannot read.
-        var time = new FakeTimeProvider();
-        var opening = UserData.OpenAsync(folder.FullName, Systems.Current, new NoProtection(), time, _ => { });
-        while (!opening.IsCompleted) time.Advance(TimeSpan.FromMilliseconds(100));
-        return await opening;
-    }
+    private static Task<UserData> ReadAsync(DirectoryInfo folder) => UserData.OpenAsync(folder.FullName, Systems.Current, new NoProtection(), new ShortTime(), _ => { });
 
     private Task SetAutoStart(StartWithComputer choice)
     {
@@ -138,7 +131,16 @@ internal sealed class AppBench : IAsyncDisposable
         return Task.CompletedTask;
     }
 
-    private sealed class NoProtection : ISecretProtection
+    /// <summary>
+    /// Files have patience with each other: one save waits for the other, and a file that cannot be read is tried again. Here
+    /// each of these pauses is over at once. A clock that stands still would keep two saves at the end from ever being done.
+    /// </summary>
+    private sealed class ShortTime : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => base.CreateTimer(callback, state, TimeSpan.Zero, period);
+    }
+
+    internal sealed class NoProtection : ISecretProtection
     {
         public string? Protect(string secret) => secret;
 

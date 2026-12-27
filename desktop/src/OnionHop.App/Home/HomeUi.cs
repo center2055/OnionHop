@@ -147,7 +147,6 @@ internal enum HomeAction
     SaveSettings,
     UseFile,
     DeleteStored,
-    Leave,
     CloseSheet,
 }
 

@@ -47,7 +47,11 @@ internal sealed class EntryBox : TextBox
     {
         base.OnPropertyChanged(change);
         if (change.Property == ValueProperty) Show();
-        else if (change.Property == ProblemProperty) PseudoClasses.Set(":wrong", Problem is not null);
+        if (change.Property != ProblemProperty) return;
+        PseudoClasses.Set(":wrong", Problem is not null);
+
+        // It was put right somewhere else, for example by setting everything back.
+        if (Problem is null) Show();
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

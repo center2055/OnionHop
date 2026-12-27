@@ -362,6 +362,7 @@
   "settings.clearLog": "پاک کردن داده‌های جلسه هنگام قطع اتصال",
   "settings.clearCopied": "پاک کردن آدرس‌های کپی‌شده پس از یک دقیقه",
   "settings.clearCopiedHint": "حفاظت از کلیپ‌بورد",
+  "settings.needsRights": "دسترسی مدیر لازم است.",
   "settings.engine": "موتور Tor",
   "settings.classicTor": "Tor معمولی",
   "settings.ownBridges": "پل‌های خودتان",

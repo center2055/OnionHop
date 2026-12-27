@@ -466,6 +466,7 @@
   "settings.clearLogHint": "OnionHop forgets what happened in the connection. A report about a problem says less then.",
   "settings.clearCopied": "Clear copied addresses after a minute",
   "settings.clearCopiedHint": "Clipboard protection",
+  "settings.needsRights": "Needs admin rights.",
   "settings.onlySocks": "System proxy with SOCKS only",
   "settings.onlySocksHint": "For apps that have trouble with the HTTP port.",
   "settings.engine": "Tor engine",
@@ -582,12 +583,12 @@
   "settings.deleteAll": "Delete what OnionHop has stored",
   "settings.deleteAllHint": "Settings, bridges, onion addresses and passwords",
   "settings.deleteText": "OnionHop disconnects, deletes this and closes. It cannot be undone.",
-  "settings.deleteSettings": "Your settings and the login for your proxy",
+  "settings.deleteSettings": "Your settings, the login for your proxy and the auto-start",
   "settings.deleteBridges": "Your own bridges, and what worked in which network",
   "settings.deleteOnions": "Your own onion addresses. Nobody can make the same ones again.",
   "settings.deleteTor": "What Tor remembers",
   "settings.deleteStays": "The program itself and the files of OnionHop 3 stay.",
   "settings.deleteDo": "Delete and close",
   "settings.deleteLeft": "OnionHop could not delete everything",
-  "settings.deleteLeftText": "Another program holds these files in the folder {0}. Delete them yourself when it is closed."
+  "settings.deleteLeftText": "Another program holds these files. Delete them yourself when it is closed."
 }

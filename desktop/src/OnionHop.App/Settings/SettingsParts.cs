@@ -15,7 +15,6 @@ namespace OnionHop.App.Settings;
 /// <param name="SaveFile">Gets a name to begin with and the text. Null: the user has changed their mind.</param>
 /// <param name="OpenFile">Null: the user has changed their mind.</param>
 /// <param name="DeleteStored">Ends everything and deletes what is stored. Gives the files that are still there.</param>
-/// <param name="DataFolder">Where the files are.</param>
 /// <param name="Leave">Ends the program after that.</param>
 /// <param name="Open">Opens a page.</param>
 /// <param name="Copy">Puts a text on the clipboard.</param>
@@ -29,7 +28,6 @@ internal sealed record SettingsParts(
     Func<string, string, Task<bool?>> SaveFile,
     Func<Task<string?>> OpenFile,
     Func<Task<ImmutableArray<string>>> DeleteStored,
-    string DataFolder,
     Action Leave,
     Action<PageKind> Open,
     Func<string, Task> Copy,

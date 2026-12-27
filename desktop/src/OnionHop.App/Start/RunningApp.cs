@@ -58,6 +58,7 @@ internal sealed class RunningApp : IDisposable
     private CoverageMode _coverage;
     private bool _isOnlyBrowser;
     private bool _wasOff = true;
+    private Task? _end;
 
     public RunningApp(Application app, AppParts parts)
     {
@@ -122,10 +123,21 @@ internal sealed class RunningApp : IDisposable
     /// <summary>The window stays and shows that it disconnects, however long that takes.</summary>
     private async Task QuitAsync()
     {
-        await _copied.ClearNowAsync();
-        await _parts.EndAsync();
-        Dispose();
+        await EndAsync();
         _parts.Leave();
+    }
+
+    /// <summary>Once, also if somebody quits while everything is being deleted.</summary>
+    private Task EndAsync()
+    {
+        return _end ??= WorkAsync();
+
+        async Task WorkAsync()
+        {
+            await _copied.ClearNowAsync();
+            await _parts.EndAsync();
+            Dispose();
+        }
     }
 
     public void Dispose()
@@ -175,7 +187,6 @@ internal sealed class RunningApp : IDisposable
             (name, text) => outside.SaveFile(Window, name, text),
             () => outside.OpenFile(Window),
             DeleteStoredAsync,
-            _parts.Outside.DataFolder,
             _parts.Leave,
             Open,
             _copied.CopyAsync,
@@ -186,10 +197,8 @@ internal sealed class RunningApp : IDisposable
     /// <summary>The end of everything first: a last save would bring the files back, and Tor holds its own.</summary>
     private async Task<ImmutableArray<string>> DeleteStoredAsync()
     {
-        await _copied.ClearNowAsync();
-        await TryAsync(_parts.SetAutoStart(StartWithComputer.Off), "The start with the computer could not be changed");
-        await _parts.EndAsync();
-        Dispose();
+        QueueAutoStart(StartWithComputer.Off);
+        await EndAsync();
         return await Task.Run(_parts.Outside.Settings.DeleteStored);
     }
 
@@ -251,7 +260,7 @@ internal sealed class RunningApp : IDisposable
         // The end of the session, or our own end. Whoever says no here keeps the computer from shutting down.
         if (e.CloseReason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown) return;
         e.Cancel = true;
-        if (!Settings.Get(SettingsRegistry.CloseToTray)) _quit.Execute(null);
+        if (_end is not null || !Settings.Get(SettingsRegistry.CloseToTray)) _quit.Execute(null);
         else if (await _parts.IsTrayThere()) Window.Hide();
         else Window.WindowState = WindowState.Minimized;
     }
@@ -271,12 +280,16 @@ internal sealed class RunningApp : IDisposable
         if (Window.HasOwnBar != WantsOwnBar(settings)) Window.HasOwnBar = WantsOwnBar(settings);
         ApplyToConnection(settings);
         if (_autoStart == settings.Get(SettingsRegistry.StartWithComputer)) return;
-        _autoStart = settings.Get(SettingsRegistry.StartWithComputer);
-
-        // Not on this thread: after a crash the end waits for it, and then this thread does nothing any more.
-        var (before, choice) = (_autoStartWritten, _autoStart);
-        _autoStartWritten = Task.Run(() => WriteAutoStartAsync(before, choice));
+        QueueAutoStart(settings.Get(SettingsRegistry.StartWithComputer));
     });
+
+    /// <summary>Not on this thread: after a crash the end waits for it, and then this thread does nothing any more.</summary>
+    private void QueueAutoStart(StartWithComputer choice)
+    {
+        _autoStart = choice;
+        var before = _autoStartWritten;
+        _autoStartWritten = Task.Run(() => WriteAutoStartAsync(before, choice));
+    }
 
     /// <summary>With "only my browser this time" the list marks another line. Whoever takes that one changes no setting, but means it.</summary>
     private void OnModeTaken()

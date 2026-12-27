@@ -22,7 +22,7 @@ public sealed class HomeViewModelTests
 {
     /// <summary>All but the one that only leads back from a sheet, and those of the page Settings, which SettingsFilesTests presses.</summary>
     public static TheoryData<string> Actions =>
-        [.. Enum.GetNames<HomeAction>().Except([nameof(HomeAction.CloseSheet), nameof(HomeAction.TakeOverAgain), nameof(HomeAction.SaveSettings), nameof(HomeAction.UseFile), nameof(HomeAction.DeleteStored), nameof(HomeAction.Leave)])];
+        [.. Enum.GetNames<HomeAction>().Except([nameof(HomeAction.CloseSheet), nameof(HomeAction.TakeOverAgain), nameof(HomeAction.SaveSettings), nameof(HomeAction.UseFile), nameof(HomeAction.DeleteStored)])];
 
     /// <summary>A button that does nothing is worse than none. Each one is pressed here once, and something has to happen.</summary>
     [AvaloniaTheory]

@@ -22,6 +22,9 @@ internal sealed partial class SettingsFiles : ObservableObject, ISheetPage
     private Func<Texts, HomeSheet>? _sheetOf;
     private AppSettings? _read;
 
+    /// <summary>After that OnionHop cannot go on, whatever is pressed.</summary>
+    private bool _isDeleted;
+
     /// <param name="look">For the words.</param>
     /// <param name="parts">This computer.</param>
     /// <param name="facts">What the page knows now.</param>
@@ -51,7 +54,11 @@ internal sealed partial class SettingsFiles : ObservableObject, ISheetPage
     public void Speak() => Sheet = _sheetOf?.Invoke(_look.Texts);
 
     [RelayCommand]
-    public void CloseSheet() => Show(null);
+    public void CloseSheet()
+    {
+        if (_isDeleted) _parts.Leave();
+        else Show(null);
+    }
 
     [RelayCommand]
     private Task CopyAsync(string text) => _parts.Copy(text);
@@ -63,7 +70,6 @@ internal sealed partial class SettingsFiles : ObservableObject, ISheetPage
         HomeAction.SaveSettings => SaveAsync(),
         HomeAction.UseFile => UseFile(),
         HomeAction.DeleteStored => DeleteAsync(),
-        HomeAction.Leave => LeaveNow(),
         _ => CloseNow(),
     };
 
@@ -97,14 +103,9 @@ internal sealed partial class SettingsFiles : ObservableObject, ISheetPage
     private async Task DeleteAsync()
     {
         var left = await _parts.DeleteStored();
+        _isDeleted = true;
         if (left.IsEmpty) _parts.Leave();
-        else Show(texts => SettingsSheets.Left(left, _parts.DataFolder, texts));
-    }
-
-    private Task LeaveNow()
-    {
-        _parts.Leave();
-        return Task.CompletedTask;
+        else Show(texts => SettingsSheets.Left(left, texts));
     }
 
     private Task CloseNow()

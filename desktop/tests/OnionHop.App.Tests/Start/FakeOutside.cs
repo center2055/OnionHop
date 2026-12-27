@@ -35,6 +35,9 @@ internal sealed class FakeOutside(string folder, FirstOpening first, string vers
     /// <summary>What stands in the file that the user chooses. Null: they choose none.</summary>
     public string? ToLoad { get; set; }
 
+    /// <summary>Lets a test look at the moment in which the files go.</summary>
+    public Action OnDelete { get; set; } = () => { };
+
     /// <summary>The files that another program holds.</summary>
     public ImmutableArray<string> Held { get; set; } = [];
 
@@ -66,6 +69,7 @@ internal sealed class FakeOutside(string folder, FirstOpening first, string vers
             _ => Task.FromResult(ToLoad),
             () =>
             {
+                OnDelete();
                 Opened.Add("delete everything");
                 return Held;
             },

@@ -173,6 +173,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     private void ChangeAll(Func<AppSettings, AppSettings> change, string done)
     {
         Forget();
+        foreach (var field in _rows.OfType<FieldRow>()) field.Refused = null;
         var before = _parts.Settings;
         _parts.Data.Settings.Update(change);
         var after = _parts.Settings;

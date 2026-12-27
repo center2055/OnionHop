@@ -466,6 +466,7 @@
   "settings.clearLogHint": "OnionHop vergisst, was in der Verbindung passiert ist. Ein Bericht über ein Problem sagt dann weniger.",
   "settings.clearCopied": "Kopierte Adressen nach einer Minute löschen",
   "settings.clearCopiedHint": "Zwischenablagen-Schutz",
+  "settings.needsRights": "Braucht Adminrechte.",
   "settings.onlySocks": "Systemproxy nur mit SOCKS",
   "settings.onlySocksHint": "Für Apps, die mit dem HTTP-Port Probleme haben.",
   "settings.engine": "Tor-Engine",
@@ -582,12 +583,12 @@
   "settings.deleteAll": "Löschen, was OnionHop gespeichert hat",
   "settings.deleteAllHint": "Einstellungen, Brücken, Onion-Adressen und Passwörter",
   "settings.deleteText": "OnionHop trennt die Verbindung, löscht das Folgende und schließt sich. Das lässt sich nicht rückgängig machen.",
-  "settings.deleteSettings": "Deine Einstellungen und die Anmeldung für deinen Proxy",
+  "settings.deleteSettings": "Deine Einstellungen, die Anmeldung für deinen Proxy und den Autostart",
   "settings.deleteBridges": "Deine eigenen Brücken und was in welchem Netzwerk funktioniert hat",
   "settings.deleteOnions": "Deine eigenen Onion-Adressen. Niemand kann dieselben noch einmal erstellen.",
   "settings.deleteTor": "Was Tor sich merkt",
   "settings.deleteStays": "Das Programm selbst und die Dateien von OnionHop 3 bleiben.",
   "settings.deleteDo": "Löschen und schließen",
   "settings.deleteLeft": "OnionHop konnte nicht alles löschen",
-  "settings.deleteLeftText": "Ein anderes Programm hält diese Dateien im Ordner {0} fest. Lösche sie selbst, wenn es geschlossen ist."
+  "settings.deleteLeftText": "Ein anderes Programm hält diese Dateien fest. Lösche sie selbst, wenn es geschlossen ist."
 }

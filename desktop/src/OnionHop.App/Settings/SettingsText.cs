@@ -50,6 +50,7 @@ internal static class SettingsText
         var place = HomeText.PlaceOfPort(settings.Get(SettingsRegistry.SocksPort));
         return row.Id switch
         {
+            RowId.Coverage when settings.Get(SettingsRegistry.Coverage) == CoverageMode.Apps => Sentences(HomePicks.HintOf(CoverageMode.Apps, settings, texts), texts["settings.needsRights"]),
             RowId.Coverage => HomePicks.HintOf(settings.Get(SettingsRegistry.Coverage), settings, texts),
             RowId.Bridges => HomePicks.HintOf(settings.Get(SettingsRegistry.Bridges), texts),
             RowId.ExitCountry => texts[settings.Get(SettingsRegistry.ExitCountry) is null && settings.Get(SettingsRegistry.ExitRelay) is null ? "exit.autoHint" : "exit.hint"],

@@ -18,7 +18,7 @@ public static class StoredFiles
     /// <summary>Only after everything is saved, or a last save brings a file back.</summary>
     /// <param name="settingsFolder">Of the user.</param>
     /// <param name="programsFolder">Where the engines run and have what they remember.</param>
-    /// <returns>What another program holds, so that it is still there.</returns>
+    /// <returns>The paths of what another program holds, so that it is still there.</returns>
     public static ImmutableArray<string> Delete(string settingsFolder, string programsFolder)
     {
         var left = ImmutableArray.CreateBuilder<string>();
@@ -38,7 +38,7 @@ public static class StoredFiles
             }
             catch (Exception error) when (SafeFile.IsFromDisk(error))
             {
-                left.Add(Path.GetFileName(path));
+                left.Add(path);
             }
         }
     }

@@ -1,0 +1,159 @@
+using System.Net;
+using System.Net.NetworkInformation;
+using OnionHop.App.Languages;
+using OnionHop.App.Settings;
+using OnionHop.Core.Bridges;
+using OnionHop.Core.Connecting;
+using OnionHop.Core.Net;
+using OnionHop.Core.Runtime;
+using OnionHop.Core.Settings;
+
+namespace OnionHop.App.Tests.Settings;
+
+/// <summary>
+/// 3.8.3: people switched things on that did nothing and nobody told them. So what a row says about its effect is compared
+/// here with what the connection really does.
+/// </summary>
+public sealed class RowReasonsTests
+{
+    private static readonly NetworkCard Card = new("Ethernet", "", NetworkInterfaceType.Ethernet, IsUp: true, HasGateway: true, [IPAddress.Parse("192.0.2.7")]);
+
+    private static readonly bool[] OffAndOn = [false, true];
+
+    private static AppSettings New { get; } = AppSettings.New(SystemKind.Windows);
+
+    /// <summary>Every row that the connection has heard of, so all but those that are only about the app.</summary>
+    public static TheoryData<string> OfTheConnection =>
+    [
+        .. SettingsTable.Rows.Where(row => row.Setting is not null && row.Group >= SettingsGroup.Connection || row.Id == RowId.ShareLan).Select(row => row.Id)
+
+            // Alone it is refused, because there is no name yet.
+            .Except([RowId.UpstreamPassword])
+            .Select(id => $"{id}"),
+    ];
+
+    [Theory]
+    [MemberData(nameof(OfTheConnection))]
+    public void A_row_says_when_a_change_counts(string id)
+    {
+        var row = SettingsTable.Rows.First(row => row.Id == Enum.Parse<RowId>(id));
+        var before = Changes.Ready(row, New);
+        var (old, now) = (RequestOf(before), RequestOf(Changes.With(row, before)));
+
+        var change = RequestChange.Between(old, now);
+
+        Assert.Equal(row.Counts == Counts.ReconnectsTor, change.Engine);
+        Assert.Equal(row.Counts == Counts.AtOnce, !change.Engine && (change.Exit || change.Cover || change.Tunnel));
+        Assert.NotEqual(old, now);
+    }
+
+    /// <summary>Whatever the connection leaves aside, its row gives a reason or says it in its hint.</summary>
+    [Fact]
+    public void What_a_connection_leaves_aside_says_so_in_its_row()
+    {
+        var silent = from settings in Combinations()
+                     from unused in RequestFrom.Settings(settings, OwnBridges.Empty, () => [Card]).Unused
+                     where !Says(settings, unused)
+                     select $"{unused} with {settings.Get(SettingsRegistry.Bridges)}, {settings.Get(SettingsRegistry.Engine)}, {settings.Get(SettingsRegistry.UpstreamType)}";
+
+        Assert.Empty(silent.Distinct());
+    }
+
+    /// <summary>The other way round: a row that says it has no effect must be right.</summary>
+    [Fact]
+    public void What_says_that_it_has_no_effect_has_none()
+    {
+        RowId[] asked = [RowId.TryFirst, RowId.Fronts, RowId.AmpCache, RowId.EntryCountry, RowId.EntryRelay, RowId.TorIpv6];
+
+        var wrong = from settings in Combinations().Where(settings => settings.Get(SettingsRegistry.Engine) == TorEngineKind.Classic)
+                    from row in SettingsTable.Rows
+                    where asked.Contains(row.Id) && settings.IsChanged(row.Setting!) && WhyNot(row.Id, settings) is not null
+                    let without = RequestOf(settings.WithDefault(row.Setting!))
+                    let change = RequestChange.Between(RequestOf(settings), without)
+
+                    // It stands in the request too, but the connection says that it leaves it aside. Without bridges nobody asks.
+                    where change.Engine && !IsLeftAside(settings, row.Setting!) && settings.Get(SettingsRegistry.Bridges) != BridgeUse.Never
+                    select $"{row.Id} with {settings.Get(SettingsRegistry.Bridges)}";
+
+        Assert.Empty(wrong.Distinct());
+    }
+
+    [Theory]
+    [InlineData(RowId.Block, CoverageMode.Browser, "Only with \"Some apps\" or \"Whole computer\".")]
+    [InlineData(RowId.Block, CoverageMode.Computer, null)]
+    [InlineData(RowId.TunnelMtu, CoverageMode.Browser, "Only with \"Some apps\" or \"Whole computer\".")]
+    [InlineData(RowId.TunnelMtu, CoverageMode.Apps, null)]
+    [InlineData(RowId.SystemProxy, CoverageMode.Computer, "Only with \"Only your browser\".")]
+    [InlineData(RowId.SystemProxy, CoverageMode.Browser, null)]
+    [InlineData(RowId.HomeNetwork, CoverageMode.Browser, null)]
+    [InlineData(RowId.ShareInterface, CoverageMode.Browser, "Only with \"LAN sharing\".")]
+    [InlineData(RowId.ExitMayChange, CoverageMode.Browser, "Only if you have chosen an exit.")]
+    internal void What_needs_something_else_names_it(RowId row, CoverageMode mode, string? why) =>
+        Assert.Equal(why, WhyNot(row, New.With(SettingsRegistry.Coverage, mode)));
+
+    /// <summary>#97: on Windows there is only one, and on Linux the others are blocked by ufw and firewalld.</summary>
+    [Fact]
+    public void Only_a_system_with_a_choice_offers_one()
+    {
+        var computer = New.With(SettingsRegistry.Coverage, CoverageMode.Computer);
+
+        Assert.Equal("On Windows it is always this one.", WhyNot(RowId.TunnelStack, computer));
+        Assert.Null(WhyNot(RowId.TunnelStack, computer, SystemKind.Linux));
+        Assert.Null(WhyNot(RowId.SystemTitleBar, computer));
+        Assert.NotNull(WhyNot(RowId.SystemTitleBar, computer, SystemKind.Linux));
+    }
+
+    /// <summary>These make a connection with ArtiHop fail. A row that is only grey would hide why.</summary>
+    [Theory]
+    [InlineData(RowId.UpstreamType)]
+    [InlineData(RowId.ExitRelay)]
+    [InlineData(RowId.ShareInterface)]
+    internal void What_ArtiHop_cannot_do_says_so(RowId id)
+    {
+        var row = SettingsTable.Rows.First(row => row.Id == id);
+        var settings = New.With(SettingsRegistry.Engine, TorEngineKind.ArtiHop);
+
+        Assert.Equal("Only with \"Classic Tor\".", WhyNot(id, id == RowId.ShareInterface ? settings.With(SettingsRegistry.ShareLan, true) : settings));
+        Assert.Equal("ArtiHop cannot do this. OnionHop does not connect until you set it back.", WhyNot(id, Changes.With(row, Changes.Ready(row, settings))));
+    }
+
+    private static ConnectionRequest RequestOf(AppSettings settings) => RequestFrom.Settings(settings, OwnBridges.Empty, () => [Card]).Request;
+
+    private static string? WhyNot(RowId row, AppSettings settings, SystemKind system = SystemKind.Windows) =>
+        RowReasons.WhyNot(row, settings, new SettingsFacts(system, UpdateChannel.Stable), Texts.Of(Language.English));
+
+    private static bool IsLeftAside(AppSettings settings, Setting setting) => RequestFrom.Settings(settings, OwnBridges.Empty, () => [Card]).Unused.Any(unused => unused.Setting == setting);
+
+    private static bool Says(AppSettings settings, UnusedSetting unused)
+    {
+        var texts = Texts.Of(Language.English);
+        var row = SettingsTable.Rows.First(row => row.Setting == unused.Setting);
+        var ui = SettingsText.Of(row, settings, new SettingsFacts(SystemKind.Windows, UpdateChannel.Stable), texts);
+        var hint = unused.Why switch
+        {
+            WhyUnused.BridgeIsFirstRelay => "Counts only without a bridge.",
+            WhyUnused.AmpCacheHasItsFront => texts["settings.ampFront"],
+            WhyUnused.NoSnowflakeThroughHttpsProxy => texts["settings.noSnowflake"],
+            _ => null,
+        };
+
+        // One relay takes the place of the country in the list, so nobody sees a country that does not count.
+        return ui.WhyNot is not null || (hint is not null && ui.Hint!.Contains(hint, StringComparison.Ordinal)) || (unused.Why == WhyUnused.RelayIsChosen && ui.Value == RowValues.OneRelay);
+    }
+
+    /// <summary>All that decide about each other, with everything set that could be left aside.</summary>
+    private static IEnumerable<AppSettings> Combinations() =>
+        from use in Enum.GetValues<BridgeUse>()
+        from engine in Enum.GetValues<TorEngineKind>()
+        from proxy in Enum.GetValues<UpstreamProxyType>()
+        from amp in OffAndOn
+        from hasRelay in OffAndOn
+
+        // Snowflake alone cannot go through it, and Home says that when somebody connects.
+        where !(use == BridgeUse.Snowflake && proxy == UpstreamProxyType.Https)
+        let settings = New
+            .With(SettingsRegistry.Bridges, use).With(SettingsRegistry.Engine, engine).With(SettingsRegistry.UpstreamType, proxy).With(SettingsRegistry.UpstreamAddress, new ProxyAddress("proxy.example", 1080))
+            .With(SettingsRegistry.AmpCache, amp).With(SettingsRegistry.TryFirst, Transport.WebTunnel).With(SettingsRegistry.TorIpv6, true)
+            .WithText(SettingsRegistry.Fronts, "front.example")!.With(SettingsRegistry.EntryCountry, "AT").With(SettingsRegistry.ExitCountry, "DE")
+        select hasRelay ? settings.WithText(SettingsRegistry.EntryRelay, "0123456789ABCDEF0123456789ABCDEF01234567")!.WithText(SettingsRegistry.ExitRelay, "0123456789ABCDEF0123456789ABCDEF01234567")! : settings;
+}

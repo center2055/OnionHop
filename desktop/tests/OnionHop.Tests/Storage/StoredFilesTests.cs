@@ -47,7 +47,7 @@ public sealed class StoredFilesTests : IDisposable
         Put(Settings, "preferences.json", "bridges.json", "secrets.json");
         using var held = new FileStream(Path.Combine(Settings, "bridges.json"), FileMode.Open, FileAccess.Read, FileShare.None);
 
-        Assert.Equal(["bridges.json"], StoredFiles.Delete(Settings, Programs));
+        Assert.Equal([Path.Combine(Settings, "bridges.json")], StoredFiles.Delete(Settings, Programs));
         Assert.Equal(["bridges.json"], Names(Directory.GetFiles(Settings)));
     }
 

@@ -49,8 +49,8 @@ internal static class SettingsSheets
         [Cancel(texts), new HomeButton(HomeAction.DeleteStored, texts["settings.deleteDo"], IsNext: false)]);
 
     /// <summary>OnionHop has already ended its connection and cannot go on.</summary>
-    public static HomeSheet Left(ImmutableArray<string> files, string folder, Texts texts) => Ask(
-        texts["settings.deleteLeft"], texts.Say("settings.deleteLeftText", folder), "", files, "", [Next(HomeAction.Leave, texts["common.close"])]);
+    public static HomeSheet Left(ImmutableArray<string> files, Texts texts) => Ask(
+        texts["settings.deleteLeft"], texts["settings.deleteLeftText"], "", files, "", [Next(HomeAction.CloseSheet, texts["common.close"])]);
 
     public static HomeSheet Say(string title, string text, Texts texts) => Ask(title, text, "", [], "", [Next(HomeAction.CloseSheet, texts["common.close"])]);
 

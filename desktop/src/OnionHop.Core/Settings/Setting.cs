@@ -5,8 +5,8 @@ using OnionHop.Core.Runtime;
 namespace OnionHop.Core.Settings;
 
 /// <summary>
-/// All there is to know about one setting. The pages, the command line, the report and the import read it here. Its texts
-/// are setting_(key)_title, _hint and _search.
+/// All there is to know about one setting. The pages, the command line, the report and the import read it here. Its place and
+/// its words stand in the table of the page Settings.
 /// </summary>
 public abstract class Setting(string key)
 {
