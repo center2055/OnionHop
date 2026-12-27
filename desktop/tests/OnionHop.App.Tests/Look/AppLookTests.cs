@@ -82,6 +82,23 @@ public sealed class AppLookTests
     }
 
     [AvaloniaTheory]
+    [InlineData("de", "Onest")]
+    [InlineData("fa", "Vazirmatn")]
+    public void What_opens_over_the_page_has_the_letters_of_the_page(string language, string font)
+    {
+        var tip = new TextBlock { Text = "Saves it" };
+        var field = new TextBox { [ToolTip.TipProperty] = tip };
+        var stage = Stage.Show(() => field, language);
+        field.ContextFlyout!.ShowAt(field);
+        ToolTip.SetIsOpen(field, true);
+        Stage.Settle();
+
+        Assert.EndsWith(font, stage.FontFamily.FamilyNames[0]);
+        Assert.Equal(stage.FontFamily, tip.FontFamily);
+        Assert.Equal(stage.FontFamily, ((MenuFlyout)field.ContextFlyout).Items.OfType<MenuItem>().First().FontFamily);
+    }
+
+    [AvaloniaTheory]
     [MemberData(nameof(AllPages))]
     public void Less_movement_stops_every_animation(string page)
     {

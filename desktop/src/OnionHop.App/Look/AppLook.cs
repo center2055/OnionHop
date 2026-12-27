@@ -34,15 +34,12 @@ internal sealed class AppLook : ObservableObject
         {
             if (!SetProperty(ref field, value)) return;
             OnPropertyChanged(nameof(Direction));
-            OnPropertyChanged(nameof(Font));
         }
     }
 
     = Texts.Of(Language.English);
 
     public FlowDirection Direction => Texts.Language.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-
-    public FontFamily Font => AppFonts.For(Texts.Language.IsRightToLeft);
 
     /// <summary>One of the signs in Icons.axaml.</summary>
     public Geometry Sign(string key) => (Geometry)_app.FindResource(key)!;
@@ -67,6 +64,9 @@ internal sealed class AppLook : ObservableObject
     {
         var words = new ResourceDictionary();
         foreach (var key in texts.Keys) words[key] = texts[key];
+
+        // Avalonia looks here for the letters of every window, and a menu is a window of its own.
+        words["ContentControlThemeFontFamily"] = AppFonts.For(texts.Language.IsRightToLeft);
         _app.Resources.MergedDictionaries.Remove(_words);
         _app.Resources.MergedDictionaries.Add(words);
         _words = words;

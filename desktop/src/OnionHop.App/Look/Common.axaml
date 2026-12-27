@@ -9,6 +9,10 @@
     <Setter Property="FontSize" Value="14" />
     <Setter Property="TextBlock.LineHeight" Value="20" />
   </Style>
+  <Style Selector="PopupRoot, OverlayPopupHost">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="TextBlock.LineHeight" Value="20" />
+  </Style>
   <Style Selector="Popup">
     <Setter Property="InheritsTransform" Value="True" />
   </Style>
@@ -35,15 +39,15 @@
     </Setter>
   </Style>
   <!-- A line of a list has no room around it. -->
-  <Style Selector="ListBoxItem, ComboBoxItem">
+  <Style Selector="ListBoxItem">
     <Setter Property="FocusAdorner">
       <FocusAdornerTemplate>
         <Border BorderBrush="{DynamicResource TextBrush}" BorderThickness="2" CornerRadius="6" />
       </FocusAdornerTemplate>
     </Setter>
   </Style>
-  <!-- Its own edge gets another colour. -->
-  <Style Selector=":is(TextBox)">
+  <!-- Their own edge gets another colour. -->
+  <Style Selector=":is(TextBox), ComboBoxItem, c|ChoiceList > ListBoxItem">
     <Setter Property="FocusAdorner" Value="{x:Null}" />
   </Style>
   <Style Selector="TextBlock.title">

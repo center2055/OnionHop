@@ -17,11 +17,10 @@
     <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
     <Setter Property="AutomationProperties.HelpText" Value="{Binding Hint}" />
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Padding" Value="10,8" />
+    <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+        <Border Padding="8,6" Background="{TemplateBinding Background}" BackgroundSizing="OuterBorderEdge" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="2" CornerRadius="6">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
             <Ellipse Name="Ring" Width="18" Height="18" Margin="0,1,0,0" VerticalAlignment="Top" Stroke="{DynamicResource FaintBrush}" StrokeThickness="2" />
             <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
@@ -31,6 +30,9 @@
     </Setter>
     <Style Selector="^:pointerover">
       <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+    </Style>
+    <Style Selector="^:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource TextBrush}" />
     </Style>
     <Style Selector="^:selected /template/ Ellipse#Ring">
       <Setter Property="Stroke" Value="{DynamicResource RunBrush}" />

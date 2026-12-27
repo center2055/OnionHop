@@ -1,8 +1,10 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.Input;
 using OnionHop.App.Controls;
 using OnionHop.App.Tests.Look;
@@ -118,6 +120,35 @@ public sealed class ChoiceTests
         stage.Press(PhysicalKey.Enter);
 
         Assert.Equal((false, "nl"), (box.IsDropDownOpen, box.Value));
+    }
+
+    /// <summary>The list has no room around its lines, so a frame outside of a line was cut off on one side.</summary>
+    [AvaloniaTheory]
+    [InlineData("en", 100)]
+    [InlineData("en", 150)]
+    [InlineData("fa", 100)]
+    [InlineData("fa", 150)]
+    public void The_frame_around_a_line_has_all_four_sides(string language, int textSize)
+    {
+        var box = new ChoiceBox { ItemsSource = Exits, Value = "de" };
+        var stage = Stage.Show(() => box, language, textSize: textSize);
+        stage.Press(PhysicalKey.Tab);
+        box.IsDropDownOpen = true;
+        Stage.Settle();
+        stage.Press(PhysicalKey.ArrowDown);
+        var line = box.ContainerFromIndex(2)!;
+        var place = line.Bounds.WithX(0).WithY(0).TransformToAABB(line.TransformToVisual(stage)!.Value).Deflate(1.5);
+        var picture = stage.Picture();
+
+        Assert.True(line.IsFocused);
+        var frame = ColourAt(picture, new Point(place.Center.X, place.Top));
+        Assert.NotEqual(frame, ColourAt(picture, new Point(place.Center.X, place.Top + 5)));
+        Assert.Equal(frame, ColourAt(picture, new Point(place.Center.X, place.Bottom)));
+        Assert.Equal(frame, ColourAt(picture, new Point(place.Left, place.Center.Y)));
+        Assert.Equal(frame, ColourAt(picture, new Point(place.Right, place.Center.Y)));
+
+        static uint ColourAt(WriteableBitmap picture, Point place) =>
+            MemoryMarshal.Cast<byte, uint>(Pictures.Bytes(picture))[((int)place.Y * picture.PixelSize.Width) + (int)place.X];
     }
 
     private static (SelectingItemsControl List, AvaloniaProperty<object?> Value) Make(string kind) => kind switch

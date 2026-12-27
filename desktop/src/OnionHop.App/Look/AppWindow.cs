@@ -59,7 +59,6 @@ internal class AppWindow : Window
 
     private void Follow()
     {
-        FontFamily = _look.Font;
         FlowDirection = _look.Direction;
         Classes.Set("moves", _look.Moves);
         _scaled.LayoutTransform = new ScaleTransform(_look.Scale, _look.Scale);
