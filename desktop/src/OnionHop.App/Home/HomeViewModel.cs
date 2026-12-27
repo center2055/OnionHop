@@ -50,6 +50,7 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
         Choices = new HomeChoices(parts.Settings, look);
         First = parts.Outside.First.IsNew ? new FirstStart(parts.Settings, look) : null;
         Ui = Compute();
+        Strip = PlacesFor(Ui.Strip.Cells);
         source.Changed += OnStateChanged;
         look.PropertyChanged += OnLookChanged;
         parts.Settings.Changed += () => parts.Post(OnSettingsChanged);
@@ -59,6 +60,9 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
 
     /// <summary>Everything that the page shows.</summary>
     public HomeUi Ui { get; private set => SetProperty(ref field, value); }
+
+    /// <summary>The row at the foot of the card, in places that stay.</summary>
+    public ImmutableArray<StripPlace> Strip { get; private set => SetProperty(ref field, value); }
 
     public string StartText => _look.Texts[Ui.Start.Key];
 
@@ -415,6 +419,8 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
     {
         Choices.IsWayUsed = _now.State is not (ConnectionState.Off or ConnectionState.Failed or ConnectionState.Disconnecting);
         Ui = Compute();
+        if (Strip.Length != Ui.Strip.Cells.Length) Strip = PlacesFor(Ui.Strip.Cells);
+        foreach (var (place, cell) in Strip.Zip(Ui.Strip.Cells)) place.Cell = cell;
         OnPropertyChanged(nameof(StartText));
         OnPropertyChanged(nameof(IsProtected));
     }
@@ -431,10 +437,11 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
         {
             Buttons = Kept(last.Buttons, next.Buttons),
             Route = next.Route with { Boxes = Kept(last.Route.Boxes, next.Route.Boxes) },
-            Strip = next.Strip with { Cells = Kept(last.Strip.Cells, next.Strip.Cells) },
             Shared = Kept(last.Shared, next.Shared),
         };
     }
+
+    private static ImmutableArray<StripPlace> PlacesFor(ImmutableArray<StripCell> cells) => [.. cells.Select(cell => new StripPlace(cell))];
 
     private static ImmutableArray<T> Kept<T>(ImmutableArray<T> last, ImmutableArray<T> next) => last.SequenceEqual(next) ? last : next;
 }

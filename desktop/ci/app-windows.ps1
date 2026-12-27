@@ -87,7 +87,11 @@ function Picture($name) {
 }
 
 # What the page says is read as a screen reader does it.
-function Parts { try { @([Windows.Automation.AutomationElement]::FromHandle((Window)).FindAll("Descendants", [Windows.Automation.Condition]::TrueCondition)) } catch { @() } }
+function Parts { # The search ends with nothing if a part goes just then.
+  foreach ($try in 1..5) {
+    try { return @([Windows.Automation.AutomationElement]::FromHandle((Window)).FindAll("Descendants", [Windows.Automation.Condition]::TrueCondition)) } catch { Start-Sleep -Milliseconds 200 }
+  }
+}
 function Says { @(Parts | ForEach-Object { try { $_.Current.Name } catch { } } | Where-Object { $_ }) }
 function SaysThat($pattern) { @(Says | Where-Object { $_ -match "^($pattern)$" }).Count -gt 0 }
 function Button($name) {
@@ -102,7 +106,7 @@ function Address { "$(Says | Where-Object { $_ -match '^((\d{1,3}\.){3}\d{1,3}|[
 function Country($address) { if ($address) { python ci/country-of.py "$folder/tor" $address } else { "no address" } }
 function ThroughTor { curl.exe -s --max-time 60 --retry 3 --retry-all-errors --socks5-hostname 127.0.0.1:9050 @args }
 function Downloaded {
-  $all = Says
+  $all = @(Says)
   $place = [array]::IndexOf($all, "Downloaded")
   if ($place -ge 0 -and $all[$place + 1] -match '([\d.]+)\W*(kB|MB|GB)') { [double]$Matches[1] * @{ kB = 1e3; MB = 1e6; GB = 1e9 }[$Matches[2]] } else { 0 }
 }

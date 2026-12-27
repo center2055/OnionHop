@@ -86,36 +86,36 @@
         <TextBlock Classes="small" Text="{DynamicResource tries.title}" />
         <Button Classes="link" Command="{Binding OpenPageCommand}" CommandParameter="{x:Static s:PageKind.Logs}" Content="{DynamicResource session.logs}" ContentTemplate="{StaticResource LeadsOn}" />
       </DockPanel>
-      <ItemsControl Name="Tries" ItemsSource="{Binding Ui.Strip.Cells}">
+      <ItemsControl Name="Tries" ItemsSource="{Binding Strip}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <UniformGrid />
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="h:StripCell">
-            <StackPanel Classes.over="{Binding !IsRunning}" Classes.running="{Binding IsRunning}">
-              <TextBlock Classes="value" Text="{Binding Title}" ToolTip.Tip="{Binding Title}" />
-              <TextBlock Classes="small" Text="{Binding Value}" ToolTip.Tip="{Binding Value}" />
+          <DataTemplate x:DataType="h:StripPlace">
+            <StackPanel Classes.over="{Binding !Cell.IsRunning}" Classes.running="{Binding Cell.IsRunning}">
+              <TextBlock Classes="value" Text="{Binding Cell.Title}" ToolTip.Tip="{Binding Cell.Title}" />
+              <TextBlock Classes="small" Text="{Binding Cell.Value}" ToolTip.Tip="{Binding Cell.Value}" />
             </StackPanel>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </DockPanel>
     <Panel IsVisible="{Binding !Ui.Strip.HasTries}">
-      <ItemsControl Name="Session" Classes.idle="{Binding Ui.Strip.IsIdle}" ItemsSource="{Binding Ui.Strip.Cells}">
+      <ItemsControl Name="Session" Classes.idle="{Binding Ui.Strip.IsIdle}" ItemsSource="{Binding Strip}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <UniformGrid />
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="h:StripCell">
+          <DataTemplate x:DataType="h:StripPlace">
             <StackPanel>
-              <TextBlock Classes="small" Text="{Binding Title}" />
+              <TextBlock Classes="small" Text="{Binding Cell.Title}" />
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Classes="value" Text="{Binding Value}" />
-                <TextBlock Classes="quiet" Text="{Binding Aside}" />
+                <TextBlock Classes="value" Text="{Binding Cell.Value}" />
+                <TextBlock Classes="quiet" Text="{Binding Cell.Aside}" />
               </StackPanel>
             </StackPanel>
           </DataTemplate>

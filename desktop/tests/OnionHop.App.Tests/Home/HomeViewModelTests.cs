@@ -102,6 +102,22 @@ public sealed class HomeViewModelTests
         Assert.True(buttons == bench.Home.Ui.Buttons && boxes == bench.Home.Ui.Route.Boxes);
     }
 
+    /// <summary>Whoever hears the row with a screen reader would lose the place in it, if each second made new texts.</summary>
+    [AvaloniaFact]
+    public async Task While_an_amount_grows_its_text_stays_the_same_one()
+    {
+        await using var bench = await OpenAsync();
+        bench.Tell(Homes.Connected() with { Traffic = new TrafficCount(2_000_000, 0) });
+        var downloaded = Text("2 MB");
+
+        bench.Tell(Homes.Connected() with { Traffic = new TrafficCount(7_000_000, 0) });
+
+        Assert.Same(downloaded, Text("7 MB"));
+
+        TextBlock Text(string words) =>
+            bench.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.IsEffectivelyVisible && text.Text?.Replace('\u00A0', ' ') == words);
+    }
+
     [AvaloniaTheory]
     [InlineData(nameof(RouteNews.Taken), "New route. Open connections stay as they are.")]
     [InlineData(nameof(RouteNews.TooSoon), "Tor takes a new route only every ten seconds.")]

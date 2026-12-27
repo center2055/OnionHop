@@ -50,7 +50,9 @@ tors() { pgrep -xc tor; }
 mode() { gsettings get org.gnome.system.proxy mode 2> /dev/null || echo "no such setting"; }
 picture() { import -window root "$shots/linux-$1.png"; }
 until_is() { local end=$((SECONDS + $1)) wanted=$2; shift 2; until [ "$("$@")" = "$wanted" ]; do [ $SECONDS -lt $end ] || return 1; sleep 0.25; done; }
-press() { xdotool search --onlyvisible --name '^OnionHop$' windowactivate --sync key --clearmodifiers "$1"; }
+press() { # The search ends without the key if any window closes just then, for example a tooltip.
+  for _ in 1 2 3; do xdotool search --onlyvisible --name '^OnionHop$' windowactivate --sync key --clearmodifiers "$1" && return; sleep 0.5; done
+}
 
 
 # What the page says is read as a screen reader does it.
