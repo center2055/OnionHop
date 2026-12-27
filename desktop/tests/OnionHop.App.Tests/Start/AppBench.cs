@@ -4,11 +4,13 @@ using Avalonia.Media.Imaging;
 using Microsoft.Extensions.Time.Testing;
 using OnionHop.App.Bridges;
 using OnionHop.App.Home;
+using OnionHop.App.Logs;
 using OnionHop.App.Settings;
 using OnionHop.App.Shell;
 using OnionHop.App.Start;
 using OnionHop.App.Tests.Home;
 using OnionHop.App.Tests.Look;
+using OnionHop.Core.Log;
 using OnionHop.Core.Net;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
@@ -24,10 +26,11 @@ internal sealed class AppBench : IAsyncDisposable
     private AppBench(DirectoryInfo folder, UserData data, FirstOpening first, string version)
     {
         (_folder, Data, Outside) = (folder, data, new FakeOutside(folder.FullName, first, version));
+        (Book, Detail) = (new LogBook(new Redactor("/home/jane"), Time), new LogDetail(Time));
         Ending = new Ending(Connection.DisposeAsync, () => App!.SaveAsync(), Time, Log.Add);
         App = new RunningApp(
             Application.Current!,
-            new AppParts(Data, Connection, () => Cards, SetAutoStart, RepairAutoStart, () => Task.FromResult(HasTray), Ending.RunAsync, () => HasLeft = true, Outside.Parts, _ => Files, Time, Log.Add));
+            new AppParts(Data, Connection, () => Cards, SetAutoStart, RepairAutoStart, () => Task.FromResult(HasTray), Ending.RunAsync, () => HasLeft = true, Outside.Parts, _ => Files, Book, Detail, Time, Write));
     }
 
     public UserData Data { get; }
@@ -41,6 +44,11 @@ internal sealed class AppBench : IAsyncDisposable
     public FakeTimeProvider Time { get; } = new(Homes.Noon);
 
     public List<string> Log { get; } = [];
+
+    /// <summary>The same with the time, cleaned, for the page and the report.</summary>
+    public LogBook Book { get; }
+
+    public LogDetail Detail { get; }
 
     public Ending Ending { get; }
 
@@ -117,12 +125,20 @@ internal sealed class AppBench : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await Ending.RunAsync();
+        // Two files that are saved at once wait for each other, and only the test makes the time go on.
+        var ending = Ending.RunAsync();
+        while (await Task.WhenAny(ending, Task.Delay(20)) != ending) Time.Advance(TimeSpan.FromMilliseconds(100));
         App.Dispose();
         _folder.Delete(recursive: true);
     }
 
     private static Task<UserData> ReadAsync(DirectoryInfo folder) => UserData.OpenAsync(folder.FullName, Systems.Current, new NoProtection(), new ShortTime(), _ => { });
+
+    private void Write(string line)
+    {
+        Log.Add(line);
+        Book.Add(line);
+    }
 
     private Task SetAutoStart(StartWithComputer choice)
     {

@@ -12,7 +12,7 @@ public static class StoredFiles
     [
         Contracts.SettingsFiles.Preferences, Contracts.SettingsFiles.Bridges, Contracts.SettingsFiles.Networks, Contracts.SettingsFiles.PublicBridges,
         Contracts.SettingsFiles.OnionAddresses, Contracts.SettingsFiles.WindowState, Contracts.SettingsFiles.Secrets, Contracts.SettingsFiles.NewestVersion,
-        Contracts.SettingsFiles.CrashReport,
+        Contracts.SettingsFiles.Relays, Contracts.SettingsFiles.CrashReport,
     ];
 
     /// <summary>Only after everything is saved, or a last save brings a file back.</summary>

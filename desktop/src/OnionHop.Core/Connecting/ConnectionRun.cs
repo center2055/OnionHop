@@ -61,6 +61,9 @@ internal sealed class ConnectionRun
         _undo = new UndoStack(parts.Log);
     }
 
+    /// <summary>The engine that runs now. Null: none does.</summary>
+    public ITorSession? Engine => _run.Engine.Session;
+
     /// <summary>News from outside. The run takes it when it can.</summary>
     public void Post(RunEvent said) => _run.Post(said);
 

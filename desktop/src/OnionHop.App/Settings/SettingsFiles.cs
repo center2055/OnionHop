@@ -81,14 +81,35 @@ internal sealed partial class SettingsFiles : ObservableObject, ISheetPage
 
     private async Task SaveAsync()
     {
-        if (await _parts.SaveFile(NameOfFile, SettingsCopy.Write(_parts.Settings, _parts.Facts.System)) is not { } isSaved) return;
-        Show(texts => SettingsSheets.Say(texts["settings.saveFile"], texts[isSaved ? "settings.saved" : "settings.notSaved"], texts));
+        var end = "settings.saved";
+        try
+        {
+            if (!await _parts.Files().WriteAsync(NameOfFile, SettingsCopy.Write(_parts.Settings, _parts.Facts.System))) return;
+        }
+        catch (IOException error)
+        {
+            // Not the message, because it has the name of the file.
+            _parts.Log($"The settings could not be written into a file: {error.GetType().Name}");
+            end = "settings.notSaved";
+        }
+
+        Show(texts => SettingsSheets.Say(texts["settings.saveFile"], texts[end], texts));
     }
 
     private async Task LoadAsync()
     {
-        if (await _parts.OpenFile() is not { } text) return;
-        var file = SettingsCopy.Read(text, _parts.Facts.System);
+        SettingsInFile? file;
+        try
+        {
+            if (await _parts.Files().ReadAsync(".json") is not { } text) return;
+            file = SettingsCopy.Read(text, _parts.Facts.System);
+        }
+        catch (IOException error)
+        {
+            _parts.Log($"A file with settings could not be read: {error.GetType().Name}");
+            file = null;
+        }
+
         var ours = _parts.Settings;
         _read = file?.Settings;
         Show(texts => SettingsSheets.Load(file, ours, _facts(), texts));

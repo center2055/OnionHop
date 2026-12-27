@@ -13,7 +13,7 @@ namespace OnionHop.App.Tests.Home;
 /// <summary>The row with the tries and the amounts, the three choices, and the card with the address.</summary>
 public sealed class HomePartsTests
 {
-    private static readonly ImmutableArray<ExitCountry> Exits = [new("DE", "", 700), new("AT", "", 40), new("AX", "", 0), new("US", "", 500), new("AE", "", 1)];
+    private static readonly ImmutableArray<ExitCountry> Exits = [new("DE", "", 700, 0), new("AT", "", 40, 0), new("AX", "", 0, 0), new("US", "", 500, 0), new("AE", "", 1, 0)];
 
     [Fact]
     public void A_connection_shows_how_long_and_how_much() => Assert.Equal(

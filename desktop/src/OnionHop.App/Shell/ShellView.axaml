@@ -1,9 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="using:OnionHop.App.About"
              xmlns:c="using:OnionHop.App.Controls"
              xmlns:b="using:OnionHop.App.Bridges"
              xmlns:h="using:OnionHop.App.Home"
+             xmlns:l="using:OnionHop.App.Logs"
              xmlns:p="using:OnionHop.App.Settings"
+             xmlns:r="using:OnionHop.App.Relays"
              xmlns:s="using:OnionHop.App.Shell"
              x:Class="OnionHop.App.Shell.ShellView"
              x:DataType="s:ShellViewModel"
@@ -81,6 +84,16 @@
       <Setter Property="BorderThickness" Value="0,0,1,0" />
     </Style>
 
+    <!-- One with a long list fills the window. Where there is no room for that it is as high as the others. -->
+    <Style Selector="s|PagePanel > Panel">
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="Window:not(.pico) s|PagePanel > Panel.fills">
+      <Setter Property="s:PagePanel.Fills" Value="True" />
+      <Setter Property="MinHeight" Value="420" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+    </Style>
+
     <Style Selector="Button#NewVersion">
       <Setter Property="Foreground" Value="{DynamicResource VioletTextBrush}" />
     </Style>
@@ -114,20 +127,29 @@
         <TextBlock Name="PageTitle" MaxWidth="1216" Margin="{DynamicResource PageTitlePlace}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="1" Classes="title" Text="{Binding PageTitle}" TextTrimming="CharacterEllipsis" />
       </Panel>
       <ScrollViewer Name="PageScroll" Classes="page" Focusable="False" HorizontalScrollBarVisibility="Disabled">
-        <Panel MaxWidth="1216" Margin="{DynamicResource PagePlace}">
-          <Panel VerticalAlignment="Top" IsVisible="{Binding IsHome}">
+        <s:PagePanel MaxWidth="1216" Margin="{DynamicResource PagePlace}">
+          <Panel IsVisible="{Binding IsHome}">
             <h:HomeView Name="Home" DataContext="{Binding Home}" />
           </Panel>
-          <Panel VerticalAlignment="Top" IsVisible="{Binding Page, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static s:PageKind.Bridges}}">
+          <Panel IsVisible="{Binding Page, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static s:PageKind.Bridges}}">
             <b:BridgesView Name="Bridges" DataContext="{Binding Bridges}" />
           </Panel>
-          <Panel VerticalAlignment="Top" IsVisible="{Binding Page, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static s:PageKind.Settings}}">
+          <Panel Classes="fills" IsVisible="{Binding Page, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static s:PageKind.Relays}}">
+            <r:RelaysView Name="Relays" DataContext="{Binding Relays}" />
+          </Panel>
+          <Panel IsVisible="{Binding Page, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static s:PageKind.Settings}}">
             <p:SettingsView Name="Settings" DataContext="{Binding Settings}" />
+          </Panel>
+          <Panel Classes.fills="{Binding Logs.Report, Converter={x:Static ObjectConverters.IsNull}}" IsVisible="{Binding Page, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static s:PageKind.Logs}}">
+            <l:LogsView Name="Logs" DataContext="{Binding Logs}" />
+          </Panel>
+          <Panel IsVisible="{Binding Page, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static s:PageKind.About}}">
+            <a:AboutView Name="About" DataContext="{Binding About}" />
           </Panel>
           <Border VerticalAlignment="Top" Classes="card" IsVisible="{Binding IsLater}">
             <TextBlock Classes="empty" Text="{DynamicResource page.later}" />
           </Border>
-        </Panel>
+        </s:PagePanel>
       </ScrollViewer>
     </DockPanel>
     <Border Name="Outside" Grid.ColumnSpan="2" Background="Transparent" IsVisible="{Binding IsMenuOver}" />

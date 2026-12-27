@@ -201,7 +201,6 @@ internal sealed partial class HomeViewModel : ObservableObject, ISheetPage, IDis
         HomeAction.CloseOldVersion => CloseOldVersionAsync(),
         HomeAction.AskTor => _bridges.AskTorAsync(),
         HomeAction.LoadLists => _bridges.LoadListsAsync(),
-        HomeAction.CopyReport => CopyForAsync(button.Action, _parts.Outside.Report(_now)),
         HomeAction.CopyCommand => CopyForAsync(button.Action, _parts.Outside.CommandForRights),
         _ => Open(button.Action),
     };
@@ -217,6 +216,7 @@ internal sealed partial class HomeViewModel : ObservableObject, ISheetPage, IDis
             case HomeAction.ChangePort: _parts.OpenSetting(RowId.SocksPort); break;
             case HomeAction.ChangeSharing: _parts.OpenSetting(RowId.ShareInterface); break;
             case HomeAction.CheckProxy: _parts.OpenSetting(RowId.UpstreamType); break;
+            case HomeAction.CopyReport: _parts.OpenReport(); break;
             case HomeAction.OpenNetworkSettings: _parts.Outside.OpenSystemPage(Platform.SystemPage.Network); break;
             case HomeAction.OpenClockSettings: _parts.Outside.OpenSystemPage(Platform.SystemPage.Clock); break;
             case HomeAction.CloseSheet: break;
@@ -240,6 +240,7 @@ internal sealed partial class HomeViewModel : ObservableObject, ISheetPage, IDis
     private async Task TakeNewRouteAsync()
     {
         var news = await _parts.Connection.TakeNewRouteAsync();
+        if (news == RouteNews.Taken) _parts.Log("New identity");
         SayForAMoment(facts => facts with { News = news });
     }
 

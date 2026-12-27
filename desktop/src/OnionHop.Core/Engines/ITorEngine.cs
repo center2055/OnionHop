@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Relays;
 
 namespace OnionHop.Core.Engines;
 
@@ -83,6 +84,9 @@ public interface ITorSession : IAsyncDisposable
 
     /// <summary>Null: the engine does not count, or is gone.</summary>
     Task<TrafficCount?> ReadTrafficAsync(CancellationToken cancel);
+
+    /// <summary>The relays that a user can choose, from the list that the engine works with. Null: it tells none, or is gone.</summary>
+    Task<RelayList?> ReadRelaysAsync(CancellationToken cancel);
 }
 
 /// <summary>

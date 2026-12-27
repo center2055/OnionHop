@@ -173,10 +173,10 @@ public sealed class SettingsViewModelTests
         Assert.Equal(("", "Saved"), (field.Text, field.PlaceholderText));
         await bench.Settings.Files.OpenAsync(RowId.SaveFile);
         await bench.Settings.Files.DoCommand.ExecuteAsync(bench.Settings.Files.Sheet!.Buttons[0]);
-        var everything = string.Join('\n', bench.Log.Append(bench.Outside.Saved!).Concat(Rows.Of(bench).Select(row => $"{row.Ui}")).Concat(bench.Outside.Opened));
+        var everything = string.Join('\n', bench.Log.Append(bench.Files.Written!).Concat(Rows.Of(bench).Select(row => $"{row.Ui}")).Concat(bench.Outside.Opened));
         Assert.Contains("proxy.example", everything, StringComparison.Ordinal);
         Assert.DoesNotContain(password, everything, StringComparison.Ordinal);
-        Assert.DoesNotContain("jane", bench.Outside.Saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("jane", bench.Files.Written, StringComparison.Ordinal);
     }
 
     /// <summary>#85: which address to type into the phone. In 3.x nobody could find out.</summary>

@@ -28,7 +28,7 @@ public sealed class SettingsFilesTests
 
         Assert.Null(Sheet(bench));
         Assert.Empty(bench.Outside.Opened);
-        Assert.Null(bench.Outside.Saved);
+        Assert.Null(bench.Files.Written);
         Assert.False(bench.HasLeft);
     }
 
@@ -58,9 +58,9 @@ public sealed class SettingsFilesTests
 
         await PressAsync(bench, HomeAction.SaveSettings);
 
-        Assert.Equal(["onionhop-settings.json"], bench.Outside.Opened);
-        Assert.Contains("9150", bench.Outside.Saved, StringComparison.Ordinal);
-        Assert.DoesNotContain("secret", bench.Outside.Saved, StringComparison.Ordinal);
+        Assert.Equal("onionhop-settings.json", bench.Files.Name);
+        Assert.Contains("9150", bench.Files.Written, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", bench.Files.Written, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]
@@ -70,13 +70,14 @@ public sealed class SettingsFilesTests
         await OpenRowAsync(bench, RowId.SaveFile);
         var question = Sheet(bench);
 
-        bench.Outside.CanSave = null;
+        bench.Files.HasNoPlace = true;
         await PressAsync(bench, HomeAction.SaveSettings);
         Assert.Same(question, Sheet(bench));
 
-        bench.Outside.CanSave = false;
+        (bench.Files.HasNoPlace, bench.Files.IsBroken) = (false, true);
         await PressAsync(bench, HomeAction.SaveSettings);
         Assert.Equal("The file could not be written.", Sheet(bench)!.Text);
+        Assert.DoesNotContain(bench.Log, line => line.Contains("Jane", StringComparison.Ordinal));
     }
 
     /// <summary>A file from somebody else can hold anything. So it is shown first, in the words of the page.</summary>
@@ -85,7 +86,7 @@ public sealed class SettingsFilesTests
     {
         await using var bench = await OpenAsync(Settings.With(SettingsRegistry.UpstreamType, UpstreamProxyType.Socks5).With(SettingsRegistry.UpstreamAddress, new ProxyAddress("proxy.example", 1080)).With(SettingsRegistry.UpstreamLogin, new ProxyLogin("jane", "secret")));
         var before = bench.Data.Settings.Current;
-        bench.Outside.ToLoad = SettingsCopy.Write(Settings.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.ProxyScope, ProxyScope.Local).With(SettingsRegistry.MyCountryDirect, true), SystemKind.Windows);
+        bench.Files.Text = SettingsCopy.Write(Settings.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.ProxyScope, ProxyScope.Local).With(SettingsRegistry.MyCountryDirect, true), SystemKind.Windows);
 
         await OpenRowAsync(bench, RowId.LoadFile);
         Assert.Empty(Differences(before, bench.Data.Settings.Current));
@@ -108,11 +109,23 @@ public sealed class SettingsFilesTests
     public async Task A_file_without_settings_changes_nothing(string file)
     {
         await using var bench = await OpenAsync();
-        bench.Outside.ToLoad = file;
+        bench.Files.Text = file;
 
         await OpenRowAsync(bench, RowId.LoadFile);
 
         Assert.Equal([HomeAction.CloseSheet], Sheet(bench)!.Buttons.Select(button => button.Action));
+    }
+
+    [AvaloniaFact]
+    public async Task A_file_that_cannot_be_read_says_so_and_its_name_is_not_in_the_log()
+    {
+        await using var bench = await OpenAsync();
+        bench.Files.IsBroken = true;
+
+        await OpenRowAsync(bench, RowId.LoadFile);
+
+        Assert.Equal([HomeAction.CloseSheet], Sheet(bench)!.Buttons.Select(button => button.Action));
+        Assert.Contains("A file with settings could not be read: IOException", bench.Log);
     }
 
     [AvaloniaFact]

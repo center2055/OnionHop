@@ -38,7 +38,8 @@ internal static class AppStart
         // The names of the installed programs come with the list of apps. Without them no other browser gets a line.
         var import = new V3Import(SettingsFolder.Of(preview: false), Systems.Current, new SecretProtection(), lines.Add);
         var taken = import.AtFirstStartAsync(data, installed: []).GetAwaiter().GetResult();
-        var connection = new RealConnection(isPreview, data, time, lines.Add);
+        using var detail = new LogDetail(time);
+        var connection = new RealConnection(isPreview, data, time, lines.Add, detail);
         RunningApp? running = null;
         var ending = new Ending(connection.DisposeAsync, () => running?.SaveAsync() ?? data.DisposeAsync(), time, lines.Add);
         watch.Ending = ending;
@@ -65,8 +66,10 @@ internal static class AppStart
                     () => SystemTray.IsThereAsync(time, CancellationToken.None),
                     ending.RunAsync,
                     () => desktop.Shutdown(Contracts.ExitCodes.Success),
-                    ToOutside(folder, lines, time, FirstOpening.Of(data, taken), () => import.AgainAsync(data, installed: [])),
+                    ToOutside(folder, time, FirstOpening.Of(data, taken), () => import.AgainAsync(data, installed: [])),
                     window => new WindowFiles(window),
+                    lines,
+                    detail,
                     time,
                     lines.Add));
                 instance.Listen(running.Take, lines.Add);
@@ -78,7 +81,7 @@ internal static class AppStart
         });
     }
 
-    private static Outside ToOutside(string folder, RecentLines lines, TimeProvider time, FirstOpening first, Func<Task<ImportReport?>> importAgain)
+    private static Outside ToOutside(string folder, TimeProvider time, FirstOpening first, Func<Task<ImportReport?>> importAgain)
     {
         // The engines run there for previews too, see RealConnection.
         var programs = ProgramsFolder.Of(typeof(AppStart).Assembly.GetName().Version!.Major < 4);
@@ -89,16 +92,16 @@ internal static class AppStart
 
             // Nothing finds an OnionHop 3 that is open yet, so nothing asks for this either.
             () => Task.CompletedTask,
-            now => StateReport.Of(now, time.GetUtcNow(), lines.All()),
 
             // Without the helper nothing can miss its rights, so no button copies this yet.
             "",
+            AppContext.BaseDirectory,
             programs,
             Path.Combine(programs, Contracts.Folders.Transports, OperatingSystem.IsWindows() ? "lyrebird.exe" : "lyrebird"),
             folder,
             $"{Contracts.Releases.TagPrefix}{typeof(AppStart).Assembly.GetName().Version!.ToString(3)}",
             first,
-            new SettingsOutside(Systems.Current, importAgain, UserFiles.SaveAsync, UserFiles.OpenAsync, () => StoredFiles.Delete(folder, programs), lines.Clear));
+            new SettingsOutside(Systems.Current, importAgain, () => StoredFiles.Delete(folder, programs)));
     }
 
     /// <summary>Not on the thread of the window.</summary>

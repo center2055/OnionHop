@@ -93,7 +93,7 @@ internal static class HomeText
     };
 
     /// <summary>Another setting can have been changed since, so what this version cannot do is called by its name.</summary>
-    private static string WhyNotTaken(HomeCase home, ReasonCode why, Texts texts) => why == ReasonCode.NotInThisVersion
+    public static string WhyNotTaken(HomeCase home, ReasonCode why, Texts texts) => why == ReasonCode.NotInThisVersion
         ? texts.Say("home.later", HomePicks.NameOf(home.Settings.Get(SettingsRegistry.Coverage), texts))
         : ReasonIn(home, why, texts).Headline;
 

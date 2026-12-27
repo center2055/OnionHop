@@ -1,11 +1,13 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Engines;
+using OnionHop.Core.Log;
 
 namespace OnionHop.Core.TorControl;
 
 /// <summary>What Tor's own words mean for the connection. The words were read in the source of Tor 0.4.9.</summary>
-internal static class TorMessages
+internal static partial class TorMessages
 {
     /// <summary>In brackets behind it stands what the bridge program does not like about the proxy of the user.</summary>
     private const string RefusedTheProxy = "failed to configure the pluggable transport's outgoing proxy";
@@ -51,6 +53,9 @@ internal static class TorMessages
     /// </summary>
     private static readonly IReadOnlyList<string> BridgeProgramIsGone =
         [RefusedTheProxy, "failed at launch", "failed the configuration protocol"];
+
+    /// <summary>A line that Tor only writes when more is wanted than usual, see <see cref="LogDetail"/>.</summary>
+    public static bool IsDetail(string line) => DetailLine().IsMatch(line);
 
     public static bool SaysThatBridgeProgramIsGone(string line) => BridgeProgramIsGone.Any(words => line.Contains(words, StringComparison.Ordinal));
 
@@ -99,4 +104,8 @@ internal static class TorMessages
         var last = complaints.Count > 0 ? $". {complaints[^1]}" : "";
         return new Reason(ReasonCode.EngineStopped, string.Create(CultureInfo.InvariantCulture, $"It ended with code {exitCode}{last}"));
     }
+
+    /// <summary>In front of it stands only the time.</summary>
+    [GeneratedRegex(@"^(?:[A-Z][a-z]{2} \d\d [\d:.]+ )?\[(?:info|debug)\] ")]
+    private static partial Regex DetailLine();
 }

@@ -85,7 +85,7 @@ public sealed class UpdateNoticeTests
         var folder = Directory.CreateTempSubdirectory("onionhop-news-");
         var outside = new FakeOutside(folder.FullName, new FirstOpening(IsNew: false, Taken: null)) { Answer = _ => "https://github.com/center2055/OnionHop/releases/tag/v4.0.1" };
         var time = new FakeTimeProvider(Homes.Noon.AddYears(5));
-        await new UpdateNotice(outside.Parts.Ask, folder.FullName, "v4.0.0", time, _ => { }).AskAsync(9050, UpdateChannel.Stable, CancellationToken.None);
+        await new UpdateNotice(outside.Parts.Ask, folder.FullName, "v4.0.0", time, _ => { }).AskAsync(WebWay.ThroughTor.ForUpdates(9050), UpdateChannel.Stable, CancellationToken.None);
 
         time = new FakeTimeProvider(Homes.Noon);
         using var stop = new CancellationTokenSource();
@@ -126,7 +126,7 @@ public sealed class UpdateNoticeTests
         using var stop = new CancellationTokenSource();
         var window = new BusyWindow();
         var notice = new UpdateNotice(outside.Parts.Ask, Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}"), "v4.0.0", new FakeTimeProvider(Homes.Noon), log.Add);
-        var asking = window.On(() => notice.AskAsync(9050, UpdateChannel.Stable, stop.Token));
+        var asking = window.On(() => notice.AskAsync(WebWay.ThroughTor.ForUpdates(9050), UpdateChannel.Stable, stop.Token));
 
         await Task.Run(() => thinking.SetException(new WebFailure("The proxy is gone")), TestContext.Current.CancellationToken);
         await stop.CancelAsync();
@@ -259,11 +259,11 @@ public sealed class UpdateNoticeTests
     {
         await using var bench = await OpenAsync(Stage.Settings().With(SettingsRegistry.UpdateNotice, false));
         bench.Outside.Answer = _ => "https://github.com/center2055/OnionHop/releases/tag/v4.0.0";
-        Assert.True(await bench.App.Updates.AskNowAsync());
+        Assert.Equal(UpdateAnswer.UpToDate, await bench.App.Updates.AskNowAsync(mayBeSeen: false));
         Assert.Equal([Latest], bench.Outside.Asked);
 
         bench.Tell(Snapshots.Off);
-        Assert.False(await bench.App.Updates.AskNowAsync());
+        Assert.Equal(UpdateAnswer.WouldBeSeen, await bench.App.Updates.AskNowAsync(mayBeSeen: false));
         Assert.Single(bench.Outside.Asked);
     }
 

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using OnionHop.App.Shell;
+using OnionHop.App.Start;
 using OnionHop.Core.Import;
 using OnionHop.Core.Net;
 using OnionHop.Core.Settings;
@@ -12,8 +13,7 @@ namespace OnionHop.App.Settings;
 /// <param name="Facts">What is known from the start.</param>
 /// <param name="Cards">The network adapters. Can take a moment.</param>
 /// <param name="ImportAgain">Reads the files of OnionHop 3 once more. Null: there are none.</param>
-/// <param name="SaveFile">Gets a name to begin with and the text. Null: the user has changed their mind.</param>
-/// <param name="OpenFile">Null: the user has changed their mind.</param>
+/// <param name="Files">That the user chooses.</param>
 /// <param name="DeleteStored">Ends everything and deletes what is stored. Gives the files that are still there.</param>
 /// <param name="Leave">Ends the program after that.</param>
 /// <param name="Open">Opens a page.</param>
@@ -25,8 +25,7 @@ internal sealed record SettingsParts(
     SettingsFacts Facts,
     Func<IEnumerable<NetworkCard>> Cards,
     Func<Task<ImportReport?>> ImportAgain,
-    Func<string, string, Task<bool?>> SaveFile,
-    Func<Task<string?>> OpenFile,
+    Func<ITextFiles> Files,
     Func<Task<ImmutableArray<string>>> DeleteStored,
     Action Leave,
     Action<PageKind> Open,

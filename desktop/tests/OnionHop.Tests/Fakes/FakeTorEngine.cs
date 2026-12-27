@@ -3,6 +3,7 @@ using System.Threading.Channels;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Engines;
+using OnionHop.Core.Relays;
 
 namespace OnionHop.Tests.Fakes;
 
@@ -73,6 +74,8 @@ internal sealed class FakeTorSession(CallLog calls, Func<Task> onStop, Action on
 
     public TrafficCount? Traffic { get; set; } = new(0, 0);
 
+    public RelayList? Relays { get; set; }
+
     public void Report(int percent, ReasonCode? problem = null) =>
         _progress.Writer.TryWrite(new BootstrapProgress(percent, problem is { } code ? new Reason(code) : null));
 
@@ -100,6 +103,8 @@ internal sealed class FakeTorSession(CallLog calls, Func<Task> onStop, Action on
     }
 
     public Task<TrafficCount?> ReadTrafficAsync(CancellationToken cancel) => Task.FromResult(Traffic);
+
+    public Task<RelayList?> ReadRelaysAsync(CancellationToken cancel) => Task.FromResult(Relays);
 
     public async ValueTask DisposeAsync()
     {

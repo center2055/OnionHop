@@ -3,14 +3,18 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
+using OnionHop.App.About;
 using OnionHop.App.Bridges;
 using OnionHop.App.Home;
+using OnionHop.App.Logs;
 using OnionHop.App.Look;
+using OnionHop.App.Relays;
 using OnionHop.App.Settings;
 using OnionHop.App.Shell;
 using OnionHop.App.Updates;
 using OnionHop.Core;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Log;
 using OnionHop.Core.Net;
 using OnionHop.Core.Settings;
 using OnionHop.Core.Storage;
@@ -28,6 +32,8 @@ namespace OnionHop.App.Start;
 /// <param name="Leave">Ends the program after that.</param>
 /// <param name="Outside">What Home asks of this computer and of the internet.</param>
 /// <param name="FilesOf">Files that the user chooses above this window.</param>
+/// <param name="Book">The log, for the page and the report.</param>
+/// <param name="Detail">Makes Tor say more.</param>
 /// <param name="Time">For pauses.</param>
 /// <param name="Log">Gets what went wrong.</param>
 internal sealed record AppParts(
@@ -41,6 +47,8 @@ internal sealed record AppParts(
     Action Leave,
     Outside Outside,
     Func<TopLevel, ITextFiles> FilesOf,
+    LogBook Book,
+    LogDetail Detail,
     TimeProvider Time,
     Action<string> Log);
 
@@ -53,7 +61,9 @@ internal sealed class RunningApp : IDisposable
     private readonly StartStop _startStop;
     private readonly HomeViewModel _home;
     private readonly BridgesViewModel _bridges;
+    private readonly RelaysViewModel _relays;
     private readonly SettingsViewModel _settings;
+    private readonly LogsViewModel _logs;
     private readonly CopiedText _copied;
     private readonly Tray _tray;
     private readonly AsyncRelayCommand _quit;
@@ -63,6 +73,7 @@ internal sealed class RunningApp : IDisposable
     private bool _isOnlyBrowser;
     private bool _wasOff = true;
     private Task? _end;
+    private Snapshot _told;
 
     public RunningApp(Application app, AppParts parts)
     {
@@ -72,17 +83,26 @@ internal sealed class RunningApp : IDisposable
         _look = new AppLook(app, settings);
         _source = new SnapshotSource(parts.Connection.Current, parts.Time, Later);
         parts.Connection.Changed += _source.Take;
+        _told = parts.Connection.Current;
+        parts.Connection.Changed += WriteDown;
         _startStop = new StartStop(() => _source.Current, RequestOnce, parts.Connection.ConnectAsync, parts.Connection.DisconnectAsync, _source.Take, AsksBeforeConnecting);
         _copied = new CopiedText(() => Window?.Clipboard, () => Settings.Get(SettingsRegistry.ClearClipboard), parts.Time, Later, parts.Log);
-        _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, _startStop, parts.Connection, parts.Outside, Open, OpenSetting, _copied.CopyAsync, parts.Time, Later, parts.Log));
+        _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, _startStop, parts.Connection, parts.Outside, Open, OpenSetting, OpenReport, _copied.CopyAsync, parts.Time, Later, parts.Log));
         _home.Choices.ModeTaken += OnModeTaken;
         Updates = new UpdateWatch(new UpdateNotice(parts.Outside.Ask, parts.Outside.DataFolder, parts.Outside.Version, parts.Time, parts.Log), parts.Data.Settings, _source, Later);
-        _bridges = new BridgesViewModel(_look, _source, new BridgesParts(parts.Data.Settings, parts.Data.Bridges, parts.Connection, () => parts.FilesOf(Window!), Open, parts.Outside.OpenSystemPage, _copied.CopyAsync, parts.Time, Later, parts.Log));
+        _bridges = new BridgesViewModel(_look, _source, new BridgesParts(parts.Data.Settings, parts.Data.Bridges, parts.Connection, Files, Open, parts.Outside.OpenSystemPage, _copied.CopyAsync, parts.Time, Later, parts.Log));
+        var relays = new RelayWatch(parts.Data.Relays, parts.Connection, parts.Time);
+        _relays = new RelaysViewModel(_look, parts.Data.Settings, _source, relays, parts.Time, Later);
+        relays.Follow(_source);
         _settings = new SettingsViewModel(_look, _source, PartsOfSettings());
+        _logs = new LogsViewModel(_look, new LogsParts(parts.Book, parts.Detail, parts.Data.Settings, Report, _copied.CopyAsync, Files, parts.Time, Later, parts.Log));
         var model = new ShellViewModel(_look, _source, _home, Updates, parts.Outside.OpenWebsite)
         {
             Bridges = _bridges,
+            Relays = _relays,
             Settings = _settings,
+            Logs = _logs,
+            About = new AboutViewModel(_look, _source, Updates, parts.Outside),
         };
         Window = new MainWindow(_look, model, parts.Data.WindowPlace(), WantsOwnBar(settings));
         Window.Closing += OnClosing;
@@ -156,6 +176,8 @@ internal sealed class RunningApp : IDisposable
         Updates.Dispose();
         _home.Dispose();
         _bridges.Dispose();
+        _relays.Dispose();
+        _logs.Dispose();
         _copied.Dispose();
         _source.Dispose();
     }
@@ -182,6 +204,35 @@ internal sealed class RunningApp : IDisposable
 
     private void Open(PageKind page) => Window.Model.Page = page;
 
+    private ITextFiles Files() => _parts.FilesOf(Window);
+
+    private void OpenReport()
+    {
+        Open(PageKind.Logs);
+        _logs.OpenReport();
+    }
+
+    private string Report() => StateReport.Of(_source.Current, Asked(), Settings, _parts.Time.GetUtcNow(), _parts.Book);
+
+    private string Asked()
+    {
+        try
+        {
+            return Diary.Of(Settle().Request);
+        }
+        catch (ReasonException error)
+        {
+            return $"The settings do not fit together: {error.Reason}";
+        }
+    }
+
+    /// <summary>The connection tells one state after the other, on its own thread. The page may leave some out, the log not.</summary>
+    private void WriteDown(Snapshot now)
+    {
+        foreach (var line in Diary.News(_told, now)) _parts.Log(line);
+        _told = now;
+    }
+
     private void OpenSetting(RowId row)
     {
         Open(PageKind.Settings);
@@ -196,8 +247,7 @@ internal sealed class RunningApp : IDisposable
             new SettingsFacts(outside.System, AppVersion.ChannelOf(_parts.Outside.Version)),
             _parts.Cards,
             outside.ImportAgain,
-            (name, text) => outside.SaveFile(Window, name, text),
-            () => outside.OpenFile(Window),
+            Files,
             DeleteStoredAsync,
             _parts.Leave,
             Open,
@@ -243,8 +293,9 @@ internal sealed class RunningApp : IDisposable
     private ConnectionRequest RequestOnce(bool onlyBrowser)
     {
         _isOnlyBrowser = onlyBrowser;
-        _home.TellNotTaken(null);
+        TellNotTaken(null);
         var settled = Settle();
+        _parts.Log(Diary.Of(settled.Request));
         TellUnused(settled);
         return settled.Request;
     }
@@ -281,7 +332,7 @@ internal sealed class RunningApp : IDisposable
     private void OnStateChanged(Snapshot now)
     {
         var isOff = now.State is ConnectionState.Off;
-        if (isOff && !_wasOff && Settings.Get(SettingsRegistry.ClearOnDisconnect)) _parts.Outside.Settings.ForgetLog();
+        if (isOff && !_wasOff && Settings.Get(SettingsRegistry.ClearOnDisconnect)) _logs.Forget();
         _wasOff = isOff;
     }
 
@@ -345,7 +396,14 @@ internal sealed class RunningApp : IDisposable
         // A newer change has taken its place, and that one is answered too.
         if (refusal?.Code == ReasonCode.Canceled) return;
         if (refusal is not null) _parts.Log($"The connection goes on without the new settings: {refusal}");
-        _home.TellNotTaken(refusal);
+        TellNotTaken(refusal);
+    }
+
+    /// <summary>On both pages, because on both of them it can have been changed.</summary>
+    private void TellNotTaken(Reason? why)
+    {
+        _home.TellNotTaken(why);
+        _relays.TellNotTaken(why);
     }
 
     private async Task WriteAutoStartAsync(Task before, StartWithComputer choice)

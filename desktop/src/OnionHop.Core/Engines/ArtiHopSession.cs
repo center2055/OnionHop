@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Channels;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Relays;
 
 namespace OnionHop.Core.Engines;
 
@@ -55,6 +56,8 @@ internal sealed class ArtiHopSession : ITorSession
         Task.FromResult(new RouteInfo(RouteKnowledge.EngineDoesNotTell, null, _withBridges, null, null));
 
     public Task<TrafficCount?> ReadTrafficAsync(CancellationToken cancel) => Task.FromResult<TrafficCount?>(null);
+
+    public Task<RelayList?> ReadRelaysAsync(CancellationToken cancel) => Task.FromResult<RelayList?>(null);
 
     public async ValueTask DisposeAsync()
     {

@@ -1,5 +1,6 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Input.Platform;
+using OnionHop.App.Logs;
 using OnionHop.App.Start;
 using OnionHop.App.Tests.Home;
 using OnionHop.App.Tests.Look;
@@ -71,15 +72,21 @@ public sealed class PrivacyTests
     public async Task The_log_is_forgotten_after_a_disconnect_but_not_after_a_failure()
     {
         await using var bench = await OpenAsync(SettingsRegistry.ClearOnDisconnect);
+        var logs = bench.Window.Model.Logs;
         bench.Tell(Homes.Connected());
         bench.Tell(Homes.Failed(Core.Connecting.ReasonCode.PortBusy));
-        Assert.DoesNotContain("forget the log", bench.Outside.Opened);
+        Assert.False(bench.Book.IsEmpty);
 
+        // Whoever looks at the page has the lines there too, also while it is paused, and the report is made of them.
         bench.Tell(Homes.Connected());
+        bench.Time.Advance(LogsViewModel.Heap);
+        bench.Settle();
+        logs.PauseCommand.Execute(null);
+        logs.OpenReport();
         bench.Tell(Snapshots.Disconnecting);
-        Assert.DoesNotContain("forget the log", bench.Outside.Opened);
+        Assert.Equal((false, false, false), (bench.Book.IsEmpty, logs.Lines.Count == 0, logs.Report is null));
         bench.Tell(Snapshots.Off);
-        Assert.Single(bench.Outside.Opened, "forget the log");
+        Assert.Equal((true, true, true), (bench.Book.IsEmpty, logs.Lines.Count == 0, logs.Report is null));
     }
 
     [AvaloniaFact]
@@ -90,7 +97,7 @@ public sealed class PrivacyTests
         bench.Tell(Homes.Connected());
         bench.Tell(Snapshots.Off);
 
-        Assert.Empty(bench.Outside.Opened);
+        Assert.False(bench.Book.IsEmpty);
     }
 
     private static async Task<AppBench> OpenAsync(Setting<bool>? switchedOn)

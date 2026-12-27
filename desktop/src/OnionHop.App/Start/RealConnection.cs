@@ -4,7 +4,9 @@ using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Log;
 using OnionHop.Core.Net;
+using OnionHop.Core.Relays;
 using OnionHop.Core.Storage;
 using OnionHop.Platform;
 
@@ -19,13 +21,13 @@ internal sealed class RealConnection : IConnection
     private readonly TunnelHost _helper;
     private readonly ConnectionService _service;
 
-    public RealConnection(bool isPreview, UserData data, TimeProvider time, Action<string> log)
+    public RealConnection(bool isPreview, UserData data, TimeProvider time, Action<string> log, LogDetail detail)
     {
         _computer = new ThisComputer(AppContext.BaseDirectory, isPreview, time, log);
         _supply = new BridgeSupply(_computer.Parts, data);
         _scan = new BridgeScan(_computer.Parts);
         _helper = TunnelHost.OfThisComputer(time);
-        _service = new ConnectionService(_computer.Parts, data, _supply, _helper);
+        _service = new ConnectionService(_computer.Parts with { Detail = detail }, data, _supply, _helper);
     }
 
     public event Action<Snapshot>? Changed
@@ -43,6 +45,8 @@ internal sealed class RealConnection : IConnection
     public async Task<RouteNews> TakeNewRouteAsync() => NewsOf(await _service.NewRouteAsync());
 
     public Task LookAgainAsync() => _service.LookAgainAsync();
+
+    public Task<RelayList?> ReadRelaysAsync(CancellationToken cancel) => _service.ReadRelaysAsync(cancel);
 
     public Task DisconnectAsync() => _service.DisconnectAsync();
 

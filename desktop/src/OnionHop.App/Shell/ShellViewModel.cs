@@ -1,9 +1,12 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OnionHop.App.About;
 using OnionHop.App.Bridges;
 using OnionHop.App.Home;
+using OnionHop.App.Logs;
 using OnionHop.App.Look;
+using OnionHop.App.Relays;
 using OnionHop.App.Settings;
 using OnionHop.App.Updates;
 using OnionHop.Core;
@@ -40,7 +43,13 @@ internal sealed partial class ShellViewModel : ObservableObject
 
     public required BridgesViewModel Bridges { get; init; }
 
+    public required RelaysViewModel Relays { get; init; }
+
     public required SettingsViewModel Settings { get; init; }
+
+    public required LogsViewModel Logs { get; init; }
+
+    public required AboutViewModel About { get; init; }
 
     public IReadOnlyList<PageChoice> Pages => [.. Enum.GetValues<PageKind>().Select(ChoiceOf)];
 
@@ -54,6 +63,9 @@ internal sealed partial class ShellViewModel : ObservableObject
             OnPropertyChanged(nameof(IsHome));
             OnPropertyChanged(nameof(IsLater));
             Settings.IsOpen = value == PageKind.Settings;
+            if (value == PageKind.Relays) Relays.Open();
+            if (value == PageKind.Logs) Logs.Open();
+            if (value == PageKind.About) About.Open();
         }
     }
 
@@ -62,7 +74,7 @@ internal sealed partial class ShellViewModel : ObservableObject
     public bool IsHome => Page == PageKind.Home;
 
     /// <summary>The page is not built yet.</summary>
-    public bool IsLater => Page is PageKind.Relays or PageKind.Logs or PageKind.About or PageKind.Apps;
+    public bool IsLater => Page == PageKind.Apps;
 
     /// <summary>Set by the window. In a narrow one the menu is always folded, and opened it lies over the page.</summary>
     public bool IsNarrow

@@ -4,6 +4,7 @@ using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Relays;
 
 namespace OnionHop.App.Start;
 
@@ -27,6 +28,9 @@ internal interface IConnection : IAsyncDisposable
 
     /// <summary>Asks at once which address websites see. The answer comes with the next state.</summary>
     Task LookAgainAsync();
+
+    /// <summary>The relays that can be chosen, from the Tor that is connected. Null: there is none, or it does not tell.</summary>
+    Task<RelayList?> ReadRelaysAsync(CancellationToken cancel);
 
     Task DisconnectAsync();
 

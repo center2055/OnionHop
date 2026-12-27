@@ -1,5 +1,4 @@
 using OnionHop.App.Settings;
-using OnionHop.Core.Connecting;
 using OnionHop.Core.Import;
 using OnionHop.Core.Net;
 using OnionHop.Core.Storage;
@@ -12,9 +11,9 @@ namespace OnionHop.App.Start;
 /// <param name="OpenWebsite">In the browser of the user.</param>
 /// <param name="OpenSystemPage">Settings of the system.</param>
 /// <param name="CloseOldVersion">Ends an OnionHop 3 that is open. Done when it is gone.</param>
-/// <param name="Report">For somebody who asks for help. Without anything that could hurt them.</param>
 /// <param name="CommandForRights">For a terminal, where there is nobody who could ask for the password.</param>
-/// <param name="ProgramFolder">Where OnionHop lies.</param>
+/// <param name="Package">Where OnionHop lies as it was installed or unpacked, with the licences of the programs.</param>
+/// <param name="ProgramFolder">Where the programs run. A virus scanner has to leave it alone.</param>
 /// <param name="BridgeProgram">The program that a firewall has to let out.</param>
 /// <param name="DataFolder">The folder with the settings.</param>
 /// <param name="Version">Of this OnionHop, as in the tag of its release.</param>
@@ -25,8 +24,8 @@ internal sealed record Outside(
     Action<Uri> OpenWebsite,
     Action<SystemPage> OpenSystemPage,
     Func<Task> CloseOldVersion,
-    Func<Snapshot, string> Report,
     string CommandForRights,
+    string Package,
     string ProgramFolder,
     string BridgeProgram,
     string DataFolder,

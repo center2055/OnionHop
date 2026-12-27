@@ -103,7 +103,7 @@ public sealed class SettingsPicturesTests
 
         // Without a choice it would be that of the computer.
         if (what == "restored") bench.Data.Settings.Update(now => now.With(SettingsRegistry.Theme, Colours.Dark));
-        if (what == "load") bench.Outside.ToLoad = SettingsCopy.Write(bench.Data.Settings.Current.With(SettingsRegistry.SocksPort, 9150).With(SettingsRegistry.Bridges, BridgeUse.Snowflake).With(SettingsRegistry.CloseToTray, false), SystemKind.Windows);
+        if (what == "load") bench.Files.Text = SettingsCopy.Write(bench.Data.Settings.Current.With(SettingsRegistry.SocksPort, 9150).With(SettingsRegistry.Bridges, BridgeUse.Snowflake).With(SettingsRegistry.CloseToTray, false), SystemKind.Windows);
         if (what is "load" or "delete") await settings.Files.OpenAsync(what == "load" ? RowId.LoadFile : RowId.DeleteAll);
     }
 }

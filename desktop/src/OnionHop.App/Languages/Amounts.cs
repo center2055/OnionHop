@@ -36,6 +36,9 @@ internal static class Amounts
         return $"{language.Number(seconds / 60)}:{language.Number(seconds % 60 / 10)}{language.Number(seconds % 10)}";
     }
 
+    /// <summary>Hours and minutes of a day with 24 hours.</summary>
+    public static string TimeOfDay(this Language language, DateTimeOffset time) => language.Clock(TimeSpan.FromSeconds((time.Hour * 60) + time.Minute));
+
     /// <summary>How long something has lasted, in its two largest units.</summary>
     public static string Lasts(this Texts texts, TimeSpan time) => time switch
     {

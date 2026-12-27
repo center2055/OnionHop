@@ -49,7 +49,7 @@ internal sealed class UpdateNotice(AskWeb ask, string folder, string own, TimePr
             while (true)
             {
                 await Task.Delay(Rest(channel), time, cancel);
-                await AskAsync(torPort, channel, cancel);
+                await AskAsync(WebWay.ThroughTor.ForUpdates(torPort), channel, cancel);
                 tell();
             }
         }
@@ -60,11 +60,11 @@ internal sealed class UpdateNotice(AskWeb ask, string folder, string own, TimePr
     }
 
     /// <summary>One question, for a click too. False: no answer.</summary>
-    public async Task<bool> AskAsync(int torPort, UpdateChannel channel, CancellationToken cancel)
+    public async Task<bool> AskAsync(WebWay way, UpdateChannel channel, CancellationToken cancel)
     {
         try
         {
-            Keep(channel, await ReleaseList.ReadAsync(question => ask(WebWay.ThroughTor.ForUpdates(torPort), question, cancel), channel));
+            Keep(channel, await ReleaseList.ReadAsync(question => ask(way, question, cancel), channel));
             return true;
         }
         catch (WebFailure error)

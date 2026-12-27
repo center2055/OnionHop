@@ -5,6 +5,7 @@ using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Relays;
 
 namespace OnionHop.App.Tests.Start;
 
@@ -47,6 +48,9 @@ internal sealed class FakeConnection : IConnection
 
     /// <summary>The scan that runs, or the last one. The test says what the bridges answer.</summary>
     public FakeScan? Scan { get; private set; }
+
+    /// <summary>What Tor says when it is asked for its relays. Nothing, as long as a test does not say otherwise.</summary>
+    public Func<CancellationToken, Task<RelayList?>> OnReadRelays { get; set; } = _ => Task.FromResult<RelayList?>(null);
 
     public void Tell(ConnectionState state) => Tell(Current with { State = state });
 
@@ -117,6 +121,8 @@ internal sealed class FakeConnection : IConnection
         Scan = new FakeScan([.. bridges], limits, tell);
         return Scan.Report.WaitAsync(cancel);
     }
+
+    public Task<RelayList?> ReadRelaysAsync(CancellationToken cancel) => OnReadRelays(cancel);
 
     public Task DisconnectAsync()
     {

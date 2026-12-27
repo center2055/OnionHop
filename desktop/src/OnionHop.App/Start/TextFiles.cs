@@ -7,14 +7,16 @@ namespace OnionHop.App.Start;
 /// <summary>Files with text that the user chooses in the window of the system. The tests have some that lie nowhere.</summary>
 internal interface ITextFiles
 {
+    /// <param name="ending">Files with this one are shown first: .txt or .json.</param>
     /// <returns>Null: the user has chosen none.</returns>
     /// <exception cref="IOException">It cannot be read, or it is no text that anybody would want here.</exception>
-    Task<string?> ReadAsync();
+    Task<string?> ReadAsync(string ending);
 
-    /// <param name="name">That the window of the system suggests.</param>
+    /// <param name="name">That the window of the system suggests, with its ending.</param>
     /// <param name="text">What to write.</param>
+    /// <returns>False: the user has changed their mind.</returns>
     /// <exception cref="IOException">It cannot be written.</exception>
-    Task WriteAsync(string name, string text);
+    Task<bool> WriteAsync(string name, string text);
 }
 
 /// <summary>Asks with the window of the system.</summary>
@@ -23,9 +25,9 @@ internal sealed class WindowFiles(TopLevel window) : ITextFiles
     /// <summary>Far more than any list. A film that was chosen by mistake must not fill the memory.</summary>
     public const int MostLetters = 8_000_000;
 
-    public async Task<string?> ReadAsync()
+    public async Task<string?> ReadAsync(string ending)
     {
-        var chosen = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { FileTypeFilter = [FilePickerFileTypes.TextPlain, FilePickerFileTypes.All] });
+        var chosen = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { FileTypeFilter = [TypeOf(ending), FilePickerFileTypes.All] });
         if (chosen is not [var file, ..]) return null;
         using (file)
         {
@@ -37,13 +39,14 @@ internal sealed class WindowFiles(TopLevel window) : ITextFiles
         }
     }
 
-    public async Task WriteAsync(string name, string text)
+    public async Task<bool> WriteAsync(string name, string text)
     {
-        var file = await window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = name, DefaultExtension = "txt", FileTypeChoices = [FilePickerFileTypes.TextPlain] });
-        if (file is null) return;
+        var ending = Path.GetExtension(name);
+        var file = await window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = name, DefaultExtension = ending, FileTypeChoices = [TypeOf(ending)] });
+        if (file is null) return false;
         using (file)
         {
-            await OrIoException(async () =>
+            return await OrIoException(async () =>
             {
                 await using var stream = await file.OpenWriteAsync();
                 await stream.WriteAsync(Encoding.UTF8.GetBytes(text));
@@ -59,6 +62,8 @@ internal sealed class WindowFiles(TopLevel window) : ITextFiles
         var count = await reader.ReadBlockAsync(letters);
         return count <= MostLetters ? new string(letters, 0, count) : throw new IOException("The file is too large");
     }
+
+    private static FilePickerFileType TypeOf(string ending) => ending == ".json" ? FilePickerFileTypes.Json : FilePickerFileTypes.TextPlain;
 
     private static async Task<T> OrIoException<T>(Func<Task<T>> work)
     {

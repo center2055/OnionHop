@@ -160,7 +160,7 @@ internal sealed partial class BridgesViewModel : ObservableObject, IDisposable
         string? text;
         try
         {
-            text = await _parts.Files().ReadAsync();
+            text = await _parts.Files().ReadAsync(".txt");
         }
         catch (IOException error)
         {

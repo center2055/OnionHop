@@ -1,0 +1,163 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:OnionHop.App.Controls"
+             xmlns:l="using:OnionHop.App.Logs"
+             x:Class="OnionHop.App.Logs.LogsView"
+             x:DataType="l:LogsViewModel"
+             Focusable="False">
+  <UserControl.Resources>
+    <ControlTheme x:Key="{x:Type l:LogList}" TargetType="l:LogList">
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate>
+          <VirtualizingStackPanel />
+        </ItemsPanelTemplate>
+      </Setter>
+      <Setter Property="ItemContainerTheme">
+        <ControlTheme TargetType="ListBoxItem">
+          <Setter Property="AutomationProperties.Name" Value="{Binding}" />
+          <Setter Property="Template">
+            <ControlTemplate>
+              <ContentPresenter Name="PART_ContentPresenter" Background="Transparent" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+            </ControlTemplate>
+          </Setter>
+        </ControlTheme>
+      </Setter>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ScrollViewer Name="PART_ScrollViewer" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+          </ScrollViewer>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="Border#Head">
+      <Setter Property="MinHeight" Value="41" />
+      <Setter Property="Padding" Value="0,4,0,0" />
+      <Setter Property="BorderBrush" Value="{DynamicResource HairBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style Selector="Border#Head TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Foreground" Value="{DynamicResource SoftBrush}" />
+    </Style>
+    <Style Selector="Border#Bar">
+      <Setter Property="Padding" Value="{DynamicResource StripPadding}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource HairBrush}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+    <!-- The lines are always English, and each heading stands above its column. -->
+    <Style Selector="Border#Head, l|LogList">
+      <Setter Property="FlowDirection" Value="LeftToRight" />
+    </Style>
+    <Style Selector="DockPanel.line">
+      <Setter Property="Margin" Value="{DynamicResource StripPadding}" />
+      <Setter Property="HorizontalSpacing" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.clock, TextBlock.source">
+      <Setter Property="DockPanel.Dock" Value="Left" />
+      <Setter Property="Width" Value="72" />
+      <Setter Property="Foreground" Value="{DynamicResource SoftBrush}" />
+    </Style>
+    <Style Selector="TextBlock.source">
+      <Setter Property="Width" Value="84" />
+    </Style>
+    <Style Selector="Window.pico TextBlock.source">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Window.pico Border#Table">
+      <Setter Property="Height" Value="384" />
+    </Style>
+    <Style Selector="c|SearchBox">
+      <Setter Property="Grid.Column" Value="2" />
+    </Style>
+    <Style Selector="Window.pico c|SearchBox">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="3" />
+      <Setter Property="Width" Value="272" />
+      <Setter Property="Margin" Value="0,10,0,0" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <Style Selector="Button#Detail">
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="Window.pico Button#Detail">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Margin" Value="0,8,0,0" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <DockPanel VerticalSpacing="{DynamicResource PageGap}" IsVisible="{Binding Report, Converter={x:Static ObjectConverters.IsNull}}">
+      <TextBlock MaxWidth="736" HorizontalAlignment="Left" Classes="soft" DockPanel.Dock="Top" Text="{DynamicResource logs.lead}" />
+      <Grid DockPanel.Dock="Top" RowDefinitions="Auto,Auto">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" MinWidth="10" />
+          <!-- Nearly all of the room, up to its usual width. -->
+          <ColumnDefinition Width="1000*" MaxWidth="272" />
+        </Grid.ColumnDefinitions>
+        <c:Segments AutomationProperties.Name="{DynamicResource nav.logs}" ItemsSource="{Binding Levels}" Value="{Binding Level}" />
+        <c:SearchBox PlaceholderText="{DynamicResource logs.search}" Text="{Binding Search}" />
+      </Grid>
+      <Border Name="Table" Padding="0" Classes="card">
+        <DockPanel>
+          <Border Name="Head" DockPanel.Dock="Top">
+            <DockPanel Classes="line">
+              <TextBlock Classes="clock" Text="{DynamicResource logs.time}" />
+              <TextBlock Classes="source" Text="{DynamicResource logs.source}" />
+              <TextBlock Text="{DynamicResource logs.message}" />
+            </DockPanel>
+          </Border>
+          <Border Name="Bar" DockPanel.Dock="Bottom">
+            <Grid Margin="0,8" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+              <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button Command="{Binding PauseCommand}" Content="{Binding PauseText}" />
+                <Button Command="{Binding ClearCommand}" Content="{DynamicResource logs.clear}" IsEnabled="{Binding HasAny}" />
+                <Button Command="{Binding ExportCommand}" Content="{Binding ExportText}" IsEnabled="{Binding HasAny}" />
+                <Button Command="{Binding OpenReportCommand}" Content="{DynamicResource button.report}" />
+              </WrapPanel>
+              <Button Name="Detail" Command="{Binding DetailCommand}" Content="{Binding DetailText}" IsEnabled="{Binding CanDetail}" ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding DetailTip}" />
+            </Grid>
+          </Border>
+          <Panel>
+            <l:LogList Name="LineList" AutomationProperties.Name="{DynamicResource nav.logs}" ItemsSource="{Binding Lines}">
+              <l:LogList.ItemTemplate>
+                <DataTemplate x:DataType="l:LogLine">
+                  <DockPanel Classes="line">
+                    <TextBlock Margin="0,4" Classes="clock" Text="{Binding Clock}" />
+                    <TextBlock Margin="0,4" Classes="source" Text="{Binding Source}" />
+                    <TextBlock Margin="0,4" TextWrapping="Wrap"><Run FontWeight="SemiBold" Foreground="{DynamicResource WarmTextBrush}" Text="{Binding LevelWord, Mode=OneWay}" /><Run Text="{Binding Message, Mode=OneWay}" /></TextBlock>
+                  </DockPanel>
+                </DataTemplate>
+              </l:LogList.ItemTemplate>
+            </l:LogList>
+            <TextBlock Name="WhyNone" Margin="{DynamicResource CardPadding}" Classes="soft" IsVisible="{Binding WhyNone, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding WhyNone}" />
+          </Panel>
+        </DockPanel>
+      </Border>
+    </DockPanel>
+    <!-- Made only when there is one, because a sheet takes the focus when it appears. -->
+    <ContentControl Content="{Binding Report}" Focusable="False" IsVisible="{Binding Report, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="x:String">
+          <c:Sheet Title="{DynamicResource logs.report}" CloseCommand="{Binding $parent[l:LogsView].((l:LogsViewModel)DataContext).CloseReportCommand}" Text="{DynamicResource logs.reportHint}">
+            <StackPanel Spacing="12">
+              <Button HorizontalAlignment="Left" Classes="go" Command="{Binding $parent[l:LogsView].((l:LogsViewModel)DataContext).CopyCommand}" Content="{Binding $parent[l:LogsView].((l:LogsViewModel)DataContext).CopyText}" />
+              <Border Padding="12,10" Background="{DynamicResource InsetBrush}" CornerRadius="8">
+                <SelectableTextBlock Name="ReportText" AutomationProperties.Name="{DynamicResource logs.report}" FlowDirection="LeftToRight" FontSize="13" LineHeight="18" Text="{Binding}" TextWrapping="Wrap" />
+              </Border>
+            </StackPanel>
+          </c:Sheet>
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+  </Panel>
+</UserControl>

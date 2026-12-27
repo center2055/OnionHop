@@ -1,0 +1,144 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="using:OnionHop.App.About"
+             xmlns:c="using:OnionHop.App.Controls"
+             x:Class="OnionHop.App.About.AboutView"
+             x:DataType="a:AboutViewModel"
+             Focusable="False">
+  <UserControl.Styles>
+    <Style Selector="Border.group">
+      <Setter Property="Padding" Value="0,12,0,4" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="Border.group > StackPanel">
+      <Setter Property="Margin" Value="{DynamicResource StripPadding}" />
+    </Style>
+    <Style Selector="Border.group TextBlock.heading">
+      <Setter Property="Margin" Value="0,0,0,4" />
+      <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
+    </Style>
+    <Style Selector="Canvas#Logo Path">
+      <Setter Property="Stroke" Value="{DynamicResource RunBrush}" />
+      <Setter Property="StrokeJoin" Value="Round" />
+      <Setter Property="StrokeLineCap" Value="Round" />
+    </Style>
+    <Style Selector="Canvas#Logo Path.layer">
+      <Setter Property="Stroke" Value="{DynamicResource VioletBrush}" />
+      <Setter Property="StrokeThickness" Value="15" />
+    </Style>
+    <!-- The way crosses the layers with a gap on both sides. -->
+    <Style Selector="Canvas#Logo Path.gap">
+      <Setter Property="Stroke" Value="{DynamicResource CardBrush}" />
+    </Style>
+    <Style Selector="Canvas#Logo Path.hop">
+      <Setter Property="Fill" Value="{DynamicResource CardBrush}" />
+      <Setter Property="StrokeThickness" Value="5.5" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <StackPanel IsVisible="{Binding Sheet, Converter={x:Static ObjectConverters.IsNull}}" Spacing="{DynamicResource PageGap}">
+      <Border Classes="card">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20">
+          <Viewbox Width="88">
+            <Canvas Name="Logo" Width="320" Height="300">
+              <Path Classes="layer" Data="M156 24C156 56 186 68 212 86C250 110 274 140 274 176C274 236 222 282 160 282C98 282 46 236 46 176C46 140 70 110 108 86C134 68 156 56 156 24" />
+              <Path Classes="layer" Data="M77 176A83 83 0 1 1 243 176A83 83 0 1 1 77 176" />
+              <Path Classes="layer" Data="M105 176A55 55 0 1 1 215 176A55 55 0 1 1 105 176" />
+              <Path Classes="gap" Data="M22 232C20 256 38 264 58 254C92 236 122 200 146 176C156 166 166 166 176 176C188 190 198 196 214 184C244 162 268 128 292 92" StrokeThickness="28" />
+              <Path Classes="gap" Data="M315.3 57.1L254.3 83.7L314.2 123.6Z" Fill="{DynamicResource CardBrush}" StrokeThickness="0" />
+              <Path Data="M22 232C20 256 38 264 58 254C92 236 122 200 146 176C156 166 166 166 176 176C188 190 198 196 214 184C244 162 268 128 292 92" StrokeThickness="12" />
+              <Path Data="M306.4 70.4L273.1 84.2L306.4 106.4Z" Fill="{DynamicResource RunBrush}" StrokeThickness="6" />
+              <Path Classes="hop" Data="M65 244.7A8.2 8.2 0 1 1 81.4 244.7A8.2 8.2 0 1 1 65 244.7" />
+              <Path Classes="hop" Data="M150.6 168.7A8.2 8.2 0 1 1 167 168.7A8.2 8.2 0 1 1 150.6 168.7" />
+              <Path Classes="hop" Data="M232.7 159.8A8.2 8.2 0 1 1 249.1 159.8A8.2 8.2 0 1 1 232.7 159.8" />
+            </Canvas>
+          </Viewbox>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+            <TextBlock AutomationProperties.HeadingLevel="2" FontSize="22" FontWeight="SemiBold" LineHeight="28" Text="OnionHop" />
+            <TextBlock Name="VersionLine" Classes="soft" Text="{Binding VersionText}" />
+            <TextBlock Name="InsideLine" Classes="soft" Text="{Binding InsideText}" />
+            <TextBlock Classes="soft" Text="{DynamicResource about.made}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource PageGap}">
+        <Border Classes="card group">
+          <StackPanel>
+            <TextBlock Classes="heading" Text="{DynamicResource about.links}" />
+            <TextBlock Name="LinksHint" Margin="0,-4,0,8" Classes="hint" IsVisible="{Binding LinksHint, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding LinksHint}" />
+            <ItemsControl Name="LinkList" ItemsSource="{Binding Links}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="a:AboutLink">
+                  <c:LinkRow Title="{Binding Title}" Command="{Binding $parent[a:AboutView].((a:AboutViewModel)DataContext).OpenLinkCommand}" CommandParameter="{Binding}" Value="{Binding Value}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="{DynamicResource PageGap}">
+          <Border Classes="card group">
+            <StackPanel>
+              <TextBlock Classes="heading" Text="{DynamicResource about.bridges}" TextWrapping="Wrap" />
+              <c:SettingRow Title="{DynamicResource about.torProject}" Hint="{DynamicResource about.torProjectHint}" />
+              <c:SettingRow Title="{DynamicResource about.collector}" Hint="{DynamicResource about.collectorHint}" />
+            </StackPanel>
+          </Border>
+          <Border Classes="card group">
+            <StackPanel>
+              <TextBlock Classes="heading" Text="{DynamicResource about.versionHead}" />
+              <c:SettingRow Name="Updates" Title="{DynamicResource about.updates}" Hint="{Binding UpdateHint}">
+                <Button Name="Check" Command="{Binding CheckCommand}" Content="{Binding UpdateButton}" />
+              </c:SettingRow>
+              <c:LinkRow Name="News" Title="{DynamicResource about.news}" Command="{Binding OpenNewsCommand}" />
+              <c:LinkRow Name="Licences" Title="{DynamicResource about.licences}" Command="{Binding OpenLicencesCommand}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
+    </StackPanel>
+    <!-- Made only when there is one, because a sheet takes the focus when it appears. -->
+    <ContentControl Content="{Binding Sheet}" Focusable="False" IsVisible="{Binding Sheet, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <ContentControl.DataTemplates>
+        <DataTemplate x:DataType="a:NewsSheet">
+          <c:Sheet Title="{Binding Title}" CloseCommand="{Binding $parent[a:AboutView].((a:AboutViewModel)DataContext).CloseSheetCommand}">
+            <ItemsControl ItemsSource="{Binding Lines}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="a:NewsLine">
+                  <c:SettingRow Title="{Binding Title}" Hint="{Binding Text}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </c:Sheet>
+        </DataTemplate>
+        <DataTemplate x:DataType="a:LicencesSheet">
+          <c:Sheet Title="{Binding Title}" CloseCommand="{Binding $parent[a:AboutView].((a:AboutViewModel)DataContext).CloseSheetCommand}" Text="{Binding Text}">
+            <ItemsControl Name="LicenceList" ItemsSource="{Binding Rows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="a:LicenceRow">
+                  <c:LinkRow Title="{Binding Part.Title}" Command="{Binding $parent[a:AboutView].((a:AboutViewModel)DataContext).OpenLicenceCommand}" CommandParameter="{Binding Part}" Hint="{Binding Part.Licence}" Value="{Binding Place}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </c:Sheet>
+        </DataTemplate>
+        <DataTemplate x:DataType="a:LicenceSheet">
+          <c:Sheet Title="{Binding Title}" CloseCommand="{Binding $parent[a:AboutView].((a:AboutViewModel)DataContext).CloseSheetCommand}" Text="{Binding Text}">
+            <ItemsControl Name="LicenceText" FlowDirection="LeftToRight" ItemsSource="{Binding Lines}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock MaxWidth="640" HorizontalAlignment="Left" Classes="hint" Text="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </c:Sheet>
+        </DataTemplate>
+      </ContentControl.DataTemplates>
+    </ContentControl>
+  </Panel>
+</UserControl>

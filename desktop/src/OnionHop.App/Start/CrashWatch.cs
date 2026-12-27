@@ -1,3 +1,4 @@
+using OnionHop.App.Logs;
 using OnionHop.Core.Log;
 
 namespace OnionHop.App.Start;
@@ -12,7 +13,7 @@ namespace OnionHop.App.Start;
 internal sealed class CrashWatch(string folder, Redactor redactor, TimeProvider time)
 {
     /// <summary>The last of them stand in the report.</summary>
-    public RecentLines Lines { get; } = new(redactor, time);
+    public LogBook Lines { get; } = new(redactor, time);
 
     /// <summary>Null: there is no connection yet that would have to be undone.</summary>
     public Ending? Ending { get; set; }
@@ -22,6 +23,6 @@ internal sealed class CrashWatch(string folder, Redactor redactor, TimeProvider 
     public void Take(Exception error)
     {
         Ending?.RunAsync().Wait();
-        CrashReport.Save(folder, CrashReport.Of(error, time.GetUtcNow(), Lines.All(), redactor));
+        CrashReport.Save(folder, CrashReport.Of(error, time.GetUtcNow(), Lines.Last(), redactor));
     }
 }

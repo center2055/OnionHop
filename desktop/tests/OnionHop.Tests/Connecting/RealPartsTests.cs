@@ -5,6 +5,7 @@ using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
 using OnionHop.Core.Planning;
+using OnionHop.Core.Relays;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Storage;
 using OnionHop.Tests.Engines;
@@ -79,6 +80,22 @@ public sealed class RealPartsTests : IAsyncLifetime
 
         var refused = await Assert.ThrowsAsync<ReasonException>(() => Of(Computer).CreateEngine(kind, folders).StartAsync(start, Cancel));
         Assert.Equal(ReasonCode.CountryHasNoExit, refused.Reason.Code);
+    }
+
+    /// <summary>The page offers it because Tor has told it, and the list in this program is older.</summary>
+    [Fact]
+    public async Task A_country_that_got_its_first_exit_after_the_build_can_be_chosen()
+    {
+        var folders = new EngineFolders(Computer.Programs);
+        Directory.CreateDirectory(folders.Data);
+        EngineBench.CopyFakeTor(folders.Tor, "tor");
+        await File.WriteAllTextAsync(Path.Combine(folders.Tor, "geoip"), "", Cancel);
+        await File.WriteAllTextAsync(Path.Combine(folders.Tor, "geoip6"), "", Cancel);
+        _data.Relays.Update(_ => new RelayList(_time.GetUtcNow(), [new Relay(new string('A', 40), "one", "AQ", 1000, CanBeExit: true, CanBeFirst: false)]));
+
+        await using var session = await Of(Computer).CreateEngine(TorEngineKind.Classic, folders)
+            .StartAsync(Starts.Direct() with { Route = new RouteChoice(null, new RelayPin.Country("aq")) }, Cancel);
+        Assert.False(session.Exited.IsCompleted);
     }
 
     /// <summary>Else a connect would show a tunnel that carries nothing.</summary>

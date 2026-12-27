@@ -47,7 +47,7 @@ public sealed class SystemProxyKeeperTests
         var looksUntilTold = new TaskCompletionSource<int>();
         bench.Proxy.OnRead = () =>
         {
-            looks++;
+            if (bench.Proxy.State == Nothing) looks++;
             return Task.CompletedTask;
         };
         bench.Service.Changed += now =>
