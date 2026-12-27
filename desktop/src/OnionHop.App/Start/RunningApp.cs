@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using OnionHop.App.Home;
 using OnionHop.App.Look;
+using OnionHop.App.Relays;
 using OnionHop.App.Shell;
 using OnionHop.App.Updates;
 using OnionHop.Core;
@@ -49,6 +50,7 @@ internal sealed class RunningApp : IDisposable
     private readonly SnapshotSource _source;
     private readonly StartStop _startStop;
     private readonly HomeViewModel _home;
+    private readonly RelaysViewModel _relays;
     private readonly Tray _tray;
     private readonly AsyncRelayCommand _quit;
     private StartWithComputer _autoStart;
@@ -68,7 +70,13 @@ internal sealed class RunningApp : IDisposable
         _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, _startStop, parts.Connection, parts.Outside, Open, CopyAsync, parts.Time, Later, parts.Log));
         _home.Choices.ModeTaken += OnModeTaken;
         Updates = new UpdateWatch(new UpdateNotice(parts.Outside.Ask, parts.Outside.DataFolder, parts.Outside.Version, parts.Time, parts.Log), parts.Data.Settings, _source, Later);
-        var model = new ShellViewModel(_look, _source, _home, Updates, parts.Outside.OpenWebsite);
+        var relays = new RelayWatch(parts.Data.Relays, parts.Connection, parts.Time);
+        _relays = new RelaysViewModel(_look, parts.Data.Settings, _source, relays, parts.Time, Later);
+        relays.Follow(_source);
+        var model = new ShellViewModel(_look, _source, _home, Updates, parts.Outside.OpenWebsite)
+        {
+            Relays = _relays,
+        };
         Window = new MainWindow(_look, model, parts.Data.WindowPlace(), WantsOwnBar(settings));
         Window.Closing += OnClosing;
         _quit = new AsyncRelayCommand(QuitAsync);
@@ -126,6 +134,7 @@ internal sealed class RunningApp : IDisposable
         _tray.Dispose();
         Updates.Dispose();
         _home.Dispose();
+        _relays.Dispose();
         _source.Dispose();
     }
 
@@ -190,7 +199,7 @@ internal sealed class RunningApp : IDisposable
     private ConnectionRequest RequestOnce(bool onlyBrowser)
     {
         _isOnlyBrowser = onlyBrowser;
-        _home.TellNotTaken(null);
+        TellNotTaken(null);
         var settled = Settle();
         TellUnused(settled);
         return settled.Request;
@@ -274,7 +283,14 @@ internal sealed class RunningApp : IDisposable
         // A newer change has taken its place, and that one is answered too.
         if (refusal?.Code == ReasonCode.Canceled) return;
         if (refusal is not null) _parts.Log($"The connection goes on without the new settings: {refusal}");
-        _home.TellNotTaken(refusal);
+        TellNotTaken(refusal);
+    }
+
+    /// <summary>On both pages, because on both of them it can have been changed.</summary>
+    private void TellNotTaken(Reason? why)
+    {
+        _home.TellNotTaken(why);
+        _relays.TellNotTaken(why);
     }
 
     private async Task WriteAutoStartAsync(Task before, StartWithComputer choice)

@@ -2,6 +2,7 @@ using OnionHop.App.Home;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
+using OnionHop.Core.Relays;
 using OnionHop.Core.Storage;
 using OnionHop.Platform;
 
@@ -38,6 +39,8 @@ internal sealed class RealConnection : IConnection
     public async Task<RouteNews> TakeNewRouteAsync() => NewsOf(await _service.NewRouteAsync());
 
     public Task LookAgainAsync() => _service.LookAgainAsync();
+
+    public Task<RelayList?> ReadRelaysAsync(CancellationToken cancel) => _service.ReadRelaysAsync(cancel);
 
     public Task DisconnectAsync() => _service.DisconnectAsync();
 

@@ -7,16 +7,17 @@ namespace OnionHop.Core.Bridges.Supply;
 /// <param name="Code">Two capital letters.</param>
 /// <param name="Name">In English.</param>
 /// <param name="Exits">Relays that let traffic out into the internet. Many countries have none.</param>
-public sealed record ExitCountry(string Code, string Name, int Exits)
+/// <param name="Firsts">Relays that can be the first one.</param>
+public sealed record ExitCountry(string Code, string Name, int Exits, int Firsts)
 {
     internal static ImmutableArray<ExitCountry> ReadAll(string json) =>
     [
         .. (JsonSerializer.Deserialize(json, SupplyJson.Default.ExitCountriesFile) ?? throw new JsonException("No countries.")).Countries
-            .Select(country => new ExitCountry(country.CountryCode.ToUpperInvariant(), country.CountryName, country.ExitNodes)),
+            .Select(country => new ExitCountry(country.CountryCode.ToUpperInvariant(), country.CountryName, country.ExitNodes, country.EntryNodes)),
     ];
 }
 
-/// <summary>The content of exit-countries.json. It also counts the other relays, which nobody asks for.</summary>
+/// <summary>The content of exit-countries.json. It also counts all relays together, which nobody asks for.</summary>
 internal sealed record ExitCountriesFile(ExitCountryRow[] Countries);
 
-internal sealed record ExitCountryRow(string CountryCode, string CountryName, int ExitNodes);
+internal sealed record ExitCountryRow(string CountryCode, string CountryName, int EntryNodes, int ExitNodes);

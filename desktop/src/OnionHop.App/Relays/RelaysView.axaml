@@ -1,0 +1,133 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:OnionHop.App.Controls"
+             xmlns:r="using:OnionHop.App.Relays"
+             x:Class="OnionHop.App.Relays.RelaysView"
+             x:DataType="r:RelaysViewModel"
+             Focusable="False">
+  <UserControl.Styles>
+    <Style Selector="Border.head">
+      <Setter Property="MinHeight" Value="38" />
+      <Setter Property="Padding" Value="14,0,24,0" />
+      <Setter Property="BorderBrush" Value="{DynamicResource HairBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="DockPanel.Dock" Value="Top" />
+    </Style>
+    <Style Selector="Border.head TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Foreground" Value="{DynamicResource SoftBrush}" />
+    </Style>
+    <Style Selector="TextBlock.speed, TextBlock.print">
+      <Setter Property="Width" Value="80" />
+      <Setter Property="Margin" Value="12,0,0,0" />
+      <Setter Property="TextAlignment" Value="End" />
+    </Style>
+    <Style Selector="TextBlock.print">
+      <Setter Property="Width" Value="96" />
+    </Style>
+    <Style Selector="Border#Lists c|ChoiceList">
+      <Setter Property="Padding" Value="4" />
+      <Setter Property="DockPanel.Dock" Value="Top" />
+    </Style>
+    <!-- The numbers stay below their word when the bar for scrolling comes. -->
+    <Style Selector="Border#Lists c|ChoiceList /template/ ScrollViewer /template/ Panel#Gutter">
+      <Setter Property="MinWidth" Value="10" />
+    </Style>
+    <Style Selector="Border#Lists ListBoxItem.open">
+      <Setter Property="Background" Value="{DynamicResource InsetBrush}" />
+    </Style>
+    <Style Selector="Border#Lists ListBoxItem.open:pointerover">
+      <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+    </Style>
+    <Style Selector="Border#End">
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource HairBrush}" />
+      <Setter Property="BorderThickness" Value="1,0,0,0" />
+    </Style>
+
+    <Style Selector="Window.tiny TextBlock.print">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Window.tiny TextBlock.speed">
+      <Setter Property="Width" Value="72" />
+    </Style>
+    <Style Selector="Window.pico Border#Start, Window.pico Border#End">
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+      <Setter Property="MaxHeight" Value="272" />
+    </Style>
+    <Style Selector="Window.pico Border#End">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+    <Style Selector="Window.pico Grid#Find">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+      <Setter Property="Margin" Value="0,10,0,0" />
+    </Style>
+  </UserControl.Styles>
+
+  <DockPanel>
+    <TextBlock MaxWidth="736" HorizontalAlignment="Left" Classes="soft" DockPanel.Dock="Top" Text="{DynamicResource relays.lead}" />
+    <Grid Margin="0,12" ColumnDefinitions="Auto,*" DockPanel.Dock="Top" RowDefinitions="Auto,Auto">
+      <c:Segments AutomationProperties.Name="{DynamicResource nav.relays}" ItemsSource="{Binding Ends}" Value="{Binding End}" />
+      <Grid Name="Find" Grid.Column="1" ColumnSpacing="10">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <!-- Nearly all of the room, up to its usual width. -->
+          <ColumnDefinition Width="1000*" MaxWidth="272" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <c:SearchBox Grid.Column="1" PlaceholderText="{DynamicResource relays.search}" TakeFirstCommand="{Binding TakeFirstCommand}" Text="{Binding Search}" />
+        <Button Grid.Column="2" Command="{Binding RenewCommand}" Content="{Binding RefreshText}" IsEnabled="{Binding CanRefresh}" />
+      </Grid>
+    </Grid>
+    <StackPanel Margin="0,12,0,0" DockPanel.Dock="Bottom" Spacing="4">
+      <c:Notice Text="{Binding Notice}" />
+      <TextBlock Classes="soft" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Hint}" />
+    </StackPanel>
+    <Border Name="Lists" Padding="0" Classes="card">
+      <Grid ColumnDefinitions="5*,7*" RowDefinitions="*,Auto">
+        <Border Name="Start">
+          <DockPanel>
+            <Border Classes="head">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{DynamicResource nav.relays}" />
+                <TextBlock Text="{DynamicResource relays.country}" />
+              </DockPanel>
+            </Border>
+            <c:ChoiceList Name="CountryList" AutomationProperties.Name="{DynamicResource relays.country}" ItemsSource="{Binding Countries}" TakenCommand="{Binding TakeAgainCommand}" Value="{Binding Country}" />
+          </DockPanel>
+        </Border>
+        <Border Name="End">
+          <DockPanel>
+            <Border Classes="head">
+              <DockPanel>
+                <TextBlock Classes="print" DockPanel.Dock="Right" Text="{DynamicResource relays.print}" />
+                <TextBlock Classes="speed" DockPanel.Dock="Right" Text="{DynamicResource relays.speed}" ToolTip.Tip="{DynamicResource relays.speedTip}" />
+                <TextBlock Text="{DynamicResource relays.name}" />
+              </DockPanel>
+            </Border>
+            <c:ChoiceList Name="RelayList" AutomationProperties.Name="{DynamicResource relays.name}" ItemsSource="{Binding Relays}" ItemTemplate="{x:Null}" Value="{Binding Relay}">
+              <c:ChoiceList.DataTemplates>
+                <DataTemplate x:DataType="r:RelayChoice">
+                  <DockPanel>
+                    <TextBlock Classes="print" DockPanel.Dock="Right" Text="{Binding Print}" />
+                    <TextBlock Classes="speed" DockPanel.Dock="Right" Text="{Binding Speed}" />
+                    <TextBlock FontWeight="Medium" Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                  </DockPanel>
+                </DataTemplate>
+                <!-- The first line, which leaves the choice to Tor. -->
+                <StaticResource ResourceKey="ChoiceWords" />
+              </c:ChoiceList.DataTemplates>
+            </c:ChoiceList>
+            <TextBlock Name="WhyNoRelays" Classes="empty" IsVisible="{Binding WhyNoRelays, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding WhyNoRelays}" />
+          </DockPanel>
+        </Border>
+      </Grid>
+    </Border>
+  </DockPanel>
+</UserControl>

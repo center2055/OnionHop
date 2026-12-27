@@ -2,6 +2,7 @@ using OnionHop.App.Home;
 using OnionHop.App.Start;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Relays;
 
 namespace OnionHop.App.Tests.Start;
 
@@ -38,6 +39,9 @@ internal sealed class FakeConnection : IConnection
     public Func<CancellationToken, Task<TorsAnswer?>> OnAskTor { get; set; } = _ => Task.FromResult<TorsAnswer?>(new TorsAnswer.NoAnswer(null));
 
     public LoadResult? Lists { get; set; } = LoadResult.Loaded;
+
+    /// <summary>What Tor says when it is asked for its relays. Nothing, as long as a test does not say otherwise.</summary>
+    public Func<CancellationToken, Task<RelayList?>> OnReadRelays { get; set; } = _ => Task.FromResult<RelayList?>(null);
 
     public void Tell(ConnectionState state) => Tell(Current with { State = state });
 
@@ -95,6 +99,8 @@ internal sealed class FakeConnection : IConnection
         Calls.Add($"load lists for {country}{(proxy is null ? "" : $" through {proxy.Host}")}");
         return Task.FromResult(Lists);
     }
+
+    public Task<RelayList?> ReadRelaysAsync(CancellationToken cancel) => OnReadRelays(cancel);
 
     public Task DisconnectAsync()
     {

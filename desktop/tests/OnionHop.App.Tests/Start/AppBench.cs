@@ -105,7 +105,9 @@ internal sealed class AppBench : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await Ending.RunAsync();
+        // Two files that are saved at once wait for each other, and only the test makes the time go on.
+        var ending = Ending.RunAsync();
+        while (await Task.WhenAny(ending, Task.Delay(20)) != ending) Time.Advance(TimeSpan.FromMilliseconds(100));
         App.Dispose();
         _folder.Delete(recursive: true);
     }

@@ -20,6 +20,7 @@ public sealed partial class LanguageFilesTests
         "address.artiHop", "address.askProxy", "address.ofProxy", "common.cancel", "button.load",
         "bridges.title", "bridges.text", "bridges.ask", "bridges.load", "bridges.asking", "bridges.loading", "bridges.got", "bridges.none", "bridges.noAnswer", "bridges.clock", "bridges.loaded", "bridges.upToDate", "bridges.noList", "bridges.wayChanges",
         "import.title", "import.partly", "import.bridges", "import.unusable", "import.onions", "import.damaged", "import.files", "import.changes", "import.done",
+        "relays.speedTip", "relays.upToDate", "relays.notListed", "relays.noHit", "relays.noList", "relays.goesOn", "relays.fromToday", "relays.age", "relays.renews", "relays.noAnswer", "relays.artiHop", "relays.artiHopFirst",
         .. Enum.GetValues<ImportReason>().Select(HomeSheet.KeyOf)];
 
     public static TheoryData<string> Codes => [.. Language.All.Select(language => language.Code)];
