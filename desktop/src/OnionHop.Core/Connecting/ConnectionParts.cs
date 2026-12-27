@@ -49,6 +49,8 @@ internal sealed record BridgeKnowledge(
     Func<CircumventionMap> Advice,
     // Asks the bridges that the plan can use which of them answer in this network.
     Func<BridgeTestOrder, CancellationToken, Task<BridgeTestResult>> Test,
+    // Gets newer lists through Tor. Runs while a connection stands, gets its SOCKS port and where the user is, and never fails.
+    Func<int, string?, CancellationToken, Task> KeepFresh,
     CountryTable Countries,
     // What this computer says about where it is. Nobody is asked.
     Func<CountrySignals> Signals);

@@ -42,7 +42,7 @@ internal sealed class ConnectionBench : IAsyncDisposable
                 EngineKinds.Enqueue(kind);
                 return Engine;
             },
-            Bridges = new BridgeKnowledge(() => Known, () => Advice, TestBridgesAsync, PlanningSamples.Countries, () => new CountrySignals(null, null, null, [])),
+            Bridges = new BridgeKnowledge(() => Known, () => Advice, TestBridgesAsync, RenewAsync, PlanningSamples.Countries, () => new CountrySignals(null, null, null, [])),
             Network = new NetworkParts(Network, Memory, () => Cards, cancel => OnInternet(cancel)),
             CheckTraffic = CheckTrafficAsync,
             SystemProxy = systemProxy ?? Proxy,
@@ -107,6 +107,11 @@ internal sealed class ConnectionBench : IAsyncDisposable
 
     /// <summary>Where other programs listen on this computer.</summary>
     public ConcurrentBag<int> ListeningPorts { get; } = [];
+
+    /// <summary>Port and country of each renewal of the lists that has begun.</summary>
+    public ConcurrentQueue<(int Port, string? Country)> Renewals { get; } = new();
+
+    public bool IsRenewing { get; private set; }
 
     /// <summary>What the plan of the tunnel was made from, each time.</summary>
     public ConcurrentQueue<TunnelNeeds> TunnelNeeds { get; } = new();
@@ -248,6 +253,20 @@ internal sealed class ConnectionBench : IAsyncDisposable
         Calls.Add("check traffic");
         var problem = await OnCheck(cancel);
         return new CheckResult(problem, problem is null ? ExitAddress : null);
+    }
+
+    private async Task RenewAsync(int port, string? country, CancellationToken connectionEnds)
+    {
+        Renewals.Enqueue((port, country));
+        IsRenewing = true;
+        try
+        {
+            await HangAsync(connectionEnds);
+        }
+        finally
+        {
+            IsRenewing = false;
+        }
     }
 
     private Task<BridgeTestResult> TestBridgesAsync(BridgeTestOrder order, CancellationToken cancel)

@@ -21,7 +21,9 @@ internal sealed class WayFinder(BridgeKnowledge bridges, NetworkParts network, R
     private readonly List<(Transport Kind, ReasonCode Reason)> _failures = [];
     private readonly HashSet<BridgeLine> _used = [];
     private BridgeTestResult? _test;
-    private string? _country;
+
+    /// <summary>Where the user seems to be, by two letters. Null: nobody knows.</summary>
+    public string? Country { get; private set; }
 
     /// <summary>Whether anybody has answered in this round, so the network leads out.</summary>
     public bool KnowsWayOut { get; private set; }
@@ -65,11 +67,11 @@ internal sealed class WayFinder(BridgeKnowledge bridges, NetworkParts network, R
     {
         var (memory, now) = (network.Memory.Load(), time.GetUtcNow());
         var signals = bridges.Signals() with { Chosen = request.Bridges.Country, Remembered = memory.CountryAt(now) };
-        _country = CountryGuess.From(signals, bridges.Countries)?.Code;
+        Country = CountryGuess.From(signals, bridges.Countries)?.Code;
         var past = memory.In(NetworkKey(), now);
         if (worked is { } kind) past = new NetworkPast(kind, past.Failed.Where(failed => failed != kind).ToHashSet());
 
-        return new PlanInput(request, _country, bridges.Countries, bridges.Advice(), bridges.Known(), _test ?? BridgeTestResult.None, past);
+        return new PlanInput(request, Country, bridges.Countries, bridges.Advice(), bridges.Known(), _test ?? BridgeTestResult.None, past);
     }
 
     /// <summary>Another try of the same kind right after one that failed. Null: the plan goes on.</summary>
@@ -116,14 +118,14 @@ internal sealed class WayFinder(BridgeKnowledge bridges, NetworkParts network, R
         if (named is not null) network.Memory.Save(network.Memory.Load().WithCountry(named, time.GetUtcNow()));
     }
 
-    private string? NetworkKey() => NetworkMemory.KeyOf(_country, network.Facts.Current);
+    private string? NetworkKey() => NetworkMemory.KeyOf(Country, network.Facts.Current);
 
     /// <summary>Everything that a try of these kinds can pick from, the first kind first.</summary>
     private ImmutableArray<BridgeLine> Candidates(ConnectionRequest request, AttemptPlan plan)
     {
         ImmutableArray<BridgeLine> all = request.Bridges.Policy == BridgePolicy.Own
             ? request.Bridges.Own
-            : [.. bridges.Advice().For(_country).SelectMany(advice => advice.Lines), .. bridges.Known()];
+            : [.. bridges.Advice().For(Country).SelectMany(advice => advice.Lines), .. bridges.Known()];
         var kinds = plan.Attempts.Select(attempt => attempt.Way.Transport).Where(kind => kind != Transport.Direct).Distinct();
         return [.. kinds.SelectMany(kind => all.Where(line => line.Transport == kind)).Distinct()];
     }

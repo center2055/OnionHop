@@ -27,7 +27,8 @@ internal sealed class WholeConnection : IAsyncDisposable
     {
         _computer = computer;
         var bridges = new BridgeKnowledge(
-            () => PlanningSamples.Bundled, () => PlanningSamples.NoAdvice, (_, _) => Task.FromResult(BridgeTestResult.None), PlanningSamples.Countries, () => new CountrySignals(null, null, null, []));
+            () => PlanningSamples.Bundled, () => PlanningSamples.NoAdvice, (_, _) => Task.FromResult(BridgeTestResult.None), (_, _, _) => Task.CompletedTask,
+            PlanningSamples.Countries, () => new CountrySignals(null, null, null, []));
         var tunnel = new TunnelParts(new FakeTunnelHost(new CallLog()), _ => throw new NotSupportedException(), (_, _) => throw new NotSupportedException());
         var parts = RealParts.Of(computer, new NetworkMemoryFile(Path.Combine(_memory, "networks.json")), bridges, country => country != "aq", tunnel);
         Service = new ConnectionService(change(parts));

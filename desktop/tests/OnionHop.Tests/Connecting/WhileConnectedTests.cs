@@ -252,6 +252,46 @@ public sealed class WhileConnectedTests
         Assert.Empty(bench.Shown);
     }
 
+    /// <summary>Without a connection such a request would show the provider what it is about.</summary>
+    [Fact]
+    public async Task The_lists_of_bridges_are_renewed_only_while_a_connection_stands() // (3.9)
+    {
+        await using var bench = new ConnectionBench();
+        bench.OnCheck = _ => Task.FromResult(bench.Renewals.IsEmpty && !bench.IsRenewing ? null : new Reason(ReasonCode.Internal, "It began too early"));
+        await bench.ConnectedAsync(ConnectionBench.Bridges(BridgePolicy.Never, "RU"));
+        Assert.True(bench.IsRenewing);
+        bench.OnCheck = _ => Task.FromResult(bench.IsRenewing ? new Reason(ReasonCode.Internal, "It goes on without a connection") : null);
+        bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+        await bench.UntilConnectedAsync(2);
+        await bench.DisconnectAsync();
+
+        Assert.False(bench.IsRenewing);
+        Assert.Equal([(9050, "RU"), (9050, "RU")], bench.Renewals);
+    }
+
+    /// <summary>Otherwise a page that goes on after the click still shows the old exit.</summary>
+    [Fact]
+    public async Task Whoever_gets_an_answer_already_sees_what_has_changed()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected { Exit: not null });
+        var clicked = new ManualResetEventSlim();
+        Task? answer = null;
+        var cameBefore = false;
+        bench.Service.Changed += shot =>
+        {
+            if (shot.State is not ConnectionState.Connected { Exit: null }) return;
+            clicked.Wait();
+            cameBefore = ((IAsyncResult)answer!).AsyncWaitHandle.WaitOne(TimeSpan.FromMilliseconds(100));
+        };
+        answer = bench.Service.NewRouteAsync();
+        clicked.Set();
+        await answer;
+
+        Assert.False(cameBefore);
+    }
+
     /// <summary>Whoever waits for an answer gets one, also if the connection ends just then.</summary>
     [Fact]
     public async Task Nobody_waits_for_ever_for_an_answer()

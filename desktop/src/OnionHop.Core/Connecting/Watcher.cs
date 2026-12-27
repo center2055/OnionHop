@@ -44,6 +44,7 @@ internal sealed class Watcher : IAsyncDisposable
     private ConnectionRequest _request;
     private ExitInfo? _exit;
     private RouteInfo _route = RouteInfo.Unknown;
+    private Task _renewal = Task.CompletedTask;
     private Task<Look>? _look;
     private CancellationTokenSource? _stopLook;
     private DateTimeOffset _nextLook;
@@ -70,6 +71,7 @@ internal sealed class Watcher : IAsyncDisposable
     public async Task<WatchEnd> StayAsync()
     {
         using var clock = new PeriodicTimer(BetweenTicks, _run.Parts.Time);
+        _renewal = _run.Parts.Bridges.KeepFresh(_request.Expert.SocksPort, _run.Ways.Country, _over.Token);
         ShowConnected();
         BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, _link.Seen, cancel));
         var tick = clock.WaitForNextTickAsync(_over.Token).AsTask();
@@ -104,6 +106,7 @@ internal sealed class Watcher : IAsyncDisposable
     {
         await _over.CancelAsync().ConfigureAwait(false);
         await StopLookAsync().ConfigureAwait(false);
+        await _renewal.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         _over.Dispose();
     }
 
