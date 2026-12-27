@@ -1,0 +1,118 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
+using OnionHop.App.Controls;
+using OnionHop.App.Home;
+using OnionHop.App.Tests.Look;
+using OnionHop.App.Tests.Shell;
+using OnionHop.App.Tests.Start;
+using OnionHop.Core.Connecting;
+using OnionHop.Core.Settings;
+using OnionHop.Tunnel;
+
+namespace OnionHop.App.Tests.Home;
+
+/// <summary>Every state and every reason with the longest words there are, in every size of the window that has its own layout.</summary>
+public sealed class HomeLayoutTests
+{
+    /// <summary>
+    /// 3.8.5: with some states the address became small and the buttons were pushed out. And what stands in a state must
+    /// never move the button to connect, or somebody presses what was not there before.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("en", 1000, 680, 100)]
+    [InlineData("de", 1000, 680, 100)]
+    [InlineData("fa", 1000, 680, 100)]
+    [InlineData("de", 760, 560, 100)]
+    [InlineData("fa", 760, 560, 100)]
+    [InlineData("de", 1500, 960, 100)]
+    [InlineData("de", 1000, 680, 150)]
+    [InlineData("fa", 1000, 680, 150)]
+    [InlineData("de", 760, 560, 150)]
+    [InlineData("fa", 760, 560, 150)]
+    public async Task Nothing_lies_over_something_else_and_the_buttons_stay_in_a_row(string language, double width, double height, int textSize)
+    {
+        await using var bench = await AppBench.OpenAsync(Stage.Settings(language, textSize: textSize).With(SettingsRegistry.Coverage, CoverageMode.Computer));
+        (bench.Window.MinWidth, bench.Window.MinHeight, bench.Window.Width, bench.Window.Height) = (0, 0, width, height);
+        bench.Window.Show();
+        bench.Settle();
+        var isPico = bench.Window.Classes.Contains("pico");
+        var start = Place(bench, Find<StartButton>(bench, "StartButton"));
+        var card = Place(bench, Visible<Border>(bench).First(border => border.Classes.Contains("card")));
+        var problems = new List<string>();
+
+        foreach (var (name, now) in States())
+        {
+            bench.Tell(now);
+            var parts = Parts(bench);
+            problems.AddRange(
+                from one in parts
+                from other in parts
+                where string.CompareOrdinal(one.Name, other.Name) < 0 && one.Place.Deflate(1).Intersects(other.Place.Deflate(1))
+                select $"{name}: {one.Name} lies over {other.Name}");
+            problems.AddRange(parts.Where(part => !card.Contains(part.Place)).Select(part => $"{name}: {part.Name} does not fit"));
+            problems.AddRange(
+                from text in Visible<TextBlock>(bench)
+                where text.Name is "Headline" or "Sentence" && text.TextLayout.TextLines.Any(line => line.HasCollapsed)
+                select $"{name}: {text.Name} is cut off");
+            var rows = Buttons(bench).Select(button => Place(bench, button).Y).Distinct().Count();
+            if (!isPico && rows > 1) problems.Add($"{name}: the buttons need {rows} rows");
+            if (Place(bench, Find<StartButton>(bench, "StartButton")) != start) problems.Add($"{name}: the button to connect moves");
+        }
+
+        Assert.True(problems.Count == 0, string.Join('\n', problems));
+    }
+
+    private static IEnumerable<(string Name, Snapshot Now)> States()
+    {
+        var whole = new Coverage.WholeComputer([]);
+        var some = new Coverage.SomeApps([.. Enumerable.Range(1, 12).Select(i => Homes.App($"{i}.exe", TrafficPath.Tor))]);
+        yield return ("off", Snapshots.Off);
+        yield return ("permission", Snapshots.NeedsPermission);
+        yield return ("preparing", Snapshots.Preparing);
+        yield return ("connecting", Snapshots.Connecting);
+        yield return ("checking", Snapshots.Checking);
+        yield return ("connected", Homes.Connected(whole));
+        yield return ("some apps", Homes.Connected(some));
+        yield return ("not certain", Homes.Connected(whole) with { Tunnel = TunnelCarrying.NotSure });
+        yield return ("reconnecting", Snapshots.Reconnecting with { Coverage = whole, TrafficBlocked = true });
+        yield return ("no internet", Snapshots.NoInternet with { Coverage = whole, TrafficBlocked = true });
+        yield return ("disconnecting", Snapshots.Disconnecting);
+        yield return ("blocked", Snapshot.Off with { TrafficBlocked = true });
+        yield return ("left over", Snapshot.Off with { CleanUpNeeded = true });
+        foreach (var code in Enum.GetValues<ReasonCode>().Where(code => code != ReasonCode.Canceled))
+        {
+            var failed = Homes.Failed(code, Homes.Try(Homes.Snowflake, AttemptResult.Failed, 5, code));
+            yield return ($"{code}", failed);
+            yield return ($"{code} and blocked", failed with { TrafficBlocked = true });
+        }
+    }
+
+    /// <summary>What stands in the upper card, with the letters and not with the room that they could take.</summary>
+    private static List<(string Name, Rect Place)> Parts(AppBench bench) =>
+    [
+        ("start button", Place(bench, Find<StartButton>(bench, "StartButton"))),
+        ("address", Place(bench, Find<Border>(bench, "Address"))),
+        .. Buttons(bench).Select(button => ($"button {((HomeButton)button.DataContext!).Text}", Place(bench, button))),
+        .. Visible<TextBlock>(bench).Where(text => text.Name is "Headline" or "Sentence").Select(text => (text.Name!, Place(bench, text))),
+        ("row below", Place(bench, Visible<StripView>(bench).Single())),
+        .. Visible<TextBlock>(bench).Where(text => text.Name is "Label" or "Value" && text.FindAncestorOfType<RouteLine>() is not null).Select(text => ($"stop {text.Name} {((OnionHop.App.Controls.RouteStop)text.DataContext!).Place}", Place(bench, text))),
+    ];
+
+    private static IEnumerable<Button> Buttons(AppBench bench) => Visible<Button>(bench).Where(button => button.DataContext is HomeButton);
+
+    private static T Find<T>(AppBench bench, string name) where T : Control => Visible<T>(bench).Single(control => control.Name == name);
+
+    private static IEnumerable<T> Visible<T>(AppBench bench) where T : Control => bench.Window.GetVisualDescendants().OfType<T>().Where(control => control.IsEffectivelyVisible);
+
+    private static Rect Place(AppBench bench, Control control)
+    {
+        // Letters stand in the middle or at one side of the room that a text has.
+        var own = control is TextBlock text && text.TextLayout.Width < text.Bounds.Width && text.TextAlignment == Avalonia.Media.TextAlignment.Center
+            ? new Rect(new Point((text.Bounds.Width - text.TextLayout.Width) / 2, 0), new Size(text.TextLayout.Width, text.Bounds.Height))
+            : new Rect(control.Bounds.Size);
+        var (from, to) = (control.TranslatePoint(own.TopLeft, bench.Window)!.Value, control.TranslatePoint(own.BottomRight, bench.Window)!.Value);
+        return new Rect(new Point(Math.Min(from.X, to.X), from.Y), new Point(Math.Max(from.X, to.X), to.Y));
+    }
+}

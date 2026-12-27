@@ -125,7 +125,7 @@ public sealed class UpdateNoticeTests
     }
 
     [AvaloniaTheory]
-    [InlineData("https://evil.example/OnionHop/releases/tag/v9.0.0")]
+    [InlineData("https://evil.local/center2055/OnionHop/releases/tag/v9.0.0")]
     [InlineData("https://github.com/center2055/OnionHop/releases/tag/android-v9.0.0")]
     [InlineData("https://github.com/center2055/OnionHop/releases")]
     [InlineData(null)]

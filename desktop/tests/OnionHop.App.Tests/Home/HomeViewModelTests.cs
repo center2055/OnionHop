@@ -338,6 +338,7 @@ public sealed class HomeViewModelTests
         Assert.Equal(["127.0.0.1:9050", "127.0.0.1:9080"], bench.Home.Sheet!.Values.Select(line => line.Value));
 
         // The connection stands, so there is nothing to try again.
+        Assert.Equal("Close", bench.Home.Sheet.Button);
         await bench.Home.LeaveSheetCommand.ExecuteAsync(null);
         Assert.Equal(["clean up"], bench.Connection.Calls);
     }
