@@ -70,7 +70,7 @@ internal sealed class ConnectionRun
         _undo.Push("files", ReleaseFilesAsync);
         _undo.Push("Tor", _run.Engine.StopAsync);
         _undo.Push("ports", () => _run.Cover.DisposeAsync().AsTask());
-        _undo.Push("tunnel", () => _run.Cover.EndTunnelAsync(keepBlock: !stop.IsCancellationRequested));
+        _undo.Push("tunnel", () => _run.Cover.EndTunnelAsync(_request, byUser: stop.IsCancellationRequested));
         _undo.Push("system proxy", _run.Cover.EndSystemProxyAsync);
         _parts.Network.Facts.Changed += TellOfNetwork;
         Reason reason;
@@ -95,6 +95,7 @@ internal sealed class ConnectionRun
         if (_parts.IsOldVersionOpen()) return new Reason(ReasonCode.OldVersionRunning);
         _place = await _parts.PrepareFiles(stop).ConfigureAwait(false);
         Link? link = null;
+        var hasStood = false;
         while (true)
         {
             if (link is null)
@@ -109,18 +110,20 @@ internal sealed class ConnectionRun
 
                 link = end.Link;
             }
-            else if (await _run.Cover.PrepareAsync(_needs!, stop).ConfigureAwait(false) is { } refused)
-            {
-                return refused;
-            }
 
-            // Not started again if it breaks here: what leads programs into Tor may be just what breaks it (#81).
-            var tooSlow = _request.Coverage is Coverage.Browser ? ReasonCode.SystemProxyNotSet : ReasonCode.TunnelStartFailed;
-            var open = await Step.RunAsync(cancel => _run.Cover.CloseAsync(_needs!, cancel), tooSlow, link.Session.Exited, stop).ConfigureAwait(false);
-            if (open is not null) return open;
+            // An engine that ends here the first time is not started again: what leads programs into Tor may be just what
+            // ends it (#81). Later on it is lost like any other.
+            var open = await Step.RunAsync(CoverAsync, IfCoverIsTooSlow, link.Session.Exited, stop).ConfigureAwait(false);
+            if (open is not null && !(hasStood && link.Session.Exited.IsCompleted)) return open;
+            hasStood = true;
             link = await StayAsync(link, stop).ConfigureAwait(false);
         }
+
+        async Task<Reason?> CoverAsync(CancellationToken cancel) =>
+            await _run.Cover.PrepareAsync(_needs!, cancel).ConfigureAwait(false) ?? await _run.Cover.CloseAsync(_needs!, cancel).ConfigureAwait(false);
     }
+
+    private ReasonCode IfCoverIsTooSlow => _request.Coverage is Coverage.Browser ? ReasonCode.SystemProxyNotSet : ReasonCode.TunnelStartFailed;
 
     /// <summary>Null: something has happened after which it has to begin again.</summary>
     private async Task<RoundEnd?> NextRoundAsync(CancellationToken stop)
@@ -154,7 +157,8 @@ internal sealed class ConnectionRun
         _needs = new TunnelNeeds(
             _request, _place!.Folders, _run.Ways.NamesToLookUp(_request, plan),
             plan.Attempts.Any(attempt => attempt.Way.Transport == Transport.Snowflake), _parts.Network.Facts.SearchDomain);
-        if (await _run.Cover.PrepareAsync(_needs, cancel).ConfigureAwait(false) is { } open) return RoundEnd.Failed(open);
+        var nobody = new TaskCompletionSource<Reason>().Task;
+        if (await Step.RunAsync(over => _run.Cover.PrepareAsync(_needs, over), IfCoverIsTooSlow, nobody, cancel).ConfigureAwait(false) is { } open) return RoundEnd.Failed(open);
         if (plan.TestFirst)
         {
             Show(new ConnectionState.Preparing(PrepareStep.Bridges));

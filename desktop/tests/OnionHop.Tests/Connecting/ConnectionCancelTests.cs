@@ -83,6 +83,19 @@ public sealed class ConnectionCancelTests
         AssertNothingIsLeft(bench);
     }
 
+    /// <summary>With the block the tunnel starts in another place, before Tor or while a connection stands.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_time_limit_of_the_tunnel_with_the_block_is_one_of_the_tunnel(bool isConnected) // (#65)
+    {
+        await using var bench = new ConnectionBench();
+        if (isConnected) await bench.ConnectedAsync();
+        bench.Helper.OnCall = (call, _) => call == "start tunnel with block" ? throw new TaskCanceledException() : Task.CompletedTask;
+
+        Assert.Equal(ReasonCode.TunnelStartFailed, (await bench.FailedAsync(ConnectionBench.Blocked)).Code);
+    }
+
     private static void AssertNothingIsLeft(ConnectionBench bench)
     {
         var calls = bench.Calls.All;

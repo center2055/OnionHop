@@ -52,7 +52,7 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
     public async Task<Reason?> PrepareAsync(TunnelNeeds needs, CancellationToken cancel)
     {
         await _entrances.OpenAsync(needs.Request).ConfigureAwait(false);
-        var blocks = NeedsTunnel(needs.Request) && needs.Request.Block;
+        var blocks = Blocks(needs.Request);
         if (!blocks && !_isStillBlocked) return null;
         if ((blocks ? await _tunnel.StartAsync(needs, cancel).ConfigureAwait(false) : await _tunnel.ReleaseAsync().ConfigureAwait(false)) is { } problem) return problem;
         _isStillBlocked = false;
@@ -108,10 +108,12 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
     // The three parts of the end. The run puts them on its undo stack one by one, so that one that fails does not stop the others.
     public Task EndSystemProxyAsync() => _systemProxy.EndAsync();
 
-    public async Task EndTunnelAsync(bool keepBlock)
+    /// <param name="wanted">What the user wants by now. A block that he has just switched off does not stay.</param>
+    /// <param name="byUser">Then nothing stays. After a failure a block does, and one of an earlier connection in any case.</param>
+    public async Task EndTunnelAsync(ConnectionRequest wanted, bool byUser)
     {
-        await _tunnel.EndAsync(keepBlock).ConfigureAwait(false);
-        if (keepBlock || !_isStillBlocked) return;
+        await _tunnel.EndAsync(keepBlock: !byUser && Blocks(wanted)).ConfigureAwait(false);
+        if (!byUser || !_isStillBlocked) return;
         if (await _tunnel.ReleaseAsync().ConfigureAwait(false) is { } problem) throw new ReasonException(problem);
     }
 
@@ -120,6 +122,8 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
         await _tunnel.DisposeAsync().ConfigureAwait(false);
         await _entrances.DisposeAsync().ConfigureAwait(false);
     }
+
+    private static bool Blocks(ConnectionRequest request) => request.Block && NeedsTunnel(request);
 
     private static bool NeedsTunnel(ConnectionRequest request) => request.Coverage is Coverage.SomeApps or Coverage.WholeComputer;
 }

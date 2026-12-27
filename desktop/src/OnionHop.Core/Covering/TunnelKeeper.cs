@@ -30,7 +30,10 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     /// </summary>
     private bool _isUp, _isAway;
 
-    private sealed record Standing(RoutingPlan Plan, ConnectionRequest Request);
+    /// <param name="Plan">What the helper was told.</param>
+    /// <param name="Request">What the plan was made from.</param>
+    /// <param name="IsUp">False: the start has failed or was broken off, or still goes on.</param>
+    private sealed record Standing(RoutingPlan Plan, ConnectionRequest Request, bool IsUp);
 
     /// <param name="parts">The helper and what goes with it.</param>
     /// <param name="engine">Is paused while the tunnel program is away.</param>
@@ -51,15 +54,16 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     public async Task<Reason?> StartAsync(TunnelNeeds needs, CancellationToken cancel)
     {
         var (request, before) = (needs.Request, _standing);
-        if (before is not null && !RequestChange.Between(before.Request, request).Tunnel) return null;
+        if (before is { IsUp: true } && !RequestChange.Between(before.Request, request).Tunnel) return null;
 
         // Noted before the change, because a tunnel that only half stands has to be undone as well.
         var plan = _parts.Plan(needs);
         await BeforeOwnChangeAsync().ConfigureAwait(false);
-        _standing = new Standing(plan, request);
+        var standing = _standing = new Standing(plan, request, IsUp: false);
         if (await _parts.Host.StartAsync(plan, request.Block, cancel).ConfigureAwait(false) is { } problem) return problem;
         if (before is { Request.Block: true } && !request.Block && await ReleaseAsync().ConfigureAwait(false) is { } closed) return closed;
 
+        _standing = standing with { IsUp = true };
         _tell(now => now with { TrafficBlocked = request.Block, Notices = now.Notices & ~ConnectionNotices.BlockDamaged });
         await SendTorReadyAsync().ConfigureAwait(false);
         return null;
@@ -91,7 +95,7 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     }
 
     /// <summary>Takes the tunnel away. Does nothing if there is none.</summary>
-    /// <param name="keepBlock">After a failure: nothing gets out until the user says so.</param>
+    /// <param name="keepBlock">After a failure: nothing gets out until the user says so. Only if there was a block.</param>
     /// <exception cref="ReasonException">Something of it is still there.</exception>
     public async Task EndAsync(bool keepBlock)
     {
