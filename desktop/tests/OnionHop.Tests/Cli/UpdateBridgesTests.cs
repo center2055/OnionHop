@@ -102,6 +102,19 @@ public sealed class UpdateBridgesTests : IAsyncDisposable
         Assert.Empty(_asked);
     }
 
+    /// <summary>
+    /// Else the daily renewal would not ask for them either, because all looks new, and the next connect in this country
+    /// would have only bridges that everybody has.
+    /// </summary>
+    [Fact]
+    public async Task Tor_is_asked_for_bridges_of_the_country_that_a_connect_guesses()
+    {
+        var memory = _bench.Connection.Memory;
+        memory.Save(memory.Load().WithCountry("IR", _bench.Time.GetUtcNow()));
+        await _bench.TypeAsync("connect", "update-bridges");
+        Assert.Contains(_asked, asked => asked.Page == SupplyBench.Settings);
+    }
+
     private Task SaveAsync(string preferences) =>
         File.WriteAllTextAsync(Path.Combine(_bench.Folder, SettingsFiles.Preferences), preferences, TestContext.Current.CancellationToken);
 }

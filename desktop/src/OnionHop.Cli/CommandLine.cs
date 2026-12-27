@@ -239,7 +239,8 @@ internal sealed class CommandLine(CommandLineParts parts)
                 return Refuse("The connection does not stand right now, and nothing is loaded past Tor meanwhile. Try it again when it stands, or type disconnect first.");
         }
 
-        switch (await Open(data).Supply.LoadNewListsAsync(way, settings.Get(SettingsRegistry.BridgeCountry), stop))
+        var open = Open(data);
+        switch (await open.Supply.LoadNewListsAsync(way, open.Service.CountryOf(settings.Get(SettingsRegistry.BridgeCountry)), stop))
         {
             case LoadResult.Loaded:
                 Tell("New lists of bridges are here. The next connect uses them.");

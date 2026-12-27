@@ -68,6 +68,13 @@ public sealed class ConnectionService : IAsyncDisposable
     public Reason? WhyNot(ConnectionRequest request) => Cover.WhyNot(request, _parts.Tunnel);
 
     /// <summary>
+    /// Where the user seems to be, by two letters, as a connect sees it. Whoever gets bridges for a country asks here first,
+    /// because a connect only takes those for this one. Asks nobody. Null: nobody knows.
+    /// </summary>
+    /// <param name="chosen">The country in the settings, or null.</param>
+    public string? CountryOf(string? chosen) => _parts.Bridges.CountryOf(chosen, _parts.Network.Memory.Load(), _parts.Time.GetUtcNow());
+
+    /// <summary>
     /// Begins to connect. If a connection stands or is on its way, it takes the new wishes instead. Done when the wish has
     /// been taken; the rest is told by <see cref="Changed"/>.
     /// </summary>

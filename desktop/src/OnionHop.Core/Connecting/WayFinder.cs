@@ -76,8 +76,7 @@ internal sealed class WayFinder(BridgeKnowledge bridges, NetworkParts network, R
     private PlanInput InputFor(ConnectionRequest request, Transport? worked)
     {
         var (memory, now) = (network.Memory.Load(), time.GetUtcNow());
-        var signals = bridges.Signals() with { Chosen = request.Bridges.Country, Remembered = memory.CountryAt(now) };
-        Country = CountryGuess.From(signals, bridges.Countries)?.Code;
+        Country = bridges.CountryOf(request.Bridges.Country, memory, now);
         var past = memory.In(NetworkKey(), now);
         if (worked is { } kind) past = new NetworkPast(kind, past.Failed.Where(failed => failed != kind).ToHashSet());
 

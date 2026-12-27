@@ -53,7 +53,15 @@ internal sealed record BridgeKnowledge(
     Func<int, string?, CancellationToken, Task> KeepFresh,
     CountryTable Countries,
     // What this computer says about where it is. Nobody is asked.
-    Func<CountrySignals> Signals);
+    Func<CountrySignals> Signals)
+{
+    /// <summary>Where the user seems to be, by two letters. Null: nobody knows.</summary>
+    /// <param name="chosen">The country that the user has named, or null.</param>
+    /// <param name="memory">Has the one that they named the last time.</param>
+    /// <param name="now">So that an old one does not count.</param>
+    public string? CountryOf(string? chosen, NetworkMemory memory, DateTimeOffset now) =>
+        CountryGuess.From(Signals() with { Chosen = chosen, Remembered = memory.CountryAt(now) }, Countries)?.Code;
+}
 
 /// <summary>The bridges and the advice of one moment.</summary>
 internal sealed record BridgeLists(
