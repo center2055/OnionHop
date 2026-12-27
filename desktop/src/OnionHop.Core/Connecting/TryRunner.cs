@@ -9,8 +9,11 @@ namespace OnionHop.Core.Connecting;
 /// <param name="Engine">The program that speaks Tor.</param>
 /// <param name="Plan">The tries in their order.</param>
 /// <param name="Start">How the engine starts. The bridges come from the try.</param>
+/// <param name="LookAround">
+/// After a first try that nobody has answered: what is still worth a try. The plan has a problem if that is nothing.
+/// </param>
 /// <param name="Show">Gets all tries so far, how many there are to be, and whether Tor is ready already.</param>
-internal sealed record Round(ITorEngine Engine, AttemptPlan Plan, EngineStart Start, Action<ImmutableArray<Attempt>, int, bool> Show);
+internal sealed record Round(ITorEngine Engine, AttemptPlan Plan, EngineStart Start, Func<Attempt, CancellationToken, Task<AttemptPlan>> LookAround, Action<ImmutableArray<Attempt>, int, bool> Show);
 
 /// <summary>An engine through which real data comes.</summary>
 /// <param name="Session">The engine.</param>
@@ -51,7 +54,16 @@ internal sealed class TryRunner(ConnectionParts parts, EngineSlot slot, WayFinde
             await slot.StopAsync().ConfigureAwait(false);
             if (ReasonTable.Of(end.Reason!.Code).EndsTries) return RoundEnd.Failed(end.Reason);
             var ofThisKind = ended.Count(attempt => attempt.Way.Transport == end.Way.Transport);
-            if (ways.Again(planned, end, ofThisKind) is { } again) tries.Insert(i + 1, again);
+            if (ways.Again(planned, end, ofThisKind) is { } again)
+            {
+                tries.Insert(i + 1, again);
+            }
+            else if (i == 0 && tries.Count > 1 && end.Reason.Code is ReasonCode.NothingAnswered or ReasonCode.NoConnectionToBridge or ReasonCode.HandshakeNotFinished)
+            {
+                var rest = await round.LookAround(end, stop).ConfigureAwait(false);
+                if (rest.Problem is { } nobody) return RoundEnd.Failed(nobody);
+                tries = [planned, .. rest.Attempts];
+            }
         }
 
         return RoundEnd.Failed(ended.MaxBy(attempt => attempt.Percent)!.Reason!);

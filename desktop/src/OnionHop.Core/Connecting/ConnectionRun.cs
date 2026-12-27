@@ -165,12 +165,7 @@ internal sealed class ConnectionRun
             plan.Attempts.Any(attempt => attempt.Way.Transport == Transport.Snowflake), _parts.Network.Facts.SearchDomains);
         var nobody = new TaskCompletionSource<Reason>().Task;
         if (await Step.RunAsync(over => _run.Cover.PrepareAsync(_needs, over), IfCoverIsTooSlow, nobody, cancel).ConfigureAwait(false) is { } open) return RoundEnd.Failed(open);
-        if (plan.TestFirst)
-        {
-            Show(new ConnectionState.Preparing(PrepareStep.Bridges));
-            await _run.Ways.TestAsync(_request, _worked, plan, _place.Folders, cancel).ConfigureAwait(false);
-            plan = _run.Ways.Plan(_request, _worked);
-        }
+        if (plan.TestFirst) plan = await TestAsync(plan, cancel).ConfigureAwait(false);
 
         var end = await TryAllAsync(plan, _request.Route, cancel).ConfigureAwait(false);
         var usesOtherExit = end.Reason?.Code == ReasonCode.PinnedExitUnavailable && _request.Route.ExitMayChange;
@@ -186,7 +181,35 @@ internal sealed class ConnectionRun
     private Task<RoundEnd> TryAllAsync(AttemptPlan plan, RouteChoice route, CancellationToken cancel)
     {
         var start = new EngineStart(_request.Expert.SocksPort, [], route, _request.UpstreamProxy, _request.Share, _request.Expert.Tor);
-        return _tries.RunAsync(new Round(_parts.CreateEngine(_request.Engine, _place!.Folders), plan, start, ShowTries), cancel);
+        return _tries.RunAsync(new Round(_parts.CreateEngine(_request.Engine, _place!.Folders), plan, start, (first, over) => LookAroundAsync(plan, first, over), ShowTries), cancel);
+    }
+
+    /// <summary>Asks the bridges and gives a better plan for that.</summary>
+    private async Task<AttemptPlan> TestAsync(AttemptPlan plan, CancellationToken cancel)
+    {
+        Show(new ConnectionState.Preparing(PrepareStep.Bridges));
+        await _run.Ways.TestAsync(_request, _worked, plan, _place!.Folders, cancel).ConfigureAwait(false);
+        return _run.Ways.Plan(_request, _worked);
+    }
+
+    /// <summary>
+    /// Nobody has answered the first try. The others would take minutes, and perhaps only one of them can work here or none
+    /// at all. A few seconds show who answers.
+    /// </summary>
+    private async Task<AttemptPlan> LookAroundAsync(AttemptPlan plan, Attempt first, CancellationToken cancel)
+    {
+        var rest = plan with { Attempts = plan.Attempts.RemoveAt(0) };
+        if (!_run.Ways.HasTested && rest.Attempts.Any(attempt => !attempt.Bridges.IsEmpty))
+        {
+            var better = await TestAsync(rest, cancel).ConfigureAwait(false);
+            rest = better with { Attempts = better.Attempts.RemoveAll(attempt => attempt.Way == first.Way) };
+        }
+
+        // Only if a real try, the bridges and all others are silent it is certain enough. A test alone is too short for a slow
+        // network, and some networks block just the addresses that are asked for this.
+        if (first.Reached >= BootstrapStage.Connected || !_run.Ways.IsAllSilent) return rest;
+        var reason = await WithoutWayOutAsync(first.Reason!, cancel).ConfigureAwait(false);
+        return reason == first.Reason ? rest : rest with { Problem = reason };
     }
 
     /// <summary>If no try got anywhere, perhaps nobody does.</summary>

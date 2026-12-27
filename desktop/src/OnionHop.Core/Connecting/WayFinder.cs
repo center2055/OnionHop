@@ -33,6 +33,12 @@ internal sealed class WayFinder(BridgeKnowledge bridges, NetworkParts network, R
     /// <summary>Whether anybody has answered in this round, so the network leads out.</summary>
     public bool KnowsWayOut { get; private set; }
 
+    /// <summary>Whether the bridges were tested in this round.</summary>
+    public bool HasTested => _test is not null;
+
+    /// <summary>Whether that test has really asked somebody and nobody has answered.</summary>
+    public bool IsAllSilent => _test is { Asked: > 0, Answered.IsEmpty: true };
+
     /// <summary>Before every round. What was found out in the last one may be over, or belong to another network.</summary>
     /// <param name="keepsLists">
     /// Whether the tries keep to the bridges of the round before. A tunnel that stands knows only their names, and the lists

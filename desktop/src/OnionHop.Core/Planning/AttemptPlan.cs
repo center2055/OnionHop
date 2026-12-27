@@ -29,6 +29,9 @@ internal sealed record BridgeTestResult(
     IReadOnlySet<string> DeadFronts)
 {
     public static BridgeTestResult None { get; } = new([], ImmutableHashSet<Transport>.Empty, ImmutableHashSet<string>.Empty);
+
+    /// <summary>How many said something, or did not although they were asked.</summary>
+    public int Asked { get; init; }
 }
 
 /// <summary>The tries in their order. It holds no exit and no first relay, so it cannot change what the user chose there.</summary>

@@ -74,9 +74,9 @@ public sealed record BridgeTestReport(ImmutableArray<TestedBridge> Bridges, Immu
             Asked: kind.Count(tested => tested.Answer != TestAnswer.NotAsked),
             Answered: kind.Count(tested => tested.Answer == TestAnswer.Works))).ToList();
         ImmutableArray<BridgeLine> answered = [.. Answered];
-        if (!kinds.Exists(kind => kind.Answered > 0 && kind.Answered * Share >= kind.Asked)) return BridgeTestResult.None with { Answered = answered };
+        if (!kinds.Exists(kind => kind.Answered > 0 && kind.Answered * Share >= kind.Asked)) return BridgeTestResult.None with { Answered = answered, Asked = Asked };
 
         var silent = kinds.Where(kind => kind.Answered == 0 && kind.Asked > 0 && kind.Asked >= Math.Min(Many, kind.All)).Select(kind => kind.Kind);
-        return new BridgeTestResult(answered, silent.ToImmutableHashSet(), DeadFronts);
+        return new BridgeTestResult(answered, silent.ToImmutableHashSet(), DeadFronts) { Asked = Asked };
     }
 }
