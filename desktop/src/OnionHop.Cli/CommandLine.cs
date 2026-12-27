@@ -412,7 +412,6 @@ internal sealed class CommandLine(CommandLineParts parts)
     private void Log(string line)
     {
         if (!_showsLog) return;
-        line = parts.Redactor.Clean(line);
         if (_narrator is null) _terminal.Warn(line);
         else _narrator.Log(line);
     }

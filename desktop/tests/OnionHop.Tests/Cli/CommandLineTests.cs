@@ -500,8 +500,9 @@ public sealed class CommandLineTests : IAsyncDisposable
         Assert.Equal(["close"], _bench.Calls.All);
     }
 
+    /// <summary>Its lines are cleaned already, see EverySourceTests.</summary>
     [Fact]
-    public async Task The_log_is_only_shown_on_request_and_without_bridges_81()
+    public async Task The_log_is_only_shown_on_request()
     {
         using var reader = new SilentReader("connect", "logs on", "logs off");
         _bench.Input = reader;
@@ -511,12 +512,11 @@ public sealed class CommandLineTests : IAsyncDisposable
 
         reader.Type("logs on");
         await _bench.SeesAsync("logs is on.\nlogs is off.\nlogs is on.");
-        _bench.Log($"Tor: new bridge {Sample.Obfs4()}");
-        await _bench.SeesAsync("Tor: new bridge obfs4 [ip] [relay]");
+        _bench.Log("Tor: now on");
+        await _bench.SeesAsync("Tor: now on");
         _bench.Stop();
         await run;
         Assert.DoesNotContain("now off", _bench.Errors, StringComparison.Ordinal);
-        Assert.DoesNotContain(Sample.Fingerprint, _bench.Errors, StringComparison.Ordinal);
     }
 
     [Fact]
