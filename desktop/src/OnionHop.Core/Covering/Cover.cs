@@ -65,12 +65,11 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
     /// <summary>Real data comes through Tor: now programs are led there. Without the block also the tunnel comes only here, because it has to have something to lead to.</summary>
     public async Task<Reason?> CloseAsync(TunnelNeeds needs, CancellationToken cancel)
     {
-        await _tunnel.TellTorReadyAsync(ready: true).ConfigureAwait(false);
         var needsTunnel = NeedsTunnel(needs.Request);
         if (needsTunnel)
         {
             if (await _tunnel.StartAsync(needs, cancel).ConfigureAwait(false) is { } problem) return problem;
-            if (await _tunnel.CheckAsync(cancel).ConfigureAwait(false) is { } dead) return dead;
+            if (await CheckTunnelAsync(cancel).ConfigureAwait(false) is { } dead) return dead;
         }
 
         if (await _systemProxy.BeginAsync(needs.Request.Coverage, _entrances.Ports!, cancel).ConfigureAwait(false) is { } notSet) return notSet;
@@ -86,12 +85,12 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
     }
 
     /// <summary>Tor does not answer any more, or will be another one.</summary>
-    public Task LoseTorAsync() => _tunnel.TellTorReadyAsync(ready: false);
+    public void LoseTor() => _tunnel.TellTorGone();
 
-    /// <summary>After the tunnel program has started again, whether it carries.</summary>
+    /// <summary>Whether the tunnel carries, now that Tor can answer.</summary>
     public async Task<Reason?> CheckTunnelAsync(CancellationToken cancel)
     {
-        await _tunnel.TellTorReadyAsync(ready: true).ConfigureAwait(false);
+        await _tunnel.TellTorReadyAsync(cancel).ConfigureAwait(false);
         return await _tunnel.CheckAsync(cancel).ConfigureAwait(false);
     }
 

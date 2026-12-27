@@ -23,6 +23,7 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     private readonly Task _hearing;
     private volatile Standing? _standing;
     private volatile bool _isTorReady;
+    private Task _lastWord = Task.CompletedTask;
 
     /// <summary>
     /// Whether the helper has said that the tunnel runs, and whether its program has ended since. Only then its end is news.
@@ -65,7 +66,8 @@ internal sealed class TunnelKeeper : IAsyncDisposable
 
         _standing = standing with { IsUp = true };
         _tell(now => now with { TrafficBlocked = request.Block, Notices = now.Notices & ~ConnectionNotices.BlockDamaged });
-        await SendTorReadyAsync().ConfigureAwait(false);
+        // A helper that has just started its program knows of no Tor.
+        if (_isTorReady) await SendTorReadyAsync().WaitAsync(cancel).ConfigureAwait(false);
         return null;
     }
 
@@ -77,12 +79,23 @@ internal sealed class TunnelKeeper : IAsyncDisposable
         return null;
     }
 
-    /// <summary>Whether Tor can answer right now. The tunnel asks it for addresses only then.</summary>
-    public async Task TellTorReadyAsync(bool ready)
+    /// <summary>Tor can answer now. The tunnel asks it for addresses only then.</summary>
+    public async Task TellTorReadyAsync(CancellationToken cancel)
     {
-        if (_isTorReady == ready) return;
-        _isTorReady = ready;
-        if (_standing is not null) await SendTorReadyAsync().ConfigureAwait(false);
+        if (_isTorReady) return;
+        _isTorReady = true;
+        if (_standing is not null) await SendTorReadyAsync().WaitAsync(cancel).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Tor cannot answer any more. Nobody waits for the helper here: while it starts its program again it answers nothing for
+    /// up to a minute, and only the word to stop, which would then have to wait as well, ends that.
+    /// </summary>
+    public void TellTorGone()
+    {
+        if (!_isTorReady) return;
+        _isTorReady = false;
+        if (_standing is not null) _lastWord = SendTorReadyAsync();
     }
 
     /// <summary>Whether requests really go through it. One that does not carry is worse than none, because it looks like one (#83).</summary>
@@ -117,6 +130,7 @@ internal sealed class TunnelKeeper : IAsyncDisposable
         _parts.Host.Happened -= Hear;
         _inOrder.Writer.TryComplete();
         await _hearing.ConfigureAwait(false);
+        await _lastWord.ConfigureAwait(false);
     }
 
     private void Hear(HelperEvent said) => _inOrder.Writer.TryWrite(() => TakeAsync(said));
@@ -163,7 +177,7 @@ internal sealed class TunnelKeeper : IAsyncDisposable
                 // Said first, because a look at a Tor that is paused sees no page.
                 _post(new RunEvent.TunnelAway());
                 await _engine.PauseAsync().ConfigureAwait(false);
-                await TellTorReadyAsync(ready: false).ConfigureAwait(false);
+                TellTorGone();
                 break;
 
             case HelperEvent.StateChanged(var state):

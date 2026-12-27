@@ -31,7 +31,7 @@ public sealed class ConnectionOrderTests
         var shot = await bench.ConnectedAsync(ConnectionBench.Bridges(BridgePolicy.Always, "RU") with { Coverage = new Coverage.WholeComputer([]), Block = true });
 
         Assert.Equal(
-            ["ask for rights", "start tunnel with block", "Tor is not ready", "test bridges", "start Tor", "check traffic", "Tor is ready", "check tunnel"],
+            ["ask for rights", "start tunnel with block", "test bridges", "start Tor", "check traffic", "Tor is ready", "check tunnel"],
             bench.Calls.All);
         Assert.Equal((TunnelCarrying.Yes, true), (shot.Tunnel, shot.TrafficBlocked));
         Assert.Contains(bench.Shown, before => before is { State: ConnectionState.Connecting, TrafficBlocked: true });

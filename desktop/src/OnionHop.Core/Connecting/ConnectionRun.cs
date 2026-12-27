@@ -208,7 +208,7 @@ internal sealed class ConnectionRun
         _cause = (end as WatchEnd.Lost)?.Why;
         Show(new ConnectionState.Preparing(PrepareStep.Network));
         _run.Tell(now => now with { Route = RouteInfo.Unknown, Traffic = null });
-        await _run.Cover.LoseTorAsync().ConfigureAwait(false);
+        _run.Cover.LoseTor();
         await _run.Engine.StopAsync().ConfigureAwait(false);
         if (end is WatchEnd.Lost(var why))
         {

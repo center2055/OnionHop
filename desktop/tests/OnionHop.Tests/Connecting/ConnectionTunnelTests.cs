@@ -115,6 +115,41 @@ public sealed class ConnectionTunnelTests
         Assert.Equal(1, bench.Calls.All.Count(call => call == "let Tor go on"));
     }
 
+    /// <summary>
+    /// The helper answers nothing while it starts its program again, which can take a minute. Only the word to stop ends that,
+    /// so it must not wait behind another one.
+    /// </summary>
+    [Theory]
+    [InlineData("connected")]
+    [InlineData("trying")]
+    [InlineData("a page has come")]
+    public async Task A_disconnect_does_not_wait_for_a_tunnel_program_that_is_away(string during)
+    {
+        await using var bench = new ConnectionBench();
+        if (during == "trying") bench.Engine.OnStart = cancel => ConnectionBench.HangAsync(cancel);
+        if (during == "a page has come")
+        {
+            bench.OnCheck = _ =>
+            {
+                bench.Helper.Say(Exited);
+                return Task.FromResult<Reason?>(null);
+            };
+        }
+
+        await bench.ConnectAsync(ConnectionBench.Blocked);
+        if (during == "connected") await bench.UntilAsync<ConnectionState.Connected>();
+        if (during == "trying") await bench.RunUntilAsync(_ => bench.Calls.All.Contains("start Tor"), step: 0);
+        if (during != "a page has come") bench.Helper.Say(Exited);
+        await bench.UntilAsync(shot => shot.Tunnel == TunnelCarrying.No);
+        await bench.RunForAsync(1);
+
+        await bench.DisconnectAsync();
+
+        Assert.IsType<ConnectionState.Off>(bench.Service.Current.State);
+        Assert.Contains("stop tunnel", bench.Calls.All);
+        Assert.False(bench.Service.Current.TrafficBlocked);
+    }
+
     /// <summary>The first start can need several goes. Tor stands outside of it then and loses nothing.</summary>
     [Fact]
     public async Task A_tunnel_program_that_ends_before_the_tunnel_stood_does_not_pause_Tor()
@@ -208,7 +243,7 @@ public sealed class ConnectionTunnelTests
         bench.Network.MoveTo(new NetworkKey("other"));
 
         Assert.True((await bench.UntilAsync<ConnectionState.Connected>()).TrafficBlocked);
-        Assert.Equal(["ask for rights", "start tunnel with block", "start tunnel with block", "Tor is not ready", "start Tor"], bench.Calls.All[..5]);
+        Assert.Equal(["ask for rights", "start tunnel with block", "start tunnel with block", "start Tor"], bench.Calls.All[..4]);
     }
 
     /// <summary>A program that hangs must not hold up what an engine without a life can never finish.</summary>
@@ -263,8 +298,8 @@ public sealed class ConnectionTunnelTests
 
         string start = isBlocked ? "start tunnel with block" : "start tunnel";
         Assert.Equal(
-            ["Tor is not ready", "stop Tor", "Tor is gone", start, "Tor is not ready", "start Tor", "check traffic", "Tor is ready", "check tunnel"],
-            bench.Calls.All[before..].Take(9));
+            ["Tor is not ready", "stop Tor", "Tor is gone", start, "start Tor", "check traffic", "Tor is ready", "check tunnel"],
+            bench.Calls.All[before..].Take(8));
         Assert.NotEmpty(bench.TunnelNeeds.Last().EngineNames);
     }
 

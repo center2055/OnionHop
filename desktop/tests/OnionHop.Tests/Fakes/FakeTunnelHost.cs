@@ -6,11 +6,15 @@ namespace OnionHop.Tests.Fakes;
 
 /// <summary>
 /// A helper that needs no rights. Every answer is null, which means that it worked, unless the test sets another one. Like
-/// the real one it says each new state before it answers.
+/// the real one it says each new state before it answers, and it carries out one command after the other.
 /// </summary>
 internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
 {
     private HelperState _state = new(TunnelState.Off, BlockState.Off, TorOnly: false);
+
+    /// <summary>Done unless the helper is just starting its program again.</summary>
+    private TaskCompletionSource _isFree = Done();
+
     public event Action<HelperEvent>? Happened;
 
     public Reason? AnswerToPermission { get; set; }
@@ -26,8 +30,10 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
 
     public void Say(HelperEvent happened)
     {
+        if (happened is HelperEvent.CoreExited && _state.Tunnel == TunnelState.Running) _isFree = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         if (happened is HelperEvent.StateChanged(var state)) _state = state;
         Happened?.Invoke(happened);
+        if (happened is HelperEvent.StateChanged { State.Tunnel: TunnelState.Running or TunnelState.Off }) _isFree.TrySetResult();
     }
 
     public async Task<Reason?> AskPermissionAsync(CancellationToken cancel)
@@ -58,12 +64,24 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
         return Answer("release block", AnswerToRelease);
     }
 
-    public Task<Reason?> TellTorReadyAsync(bool ready) => Answer(ready ? "Tor is ready" : "Tor is not ready", null);
+    public async Task<Reason?> TellTorReadyAsync(bool ready)
+    {
+        calls.Add(ready ? "Tor is ready" : "Tor is not ready");
+        await _isFree.Task;
+        return null;
+    }
 
     public ValueTask DisposeAsync()
     {
         calls.Add("helper is gone");
         return ValueTask.CompletedTask;
+    }
+
+    private static TaskCompletionSource Done()
+    {
+        var done = new TaskCompletionSource();
+        done.SetResult();
+        return done;
     }
 
     private void Enter(TunnelState tunnel, BlockState blocking)
