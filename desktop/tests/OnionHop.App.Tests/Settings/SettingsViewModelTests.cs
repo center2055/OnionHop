@@ -13,6 +13,7 @@ using OnionHop.App.Settings;
 using OnionHop.App.Shell;
 using OnionHop.App.Tests.Home;
 using OnionHop.App.Tests.Look;
+using OnionHop.App.Tests.Shell;
 using OnionHop.App.Tests.Start;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
@@ -140,7 +141,9 @@ public sealed class SettingsViewModelTests
         bench.Tell(Homes.Failed(ReasonCode.PortBusy));
         Assert.Equal("Another program uses this port. Close it or type another port.", row.Ui.Problem);
 
+        // Nobody has tried the new one yet, whatever else happens meanwhile.
         Rows.Type(bench, RowId.SocksPort, "9150");
+        bench.Tell(Homes.Failed(ReasonCode.PortBusy, Snapshots.Try()));
         Assert.Null(row.Ui.Problem);
 
         Rows.Type(bench, RowId.SocksPort, "9050");
@@ -224,7 +227,30 @@ public sealed class SettingsViewModelTests
         bench.Settle();
 
         Assert.Equal("Österreich", ((Choice)box.SelectedItem!).Text);
+
+        // What a list says that has no lines for a moment.
+        ((ListRow)Rows.Get(bench, RowId.ExitCountry)).Chosen = null;
         Assert.Equal("AT", bench.Data.Settings.Current.Get(SettingsRegistry.ExitCountry));
+    }
+
+    /// <summary>Whoever looks through the countries would lose their place.</summary>
+    [AvaloniaFact]
+    public async Task A_list_is_not_filled_again_when_something_else_changes()
+    {
+        await using var bench = await OpenAsync(part: SettingsTab.Advanced);
+        var box = Rows.Control<ChoiceBox>(bench, RowId.EntryCountry);
+        var filled = 0;
+        box.PropertyChanged += (_, change) => filled += change.Property == ItemsControl.ItemsSourceProperty ? 1 : 0;
+
+        bench.Tell(Homes.Connected());
+        bench.Settle();
+
+        Assert.EndsWith("A change reconnects Tor for a moment.", Rows.Get(bench, RowId.EntryCountry).Ui.Hint, StringComparison.Ordinal);
+        Assert.Equal(0, filled);
+
+        bench.Data.Settings.Update(now => now.With(SettingsRegistry.Language, "de"));
+        bench.Settle();
+        Assert.Equal(1, filled);
     }
 
     /// <summary>#45: Snowflake was blocked, and the way through the AMP cache could not be found.</summary>

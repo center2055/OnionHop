@@ -106,6 +106,8 @@ public sealed class RowReasonsTests
     /// <summary>These make a connection with ArtiHop fail. A row that is only grey would hide why.</summary>
     [Theory]
     [InlineData(RowId.UpstreamType)]
+    [InlineData(RowId.EntryCountry)]
+    [InlineData(RowId.EntryRelay)]
     [InlineData(RowId.ExitRelay)]
     [InlineData(RowId.ShareInterface)]
     internal void What_ArtiHop_cannot_do_says_so(RowId id)
@@ -115,6 +117,17 @@ public sealed class RowReasonsTests
 
         Assert.Equal("Only with \"Classic Tor\".", WhyNot(id, id == RowId.ShareInterface ? settings.With(SettingsRegistry.ShareLan, true) : settings));
         Assert.Equal("ArtiHop cannot do this. OnionHop does not connect until you set it back.", WhyNot(id, Changes.With(row, Changes.Ready(row, settings))));
+    }
+
+    /// <summary>With other bridges beside Snowflake the front addresses still count for those.</summary>
+    [Fact]
+    public void The_front_addresses_have_no_effect_only_if_all_goes_through_the_AMP_cache()
+    {
+        var amp = New.With(SettingsRegistry.AmpCache, true);
+
+        Assert.Equal("Snowflake through the AMP cache has a front address of its own.", WhyNot(RowId.Fronts, amp.With(SettingsRegistry.Bridges, BridgeUse.Snowflake)));
+        Assert.Null(WhyNot(RowId.Fronts, amp.With(SettingsRegistry.Bridges, BridgeUse.Automatic)));
+        Assert.Null(WhyNot(RowId.Fronts, New.With(SettingsRegistry.Bridges, BridgeUse.Snowflake)));
     }
 
     private static ConnectionRequest RequestOf(AppSettings settings) => RequestFrom.Settings(settings, OwnBridges.Empty, () => [Card]).Request;

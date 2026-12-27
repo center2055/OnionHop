@@ -99,6 +99,16 @@ public sealed class RowValuesTests
         Assert.Null(RowValues.Write(RowOf(RowId.UpstreamUser), "", after).Settings!.Get(SettingsRegistry.UpstreamLogin));
     }
 
+    /// <summary>The reason stands beside the field, where everybody can read it.</summary>
+    [Fact]
+    public void A_password_that_is_not_allowed_is_not_in_the_reason()
+    {
+        var answer = RowValues.Write(RowOf(RowId.UpstreamPassword), "secret\u0007", New.With(SettingsRegistry.UpstreamLogin, new ProxyLogin("jane", null)));
+
+        Assert.Null(answer.Settings);
+        Assert.DoesNotContain("secret", Texts.Of(Language.English).Say(answer.Problem!.Key, answer.Problem.Values.AsSpan()), StringComparison.Ordinal);
+    }
+
     /// <summary>A relay has no line among the countries. Whoever takes one means it instead of the relay.</summary>
     [Fact]
     public void Another_exit_country_takes_the_place_of_one_relay()
