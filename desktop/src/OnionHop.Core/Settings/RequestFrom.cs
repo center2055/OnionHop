@@ -82,7 +82,8 @@ public static class RequestFrom
                 new TunnelOptions(settings.Get(SettingsRegistry.TunnelStack), settings.Get(SettingsRegistry.TunnelMtu), settings.Get(SettingsRegistry.TunnelIpv6)))
             {
                 OwnEndings = settings.Get(SettingsRegistry.OwnEndings),
-            });
+            },
+            AllowHomeNetwork: settings.Get(SettingsRegistry.HomeNetwork));
 
         if (request is { Engine: TorEngineKind.ArtiHop, Expert.Tor.Ipv6: not null }) unused.Add(new(SettingsRegistry.TorIpv6, WhyUnused.ArtiHopDecides));
         return new SettledRequest(request, unused.ToImmutable());

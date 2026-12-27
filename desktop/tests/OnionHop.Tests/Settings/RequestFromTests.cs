@@ -21,6 +21,7 @@ public sealed class RequestFromTests
         ["apps.rules"] = ("coverage.mode=apps", "tor name:firefox.exe"),
         ["sites.rules"] = ("", "direct domain:example.org"),
         ["sites.myCountryDirect"] = ("bridges.country=DE", "on"),
+        ["coverage.homeNetwork"] = ("", "off"),
         ["protection.block"] = ("coverage.mode=computer", "off"),
         ["bridges.use"] = ("", "own"),
         ["bridges.tryFirst"] = ("", "snowflake"),
@@ -244,7 +245,7 @@ public sealed class RequestFromTests
         [
             $"{request.Coverage.GetType().Name} {(request.Coverage as Coverage.Browser)?.SocksOnly}", .. apps.Select(app => $"{app}"),
             $"{request.Bridges.Policy} {request.Bridges.Kind} {request.Bridges.ViaAmpCache} {request.Bridges.Country}", .. request.Bridges.Own.Select(line => line.Raw), .. request.Bridges.Fronts,
-            $"{request.Route} {request.Engine} {request.Block} {request.Share}", $"{proxy?.Kind} {proxy?.Host} {proxy?.Port} {proxy?.User} {proxy?.Password}",
+            $"{request.Route} {request.Engine} {request.Block} {request.Share} {request.AllowHomeNetwork}", $"{proxy?.Kind} {proxy?.Host} {proxy?.Port} {proxy?.User} {proxy?.Password}",
             .. request.Sites.Select(site => $"{site}"), $"{request.Expert.SocksPort} {request.Expert.HttpPort} {request.Expert.TimePerTry} {request.Expert.Tunnel}", .. request.Expert.OwnEndings,
             $"{tor.Ipv6} {tor.Padding} {tor.CircuitMinutes}", .. tor.AllowedPorts.Select(port => $"{port}"),
         ]);

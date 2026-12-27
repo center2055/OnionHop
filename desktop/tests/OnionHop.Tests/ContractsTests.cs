@@ -54,11 +54,11 @@ public sealed class ContractsTests
         ["Folders.Tor"] = "tor",
         ["Folders.Transports"] = "tor/pluggable_transports",
         ["Folders.TorData"] = "tor-data-4",
-        ["Folders.TransportsWithoutBlank"] = "onionhop-pt",
 
         ["SettingsFiles.Preferences"] = "preferences.json",
         ["SettingsFiles.Bridges"] = "bridges.json",
         ["SettingsFiles.Networks"] = "networks.json",
+        ["SettingsFiles.PublicBridges"] = "public-bridges.json",
         ["SettingsFiles.OnionAddresses"] = "onion-addresses.json",
         ["SettingsFiles.WindowState"] = "window-state.json",
         ["SettingsFiles.Secrets"] = "secrets.json",

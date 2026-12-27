@@ -41,7 +41,7 @@ public sealed class SavedListsTests
 
         await bench.Data.DisposeAsync();
         await File.WriteAllTextAsync(bench.File, "{\"obfs4\": ", TestContext.Current.CancellationToken);
-        foreach (var copy in Directory.EnumerateFiles(Path.GetDirectoryName(bench.File)!, $"{SavedLists.FileName}*").Where(file => file != bench.File)) File.Delete(copy);
+        foreach (var copy in Directory.EnumerateFiles(Path.GetDirectoryName(bench.File)!, $"{Path.GetFileName(bench.File)}*").Where(file => file != bench.File)) File.Delete(copy);
         await bench.OpenAsync();
         Assert.Equal(60, bench.List(Transport.Obfs4).Length);
         Assert.Null(bench.Supply.RenewedAt);

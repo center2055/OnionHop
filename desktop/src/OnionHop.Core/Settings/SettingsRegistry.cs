@@ -33,6 +33,12 @@ public static class SettingsRegistry
 
     public static Setting<bool> MyCountryDirect { get; } = new("sites.myCountryDirect", Forms.Switch, false);
 
+    /// <summary>
+    /// Whether printers and other devices at home are reached directly. Off: they are not reached at all, because Tor cannot
+    /// reach them either.
+    /// </summary>
+    public static Setting<bool> HomeNetwork { get; } = new("coverage.homeNetwork", Forms.Switch, true);
+
     // Start and window
 
     public static Setting<bool> ConnectAtStart { get; } = new("start.connect", Forms.Switch, false)
@@ -301,7 +307,7 @@ public static class SettingsRegistry
     /// <summary>In the order in which a list shows them.</summary>
     public static ImmutableArray<Setting> All { get; } =
     [
-        Coverage, Apps, Sites, MyCountryDirect,
+        Coverage, Apps, Sites, MyCountryDirect, HomeNetwork,
         ConnectAtStart, StartWithComputer, CloseToTray, SystemTitleBar, Language, Theme, TextSize, ReduceMotion, Notifications,
         Block, ClearOnDisconnect, ClearClipboard,
         Bridges, TryFirst, Fronts, BridgeCountry, AmpCache,

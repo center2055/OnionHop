@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Text.Json;
+using OnionHop.Core;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Bridges.Testing;
@@ -49,7 +50,7 @@ internal sealed class SupplyBench : IAsyncDisposable
 
     public ConcurrentQueue<UpstreamProxy?> ProgramStarts { get; } = new();
 
-    public string File => Path.Combine(_folder, SavedLists.FileName);
+    public string File => Path.Combine(_folder, Contracts.SettingsFiles.PublicBridges);
 
     /// <summary>Three days after the lists in the program were made.</summary>
     public static async Task<SupplyBench> StartAsync()

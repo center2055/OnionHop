@@ -287,7 +287,7 @@ public sealed class CommandLineTests : IAsyncDisposable
         _bench.OnAsk = (_, _) => Task.FromResult(new WebAnswer(ListText.Of(Transport.Obfs4, 60), null));
         Assert.Equal(ExitCodes.Success, await _bench.RunAsync("update-bridges"));
         Assert.Equal("New lists of bridges are here. The next connect uses them.\n", _bench.Output);
-        Assert.True(File.Exists(Path.Combine(_bench.Folder, "public-bridges.json")));
+        Assert.True(File.Exists(Path.Combine(_bench.Folder, SettingsFiles.PublicBridges)));
     }
 
     /// <summary>Nobody reads a last "disconnect" in a script that has none.</summary>

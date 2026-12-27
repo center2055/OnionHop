@@ -114,12 +114,6 @@ public static class Contracts
 
         /// <summary>Tor data of V4. The folder of 3.x stays as it is, so that going back works.</summary>
         public const string TorData = "tor-data-4";
-
-        /// <summary>
-        /// Tor cannot start a transport from a path with a blank (#51). On Linux and macOS this folder in the user's
-        /// cache then holds links to the programs, or copies where a link does not work.
-        /// </summary>
-        public const string TransportsWithoutBlank = "onionhop-pt";
     }
 
     /// <summary>The files of V4 in the settings folder. 3.x uses none of these names, because people can go back to it.</summary>
@@ -128,6 +122,9 @@ public static class Contracts
         public const string Preferences = "preferences.json";
         public const string Bridges = "bridges.json";
         public const string Networks = "networks.json";
+
+        /// <summary>The newest public lists of bridges. Without it those in the program count.</summary>
+        public const string PublicBridges = "public-bridges.json";
         public const string OnionAddresses = "onion-addresses.json";
         public const string WindowState = "window-state.json";
 

@@ -33,6 +33,7 @@ public sealed class SettingsRegistryTests
             apps.rules
             sites.rules
             sites.myCountryDirect on|off
+            coverage.homeNetwork on|off
             start.connect on|off
             start.withComputer off|window|tray
             window.closeToTray on|off

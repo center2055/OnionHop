@@ -40,7 +40,6 @@ internal sealed record SavedLists(
     SavedAnswer? FromTor = null,
     int SchemaVersion = 1)
 {
-    public const string FileName = "public-bridges.json";
 
     public static SavedLists Empty { get; } = new();
 

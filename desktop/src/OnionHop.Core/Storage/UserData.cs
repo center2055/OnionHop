@@ -98,7 +98,7 @@ public sealed class UserData : IAsyncDisposable
             log);
 
         var networks = new NetworkMemoryFile(Path.Combine(folder, Contracts.SettingsFiles.Networks));
-        var publicFile = File(SavedLists.FileName);
+        var publicFile = File(Contracts.SettingsFiles.PublicBridges);
         var publicBridges = new Store<SavedLists>(turns, SavedLists.Empty, () => publicFile.Read(SavedLists.FromJson), value => publicFile.Write(value.ToJson()), log);
         return new UserData(files, window, secrets, networks, publicBridges, settings, bridges, onions);
     }
