@@ -121,8 +121,7 @@ internal sealed class CliBench : IAsyncDisposable
         return new OpenConnection(_connection.Service, supply, () =>
         {
             Calls.Add("close");
-            supply.Dispose();
-            return ValueTask.CompletedTask;
+            return supply.DisposeAsync();
         });
     }
 

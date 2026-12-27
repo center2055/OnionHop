@@ -88,7 +88,7 @@ internal sealed class WholeConnection : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Service.DisposeAsync();
-        Supply.Dispose();
+        await Supply.DisposeAsync();
         await _data.DisposeAsync();
         Directory.Delete(_settings, recursive: true);
     }

@@ -204,7 +204,7 @@ public sealed class BridgeProgramTests : IAsyncDisposable
         await using var data = await UserData.OpenAsync(Path.Combine(_folder, "settings"), SystemKind.Linux, new FakeSecretProtection(), TimeProvider.System, _log.Enqueue);
         var (package, programs) = (Path.Combine(_folder, "package"), Path.Combine(_folder, "programs"));
         EngineBench.CopyFakeTor(Path.Combine(package, "tor", "pluggable_transports"), "lyrebird");
-        using var supply = new BridgeSupply(QuietComputer.Of(package, programs, _log.Enqueue), data);
+        await using var supply = new BridgeSupply(QuietComputer.Of(package, programs, _log.Enqueue), data);
         var answer = Assert.IsType<TorsAnswer.NoAnswer>(await supply.AskTorAsync(null, null, "IR", Cancel));
         Assert.Equal((ReasonCode.TransportDidNotStart, "It has ended in the middle"), (answer.Why?.Code, answer.Why?.Detail));
         Assert.Equal(0, EngineBench.Running(_folder));

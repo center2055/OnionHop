@@ -427,6 +427,32 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         Assert.Contains(BridgeList.Read(ListText.Line(Transport.Obfs4, 1, 1))[0], _bench.List(Transport.Obfs4));
     }
 
+    /// <summary>Somebody quits while new bridges are on their way, or clicks once more in the last moment.</summary>
+    [Fact]
+    public async Task The_end_of_the_program_ends_what_a_click_has_begun_and_waits_for_it()
+    {
+        var hasEnded = 0;
+        _bench.Pages[$"{SupplyBench.GitHub}obfs4_tested.txt"] = _bench.Pages[SupplyBench.Settings] = async cancel =>
+        {
+            try
+            {
+                return await SupplyBench.NeverAsync(cancel);
+            }
+            finally
+            {
+                await Task.Yield();
+                Interlocked.Increment(ref hasEnded);
+            }
+        };
+        Task[] clicks = [Supply.LoadNewListsAsync(new WebWay.Direct(), null, Cancel), Supply.AskTorAsync(SupplyBench.Tor, null, "IR", Cancel)];
+
+        await Supply.DisposeAsync();
+
+        Assert.Equal(2, hasEnded);
+        await Assert.AllAsync(clicks, click => Assert.ThrowsAnyAsync<OperationCanceledException>(() => click));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Supply.LoadNewListsAsync(new WebWay.Direct(), null, Cancel));
+    }
+
     [Fact]
     public async Task Only_the_user_cancels()
     {

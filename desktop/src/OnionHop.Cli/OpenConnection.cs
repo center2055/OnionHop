@@ -21,7 +21,7 @@ internal sealed record OpenConnection(
         return new OpenConnection(new ConnectionService(computer.Parts, data, supply, helper), supply, async () =>
         {
             await helper.DisposeAsync();
-            supply.Dispose();
+            await supply.DisposeAsync();
             computer.Dispose();
         });
     }

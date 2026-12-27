@@ -59,7 +59,7 @@ internal sealed class RealConnection : IConnection
     {
         await _service.DisposeAsync();
         await _helper.DisposeAsync();
-        _supply.Dispose();
+        await _supply.DisposeAsync();
         _computer.Dispose();
     }
 
