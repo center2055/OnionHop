@@ -14,9 +14,9 @@ internal static class HomeText
 {
     private const int LettersOfFingerprint = 8;
 
-    public static HomeUi From(Snapshot now, AppSettings settings, Texts texts, HomeFacts? facts = null)
+    public static HomeUi From(Snapshot now, AppSettings settings, Texts texts, HomeFacts facts)
     {
-        var home = new HomeCase(now, settings, facts ?? new HomeFacts());
+        var home = new HomeCase(now, settings, facts);
         var (headline, sentence) = WordsOf(home, texts);
         return new HomeUi(
             headline,

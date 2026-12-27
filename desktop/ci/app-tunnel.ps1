@@ -99,7 +99,9 @@ Check "the page says that the block comes later" $true (SaysThat "This preview c
 Check "and nothing was started" "" (OfTheTunnel)
 Picture "t02-no-block-yet"
 Turn $block "Off"
-Check "without it the page promises less" $true (SaysThat "Kill switch\. Off: programs that tie themselves to the network adapter can get past Tor.*")
+$less = "Kill switch\. Off: programs that tie themselves to the network adapter can get past Tor.*"
+WaitUntil 5 { SaysThat $less }
+Check "without it the page promises less" $true (SaysThat $less)
 Picture "t03-block-off"
 Press "^{ENTER}"
 InTunnel "connected"

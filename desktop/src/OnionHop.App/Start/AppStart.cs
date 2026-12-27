@@ -80,6 +80,7 @@ internal static class AppStart
         // The engines run there for previews too, see RealConnection.
         var programs = ProgramsFolder.Of(typeof(AppStart).Assembly.GetName().Version!.Major < 4);
         return new Outside(
+            Systems.Current,
             new RouteClient(time).AskAsync,
             website => SystemPages.Open(website),
             page => SystemPages.Open(page),

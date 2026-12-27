@@ -1,12 +1,14 @@
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Import;
 using OnionHop.Core.Net;
+using OnionHop.Core.Runtime;
 using OnionHop.Core.Storage;
 using OnionHop.Platform;
 
 namespace OnionHop.App.Start;
 
 /// <summary>What Home asks of this computer and of the internet. In a test nothing of it does anything.</summary>
+/// <param name="System">Some sentences are not the same on every system.</param>
 /// <param name="Ask">Sends a question to a website, on a way that is always named.</param>
 /// <param name="OpenWebsite">In the browser of the user.</param>
 /// <param name="OpenSystemPage">Settings of the system.</param>
@@ -19,6 +21,7 @@ namespace OnionHop.App.Start;
 /// <param name="Version">Of this OnionHop, as in the tag of its release.</param>
 /// <param name="First">What this start is.</param>
 internal sealed record Outside(
+    SystemKind System,
     AskWeb Ask,
     Action<Uri> OpenWebsite,
     Action<SystemPage> OpenSystemPage,

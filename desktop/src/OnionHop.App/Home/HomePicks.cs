@@ -62,7 +62,7 @@ internal static class HomePicks
         var settings = home.Settings;
 
         // The sentence above asks for the block to be switched off then, so its switch has to be here.
-        var mode = home.Facts.NotTaken == ReasonCode.NotInThisVersion ? settings.Get(SettingsRegistry.Coverage) : home.Mode;
+        var mode = home.LacksOnlyBlock && home.Facts.NotTaken == ReasonCode.NotInThisVersion ? settings.Get(SettingsRegistry.Coverage) : home.Mode;
         if (mode == CoverageMode.Browser)
         {
             var place = HomeText.PlaceOfPort(settings.Get(SettingsRegistry.SocksPort));

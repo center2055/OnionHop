@@ -43,7 +43,7 @@ internal sealed record HomeFacts
 {
     public DateTimeOffset Now { get; init; }
 
-    public SystemKind System { get; init; } = Systems.Current;
+    public required SystemKind System { get; init; }
 
     /// <summary>Some desktops have no setting for a proxy, so the user has to type the address into the browser.</summary>
     public bool HasSystemProxy { get; init; } = true;

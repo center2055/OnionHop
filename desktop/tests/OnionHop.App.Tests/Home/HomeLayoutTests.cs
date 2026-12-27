@@ -93,7 +93,7 @@ public sealed class HomeLayoutTests
         var (note, help, strip) = (Find<TextBlock>(bench, "Note"), Find<ItemsControl>(bench, "Help"), Place(bench, Visible<StripView>(bench).Single()));
         var (places, first) = (Fixed(bench), StartOf(bench, Buttons(bench).First()));
         IReadOnlyList<ImmutableArray<HomeButton>> all =
-            [[], .. States().Select(state => HomeText.From(state.Now, bench.Data.Settings.Current, texts).Buttons).DistinctBy(buttons => string.Join('|', buttons.Select(button => button.Text)))];
+            [[], .. States().Select(state => HomeText.From(state.Now, bench.Data.Settings.Current, texts, Homes.Facts).Buttons).DistinctBy(buttons => string.Join('|', buttons.Select(button => button.Text)))];
         Assert.Contains(all, buttons => buttons.Length == 1);
         Assert.Contains(all, buttons => buttons.Length == 2);
 

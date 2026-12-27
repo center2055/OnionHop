@@ -92,16 +92,16 @@ public sealed class HomeNoticesTests
 
     /// <summary>The block is still switched on, and that is why the change was not taken.</summary>
     [Theory]
-    [InlineData(SystemKind.Windows, "“Block the internet if Tor drops” comes in a later version, so switch it off for now. The connection goes on as before.")]
-    [InlineData(SystemKind.Linux, "“Whole computer” comes in a later version. The connection goes on as before.")]
-    public void A_wish_for_a_tunnel_that_cannot_be_had_yet_says_what_is_missing(SystemKind system, string sentence)
+    [InlineData(SystemKind.Windows, "“Block the internet if Tor drops” comes in a later version, so switch it off for now. The connection goes on as before.", true)]
+    [InlineData(SystemKind.Linux, "“Whole computer” comes in a later version. The connection goes on as before.", false)]
+    public void A_wish_for_a_tunnel_that_cannot_be_had_yet_says_what_is_missing(SystemKind system, string sentence, bool hasBlock)
     {
         var facts = Homes.Facts with { System = system, NotTaken = ReasonCode.NotInThisVersion };
 
         var home = Homes.Show(Homes.Connected(), Homes.Settings(CoverageMode.Computer), facts: facts);
 
-        // What the sentence asks for can be done on the same page.
-        Assert.Equal((sentence, true, true), (home.Sentence, home.Protection.IsBlock, home.Protection.CanChange));
+        // What the sentence asks for can be done on the same page. Otherwise the switch belongs to what goes on.
+        Assert.Equal((sentence, hasBlock, true), (home.Sentence, home.Protection.IsBlock, home.Protection.CanChange));
         Assert.False(Homes.Show(Homes.Connected(), Homes.Settings(CoverageMode.Computer)).Protection.IsBlock);
     }
 

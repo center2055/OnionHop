@@ -30,7 +30,7 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
     private readonly SpeedMeter _speed = new();
     private readonly ITimer _clock;
     private readonly ITimer _moment;
-    private HomeFacts _facts = new();
+    private HomeFacts _facts;
     private Snapshot _now;
     private CancellationTokenSource? _looking;
     private bool _hasAgreed;
@@ -43,7 +43,7 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
 
     public HomeViewModel(AppLook look, SnapshotSource source, HomeParts parts)
     {
-        (_look, _parts, _now) = (look, parts, source.Current);
+        (_look, _parts, _now, _facts) = (look, parts, source.Current, new HomeFacts { System = parts.Outside.System });
         _bridges = new BridgeWish(parts.Connection, parts.Settings, ShowBridges);
         _clock = parts.Time.CreateTimer(_ => parts.Post(OnTick), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _moment = parts.Time.CreateTimer(_ => parts.Post(() => Say(facts => facts with { News = RouteNews.None, Copied = null })), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
