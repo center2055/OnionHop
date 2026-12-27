@@ -158,7 +158,7 @@ internal sealed class ConnectionRun
 
         _needs = new TunnelNeeds(
             _request, _place!.Folders, _run.Ways.NamesToLookUp(_request, plan),
-            plan.Attempts.Any(attempt => attempt.Way.Transport == Transport.Snowflake), _parts.Network.Facts.SearchDomain);
+            plan.Attempts.Any(attempt => attempt.Way.Transport == Transport.Snowflake), _parts.Network.Facts.SearchDomains);
         var nobody = new TaskCompletionSource<Reason>().Task;
         if (await Step.RunAsync(over => _run.Cover.PrepareAsync(_needs, over), IfCoverIsTooSlow, nobody, cancel).ConfigureAwait(false) is { } open) return RoundEnd.Failed(open);
         if (plan.TestFirst)

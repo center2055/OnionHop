@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Net;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Computer;
+using OnionHop.Core.Covering;
 using OnionHop.Core.Engines;
 using OnionHop.Core.Net;
 using OnionHop.Core.Planning;
@@ -92,7 +93,12 @@ internal sealed record TunnelNeeds(
     ImmutableArray<string> EngineNames,
     // Snowflake does not work without UDP.
     bool WithSnowflake,
-    string? SearchDomain);
+    // As the network says it.
+    ImmutableArray<string> SearchDomains)
+{
+    /// <summary>The names with these endings are asked for in the own network and not through Tor. None if that network is closed.</summary>
+    public ImmutableArray<string> EndingsAtHome => Request.AllowHomeNetwork ? HomeEndings.For(SearchDomains, Request.Expert.OwnEndings) : [];
+}
 
 /// <summary>What the check request has shown.</summary>
 /// <param name="Problem">Null: real data came through.</param>

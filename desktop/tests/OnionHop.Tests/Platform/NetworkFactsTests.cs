@@ -8,7 +8,7 @@ namespace OnionHop.Tests.Platform;
 public sealed class NetworkFactsTests
 {
     private static readonly Adapter Loopback = Adapter("lo", null, "127.0.0.1") with { IsLoopback = true };
-    private static readonly Adapter Home = Adapter("eth0", "192.168.1.1", "192.168.1.20") with { SearchDomain = "home.example" };
+    private static readonly Adapter Home = Adapter("eth0", "192.168.1.1", "192.168.1.20") with { SearchDomains = ["home.example", "fritz.box"] };
     private static readonly Adapter Container = Adapter("docker0", null, "172.17.0.1");
 
     private Adapter[] _adapters = [Loopback, Container, Home];
@@ -20,7 +20,24 @@ public sealed class NetworkFactsTests
     {
         using var facts = Read();
 
-        Assert.Equal(("gw:192.168.1.1", "home.example"), (facts.Current?.Value, facts.SearchDomain));
+        Assert.Equal("gw:192.168.1.1", facts.Current?.Value);
+    }
+
+    /// <summary>A computer with a cable and Wi-Fi is in two networks, and each can name several endings.</summary>
+    [Fact]
+    public void The_endings_of_all_networks_are_known_those_of_the_first_one_first()
+    {
+        _adapters = [Loopback, Container with { SearchDomains = ["container"] }, Home, Adapter("wlan0", "10.0.0.1", "10.0.0.5") with { SearchDomains = ["Fritz.box", "corp"] }];
+        using var facts = Read();
+        Assert.Equal(["home.example", "fritz.box", "corp", "container"], facts.SearchDomains);
+
+        // The address of the router comes first, and only then what it has to say.
+        _adapters = [Loopback, Home with { SearchDomains = ["later"] }];
+        facts.Look();
+        _adapters = [Loopback, Home];
+        facts.Look();
+        Assert.Equal(["home.example", "fritz.box"], facts.SearchDomains);
+        Assert.Equal(1, _changes);
     }
 
     /// <summary>PPPoE has no router, and it is a network all the same (#43).</summary>
@@ -79,7 +96,7 @@ public sealed class NetworkFactsTests
     public void This_computer_can_be_read() => Assert.Contains(NetworkFacts.ReadAdapters(), adapter => adapter.IsLoopback);
 
     private static Adapter Adapter(string name, string? router, params string[] addresses) =>
-        new(name, IsUp: true, IsLoopback: false, router is null ? null : IPAddress.Parse(router), SearchDomain: null, [.. addresses.Select(IPAddress.Parse)]);
+        new(name, IsUp: true, IsLoopback: false, router is null ? null : IPAddress.Parse(router), SearchDomains: [], [.. addresses.Select(IPAddress.Parse)]);
 
     private NetworkFacts Read()
     {

@@ -29,6 +29,7 @@ public sealed class RequestChangeTests
         ("the way of a site", old => old with { Sites = [] }, Nothing with { Cover = true, Tunnel = true }),
         ("the home network", old => old with { AllowHomeNetwork = !old.AllowHomeNetwork }, Nothing with { Cover = true, Tunnel = true }),
         ("the tunnel", old => old with { Expert = old.Expert with { Tunnel = old.Expert.Tunnel with { PacketSize = 1400 } } }, Nothing with { Cover = true, Tunnel = true }),
+        ("an ending at home", old => old with { Expert = old.Expert with { OwnEndings = ["home.example", "corp.example"] } }, Nothing with { Cover = true, Tunnel = true }),
         ("the time for a try", old => old with { Expert = old.Expert with { TimePerTry = TimeSpan.FromMinutes(3) } }, Nothing),
         ("whether another exit will do", old => old with { Route = old.Route with { ExitMayChange = true } }, Nothing),
     ];
@@ -53,7 +54,7 @@ public sealed class RequestChangeTests
         Bridges = new BridgeChoice(BridgePolicy.Own, null, [Bridges.Sample.Line(Bridges.Sample.Obfs4(1))], ["front.example"], false, null),
         Sites = [new SiteRule(SiteKind.Domain, "example.org", TrafficPath.Direct)],
         Share = new LanShare(IPAddress.Parse("192.168.1.20")),
-        Expert = ConnectionBench.Request.Expert with { Tor = new TorOptions(null, null, 10, [80, 443]) },
+        Expert = ConnectionBench.Request.Expert with { Tor = new TorOptions(null, null, 10, [80, 443]), OwnEndings = ["home.example"] },
     };
 
     private static Coverage.SomeApps Apps(TrafficPath path) => new([new AppRule(new AppMatcher(MatchKind.ExactPath, "/opt/browser"), path)]);

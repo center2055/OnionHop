@@ -8,7 +8,7 @@ using OnionHop.Core.Computer;
 namespace OnionHop.Platform;
 
 /// <summary>What there is to know about one network adapter to recognise the network it is in.</summary>
-internal sealed record Adapter(string Name, bool IsUp, bool IsLoopback, IPAddress? Router, string? SearchDomain, ImmutableArray<IPAddress> Addresses);
+internal sealed record Adapter(string Name, bool IsUp, bool IsLoopback, IPAddress? Router, ImmutableArray<string> SearchDomains, ImmutableArray<IPAddress> Addresses);
 
 /// <summary>Tells the networks of this computer apart by the address of their router, as 3.x and the Android app do.</summary>
 internal sealed class NetworkFacts : INetworkFacts, IDisposable
@@ -28,14 +28,16 @@ internal sealed class NetworkFacts : INetworkFacts, IDisposable
 
     public NetworkKey? Current => First is { Router: { } router } ? new NetworkKey($"gw:{router}") : null;
 
-    public string? SearchDomain => First?.SearchDomain;
+    public ImmutableArray<string> SearchDomains => [.. Sorted.SelectMany(adapter => adapter.SearchDomains).Distinct(StringComparer.OrdinalIgnoreCase)];
 
-    /// <summary>The system names the adapter that it likes best first.</summary>
-    private Adapter? First
+    private Adapter? First => Sorted.FirstOrDefault();
+
+    /// <summary>The system names the adapter that it likes best first. One without a router says less about the network.</summary>
+    private IEnumerable<Adapter> Sorted
     {
         get
         {
-            lock (_lock) return _adapters.FirstOrDefault(adapter => adapter.Router is not null) ?? _adapters.FirstOrDefault();
+            lock (_lock) return _adapters.OrderBy(adapter => adapter.Router is null);
         }
     }
 
@@ -52,7 +54,7 @@ internal sealed class NetworkFacts : INetworkFacts, IDisposable
                     adapter.OperationalStatus == OperationalStatus.Up,
                     adapter.NetworkInterfaceType == NetworkInterfaceType.Loopback,
                     properties.GatewayAddresses.Select(gateway => gateway.Address).Where(IsRouter).OrderBy(address => address.AddressFamily).FirstOrDefault(),
-                    properties.DnsSuffix is { Length: > 0 } suffix ? suffix : null,
+                    [.. properties.DnsSuffix.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)],
                     [.. properties.UnicastAddresses.Select(unicast => unicast.Address)]);
             }
             catch (NetworkInformationException)
@@ -73,8 +75,11 @@ internal sealed class NetworkFacts : INetworkFacts, IDisposable
         var now = Outside(_read());
         lock (_lock)
         {
-            if (now.Length == _adapters.Length && now.Zip(_adapters).All(pair => AreEqual(pair.First, pair.Second))) return;
+            var before = _adapters;
+
+            // Also if it is the same network: the router can say its endings a moment after the address.
             _adapters = now;
+            if (now.Length == before.Length && now.Zip(before).All(pair => AreEqual(pair.First, pair.Second))) return;
         }
 
         Changed?.Invoke();

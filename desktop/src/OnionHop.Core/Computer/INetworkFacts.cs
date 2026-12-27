@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace OnionHop.Core.Computer;
 
 /// <summary>The network this computer is in.</summary>
@@ -8,8 +10,8 @@ public interface INetworkFacts
     /// <summary>Null: it cannot be told apart from others, so nothing is remembered for it. This does not mean offline (#43).</summary>
     NetworkKey? Current { get; }
 
-    /// <summary>The ending that names at home have here.</summary>
-    string? SearchDomain { get; }
+    /// <summary>The endings that names have here, as the network says it. Which of them count is up to <see cref="Covering.HomeEndings"/>.</summary>
+    ImmutableArray<string> SearchDomains { get; }
 }
 
 /// <summary>Names one network, for the memory of what works there. Says nothing to anybody else.</summary>

@@ -11,7 +11,8 @@ internal sealed record RequestChange(bool Engine, bool Exit, bool Cover, bool Tu
     {
         var way = old.UpstreamProxy != now.UpstreamProxy || !AreEqual(old.Bridges, now.Bridges) || old.Expert.SocksPort != now.Expert.SocksPort;
         var rules = !AreEqual(old.Coverage, now.Coverage) || old.Block != now.Block || !old.Sites.SequenceEqual(now.Sites)
-            || old.AllowHomeNetwork != now.AllowHomeNetwork || old.Expert.Tunnel != now.Expert.Tunnel;
+            || old.AllowHomeNetwork != now.AllowHomeNetwork || old.Expert.Tunnel != now.Expert.Tunnel
+            || !old.Expert.OwnEndings.SequenceEqual(now.Expert.OwnEndings);
         return new RequestChange(
             Engine: way || old.Engine != now.Engine || old.Share != now.Share || old.Route.First != now.Route.First || !AreEqual(old.Expert.Tor, now.Expert.Tor),
             Exit: old.Route.Exit != now.Route.Exit,

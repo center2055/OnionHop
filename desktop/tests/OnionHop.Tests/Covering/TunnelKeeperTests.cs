@@ -12,7 +12,7 @@ namespace OnionHop.Tests.Covering;
 /// <summary>What the helper says and what it answers come on two ways, so the one can be read long after the other.</summary>
 public sealed class TunnelKeeperTests : IAsyncDisposable
 {
-    private static readonly TunnelNeeds Needs = new(ConnectionBench.Whole, new EngineFolders("engines"), [], WithSnowflake: false, SearchDomain: null);
+    private static readonly TunnelNeeds Needs = new(ConnectionBench.Whole, new EngineFolders("engines"), [], WithSnowflake: false, SearchDomains: []);
 
     private static readonly Reason HasEnded = new(ReasonCode.TunnelStopped, "The helper has ended.");
 
@@ -132,7 +132,7 @@ public sealed class TunnelKeeperTests : IAsyncDisposable
     {
         var tor = new IPEndPoint(IPAddress.Loopback, 9050);
         return new RoutingPlan(
-            TrafficPath.Tor, tor, null, [], [], [], needs.WithSnowflake, [], new NamePlan(tor, [], needs.EngineNames), new TunnelCheck("check.example", 443, "check"),
+            TrafficPath.Tor, tor, null, [], [], [], needs.WithSnowflake, [], new NamePlan(tor, needs.EndingsAtHome, needs.EngineNames), new TunnelCheck("check.example", 443, "check"),
             true, 0, needs.Request.Expert.Tunnel);
     }
 }

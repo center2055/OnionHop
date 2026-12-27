@@ -292,7 +292,7 @@ internal sealed class ConnectionBench : IAsyncDisposable
         var tor = new IPEndPoint(IPAddress.Loopback, needs.Request.Expert.SocksPort);
         return new RoutingPlan(
             needs.Request.Coverage is Coverage.WholeComputer ? TrafficPath.Tor : TrafficPath.Direct, tor, null, TunnelApps, [], [], needs.WithSnowflake, [],
-            new NamePlan(tor, [], needs.EngineNames), new TunnelCheck("check.example", 443, "check"), needs.Request.AllowHomeNetwork, 0, needs.Request.Expert.Tunnel);
+            new NamePlan(tor, needs.EndingsAtHome, needs.EngineNames), new TunnelCheck("check.example", 443, "check"), needs.Request.AllowHomeNetwork, 0, needs.Request.Expert.Tunnel);
     }
 
     private Task<TunnelCarrying> CheckTunnelAsync(RoutingPlan plan, CancellationToken cancel)

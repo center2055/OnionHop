@@ -161,6 +161,21 @@ public sealed class ConnectionOrderTests
         Assert.Equal(PlanCheck.MaxEntries, bench.TunnelNeeds.Last().EngineNames.Length);
     }
 
+    /// <summary>A network that calls itself "site.example" would otherwise hear of everybody who looks for www.site.example.</summary>
+    [Fact]
+    public async Task Of_the_endings_that_a_network_names_only_the_known_ones_stay_past_Tor_and_none_if_it_is_closed()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Network.SearchDomains = ["site.example", "fritz.box"];
+        var request = ConnectionBench.Whole with { AllowHomeNetwork = true, Expert = ConnectionBench.Whole.Expert with { OwnEndings = ["corp.example"] } };
+        await bench.ConnectedAsync(request);
+        Assert.Equal(["corp.example", "fritz.box"], Assert.Single(bench.Helper.Plans).Names.HomeSuffixes);
+
+        Assert.Null(await bench.ApplyAsync(request with { AllowHomeNetwork = false }));
+        await bench.UntilAsync(_ => bench.Helper.Plans.Count == 2);
+        Assert.Empty(bench.Helper.Plans[^1].Names.HomeSuffixes);
+    }
+
     /// <summary>For a name that it was not told the tunnel asks Tor, and Tor waits for just this bridge.</summary>
     [Theory]
     [InlineData(true)]
