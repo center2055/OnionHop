@@ -1,0 +1,162 @@
+using System.Collections.Concurrent;
+using System.IO.Pipes;
+using OnionHop.App.Start;
+
+namespace OnionHop.App.Tests.Start;
+
+/// <summary>
+/// With names that nobody else has, so that no test ever talks to an OnionHop that really runs. A mutex belongs to a
+/// thread, so every OnionHop here has its own.
+/// </summary>
+public sealed class SingleInstanceTests
+{
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan ShortPatience = TimeSpan.FromMilliseconds(100);
+
+    private readonly string _name = $"OnionHop.Test.{Guid.NewGuid():N}";
+    private readonly BlockingCollection<string> _heard = [];
+
+    /// <summary>In 3.13 it opened a second window when the first one was busy.</summary>
+    [Fact]
+    public void A_second_start_shows_the_window_of_the_first()
+    {
+        using var first = new Running(this);
+        Assert.Equal(Entry.First, first.Entry);
+
+        Assert.Equal(Entry.Done, Start(instance => instance.Open()));
+
+        Assert.True(_heard.TryTake(out var message, Patience));
+        Assert.Equal("show", message);
+    }
+
+    [Fact]
+    public void Every_later_start_is_heard()
+    {
+        using var first = new Running(this);
+
+        for (var i = 0; i < 5; i++) Assert.Equal(Entry.Done, Start(instance => instance.Open()));
+
+        for (var i = 0; i < 5; i++) Assert.True(_heard.TryTake(out _, Patience));
+    }
+
+    [Fact]
+    public void When_the_first_one_hangs_the_second_opens_a_window_of_its_own()
+    {
+        using var first = new Running(this, listens: false);
+
+        Assert.Equal(Entry.NoAnswer, Start(instance => instance.Open(), ShortPatience));
+    }
+
+    [Fact]
+    public void After_the_first_one_has_ended_or_crashed_the_next_is_the_first()
+    {
+        using (new Running(this))
+        {
+        }
+
+        Assert.Equal(Entry.First, Start(instance => instance.Open()));
+
+        // A thread that ends without giving it back is for the system the same as a program that has crashed.
+        SingleInstance? lost = null;
+        Run(() => lost = Make(Patience));
+        Assert.Equal(Entry.First, Start(instance => instance.Open()));
+        GC.KeepAlive(lost);
+    }
+
+    /// <summary>The installer replaces the files after that, so it must not hear "done" too early.</summary>
+    [Fact]
+    public async Task Ending_the_other_one_waits_until_it_is_gone()
+    {
+        using var first = new Running(this);
+        var order = Task.Run(() => Start(instance => instance.ShutDownOther(Patience)), TestContext.Current.CancellationToken);
+
+        Assert.True(_heard.TryTake(out var message, Patience));
+        Assert.Equal("shutdown", message);
+        Assert.False(order.IsCompleted);
+        first.Dispose();
+
+        Assert.Equal(Entry.Done, await order);
+    }
+
+    [Fact]
+    public void Ending_the_other_one_fails_when_it_does_not_go_and_works_when_there_is_none()
+    {
+        Assert.Equal(Entry.First, Start(instance => instance.ShutDownOther(ShortPatience)));
+
+        using var first = new Running(this);
+        Assert.Equal(Entry.NoAnswer, Start(instance => instance.ShutDownOther(ShortPatience)));
+    }
+
+    /// <summary>Every program on the computer can write there.</summary>
+    [Fact]
+    public async Task Rubbish_in_the_pipe_and_whoever_says_nothing_do_no_harm()
+    {
+        using var first = new Running(this, patience: ShortPatience);
+        await using (var rubbish = await ConnectAsync()) await rubbish.WriteAsync(new byte[5000], TestContext.Current.CancellationToken).AsTask().ContinueWith(_ => { }, TaskScheduler.Default);
+        await using var silent = await ConnectAsync();
+
+        Assert.Equal(Entry.Done, Start(instance => instance.Open()));
+
+        string? message;
+        while (_heard.TryTake(out message, Patience) && message != "show") Assert.True(message.Length <= 64);
+        Assert.Equal("show", message);
+    }
+
+    private async Task<NamedPipeClientStream> ConnectAsync()
+    {
+        var pipe = new NamedPipeClientStream(".", _name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        await pipe.ConnectAsync(5000, TestContext.Current.CancellationToken);
+        return pipe;
+    }
+
+    private SingleInstance Make(TimeSpan patience) => new(OperatingSystem.IsWindows() ? $"Local\\{_name}" : _name, _name, patience);
+
+    /// <summary>One start of the program that ends again at once.</summary>
+    private Entry Start(Func<SingleInstance, Entry> order, TimeSpan? patience = null)
+    {
+        var entry = Entry.First;
+        Run(() =>
+        {
+            using var instance = Make(patience ?? Patience);
+            entry = order(instance);
+        });
+        return entry;
+    }
+
+    private static void Run(Action work)
+    {
+        var thread = new Thread(() => work());
+        thread.Start();
+        thread.Join();
+    }
+
+    /// <summary>An OnionHop that runs until it is disposed.</summary>
+    private sealed class Running : IDisposable
+    {
+        private readonly ManualResetEventSlim _end = new();
+        private readonly Thread _thread;
+
+        public Running(SingleInstanceTests test, bool listens = true, TimeSpan? patience = null)
+        {
+            using var ready = new ManualResetEventSlim();
+            _thread = new Thread(() =>
+            {
+                using var instance = test.Make(patience ?? Patience);
+                Entry = instance.Open();
+                if (listens) instance.Listen(test._heard.Add, _ => { });
+                ready.Set();
+                _end.Wait();
+            });
+            _thread.Start();
+            ready.Wait();
+        }
+
+        public Entry Entry { get; private set; }
+
+        public void Dispose()
+        {
+            _end.Set();
+            _thread.Join();
+        }
+    }
+}

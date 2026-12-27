@@ -16,6 +16,10 @@
   <Style Selector=":is(TemplatedControl)">
     <Setter Property="ClipToBounds" Value="False" />
   </Style>
+  <!-- Persian letters have dots below the line. Without them it is another word. -->
+  <Style Selector=":is(TextBlock)">
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
   <Style Selector=":is(Control)">
     <Setter Property="FocusAdorner">
       <FocusAdornerTemplate>

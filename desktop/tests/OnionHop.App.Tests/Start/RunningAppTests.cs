@@ -1,0 +1,206 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using OnionHop.App.Tests.Look;
+using OnionHop.App.Tests.Shell;
+using OnionHop.Core.Settings;
+
+namespace OnionHop.App.Tests.Start;
+
+public sealed class RunningAppTests
+{
+    [AvaloniaFact]
+    public async Task Closing_hides_the_window_and_the_connection_goes_on()
+    {
+        await using var bench = await OpenAsync();
+
+        bench.Window.Close();
+        bench.Settle();
+
+        Assert.Equal((false, false), (bench.Window.IsVisible, bench.HasLeft));
+        Assert.DoesNotContain("undo", bench.Connection.Calls);
+    }
+
+    /// <summary>GNOME shows no tray without an extension. A hidden window could never be found again there.</summary>
+    [AvaloniaFact]
+    public async Task Where_no_tray_is_closing_only_makes_the_window_small()
+    {
+        await using var bench = await OpenAsync();
+        bench.HasTray = false;
+
+        bench.Window.Close();
+        bench.Settle();
+
+        Assert.Equal((true, WindowState.Minimized), (bench.Window.IsVisible, bench.Window.WindowState));
+    }
+
+    /// <summary>3.8.2: a window that is frozen for seconds looks like a crash, and people kill it before everything is undone.</summary>
+    [AvaloniaFact]
+    public async Task A_disconnect_that_takes_long_does_not_freeze_the_window()
+    {
+        await using var bench = await OpenAsync(Settings().With(SettingsRegistry.CloseToTray, false));
+        bench.Tell(Snapshots.Connected);
+        var undoing = new TaskCompletionSource();
+        bench.Connection.Undoing = undoing.Task;
+
+        Stage.Press(bench.Window, PhysicalKey.Enter, RawInputModifiers.Control);
+        bench.Tell(Snapshots.Disconnecting);
+        AssertItMoves();
+
+        // The same while the program ends.
+        bench.Window.Close();
+        bench.Settle();
+        Assert.Equal((true, false), (bench.Window.IsVisible, bench.HasLeft));
+        AssertItMoves();
+
+        undoing.SetResult();
+        await bench.Ending.RunAsync();
+        bench.Settle();
+        Assert.True(bench.HasLeft);
+
+        void AssertItMoves()
+        {
+            var before = Pictures.Bytes(bench.Picture());
+            bench.Window.Model.FoldCommand.Execute(null);
+            Assert.False(before.AsSpan().SequenceEqual(Pictures.Bytes(bench.Picture())));
+            Assert.Equal("Disconnecting", bench.Window.Model.StateText);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("hidden")]
+    [InlineData("minimized")]
+    [InlineData("open")]
+    public async Task A_second_start_shows_the_window(string before)
+    {
+        await using var bench = await OpenAsync();
+        if (before == "hidden") bench.Window.Close();
+        if (before == "minimized") bench.Window.WindowState = WindowState.Minimized;
+        bench.Settle();
+
+        await Task.Run(() => bench.App.Take("show"), TestContext.Current.CancellationToken);
+        bench.Settle();
+
+        Assert.Equal((true, WindowState.Normal), (bench.Window.IsVisible, bench.Window.WindowState));
+    }
+
+    [AvaloniaFact]
+    public async Task The_installer_can_end_it_and_nonsense_does_nothing()
+    {
+        await using var bench = await OpenAsync();
+        bench.App.Take("format c:");
+        bench.Settle();
+        Assert.DoesNotContain("undo", bench.Connection.Calls);
+
+        bench.App.Take("shutdown");
+        bench.Settle();
+        await bench.Ending.RunAsync();
+        bench.Settle();
+
+        Assert.Equal((true, "undone"), (bench.HasLeft, bench.Connection.Calls[^1]));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task A_start_in_the_tray_shows_no_window_only_where_a_tray_is(bool hasTray, bool isVisible)
+    {
+        await using var bench = await AppBench.OpenAsync(Settings());
+        bench.HasTray = hasTray;
+
+        await bench.App.OpenAsync(isInTray: true);
+        bench.Settle();
+
+        Assert.Equal(isVisible, bench.Window.IsVisible);
+        if (isVisible) Assert.Equal(WindowState.Minimized, bench.Window.WindowState);
+    }
+
+    /// <summary>A proxy left by a crash would make every try fail.</summary>
+    [AvaloniaFact]
+    public async Task It_cleans_up_first_and_connects_then()
+    {
+        await using var bench = await OpenAsync(Settings().With(SettingsRegistry.ConnectAtStart, true));
+
+        Assert.Equal(["clean up", "connect"], bench.Connection.Calls);
+        Assert.Equal(["repair Off"], bench.AutoStart);
+    }
+
+    [AvaloniaFact]
+    public async Task Without_that_setting_it_connects_only_when_somebody_asks()
+    {
+        await using var bench = await OpenAsync();
+        Assert.Equal(["clean up"], bench.Connection.Calls);
+
+        bench.Data.Settings.Update(settings => settings.With(SettingsRegistry.ConnectAtStart, true));
+        Assert.Equal(["clean up"], bench.Connection.Calls);
+    }
+
+    [AvaloniaFact]
+    public async Task Settings_that_cannot_work_right_now_are_seen_as_a_failure()
+    {
+        await using var bench = await OpenAsync(Settings().With(SettingsRegistry.ShareLan, true).With(SettingsRegistry.ShareInterface, "eth7"));
+
+        await bench.Window.Model.PressCommand.ExecuteAsync(null);
+        bench.Settle();
+
+        Assert.DoesNotContain("connect", bench.Connection.Calls);
+        Assert.Equal("Could not connect", bench.Window.Model.StateText);
+    }
+
+    [AvaloniaFact]
+    public async Task Only_a_new_choice_changes_the_start_with_the_computer()
+    {
+        await using var bench = await OpenAsync();
+        bench.AutoStart.Clear();
+
+        bench.Data.Settings.Update(settings => settings.With(SettingsRegistry.TextSize, 125));
+        bench.Settle();
+        bench.Data.Settings.Update(settings => settings.With(SettingsRegistry.StartWithComputer, StartWithComputer.Tray));
+        bench.Settle();
+        await bench.Ending.RunAsync();
+
+        Assert.Equal(["Tray"], bench.AutoStart);
+    }
+
+    /// <summary>#99: on Linux some desktops leave a window without any buttons.</summary>
+    [AvaloniaFact]
+    public async Task Only_Windows_gets_the_bar_of_the_app_and_only_if_it_is_wanted()
+    {
+        await using var bench = await OpenAsync();
+        Assert.Equal(OperatingSystem.IsWindows(), bench.Window.HasOwnBar);
+
+        bench.Data.Settings.Update(settings => settings.With(SettingsRegistry.SystemTitleBar, true));
+        bench.Settle();
+        Assert.False(bench.Window.HasOwnBar);
+    }
+
+    [AvaloniaFact]
+    public async Task The_place_of_the_window_is_remembered_and_that_it_was_full_too()
+    {
+        await using var bench = await OpenAsync();
+        bench.Window.Position = new PixelPoint(120, 90);
+        (bench.Window.Width, bench.Window.Height) = (900, 650);
+        bench.Settle();
+        Assert.Equal(new WindowPlace(120, 90, 900, 650, false), bench.Window.Place);
+
+        bench.Window.WindowState = WindowState.Maximized;
+        bench.Settle();
+        Assert.Equal(new WindowPlace(120, 90, 900, 650, true), bench.Window.Place);
+        bench.Window.WindowState = WindowState.Minimized;
+        bench.Settle();
+        await bench.Ending.RunAsync();
+
+        Assert.Equal(new WindowPlace(120, 90, 900, 650, true), await bench.ReadPlaceAsync());
+    }
+
+    private static AppSettings Settings() => Stage.Settings().With(SettingsRegistry.CloseToTray, true);
+
+    private static async Task<AppBench> OpenAsync(AppSettings? settings = null)
+    {
+        var bench = await AppBench.OpenAsync(settings ?? Settings());
+        await bench.App.OpenAsync(isInTray: false);
+        bench.Settle();
+        return bench;
+    }
+}

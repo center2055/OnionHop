@@ -50,7 +50,7 @@ internal static class Sizes
     /// <summary>The width of the circle inside its ring, where the feet of the letters stand.</summary>
     private static double RoomForWord(double radius, double top)
     {
-        var (inside, feet) = (radius - 11, top + 19 - radius);
+        var (inside, feet) = (radius - 8, top + 19 - radius);
         return Math.Floor(2 * Math.Sqrt((inside * inside) - (feet * feet)));
     }
 }

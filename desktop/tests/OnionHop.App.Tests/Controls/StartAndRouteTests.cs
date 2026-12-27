@@ -39,24 +39,44 @@ public sealed class StartAndRouteTests
 
     /// <summary>3.8.4: the word was cut off in languages with long words.</summary>
     [AvaloniaFact]
-    public void The_word_on_the_button_fits_in_every_language_and_size()
+    public void The_word_on_the_button_stays_inside_the_ring_in_every_language_and_size()
     {
         foreach (var language in Language.All)
         {
-            foreach (var (width, height) in new[] { (1000, 680), (760, 560), (1600, 1000) })
+            foreach (var (width, height) in new[] { (1000, 680), (760, 560), (1600, 1000), (600, 500) })
             {
-                foreach (var key in new[] { "start.connect", "start.cancel", "start.disconnect" })
-                {
-                    var button = new StartButton { Content = Texts.Of(language)[key] };
-                    Stage.Show(() => button, language.Code, width: width, height: height);
-                    var word = button.GetVisualDescendants().OfType<TextBlock>().Single();
+                var button = new StartButton();
+                Stage.Show(() => button, language.Code, width: width, height: height);
+                var sizes = Texts.Of(language).Keys.Where(key => key.StartsWith("start.", StringComparison.Ordinal)).Select(key => HeightOf(button, Texts.Of(language)[key])).ToList();
 
-                    Assert.False(word.TextLayout.TextLines.Any(line => line.HasCollapsed || line.HasOverflowed), $"{language.Code} {key} at {width}");
-                    Assert.True(word.TextLayout.TextLines.Count <= 2 && word.DesiredSize.Height + word.Margin.Top < button.Bounds.Height, $"{language.Code} {key} at {width}");
-                }
+                Assert.Equal(3, sizes.Count);
+                Assert.InRange(sizes[0], 12, 25);
+                Assert.All(sizes, size => Assert.Equal(sizes[0], size, 1));
             }
         }
+
+        static double HeightOf(StartButton button, string text)
+        {
+            button.Content = text;
+            Stage.Settle();
+            var word = button.GetVisualDescendants().OfType<TextBlock>().Single(part => part.Name == "Word");
+            var place = word.Bounds.WithX(0).WithY(0).TransformToAABB(word.TransformToVisual(button)!.Value);
+            var radius = button.Bounds.Width / 2;
+
+            // The feet of the letters stand at four fifths of the line.
+            var foot = new Point(place.Right, place.Top + (place.Height * 0.8)) - new Point(radius, radius);
+            Assert.True(Math.Sqrt((foot.X * foot.X) + (foot.Y * foot.Y)) < radius - 4, $"{text} leaves the ring of {button.Bounds.Width}.");
+            return place.Height;
+        }
     }
+
+    /// <summary>Without the dots below its letters the Persian word for bridge is another word.</summary>
+    [AvaloniaTheory]
+    [InlineData("route")]
+    [InlineData("rows")]
+    [InlineData("fields")]
+    public void No_text_loses_what_stands_below_its_line(string page) =>
+        Assert.DoesNotContain(Stage.Show(() => Gallery.Page(page, "fa"), "fa").GetVisualDescendants().OfType<TextBlock>(), text => text.ClipToBounds);
 
     [AvaloniaFact]
     public void Only_a_stop_that_opens_something_is_a_button()

@@ -50,10 +50,17 @@ internal sealed class AppBench : IAsyncDisposable
     public static async Task<AppBench> OpenAsync(AppSettings? settings = null, WindowPlace? place = null)
     {
         var folder = Directory.CreateTempSubdirectory("onionhop-app-");
-        var data = await UserData.OpenAsync(folder.FullName, Systems.Current, new NoProtection(), TimeProvider.System, _ => { });
+        var data = await ReadAsync(folder);
         data.Settings.Update(_ => settings ?? Stage.Settings());
         if (place is not null) data.Remember(place);
         return new AppBench(folder, data);
+    }
+
+    /// <summary>What the next start would find.</summary>
+    public async Task<WindowPlace?> ReadPlaceAsync()
+    {
+        await using var data = await ReadAsync(_folder);
+        return data.WindowPlace();
     }
 
     /// <summary>Shows a state of the connection at once.</summary>
@@ -82,6 +89,8 @@ internal sealed class AppBench : IAsyncDisposable
         App.Dispose();
         _folder.Delete(recursive: true);
     }
+
+    private static Task<UserData> ReadAsync(DirectoryInfo folder) => UserData.OpenAsync(folder.FullName, Systems.Current, new NoProtection(), TimeProvider.System, _ => { });
 
     private Task SetAutoStart(StartWithComputer choice)
     {

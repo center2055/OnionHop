@@ -13,7 +13,7 @@ public sealed class RoomTests
     [InlineData(760, 560, 1.5, "narrow small pico")]
     [InlineData(1300, 800, 1.0, "wide")]
     [InlineData(1500, 950, 1.0, "wide huge")]
-    [InlineData(1500, 950, 1.5, "")]
+    [InlineData(1500, 950, 1.5, "small")]
     public void Large_letters_leave_as_little_room_as_a_small_window(double width, double height, double scale, string words)
     {
         var room = Room.Of(width, height, scale);

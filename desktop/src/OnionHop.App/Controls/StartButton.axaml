@@ -18,9 +18,17 @@
               <c:Icon Canvas.Left="32" Canvas.Top="21" Width="36" Height="36" Data="{StaticResource PowerSign}" Field="100" Line="9" />
             </Canvas>
           </Viewbox>
-          <!-- The circle is narrower where the word stands. A long word gets smaller letters instead of leaving it. -->
+          <!--
+            The circle is narrower where the word stands. A long word gets smaller letters instead of leaving it, and the
+            others get the same, so that nothing jumps when the word changes. That is what the three that nobody sees are for.
+          -->
           <Viewbox MaxWidth="{DynamicResource StartWordWidth}" Margin="{DynamicResource StartWordPlace}" VerticalAlignment="Top" StretchDirection="DownOnly">
-            <TextBlock Name="Word" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" LineHeight="24" Text="{TemplateBinding Content}" />
+            <Panel TextElement.FontSize="16" TextElement.FontWeight="SemiBold" TextBlock.LineHeight="24">
+              <TextBlock Name="Word" HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}" Text="{TemplateBinding Content}" />
+              <TextBlock Opacity="0" Text="{DynamicResource start.connect}" />
+              <TextBlock Opacity="0" Text="{DynamicResource start.cancel}" />
+              <TextBlock Opacity="0" Text="{DynamicResource start.disconnect}" />
+            </Panel>
           </Viewbox>
         </Panel>
       </ControlTemplate>
