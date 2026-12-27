@@ -15,7 +15,9 @@ namespace OnionHop.Core.Covering;
 /// <param name="log">Gets why a try has failed.</param>
 internal sealed class TunnelProof(Func<WebWay, WebQuestion, CancellationToken, Task<WebAnswer>> ask, TimeProvider time, Action<string> log)
 {
-    private const int MostTries = 3, LargestPage = 1024 * 1024;
+    internal const int MostTries = 3;
+
+    private const int LargestPage = 1024 * 1024;
 
     /// <summary>What the site always says, so that no login page of a hotel passes for it.</summary>
     private const string OnThePage = "Tor Project";

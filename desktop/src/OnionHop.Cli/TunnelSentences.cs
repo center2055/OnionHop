@@ -10,7 +10,9 @@ internal static class TunnelSentences
     private const int MostNames = 8;
 
     /// <summary>Nothing for a connection without a tunnel.</summary>
-    public static IEnumerable<string> Of(ConnectionRequest request)
+    /// <param name="request">What the tunnel was made for.</param>
+    /// <param name="isCertain">Else somebody else has said that it is not, and nothing here may sound as if all were well.</param>
+    public static IEnumerable<string> Of(ConnectionRequest request, bool isCertain = true)
     {
         var apps = request.Coverage switch
         {
@@ -18,13 +20,14 @@ internal static class TunnelSentences
             Coverage.SomeApps some => some.Apps,
             _ => [],
         };
+        var leads = isCertain ? "leads" : "should lead";
         switch (request.Coverage)
         {
             case Coverage.WholeComputer:
-                yield return "The tunnel leads all programs into Tor. What Tor cannot carry, such as calls and some games, is stopped.";
+                yield return $"The tunnel {leads} all programs into Tor. What Tor cannot carry, such as calls and some games, is stopped.";
                 break;
             case Coverage.SomeApps:
-                yield return $"The tunnel leads only these programs into Tor: {Names(Apps(TrafficPath.Tor))}.";
+                yield return $"The tunnel {leads} only these programs into Tor: {Names(Apps(TrafficPath.Tor))}.";
                 break;
             default:
                 yield break;

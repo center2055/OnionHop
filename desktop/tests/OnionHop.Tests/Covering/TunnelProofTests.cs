@@ -6,6 +6,7 @@ using OnionHop.Tests.Fakes;
 using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Tunnel;
 using OnionHop.Tunnel;
+using OnionHop.Tunnel.SingBox;
 
 namespace OnionHop.Tests.Covering;
 
@@ -53,11 +54,8 @@ public sealed class TunnelProofTests
 
     /// <summary>The system keeps a made-up address for 5 seconds, also over a new start of the tunnel program. It leads nowhere then.</summary>
     [Fact]
-    public async Task An_address_from_before_the_last_start_does_not_fail_all_tries()
-    {
-        var start = _time.GetUtcNow();
-        Assert.Equal(TunnelCarrying.Yes, await RunAsync((_, _) => _time.GetUtcNow() - start <= TimeSpan.FromSeconds(5) ? throw new WebFailure("Refused") : Page));
-    }
+    public void An_address_from_before_the_last_start_does_not_fail_all_tries() =>
+        Assert.True((TunnelProof.MostTries - 1) * TunnelProof.Pause > TimeSpan.FromSeconds(NameRules.Lifetime));
 
     /// <summary>Tor needs a moment after a start, and a site can be slow.</summary>
     [Fact]

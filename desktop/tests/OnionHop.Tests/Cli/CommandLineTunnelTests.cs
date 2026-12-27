@@ -30,6 +30,19 @@ public sealed class CommandLineTunnelTests : IAsyncLifetime
         Assert.DoesNotContain(_bench.Calls.All, call => call.Contains("block", StringComparison.Ordinal) || call.StartsWith("set proxy", StringComparison.Ordinal));
     }
 
+    /// <summary>Two lines below each other must not say that it is not certain and that it is.</summary>
+    [Fact]
+    public async Task A_tunnel_that_nobody_is_certain_of_is_not_said_to_be_fine()
+    {
+        _bench.Connection.OnTunnelCheck = _ => Task.FromResult(TunnelCarrying.NotSure);
+
+        Assert.Equal(ExitCodes.Success, await _bench.RunAsync("connect", "--mode", "tun", "--hold", "off"));
+
+        Assert.Contains("It is not certain that everything goes through the tunnel.\n", _bench.Errors, StringComparison.Ordinal);
+        Assert.Contains("The tunnel should lead all programs into Tor.", _bench.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("The tunnel leads", _bench.Output, StringComparison.Ordinal);
+    }
+
     /// <summary>The path of a program shows the name of the user, so only its last part is said.</summary>
     [Fact]
     public void The_rules_of_the_settings_are_said()

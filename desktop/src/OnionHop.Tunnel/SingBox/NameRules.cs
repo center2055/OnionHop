@@ -11,7 +11,7 @@ internal static class NameRules
     public const string Network = "network";
 
     /// <summary>In seconds. Programs forget a made-up address soon after the tunnel has gone.</summary>
-    private const int Lifetime = 5;
+    public const int Lifetime = 5;
 
     /// <summary>
     /// How long a program waits for the real address, before the site goes through Tor like all others. The first answer

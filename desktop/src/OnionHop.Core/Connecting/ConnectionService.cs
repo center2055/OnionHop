@@ -117,7 +117,14 @@ public sealed class ConnectionService : IAsyncDisposable
     public async Task<Reason?> RepairAsync()
     {
         await CleanUpAsync().ConfigureAwait(false);
-        if (Current.RepairNeeded || Current.HasBlock) return await SendAsync<Reason?>(done => new Command.Repair(done)).ConfigureAwait(false);
+        if (Current.RepairNeeded || Current.HasBlock)
+        {
+            if (await SendAsync<Reason?>(done => new Command.Repair(done)).ConfigureAwait(false) is { } problem) return problem;
+
+            // The helper knows nothing of the proxy, so what is wrong with that one is still open.
+            await CleanUpAsync().ConfigureAwait(false);
+        }
+
         return Current.CleanUpNeeded ? new Reason(ReasonCode.NotUndone, "The proxy of the system") : null;
     }
 

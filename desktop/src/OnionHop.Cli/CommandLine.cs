@@ -177,7 +177,7 @@ internal sealed class CommandLine(CommandLineParts parts)
         }
 
         if (IsOver(result)) return Failure;
-        foreach (var line in TunnelSentences.Of(request)) Tell(line);
+        foreach (var line in TunnelSentences.Of(request, result.Tunnel == TunnelCarrying.Yes)) Tell(line);
         if (!holds || isPrompt)
         {
             await SeeAddressAsync(stop);

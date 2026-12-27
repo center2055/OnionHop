@@ -25,7 +25,7 @@ public sealed class TunnelLeftoversTests
 
         Assert.Null(await bench.Service.RepairAsync());
 
-        Assert.Equal(["ask for rights", "repair"], bench.Calls.All[^2..]);
+        Assert.Equal(["ask for rights", "repair"], bench.Calls.All[^4..^2]);
         Assert.Equal((false, false), (bench.Service.Current.CleanUpNeeded, bench.Service.Current.RepairNeeded));
     }
 
@@ -107,6 +107,24 @@ public sealed class TunnelLeftoversTests
 
         Assert.False(bench.Service.Current.CleanUpNeeded);
         Assert.DoesNotContain("ask for rights", bench.Calls.All);
+    }
+
+    /// <summary>The helper has nothing to do with the proxy, so its good news says nothing about that one.</summary>
+    [Fact]
+    public async Task After_a_repair_of_the_tunnel_a_proxy_that_is_still_wrong_is_told()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Proxy.OnRestore = () => throw new IOException("no");
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+        bench.Helper.Say(new HelperEvent.NotUndone("Dns"));
+        await bench.DisconnectAsync();
+
+        Assert.Equal(ReasonCode.NotUndone, (await bench.Service.RepairAsync())?.Code);
+        Assert.Equal((true, false), (bench.Service.Current.CleanUpNeeded, bench.Service.Current.RepairNeeded));
+
+        bench.Proxy.OnRestore = () => Task.CompletedTask;
+        Assert.Null(await bench.Service.RepairAsync());
+        Assert.False(bench.Service.Current.CleanUpNeeded);
     }
 
     /// <summary>The block of a helper that is gone locks the user out, and only a new helper can lift it.</summary>
