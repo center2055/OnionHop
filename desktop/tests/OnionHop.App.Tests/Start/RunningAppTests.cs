@@ -291,6 +291,43 @@ public sealed class RunningAppTests
         Assert.Equal(new WindowPlace(120, 90, 900, 650, true), await bench.ReadPlaceAsync());
     }
 
+    /// <summary>3.x always started with it open. The first window stays open here: it has to be saved at once and not at the end.</summary>
+    [AvaloniaFact]
+    public async Task A_folded_menu_is_still_folded_after_the_next_start()
+    {
+        await using var bench = await OpenAsync();
+        bench.Window.Model.FoldCommand.Execute(null);
+
+        await using var next = await AppBench.OpenAsync(place: await bench.ReadPlaceAsync());
+        Assert.True(next.Window.Model.IsMenuFolded);
+        next.Window.Show();
+        next.Settle();
+        next.Window.Model.FoldCommand.Execute(null);
+
+        await using var last = await AppBench.OpenAsync(place: await next.ReadPlaceAsync());
+        Assert.False(last.Window.Model.IsMenuFolded);
+    }
+
+    /// <summary>There the same button only opens the menu over the page for a moment.</summary>
+    [AvaloniaFact]
+    public async Task A_narrow_window_changes_nothing_about_the_menu_of_a_wide_one()
+    {
+        await using var bench = await AppBench.OpenAsync(place: new WindowPlace(0, 0, 760, 600, false) { MenuFolded = true });
+        bench.Window.Show();
+        bench.Settle();
+        bench.Window.Model.FoldCommand.Execute(null);
+        bench.Window.Model.FoldCommand.Execute(null);
+        bench.Window.Width = 1000;
+        bench.Settle();
+        Assert.True(bench.Window.Model.IsMenuFolded);
+
+        bench.Window.Model.FoldCommand.Execute(null);
+        bench.Window.Width = 760;
+        bench.Settle();
+        Assert.True(bench.Window.Model.IsMenuFolded);
+        Assert.Equal((760, false), (bench.Window.Place!.Width, bench.Window.Place.MenuFolded));
+    }
+
     private static AppSettings Settings() => Stage.Settings().With(SettingsRegistry.CloseToTray, true);
 
     private static async Task<AppBench> OpenAsync(AppSettings? settings = null, bool isInTray = false)

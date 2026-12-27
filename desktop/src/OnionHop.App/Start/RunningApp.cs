@@ -62,6 +62,12 @@ internal sealed class RunningApp : IDisposable
         _quit = new AsyncRelayCommand(QuitAsync);
         _tray = new Tray(app, _look, model, Window.Screens.Primary?.Scaling ?? 1, new RelayCommand(Window.BringToFront), _quit);
         parts.Data.Settings.Changed += OnSettingsChanged;
+
+        // At once and not only at the end, which a crash or a power cut never reaches.
+        model.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(ShellViewModel.WantsMenuFolded)) SavePlace();
+        };
     }
 
     public MainWindow Window { get; }
@@ -108,9 +114,14 @@ internal sealed class RunningApp : IDisposable
     public async ValueTask SaveAsync()
     {
         _parts.Data.Settings.Changed -= OnSettingsChanged;
-        if (Window.Place is { } place) _parts.Data.Remember(place);
+        SavePlace();
         await _autoStartWritten;
         await _parts.Data.DisposeAsync();
+    }
+
+    private void SavePlace()
+    {
+        if (Window.Place is { } place) _parts.Data.Remember(place);
     }
 
     /// <summary>Linux always has the bar of the system, because some desktops leave a window without any buttons (#99). macOS has its own way to draw them.</summary>

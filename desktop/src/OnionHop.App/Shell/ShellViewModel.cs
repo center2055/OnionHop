@@ -12,7 +12,6 @@ internal sealed partial class ShellViewModel : ObservableObject
     private readonly AppLook _look;
     private readonly StartStop _startStop;
     private Snapshot _now;
-    private bool _wantsFolded;
 
     public ShellViewModel(AppLook look, SnapshotSource source, StartStop startStop)
     {
@@ -56,8 +55,18 @@ internal sealed partial class ShellViewModel : ObservableObject
 
     public bool IsMenuOver { get; private set => SetProperty(ref field, value); }
 
+    /// <summary>What the user has chosen with the button above the menu. A narrow window changes nothing about it.</summary>
+    public bool WantsMenuFolded
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value)) OnPropertyChanged(nameof(IsMenuFolded));
+        }
+    }
+
     /// <summary>The page has the room beside a menu of signs only.</summary>
-    public bool IsMenuFolded => IsNarrow || _wantsFolded;
+    public bool IsMenuFolded => IsNarrow || WantsMenuFolded;
 
     public StateTone Tone => StateWord.Of(_now).Tone;
 
@@ -70,14 +79,8 @@ internal sealed partial class ShellViewModel : ObservableObject
     [RelayCommand]
     private void Fold()
     {
-        if (IsNarrow)
-        {
-            IsMenuOver = !IsMenuOver;
-            return;
-        }
-
-        _wantsFolded = !_wantsFolded;
-        OnPropertyChanged(nameof(IsMenuFolded));
+        if (IsNarrow) IsMenuOver = !IsMenuOver;
+        else WantsMenuFolded = !WantsMenuFolded;
     }
 
     /// <summary>Also after the page that was already open has been chosen again.</summary>

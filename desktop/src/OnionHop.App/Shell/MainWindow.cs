@@ -18,6 +18,7 @@ internal sealed class MainWindow : AppWindow
 {
     private readonly ShellView _view;
     private readonly CaptionButtons _captions;
+    private WindowPlace? _place;
 
     /// <param name="look">Colours, letters and language.</param>
     /// <param name="model">What the window shows.</param>
@@ -34,6 +35,7 @@ internal sealed class MainWindow : AppWindow
         Cover(_captions);
         HasOwnBar = hasOwnBar;
         model.IsNarrow = Room.IsNarrow;
+        model.WantsMenuFolded = saved?.MenuFolded == true;
         Put(saved);
         PositionChanged += (_, _) => NotePlaceLater();
         PropertyChanged += OnOwnPropertyChanged;
@@ -63,7 +65,7 @@ internal sealed class MainWindow : AppWindow
     }
 
     /// <summary>Where the window is when it does not fill the screen. Null: nobody knows yet.</summary>
-    public WindowPlace? Place { get; private set; }
+    public WindowPlace? Place => _place is null ? null : _place with { MenuFolded = Model.WantsMenuFolded };
 
     /// <summary>Brings it to the front, wherever it is: hidden, minimized or behind others.</summary>
     public void BringToFront()
@@ -132,7 +134,7 @@ internal sealed class MainWindow : AppWindow
         if (placing.IsMaximized) WindowState = WindowState.Maximized;
         if (placing.Corner is not { } corner) return;
         Position = corner;
-        Place = new WindowPlace(corner.X, corner.Y, Width, Height, placing.IsMaximized);
+        _place = new WindowPlace(corner.X, corner.Y, Width, Height, placing.IsMaximized);
     }
 
     private void OnOwnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
@@ -148,8 +150,8 @@ internal sealed class MainWindow : AppWindow
         () =>
         {
             if (!IsVisible) return;
-            if (WindowState == WindowState.Normal) Place = new WindowPlace(Position.X, Position.Y, ClientSize.Width, ClientSize.Height, Maximized: false);
-            else if (WindowState != WindowState.Minimized && Place is { } normal) Place = normal with { Maximized = true };
+            if (WindowState == WindowState.Normal) _place = new WindowPlace(Position.X, Position.Y, ClientSize.Width, ClientSize.Height, Maximized: false);
+            else if (WindowState != WindowState.Minimized && _place is { } normal) _place = normal with { Maximized = true };
         },
         DispatcherPriority.Background);
 }

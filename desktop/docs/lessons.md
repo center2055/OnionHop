@@ -153,6 +153,7 @@ the end of this page. A test makes sure that every issue the old program mention
 - [13] The address is large, and the buttons stay in one row under the state. (3.8.5)
 - [12] The icon beside the clock shows the state by its shape, not only by its colour. (#59)
 - [12] The window and its buttons fit on small and scaled screens, and it opens only on a screen that exists. (#67)
+- [12] The menu stays folded or open as the user left it, also after OnionHop was closed. (3.13)
 - [12] Linux draws the window buttons itself, so OnionHop draws none there. (#99)
 - [12] Number fields show their whole value. (#79)
 - [12] Every text follows the chosen text size. (3.12.1)
