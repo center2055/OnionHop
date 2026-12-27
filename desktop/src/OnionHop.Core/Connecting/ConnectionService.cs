@@ -28,7 +28,11 @@ public sealed class ConnectionService : IAsyncDisposable
     private Task _work = Task.CompletedTask;
     private Task _cancel = Task.CompletedTask;
     private ConnectionRequest? _next;
+    private Click? _click;
     private bool _closing;
+
+    /// <summary>The last click on Connect that went to a run. If that is just ending by itself, it never hears of it.</summary>
+    private sealed record Click(Task Taken, ConnectionRequest Request);
 
     internal ConnectionService(ConnectionParts parts)
     {
@@ -145,13 +149,14 @@ public sealed class ConnectionService : IAsyncDisposable
 
             case Command.Connect connect:
                 if (_stop is null) Start(connect.Request);
-                else if (TakesWishes) _run!.Post(new RunEvent.Change(connect.Request, new TaskCompletionSource<Reason?>()));
+                else if (TakesWishes) PassOn(connect.Request);
                 else _next = connect.Request;
                 connect.Taken.SetResult(true);
                 break;
 
             case Command.Apply apply:
                 if (_next is not null) _next = apply.Request;
+                if (_click is not null) _click = _click with { Request = apply.Request };
                 if (TakesWishes) Ask(new RunEvent.Change(apply.Request, apply.Answer), apply.Answer.Task, why => apply.Answer.TrySetResult(why));
                 else apply.Answer.SetResult(null);
                 break;
@@ -185,6 +190,13 @@ public sealed class ConnectionService : IAsyncDisposable
                 Finish(end);
                 break;
         }
+    }
+
+    private void PassOn(ConnectionRequest request)
+    {
+        var taken = new TaskCompletionSource<Reason?>();
+        _click = new Click(taken.Task, request);
+        _run!.Post(new RunEvent.Change(request, taken));
     }
 
     private void Ask(RunEvent question, Task answer, Action<Reason> giveUp)
@@ -223,6 +235,8 @@ public sealed class ConnectionService : IAsyncDisposable
         (_stop, _run) = (null, null);
         foreach (var question in _questions) question.GiveUp(end.Reason);
         _questions.Clear();
+        if (!byUser && _click is { Taken.IsCompleted: false }) _next ??= _click.Request;
+        _click = null;
         foreach (var done in _waitingForCleanUp) done.SetResult();
         _waitingForCleanUp.Clear();
         _parts.Log(run is null ? "Cleaned up" : $"Connection over: {end.Reason}");

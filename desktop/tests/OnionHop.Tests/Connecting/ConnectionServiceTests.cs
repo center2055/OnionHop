@@ -170,6 +170,45 @@ public sealed class ConnectionServiceTests
         Assert.Equal(["Tor is gone", "start Tor"], bench.Calls.All.SkipWhile(call => call != "Tor is gone").Take(2));
     }
 
+    /// <summary>The run is over and has not said so yet. In 3.x such a click did nothing.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_click_in_the_moment_of_a_failure_connects_again_unless_the_user_disconnects(bool thenDisconnect)
+    {
+        await using var bench = new ConnectionBench();
+        using var gate = new ManualResetEventSlim();
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bench.Engine.Script = session => session.Report(30);
+
+        // A slow page holds up the loop. So the click is in the queue before the news of the end.
+        bench.Service.Changed += shot =>
+        {
+            if (shot.State is not ConnectionState.Connecting { Now.Percent: 30 } || !held.TrySetResult()) return;
+            gate.Wait(TimeSpan.FromSeconds(10));
+        };
+        await bench.ConnectAsync();
+        await held.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        var clicked = bench.ConnectAsync();
+        var disconnected = thenDisconnect ? bench.DisconnectAsync() : Task.CompletedTask;
+        bench.Engine.Session.Exit(ReasonCode.ConfigRefused);
+        await bench.RunUntilAsync(_ => !bench.AreFilesInUse, step: 0);
+        bench.Engine.Script = session => session.Report(100);
+        gate.Set();
+        await Task.WhenAll(clicked, disconnected);
+
+        if (thenDisconnect)
+        {
+            Assert.IsType<ConnectionState.Off>(bench.Service.Current.State);
+            Assert.Single(bench.Engine.Starts);
+        }
+        else
+        {
+            await bench.UntilAsync<ConnectionState.Connected>();
+            Assert.Contains("Failed", bench.States);
+        }
+    }
+
     [Fact]
     public async Task The_last_click_counts()
     {
