@@ -69,8 +69,36 @@ The engines are tried with the real programs only on machines of GitHub: `.githu
 (branches `ci/v4-bridges-*`) runs `ci/bridges.sh`: it counts how many of the public bridges in `data/bridges` answer the
 bridge test, and loads new lists directly, through Tor and from Tor's bridge service. It prints numbers and never a bridge.
 
-The command line is tried there as people use it, as a service and with the real Tor: `.github/workflows/desktop-cli.yml`
-runs `ci/command-line.sh` when it is started by hand, or for a push to a branch `ci/v4-cli-*`.
+The command line is tried there as people use it: as a service, from a script, through public bridges and with ArtiHop.
+`.github/workflows/desktop-cli.yml` runs `ci/command-line.sh` when it is started by hand, or for a push to a branch
+`ci/v4-cli-*`.
+
+Whole connections with the real Tor and the real proxy setting are tried in the same way, from the click to the end:
+`.github/workflows/desktop-connection.yml` runs `ci/real-tor.sh RealConnectionTests RealTorTests`, by hand or for a push to
+a branch `ci/v4-loop-*`.
+
+## A connection
+
+It is made from four things: the computer (`ThisComputer` in Platform), the settings (`UserData`), the bridges
+(`BridgeSupply`) and the helper (`TunnelHost`). `ConnectionService` takes them, and `Connecting/RealParts.cs` is the one
+place that puts the rest together. The command line does it in `OpenConnection.cs`, and the window is to do the same.
+
+- Call `CleanUpAsync` once at the start of the program. It takes away what a crash has left.
+- `WhyNot(request)` says what this version cannot do yet, before anything starts. Today that is the tunnel.
+- `Settings/RequestFrom.cs` makes a request out of the settings, and it is the only place that knows both.
+- `Snapshot` says everything that is shown. Whoever shows it has no state of its own.
+- At the end close the service first, then the helper, the supply and the computer.
+
+What OnionHop asks by itself:
+
+- Before it is connected: three websites through Tor, to see whether data comes through and where it comes out. Two answers
+  are enough. Where Tor is blocked, first a few bridges directly, to see which ones answer.
+- When nothing comes through: a few large servers directly, to tell a computer without internet from a blocked Tor.
+- While it is connected: the same websites every five minutes and after a new route. If the exit changes during such a look,
+  a second one follows. Half a minute after the connect, and once a day, new lists of bridges.
+- The websites of the look are asked without a login, because a browser comes out where such a request does. Everything else
+  has a login of its own, so that Tor takes other relays for it.
+- `JoinedConnectionTests.cs` counts these visits. If you add one, that test has to know it.
 
 ## The command line
 
@@ -81,14 +109,11 @@ name and value of 3.13 is still in them. What V4 does not have any more is accep
   in each line.
 - It ends with 0 after a connection that the user ended, 1 if something did not work, 2 after a typing mistake and 130 if
   it was stopped before it was connected.
-- `status`, `watch`, `newnym`, `exit-country` and `proxy` work at the prompt that holds the connection.
+- `status`, `watch`, `newnym`, `exit-country` and `proxy` work at the prompt that holds the connection. They wait up to ten
+  seconds for the result, so that the next line of a script sees it.
 - The options are laid over the saved settings, and `Settings/RequestFrom.cs` in Core makes the connection out of them, as
   in the app. A choice that cannot count is said.
-- Every line of a log goes through `Log/Redactor.cs`.
-
-Whole connections with the real Tor and the real proxy setting are tried in the same way, from the click to the end:
-`.github/workflows/desktop-connection.yml` runs `ci/real-tor.sh RealConnectionTests RealTorTests`, by hand or for a push to
-a branch `ci/v4-loop-*`.
+- A computer without a desktop has no proxy setting. The connection stands all the same, and one line says so.
 
 ## Rules
 
@@ -100,7 +125,10 @@ a branch `ci/v4-loop-*`.
 - Only the helper changes the system or asks for administrator rights. An exception needs a line with its reason in
   `Guards/SystemChangeGuard.cs`.
 - Whoever asks a website uses `Net/RouteClient.cs` and names the way: through Tor, through the proxy of the user, or
-  directly. Nothing goes out by itself before Tor is connected.
+  directly. Nothing goes out by itself before Tor is connected, except what stands above under "A connection".
+- `Log/Redactor.cs` has the only list of what no text may show: bridges, relays, addresses, names of websites and the folder
+  of the user. `ThisComputer` cleans every line of the log with it, and `Reason` its detail. `EverySourceTests.cs` tries
+  every source.
 - Names that others rely on are in `src/OnionHop.Core/Contracts.cs`, for example files, pipes, rules and exit codes. Read
   who uses a name before you change it.
 - A comment says why, not what. A lesson from an old bug gets a comment or a test name with its issue number.
