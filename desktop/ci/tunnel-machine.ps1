@@ -34,7 +34,8 @@ function Get-State {
     Get-NetFirewallProfile | ForEach-Object { "firewall $($_.Name) $($_.Enabled), out $($_.DefaultOutboundAction)" }
     & $Netsh advfirewall firewall show rule name=all | Where-Object { $_ -match '^Rule Name:\s+(.+)$' } | ForEach-Object { $Matches[1].Trim() } | Group-Object | ForEach-Object { "firewall rule $($_.Name), $($_.Count) times" }
     Get-Process sing-box, OnionHopHelper, tor, lyrebird, conjure-client, OnionHopV3.Cli -ErrorAction SilentlyContinue | ForEach-Object { "program $($_.ProcessName)" }
-    Get-ChildItem "$env:ProgramFiles\OnionHop\helper" -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { "file of the helper $($_.Name)" }
+    # The lock is empty and stays, so that the next helper finds out whether another one is at work.
+    Get-ChildItem "$env:ProgramFiles\OnionHop\helper" -Recurse -File -Exclude helper.lock -ErrorAction SilentlyContinue | ForEach-Object { "file of the helper $($_.Name)" }
 }
 
 switch ($What) {

@@ -6,7 +6,7 @@ name: Desktop V4, tunnel with the real Tor on Windows
 # GitHub sends a mail for every failed run, so a red test never fails this one. Look at the summary: it says RED or GREEN.
 on:
   push:
-    branches: ["ci/v4-tunnel-2"]
+    branches: ["ci/v4-tunnel-2", "ci/v4-tunnel-real**"]
   workflow_dispatch:
 
 permissions:

@@ -181,7 +181,10 @@ public sealed class RealTunnelTests : IAsyncLifetime
         await _whole.UntilAsync(shot => shot.State is ConnectionState.Reconnecting, TimeToConnect);
         Assert.Single(Process.GetProcessesByName("sing-box"));
         await LeaveMarksAsync("a program in Tor after its end", TorCurl, isSeen: false);
-        foreach (var type in (string[])["A", "TXT", "MX"]) Say($"a question for {type} meanwhile: {await AskForNameAsync(type)}");
+        Say($"a question for A meanwhile: {await AskForNameAsync("A")}");
+        var refused = await AskForNameAsync("TXT");
+        Say($"a question for TXT meanwhile: {refused}");
+        Assert.Contains("Server failed", refused, StringComparison.OrdinalIgnoreCase);
         await OpenPageAsync(DirectCurl, isTor: false);
 
         var held = Stopwatch.GetTimestamp();
@@ -280,12 +283,12 @@ public sealed class RealTunnelTests : IAsyncLifetime
         await CurlAsync(program, $"http://[{Mark(isSeen, $"IPv6, {who}", number => $"2001:db8:77::{number:x}")}]/", "--max-time", "4");
     }
 
-    /// <summary>What the system says to a program that asks for a name of this kind, and after how long.</summary>
+    /// <summary>What the tunnel says to a program that asks for a name of this kind, and after how long. It waits for 15 s.</summary>
     private static async Task<string> AskForNameAsync(string type)
     {
         var began = Stopwatch.GetTimestamp();
         var name = Mark(isSeen: false, $"a question for {type} by a program in Tor");
-        var (_, text) = await RunAsync(Path.Combine(Environment.SystemDirectory, "nslookup.exe"), $"-type={type}", $"{name}.example.com");
+        var (_, text) = await RunAsync(Path.Combine(Environment.SystemDirectory, "nslookup.exe"), $"-type={type}", "-timeout=15", "-retry=1", $"{name}.example.com");
         var took = Stopwatch.GetElapsedTime(began);
 
         // Before the first empty line stands which server was asked.

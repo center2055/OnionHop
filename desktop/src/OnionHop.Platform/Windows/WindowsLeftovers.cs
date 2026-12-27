@@ -1,8 +1,9 @@
-using System.Net.NetworkInformation;
+using System.Diagnostics;
 using System.Runtime.Versioning;
 using System.Security;
 using Microsoft.Win32;
 using OnionHop.Core;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Platform.Windows;
 
@@ -17,8 +18,9 @@ internal static class WindowsLeftovers
 
     public static bool AreThere()
     {
-        // With an adapter it is a tunnel that stands, such as that of another user.
-        if (NetworkInterface.GetAllNetworkInterfaces().Any(adapter => adapter.Name == Contracts.TunnelAdapter.Name)) return false;
+        // Then they belong to a tunnel that stands, such as that of another user. The adapter does not tell: Windows still shows
+        // it for a while after everything has ended.
+        if (Process.GetProcessesByName(Path.GetFileNameWithoutExtension(ProtectedFolders.HelperName)).Length > 0) return false;
         try
         {
             using var rules = Registry.LocalMachine.OpenSubKey(Rules);

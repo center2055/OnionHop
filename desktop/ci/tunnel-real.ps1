@@ -37,10 +37,10 @@ function Check([string]$what, [bool]$isRight, [string]$seen = '') {
 
 # ---- the machine -------------------------------------------------------------------------------------------------------
 function Machine { & "$PSScriptRoot\tunnel-machine.ps1" @args }
-function Test-AsBefore([string]$after) {
+function Test-AsBefore([string]$after, [string]$butFor = '^$') {
     for ($try = 0; $try -lt 6; $try++) {
         $now = @(Machine state)
-        $difference = @(Compare-Object $script:Before $now)
+        $difference = @(Compare-Object $script:Before $now | Where-Object InputObject -NotMatch $butFor)
         if (-not $difference) { break }
         Start-Sleep -Seconds 2
     }
@@ -160,7 +160,10 @@ function Test-CommandLine {
     $killed = Get-Date
     while ((Get-Process OnionHopHelper, sing-box -ErrorAction SilentlyContinue) -and ((Get-Date) - $killed).TotalSeconds -lt 30) { Start-Sleep -Milliseconds 200 }
     Check "the helper ends by itself within 5 s, it took $([Math]::Round(((Get-Date) - $killed).TotalSeconds, 1)) s" (((Get-Date) - $killed).TotalSeconds -le 6)
-    Test-AsBefore 'after the end of the command line'
+    Test-AsBefore 'after the end of the command line, but for the search for a proxy' 'proxy (DefaultConnection|SavedLegacy)Settings'
+    $next = Start-Cli 'disconnect'
+    Check 'the next start ends with 0' ($next.WaitForExit(30000) -and $next.ExitCode -eq 0) "$($next.ExitCode) $(Get-Said)"
+    Test-AsBefore 'after the next start'
 
     Say '== The helper is killed while the tunnel stands'
     $hold = Start-Cli 'connect --mode tun --smart off'
@@ -174,7 +177,32 @@ function Test-CommandLine {
     Test-AsBefore 'after that disconnect'
 }
 
+# In a school or an office. Nothing may start before the answer is known.
+function Test-WithoutRights {
+    Say '== Somebody who is no administrator'
+    $bytes = New-Object byte[] 18
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $password = ConvertTo-SecureString ('Aa1!' + [Convert]::ToBase64String($bytes)) -AsPlainText -Force
+    New-LocalUser -Name 'normal' -Password $password | Out-Null
+    Add-LocalGroupMember -SID 'S-1-5-32-545' -Member 'normal' -ErrorAction SilentlyContinue
+    & icacls.exe $CommandLine /grant '*S-1-5-32-545:(OI)(CI)RX' /T /Q | Out-Null
+    & icacls.exe $Lab /grant '*S-1-5-32-545:(OI)(CI)M' /T /Q | Out-Null
+    [IO.File]::WriteAllLines("$Lab\normal.cmd", @('@echo off', "cd /d $Lab", "`"$Cli`" connect --mode tun > $Lab\out.txt 2> $Lab\err.txt", "> $Lab\code.txt echo %ERRORLEVEL%"))
+    Remove-Item "$Lab\out.txt", "$Lab\err.txt" -ErrorAction SilentlyContinue
+    $user = New-Object Management.Automation.PSCredential '.\normal', $password
+    $process = Start-Process "$env:SystemRoot\System32\cmd.exe" "/c $Lab\normal.cmd" -Credential $user -LoadUserProfile -WorkingDirectory $Lab -WindowStyle Hidden -PassThru
+    for ($i = 0; $i -lt 180 -and -not (Test-Path "$Lab\code.txt"); $i++) { Start-Sleep -Seconds 1 }
+    if (-not (Test-Path "$Lab\code.txt")) { & taskkill.exe /PID $process.Id /T /F | Out-Null }
+    $code = "$(Get-Content "$Lab\code.txt" -ErrorAction SilentlyContinue)".Trim()
+    Check 'it ends with 1' ($code -eq '1') $code
+    Check 'and says what to do' ((Get-Said) -match 'or use --mode proxy')
+    Show-Said "after $i s"
+    Test-AsBefore 'after that'
+}
+
 try {
+    # Else a mark stands before the first word that is sent to a program.
+    [Console]::InputEncoding = New-Object Text.UTF8Encoding $false
     New-Item -ItemType Directory -Force (Split-Path $Result), $Lab, "$Lab\tor", "$Lab\direct" | Out-Null
     Set-Content $Result @() -Encoding UTF8
     Set-Content $Marks 'never onionhop-not-there nothing, to see that the search works' -Encoding UTF8
@@ -200,12 +228,15 @@ try {
     Send-Marks 'a program without a tunnel' $TorCurl 'must'
     Test-AsBefore 'after nothing at all'
     Test-CommandLine
+    Test-WithoutRights
 
-    Say '== RealTunnelTests'
+    Say '== The tests'
     $env:ONIONHOP_REAL_TOR = $Programs
     $env:ONIONHOP_TUNNEL_LAB = $Lab
-    & "$Desktop\artifacts\bin\OnionHop.Tests\release\OnionHop.Tests.exe" -noLogo -noColor -showLiveOutput -method '*RealTunnelTests*' | Where-Object { $_.Trim() } | ForEach-Object { Say $_ }
-    Check 'the tests are green' ($LASTEXITCODE -eq 0)
+    foreach ($tests in '*RealTorTests.What_the_tunnel_asks_for*', '*RealTunnelTests*') {
+        & "$Desktop\artifacts\bin\OnionHop.Tests\release\OnionHop.Tests.exe" -noLogo -noColor -showLiveOutput -method $tests | Where-Object { $_.Trim() } | ForEach-Object { Say $_ }
+        Check "$tests is green" ($LASTEXITCODE -eq 0)
+    }
     Test-AsBefore 'after the tests'
 } catch {
     Check 'the script reached its end' $false "$($_.Exception.Message) $($_.InvocationInfo.PositionMessage)"
