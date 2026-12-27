@@ -11,14 +11,21 @@ namespace OnionHop.Core.Storage;
 /// <param name="isSecret">Only the user can read the file, and an old content is not kept.</param>
 internal sealed class SafeFile(string path, Action<string> log, bool isSecret = false)
 {
-    private readonly string _lastGood = path + ".last-good";
-    private readonly string _broken = path + ".broken";
+    private const string LastGood = ".last-good";
+    private const string Broken = ".broken";
+    private const string New = ".new";
+
+    private readonly string _lastGood = path + LastGood;
+    private readonly string _broken = path + Broken;
     private bool _isKnown;
 
     public string Name { get; } = Path.GetFileName(path);
 
     /// <summary>What files throw when the disk, another program or the rights are in the way.</summary>
     public static bool IsFromDisk(Exception error) => error is IOException or UnauthorizedAccessException;
+
+    /// <summary>The names of everything that can lie on the disk for one file.</summary>
+    public static IEnumerable<string> AllOf(string name) => [name, name + New, name + LastGood, name + Broken];
 
     /// <summary>Whether a damaged file was found since the program runs.</summary>
     public bool WasDamaged { get; private set; }
@@ -99,13 +106,13 @@ internal sealed class SafeFile(string path, Action<string> log, bool isSecret = 
 
         // Set while the file is made, so there is no moment in which others can read it.
         if (isSecret && !OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        using (var file = new FileStream(path + ".new", options))
+        using (var file = new FileStream(path + New, options))
         {
             file.Write(Encoding.UTF8.GetBytes(text));
             file.Flush(flushToDisk: true);
         }
 
         if (old is not null && File.Exists(path)) File.Copy(path, old, overwrite: true);
-        File.Move(path + ".new", path, overwrite: true);
+        File.Move(path + New, path, overwrite: true);
     }
 }
