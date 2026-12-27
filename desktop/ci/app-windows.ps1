@@ -158,12 +158,11 @@ Check "the place of the window is saved" $true (Test-Path "$saved/window-state.j
 if (Test-Path "$saved/crash-report.txt") { Say (Get-Content -Raw "$saved/crash-report.txt"); $script:failed = $true }
 
 Say "== New bridges after a failure"
-# This address belongs to nobody, so the only bridge never answers. The lists are taken away, because the connection above has
-# loaded new ones and nobody gets others within the hour.
-Remove-Item "$saved/public-bridges.json" -ErrorAction SilentlyContinue
+# This address belongs to nobody, so the only bridge never answers.
 Choose @{ "bridges.use" = "own"; "bridges.country" = "IR"; "connect.timeout" = "30" }
 Set-Content "$saved/bridges.json" '{"bridges": [{"text": "192.0.2.1:443 0123456789ABCDEF0123456789ABCDEF01234567"}]}'
-function Fails {
+function Fails { # The lists are taken away, because nobody gets new ones within the hour, and some have been loaded above.
+  Remove-Item "$saved/public-bridges.json" -ErrorAction SilentlyContinue
   Open
   WaitUntil 40 { Visible }
   Start-Sleep 2

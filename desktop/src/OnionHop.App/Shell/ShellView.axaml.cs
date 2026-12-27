@@ -22,7 +22,9 @@ internal sealed partial class ShellView : UserControl
         model.PropertyChanged += (_, change) =>
         {
             // Every page begins at its top, however far down the last one was read.
-            if (change.PropertyName == nameof(ShellViewModel.Page)) PageScroll.ScrollToHome();
+            if (change.PropertyName != nameof(ShellViewModel.Page)) return;
+            PageScroll.ScrollToHome();
+            Bridges.ScrollToTop();
         };
     }
 }

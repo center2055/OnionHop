@@ -21,13 +21,12 @@ start_desktop
 
 has() { [ "$(says_that "$1")" = yes ] || until_is "${2:-10}" yes says_that "$1"; } # has <what the page says> <seconds it may take>
 use() { # A button is pressed, a line of a list is chosen, and a field gets the keyboard.
-  python3 ci/read-window.py "$id" "$1" 2> "$work/use.txt"
+  timeout 30 python3 -W ignore ci/read-window.py "$id" "$1" 2> "$work/use.txt"
   check "'$1' can be used" 0 $?
   [ -s "$work/use.txt" ] && say "$(tail -1 "$work/use.txt" | sed 's/^/      /')"
   sleep 0.5
 }
-write() { xdotool search --onlyvisible --name '^OnionHop$' windowactivate --sync type --delay 40 "$1"; sleep 0.5; }
-tip() { python3 ci/read-window.py "$id" --tip "$1" 2> /dev/null; }
+write() { timeout 20 xdotool search --onlyvisible --name '^OnionHop$' windowactivate --sync type --delay 40 "$1"; sleep 0.5; }
 listens_at() { ss -ltnH | grep -c "127\.0\.0\.1:$1 "; }
 is_tor() { curl -s --max-time 60 --retry 3 --retry-all-errors -x "$1" https://check.torproject.org/api/ip | jq -r .IsTor; }
 
@@ -147,12 +146,12 @@ sleep 1
 use "Country, relay or fingerprint"
 write germ
 has 'Any relay in Germany' 60
-relay_name=$(says | sed -n '/^Any relay in Germany$/,$p' | grep -m1 -vxE 'Any relay in Germany|Tor chooses one of them\.')
+relay_name=$(says --lines | grep -xA1 'Any relay in Germany' | tail -1)
 use "$relay_name"
 check "the relay is saved" 1 "$(grep -cE '"route.exitRelay": "[0-9A-F]{40}"' "$choices")"
 picture relays-chosen
 press ctrl+1
-at_relay() { case "$(tip 'Exit: Germany')" in "$relay_name."*) echo yes ;; esac; }
+at_relay() { case "$(says --tip 'Exit: Germany')" in "$relay_name."*) echo yes ;; esac; }
 until_is 90 yes at_relay
 check "the exit is this relay" yes "$(at_relay)"
 check "and pages see an address in its country" Germany "$(country "$(through_tor https://check.torproject.org/api/ip | jq -r .IP)")"
@@ -174,19 +173,25 @@ use "Clear the search"
 picture logs
 use "Copy report"
 has 'Exactly this text is copied\..*'
-says | sed -n '/^OnionHop 3\./,/^Menu$/p' | sed '$d' > "$work/report.txt"
+says --text 'OnionHop 3.' > "$work/report.txt"
 check "the report is there" yes "$([ "$(wc -c < "$work/report.txt")" -gt 500 ] && echo yes)"
 use "Copy"
-is_copied() { timeout 10 xclip -selection clipboard -o 2> /dev/null | grep -q '^OnionHop 3\.' && echo yes || echo no; }
-until_is 10 yes is_copied
+first_words() { timeout 10 xclip -selection clipboard -o 2> /dev/null | head -c 11; }
+until_is 10 "OnionHop 3." first_words
 one_line() { tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//'; }
 check "exactly this text is copied" "$(one_line < "$work/report.txt" | sha256sum)" "$(timeout 10 xclip -selection clipboard -o | one_line | sha256sum)"
 check "the report is clean" "" "$(unclean "$work/report.txt")"
 picture report
 [ -z "$(unclean "$work/report.txt")" ] && say "$(sed 's/^/      /' "$work/report.txt")"
 press Escape
+press ctrl+Return
+has '.*OnionHop: Disconnected' 30
+check "the page goes on with the end" yes "$(says_that '.*OnionHop: Disconnected')"
+until_is 20 0 tors
+check "disconnected, the proxy is as before" "$before 0" "$(mode) $(tors)"
+picture logs-end
 
-# The window of the system asks where to. The log goes on meanwhile.
+# The window of the system asks where to.
 file="$work/exported-log.txt"
 use "Export"
 sleep 3
@@ -199,13 +204,9 @@ until_is 15 yes is_written
 check "the whole log is in the file" "1 1" "$(grep -c -m1 'OnionHop: Connected' "$file") $(grep -c -m1 'Bootstrapped 100%' "$file")"
 check "and it is clean" "" "$([ -e "$file" ] && unclean "$file")"
 picture logs-exported
-
-press ctrl+Return
-has '.*OnionHop: Disconnected' 30
-check "the page goes on with the end" yes "$(says_that '.*OnionHop: Disconnected')"
-until_is 20 0 tors
-check "disconnected, the proxy is as before" "$before 0" "$(mode) $(tors)"
-picture logs-end
+press ctrl+1
+has 'Your traffic is not going through Tor'
+check "after the window of the system the keys belong to the page again" yes "$(says_that 'Your traffic is not going through Tor')"
 timeout 40 "$app" --shutdown-existing > /dev/null 2>&1
 ends_with 0 "--shutdown-existing after all pages"
 report=~/.config/OnionHop-preview/crash-report.txt

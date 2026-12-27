@@ -13,6 +13,7 @@ using OnionHop.App.Shell;
 using OnionHop.App.Tests.Look;
 using OnionHop.App.Tests.Settings;
 using OnionHop.App.Tests.Start;
+using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
 
@@ -71,6 +72,30 @@ public sealed class BridgesViewTests
         Stage.Press(bench.Window, PhysicalKey.Escape);
 
         Assert.True(bench.Bridges.IsUsual);
+    }
+
+    /// <summary>#56, #69. After ten bridges were pasted the list stood at its end and stayed there, so the one in use was not to be seen.</summary>
+    [AvaloniaFact]
+    public async Task Whoever_comes_back_to_the_page_finds_the_bridge_in_use_on_top()
+    {
+        await using var bench = await OpenAsync();
+        bench.Data.Bridges.Update(_ => OwnBridges.Empty.With([.. BridgeSamples.Many(12).Split('\n').Select(line => new OwnBridge(line))]));
+        bench.Settle();
+        var table = Visible<BridgeTable>(bench).Single();
+        table.ScrollIntoView(11);
+        bench.Settle();
+        var used = bench.Bridges.Rows[4];
+        bench.Tell(BridgeSamples.Through(used.Bridge.Text));
+        bench.Settle();
+        Assert.NotEqual(used, Lines(bench)[0].DataContext);
+
+        bench.Window.Model.Page = PageKind.Home;
+        bench.Settle();
+        bench.Window.Model.Page = PageKind.Bridges;
+        bench.Settle();
+
+        Assert.Equal((used, true), (Lines(bench)[0].DataContext, used.Ui.IsInUse));
+        Assert.Equal(0, table.Scroll!.Offset.Y);
     }
 
     /// <summary>Also when no bridge uses them now, because the row says so.</summary>

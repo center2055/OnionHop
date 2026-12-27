@@ -31,11 +31,12 @@ proxy_port() { gsettings get "org.gnome.system.proxy.$1" port; } # proxy_port so
 picture() { import -window root "$shots/linux-$1.png"; }
 until_is() { local end=$((SECONDS + $1)) wanted=$2; shift 2; until [ "$("$@")" = "$wanted" ]; do [ $SECONDS -lt $end ] || return 1; sleep 0.25; done; }
 press() { # The search ends without the key if any window closes just then, for example a tooltip.
-  for _ in 1 2 3; do xdotool search --onlyvisible --name '^OnionHop$' windowactivate --sync key --clearmodifiers "$1" && return; sleep 0.5; done
+  for _ in 1 2 3; do timeout 10 xdotool search --onlyvisible --name '^OnionHop$' windowactivate --sync key --clearmodifiers "$1" && return; sleep 0.5; done
+  say "      '$1' was not pressed. In front is: $(xdotool getactivewindow getwindowname 2>&1 | head -1)"
 }
 
 # What the page says is read as a screen reader does it.
-says() { python3 ci/read-window.py "$id" 2> /dev/null; }
+says() { timeout 30 python3 -W ignore ci/read-window.py "$id" "$@" 2> /dev/null; }
 says_that() { says | grep -qxE "$1" && echo yes || echo no; }
 button() { python3 ci/read-window.py "$id" "$1" 2> "$work/button.txt"; check "the button '$1' can be pressed" 0 $?; }
 relay() { says | sed -n "s/^$1: //p" | head -1; } # relay <the word in front of it in its box>

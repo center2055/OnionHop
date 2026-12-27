@@ -1,9 +1,12 @@
 """Reads the window of a program on Linux as a screen reader does, or uses something in it.
 
-    python3 read-window.py <process>               every name in the window, one in a line
-    python3 read-window.py <process> <name>        uses the last part with this name, because a sheet lies over the page: a
-                                                   button is pressed, a line of a list is chosen, a field gets the keyboard
-    python3 read-window.py <process> --tip <name>  what the last part with this name says besides its name
+    python3 read-window.py <process>                  every name in the window, one in a line. Avalonia gives a part without
+                                                      a name the name of its kind, such as Border
+    python3 read-window.py <process> --lines          only the names of the lines of lists
+    python3 read-window.py <process> --text <words>   the whole last name that begins with these words, also if it is long
+    python3 read-window.py <process> --tip <name>     what the last part with this name says besides its name
+    python3 read-window.py <process> <name>           uses the last part with this name, because a sheet lies over the page: a
+                                                      button is pressed, a line of a list is chosen, a field gets the keyboard
 """
 import sys
 
@@ -39,17 +42,23 @@ def way_to_use(part):
 
 
 def main():
-    process, name = int(sys.argv[1]), sys.argv[-1] if len(sys.argv) > 2 else None
+    process, words = int(sys.argv[1]), sys.argv[2:]
+    wish = words[0] if words and words[0].startswith("--") else None
+    name = words[-1] if words else None
     desktop = Atspi.get_desktop(0)
     desktop.set_cache_mask(Atspi.Cache.NONE)
     programs = [ask(desktop.get_child_at_index, place) for place in range(desktop.get_child_count())]
     window = [part for program in programs if program is not None and ask(program.get_process_id) == process for part in parts(program)]
-    if name is None:
-        print(*filter(None, [ask(part.get_name) for part in window]), sep="\n")
+    if name is None or wish == "--lines":
+        print(*filter(None, [ask(part.get_name) for part in window if name is None or ask(part.get_role) == Atspi.Role.LIST_ITEM]), sep="\n")
+        return 0
+
+    if wish == "--text":
+        print(next((text for part in reversed(window) if (text := ask(part.get_name, otherwise="")).startswith(name)), ""))
         return 0
 
     named = [part for part in window if ask(part.get_name) == name]
-    if "--tip" in sys.argv:
+    if wish == "--tip":
         print(next(filter(None, [ask(part.get_description) for part in reversed(named)]), ""))
         return 0
 

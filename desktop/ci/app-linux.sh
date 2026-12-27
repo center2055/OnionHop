@@ -242,12 +242,11 @@ ends_with 130 "SIGINT while connecting"
 check "the proxy is as before" "$before" "$(mode)"
 
 say "== New bridges after a failure"
-# This address belongs to nobody, so the only bridge never answers. The lists are taken away, because the connection above has
-# loaded new ones and nobody gets others within the hour.
+# This address belongs to nobody, so the only bridge never answers.
 choose '{"bridges.use": "own", "bridges.country": "IR", "connect.timeout": "30"}'
 echo '{"bridges": [{"text": "192.0.2.1:443 0123456789ABCDEF0123456789ABCDEF01234567"}]}' > ~/.config/OnionHop-preview/bridges.json
-rm -f ~/.config/OnionHop-preview/public-bridges.json
-fails() {
+fails() { # The lists are taken away, because nobody gets new ones within the hour, and some have been loaded above.
+  rm -f ~/.config/OnionHop-preview/public-bridges.json
   open
   until_is 40 yes visible
   sleep 2
