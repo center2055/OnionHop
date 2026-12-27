@@ -98,7 +98,7 @@ internal sealed class ConnectionRun
         {
             if (link is null)
             {
-                if (await UnlessOvertakenAsync(ConnectAsync, () => _parts.Network.Facts.Current != _network, stop).ConfigureAwait(false) is not { } end) continue;
+                if (await NextRoundAsync(stop).ConfigureAwait(false) is not { } end) continue;
                 if (end.Link is null)
                 {
                     if (_worked is null || !IsWorthAnotherRound(end.Reason!)) return end.Reason!;
@@ -121,12 +121,30 @@ internal sealed class ConnectionRun
         }
     }
 
+    /// <summary>Null: something has happened after which it has to begin again.</summary>
+    private async Task<RoundEnd?> NextRoundAsync(CancellationToken stop)
+    {
+        // A round that was broken off leaves its engine behind, and nothing of the next one may run beside it.
+        await _run.Engine.StopAsync().ConfigureAwait(false);
+        if (_run.Cover.NeedsPermission(_request))
+        {
+            _run.Tell(now => now with { State = new ConnectionState.NeedsPermission() });
+
+            // Another network is no reason to ask again.
+            if (await UnlessOvertakenAsync(AskAsync, () => false, stop).ConfigureAwait(false) is not { } asked) return null;
+            if (asked.Reason is not null) return asked;
+        }
+
+        return await UnlessOvertakenAsync(ConnectAsync, () => _parts.Network.Facts.Current != _network, stop).ConfigureAwait(false);
+
+        async Task<RoundEnd> AskAsync(CancellationToken cancel) => new(null, await _run.Cover.AskPermissionAsync(cancel).ConfigureAwait(false));
+    }
+
     /// <summary>One round: from the network to an engine through which real data comes.</summary>
     private async Task<RoundEnd> ConnectAsync(CancellationToken cancel)
     {
         _network = _parts.Network.Facts.Current;
         _run.Ways.Begin();
-        if (await _run.Cover.AskPermissionAsync(_request, cancel).ConfigureAwait(false) is { } refused) return RoundEnd.Failed(refused);
 
         Show(new ConnectionState.Preparing(PrepareStep.Network));
         var plan = _run.Ways.Plan(_request, _worked);

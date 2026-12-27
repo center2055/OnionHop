@@ -171,7 +171,7 @@ internal sealed class Watcher : IAsyncDisposable
     private async Task<(Reason? Problem, WatchEnd? End)> ChangeAsync(ConnectionRequest wanted)
     {
         var change = RequestChange.Between(_request, wanted);
-        if (change.Cover && await _run.Cover.AskPermissionAsync(wanted, _over.Token).ConfigureAwait(false) is { } refused)
+        if (_run.Cover.NeedsPermission(wanted) && await _run.Cover.AskPermissionAsync(_over.Token).ConfigureAwait(false) is { } refused)
         {
             ShowLink();
             return (refused, null);

@@ -257,6 +257,50 @@ public sealed class ConnectionTriesTests
         Assert.Equal(new { Worked = (Transport?)null, Failed = 0 }, PastOf(bench, "??/home"));
     }
 
+    /// <summary>The test of the bridges and the question for rights are no work for a computer where an old engine still tries.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Tries_that_begin_again_first_end_the_old_engine(bool byNetwork)
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session => session.Report(bench.Engine.Starts.Count == 1 ? 50 : 100);
+        var request = ConnectionBench.Bridges(BridgePolicy.Always, "RU");
+        await bench.ConnectAsync(request);
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting { Now.Percent: 50 });
+        var before = bench.Calls.All.Length;
+        if (byNetwork) bench.Network.MoveTo(new NetworkKey("other"));
+        else Assert.Null(await bench.Service.ApplyAsync(request with { Coverage = new Coverage.WholeComputer([]) }));
+
+        await bench.UntilAsync<ConnectionState.Connected>();
+
+        string[] again = byNetwork ? ["test bridges", "start Tor"] : ["ask for rights", "test bridges", "start Tor"];
+        Assert.Equal(["stop Tor", "Tor is gone", .. again], bench.Calls.All[before..].Take(2 + again.Length));
+    }
+
+    /// <summary>The window of the system would close and open again under the mouse.</summary>
+    [Fact]
+    public async Task A_change_of_the_network_does_not_ask_twice_for_rights()
+    {
+        await using var bench = new ConnectionBench();
+        var (asked, answer) = (new TaskCompletionSource(), new TaskCompletionSource());
+        bench.Helper.OnCall = async (call, cancel) =>
+        {
+            if (call != "ask for rights") return;
+            asked.TrySetResult();
+            await answer.Task.WaitAsync(cancel);
+        };
+        await bench.ConnectAsync(ConnectionBench.Whole);
+        await asked.Task;
+        bench.Network.MoveTo(new NetworkKey("other"));
+        await Task.Delay(20, TestContext.Current.CancellationToken); // Time for a second question that would be wrong.
+        answer.SetResult();
+        await bench.UntilAsync<ConnectionState.Connected>();
+
+        Assert.Single(bench.Calls.All, call => call == "ask for rights");
+        Assert.Equal(Transport.Direct, bench.Memory.Load().In("??/other", bench.Time.GetUtcNow()).Worked);
+    }
+
     [Fact]
     public async Task News_about_the_same_network_do_not_disturb_the_tries()
     {

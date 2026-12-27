@@ -24,14 +24,14 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
 
     public RoutingPlan? TunnelPlan => _tunnel.Plan;
 
-    /// <summary>Asks for the rights that the tunnel needs, before anything else happens. All other ways need none (#84).</summary>
-    public async Task<Reason?> AskPermissionAsync(ConnectionRequest request, CancellationToken cancel)
+    /// <summary>Whether the user has to be asked for admin rights first. All ways but the tunnel need none (#84).</summary>
+    public bool NeedsPermission(ConnectionRequest request) => !_hasPermission && NeedsTunnel(request);
+
+    public async Task<Reason?> AskPermissionAsync(CancellationToken cancel)
     {
-        if (_hasPermission || !NeedsTunnel(request)) return null;
-        tell(now => now with { State = new ConnectionState.NeedsPermission() });
-        if (await parts.Tunnel.Host.AskPermissionAsync(cancel).ConfigureAwait(false) is { } refused) return refused;
-        _hasPermission = true;
-        return null;
+        var refusal = await parts.Tunnel.Host.AskPermissionAsync(cancel).ConfigureAwait(false);
+        _hasPermission = refusal is null;
+        return refusal;
     }
 
     /// <summary>What has to stand before Tor starts: the ports, and with the block the tunnel, so that nothing gets out at all until Tor is there.</summary>
