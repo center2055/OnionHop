@@ -25,6 +25,9 @@ internal sealed class Watcher : IAsyncDisposable
 
     private static readonly TimeSpan BetweenLooks = TimeSpan.FromMinutes(5);
 
+    /// <summary>While nobody is certain that the tunnel carries.</summary>
+    private static readonly TimeSpan BetweenLooksAtTunnel = TimeSpan.FromMinutes(1);
+
     /// <summary>A program that makes Tor go back and forth between relays must not set off a look each time.</summary>
     private static readonly TimeSpan BetweenOtherExits = TimeSpan.FromSeconds(10);
 
@@ -141,7 +144,7 @@ internal sealed class Watcher : IAsyncDisposable
 
         // Another network has other names for the devices at home. By now it has settled.
         if (!_run.Cover.FitsTunnel(_needs with { Request = _request, SearchDomains = _run.Parts.Network.Facts.SearchDomains })) return new WatchEnd.Changed(_request, KeepsEngine: true);
-        BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, before: null, cancel));
+        BeginLook(cancel => _check.RunAgainAsync(_link, _request.Expert.SocksPort, cancel));
         return null;
     }
 
@@ -278,7 +281,7 @@ internal sealed class Watcher : IAsyncDisposable
         if (look.Problem is null)
         {
             (_looksWithoutInternet, _run.OfflineSince) = (0, null);
-            _nextLook = now + BetweenLooks;
+            _nextLook = now + (_run.Cover.IsTunnelUncertain ? BetweenLooksAtTunnel : BetweenLooks);
             (_exit, _route) = (look.Exit, look.Route);
             if (look.IsExitUncertain) (_isOtherExit, _nextOtherExit) = (true, now + BetweenOtherExits);
             ShowLink();

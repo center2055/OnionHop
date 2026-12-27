@@ -25,6 +25,7 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     private volatile bool _isTorReady;
     private volatile bool _hasPermission;
     private volatile bool _isComingBack;
+    private volatile bool _isUncertain;
 
     /// <summary>
     /// Whether the helper has said that the tunnel runs. Only then its end is news. Like the next two it changes only when it
@@ -77,6 +78,9 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     /// tunnel is back leads to the check, with all the patience that Tor needs then.
     /// </summary>
     public bool IsComingBack => _isComingBack;
+
+    /// <summary>The last look saw no page, but the request arrived in Tor. A site that is down looks the same.</summary>
+    public bool IsUncertain => _isUncertain;
 
     /// <summary>Asks the user. Not if the tunnel has just been lost: that ends the connection, and the question would be for nothing.</summary>
     public async Task<Reason?> AskPermissionAsync(CancellationToken cancel)
@@ -162,6 +166,7 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     public async Task<Reason?> CheckAsync(CancellationToken cancel)
     {
         _isComingBack = false;
+        _isUncertain = false;
         if (_standing is not { } standing) return null;
         while (true)
         {
@@ -179,7 +184,9 @@ internal sealed class TunnelKeeper : IAsyncDisposable
                 if (lost is null && isOver) _tell(now => now with { Tunnel = carrying });
             }).WaitAsync(cancel).ConfigureAwait(false);
             if (lost is not null) return lost;
-            if (isOver) return carrying == TunnelCarrying.No ? new Reason(ReasonCode.TunnelNotCarrying) : null;
+            if (!isOver) continue;
+            _isUncertain = carrying == TunnelCarrying.NotSure;
+            return carrying == TunnelCarrying.No ? new Reason(ReasonCode.TunnelNotCarrying) : null;
         }
     }
 

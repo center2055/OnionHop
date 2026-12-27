@@ -36,6 +36,9 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
     /// <summary>A new plan is in place and the news about it is on its way, with which Tor goes on.</summary>
     public bool IsTunnelComingBack => _tunnel.IsComingBack;
 
+    /// <summary>Whether it is still open that the tunnel carries.</summary>
+    public bool IsTunnelUncertain => _tunnel.IsUncertain;
+
     /// <summary>Why programs cannot be led into Tor in this way at all. Null: it can be tried.</summary>
     public static Reason? WhyNot(ConnectionRequest request, TunnelParts tunnel) => NeedsTunnel(request) ? tunnel.WhyNot(request) : null;
 

@@ -156,21 +156,51 @@ public sealed class ConnectionTunnelTests
         Assert.All(bench.Shown.SkipWhile(shot => shot.State is not ConnectionState.Connected), shot => Assert.True(shot.TrafficBlocked));
     }
 
-    [Theory]
-    [InlineData(TunnelCarrying.No)]
-    [InlineData(TunnelCarrying.NotSure)]
-    public async Task A_tunnel_through_which_nothing_comes_is_never_called_connected(TunnelCarrying seen) // (#83)
+    [Fact]
+    public async Task A_tunnel_through_which_nothing_comes_is_never_called_connected() // (#83)
     {
-        await using var bench = new ConnectionBench { OnTunnelCheck = _ => Task.FromResult(seen) };
-        if (seen == TunnelCarrying.No)
-        {
-            Assert.Equal(ReasonCode.TunnelNotCarrying, (await bench.FailedAsync(ConnectionBench.Whole)).Code);
-            Assert.DoesNotContain("Connected", bench.States);
-        }
-        else
-        {
-            Assert.Equal(TunnelCarrying.NotSure, (await bench.ConnectedAsync(ConnectionBench.Whole)).Tunnel);
-        }
+        await using var bench = new ConnectionBench { OnTunnelCheck = _ => Task.FromResult(TunnelCarrying.No) };
+
+        Assert.Equal(ReasonCode.TunnelNotCarrying, (await bench.FailedAsync(ConnectionBench.Whole)).Code);
+        Assert.DoesNotContain("Connected", bench.States);
+    }
+
+    /// <summary>The site of the check can be down, and that is no reason to end a connection. But it is said, and does not stay open.</summary>
+    [Theory]
+    [InlineData(TunnelCarrying.Yes)]
+    [InlineData(TunnelCarrying.No)]
+    public async Task A_tunnel_that_nobody_is_certain_of_is_looked_at_again_until_somebody_is(TunnelCarrying inTheEnd)
+    {
+        await using var bench = new ConnectionBench();
+        var looks = 0;
+        bench.OnTunnelCheck = _ => Task.FromResult(++looks <= 3 ? TunnelCarrying.NotSure : inTheEnd);
+        Assert.Equal(TunnelCarrying.NotSure, (await bench.ConnectedAsync(ConnectionBench.Whole)).Tunnel);
+
+        var shot = await bench.RunUntilAsync(shot => shot is { Tunnel: TunnelCarrying.Yes } or { State: ConnectionState.Failed });
+
+        Assert.Equal(4, looks);
+        if (inTheEnd == TunnelCarrying.Yes) Assert.IsType<ConnectionState.Connected>(shot.State);
+        else Assert.Equal(ReasonCode.TunnelNotCarrying, Assert.IsType<ConnectionState.Failed>(shot.State).Report.Main.Code);
+
+        // From then on nobody asks for that site any more.
+        await bench.RunForAsync(200);
+        Assert.Equal(4, looks);
+    }
+
+    /// <summary>Then the tunnel cannot show a page either, and only a new Tor helps.</summary>
+    [Fact]
+    public async Task If_Tor_is_dead_an_uncertain_tunnel_is_not_blamed_for_it()
+    {
+        await using var bench = new ConnectionBench();
+        bench.OnTunnelCheck = _ => Task.FromResult(TunnelCarrying.NotSure);
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+        bench.OnTunnelCheck = _ => Task.FromResult(bench.Engine.Starts.Count == 1 ? TunnelCarrying.No : TunnelCarrying.Yes);
+        bench.OnCheck = _ => Task.FromResult(bench.Engine.Starts.Count == 1 ? new Reason(ReasonCode.NoTraffic) : null);
+
+        await bench.RunUntilAsync(shot => shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes });
+
+        Assert.DoesNotContain("Failed", bench.States);
+        Assert.Equal(2, bench.Engine.Starts.Count);
     }
 
     /// <summary>Its lines hold addresses and sites, so they go where they are cleaned.</summary>
