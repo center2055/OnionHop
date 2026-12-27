@@ -44,17 +44,20 @@ internal static class HomeStrips
 
         // It has worked and something else has failed since then.
         if (home.Failure is not null && tries is [{ Result: AttemptResult.Works }]) return [];
-        var cells = tries.Select(attempt => new StripCell(BridgeKinds.NameOf(attempt.Way.Transport, texts), ResultOf(attempt, home, texts), IsRunning: attempt.Result == AttemptResult.Running));
+        var cells = tries.Select(attempt => new StripCell(BridgeKinds.NameOf(attempt.Way.Transport, texts), ResultOf(attempt, home, texts), IsRunning: IsRunning(attempt, home)));
         return home.State is ConnectionState.Reconnecting { NextTry: { } next }
             ? [.. cells, new StripCell(texts["tries.next"], texts.Language.Clock(next - home.Facts.Now))]
             : [.. cells];
     }
 
+    /// <summary>When everything ends in the middle of a try, nobody says of the try that it has ended too.</summary>
+    private static bool IsRunning(Attempt attempt, HomeCase home) => attempt.Result == AttemptResult.Running && home.Way is not null;
+
     private static string ResultOf(Attempt attempt, HomeCase home, Texts texts)
     {
         var percent = texts.Language.Percent(attempt.Percent);
         if (attempt.Result == AttemptResult.Works) return texts["tries.lost"];
-        if (attempt.Result == AttemptResult.Failed)
+        if (!IsRunning(attempt, home))
         {
             return attempt.Percent == 0 || attempt.Reason?.Code is ReasonCode.NothingAnswered or ReasonCode.NoConnectionToBridge ? texts["tries.silent"] : texts.Say("tries.stopped", percent);
         }

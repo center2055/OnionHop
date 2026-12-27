@@ -185,7 +185,7 @@
           <Button Name="MoreSettings" Grid.Column="1" VerticalAlignment="Center" Classes="link" Command="{Binding OpenPageCommand}" CommandParameter="{x:Static s:PageKind.Settings}" Content="{DynamicResource connection.more}" ContentTemplate="{StaticResource LeadsOn}" />
         </Grid>
         <UniformGrid Name="Picks" ColumnSpacing="{DynamicResource PicksGap}" RowSpacing="8">
-          <c:PickField Name="ModeField" Title="{DynamicResource mode.title}" Hint="{Binding Ui.Mode.Hint}" IsOpen="{Binding Choices.IsModeOpen}" Text="{Binding Ui.Mode.Text}">
+          <c:PickField Name="ModeField" Title="{DynamicResource mode.title}" Classes.live="{Binding Ui.Mode.IsLive}" Hint="{Binding Ui.Mode.Hint}" IsOpen="{Binding Choices.IsModeOpen}" Text="{Binding Ui.Mode.Text}">
             <StackPanel>
               <c:ChoiceList AutomationProperties.Name="{DynamicResource mode.title}" ItemsSource="{Binding Choices.Modes}" TakenCommand="{Binding Choices.CloseCommand}" Value="{Binding Choices.Mode}" />
               <Button Classes="more" Command="{Binding OpenPageCommand}" CommandParameter="{x:Static s:PageKind.Apps}" Content="{DynamicResource mode.chooseApps}" />

@@ -15,13 +15,13 @@ internal static class HomePicks
     public static HomePick Mode(HomeCase home, Texts texts)
     {
         var mode = home.Settings.Get(SettingsRegistry.Coverage);
-        var apps = home.Settings.Get(SettingsRegistry.Apps).Count(rule => rule.Path == TrafficPath.Tor);
-        return mode switch
+        if (mode != home.Mode) return new HomePick(NameOf(mode, texts), texts.Say("exit.now", NameOf(home.Mode, texts)), IsLive: true);
+        return new HomePick(NameOf(mode, texts), mode switch
         {
-            CoverageMode.Apps => new HomePick(texts["mode.apps"], texts.Count("mode.appsHint", apps)),
-            CoverageMode.Computer => new HomePick(texts["mode.computer"], texts["mode.computerHint"]),
-            _ => new HomePick(texts["mode.browser"], texts["mode.browserHint"]),
-        };
+            CoverageMode.Apps => texts.Count("mode.appsHint", home.Settings.Get(SettingsRegistry.Apps).Count(rule => rule.Path == TrafficPath.Tor)),
+            CoverageMode.Computer => texts["mode.computerHint"],
+            _ => texts["mode.browserHint"],
+        });
     }
 
     public static HomePick Exit(HomeCase home, Texts texts)
@@ -66,8 +66,7 @@ internal static class HomePicks
     public static HomeSwitch Protection(HomeCase home, Texts texts)
     {
         var settings = home.Settings;
-        var mode = settings.Get(SettingsRegistry.Coverage);
-        if (mode == CoverageMode.Browser)
+        if (home.Mode == CoverageMode.Browser)
         {
             var place = HomeText.PlaceOfPort(settings.Get(SettingsRegistry.SocksPort));
             return home.Facts.HasSystemProxy
@@ -76,16 +75,16 @@ internal static class HomePicks
         }
 
         // Only Windows knows from which program a connection comes when it decides whether to block it.
-        return mode == CoverageMode.Apps && home.Facts.System != SystemKind.Windows
+        return home.Mode == CoverageMode.Apps && home.Facts.System != SystemKind.Windows
             ? new HomeSwitch(IsBlock: true, texts["protect.block"], texts["protect.blockNot"], IsOn: false, CanChange: false)
             : new HomeSwitch(IsBlock: true, texts["protect.block"], texts["protect.blockHint"], settings.Get(SettingsRegistry.Block));
     }
 
     public static ImmutableArray<Choice> Modes(Texts texts) =>
     [
-        new(CoverageMode.Browser, texts["mode.browser"], texts["mode.browserLong"]),
-        new(CoverageMode.Apps, texts["mode.apps"], texts["mode.appsLong"]),
-        new(CoverageMode.Computer, texts["mode.computer"], texts["mode.computerLong"]),
+        new(CoverageMode.Browser, NameOf(CoverageMode.Browser, texts), texts["mode.browserLong"]),
+        new(CoverageMode.Apps, NameOf(CoverageMode.Apps, texts), texts["mode.appsLong"]),
+        new(CoverageMode.Computer, NameOf(CoverageMode.Computer, texts), texts["mode.computerLong"]),
     ];
 
     /// <summary>The kinds of bridges stand below this list, so the last line only opens them.</summary>
@@ -114,4 +113,11 @@ internal static class HomePicks
             .Select(country => new Choice(country.Code, country.Name, Aside: language.Number(country.Exits)));
         return search.Trim().Length > 0 ? [.. countries] : [new Choice("", texts["exit.auto"], texts["exit.autoLong"]), .. countries];
     }
+
+    private static string NameOf(CoverageMode mode, Texts texts) => texts[mode switch
+    {
+        CoverageMode.Apps => "mode.apps",
+        CoverageMode.Computer => "mode.computer",
+        _ => "mode.browser",
+    }];
 }

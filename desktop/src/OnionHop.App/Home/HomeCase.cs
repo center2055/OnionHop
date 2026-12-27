@@ -52,12 +52,21 @@ internal sealed record HomeCase(Snapshot Now, AppSettings Settings, HomeFacts Fa
         Coverage.Browser => IsProxyMissing ? Covered.Ports : Covered.Browser,
         Coverage.SomeApps => Covered.Apps,
         Coverage.WholeComputer => Covered.Computer,
-        _ => Settings.Get(SettingsRegistry.Coverage) switch
+        _ => Mode switch
         {
             CoverageMode.Apps => Covered.Apps,
             CoverageMode.Computer => Covered.Computer,
             _ => Settings.Get(SettingsRegistry.ProxyScope) == ProxyScope.Local || !Facts.HasSystemProxy ? Covered.Ports : Covered.Browser,
         },
+    };
+
+    /// <summary>What was chosen, unless this connection covers something else: only the browser this time, or a choice that it has not taken yet.</summary>
+    public CoverageMode Mode => Now.Coverage switch
+    {
+        null => Settings.Get(SettingsRegistry.Coverage),
+        Coverage.SomeApps => CoverageMode.Apps,
+        Coverage.WholeComputer => CoverageMode.Computer,
+        _ => CoverageMode.Browser,
     };
 
     /// <summary>The browser was meant to follow the proxy of the system, but that does not lead to us.</summary>

@@ -52,6 +52,35 @@ public sealed class HomePartsTests
         Assert.Equal(["Snowflake connection lost", "Snowflake stopped at 10%", "Next try 0:40"], Tries(now));
     }
 
+    /// <summary>A failure can come in the middle of a try. Its time went on then, although nothing ran any more.</summary>
+    [Fact]
+    public void A_try_ends_when_everything_ends()
+    {
+        var running = Homes.Try(Homes.Snowflake, AttemptResult.Running, 34);
+        var pause = Homes.In(new ConnectionState.Reconnecting(new Reason(ReasonCode.EngineStopped), Now: null, NextTry: null)) with { Attempts = [running] };
+
+        Assert.All([Homes.Failed(ReasonCode.EngineStopped, running), pause], now =>
+        {
+            var cell = Assert.Single(Homes.Show(now).Strip.Cells);
+            Assert.Equal(("Snowflake", "stopped at 34%", false), (cell.Title, cell.Value, cell.IsRunning));
+        });
+    }
+
+    /// <summary>"Only my browser this time" leaves the settings alone. The page said then that the whole computer is covered and that nothing leaves without Tor.</summary>
+    [Fact]
+    public void A_connection_that_covers_something_else_than_what_is_chosen_says_so()
+    {
+        var settings = Homes.Settings(CoverageMode.Computer).With(SettingsRegistry.Block, true);
+
+        var once = Homes.Show(Homes.Connected(new Coverage.Browser()) with { SystemProxyOn = true }, settings);
+        Assert.Equal(("Whole computer", "Now: Only your browser", true), (once.Mode.Text, once.Mode.Hint, once.Mode.IsLive));
+        Assert.Equal((false, "System proxy", true), (once.Protection.IsBlock, once.Protection.Title, once.Protection.IsOn));
+
+        var usual = Homes.Show(Homes.Connected(new Coverage.WholeComputer([])), settings);
+        Assert.Equal(("TUN/VPN mode. Needs admin rights.", false, true), (usual.Mode.Hint, usual.Mode.IsLive, usual.Protection.IsBlock));
+        Assert.Equal((false, true), (Homes.Show(Snapshots.Off, settings).Mode.IsLive, Homes.Show(Snapshots.Off, settings).Protection.IsBlock));
+    }
+
     [Fact]
     public void Without_a_connection_the_amounts_are_nothing()
     {
@@ -122,6 +151,15 @@ public sealed class HomePartsTests
 
         Assert.Equal("Address not known", Address(new AddressFacts(IsOpen: true, HasFailed: true), Homes.Connected()).Text);
         Assert.Equal(("Looking it up", false), (Address(new AddressFacts(IsLooking: true), Homes.Connected()).Text, Address(new AddressFacts(IsLooking: true), Homes.Connected()).CanAsk));
+    }
+
+    /// <summary>The connection finds out the address of the new exit by itself.</summary>
+    [Fact]
+    public void After_a_new_route_the_next_address_is_on_its_way()
+    {
+        var home = Homes.Show(Homes.Connected(), facts: Homes.Facts with { News = RouteNews.Taken, Address = new AddressFacts(IsOpen: true) });
+
+        Assert.Equal(("Looking it up", null, false), (home.Address.Text, home.Address.Shown, home.Address.CanAsk));
     }
 
     /// <summary>An address that is found while it connects or while all is blocked would be neither the one nor the other.</summary>

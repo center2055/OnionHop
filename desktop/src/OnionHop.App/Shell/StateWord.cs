@@ -33,8 +33,9 @@ internal sealed record StateWord(string Key, StateTone Tone)
         _ => new("state.off", StateTone.Rest),
     };
 
-    /// <summary>Without a tunnel there is nothing that could fail to carry.</summary>
-    public static bool IsCertain(Snapshot now) => now.Tunnel is TunnelCarrying.NotApplicable or TunnelCarrying.Yes;
+    /// <summary>Whoever only wants the browser in Tor needs no tunnel, so there is nothing that could fail to carry.</summary>
+    public static bool IsCertain(Snapshot now) =>
+        now.Tunnel == TunnelCarrying.Yes || (now.Tunnel == TunnelCarrying.NotApplicable && now.Coverage is not (Coverage.SomeApps or Coverage.WholeComputer));
 
     public static bool HadBeenConnected(Snapshot now, FailureReport report) =>
         report.Main.Code is ReasonCode.TunnelStopped or ReasonCode.BlockNotReleased || now.Attempts.Any(attempt => attempt.Result == AttemptResult.Works);

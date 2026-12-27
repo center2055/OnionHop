@@ -52,4 +52,11 @@ public sealed class StateWordTests
 
         Assert.Equal((isGreen, isGreen), (StateWord.Of(now).Tone == StateTone.Protected, StartView.Of(now).Look == StartLook.Protected));
     }
+
+    /// <summary>"There is no tunnel" is only good news for a connection that needs none (#83).</summary>
+    [Fact]
+    public void Apps_without_a_tunnel_are_not_called_protected() => Assert.Equal(
+        [true, true, false, false],
+        new Coverage[] { new Coverage.PortOnly(), new Coverage.Browser(), new Coverage.SomeApps([]), new Coverage.WholeComputer([]) }
+            .Select(coverage => StateWord.IsCertain(Snapshots.Connected with { Coverage = coverage, Tunnel = TunnelCarrying.NotApplicable })));
 }
