@@ -36,17 +36,8 @@ case "$(uname -s)-$(uname -m)" in
   *) system=win-x64 ;;
 esac
 
-if ! dotnet build tools/OnionHop.Fetch -c Release -v quiet --nologo; then failed=1; say "The build failed."; finish; fi
-if ! dotnet artifacts/bin/OnionHop.Fetch/release/OnionHop.Fetch.dll fetch "$system" "$work/package"; then
-  failed=1; say "The programs could not be fetched."; finish
-fi
-
 folder="$work/onionhop"
-if ! dotnet publish src/OnionHop.Cli -c Release -r "$system" --self-contained -v quiet --nologo -o "$folder"; then
-  failed=1; say "The publish failed."; finish
-fi
-cp -R "$work/package/tor" "$folder/"
-bash ci/build-artihop.sh "$system" "$work/package" && cp -R "$work/package/artihop" "$folder/"
+if ! bash ci/build-command-line.sh "$system" "$folder"; then failed=1; say "The build failed."; finish; fi
 cli="$folder/OnionHopV3.Cli"
 [ "$system" = win-x64 ] && cli="$cli.exe"
 

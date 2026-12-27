@@ -22,6 +22,8 @@ public sealed partial class SystemChangeGuard
         ["tests/OnionHop.Tests/Platform/Fake"] = "Stands in for the tools of the desktops and never runs them.",
         ["tests/OnionHop.Tests/Platform/RealDesktop.cs"] = "Runs only on machines of GitHub that are thrown away afterwards.",
         ["tests/OnionHop.Tests/Platform/OnlyMyBrowserTests.cs"] = "Proves that these tools would be an error, and never runs them.",
+        ["ci/censored.sh"] = "Blocks Tor like a censor, only on machines of GitHub that are thrown away afterwards.",
+        ["ci/try-testers-archive.sh"] = "Gives the unpacked archive to the user of a service, only on machines of GitHub that are thrown away afterwards.",
         ["ci/command-line.sh"] = "Installs the service of the README, only on machines of GitHub that are thrown away afterwards.",
         ["tests/OnionHop.Tests/Guards/"] = "Holds the words themselves and never runs them.",
     };

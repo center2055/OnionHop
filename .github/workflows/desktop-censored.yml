@@ -1,0 +1,60 @@
+name: Desktop on a censored network
+
+# Connects with the command line of OnionHop V4 where Tor is blocked, and says after how many seconds and with which kind of
+# bridge: once with all public relays blocked, once with nothing but web traffic allowed, and once with nothing at all
+# (desktop/ci/censored.sh). Start it from the Actions tab after a change of the plan of the ways or of the test of the
+# bridges, or push the change to a ci/v4-censor branch.
+#
+# It always ends green, because GitHub sends a mail for every failed run. Look at the summary.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["ci/v4-censor**"]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  ONIONHOP_DISPOSABLE_MACHINE: 1
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  censored:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          global-json-file: desktop/global.json
+
+      - name: Build and test
+        continue-on-error: true
+        timeout-minutes: 15
+        run: ONIONHOP_DISPOSABLE_MACHINE= bash desktop/ci/build-and-test.sh 2>&1 | grep -E -A12 "\[FAIL\]|Total:|error|GREEN|Long Running"
+
+      - name: Censored network
+        continue-on-error: true
+        timeout-minutes: 80
+        run: bash desktop/ci/censored.sh
+
+      # On its own, so that it is there even if the step before ran out of time.
+      - name: Summary
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          { echo "## Censored network"; echo '```'; tail -c 60000 desktop/artifacts/censored-result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
