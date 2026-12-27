@@ -116,7 +116,6 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        _bridges.Stop();
         _clock.Dispose();
         _moment.Dispose();
         _looking?.Cancel();

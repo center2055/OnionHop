@@ -235,7 +235,7 @@ say "      the relays: $(route)"
 check "all three relays are named" 0 "$(route | grep -cE 'Not known yet|Tor chooses|Any country|^ \||\|  \||\| $')"
 check "the address belongs to the country of the exit" "$(relay Exit)" "$(country "$(address)")"
 before_loading=$(downloaded)
-loaded=$(through_tor -r 0-4999999 -o /dev/null -w '%{size_download}' https://archive.torproject.org/tor-package-archive/tor-0.4.8.12.tar.gz)
+loaded=$(through_tor -r 0-4999999 https://archive.torproject.org/tor-package-archive/tor-0.4.8.12.tar.gz | wc -c)
 grown() { [ $(($(downloaded) - before_loading)) -ge $((loaded * 9 / 10)) ] && echo yes; } # The page rounds.
 until_is 15 yes grown
 check "the amount grows with what is loaded ($loaded bytes, from $before_loading to $(downloaded))" yes "$([ "$loaded" -gt 1000000 ] && grown)"
@@ -380,6 +380,18 @@ timeout 40 "$app" --shutdown-existing > /dev/null 2>&1
 ends_with 0 "--shutdown-existing while connected"
 check "the proxy is as before" "$before" "$(mode)"
 choose '{"coverage.mode": "browser"}'
+
+say "== The end right after the start"
+choose '{"start.connect": true}'
+for pause in 0 0.3 1; do
+  open
+  until_is 40 yes visible
+  sleep $pause
+  kill -TERM $id
+  ends_with 130 "SIGTERM $pause s after the window has come"
+done
+check "the proxy is as before" "$before" "$(mode)"
+choose '{"start.connect": false}'
 
 say "== A crash"
 report=~/.config/OnionHop-preview/crash-report.txt

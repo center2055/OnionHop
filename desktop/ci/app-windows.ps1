@@ -295,7 +295,6 @@ $end = Start-Process $app "--shutdown-existing" -PassThru
 [void]$end.Handle
 [void]$end.WaitForExit(40000)
 EndsWith 0 "--shutdown-existing while new lists are loaded"
-Check "and nothing has crashed" $false (Test-Path "$saved/crash-report.txt")
 Fails
 Picture "14-failed"
 Say "      it says: $((Says | Where-Object { $_ -match 'answered|reached|stuck' }) -join ' ')"
@@ -365,7 +364,23 @@ EndsWith 0 "--shutdown-existing while connected"
 Check "the proxy is as before" $before (Proxy)
 Choose @{ "coverage.mode" = "browser" }
 
+Say "== The end right after the start"
+Choose @{ "start.connect" = $true }
+foreach ($pause in 0, 300, 1000) {
+  Open
+  WaitUntil 40 { Visible }
+  Start-Sleep -Milliseconds $pause
+  $end = Start-Process $app "--shutdown-existing" -PassThru
+  [void]$end.Handle
+  [void]$end.WaitForExit(40000)
+  EndsWith 0 "--shutdown-existing $pause ms after the window has come"
+}
+Check "the proxy is as before" $before (Proxy)
+Choose @{ "start.connect" = $false }
+
 Say "== A crash"
+Check "nothing has crashed until now" $false (Test-Path "$saved/crash-report.txt")
+if (Test-Path "$saved/crash-report.txt") { Say (Get-Content -Raw "$saved/crash-report.txt") }
 $env:DOTNET_STARTUP_HOOKS = "$PWD/artifacts/crash/crash-on-request.dll"
 $env:CRASH_WHEN = "$env:RUNNER_TEMP/crash-now"
 Open

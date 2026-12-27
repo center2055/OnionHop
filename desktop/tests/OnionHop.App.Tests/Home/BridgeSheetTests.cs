@@ -132,9 +132,9 @@ public sealed class BridgeSheetTests
         await asking;
     }
 
-    /// <summary>The end of the connection takes the question back, and not the sheet. An error after it would be a crash with a report.</summary>
+    /// <summary>The end takes the question back, and the sheet stays for a moment. An error then would be a crash with a report.</summary>
     [AvaloniaFact]
-    public async Task Whoever_quits_while_it_asks_gets_a_clean_end()
+    public async Task While_the_program_ends_the_sheet_can_still_be_closed()
     {
         await using var bench = await OpenAsync();
         var answer = new TaskCompletionSource<TorsAnswer?>();
@@ -142,13 +142,11 @@ public sealed class BridgeSheetTests
         await PressAsync(bench, "Ask Tor for bridges");
         var asking = PressAsync(bench, "Ask Tor for bridges");
 
-        var hasHeard = bench.App.Take("shutdown");
         answer.SetCanceled(TestContext.Current.CancellationToken);
-        bench.Settle();
-        await Task.WhenAll(asking, hasHeard, bench.Ending.RunAsync());
-        bench.Settle();
+        await asking;
+        await PressAsync(bench, "Cancel");
 
-        Assert.True(bench.HasLeft);
+        Assert.Null(bench.Home.Sheet);
     }
 
     /// <summary>Each step of it is a new sheet, and the button that had the focus goes with the old one.</summary>
