@@ -68,7 +68,7 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
 
     public HomeChoices Choices { get; }
 
-    /// <summary>The questions for a new user. They are gone after the first connect, or when the user wants to look around.</summary>
+    /// <summary>The questions for a new user, at every start until somebody connects or wants to look around.</summary>
     public FirstStart? First { get; private set => Take(ref field, value); }
 
     /// <summary>Takes the place of the page. Null: the page is there.</summary>
@@ -110,7 +110,7 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
     private Task PressAsync() => _parts.StartStop.PressAsync(Ui.Start.Connects);
 
     [RelayCommand]
-    private void LookAround() => First = null;
+    private void LookAround() => EndQuestions();
 
     [RelayCommand]
     private void CloseSheet() => Show(null);
@@ -307,7 +307,7 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
         else _facts = _facts with { LostSince = null };
         if (now.State is not (ConnectionState.Off or ConnectionState.Failed))
         {
-            First = null;
+            EndQuestions();
             _facts = _facts with { AsksFirst = false };
         }
 
@@ -319,6 +319,13 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
 
         Measure();
         Refresh();
+    }
+
+    private void EndQuestions()
+    {
+        if (First is null) return;
+        First = null;
+        _parts.Settings.Update(now => now.WithAnswered());
     }
 
     private void Take<T>(ref T field, T value, [CallerMemberName] string? name = null)

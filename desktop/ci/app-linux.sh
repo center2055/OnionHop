@@ -157,14 +157,19 @@ ends_with 0 "it"
 
 say "== With the real Tor"
 before=$(mode)
+choices=~/.config/OnionHop-preview/preferences.json
+answers() { grep -c answeredFirstQuestions "$choices"; }
+check "nobody has answered the first questions yet" 0 "$(answers)"
 open
 until_is 40 yes visible
 sleep 2
+picture 3-asked-again
 press ctrl+2
 press ctrl+Return
 press ctrl+1
 sleep 3
 picture 3-connecting
+check "whoever connects has answered them" 1 "$(answers)"
 until_is 180 "'manual'" mode
 check "connected, the desktop has the proxy" "'manual'" "$(mode)"
 check "one Tor runs" 1 "$(tors)"
@@ -210,6 +215,11 @@ check "the proxy is as before" "$before" "$(mode)"
 check "the report says what has happened" 1 "$(grep -c "InvalidOperationException: On request" "$report")"
 check "and neither the address nor the folder of the user" 0 "$(grep -cF -e 203.0.113.9 -e "$HOME" "$report")"
 say "$(sed 's/^/      /' "$report")"
+rm "$report"
+check "the user has a file that can be opened" yes "$([ -e "$choices" ] && echo yes || echo no)"
+DOTNET_STARTUP_HOOKS="$PWD/artifacts/crash/crash-on-request.dll" CRASH_AT=System.Text.Encodings.Web open
+ends_with 134 "a crash while this file is opened"
+check "there is a report too" 1 "$(grep -c "InvalidOperationException: On request" "$report")"
 open
 until_is 40 yes visible
 check "after it the window opens again" yes "$(visible)"

@@ -75,6 +75,14 @@ internal sealed class AppBench : IAsyncDisposable
         return data.WindowPlace();
     }
 
+    /// <summary>Whether the next start would ask the first questions.</summary>
+    public async Task<bool> WillAskAgainAsync()
+    {
+        await Data.SavedAsync();
+        await using var data = await ReadAsync(_folder);
+        return FirstOpening.Of(data, taken: null).IsNew;
+    }
+
     /// <summary>Shows a state of the connection at once.</summary>
     public void Tell(Core.Connecting.Snapshot snapshot)
     {

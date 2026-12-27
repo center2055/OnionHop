@@ -148,7 +148,10 @@ Check "there is one OnionHop" 1 @(Get-Process OnionHopV3 -ErrorAction SilentlyCo
 
 Say "== With the real Tor"
 $before = Proxy
+$saved = "$env:APPDATA/OnionHop-preview"
+Check "nobody has answered the first questions yet" $false (Select-String -Quiet answeredFirstQuestions "$saved/preferences.json")
 Connect
+Check "whoever connects has answered them" $true (Select-String -Quiet answeredFirstQuestions "$saved/preferences.json")
 $answer = curl.exe -s --max-time 60 --retry 3 --retry-all-errors --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip | ConvertFrom-Json
 Check "a page through Tor says so" $true $answer.IsTor
 Press "^1"
@@ -170,7 +173,6 @@ Connect
 Check "no window refuses the end of the session" "0 refused" ([Desktop]::EndSession($script:process.Id))
 Check "the proxy is as before" $before (Proxy)
 EndsWith 0 "the end of the session"
-$saved = "$env:APPDATA/OnionHop-preview"
 Check "the place of the window is saved" $true (Test-Path "$saved/window-state.json")
 if (Test-Path "$saved/crash-report.txt") { Say (Get-Content -Raw "$saved/crash-report.txt"); $script:failed = $true }
 
@@ -178,7 +180,6 @@ Say "== A crash"
 $env:DOTNET_STARTUP_HOOKS = "$PWD/artifacts/crash/crash-on-request.dll"
 $env:CRASH_WHEN = "$env:RUNNER_TEMP/crash-now"
 Open
-Remove-Item env:DOTNET_STARTUP_HOOKS
 WaitUntil 40 { Visible }
 Start-Sleep 2
 Connect
@@ -189,6 +190,13 @@ $report = Get-Content -Raw "$saved/crash-report.txt"
 Check "the report says what has happened" $true ($report -match "InvalidOperationException: On request")
 Check "and neither the address nor the folder of the user" $false ($report.Contains("203.0.113.9") -or $report.Contains($env:USERPROFILE))
 Say $report
+Remove-Item "$saved/crash-report.txt"
+Check "the user has a file that can be opened" $true (Test-Path "$saved/preferences.json")
+$env:CRASH_AT = "System.Text.Encodings.Web"
+Open
+EndsWith -532462766 "a crash while this file is opened"
+Check "there is a report too" $true (Select-String -Quiet "InvalidOperationException: On request" "$saved/crash-report.txt")
+Remove-Item env:DOTNET_STARTUP_HOOKS
 Open
 WaitUntil 40 { Visible }
 Check "after it the window opens again" $true (Visible)

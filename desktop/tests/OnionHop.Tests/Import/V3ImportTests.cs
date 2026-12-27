@@ -372,7 +372,7 @@ public sealed class V3ImportTests
         Assert.Equal(["onion-services.json", "settings.json", "window.json"], report.DamagedFiles);
         Assert.Equal(2, report.NewBridges);
         Assert.False(settings.Get(SettingsRegistry.ConnectAtStart));
-        Assert.True(settings.HasV3Import);
+        Assert.Equal((true, true), (settings.HasV3Import, settings.HasAnswered));
     }
 
     [Fact]
@@ -382,6 +382,7 @@ public sealed class V3ImportTests
         await using var data = await lab.OpenAsync();
         Assert.Null(await lab.Import().AtFirstStartAsync(data, []));
         Assert.Null(await lab.Import().AgainAsync(data, []));
+        Assert.Equal((true, false), (data.Settings.Current.HasV3Import, data.Settings.Current.HasAnswered));
 
         // Whoever tries 3.x later has to ask for its settings.
         lab.WithSettings("3.13");

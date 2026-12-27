@@ -87,7 +87,8 @@ public sealed class V3Import(string folder, SystemKind system, ISecretProtection
             else if (!isOurs && (isNew || value.Changed is not null)) rows.Add(Row(setting, value.Changed is null ? ImportOutcome.Taken : ImportOutcome.Changed, value.Changed, text));
         }
 
-        settings.Update(current => current.WithImported(taken));
+        // Whoever comes from 3.x is not new, so nobody asks them what they have chosen there.
+        settings.Update(current => current.WithImported(taken).WithAnswered());
     }
 
     private static ImportRow Row(Setting setting, ImportOutcome outcome, ImportReason? reason, string text) => new(outcome, setting.Key, reason, setting.IsSecret ? "" : text);

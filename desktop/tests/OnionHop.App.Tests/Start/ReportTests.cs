@@ -32,6 +32,40 @@ public sealed class ReportTests
         Assert.DoesNotContain("jane", report);
     }
 
+    /// <summary>An unusual computer makes itself felt while the files are opened, when there is nothing to undo and not even a folder.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_crash_is_written_down_from_the_first_moment_and_after_everything_is_undone(bool isConnected)
+    {
+        var folder = Directory.CreateTempSubdirectory("onionhop-crash-");
+        try
+        {
+            var report = Path.Combine(folder.FullName, "new", "crash-report.txt");
+            var watch = new CrashWatch(Path.Combine(folder.FullName, "new"), new Redactor(Home), new FakeTimeProvider(When));
+            watch.Lines.Add("Starts");
+            if (isConnected) watch.Ending = new Ending(Undo, () => ValueTask.CompletedTask, new FakeTimeProvider(When), watch.Lines.Add);
+
+            watch.Take(Thrown());
+
+            var text = File.ReadAllText(report);
+            Assert.Contains("InvalidOperationException", text);
+            Assert.Contains("Starts", text);
+            Assert.DoesNotContain("jane", text);
+            Assert.Equal(isConnected, text.Contains("Undone before the report: True"));
+
+            ValueTask Undo()
+            {
+                watch.Lines.Add($"Undone before the report: {!File.Exists(report)}");
+                return ValueTask.CompletedTask;
+            }
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     /// <summary>The button "Copy report". It says where it broke and names no relay, no address and no bridge (#81, #98).</summary>
     [Fact]
     public void The_report_about_a_failure_says_where_it_broke_and_nothing_about_the_way()

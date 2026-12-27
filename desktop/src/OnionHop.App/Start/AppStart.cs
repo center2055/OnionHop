@@ -25,26 +25,21 @@ internal static class AppStart
     {
         var time = TimeProvider.System;
         var isPreview = typeof(AppStart).Assembly.GetName().Version!.Major < 4;
-        var redactor = new Redactor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-        var lines = new RecentLines(redactor, time);
         var folder = SettingsFolder.Of(isPreview);
+        var watch = new CrashWatch(folder, new Redactor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)), time);
+        var lines = watch.Lines;
+        AppDomain.CurrentDomain.UnhandledException += (_, crash) => watch.Take((Exception)crash.ExceptionObject);
+        TaskScheduler.UnobservedTaskException += (_, lost) => lines.Add($"Nobody has waited for this: {lost.Exception}");
 
         // There is no window yet that this could freeze, and it has to know its language and its place.
         var data = UserData.OpenAsync(folder, Systems.Current, new SecretProtection(), time, lines.Add).GetAwaiter().GetResult();
-        var isNew = !data.Settings.Current.HasV3Import && data.ClosedFiles.IsEmpty;
 
         // The names of the installed programs come with the list of apps. Without them no other browser gets a line.
         var taken = new V3Import(SettingsFolder.Of(preview: false), Systems.Current, new SecretProtection(), lines.Add).AtFirstStartAsync(data, installed: []).GetAwaiter().GetResult();
         var connection = new RealConnection(isPreview, time, lines.Add);
         RunningApp? running = null;
         var ending = new Ending(connection.DisposeAsync, () => running?.SaveAsync() ?? data.DisposeAsync(), time, lines.Add);
-
-        AppDomain.CurrentDomain.UnhandledException += (_, crash) =>
-        {
-            ending.RunAsync().Wait();
-            CrashReport.Save(folder, CrashReport.Of((Exception)crash.ExceptionObject, time.GetUtcNow(), lines.All(), redactor));
-        };
-        TaskScheduler.UnobservedTaskException += (_, lost) => lines.Add($"Nobody has waited for this: {lost.Exception}");
+        watch.Ending = ending;
 
         using var signals = new StopSignals(ending.RunAsync, () => LeaveFromOutside(Contracts.ExitCodes.Stopped), () => Environment.Exit(Contracts.ExitCodes.Stopped));
         if (!OperatingSystem.IsWindows()) signals.Listen();
@@ -68,7 +63,7 @@ internal static class AppStart
                     () => SystemTray.IsThereAsync(time, CancellationToken.None),
                     ending.RunAsync,
                     () => desktop.Shutdown(Contracts.ExitCodes.Success),
-                    ToOutside(folder, lines, time, new FirstOpening(isNew && taken is null, taken)),
+                    ToOutside(folder, lines, time, FirstOpening.Of(data, taken)),
                     time,
                     lines.Add));
                 instance.Listen(running.Take, lines.Add);

@@ -440,10 +440,13 @@ public sealed class HomeViewModelTests
 
         first.Place = "";
         Assert.Null(bench.Data.Settings.Current.Get(SettingsRegistry.BridgeCountry));
+        Assert.True(await bench.WillAskAgainAsync(), "Whoever closes the window here has not answered yet.");
 
         await bench.Home.PressCommand.ExecuteAsync(null);
+        Assert.Equal("connect", bench.Connection.Calls[^1]);
         bench.Tell(Snapshots.Preparing);
-        Assert.Equal((false, true, "connect"), (bench.Home.IsFirst, bench.Home.IsUsual, bench.Connection.Calls[^1]));
+        Assert.Equal((false, true), (bench.Home.IsFirst, bench.Home.IsUsual));
+        Assert.False(await bench.WillAskAgainAsync());
     }
 
     [AvaloniaFact]
@@ -455,6 +458,17 @@ public sealed class HomeViewModelTests
 
         Assert.True(bench.Home.IsUsual);
         Assert.Equal(["clean up"], bench.Connection.Calls);
+        Assert.False(await bench.WillAskAgainAsync());
+    }
+
+    [AvaloniaTheory]
+    [InlineData(null, true)]
+    [InlineData("bridges.json", false)]
+    public async Task Nobody_counts_as_new_only_because_the_files_cannot_be_read(string? heldFile, bool isNew)
+    {
+        await using var bench = await AppBench.OpenAsync(heldFile: heldFile);
+
+        Assert.Equal(isNew, FirstOpening.Of(bench.Data, taken: null).IsNew);
     }
 
     [AvaloniaFact]
@@ -500,7 +514,7 @@ public sealed class HomeViewModelTests
         // The connection stands, so there is nothing to try again.
         Assert.Equal("Close", bench.Home.Sheet.Button);
         await bench.Home.LeaveSheetCommand.ExecuteAsync(null);
-        Assert.Equal(["clean up"], bench.Connection.Calls);
+        Assert.DoesNotContain("connect", bench.Connection.Calls);
     }
 
     [AvaloniaFact]

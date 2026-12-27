@@ -1,5 +1,6 @@
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Import;
+using OnionHop.Core.Storage;
 using OnionHop.Platform;
 
 namespace OnionHop.App.Start;
@@ -29,6 +30,12 @@ internal sealed record Outside(
     string Version,
     FirstOpening First);
 
-/// <param name="IsNew">Nothing was ever chosen here, and there was no 3.x either.</param>
+/// <param name="IsNew">The first questions were never answered here, and nobody comes from 3.x.</param>
 /// <param name="Taken">What came from 3.x just now.</param>
-internal sealed record FirstOpening(bool IsNew, ImportReport? Taken);
+internal sealed record FirstOpening(bool IsNew, ImportReport? Taken)
+{
+    /// <summary>While the files cannot be read, nobody knows whether this user is new.</summary>
+    /// <param name="data">After the import.</param>
+    /// <param name="taken">What the import has brought.</param>
+    public static FirstOpening Of(UserData data, ImportReport? taken) => new(data.ClosedFiles.IsEmpty && !data.Settings.Current.HasAnswered, taken);
+}
