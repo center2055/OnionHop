@@ -120,7 +120,7 @@ internal sealed class TryRunner(ConnectionParts parts, EngineSlot slot, WayFinde
         Show(attempt with { Result = AttemptResult.Failed, Reason = Explained(reason, attempt) }, isReady: false);
         return (attempt, null);
 
-        void Reached(int percent) => Show(attempt with { Percent = percent, Reached = BootstrapStages.Of(percent) }, isReady: false);
+        void Reached(int percent) => Show(attempt with { Percent = percent, Reached = BootstrapStages.Of(percent, planned.Way.Transport) }, isReady: false);
 
         void Show(Attempt now, bool isReady)
         {
@@ -164,7 +164,7 @@ internal sealed class TryRunner(ConnectionParts parts, EngineSlot slot, WayFinde
                 if (tick.IsCompleted) tick = clock.WaitForNextTickAsync(over.Token).AsTask();
                 if (AttemptDeadline.Decide(planned, parts.Time.GetElapsedTime(begun), now.Percent, parts.Time.GetElapsedTime(moved)) == DeadlineDecision.End)
                 {
-                    return now.Problem ?? new Reason(BootstrapStages.Of(now.Percent).WhenStuck(), $"Stopped at {now.Percent} percent");
+                    return now.Problem ?? new Reason(BootstrapStages.Of(now.Percent, planned.Way.Transport).WhenStuck(), $"Stopped at {now.Percent} percent");
                 }
             }
         }
