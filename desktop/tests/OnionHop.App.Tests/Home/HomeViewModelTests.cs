@@ -449,6 +449,25 @@ public sealed class HomeViewModelTests
         Assert.False(await bench.WillAskAgainAsync());
     }
 
+    /// <summary>
+    /// Whoever wants the whole computer in Tor hears at once that the helper is missing, without any state in between. The
+    /// questions have no room for the reason and for the buttons that help.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_first_try_that_fails_at_once_is_explained_and_not_hidden_behind_the_questions()
+    {
+        await using var bench = await OpenAsync(first: new FirstOpening(IsNew: true, Taken: null));
+        bench.Home.First!.Mode = CoverageMode.Computer;
+        bench.Connection.Refusal = new Reason(ReasonCode.HelperDidNotStart);
+
+        await bench.Home.PressCommand.ExecuteAsync(null);
+        bench.Settle();
+
+        Assert.True(bench.Home.IsUsual);
+        Assert.Equal("The admin helper did not start", bench.Home.Ui.Headline);
+        Assert.False(await bench.WillAskAgainAsync());
+    }
+
     [AvaloniaFact]
     public async Task A_new_user_can_look_around_first()
     {

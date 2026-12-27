@@ -305,11 +305,10 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
         else if (ExitOf(before) != ExitOf(now)) ForgetAddress(staysOpen: true);
         if (now.State is ConnectionState.Reconnecting) _facts = _facts with { LostSince = _facts.LostSince ?? _parts.Time.GetUtcNow() };
         else _facts = _facts with { LostSince = null };
-        if (now.State is not (ConnectionState.Off or ConnectionState.Failed))
-        {
-            EndQuestions();
-            _facts = _facts with { AsksFirst = false };
-        }
+
+        // A failure too: it can come at once, and only the page has room for the reason.
+        if (now.State is not ConnectionState.Off) EndQuestions();
+        if (now.State is not (ConnectionState.Off or ConnectionState.Failed)) _facts = _facts with { AsksFirst = false };
 
         if (IsMoving(before) != IsMoving(now))
         {

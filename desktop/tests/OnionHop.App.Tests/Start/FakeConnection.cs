@@ -16,6 +16,9 @@ internal sealed class FakeConnection : IConnection
 
     public ConnectionRequest? Request { get; private set; }
 
+    /// <summary>Why it does not even begin to connect. Null: it does.</summary>
+    public Reason? Refusal { get; set; }
+
     /// <summary>How long it takes until everything is undone.</summary>
     public Task Undoing { get; set; } = Task.CompletedTask;
 
@@ -36,7 +39,7 @@ internal sealed class FakeConnection : IConnection
     {
         Calls.Add("connect");
         Request = request;
-        return Task.CompletedTask;
+        return Refusal is null ? Task.CompletedTask : Task.FromException(new ReasonException(Refusal));
     }
 
     public Task<Reason?> ApplyAsync(ConnectionRequest request)
