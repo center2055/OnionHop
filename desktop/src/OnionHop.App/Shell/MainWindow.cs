@@ -2,9 +2,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using OnionHop.App.Look;
 using OnionHop.Core;
 using OnionHop.Core.Settings;
@@ -34,6 +36,7 @@ internal sealed class MainWindow : AppWindow
         Put(Placing.On([.. Screens.All.Select(screen => new ScreenArea(screen.WorkingArea, screen.Scaling, screen.IsPrimary))], saved));
         PositionChanged += (_, _) => NotePlaceLater();
         PropertyChanged += OnOwnPropertyChanged;
+        AddHandler(KeyDownEvent, ScrollPage, RoutingStrategies.Tunnel);
     }
 
     public ShellViewModel Model { get; }
@@ -82,11 +85,22 @@ internal sealed class MainWindow : AppWindow
             (Key.Enter, KeyModifiers.Control) => Run(() => Model.PressCommand.Execute(null)),
             ( >= Key.D1 and <= Key.D7, KeyModifiers.Control) => Run(() => Model.OpenCommand.Execute((PageKind)(e.Key - Key.D1))),
             ( >= Key.NumPad1 and <= Key.NumPad7, KeyModifiers.Control) => Run(() => Model.OpenCommand.Execute((PageKind)(e.Key - Key.NumPad1))),
-            // Also while the menu or a button has the focus: in 3.9 some pages could only be scrolled with the mouse.
-            (Key.PageDown, KeyModifiers.None) => Run(_view.PageScroll.PageDown),
-            (Key.PageUp, KeyModifiers.None) => Run(_view.PageScroll.PageUp),
             _ => false,
         };
+    }
+
+    /// <summary>
+    /// Every list and every field takes these keys, also with nothing to scroll in it. So in 3.9 some pages could only be
+    /// scrolled with the mouse. Here only what really scrolls gets them before the page.
+    /// </summary>
+    private void ScrollPage(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.PageUp or Key.PageDown) || e.KeyModifiers != KeyModifiers.None) return;
+        var inner = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ScrollViewer>().TakeWhile(scroller => scroller != _view.PageScroll) ?? [];
+        if (inner.Any(scroller => scroller.Extent.Height > scroller.Viewport.Height)) return;
+        if (e.Key == Key.PageDown) _view.PageScroll.PageDown();
+        else _view.PageScroll.PageUp();
+        e.Handled = true;
     }
 
     private static bool Run(Action action)
