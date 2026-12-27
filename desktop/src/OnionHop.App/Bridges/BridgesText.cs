@@ -26,6 +26,9 @@ internal sealed record BridgesCase(Snapshot Now, AppSettings Settings, OwnBridge
 
     public bool IsScanning => Scan is { IsOver: false };
 
+    /// <summary>It stands or is being made, so a change of the way begins it again.</summary>
+    public bool HasConnection => Now.State is not (ConnectionState.Off or ConnectionState.Failed or ConnectionState.Disconnecting);
+
     /// <summary>Exactly these are used already.</summary>
     public bool AreOnlyChosenUsed =>
         Settings.Get(SettingsRegistry.Bridges) == BridgeUse.Own && Own.All.Where(bridge => bridge.IsOn && RowText.UsableLine(bridge) is not null).Identities().SetEquals(Chosen.Identities());
@@ -43,9 +46,10 @@ internal static class BridgesText
         ScanLineOf(page, texts),
         texts[page.IsPublic ? "bridge.public" : "way.yours"],
         page.IsPublic,
-        texts[page.Listed == 0 && !page.IsPublic ? "bridge.empty" : "bridge.noneOfType"],
-        FootOf(page, texts),
-        page.Settings.Get(SettingsRegistry.Fronts).Length is var fronts and > 0 ? texts.Language.Number(fronts) : texts["bridge.frontsNone"]);
+        Reconnects: page.HasConnection && !page.IsPublic && page.Settings.Get(SettingsRegistry.Bridges) == BridgeUse.Own,
+        Empty: texts[page.Listed == 0 && !page.IsPublic ? "bridge.empty" : "bridge.noneOfType"],
+        Foot: FootOf(page, texts),
+        Fronts: page.Settings.Get(SettingsRegistry.Fronts).Length is var fronts and > 0 ? texts.Language.Number(fronts) : texts["bridge.frontsNone"]);
 
     /// <summary>What was wrong with the computer or the network, so that no bridge could be asked.</summary>
     public static string WhyNot(BridgesCase page, ReasonCode why, Texts texts)

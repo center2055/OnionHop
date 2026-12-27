@@ -9,10 +9,11 @@ namespace OnionHop.App.Bridges;
 /// <param name="ScanLine">How far the scan is, or what it has found.</param>
 /// <param name="Title">Above the list.</param>
 /// <param name="IsPublic">The list has public bridges and not those of the user.</param>
+/// <param name="Reconnects">The connection uses this list, so a change of it is felt.</param>
 /// <param name="Empty">Stands there instead of lines.</param>
 /// <param name="Foot">Below the list.</param>
 /// <param name="Fronts">How many front addresses the user has added.</param>
-internal sealed record BridgesUi(HomePick Way, bool IsScanning, string ScanLine, string Title, bool IsPublic, string Empty, Foot Foot, string Fronts);
+internal sealed record BridgesUi(HomePick Way, bool IsScanning, string ScanLine, string Title, bool IsPublic, bool Reconnects, string Empty, Foot Foot, string Fronts);
 
 /// <summary>What can be done now.</summary>
 /// <param name="Text">What it is about.</param>

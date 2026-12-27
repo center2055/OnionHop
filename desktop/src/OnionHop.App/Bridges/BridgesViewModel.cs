@@ -493,7 +493,7 @@ internal sealed partial class BridgesViewModel : ObservableObject, IDisposable
 
     private void Refresh()
     {
-        Choices.IsWayUsed = _now.State is not (ConnectionState.Off or ConnectionState.Failed or ConnectionState.Disconnecting);
+        Choices.IsWayUsed = Case.HasConnection;
         Ui = Compute();
     }
 

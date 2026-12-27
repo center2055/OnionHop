@@ -260,7 +260,10 @@
       <Border Padding="{DynamicResource StripPadding}" Classes="card">
         <c:LinkRow Title="{DynamicResource bridge.fronts}" MinHeight="48" Classes="first" Command="{Binding OpenFrontsCommand}" Hint="{DynamicResource bridge.frontsHint}" Value="{Binding Ui.Fronts}" />
       </Border>
-      <c:Notice Text="{DynamicResource bridge.scanSeen}" />
+      <StackPanel Spacing="4">
+        <c:Notice Name="Reconnects" IsVisible="{Binding Ui.Reconnects}" Text="{DynamicResource bridge.reconnects}" />
+        <c:Notice Text="{DynamicResource bridge.scanSeen}" />
+      </StackPanel>
     </StackPanel>
   </Panel>
 </UserControl>

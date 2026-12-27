@@ -333,6 +333,7 @@ public sealed class BridgesViewModelTests
         bench.Data.Bridges.Update(own => own.Add(OwnBridges.Read(New)));
         bench.Settle();
         Assert.Empty(bench.Connection.Calls);
+        Assert.False(bench.Bridges.Ui.Reconnects);
 
         bench.Data.Settings.Update(now => now.With(SettingsRegistry.Bridges, BridgeUse.Own));
         bench.Settle();
@@ -341,6 +342,7 @@ public sealed class BridgesViewModelTests
         bench.Settle();
 
         Assert.Equal(["apply"], bench.Connection.Calls);
+        Assert.True(bench.Bridges.Ui.Reconnects);
         Assert.Equal(5, bench.Connection.Request!.Bridges.Own.Length);
     }
 
