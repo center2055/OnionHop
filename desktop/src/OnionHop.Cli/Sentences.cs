@@ -1,5 +1,6 @@
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Log;
 using OnionHop.Core.Settings;
 
 namespace OnionHop.Cli;
@@ -7,6 +8,9 @@ namespace OnionHop.Cli;
 /// <summary>The words for people. Each says what happened and what helps.</summary>
 internal static class Sentences
 {
+    /// <summary>Details come from the system and from Tor, so a path with the name of the user or a bridge can stand in them.</summary>
+    private static readonly Redactor Redactor = new(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+
     /// <summary>Such as "obfs4" or "snowflake through the AMP cache".</summary>
     public static string Of(Way way)
     {
@@ -35,7 +39,7 @@ internal static class Sentences
     };
 
     /// <summary>With the detail, because whoever uses a command line can often do something with it.</summary>
-    public static string Of(Reason reason) => Of(reason.Code) + (reason.Detail is null ? "" : $" ({reason.Detail})");
+    public static string Of(Reason reason) => Of(reason.Code) + (reason.Detail is null ? "" : $" ({Redactor.Clean(reason.Detail)})");
 
     public static string Of(UnusedSetting unused)
     {
@@ -49,6 +53,7 @@ internal static class Sentences
             WhyUnused.AmpCacheHasItsFront => $"{name} count only for meek: the AMP cache works only with a front of its own.",
             WhyUnused.NoSnowflakeThroughHttpsProxy => "Snowflake is not tried, because it cannot go through an HTTPS proxy.",
             WhyUnused.ArtiHopDecides => $"{name} does not count with ArtiHop, which decides that by itself.",
+            WhyUnused.NeedsTunnel => $"{name} would need a tunnel. Here only programs that use the proxy go through Tor.",
             _ => $"{name} does not count until your country is set.",
         };
     }
@@ -61,6 +66,8 @@ internal static class Sentences
         if (setting == SettingsRegistry.TryFirst) return "The kind of bridge to try first";
         if (setting == SettingsRegistry.AmpCache) return "The AMP cache (--snowflake-amp)";
         if (setting == SettingsRegistry.Fronts) return "Your fronts (--sni)";
+        if (setting == SettingsRegistry.Sites) return "Your rules for sites";
+        if (setting == SettingsRegistry.MyCountryDirect) return "The direct way to sites in your country";
         return $"The setting {setting.Key}";
     }
 

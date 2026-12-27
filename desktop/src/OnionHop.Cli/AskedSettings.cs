@@ -27,7 +27,7 @@ internal static class AskedSettings
         var notes = ImmutableArray.CreateBuilder<string>();
         var settings = WithCoverage(saved, given, notes);
         settings = WithBridges(settings, given, notes);
-        settings = WithRoute(settings, given);
+        settings = WithRoute(settings, given, notes);
 
         if (given.TryGetValue("lan", out var shares)) settings = settings.With(SettingsRegistry.ShareLan, shares == Option.On);
         if (given.TryGetValue("lan-interface", out var card))
@@ -48,6 +48,7 @@ internal static class AskedSettings
             "auto" => settings.WithDefault(SettingsRegistry.TunnelStack),
             var stack => settings.WithText(SettingsRegistry.TunnelStack, stack)!,
         };
+        if (given.ContainsKey("tun-stack") && settings.Get(SettingsRegistry.Coverage) == CoverageMode.Browser) notes.Add("--tun-stack counts only with --mode tun.");
         return new Asked(settings, notes.ToImmutable());
     }
 
@@ -78,7 +79,12 @@ internal static class AskedSettings
     private static AppSettings WithBridges(AppSettings settings, IReadOnlyDictionary<string, string> given, ImmutableArray<string>.Builder notes)
     {
         if (given.TryGetValue("snowflake-amp", out var amp)) settings = settings.With(SettingsRegistry.AmpCache, amp == Option.On);
-        if (given.TryGetValue("sni", out var fronts)) settings = settings.WithText(SettingsRegistry.Fronts, fronts)!;
+        if (given.TryGetValue("sni", out var fronts))
+        {
+            settings = settings.With(SettingsRegistry.Fronts, OwnFront.Read(fronts));
+            var others = fronts.Split([' ', ',', ';', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Where(word => OwnFront.Read(word).IsEmpty).ToList();
+            if (others.Count > 0) notes.Add($"--sni: left out, because it is no name of a host: {string.Join(", ", others)}");
+        }
 
         var use = settings.Get(SettingsRegistry.Bridges);
         var type = given.GetValueOrDefault("bridge-type");
@@ -94,38 +100,43 @@ internal static class AskedSettings
             return settings.With(SettingsRegistry.Bridges, BridgeUse.Own);
         }
 
+        // Whoever has chosen bridges, now or in the settings, never gets a direct try. In some countries it is dangerous.
+        var neverDirect = always ?? use is not (BridgeUse.Automatic or BridgeUse.Never);
         var isSmart = given.TryGetValue("smart", out var smart) ? smart == Option.On : use is BridgeUse.Automatic or BridgeUse.Own;
         var only = kind ?? (type is null ? settings.Get(SettingsRegistry.TryFirst) : null);
         if (type is not null) settings = settings.WithDefault(SettingsRegistry.TryFirst);
         if (kind is not null)
         {
             if (always == false) notes.Add($"--bridges off does not count, because --bridge-type {type} is chosen.");
+            if (isSmart && !neverDirect) return settings.With(SettingsRegistry.Bridges, BridgeUse.Automatic).With(SettingsRegistry.TryFirst, kind);
 
-            // With "--bridges on" no other way may follow, because the last one would be the direct one.
-            return isSmart && always != true
-                ? settings.With(SettingsRegistry.Bridges, BridgeUse.Automatic).With(SettingsRegistry.TryFirst, kind)
-                : settings.With(SettingsRegistry.Bridges, Only(kind.Value));
+            // No other way follows here, because the last one would be the direct one.
+            if (smart == Option.On) notes.Add($"--smart on does not count: only {type} is used, so that no direct try can follow. For all kinds of bridges use --bridge-type automatic.");
+            return settings.With(SettingsRegistry.Bridges, Only(kind.Value));
         }
 
+        var isOneKind = type is null && use is BridgeUse.Obfs4 or BridgeUse.WebTunnel or BridgeUse.Snowflake or BridgeUse.Meek or BridgeUse.Plain;
+        if (isOneKind && always != false && smart == Option.On) notes.Add("--smart on does not count: your settings allow only one kind of bridge. For all kinds use --bridge-type automatic.");
         return settings.With(SettingsRegistry.Bridges, (always, isSmart) switch
         {
-            (true, _) => BridgeUse.Always,
+            (true, false) when use == BridgeUse.Automatic && only is { } first => Only(first),
+            (true, _) => isOneKind ? use : BridgeUse.Always,
             (false, true) => BridgeUse.Automatic,
             (false, false) => BridgeUse.Never,
 
             // "automatic", or a kind that is gone.
             (null, false) when type is not null => BridgeUse.Always,
-            (null, true) when type is not null && use != BridgeUse.Always => BridgeUse.Automatic,
+            (null, true) when type is not null => neverDirect ? BridgeUse.Always : BridgeUse.Automatic,
 
             // Only --smart or --bridge-source. The choice in the settings stays as far as it fits.
             (null, false) when use == BridgeUse.Automatic => only is { } first ? Only(first) : BridgeUse.Never,
-            (null, false) when use == BridgeUse.Own => BridgeUse.Always,
-            (null, true) when use is BridgeUse.Never or BridgeUse.Own => BridgeUse.Automatic,
+            (null, true) when use == BridgeUse.Never => BridgeUse.Automatic,
+            _ when use == BridgeUse.Own => BridgeUse.Always, // Another source was asked for.
             _ => use,
         });
     }
 
-    private static AppSettings WithRoute(AppSettings settings, IReadOnlyDictionary<string, string> given)
+    private static AppSettings WithRoute(AppSettings settings, IReadOnlyDictionary<string, string> given, ImmutableArray<string>.Builder notes)
     {
         // A single relay counts more than a country. What is typed now counts more than what is saved, so the other one goes.
         if (given.TryGetValue("exit", out var exit)) settings = settings.WithDefault(SettingsRegistry.ExitRelay).WithText(SettingsRegistry.ExitCountry, exit)!;
@@ -136,7 +147,9 @@ internal static class AskedSettings
             settings = settings.WithText(SettingsRegistry.ExitRelay, relay)!;
         }
 
-        return given.TryGetValue("strict-exit-fingerprint", out var isStrict) ? settings.With(SettingsRegistry.ExitMayChange, isStrict == Option.Off) : settings;
+        if (!given.TryGetValue("strict-exit-fingerprint", out var isStrict)) return settings;
+        if (isStrict == Option.Off && settings.Get(SettingsRegistry.ExitRelay) is null) notes.Add("--strict-exit-fingerprint counts only with a relay (--exit-fingerprint).");
+        return settings.With(SettingsRegistry.ExitMayChange, isStrict == Option.Off);
     }
 
     /// <summary>Null for all words that name no single kind.</summary>

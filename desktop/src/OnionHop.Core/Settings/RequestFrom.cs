@@ -32,6 +32,9 @@ public enum WhyUnused
 
     /// <summary>Nobody has said which country is "my country".</summary>
     CountryIsMissing,
+
+    /// <summary>A rule for a site needs somebody who sees all connections. The proxy of the system is only used by programs that want to.</summary>
+    NeedsTunnel,
 }
 
 /// <summary>A choice of the user that this connection cannot follow. Whoever connects says it: nothing is dropped in silence.</summary>
@@ -66,7 +69,7 @@ public static class RequestFrom
             Block: settings.Get(SettingsRegistry.Block) && coverage is Coverage.SomeApps or Coverage.WholeComputer,
             ShareOf(settings, cards),
             ProxyOf(settings),
-            SitesOf(settings, unused),
+            SitesOf(settings, hasTunnel: coverage is Coverage.SomeApps or Coverage.WholeComputer, unused),
             new ExpertOptions(
                 settings.Get(SettingsRegistry.SocksPort),
                 settings.Get(SettingsRegistry.HttpPort),
@@ -173,7 +176,7 @@ public static class RequestFrom
 
         // Never on all of them instead: on a router that would be the side towards the internet too.
         return new LanShare(LanAddressFinder.Named(cards(), wanted)?.Address
-            ?? throw new ReasonException(new Reason(ReasonCode.ShareAddressGone, "This computer has no such network adapter or address right now")));
+            ?? throw new ReasonException(new Reason(ReasonCode.ShareAddressGone)));
     }
 
     private static UpstreamProxy? ProxyOf(AppSettings settings)
@@ -190,13 +193,15 @@ public static class RequestFrom
         return new UpstreamProxy(kind.Value, address.Host, address.Port, login?.User, login?.Password);
     }
 
-    private static ImmutableArray<SiteRule> SitesOf(AppSettings settings, ImmutableArray<UnusedSetting>.Builder unused)
+    private static ImmutableArray<SiteRule> SitesOf(AppSettings settings, bool hasTunnel, ImmutableArray<UnusedSetting>.Builder unused)
     {
         var sites = settings.Get(SettingsRegistry.Sites);
+        if (!hasTunnel && !sites.IsEmpty) unused.Add(new(SettingsRegistry.Sites, WhyUnused.NeedsTunnel));
         if (!settings.Get(SettingsRegistry.MyCountryDirect)) return sites;
+        if (!hasTunnel) unused.Add(new(SettingsRegistry.MyCountryDirect, WhyUnused.NeedsTunnel));
         if (settings.Get(SettingsRegistry.BridgeCountry) is not { } country)
         {
-            unused.Add(new(SettingsRegistry.MyCountryDirect, WhyUnused.CountryIsMissing));
+            if (hasTunnel) unused.Add(new(SettingsRegistry.MyCountryDirect, WhyUnused.CountryIsMissing));
             return sites;
         }
 

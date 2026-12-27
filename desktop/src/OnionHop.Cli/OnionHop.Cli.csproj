@@ -11,6 +11,9 @@
     <InternalsVisibleTo Include="OnionHop.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../data/exit-countries.json" LogicalName="exit-countries.json" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../OnionHop.Core/OnionHop.Core.csproj" />
     <ProjectReference Include="../OnionHop.Platform/OnionHop.Platform.csproj" />
   </ItemGroup>

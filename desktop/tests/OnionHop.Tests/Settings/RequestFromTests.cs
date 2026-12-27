@@ -149,7 +149,9 @@ public sealed class RequestFromTests
     [InlineData("upstreamProxy.type=https;upstreamProxy.address=p.example:80;bridges.use=never", "")]
     [InlineData("upstreamProxy.type=socks5;upstreamProxy.address=p.example:80", "")]
     [InlineData("tor.engine=artihop;tor.ipv6=on", "tor.ipv6 ArtiHopDecides")]
-    [InlineData("sites.myCountryDirect=on", "sites.myCountryDirect CountryIsMissing")]
+    [InlineData("coverage.mode=computer;sites.myCountryDirect=on", "sites.myCountryDirect CountryIsMissing")]
+    [InlineData("coverage.mode=apps;sites.myCountryDirect=on;bridges.country=DE;sites.rules=direct domain:example.org", "")]
+    [InlineData("sites.myCountryDirect=on;sites.rules=blocked domain:example.org", "sites.rules NeedsTunnel, sites.myCountryDirect NeedsTunnel")]
     // Below a switch that is off, nobody expects anything.
     [InlineData("bridges.use=never;bridges.tryFirst=meek;bridges.ampCache=on;bridges.fronts=a.example", "")]
     [InlineData("sharing.interface=eth7;upstreamProxy.address=p.example:80;upstreamProxy.login=jane:x", "")]
@@ -171,6 +173,11 @@ public sealed class RequestFromTests
         Assert.Equal("upstreamProxy.type NoSnowflakeThroughHttpsProxy", Said(both));
         Assert.Throws<ReasonException>(() => Settle(settings, OwnBridges.Empty.Add([new OwnBridge(Sample.Snowflake())])));
     }
+
+    [Fact]
+    public void Own_lines_are_used_as_they_are_and_that_is_said_too() => Assert.Equal(
+        "bridges.ampCache NotForTheseBridges, bridges.fronts NotForTheseBridges",
+        Said(Settle(With("bridges.use=own;bridges.ampCache=on;bridges.fronts=a.example"), OwnBridges.Empty.Add([new OwnBridge(Sample.Snowflake())]))));
 
     [Fact]
     public void The_proxy_gets_its_login()

@@ -15,7 +15,7 @@ internal sealed record OptionsRead(ImmutableDictionary<string, string> Given, Im
 /// </summary>
 internal static class ConnectOptions
 {
-    private const string Countries = "auto or the two letters of a country, for example de";
+    private const string Countries = "auto or a country, for example de or Germany";
 
     /// <summary>In the order of the help.</summary>
     public static ImmutableArray<Option> All { get; } =
@@ -37,10 +37,10 @@ internal static class ConnectOptions
         {
             Warning = source => source is "auto" or "custom" ? null : $"--bridge-source {source} is not needed any more: OnionHop uses all its lists together.",
         },
-        new Option("sni", "names of hosts, for example a.example,b.example", ReadFronts, "your own fronts for snowflake and meek bridges"),
+        new Option("sni", "names of hosts, for example a.example,b.example", text => OwnFront.Read(text).IsEmpty ? null : text, "your own fronts for snowflake and meek bridges"),
         Option.Switch("snowflake-amp", "reach Snowflake through the AMP cache"),
-        Option.Of(SettingsRegistry.ExitCountry, "exit", Countries, "the country that websites see") with { OtherNames = ["exit-country", "location", "country"] },
-        Option.Of(SettingsRegistry.EntryCountry, "entry", Countries, "the country of the first relay, only without a bridge") with { OtherNames = ["entry-country"] },
+        Option.Country(SettingsRegistry.ExitCountry, "exit", Countries, "the country that websites see") with { OtherNames = ["exit-country", "location", "country"] },
+        Option.Country(SettingsRegistry.EntryCountry, "entry", Countries, "the country of the first relay, only without a bridge") with { OtherNames = ["entry-country"] },
         Option.Of(SettingsRegistry.ExitRelay, "exit-fingerprint", "none or the 40 letters and digits of a relay", "always this exit relay") with { OtherNames = ["fingerprint"] },
         Option.Switch("strict-exit-fingerprint", "off: take another exit while that relay is gone"),
         Option.Choice("engine", "auto, classic or artihop", ["auto|automatic", "classic|tor", "arti", "artihop|fast|2-hop"], "artihop: two relays instead of three. It is faster and protects less") with
@@ -101,7 +101,4 @@ internal static class ConnectOptions
 
         static OptionsRead Mistake(string problem) => new(ImmutableDictionary<string, string>.Empty, [], problem);
     }
-
-    /// <summary>One in each line, as the setting has them.</summary>
-    private static string? ReadFronts(string text) => OwnFront.Read(text) is { IsEmpty: false } fronts ? string.Join('\n', fronts.Select(front => front.Name)) : null;
 }

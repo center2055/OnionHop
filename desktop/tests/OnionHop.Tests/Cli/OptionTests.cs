@@ -22,7 +22,7 @@ public sealed class OptionTests
         "smart=on", "smart=off", "hold=yes", "hold=0", "censored=on", "censored=off", "onion-dns-proxy=on", "onion-dns-proxy=off", "snowflake-amp=true", "lan=on", "lan=off",
         "tun-core=sing-box", "tun-core=xray", "strict-exit-fingerprint=on", "strict-exit-fingerprint=n", "lan-interface=wlan0", "lan-interface=192.168.4.1",
         "dns=auto", "dns=cloudflare", "dns=quad9", "dns=adguard", "dns=mullvad", "dns=opendns", "dns=google", "dns=custom",
-        "sni=a.example", "sni=a.example,b.example", "exit=de", "exit=auto", "exit=automatic", "exit=any", "exit=*", "exit-country=US", "location=no", "country=ch", "entry=nl", "entry-country=any",
+        "sni=a.example", "sni=a.example,b.example", "exit=de", "exit=auto", "exit=automatic", "exit=any", "exit=*", "exit-country=US", "exit=Germany", "exit=United States", "exit=United States of America", "exit=united kingdom", "exit=Viet Nam", "location=no", "country=ch", "entry=nl", "entry-country=any",
         "exit-fingerprint=" + Print, "exit-fingerprint=$" + Print, "exit-fingerprint=none", "fingerprint=off", "fingerprint=" + Print,
     ];
 
@@ -75,7 +75,7 @@ public sealed class OptionTests
     [InlineData("--mode vpn --mdoe tun", "--mode cannot be 'vpn'. Use proxy or tun.")]
     // 3.13 took these and connected in another way than it was asked to.
     [InlineData("--smart maybe", "--smart cannot be 'maybe'. Use on or off.")]
-    [InlineData("--exit Germany", "--exit cannot be 'Germany'. Use auto or the two letters of a country, for example de.")]
+    [InlineData("--exit Atlantis", "--exit cannot be 'Atlantis'. Use auto or a country, for example de or Germany.")]
     [InlineData("--exit-fingerprint abc", "--exit-fingerprint cannot be 'abc'. Use none or the 40 letters and digits of a relay.")]
     [InlineData("--lan-interface auto", "--lan-interface cannot be 'auto'. Use the name or the address of a network adapter.")]
     public void A_mistake_is_said_and_nothing_else_counts(string words, string problem)
@@ -96,7 +96,8 @@ public sealed class OptionTests
     [InlineData("--engine fast", "engine=artihop")]
     // A script writes --mode=$MODE, and MODE is empty.
     [InlineData("--mode= --lan", "lan=on")]
-    [InlineData("--sni=https://a.example/x,b.example", "sni=a.example\nb.example")]
+    // 3.13 takes the English names too.
+    [InlineData("--exit Germany --entry switzerland", "entry=CH;exit=DE")]
     public void Options_can_be_written_in_many_ways(string words, string given)
     {
         var read = ConnectOptions.Read(words.Split(' '), ConnectOptions.All);
@@ -136,7 +137,7 @@ public sealed class OptionTests
             Assert.Equal(option.Help.Length > 0, text.Contains($"--{option.Name} <", StringComparison.Ordinal));
             Assert.True(option.Help.Length > 0 || option.Warning(option.Name == "tun-core" ? "xray" : "") is not null);
         });
-        Assert.All(Command.All, command => Assert.NotNull(HelpText.Of(command.Name)));
+        Assert.All(Command.All, command => Assert.Equal(command.ComesLater, HelpText.Of(command.Name)!.First().Contains("is not in this preview", StringComparison.Ordinal)));
         Assert.Null(HelpText.Of("nonsense"));
     }
 

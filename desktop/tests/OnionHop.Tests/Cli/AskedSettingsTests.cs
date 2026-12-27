@@ -86,14 +86,22 @@ public sealed class AskedSettingsTests
     [InlineData("--bridge-type conjure", "", "Automatic")]
     [InlineData("--bridge-type automatic", "bridges.use=always", "Always")]
     [InlineData("--bridge-type automatic", "bridges.use=always;bridges.tryFirst=meek", "Always")]
-    [InlineData("--smart on --bridge-type automatic", "bridges.use=meek", "Automatic")]
+    [InlineData("--bridge-type automatic", "bridges.tryFirst=meek", "Automatic")]
+    [InlineData("--bridge-type automatic", "bridges.use=meek", "Always")]
+    [InlineData("--smart on --bridge-type automatic", "bridges.use=meek", "Always")]
+    [InlineData("--smart on --bridge-type automatic", "bridges.use=never", "Automatic")]
+    [InlineData("--bridges on", "bridges.use=meek", "OnlyKind Meek")]
+    [InlineData("--bridges on --bridge-type automatic", "bridges.use=meek", "Always")]
+    [InlineData("--bridges on --smart off", "bridges.tryFirst=meek", "OnlyKind Meek")]
     // Without bridges, and the way of 3.13 to say "only the direct way".
     [InlineData("--bridges off", "", "Automatic")]
     [InlineData("--bridges off --smart off", "", "Never")]
     [InlineData("--smart off", "", "Never")]
     [InlineData("--smart off", "bridges.tryFirst=meek", "OnlyKind Meek")]
     [InlineData("--smart off", "bridges.use=always", "Always")]
+    [InlineData("--bridges off", "bridges.use=always", "Never")]
     [InlineData("--smart on", "bridges.use=never", "Automatic")]
+    [InlineData("--smart on --bridges off", "bridges.use=meek", "Automatic")]
     [InlineData("--smart on", "bridges.use=always", "Always")]
     [InlineData("--bridge-source offline", "", "Automatic")]
     public void Bridges_mean_the_same_as_in_3_13(string words, string saved, string expected)
@@ -102,6 +110,34 @@ public sealed class AskedSettingsTests
         var bridges = Request(asked).Bridges;
         Assert.Equal(expected, $"{bridges.Policy} {bridges.Kind}".Trim());
         Assert.Empty(asked.Notes);
+    }
+
+    /// <summary>In 3.13 the other ways of Smart Connect came behind, and the last of them was the direct one.</summary>
+    [Theory]
+    [InlineData("--smart on", "bridges.use=meek", "OnlyKind Meek")]
+    [InlineData("--smart on --bridges on", "bridges.use=meek", "OnlyKind Meek")]
+    [InlineData("--smart on --bridge-type obfs4", "bridges.use=always", "OnlyKind Obfs4")]
+    [InlineData("--smart on --bridge-type obfs4", "bridges.use=meek", "OnlyKind Obfs4")]
+    [InlineData("--smart on --bridges on --bridge-type obfs4", "", "OnlyKind Obfs4")]
+    public void Who_has_chosen_bridges_gets_no_direct_try_and_is_told_about_it(string words, string saved, string expected)
+    {
+        var asked = Ask(words, saved);
+        var bridges = Request(asked).Bridges;
+        Assert.Equal(expected, $"{bridges.Policy} {bridges.Kind}".Trim());
+        Assert.StartsWith("--smart on does not count: ", Assert.Single(asked.Notes), StringComparison.Ordinal);
+    }
+
+    /// <summary>The rule behind the rows above, for everything that somebody can type and save.</summary>
+    [Fact]
+    public void Only_a_clear_word_lifts_the_choice_of_bridges()
+    {
+        string[] chosen = ["always", "obfs4", "webtunnel", "snowflake", "meek", "plain", "own"];
+        string[] smart = ["", "--smart on", "--smart off"], bridges = ["", "--bridges on"], source = ["", "--bridge-source auto", "--bridge-source custom"];
+        string[] type = ["", "--bridge-type automatic", "--bridge-type obfs4", "--bridge-type conjure", "--bridge-type custom"];
+        var all =
+            from use in chosen from a in smart from b in bridges from c in source from d in type
+            select (Words: $"{a} {b} {c} {d}", Use: use);
+        Assert.All(all, row => Assert.Contains(Request(Ask(row.Words, $"bridges.use={row.Use};bridges.tryFirst=meek")).Bridges.Policy, new[] { BridgePolicy.Always, BridgePolicy.OnlyKind, BridgePolicy.Own }));
     }
 
     /// <summary>Their only purpose is that nobody else's are used. Smart Connect in 3.x went on with public ones (#70).</summary>
@@ -114,10 +150,10 @@ public sealed class AskedSettingsTests
     [InlineData("--bridge-type obfs4", "bridges.use=own", "Own", 1)]
     [InlineData("--bridge-type obfs4 --bridge-source custom", "", "Own", 1)]
     [InlineData("--bridges off --bridge-type custom", "", "Own", 1)]
-    // Said clearly, other ones may be used.
-    [InlineData("--bridge-source auto", "bridges.use=own", "Automatic", 0)]
+    // Said clearly, other bridges may be used, but still no direct try.
+    [InlineData("--bridge-source auto", "bridges.use=own", "Always", 0)]
     [InlineData("--bridge-source auto --smart off", "bridges.use=own", "Always", 0)]
-    [InlineData("--bridge-source auto --bridge-type obfs4", "bridges.use=own", "FirstKind Obfs4", 0)]
+    [InlineData("--bridge-source auto --bridge-type obfs4", "bridges.use=own", "OnlyKind Obfs4", 0)]
     [InlineData("--bridges off", "bridges.use=own", "Automatic", 0)]
     public void Own_bridges_stay_alone_until_somebody_clearly_wants_others_70(string words, string saved, string expected, int notes)
     {
@@ -176,6 +212,19 @@ public sealed class AskedSettingsTests
         var back = Request(Ask("--engine auto --tun-stack auto --snowflake-amp off", "tor.engine=artihop;tunnel.stack=mixed;bridges.ampCache=on"));
         Assert.Equal((TorEngineKind.Classic, OnionHop.Tunnel.StackKind.Gvisor, false), (back.Engine, back.Expert.Tunnel.Stack, back.Bridges.ViaAmpCache));
     }
+
+    [Theory]
+    [InlineData("--tun-stack mixed", "--tun-stack counts only with --mode tun.")]
+    [InlineData("--tun-stack mixed --mode tun", "")]
+    [InlineData("--strict-exit-fingerprint off", "--strict-exit-fingerprint counts only with a relay (--exit-fingerprint).")]
+    [InlineData("--strict-exit-fingerprint on", "")]
+    [InlineData("--strict-exit-fingerprint off --exit-fingerprint " + Print, "")]
+    [InlineData("--sni a.example,localhost;192.0.2.1", "--sni: left out, because it is no name of a host: localhost, 192.0.2.1")]
+    [InlineData("--sni https://a.example/x,b.example", "")]
+    public void An_option_without_an_effect_is_said(string words, string note) => Assert.Equal(note, string.Join('\n', Ask(words, "").Notes));
+
+    [Fact]
+    public void Fronts_can_be_pasted_as_web_addresses() => Assert.Equal(["a.example", "b.example"], Request(Ask("--sni=https://a.example/x,b.example", "")).Bridges.Fronts);
 
     /// <summary>Whatever stands there, the connection of the app is changed only where an option says so (#89).</summary>
     [Fact]

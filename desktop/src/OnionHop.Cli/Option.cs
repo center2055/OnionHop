@@ -38,6 +38,13 @@ internal sealed record Option(string Name, string Values, Func<string, string?> 
     public static Option Of(Setting setting, string name, string values, string help) => new(
         name, values, text => IsNothing(text) ? "auto" : Anything.WithText(setting, text)?.TextOf(setting), help);
 
+    /// <summary>The same, and the country can have its English name.</summary>
+    public static Option Country(Setting setting, string name, string values, string help)
+    {
+        var letters = Of(setting, name, values, help);
+        return letters with { Read = text => letters.Read(text) ?? (CountryNames.CodeOf(text) is { } code ? letters.Read(code) : null) };
+    }
+
     /// <summary>Was in 3.x and does nothing any more, whatever stands behind it.</summary>
     public static Option Gone(string name, string why) => new(name, "", text => text, "") { IsSwitch = true, Warning = _ => $"--{name} is not needed any more: {why}" };
 
