@@ -245,6 +245,29 @@ public sealed class ConnectionTunnelTests
         Assert.Contains("Reconnecting", bench.States);
     }
 
+    /// <summary>
+    /// The bridge program finds the names of its bridges only if the tunnel knows them. The old plan does not, so with it the
+    /// new Tor would never get out.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_tunnel_that_stands_learns_about_other_bridges_before_Tor_starts_with_them(bool isBlocked)
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Whole with { Block = isBlocked });
+        var before = bench.Calls.All.Length;
+
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.Bridges(BridgePolicy.Always) with { Coverage = ConnectionBench.Whole.Coverage, Block = isBlocked }));
+        await bench.UntilConnectedAsync(2);
+
+        string start = isBlocked ? "start tunnel with block" : "start tunnel";
+        Assert.Equal(
+            ["Tor is not ready", "stop Tor", "Tor is gone", start, "Tor is not ready", "start Tor", "check traffic", "Tor is ready", "check tunnel"],
+            bench.Calls.All[before..].Take(9));
+        Assert.NotEmpty(bench.TunnelNeeds.Last().EngineNames);
+    }
+
     /// <summary>What the user has just switched off must not lock him in because something else goes wrong.</summary>
     [Fact]
     public async Task A_block_that_the_user_has_switched_off_does_not_stay_after_a_failure()

@@ -46,17 +46,20 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
         }
     }
 
-    /// <summary>What has to stand before Tor starts: the ports, and with the block the tunnel, so that nothing gets out at all until Tor is there.</summary>
+    /// <summary>
+    /// What has to stand before Tor starts: the ports, and with the block the tunnel, so that nothing gets out at all until
+    /// Tor is there. A tunnel that stands already has to know new bridges before Tor looks for them.
+    /// </summary>
     /// <param name="needs">What the user wants, and the names that the bridges need.</param>
     /// <param name="cancel">Ends it. What was begun is undone by the end.</param>
     public async Task<Reason?> PrepareAsync(TunnelNeeds needs, CancellationToken cancel)
     {
         await _entrances.OpenAsync(needs.Request).ConfigureAwait(false);
-        var blocks = Blocks(needs.Request);
-        if (!blocks && !_isStillBlocked) return null;
-        if ((blocks ? await _tunnel.StartAsync(needs, cancel).ConfigureAwait(false) : await _tunnel.ReleaseAsync().ConfigureAwait(false)) is { } problem) return problem;
-        _isStillBlocked = false;
-        return null;
+        Reason? problem = null;
+        if (Blocks(needs.Request) || (NeedsTunnel(needs.Request) && _tunnel.Plan is not null)) problem = await _tunnel.StartAsync(needs, cancel).ConfigureAwait(false);
+        else if (_isStillBlocked) problem = await _tunnel.ReleaseAsync().ConfigureAwait(false);
+        if (problem is null) _isStillBlocked = false;
+        return problem;
     }
 
     /// <summary>Real data comes through Tor: now programs are led there. Without the block also the tunnel comes only here, because it has to have something to lead to.</summary>
