@@ -171,6 +171,33 @@ public sealed class RouteClientTests
         Assert.Equal(("The certificate of the site is wrong", isDateWrong), (failure.Message, failure.IsDateWrong));
     }
 
+    /// <summary>The page of a censor stands in front of many websites, and says nothing about the clock.</summary>
+    [Fact]
+    public async Task A_certificate_by_somebody_unknown_is_not_from_another_time()
+    {
+        await using var site = TlsSite.Start(TlsSite.StrangerFor(Site), visit => visit.ReadHeadAsync());
+        await using var tor = new FakeSocks(_ => site.EndPoint);
+        Assert.False((await FailsAsync(new WebWay.ThroughTor(tor.Port, "a", "b"), $"https://{Site}/")).IsDateWrong);
+    }
+
+    /// <summary>Else each failure would leave an open connection until the memory is cleaned.</summary>
+    [Fact]
+    public async Task After_a_no_of_the_proxy_the_connection_is_closed()
+    {
+        var hungUp = new TaskCompletionSource();
+        await using var proxy = new LocalService(async (app, over) =>
+        {
+            await app.WriteAsync((byte[])[5, 255], over);
+            while (await app.ReadAsync(new byte[64], over) > 0)
+            {
+            }
+
+            hungUp.SetResult();
+        });
+        await FailsAsync(new WebWay.ThroughTor(proxy.EndPoint.Port, "a", "b"), $"https://{Site}/");
+        await hungUp.Task.WaitAsync(FakeTorLab.Patience, Cancel);
+    }
+
     /// <summary>.NET would fetch it by itself, past Tor and without protection.</summary>
     [Fact]
     public async Task A_missing_part_of_a_certificate_is_not_fetched_from_anywhere()

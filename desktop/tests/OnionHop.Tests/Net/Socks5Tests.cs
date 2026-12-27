@@ -23,6 +23,15 @@ public sealed class Socks5Tests
         await Assert.ThrowsAsync<SocksException>(() => Socks5.ConnectAsync(app, new Destination("site.example", 443), null, Cancel));
     }
 
+    /// <summary>Somebody has set the proxy without its login. That has to be said, and not that the bridges are dead (#88).</summary>
+    [Fact]
+    public async Task A_proxy_that_wants_a_login_which_nobody_has_set_is_told_apart()
+    {
+        await using var proxy = new FakeSocks(_ => null);
+        await using var app = await FakeSocks.ConnectAsync(new(System.Net.IPAddress.Loopback, proxy.Port), Cancel);
+        await Assert.ThrowsAsync<LoginRefusedException>(() => Socks5.ConnectAsync(app, new Destination("site.example", 443), null, Cancel));
+    }
+
     /// <summary>In front of the first bytes of the site stands the address that the server used, in one of three kinds.</summary>
     [Theory]
     [InlineData(1, 4)]

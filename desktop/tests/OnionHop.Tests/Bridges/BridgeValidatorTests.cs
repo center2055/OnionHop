@@ -67,7 +67,10 @@ public sealed class BridgeValidatorTests
     [InlineData("64:ff9b::8.8.8.8", true)]
     [InlineData("64:ff9b:1::8.8.8.8", false)]
     [InlineData("::192.168.1.1", false)]
+    [InlineData("::ffff:192.168.1.1", false)]
+    [InlineData("::ffff:8.8.8.8", true)]
     [InlineData("192.0.0.1", false)]
+    [InlineData("fec0::1", false)]
     public void An_address_at_home_inside_of_another_one_is_found(string address, bool isPublic) =>
         Assert.Equal(isPublic, PublicInternet.Holds(IPAddress.Parse(address)));
 

@@ -30,6 +30,9 @@ public sealed partial class CertificatesTests
         Assert.False(chain.Build(site));
         Assert.Equal((isGood, isOnlyDateWrong), (TlsSite.Trusted.IsGood(chain, SslPolicyErrors.RemoteCertificateChainErrors), TlsSite.Trusted.IsOnlyDateWrong(chain)));
         Assert.False(Certificates.Usual.IsGood(chain, SslPolicyErrors.RemoteCertificateChainErrors));
+
+        // For somebody who does not know the authority, the date is not the only fault.
+        Assert.False(Certificates.Usual.IsOnlyDateWrong(chain));
     }
 
     /// <summary>The numbers in the file can be compared with those that the authorities show on their pages.</summary>

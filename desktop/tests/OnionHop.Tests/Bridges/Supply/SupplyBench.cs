@@ -84,6 +84,13 @@ internal sealed class SupplyBench : IAsyncDisposable
     public static string Answer(string kind, params string[] lines) =>
         JsonSerializer.Serialize(new { settings = new[] { new { bridges = new { type = kind, source = "bridgedb", bridge_strings = lines } } }, country = "ir" });
 
+    /// <summary>A page that says nothing until nobody waits for it any more.</summary>
+    public static async Task<WebAnswer> NeverAsync(CancellationToken cancel)
+    {
+        await Task.Delay(Timeout.Infinite, cancel);
+        throw new InvalidOperationException();
+    }
+
     public ImmutableArray<BridgeLine> List(Transport kind) => Supply.Known.ListOf(kind);
 
     public async ValueTask DisposeAsync()
