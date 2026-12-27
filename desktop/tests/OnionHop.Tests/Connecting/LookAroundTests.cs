@@ -17,11 +17,12 @@ public sealed class LookAroundTests
     private static BridgeTestResult AllSilent => BridgeTestResult.None with { Asked = 24 };
 
     /// <param name="percent">
-    /// 5: no relay has answered. 30: one has, because the censor has missed it, but the list of the others does not come. A
+    /// 5: no relay has answered. 10: one has, but the censor has cut the connection. 30: one has, because the censor has missed it, but the list of the others does not come. A
     /// second direct try would take as long and lead to the same end (seen in one of three starts on a censored network).
     /// </param>
     [Theory]
     [InlineData(5)]
+    [InlineData(10)]
     [InlineData(30)]
     public async Task Then_the_bridges_are_asked_and_those_that_answer_come_next(int percent)
     {
@@ -90,6 +91,25 @@ public sealed class LookAroundTests
         Assert.InRange(Assert.Single(bench.Service.Current.Attempts).Elapsed, TimeSpan.FromSeconds(expected), TimeSpan.FromSeconds(expected + 5));
     }
 
+    /// <summary>It can be back a moment later. Then the other ways get the time that they need.</summary>
+    [Fact]
+    public async Task Only_the_first_try_is_shorter()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session => session.Report(5);
+        bench.OnTest = (_, _) => Task.FromResult(AllSilent);
+        var isBack = false;
+        bench.OnInternet = _ => Task.FromResult(isBack);
+        await bench.ConnectAsync(ConnectionBench.Bridges(BridgePolicy.Automatic, "RU"));
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connecting);
+        isBack = true;
+
+        var shot = await bench.RunUntilAsync(shot => shot.Attempts is [_, { Result: AttemptResult.Failed }, ..]);
+
+        Assert.InRange(shot.Attempts[0].Elapsed, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(35));
+        Assert.InRange(shot.Attempts[1].Elapsed, TimeSpan.FromSeconds(45), TimeSpan.FromSeconds(50));
+    }
+
     /// <summary>Whoever is told that nothing gets out does not look any further. So one sign of the opposite is enough to go on.</summary>
     [Theory]
     [InlineData("the test could not ask anybody")]
@@ -134,6 +154,7 @@ public sealed class LookAroundTests
     [Theory]
     [InlineData(BridgePolicy.Always, 0, ReasonCode.TransportDidNotStart)]
     [InlineData(BridgePolicy.Automatic, 50, null)]
+    [InlineData(BridgePolicy.Always, 72, null)]
     [InlineData(BridgePolicy.Never, 5, null)]
     public async Task The_bridges_are_not_asked_if_that_does_not_help(BridgePolicy policy, int percent, ReasonCode? problem)
     {

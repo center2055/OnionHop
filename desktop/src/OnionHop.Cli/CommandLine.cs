@@ -19,7 +19,7 @@ internal sealed class CommandLine(CommandLineParts parts)
     /// honest, until OnionHop can be asked from outside.
     /// </summary>
     private const string OnlyInPrompt =
-        "This works only at the prompt that holds the connection. Start it with `" + Contracts.Programs.ShortName + "` and connect there. A connection in another window or in a service cannot be reached.";
+        "This works only at the prompt that holds the connection: start OnionHop without a command and connect there. A connection in another window or in a service cannot be reached.";
 
     /// <summary>How long a command waits to see what has come of it. The connection does not depend on that.</summary>
     private static readonly TimeSpan TimeToSee = TimeSpan.FromSeconds(10);
@@ -459,6 +459,6 @@ internal sealed class CommandLine(CommandLineParts parts)
 
         if (_narrator is not null) await _narrator.DisposeAsync();
         if (_data is not null) await _data.DisposeAsync();
-        if (Now.CleanUpNeeded) _terminal.Warn($"Something in the settings of the system could not be put back. `{Contracts.Programs.ShortName} disconnect` tries it again.");
+        if (Now.CleanUpNeeded) _terminal.Warn("Something in the settings of the system could not be put back, so your browser may have no connection. To try it again, start OnionHop once more and type disconnect.");
     }
 }

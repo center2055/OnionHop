@@ -90,7 +90,7 @@ internal static class TextReport
 
         foreach (var tested in answered.Take(MostRows)) yield return $"  {tested.Milliseconds,5} ms  {PlaceOf(tested.Bridge)}";
         if (answered.Count > MostRows) yield return $"  ... and {answered.Count - MostRows} more.";
-        if (report.Asked < report.Bridges.Length) yield return $"Not asked, or nobody knows: {report.Bridges.Length - report.Asked}.";
+        if (report.Asked < report.Bridges.Length) yield return $"Could not be tested: {report.Bridges.Length - report.Asked}.";
     }
 
     /// <summary>What is different from what was asked for. A server without a desktop is connected all the same (#89).</summary>

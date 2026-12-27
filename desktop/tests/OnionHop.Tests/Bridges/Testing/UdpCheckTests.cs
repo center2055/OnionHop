@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Testing;
+using OnionHop.Core.Connecting;
 using OnionHop.Tests.FakeTorTests;
 
 namespace OnionHop.Tests.Bridges.Testing;
@@ -67,6 +68,26 @@ public sealed class UdpCheckTests : IDisposable
     {
         Assert.False(await new UdpCheck(PublicInternet.Holds, _time).AnybodyAnswersAsync([Server, "stun:192.168.1.1:3478", "stun:localhost:3478"], Cancel).InTimeAsync());
         Assert.Equal(0, _server.Available);
+    }
+
+    /// <summary>A pasted line with a thousand servers would have this computer send packets to all of them.</summary>
+    [Fact]
+    public async Task No_more_than_eight_are_asked()
+    {
+        var check = Check.AnybodyAnswersAsync([.. Enumerable.Range(1, 8).Select(_ => "stun:127.0.0.1:1"), Server], Cancel);
+        await _time.RunUntilAsync(check, secondsPerStep: 1);
+        Assert.Equal(0, _server.Available);
+    }
+
+    /// <summary>The question would go past the proxy, and whoever has one wants nothing to do that.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Behind_a_proxy_nobody_is_asked(bool hasProxy)
+    {
+        var proxy = hasProxy ? new UpstreamProxy(UpstreamProxyKind.Socks5, "127.0.0.1", 1, null, null) : null;
+        var parts = TestParts.Of(proxy, _ => throw new NotSupportedException(), _time);
+        Assert.Equal(hasProxy, await parts.UdpGetsOut([Server], Cancel).InTimeAsync());
     }
 
     [Fact]

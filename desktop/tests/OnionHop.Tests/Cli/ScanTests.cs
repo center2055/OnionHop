@@ -151,6 +151,7 @@ public sealed class ScanTests : IAsyncDisposable
         _bench.HasNetwork = hasNetwork;
         _isOnline = false;
         await HaveAsync(Dead(1), Dead(2));
+        Assert.Equal(ExitCodes.Failure, await _bench.RunAsync("scan", "custom"));
         Assert.Equal(ExitCodes.Failure, await _bench.RunAsync("scan", "custom", "--use"));
         Assert.Contains(words, _bench.Errors, StringComparison.Ordinal);
         await using var data = await OpenAsync();
@@ -186,6 +187,21 @@ public sealed class ScanTests : IAsyncDisposable
         await using var data = await OpenAsync();
         Assert.True(Assert.Single(data.Bridges.Current.All).IsOn);
         Assert.Equal(BridgeUse.Automatic, data.Settings.Current.Get(SettingsRegistry.Bridges));
+    }
+
+    [Fact]
+    public async Task If_the_result_cannot_be_saved_it_says_so_and_ends_with_1()
+    {
+        await HaveAsync(Good(1));
+        _bench.OnTest = proxy =>
+        {
+            var file = Path.Combine(_bench.Folder, SettingsFiles.Bridges);
+            File.Delete(file);
+            Directory.CreateDirectory(Path.Combine(file, "in the way"));
+            return _internet.Tester(proxy);
+        };
+        Assert.Equal(ExitCodes.Failure, await _bench.RunAsync("scan", "custom"));
+        Assert.EndsWith("What was found could not be saved.\n", _bench.Errors, StringComparison.Ordinal);
     }
 
     [Fact]

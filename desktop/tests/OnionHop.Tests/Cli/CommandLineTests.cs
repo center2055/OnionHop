@@ -518,7 +518,20 @@ public sealed class CommandLineTests : IAsyncDisposable
     {
         _bench.Proxy.OnRestore = () => throw new IOException("no");
         Assert.Equal(ExitCodes.Failure, await _bench.RunAsync("connect", "--hold", "off"));
-        Assert.EndsWith("`onionhop disconnect` tries it again.\n", _bench.Errors, StringComparison.Ordinal);
+        Assert.EndsWith("To try it again, start OnionHop once more and type disconnect.\n", _bench.Errors, StringComparison.Ordinal);
+    }
+
+    /// <summary>Whoever has stopped it knows that, and a script must not take it for something that went wrong by itself.</summary>
+    [Fact]
+    public async Task If_it_was_stopped_before_it_was_connected_it_stays_130()
+    {
+        _bench.Proxy.OnRestore = () => throw new IOException("no");
+        _bench.Engine.Script = session => session.Report(5);
+        var run = _bench.StartAsync("connect");
+        await _bench.SeesAsync("5 percent");
+        _bench.Stop();
+        Assert.Equal(ExitCodes.Stopped, await run.InTimeAsync());
+        Assert.Contains("could not be put back", _bench.Errors, StringComparison.Ordinal);
     }
 
     [Fact]

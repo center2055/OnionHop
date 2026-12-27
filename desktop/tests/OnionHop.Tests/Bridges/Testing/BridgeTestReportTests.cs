@@ -55,6 +55,15 @@ public sealed class BridgeTestReportTests
         Assert.Empty(result.DeadFronts);
     }
 
+    /// <summary>If somebody was asked and nobody has answered, a connect looks whether there is any internet.</summary>
+    [Fact]
+    public void The_plan_hears_how_many_were_asked()
+    {
+        Assert.Equal(9, Report([.. Enumerable.Range(1, 9).Select(Silent)]).ForPlan().Asked);
+        Assert.Equal(2, Report(Works(1, 100), Silent(2)).ForPlan().Asked);
+        Assert.Equal(0, Report(new TestedBridge(Sample.Line(Sample.Obfs4(1)), TestAnswer.NotAsked)).ForPlan().Asked);
+    }
+
     /// <summary>With three own bridges the page can say that none answers, and all three stay.</summary>
     [Fact]
     public void Short_lists_have_a_result_for_every_line_98()

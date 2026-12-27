@@ -15,6 +15,8 @@ How to start it
   It says what it tries. That can take a few minutes. "Connected via ..." means that it worked. On a computer with a desktop
   your browser then goes through Tor. To see that, open https://check.torproject.org
   Type  disconnect  to end the connection and  quit  to leave. The proxy of your computer is then as it was before.
+  Type  help  to see what else it can do. The help calls the program "onionhop". Here that is OnionHopV3.Cli.exe or
+  ./OnionHopV3.Cli
   If the program or the computer was ended by force, your browser may have no connection. Then start the program again and
   type  disconnect
 

@@ -37,7 +37,7 @@ internal sealed class StopSignals(Action<string> say, Action<int> endNow) : IDis
         };
         if (Interlocked.Increment(ref _count) > 1)
         {
-            say($"A second {name}: OnionHop ends now. If the proxy of the system is still set then, `{Contracts.Programs.ShortName} disconnect` takes it away.");
+            say($"A second {name}: OnionHop ends now. If your browser has no connection then, start OnionHop once more and type disconnect.");
             endNow(Contracts.ExitCodes.Stopped);
             return;
         }

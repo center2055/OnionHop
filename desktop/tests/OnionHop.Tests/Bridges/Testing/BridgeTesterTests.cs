@@ -514,6 +514,20 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         Assert.Equal(2, report.Bridges.Length);
     }
 
+    /// <summary>Nobody waits for the connection then, and a slow bridge is better than none.</summary>
+    [Fact]
+    public async Task A_test_that_the_user_has_started_gives_every_bridge_ten_seconds()
+    {
+        _internet.SilentForProgram.Add("192.0.2.1");
+        var test = _internet.Tester().TestAsync([Obfs4(1)], TestLimits.EveryOne, null, Cancel);
+        await Patience.UntilAsync(() => !_internet.Contacted.IsEmpty);
+        _internet.Time.Advance(TimeSpan.FromSeconds(9));
+        await Task.Delay(50, Cancel);
+        Assert.False(test.IsCompleted);
+        _internet.Time.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(TestAnswer.Silent, Assert.Single((await test.InTimeAsync()).Bridges).Answer);
+    }
+
     [Fact]
     public async Task Only_the_user_cancels_a_test()
     {

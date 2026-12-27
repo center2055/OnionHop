@@ -38,6 +38,6 @@ public sealed class StopSignalTests
 
         signals.OnSignal(new PosixSignalContext(signal));
         Assert.Equal([OnionHop.Core.Contracts.ExitCodes.Stopped], ended);
-        Assert.Contains("`onionhop disconnect`", said.Last(), StringComparison.Ordinal);
+        Assert.Contains("type disconnect", said.Last(), StringComparison.Ordinal);
     }
 }

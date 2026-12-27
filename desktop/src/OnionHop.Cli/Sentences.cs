@@ -35,8 +35,12 @@ internal static class Sentences
         _ => "Tor is ready",
     };
 
-    /// <summary>With the detail, because whoever uses a command line can often do something with it.</summary>
-    public static string Of(Reason reason) => Of(reason.Code) + (reason.Detail is null ? "" : $" ({reason.Detail})");
+    /// <summary>
+    /// With the detail, because whoever uses a command line can often do something with it. Without internet it only names
+    /// what had been seen before, in the words of the program, and that is for the log.
+    /// </summary>
+    public static string Of(Reason reason) =>
+        Of(reason.Code) + (reason.Detail is null || reason.Code is ReasonCode.NoNetwork or ReasonCode.NothingGetsOut ? "" : $" ({reason.Detail})");
 
     public static string Of(UnusedSetting unused)
     {

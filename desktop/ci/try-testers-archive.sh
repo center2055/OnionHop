@@ -42,6 +42,8 @@ connected() { # and what everybody is asked to send back, and the errors if ther
   say "$(grep -E '^\[|did not work|^Connected via' "$work/out.txt" | sed 's/^/      /')" "$(tail -20 "$work/err.txt" | sed 's/^/      /')"
 }
 
+really_artihop() { check "it was ArtiHop" 1 "$(grep -c '^ArtiHop does not tell where it comes out' "$work/out.txt")"; }
+
 archive=$(find "$archives" -maxdepth 1 \( -name '*.zip' -o -name '*.tar.gz' \) | head -1)
 if [ -z "$archive" ]; then failed=1; say "There is no archive."; finish; fi
 say "== $(basename "$archive"), $(($(wc -c < "$archive") / 1000000)) MB"
@@ -87,7 +89,7 @@ if [ "${RUNNER_OS:-}" = Windows ]; then
     connected
   }
   start
-  if [ -d "$folder/artihop" ]; then say "== With ArtiHop"; start --engine artihop; fi
+  if [ -d "$folder/artihop" ]; then say "== With ArtiHop"; start --engine artihop; really_artihop; fi
   check "it leaves only the folders in the README" "OnionHop OnionHop-preview OnionHop-preview" "$(comm -13 <(echo "$settings_before") <(settings) | tr '\n' ' ' | sed 's/ $//')"
   check "beside the preview it leaves only the empty note" "system-proxy-before.txt 0" "$(cd "$LOCALAPPDATA/OnionHop" && find . -type f -printf '%P %s\n')"
 else
@@ -130,7 +132,7 @@ else
   sudo rm -rf "$work/home"
   sudo install -d -o 500 -g 500 "$work/home"
   sudo chown -R root:root "$folder"
-  if [ -d "$folder/artihop" ]; then start ro --engine artihop; else start ro; fi
+  if [ -d "$folder/artihop" ]; then start ro --engine artihop; really_artihop; else start ro; fi
   sudo chown -R "$(id -u)" "$folder"
 fi
 

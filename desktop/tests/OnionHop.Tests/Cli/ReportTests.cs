@@ -159,6 +159,7 @@ public sealed class ReportTests
         Assert.Equal(sentences.Distinct(), sentences);
         Assert.All(sentences, sentence => Assert.EndsWith(".", sentence, StringComparison.Ordinal));
         Assert.Equal("Another program uses the port. (9050)", Sentences.Of(new Reason(ReasonCode.PortBusy, "9050")));
+        Assert.EndsWith("wants a login.", Sentences.Of(new Reason(ReasonCode.NothingGetsOut, "NoConnectionToBridge (Stopped at 5 percent)")), StringComparison.Ordinal);
         Assert.Equal("Tor has no exit in this country right now. (DE)", Sentences.Of(new Reason(ReasonCode.CountryHasNoExit, "DE")));
     }
 
