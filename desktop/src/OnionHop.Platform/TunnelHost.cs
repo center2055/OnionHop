@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
 using OnionHop.Platform.Windows;
@@ -21,14 +20,13 @@ public sealed class TunnelHost : ITunnelHost
     /// </summary>
     internal static readonly TimeSpan CommandLimit = TimeSpan.FromMinutes(3);
 
-    private const int CodeLength = 32;
-
     private readonly IHelperStarter _starter;
+    private readonly HelperQuestion _question;
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _oneQuestion = new(1, 1);
     private HelperTalk? _talk;
 
-    internal TunnelHost(IHelperStarter starter, TimeProvider time) => (_starter, _time) = (starter, time);
+    internal TunnelHost(IHelperStarter starter, TimeProvider time) => (_starter, _question, _time) = (starter, new HelperQuestion(starter), time);
 
     public event Action<HelperEvent>? Happened;
 
@@ -44,8 +42,8 @@ public sealed class TunnelHost : ITunnelHost
         try
         {
             if (_talk is { IsOver: false }) return null;
-            var code = RandomNumberGenerator.GetHexString(CodeLength);
-            var talk = new HelperTalk(new HelperConnection(await _starter.StartAsync(code, cancel).ConfigureAwait(false)), code, happened => Happened?.Invoke(happened), Over);
+            var (code, helper) = await _question.AskAsync(cancel).ConfigureAwait(false);
+            var talk = new HelperTalk(new HelperConnection(helper), code, happened => Happened?.Invoke(happened), Over);
             talk.Begin();
             var refusal = await WelcomeAsync(talk, code, cancel).ConfigureAwait(false);
             if (refusal is null) _talk = talk;
@@ -96,6 +94,7 @@ public sealed class TunnelHost : ITunnelHost
     /// <summary>Tells the helper to undo everything and to end.</summary>
     public async ValueTask DisposeAsync()
     {
+        await _question.DisposeAsync().ConfigureAwait(false);
         if (_talk is not { } talk) return;
 
         // First of all, so that its end surprises nobody.
