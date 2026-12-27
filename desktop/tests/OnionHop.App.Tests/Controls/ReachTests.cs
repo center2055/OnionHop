@@ -141,7 +141,7 @@ public sealed class ReachTests
             || control.FindAncestorOfType<CaptionButtons>() is not null;
     }
 
-    /// <summary>What reacts to the mouse. A stop of the route that opens nothing is only a text.</summary>
+    /// <summary>What reacts to the mouse. A relay that opens nothing is only a text.</summary>
     private static bool CanBeUsed(Control control) => control switch
     {
         Button button => Peer(button).GetAutomationControlType() != AutomationControlType.Text && button.TemplatedParent is not (ScrollBar or ComboBox),

@@ -4,10 +4,9 @@ namespace OnionHop.App.Tests.Controls;
 
 /// <summary>Examples of what stands in the controls. Long ones, because those break a page first (3.8.4).</summary>
 internal sealed record Words(
-    IReadOnlyList<string> Stops,
+    IReadOnlyList<string> Relays,
     IReadOnlyList<string> Values,
     IReadOnlyList<string> Tips,
-    string Direct,
     string Hidden,
     string HiddenValue,
     string Heading,
@@ -27,10 +26,9 @@ internal sealed record Words(
     };
 
     private static Words English { get; } = new(
-        ["You", "Entry", "Middle", "Exit", "Internet"],
-        ["This computer", "Bridge", "Germany", "Netherlands", "See the exit relay, not you"],
-        ["Where you are", "The first relay", "The second relay", "The last relay", "The sites you open"],
-        "Everything else goes direct",
+        ["Entry", "Middle", "Exit"],
+        ["Bridge", "Netherlands", "United Arab Emirates"],
+        ["The first relay", "The second relay", "The last relay"],
         "Relays",
         "ArtiHop chooses them",
         "General",
@@ -43,10 +41,9 @@ internal sealed record Words(
         "Nothing has been written down yet.");
 
     private static Words German { get; } = new(
-        ["Du", "Eingang", "Mitte", "Ausgang", "Internet"],
-        ["Dieser Computer", "Brücke", "Deutschland", "Vereinigte Staaten", "Sehen das Ausgangsrelay, nicht dich"],
-        ["Hier bist du", "Das erste Relay", "Das zweite Relay", "Das letzte Relay", "Die Seiten, die du öffnest"],
-        "Alles andere geht direkt ins Internet",
+        ["Eingang", "Mitte", "Ausgang"],
+        ["Brücke", "Deutschland", "Vereinigte Arabische Emirate"],
+        ["Das erste Relay", "Das zweite Relay", "Das letzte Relay"],
         "Relays",
         "ArtiHop wählt sie aus",
         "Allgemeines",
@@ -59,10 +56,9 @@ internal sealed record Words(
         "Bisher wurde nichts aufgeschrieben.");
 
     private static Words Persian { get; } = new(
-        ["شما", "ورودی", "میانی", "خروجی", "اینترنت"],
-        ["این رایانه", "پل", "آلمان", "هلند", "رله خروجی را می‌بینند، نه شما را"],
-        ["شما اینجا هستید", "اولین رله", "دومین رله", "آخرین رله", "سایت‌هایی که باز می‌کنید"],
-        "بقیه مستقیم می‌رود",
+        ["ورودی", "میانی", "خروجی"],
+        ["پل", "هلند", "امارات متحدهٔ عربی"],
+        ["اولین رله", "دومین رله", "آخرین رله"],
         "رله‌ها",
         "ArtiHop آن‌ها را انتخاب می‌کند",
         "عمومی",

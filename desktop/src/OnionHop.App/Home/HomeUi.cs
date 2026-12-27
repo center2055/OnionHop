@@ -10,9 +10,10 @@ namespace OnionHop.App.Home;
 /// <param name="Sentence">What follows from it.</param>
 /// <param name="IsWarm">The headline says that something is not as it should be.</param>
 /// <param name="Start">The round button.</param>
-/// <param name="Route">The way of the traffic.</param>
+/// <param name="Route">The relays.</param>
 /// <param name="Buttons">What helps now, the best one first.</param>
-/// <param name="Strip">The row below the route.</param>
+/// <param name="Note">What does not go through Tor.</param>
+/// <param name="Strip">The row at the foot of the card.</param>
 /// <param name="Mode">What uses Tor.</param>
 /// <param name="Exit">The country that websites see.</param>
 /// <param name="Way">How Tor is reached.</param>
@@ -24,8 +25,9 @@ internal sealed record HomeUi(
     string Sentence,
     bool IsWarm,
     StartView Start,
-    RouteView Route,
+    RelayRoute Route,
     ImmutableArray<HomeButton> Buttons,
+    string Note,
     HomeStrip Strip,
     HomePick Mode,
     HomePick Exit,
@@ -150,7 +152,7 @@ internal sealed record HomePick(string Text, string Hint, bool IsLive = false);
 /// <param name="CanChange">Off where the system cannot do it.</param>
 internal sealed record HomeSwitch(bool IsBlock, string Title, string Hint, bool IsOn, bool CanChange = true);
 
-/// <summary>The row below the route: how long and how much, or the tries.</summary>
+/// <summary>The row at the foot of the card: how long and how much, or the tries.</summary>
 /// <param name="HasTries">The cells are tries.</param>
 /// <param name="IsIdle">There is no connection, so all values are nothing.</param>
 /// <param name="Cells">Three amounts, or up to four tries.</param>

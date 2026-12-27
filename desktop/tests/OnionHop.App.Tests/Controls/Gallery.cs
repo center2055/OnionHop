@@ -12,15 +12,12 @@ namespace OnionHop.App.Tests.Controls;
 /// <summary>Every control that OnionHop has, in all of its states. The words are examples, from the drawing where it has them.</summary>
 internal static class Gallery
 {
-    public static IReadOnlyList<string> Pages { get; } = ["start", "route", "rows", "fields"];
-
-    /// <summary>The window that shows all of it with small letters.</summary>
-    public static double HeightOf(string name) => name == "route" ? 1240 : 680;
+    public static IReadOnlyList<string> Pages { get; } = ["start", "relays", "rows", "fields"];
 
     public static Control Page(string name, string language) => name switch
     {
         "start" => Start(),
-        "route" => Routes(Words.In(language)),
+        "relays" => Relays(Words.In(language)),
         "rows" => Rows(Words.In(language)),
         "fields" => Fields(Words.In(language)),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
@@ -42,38 +39,18 @@ internal static class Gallery
             new() { [!ContentControl.ContentProperty] = Text(word), Look = look, Percent = percent, IsEnabled = isEnabled };
     }
 
-    private static ScrollViewer Routes(Words words)
+    private static StackPanel Relays(Words words)
     {
-        return new ScrollViewer
-        {
-            Classes = { "page" },
-            Content = Below(
-                Line(new RouteDrawing(RouteDrawing.Everything, RouteTone.Protected), Stops()),
-                Line(new RouteDrawing(2.4), Stops()),
-                Line(new RouteDrawing(0, BrokenAt: 1, IsShut: true), Stops(brokenAt: 1)),
-                Line(new RouteDrawing(RouteDrawing.Everything, RouteTone.Protected, HasDirectLine: true, HidesRelays: true), Hidden(), words.Direct),
-                Line(new RouteDrawing(0), Stops(isPlan: true))),
-        };
+        return Below(
+            Show([.. Boxes()], isCertain: true),
+            Show([.. Boxes().Select(box => box with { IsPlan = box.Place > 1, IsNext = box.Place == 2 })]),
+            Show([.. Boxes().Select(box => box with { IsPlan = box.Place > 1, IsWarm = box.Place == 1 })]),
+            Show([.. Boxes().Select(box => box with { IsPlan = true })]),
+            Show([new RelayBox(1, words.Hidden, words.HiddenValue, words.Tips[0], CanChoose: true)], isCertain: true));
 
-        ImmutableArray<RouteStop> Stops(int? brokenAt = null, bool isPlan = false) =>
-        [
-            .. Enumerable.Range(0, 5).Select(place => new RouteStop(
-                place, words.Stops[place], words.Values[place], words.Tips[place], CanChoose: place is > 0 and < 4, isPlan, IsWarm: place == brokenAt)),
-        ];
+        IEnumerable<RelayBox> Boxes() => Enumerable.Range(1, 3).Select(place => new RelayBox(place, words.Relays[place - 1], words.Values[place - 1], words.Tips[place - 1], CanChoose: place != 2));
 
-        ImmutableArray<RouteStop> Hidden() =>
-            [new(0, words.Stops[0], words.Values[0]), new(1, words.Hidden, words.HiddenValue) { Width = 3 }, new(4, words.Stops[4], words.Values[4])];
-
-        static Border Line(RouteDrawing drawing, ImmutableArray<RouteStop> stops, string note = "") =>
-            Card(new Grid
-            {
-                ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-                Children =
-                {
-                    new StartButton { [!ContentControl.ContentProperty] = Text("start.connect") },
-                    new RouteLine { Route = new RouteView(drawing, stops, note), StopCommand = Nothing, [Grid.ColumnProperty] = 1 },
-                },
-            });
+        static Border Show(ImmutableArray<RelayBox> boxes, bool isCertain = false) => Card(new RelayBoxes { Route = new RelayRoute(boxes, isCertain), ChooseCommand = Nothing, MaxWidth = 528 });
     }
 
     private static StackPanel Rows(Words words)
@@ -116,7 +93,7 @@ internal static class Gallery
         AutomationProperties.SetName(segments, words.Rows[3]);
         return Below(
             Card(
-                Spaced(segments, new SearchBox { PlaceholderText = words.Search }, new SearchBox { PlaceholderText = words.Search, Text = words.Stops[2] }, bridge, empty)),
+                Spaced(segments, new SearchBox { PlaceholderText = words.Search }, new SearchBox { PlaceholderText = words.Search, Text = words.Relays[1] }, bridge, empty)),
             Card(list),
             Card(new TextBlock { Classes = { "empty" }, Text = words.Empty }));
     }

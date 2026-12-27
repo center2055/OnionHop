@@ -33,7 +33,7 @@ public sealed class StoredPicturesTests
     {
         var now = page == "window"
             ? await WindowAsync(language, theme, textSize)
-            : Stage.Show(() => Gallery.Page(page, language), language, theme, textSize, height: Gallery.HeightOf(page) * textSize / 100).Picture();
+            : Stage.Show(() => Gallery.Page(page, language), language, theme, textSize, height: 680 * textSize / 100).Picture();
 
         StoredPicture.Compare($"{page}-{language}-{theme}-{textSize}".ToLowerInvariant(), now);
     }

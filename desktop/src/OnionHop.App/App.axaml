@@ -14,7 +14,7 @@
         <MergeResourceInclude Source="/Controls/Lists.axaml" />
         <MergeResourceInclude Source="/Controls/Rows.axaml" />
         <MergeResourceInclude Source="/Controls/StartButton.axaml" />
-        <MergeResourceInclude Source="/Controls/RouteLine.axaml" />
+        <MergeResourceInclude Source="/Controls/RelayBoxes.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>

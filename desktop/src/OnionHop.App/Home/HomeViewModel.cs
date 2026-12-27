@@ -3,11 +3,11 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OnionHop.App.Controls;
 using OnionHop.App.Look;
 using OnionHop.App.Shell;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
-using Stop = OnionHop.App.Controls.RouteStop;
 
 namespace OnionHop.App.Home;
 
@@ -56,8 +56,6 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
     public HomeUi Ui { get; private set => SetProperty(ref field, value); }
 
     public string StartText => _look.Texts[Ui.Start.Key];
-
-    public IReadOnlyList<string> RouteWords => HomeRoute.UsualValues(_look.Texts);
 
     /// <summary>The switch for the system proxy, or the one for the block.</summary>
     public bool IsProtected
@@ -132,12 +130,11 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
         _parts.Open(page);
     }
 
-    /// <summary>A press on a stop of the route opens what decides about it.</summary>
+    /// <summary>A press on a relay opens what decides about it.</summary>
     [RelayCommand]
-    private void ChooseStop(Stop stop)
+    private void ChooseRelay(RelayBox box)
     {
-        if (stop.IsInternet) ToggleAddressCommand.Execute(null);
-        else if (stop.CanChoose) Choices.Open = stop.Place switch { 0 => HomeList.Mode, 1 => HomeList.Way, _ => HomeList.Exit };
+        if (box.CanChoose) Choices.Open = box.Place == 1 ? HomeList.Way : HomeList.Exit;
     }
 
     /// <summary>The own address is only looked up when somebody wants to see it (3.13).</summary>
@@ -353,7 +350,6 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
     private void OnLookChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(AppLook.Texts)) return;
-        OnPropertyChanged(nameof(RouteWords));
         Choices.Refresh();
         First?.Speak();
         Show(_sheetOf);
@@ -391,7 +387,7 @@ internal sealed partial class HomeViewModel : ObservableObject, IDisposable
         return next with
         {
             Buttons = Kept(last.Buttons, next.Buttons),
-            Route = next.Route with { Stops = Kept(last.Route.Stops, next.Route.Stops) },
+            Route = next.Route with { Boxes = Kept(last.Route.Boxes, next.Route.Boxes) },
             Strip = next.Strip with { Cells = Kept(last.Strip.Cells, next.Strip.Cells) },
             Shared = Kept(last.Shared, next.Shared),
         };

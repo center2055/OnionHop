@@ -6,6 +6,9 @@ namespace OnionHop.App.Look;
 /// <summary>The measures that depend on the room in the window. At a text size of 100 percent, TextScale does the rest.</summary>
 internal static class Sizes
 {
+    /// <summary>The width of the arrow between two relays.</summary>
+    private const double RelayArrow = 18;
+
     public static ResourceDictionary For(Room size)
     {
         var (side, bar, card, gap) = size switch
@@ -14,9 +17,9 @@ internal static class Sizes
             { IsWide: true } => (32.0, 64.0, 24.0, 16.0),
             _ => (24.0, 56.0, 20.0, 12.0),
         };
-        var (route, start) = size switch
+        var (beside, start) = size switch
         {
-            { IsPico: true } => (80.0, 184.0),
+            { IsPico: true } => (double.NaN, 184.0),
             { IsSmall: true } => (184.0, 144.0),
             { IsHuge: true } => (240.0, 208.0),
             { IsWide: true } => (216.0, 184.0),
@@ -38,6 +41,7 @@ internal static class Sizes
             { IsWide: true } => (68.0, 16.0),
             _ => (58.0, 8.0),
         };
+        var (top, relayGap) = (size.IsWide ? 12 : size.IsSmall ? 4 : 8, size.IsPico ? 18.0 : size.IsSmall ? 20 : 24);
         var wordTop = Math.Round(start * (size.IsSmall ? 0.715 : 0.65));
         return new ResourceDictionary
         {
@@ -53,13 +57,24 @@ internal static class Sizes
             ["StartSize"] = start,
             ["StartWordPlace"] = new Thickness(0, wordTop, 0, 0),
             ["StartWordWidth"] = RoomForWord(start / 2, wordTop),
-            ["RouteHeight"] = route,
-            ["RouteStartsAtButton"] = !size.IsPico,
-            ["RouteNotePlace"] = new Thickness(size.IsPico ? 20 : size.IsTiny ? 28 : 36, 0, 0, size.IsSmall ? 34 : 38),
-            ["RouteStopsPlace"] = new Thickness(0, size.IsSmall ? 15 : 18, 0, 0),
-            ["RouteValueSize"] = size.IsSmall ? 14.0 : 15.0,
-            ["RouteLineHeight"] = size.IsSmall ? 17.0 : 19.0,
-            ["RelaySize"] = size.IsSmall ? 9.0 : 10.0,
+            ["StartPlace"] = new Thickness(0, size.IsPico ? 0 : top, 0, 0),
+
+            // The relays with what helps below them, all of it in the middle beside the button.
+            ["BesideHeight"] = beside,
+            ["BesidePlace"] = size.IsPico ? new Thickness(0, 12, 0, 4) : new Thickness(size.IsSmall ? 18 : 24, top, 0, 0),
+            ["RelayHeight"] = size switch { { IsSmall: true } => 64.0, { IsWide: true } => 72.0, _ => 68.0 },
+            ["RelayPadding"] = new Thickness(size switch { { IsPico: true } => 8, { IsTiny: true } => 9, { IsSmall: true } => 10, { IsWide: true } => 16, _ => 12 }, 3),
+            ["RelayGap"] = relayGap,
+            ["RelayArrowPlace"] = new Thickness(-(relayGap + RelayArrow) / 2, 0, 0, 0),
+            ["RelayLabelHeight"] = size.IsSmall ? 17.0 : 18.0,
+            ["RelayValueHeight"] = size.IsSmall ? 17.0 : 19.0,
+            ["HelpPlace"] = new Thickness(0, size.IsPico ? 10 : 12, 0, size.IsSmall ? 2 : 0),
+            ["HelpPadding"] = size.IsTiny ? new Thickness(8.5, 0.5) : size.IsSmall ? new Thickness(10.5, 0.5) : new Thickness(12.5, 2.5),
+            ["HelpHeight"] = size.IsSmall ? 30.0 : 34.0,
+
+            // Below the buttons, or beside them. There one line and two lines have the same middle as the buttons.
+            ["NotePlace"] = size.IsPico || size.IsTiny ? new Thickness(0, 4, 0, 0) : new Thickness(12, size.IsSmall ? 9 : 11, 0, 0),
+            ["NoteHeight"] = size.IsPico || size.IsTiny ? 18.0 : 36.0,
             ["WordsHeight"] = words,
             ["HeadlineSize"] = headline,
             ["HeadlineHeight"] = headlineHeight,
@@ -68,18 +83,6 @@ internal static class Sizes
             ["AddressWidth"] = address,
             ["AddressPlace"] = size.IsPico ? new Thickness(14, 0, 0, 0) : new Thickness(size.IsSmall ? 12 : 20, 0, 0, 0),
             ["AddressPadding"] = new Thickness(14, size.IsSmall ? 2 : 6, 6, size.IsSmall ? 5 : 8),
-            ["RoutePlace"] = size.IsPico ? new Thickness(0, 32, 0, 56) : new Thickness(0, size.IsWide ? 12 : size.IsSmall ? 4 : 8, -8, 0),
-            ["StartPlace"] = new Thickness(0, size.IsPico ? 0 : size.IsWide ? 12 : size.IsSmall ? 4 : 8, 0, 0),
-            ["HelpPlace"] = size switch
-            {
-                // Below the address.
-                { IsPico: true } => new Thickness(14, 94, 0, 0),
-                { IsTiny: true } => new Thickness(16, 0, 0, 0),
-                { IsSmall: true } => new Thickness(36, 0, 0, 0),
-                _ => new Thickness(36, 2, 0, 0),
-            },
-            ["HelpPadding"] = size.IsTiny ? new Thickness(8.5, 0.5) : size.IsSmall ? new Thickness(10.5, 0.5) : new Thickness(12.5, 2.5),
-            ["HelpHeight"] = size.IsSmall ? 30.0 : 34.0,
 
             // From one side of the card to the other, over its padding.
             ["StripPlace"] = new Thickness(-card, aboveStrip, -card, -card),

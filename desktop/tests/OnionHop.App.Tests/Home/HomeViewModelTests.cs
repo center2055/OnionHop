@@ -205,7 +205,7 @@ public sealed class HomeViewModelTests
     {
         await using var bench = await OpenAsync();
         bench.Tell(Homes.Connected());
-        var (buttons, stops, time) = (bench.Home.Ui.Buttons, bench.Home.Ui.Route.Stops, bench.Home.Ui.Strip.Cells[0].Value);
+        var (buttons, boxes, time) = (bench.Home.Ui.Buttons, bench.Home.Ui.Route.Boxes, bench.Home.Ui.Strip.Cells[0].Value);
 
         for (var i = 0; i < 61; i++)
         {
@@ -214,7 +214,7 @@ public sealed class HomeViewModelTests
         }
 
         Assert.NotEqual(time, bench.Home.Ui.Strip.Cells[0].Value);
-        Assert.True(buttons == bench.Home.Ui.Buttons && stops == bench.Home.Ui.Route.Stops);
+        Assert.True(buttons == bench.Home.Ui.Buttons && boxes == bench.Home.Ui.Route.Boxes);
     }
 
     [AvaloniaTheory]

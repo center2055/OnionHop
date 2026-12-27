@@ -1,19 +1,21 @@
-using OnionHop.App.Controls;
 using OnionHop.App.Tests.Shell;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
 
 namespace OnionHop.App.Tests.Home;
 
-/// <summary>The line of the route: what it says, and what it must not say.</summary>
+/// <summary>The boxes of the relays and the sentence below them: what they say, and what they must not say.</summary>
 public sealed class HomeRouteTests
 {
+    private static readonly Coverage All = new Coverage.WholeComputer([]);
+
     [Fact]
     public void The_relays_are_those_that_Tor_has_told()
     {
-        Assert.Equal(["Only your browser", "Germany", "Netherlands", "Austria", "sees the exit"], Values(Homes.Connected(isDirect: true)));
-        Assert.Equal(["Only your browser", "Snowflake", "Netherlands", "Austria", "sees the exit"], Values(Homes.Connected()));
-        Assert.Equal("Bridge", Homes.Show(Homes.Connected()).Route.Stops[1].Label);
+        Assert.Equal(["Germany", "Netherlands", "Austria"], Values(Homes.Connected(isDirect: true)));
+        Assert.Equal(["Snowflake", "Netherlands", "Austria"], Values(Homes.Connected()));
+        Assert.Equal(["Bridge", "Middle", "Exit"], Homes.Show(Homes.Connected()).Route.Boxes.Select(box => box.Label));
+        Assert.Equal("First relay", Homes.Show(Homes.Connected(isDirect: true)).Route.Boxes[0].Label);
     }
 
     /// <summary>A country that nobody has told would be an invented one.</summary>
@@ -24,105 +26,138 @@ public sealed class HomeRouteTests
         [
             Snapshots.Off, Snapshots.NeedsPermission, Snapshots.Preparing, Snapshots.Connecting, Snapshots.Checking, Snapshots.Reconnecting, Snapshots.NoInternet, Snapshots.Failed, Snapshots.Disconnecting,
         ];
-        Assert.All(silent, now => Assert.Equal(["Tor chooses", "Any country"], Homes.Show(now).Route.Stops.Where(stop => stop is { Place: 2 or 3, IsPlan: true }).Select(stop => stop.Value)));
+        Assert.All(silent, now => Assert.Equal(["Tor chooses", "Any country"], Homes.Show(now).Route.Boxes.Where(box => box is { Place: 2 or 3, IsPlan: true }).Select(box => box.Value)));
 
         var withoutNews = Homes.Connected() with { State = new ConnectionState.Connected(Homes.Noon, Homes.Snowflake, null), Route = RouteInfo.Unknown };
-        Assert.Equal(["Only your browser", "Snowflake", "Not known yet", "Not known yet", "sees the exit"], Values(withoutNews));
+        Assert.Equal(["Snowflake", "Not known yet", "Not known yet"], Values(withoutNews));
     }
 
-    /// <summary>The relays are real, but nobody knows whether the apps get to them. A whole green line would promise it (#73).</summary>
+    /// <summary>The relays are real, but nobody knows whether the apps get to them. Green arrows would promise it (#73).</summary>
     [Fact]
     public void While_it_is_not_certain_the_route_promises_nothing()
     {
-        var unsure = Homes.Connected(new Coverage.WholeComputer([])) with { Tunnel = TunnelCarrying.NotSure };
+        var unsure = Homes.Connected(All) with { Tunnel = TunnelCarrying.NotSure };
 
-        var route = Homes.Show(unsure, Homes.Settings(CoverageMode.Computer)).Route;
+        var home = Homes.Show(unsure, Homes.Settings(CoverageMode.Computer));
 
-        Assert.True(route.Drawing.Reached < RouteDrawing.Everything);
-        Assert.NotEqual(RouteTone.Protected, route.Drawing.Tone);
-        Assert.Equal("", route.Stops[4].Value);
+        Assert.False(home.Route.IsCertain);
+        Assert.Equal(["Snowflake", "Netherlands", "Austria"], home.Route.Boxes.Select(box => box.Value));
+        Assert.DoesNotContain(home.Route.Boxes, box => box.IsNext || box.IsWarm);
+        Assert.True(Homes.Show(unsure with { Tunnel = TunnelCarrying.Yes }, Homes.Settings(CoverageMode.Computer)).Route.IsCertain);
     }
 
     /// <summary>Not even the country of the address: with ArtiHop each page can come out somewhere else.</summary>
     [Fact]
-    public void An_engine_that_hides_its_relays_has_one_stop_for_them()
+    public void An_engine_that_hides_its_relays_has_one_box_for_them()
     {
         var arti = Homes.Connected() with { Route = RouteInfo.Unknown with { Knowledge = RouteKnowledge.EngineDoesNotTell } };
 
         var home = Homes.Show(arti);
 
-        Assert.Equal(["Only your browser", "Relays not shown", "sees another address"], home.Route.Stops.Select(stop => stop.Value));
-        Assert.Equal((true, 3, false), (home.Route.Drawing.HidesRelays, home.Route.Stops[1].Width, home.Exit.IsLive));
-        Assert.Equal(1, Homes.Show(Homes.Failed(ReasonCode.CountryHasNoExit) with { Route = arti.Route }).Route.Drawing.BrokenAt);
+        Assert.Equal("Tor: Relays not shown", Assert.Single(home.Route.Boxes).Name);
+        Assert.Equal((true, false), (home.Route.IsCertain, home.Exit.IsLive));
+        Assert.All([1, 48, 90], percent => Assert.True(Assert.Single(Homes.Show(At(percent) with { Route = arti.Route }).Route.Boxes).IsNext));
+        Assert.True(Assert.Single(Homes.Show(Homes.Failed(ReasonCode.CountryHasNoExit) with { Route = arti.Route }).Route.Boxes).IsWarm);
     }
 
     [Fact]
-    public void Before_there_is_a_connection_the_stops_show_what_is_chosen()
+    public void Before_there_is_a_connection_the_boxes_show_what_is_chosen()
     {
         var settings = Homes.Settings()
             .With(SettingsRegistry.Bridges, BridgeUse.WebTunnel).With(SettingsRegistry.ExitCountry, "SE").With(SettingsRegistry.EntryCountry, "NO");
 
-        Assert.Equal(["Only your browser", "WebTunnel", "Tor chooses", "Sweden", "sees your address"], Values(Snapshots.Off, settings));
-        Assert.Equal("Norway", Values(Snapshots.Off, settings.With(SettingsRegistry.Bridges, BridgeUse.Never))[1]);
-        Assert.Equal("Your bridges", Values(Snapshots.Off, settings.With(SettingsRegistry.Bridges, BridgeUse.Own))[1]);
-        Assert.Equal("Relay ABCDEF01", Values(Snapshots.Off, settings.With(SettingsRegistry.ExitRelay, "ABCDEF0123456789ABCDEF0123456789ABCDEF01"))[3]);
-        Assert.All(Homes.Show(Snapshots.Off, settings).Route.Stops.Take(4), stop => Assert.True(stop.IsPlan));
+        Assert.Equal(["WebTunnel", "Tor chooses", "Sweden"], Values(Snapshots.Off, settings));
+        Assert.Equal("Norway", Values(Snapshots.Off, settings.With(SettingsRegistry.Bridges, BridgeUse.Never))[0]);
+        Assert.Equal("Your bridges", Values(Snapshots.Off, settings.With(SettingsRegistry.Bridges, BridgeUse.Own))[0]);
+        Assert.Equal("Relay ABCDEF01", Values(Snapshots.Off, settings.With(SettingsRegistry.ExitRelay, "ABCDEF0123456789ABCDEF0123456789ABCDEF01"))[2]);
+        Assert.All(Homes.Show(Snapshots.Off, settings).Route.Boxes, box => Assert.True(box.IsPlan));
     }
 
     /// <summary>3.13: people took it for certain and wrote that the exit was wrong.</summary>
     [Fact]
     public void The_country_of_a_relay_is_called_an_estimate()
     {
-        var stops = Homes.Show(Homes.Connected(isDirect: true)).Route.Stops;
+        var boxes = Homes.Show(Homes.Connected(isDirect: true)).Route.Boxes;
 
-        Assert.Equal("bear. The country is an estimate and can be wrong.", stops[1].Tip);
-        Assert.Equal("kestrel. The country is an estimate and can be wrong.", stops[3].Tip);
+        Assert.Equal("bear. The country is an estimate and can be wrong.", boxes[0].Tip);
+        Assert.Equal("kestrel. The country is an estimate and can be wrong.", boxes[2].Tip);
     }
 
     [Theory]
     [InlineData(0, 0)]
-    [InlineData(1, 0.25)]
-    [InlineData(15, 1)]
-    [InlineData(45, 1.5)]
-    [InlineData(75, 2)]
+    [InlineData(1, 1)]
+    [InlineData(14, 1)]
+    [InlineData(15, 2)]
+    [InlineData(74, 2)]
+    [InlineData(75, 3)]
     [InlineData(100, 3)]
-    public void The_line_grows_with_the_percent(int percent, double reached) =>
-        Assert.Equal(reached, Homes.Show(Homes.In(new ConnectionState.Connecting(Homes.Try(Way.Direct, AttemptResult.Running, percent), 3))).Route.Drawing.Reached);
+    public void The_box_of_the_relay_that_Tor_is_on_its_way_to_is_marked(int percent, int place)
+    {
+        var away = Homes.In(new ConnectionState.Reconnecting(new Reason(ReasonCode.EngineStopped), Homes.Try(Way.Direct, AttemptResult.Running, percent), null));
+
+        Assert.All([At(percent), away], now => Assert.Equal(place, Homes.Show(now).Route.Boxes.SingleOrDefault(box => box.IsNext)?.Place ?? 0));
+    }
 
     [Fact]
-    public void What_should_go_through_Tor_stops_at_a_bar_while_Tor_is_away()
+    public void While_no_relay_is_being_made_none_is_marked()
     {
-        var away = Snapshots.Reconnecting with { Coverage = new Coverage.WholeComputer([]), TrafficBlocked = true };
+        Assert.All(
+            [Snapshots.Off, Snapshots.NeedsPermission, Snapshots.Preparing, Snapshots.Reconnecting, Snapshots.NoInternet, Snapshots.Failed, Snapshots.Disconnecting, Homes.Connected()],
+            now => Assert.DoesNotContain(Homes.Show(now).Route.Boxes, box => box.IsNext));
+        Assert.Equal(3, Assert.Single(Homes.Show(Snapshots.Checking).Route.Boxes, box => box.IsNext).Place);
+    }
+
+    /// <summary>While it is off the headline says it, and the same thing twice is only more to read.</summary>
+    [Fact]
+    public void The_sentence_below_the_relays_only_speaks_when_something_runs_or_is_blocked()
+    {
+        Assert.Equal("", Homes.Show(Snapshots.Off).Note);
+        Assert.Equal("Nothing leaves without Tor.", Homes.Show(Snapshot.Off with { TrafficBlocked = true }).Note);
+        Assert.Equal("Until then, everything connects without Tor.", Homes.Show(Snapshots.Connecting).Note);
+        Assert.Equal("Other apps connect without Tor.", Homes.Show(Homes.Connected()).Note);
+        Assert.Equal("Everything connects without Tor.", Homes.Show(Snapshots.Failed).Note);
+    }
+
+    [Fact]
+    public void While_Tor_is_away_and_everything_is_blocked_the_page_says_it_and_offers_the_way_out()
+    {
+        var away = Snapshots.Reconnecting with { Coverage = All, TrafficBlocked = true };
 
         var home = Homes.Show(away, Homes.Settings(CoverageMode.Computer));
 
-        Assert.Equal((true, false, RouteTone.Trouble), (home.Route.Drawing.IsShut, home.Route.Drawing.HasDirectLine, home.Route.Drawing.Tone));
-        Assert.Equal(("Nothing leaves without Tor.", "Blocked"), (home.Route.Note, home.Route.Stops[4].Value));
+        Assert.Equal((false, "Nothing leaves without Tor."), (home.Route.IsCertain, home.Note));
         Assert.Equal(["Restore internet"], home.Buttons.Select(button => button.Text));
     }
 
     [Fact]
-    public void Where_nothing_gets_out_there_is_no_line_past_Tor_either()
-    {
-        Assert.All([Snapshots.NoInternet, Homes.Failed(ReasonCode.NoNetwork)], now =>
-        {
-            var route = Homes.Show(now).Route;
-            Assert.Equal((false, "", "No connection"), (route.Drawing.HasDirectLine, route.Note, route.Stops[4].Value));
-        });
-    }
+    public void Where_nothing_gets_out_nothing_is_said_to_go_past_Tor() =>
+        Assert.All([Snapshots.NoInternet, Homes.Failed(ReasonCode.NoNetwork)], now => Assert.Equal("", Homes.Show(now).Note));
 
     [Theory]
-    [InlineData(ReasonCode.NoTraffic, 4)]
     [InlineData(ReasonCode.CountryHasNoExit, 3)]
     [InlineData(ReasonCode.NoBridges, 1)]
-    [InlineData(ReasonCode.PortBusy, 0)]
-    public void A_failure_stands_where_it_happened(ReasonCode code, int place)
+    public void A_failure_stands_in_the_box_where_it_happened(ReasonCode code, int place)
     {
-        var route = Homes.Show(Homes.Failed(code)).Route;
+        var box = Assert.Single(Homes.Show(Homes.Failed(code)).Route.Boxes, box => box.IsWarm);
 
-        Assert.Equal(place, route.Drawing.BrokenAt);
-        Assert.Equal((true, "Stopped here"), (route.Stops[place].IsWarm, route.Stops[place].Value));
+        Assert.Equal((place, "Stopped here", false), (box.Place, box.Value, box.IsPlan));
     }
 
-    private static List<string> Values(Snapshot now, AppSettings? settings = null) => [.. Homes.Show(now, settings).Route.Stops.Select(stop => stop.Value)];
+    /// <summary>A mark at a relay would blame a wrong one. The headline and the sentence say what it was.</summary>
+    [Theory]
+    [InlineData(ReasonCode.NoTraffic, "Websites do not load", "Tor was ready, but no data came.")]
+    [InlineData(ReasonCode.PortBusy, "Port 9050 is in use", "Another program uses it, maybe a second Tor.")]
+    public void A_failure_on_this_computer_or_behind_the_exit_marks_no_relay(ReasonCode code, string headline, string sentence)
+    {
+        var arti = Homes.Settings().With(SettingsRegistry.Engine, TorEngineKind.ArtiHop);
+
+        var home = Homes.Show(Homes.Failed(code));
+
+        Assert.Equal((headline, sentence), (home.Headline, home.Sentence));
+        Assert.All([home, Homes.Show(Homes.Failed(code), arti)], shown => Assert.DoesNotContain(shown.Route.Boxes, box => box.IsWarm || box.Value == "Stopped here"));
+    }
+
+    private static Snapshot At(int percent) => Homes.In(new ConnectionState.Connecting(Homes.Try(Way.Direct, AttemptResult.Running, percent), 3));
+
+    private static List<string> Values(Snapshot now, AppSettings? settings = null) => [.. Homes.Show(now, settings).Route.Boxes.Select(box => box.Value)];
 }

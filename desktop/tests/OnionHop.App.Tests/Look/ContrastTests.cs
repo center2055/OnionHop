@@ -26,7 +26,7 @@ public sealed class ContrastTests
     [MemberData(nameof(Pages))]
     public void Every_text_of_the_controls_can_be_read(string page, Colours theme)
     {
-        var stage = Stage.Show(() => Gallery.Page(page, "en"), theme: theme, height: Gallery.HeightOf(page));
+        var stage = Stage.Show(() => Gallery.Page(page, "en"), theme: theme);
 
         Assert.Empty(WeakTexts(stage, stage.Picture()));
     }

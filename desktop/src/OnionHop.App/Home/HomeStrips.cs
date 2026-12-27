@@ -4,7 +4,7 @@ using OnionHop.Core.Connecting;
 
 namespace OnionHop.App.Home;
 
-/// <summary>The row below the route. While it connects the tries stand there, otherwise how long and how much.</summary>
+/// <summary>The row at the foot of the card. While it connects the tries stand there, otherwise how long and how much.</summary>
 internal static class HomeStrips
 {
     private const int Places = 4;

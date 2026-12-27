@@ -9,7 +9,7 @@ namespace OnionHop.App.Look;
 /// <param name="IsTiny">Large letters in a small window.</param>
 /// <param name="IsPico">The parts of Home stand below each other.</param>
 /// <param name="IsWide">Everything has more room around it.</param>
-/// <param name="IsHuge">The button and the route are larger too.</param>
+/// <param name="IsHuge">The button and what stands beside it have more room too.</param>
 internal readonly record struct Room(bool IsNarrow, bool IsSmall, bool IsTiny, bool IsPico, bool IsWide, bool IsHuge)
 {
     private const double Letter = 16;

@@ -2,7 +2,7 @@ using Avalonia.Controls;
 
 namespace OnionHop.App.Home;
 
-/// <summary>The row below the route: how long and how much, or the tries.</summary>
+/// <summary>The row at the foot of the card: how long and how much, or the tries.</summary>
 internal sealed partial class StripView : UserControl
 {
     public StripView() => InitializeComponent();

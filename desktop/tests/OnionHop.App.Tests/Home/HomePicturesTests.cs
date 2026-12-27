@@ -36,6 +36,12 @@ public sealed class HomePicturesTests
         { "failed", "en", Colours.Dark, 100, 1000, 680 },
         { "failed", "de", Colours.Dark, 150, 760, 1300 },
         { "failed", "fa", Colours.Light, 100, 760, 560 },
+        { "failed", "de", Colours.Dark, 150, 1000, 680 },
+        { "no traffic", "en", Colours.Dark, 100, 1000, 680 },
+        { "artihop", "en", Colours.Dark, 100, 1000, 680 },
+        { "artihop", "fa", Colours.Light, 150, 1000, 680 },
+        { "long names", "de", Colours.Light, 100, 760, 560 },
+        { "long names", "ru", Colours.Dark, 150, 1000, 680 },
         { "first", "en", Colours.Dark, 100, 1000, 680 },
         { "first", "de", Colours.Light, 150, 1000, 1000 },
         { "first", "fa", Colours.Dark, 100, 760, 560 },
@@ -62,7 +68,7 @@ public sealed class HomePicturesTests
         if (state == "way") bench.Home.Choices.Open = HomeList.Way;
         if (state == "exit") bench.Home.Choices.Open = HomeList.Exit;
 
-        StoredPicture.Compare($"home-{state}-{language}-{theme}-{textSize}-{width}".ToLowerInvariant(), bench.Picture());
+        StoredPicture.Compare($"home-{state.Replace(' ', '-')}-{language}-{theme}-{textSize}-{width}".ToLowerInvariant(), bench.Picture());
     }
 
     /// <summary>With the time and the speed of the drawing.</summary>
@@ -103,6 +109,13 @@ public sealed class HomePicturesTests
             Homes.Try(Homes.By(Transport.Obfs4), AttemptResult.Failed, 5, ReasonCode.HandshakeNotFinished),
             Homes.Try(Homes.By(Transport.WebTunnel), AttemptResult.Failed, 0, ReasonCode.NothingAnswered),
             Homes.Try(Homes.Snowflake, AttemptResult.Failed, 10, ReasonCode.HandshakeNotFinished)),
+        // It broke behind the exit, so no relay is marked.
+        "no traffic" => Homes.Failed(ReasonCode.NoTraffic, Homes.Try(Way.Direct, AttemptResult.Failed, 100, ReasonCode.NoTraffic)),
+        "artihop" => Homes.Connected(isDirect: true) with { Route = RouteInfo.Unknown with { Knowledge = RouteKnowledge.EngineDoesNotTell } },
+        "long names" => Homes.Connected(isDirect: true) with
+        {
+            Route = new RouteInfo(RouteKnowledge.Known, new RelayHop("bear", "GB"), FirstIsBridge: false, new RelayHop("tulip", "BA"), new RelayHop("kestrel", "AE")),
+        },
         "scanner" => Homes.Failed(ReasonCode.EngineMissing),
         _ => Snapshots.Off,
     };

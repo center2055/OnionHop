@@ -1,11 +1,14 @@
+using System.Collections.Immutable;
 using System.Net;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using OnionHop.App.Controls;
 using OnionHop.App.Home;
+using OnionHop.App.Languages;
 using OnionHop.App.Tests.Look;
 using OnionHop.App.Tests.Shell;
 using OnionHop.App.Tests.Start;
@@ -18,7 +21,7 @@ namespace OnionHop.App.Tests.Home;
 /// <summary>Every state and every reason with the longest words there are, in every size of the window that has its own layout.</summary>
 public sealed class HomeLayoutTests
 {
-    private static readonly IReadOnlyList<string> StayingParts = ["StartButton", "Address", "Route", "Words", "ModeField", "ExitField", "WayField", "Protection"];
+    private static readonly IReadOnlyList<string> StayingParts = ["StartButton", "Address", "Relays", "Words", "ModeField", "ExitField", "WayField", "Protection"];
 
     /// <summary>
     /// 3.8.5: with some states the address became small and the buttons were pushed out. And what stands in a state must
@@ -41,7 +44,6 @@ public sealed class HomeLayoutTests
         (bench.Window.MinWidth, bench.Window.MinHeight, bench.Window.Width, bench.Window.Height) = (0, 0, width, height);
         bench.Window.Show();
         bench.Settle();
-        var isPico = bench.Window.Classes.Contains("pico");
         var places = Fixed(bench);
         var card = Place(bench, Visible<Border>(bench).First(border => border.Classes.Contains("card")));
         var problems = new List<string>();
@@ -56,16 +58,91 @@ public sealed class HomeLayoutTests
                 where string.CompareOrdinal(one.Name, other.Name) < 0 && one.Place.Deflate(1).Intersects(other.Place.Deflate(1))
                 select $"{name}: {one.Name} lies over {other.Name}");
             problems.AddRange(parts.Where(part => !card.Contains(part.Place)).Select(part => $"{name}: {part.Name} does not fit"));
-            problems.AddRange(
-                from text in Visible<TextBlock>(bench)
-                where text.Name is "Headline" or "Sentence" && text.TextLayout.TextLines.Any(line => line.HasCollapsed)
-                select $"{name}: {text.Name} is cut off");
+            problems.AddRange(Visible<TextBlock>(bench).Where(text => text.Name is "Headline" or "Sentence" or "Note" or "Label" or "Value" && IsCut(text)).Select(text => $"{name}: '{text.Text}' is cut off"));
             var rows = Buttons(bench).Select(button => Place(bench, button).Y).Distinct().Count();
-            if (!isPico && rows > 1) problems.Add($"{name}: the buttons need {rows} rows");
+            if (rows > 1) problems.Add($"{name}: the buttons need {rows} rows");
             problems.AddRange(Fixed(bench).Except(places).Select(part => $"{name}: {part.Name} moves to {part.Place}"));
+
+            // Only a rare long name gets smaller letters, and never the words of a state.
+            if (Find<RelayBoxes>(bench, "Relays") is { ValueSize: var letters and not 15 }) problems.Add($"{name}: the letters in the boxes have the size {letters}");
         }
 
         Assert.True(problems.Count == 0, string.Join('\n', problems));
+    }
+
+    /// <summary>What stands beside the buttons is of any length, and a state can have two of them, one or none.</summary>
+    [AvaloniaTheory]
+    [InlineData("de", 1000, 680, 100)]
+    [InlineData("fa", 1000, 680, 100)]
+    [InlineData("de", 760, 560, 100)]
+    [InlineData("fa", 760, 560, 100)]
+    [InlineData("de", 1000, 680, 125)]
+    [InlineData("de", 1000, 680, 150)]
+    [InlineData("fa", 1000, 680, 150)]
+    [InlineData("de", 760, 560, 150)]
+    [InlineData("fa", 760, 560, 150)]
+    public async Task The_longest_sentence_has_room_beside_all_buttons_and_moves_none(string language, double width, double height, int textSize)
+    {
+        await using var bench = await AppBench.OpenAsync(Stage.Settings(language, textSize: textSize));
+        (bench.Window.MinWidth, bench.Window.MinHeight, bench.Window.Width, bench.Window.Height) = (0, 0, width, height);
+        bench.Window.Show();
+        bench.Settle();
+        var texts = Texts.Of(Language.All.First(known => known.Code == language));
+        var longest = texts.Keys.Where(key => key.StartsWith("note.", StringComparison.Ordinal)).Select(key => texts[key]).MaxBy(text => text.Length)!;
+        var (note, help, strip) = (Find<TextBlock>(bench, "Note"), Find<ItemsControl>(bench, "Help"), Place(bench, Visible<StripView>(bench).Single()));
+        var (places, first) = (Fixed(bench), StartOf(bench, Buttons(bench).First()));
+        IReadOnlyList<ImmutableArray<HomeButton>> all =
+            [[], .. States().Select(state => HomeText.From(state.Now, bench.Data.Settings.Current, texts).Buttons).DistinctBy(buttons => string.Join('|', buttons.Select(button => button.Text)))];
+        Assert.Contains(all, buttons => buttons.Length == 1);
+        Assert.Contains(all, buttons => buttons.Length == 2);
+
+        foreach (var buttons in all)
+        {
+            help.ItemsSource = buttons;
+            note.Text = longest;
+            bench.Settle();
+
+            var name = string.Join(", ", buttons.Select(button => button.Text));
+            var place = Place(bench, note);
+            Assert.False(IsCut(note), $"'{longest}' is cut off beside {name}.");
+            Assert.True(place.Bottom <= strip.Top, $"'{longest}' leaves the card beside {name}.");
+            Assert.All(Buttons(bench), button => Assert.False(Place(bench, button).Intersects(place), $"'{longest}' lies over {name}."));
+            Assert.Equal(places, Fixed(bench, first));
+            if (buttons.Length > 0) Assert.Equal(first, StartOf(bench, Buttons(bench).First()));
+        }
+    }
+
+    /// <summary>The names of countries are long, and at first German ones were cut in two.</summary>
+    [AvaloniaTheory]
+    [InlineData("en", 1000, 680, 100)]
+    [InlineData("de", 1000, 680, 100)]
+    [InlineData("de", 760, 560, 100)]
+    [InlineData("de", 1000, 680, 150)]
+    [InlineData("de", 760, 560, 150)]
+    [InlineData("ru", 760, 560, 100)]
+    [InlineData("ru", 1000, 680, 150)]
+    [InlineData("fa", 760, 560, 100)]
+    [InlineData("fa", 1000, 680, 150)]
+    [InlineData("ckb", 1000, 680, 150)]
+    public async Task Every_country_with_an_exit_can_be_read_in_two_lines(string language, double width, double height, int textSize)
+    {
+        await using var bench = await AppBench.OpenAsync(Stage.Settings(language, textSize: textSize));
+        (bench.Window.MinWidth, bench.Window.MinHeight, bench.Window.Width, bench.Window.Height) = (0, 0, width, height);
+        bench.Window.Show();
+        var problems = new List<string>();
+
+        foreach (var country in ExitCountries.Read().Keys)
+        {
+            var relay = new RelayHop("tulip", country);
+            bench.Tell(Homes.Connected(isDirect: true) with { Route = new RouteInfo(RouteKnowledge.Known, relay, FirstIsBridge: false, relay, relay) });
+
+            var values = Visible<TextBlock>(bench).Where(text => text is { Name: "Value", DataContext: RelayBox }).ToList();
+            Assert.Equal(3, values.Count);
+            problems.AddRange(values.Where(text => IsCut(text) || text.TextLayout.TextLines.Count > 2).Select(text => $"{text.Text} is cut off"));
+            if (values[0].FontSize * textSize / 100 < 12) problems.Add($"{values[0].Text} is too small to read: {values[0].FontSize}");
+        }
+
+        Assert.Empty(problems.Distinct());
     }
 
     [AvaloniaTheory]
@@ -146,17 +223,36 @@ public sealed class HomeLayoutTests
         ("start button", Place(bench, Find<StartButton>(bench, "StartButton"))),
         ("address", Place(bench, Find<Border>(bench, "Address"))),
         .. Buttons(bench).Select(button => ($"button {((HomeButton)button.DataContext!).Text}", Place(bench, button))),
-        .. Visible<TextBlock>(bench).Where(text => text.Name is "Headline" or "Sentence").Select(text => (text.Name!, Place(bench, text))),
+        .. Visible<TextBlock>(bench).Where(text => text.Name is "Headline" or "Sentence" || (text.Name == "Note" && text.Text!.Length > 0)).Select(text => (text.Name!, Place(bench, text))),
         ("row below", Place(bench, Visible<StripView>(bench).Single())),
-        .. Visible<TextBlock>(bench).Where(text => text.Name is "Label" or "Value" && text.FindAncestorOfType<RouteLine>() is not null).Select(text => ($"stop {text.Name} {((OnionHop.App.Controls.RouteStop)text.DataContext!).Place}", Place(bench, text))),
+        .. Visible<TextBlock>(bench).Where(text => text.DataContext is RelayBox).Select(text => ($"relay {text.Name} {((RelayBox)text.DataContext!).Place}", Place(bench, text))),
     ];
 
     /// <summary>What stands at the same place in every state. Its size counts too, or what is below it would jump.</summary>
-    private static List<(string Name, Rect Place)> Fixed(AppBench bench) =>
+    private static List<(string Name, Rect Place)> Fixed(AppBench bench) => Fixed(bench, StartOf(bench, Buttons(bench).First()));
+
+    private static List<(string Name, Rect Place)> Fixed(AppBench bench, Rect firstButton) =>
     [
         .. StayingParts.Select(name => (name, Place(bench, Find<Control>(bench, name)))),
+        ("first button", firstButton),
         ("row below", Place(bench, Visible<StripView>(bench).Single())),
     ];
+
+    /// <summary>Its words, and with them its width, are other ones in each state.</summary>
+    private static Rect StartOf(AppBench bench, Control control)
+    {
+        var place = Place(bench, control);
+        return bench.Window.FlowDirection == FlowDirection.RightToLeft ? new Rect(place.Right, place.Y, 0, place.Height) : place.WithWidth(0);
+    }
+
+    /// <summary>It ends with dots, or a word is cut in two or leaves its room.</summary>
+    private static bool IsCut(TextBlock text)
+    {
+        var lines = text.TextLayout.TextLines;
+        return text.TextLayout.Width > text.Bounds.Width + 0.5
+            || lines.Any(line => line.HasCollapsed)
+            || lines.SkipLast(1).Any(line => text.Text![line.FirstTextSourceIndex + line.Length - 1] is not (' ' or '-'));
+    }
 
     private static IEnumerable<Button> Buttons(AppBench bench) => Visible<Button>(bench).Where(button => button.DataContext is HomeButton);
 
@@ -167,7 +263,7 @@ public sealed class HomeLayoutTests
     private static Rect Place(AppBench bench, Control control)
     {
         // Letters stand in the middle or at one side of the room that a text has.
-        var own = control is TextBlock text && text.TextLayout.Width < text.Bounds.Width && text.TextAlignment == Avalonia.Media.TextAlignment.Center
+        var own = control is TextBlock text && text.TextLayout.Width < text.Bounds.Width && text.TextAlignment == TextAlignment.Center
             ? new Rect(new Point((text.Bounds.Width - text.TextLayout.Width) / 2, 0), new Size(text.TextLayout.Width, text.Bounds.Height))
             : new Rect(control.Bounds.Size);
         var (from, to) = (control.TranslatePoint(own.TopLeft, bench.Window)!.Value, control.TranslatePoint(own.BottomRight, bench.Window)!.Value);

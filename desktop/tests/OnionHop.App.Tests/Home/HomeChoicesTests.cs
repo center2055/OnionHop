@@ -117,16 +117,16 @@ public sealed class HomeChoicesTests
     }
 
     [AvaloniaTheory]
-    [InlineData(0, nameof(HomeList.Mode))]
     [InlineData(1, nameof(HomeList.Way))]
+    [InlineData(2, nameof(HomeList.None))]
     [InlineData(3, nameof(HomeList.Exit))]
-    public async Task A_click_on_a_stop_opens_what_decides_about_it(int place, string list)
+    public async Task A_click_on_a_relay_opens_what_decides_about_it(int place, string list)
     {
         await using var bench = await OpenAsync();
         bench.Tell(Homes.Connected());
-        var stop = bench.Window.GetVisualDescendants().OfType<RouteLine>().Single().GetVisualDescendants().OfType<Button>().Single(button => button.DataContext is OnionHop.App.Controls.RouteStop known && known.Place == place);
+        var box = bench.Window.GetVisualDescendants().OfType<Button>().Single(button => button.DataContext is RelayBox known && known.Place == place);
 
-        Stage.Click(bench.Window, stop);
+        Stage.Click(bench.Window, box);
 
         Assert.Equal(list, $"{bench.Home.Choices.Open}");
     }

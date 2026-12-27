@@ -33,25 +33,22 @@
       <Setter Property="Opacity" Value="0" />
     </Style>
 
-    <!-- The words and the address, below them the button and the route with what helps above it. -->
+    <!-- The words and the address, below them the button and beside it the relays, what helps now and what goes past Tor. -->
     <Style Selector="Panel#Words">
       <Setter Property="Grid.ColumnSpan" Value="2" />
     </Style>
     <Style Selector="Border#Address">
       <Setter Property="Grid.Column" Value="2" />
     </Style>
-    <Style Selector="Grid#HelpPlace, c|RouteLine#Route">
+    <Style Selector="Grid#Beside">
       <Setter Property="Grid.Row" Value="1" />
       <Setter Property="Grid.Column" Value="1" />
       <Setter Property="Grid.ColumnSpan" Value="2" />
-      <Setter Property="Margin" Value="{DynamicResource RoutePlace}" />
     </Style>
-    <Style Selector="ItemsControl#Help">
+    <Style Selector="Panel#NotePlace">
+      <Setter Property="Grid.Row" Value="2" />
+      <Setter Property="Grid.RowSpan" Value="2" />
       <Setter Property="Grid.Column" Value="1" />
-    </Style>
-    <Style Selector="ItemsControl#Help StackPanel">
-      <Setter Property="Orientation" Value="Horizontal" />
-      <Setter Property="Spacing" Value="8" />
     </Style>
     <Style Selector="UniformGrid#Picks">
       <Setter Property="Columns" Value="3" />
@@ -66,20 +63,16 @@
       <Setter Property="Grid.Column" Value="1" />
       <Setter Property="Grid.ColumnSpan" Value="2" />
     </Style>
-    <Style Selector="Window.pico c|RouteLine#Route">
+    <Style Selector="Window.pico Grid#Beside">
       <Setter Property="Grid.Row" Value="2" />
       <Setter Property="Grid.Column" Value="0" />
       <Setter Property="Grid.ColumnSpan" Value="3" />
     </Style>
-    <Style Selector="Window.pico Grid#HelpPlace">
-      <Setter Property="Margin" Value="0" />
-    </Style>
-    <Style Selector="Window.pico ItemsControl#Help, Window.tiny ItemsControl#Help">
+    <Style Selector="Window.pico Panel#NotePlace, Window.tiny Panel#NotePlace">
+      <Setter Property="Grid.Row" Value="3" />
+      <Setter Property="Grid.RowSpan" Value="1" />
       <Setter Property="Grid.Column" Value="0" />
       <Setter Property="Grid.ColumnSpan" Value="2" />
-    </Style>
-    <Style Selector="Window.pico ItemsControl#Help StackPanel">
-      <Setter Property="Orientation" Value="Vertical" />
     </Style>
     <Style Selector="Window.pico UniformGrid#Picks">
       <Setter Property="Columns" Value="1" />
@@ -122,11 +115,12 @@
                        IsEnabled="{Binding Ui.Start.CanPress}"
                        Look="{Binding Ui.Start.Look}"
                        Percent="{Binding Ui.Start.Percent}" />
-        <Grid Name="HelpPlace" ColumnDefinitions="1*,9*" ZIndex="1">
-          <ItemsControl Name="Help" Margin="{DynamicResource HelpPlace}" HorizontalAlignment="Left" VerticalAlignment="Top" ItemsSource="{Binding Ui.Buttons}">
+        <Grid Name="Beside" Height="{DynamicResource BesideHeight}" Margin="{DynamicResource BesidePlace}" ColumnDefinitions="Auto,*" RowDefinitions="*,Auto,Auto,*">
+          <c:RelayBoxes Name="Relays" Grid.Row="1" Grid.ColumnSpan="2" ChooseCommand="{Binding ChooseRelayCommand}" Route="{Binding Ui.Route}" />
+          <ItemsControl Name="Help" Grid.Row="2" MinHeight="{DynamicResource HelpHeight}" Margin="{DynamicResource HelpPlace}" ItemsSource="{Binding Ui.Buttons}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
-                <StackPanel />
+                <StackPanel Orientation="Horizontal" Spacing="8" />
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
@@ -141,8 +135,11 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <!-- With large letters it stands below the buttons. Beside them it has the room below them too, so a long one is not cut off and moves nothing. -->
+          <Panel Name="NotePlace" MinHeight="{DynamicResource NoteHeight}" Margin="{DynamicResource NotePlace}" VerticalAlignment="Top">
+            <TextBlock Name="Note" VerticalAlignment="Center" Classes="hint" Text="{Binding Ui.Note}" />
+          </Panel>
         </Grid>
-        <c:RouteLine Name="Route" Route="{Binding Ui.Route}" StopCommand="{Binding ChooseStopCommand}" Usual="{Binding RouteWords}" />
 
         <Border Name="Address" Width="{DynamicResource AddressWidth}" Margin="{DynamicResource AddressPlace}" Padding="{DynamicResource AddressPadding}" VerticalAlignment="Top" Background="{DynamicResource InsetBrush}" CornerRadius="8">
           <StackPanel>

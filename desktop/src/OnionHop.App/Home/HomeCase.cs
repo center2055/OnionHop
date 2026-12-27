@@ -41,8 +41,6 @@ internal sealed record HomeCase(Snapshot Now, AppSettings Settings, HomeFacts Fa
 
     public bool HasLeftovers => Now.CleanUpNeeded && (State is ConnectionState.Off || Failure is not null);
 
-    public int? BrokenAt => Failure is null ? null : HidesRelays && Failure.BrokeAt is not RouteStop.Internet ? Math.Min((int)Failure.BrokeAt, 1) : (int)Failure.BrokeAt;
-
     public bool HidesRelays => Now.Route.Knowledge == RouteKnowledge.EngineDoesNotTell || Settings.Get(SettingsRegistry.Engine) == TorEngineKind.ArtiHop;
 
     /// <summary>What was asked for, and while nothing was, what the settings would ask for.</summary>
@@ -91,9 +89,6 @@ internal sealed record HomeCase(Snapshot Now, AppSettings Settings, HomeFacts Fa
     /// <summary>Something reaches the internet past Tor right now.</summary>
     public bool HasDirectTraffic => !HasNoInternet && !(State is ConnectionState.Off && IsBlocked)
         && (!(IsOn || IsAllBlocked) || Covered != Covered.Computer || ((HasDirectApps || HasDirectSites) && Failure is null));
-
-    /// <summary>A bar at the end of the line: what should go through Tor gets nowhere.</summary>
-    public bool IsShut => (IsBlocked || IsAway) && BrokenAt != (int)RouteStop.Internet;
 
     /// <summary>The way that is being used or tried.</summary>
     public Way? Way => State switch

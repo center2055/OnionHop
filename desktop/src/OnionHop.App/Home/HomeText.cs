@@ -25,6 +25,7 @@ internal static class HomeText
             StartView.Of(now),
             HomeRoute.Of(home, texts),
             HomeButtons.Of(home, texts),
+            HomeRoute.NoteOf(home, texts),
             HomeStrips.Of(home, texts),
             HomePicks.Mode(home, texts),
             HomePicks.Exit(home, texts),

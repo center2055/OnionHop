@@ -40,7 +40,7 @@ public sealed class AppLookTests
     [AvaloniaTheory]
     [InlineData("rows")]
     [InlineData("fields")]
-    [InlineData("route")]
+    [InlineData("relays")]
     public void Every_control_changes_its_colours_at_once(string page)
     {
         var stage = Stage.Show(() => Gallery.Page(page, "en"), theme: Colours.Dark);
@@ -51,6 +51,14 @@ public sealed class AppLookTests
 
         Assert.Equal(Pictures.Bytes(Stage.Show(() => Gallery.Page(page, "en"), theme: Colours.Light).Picture()), changed);
     }
+
+    /// <summary>Without the dots below its letters the Persian word for bridge is another word.</summary>
+    [AvaloniaTheory]
+    [InlineData("relays")]
+    [InlineData("rows")]
+    [InlineData("fields")]
+    public void No_text_loses_what_stands_below_its_line(string page) =>
+        Assert.DoesNotContain(Stage.Show(() => Gallery.Page(page, "fa"), "fa").GetVisualDescendants().OfType<TextBlock>(), text => text.ClipToBounds);
 
     /// <summary>3.12.1: menus and lists stayed small.</summary>
     [AvaloniaFact]

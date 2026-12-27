@@ -67,7 +67,7 @@ public sealed class HomeTextTests
             var home = Homes.Show(now, Homes.Settings(mode));
             var isCertain = now is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.NotApplicable or TunnelCarrying.Yes };
 
-            Assert.Equal((isCertain, isCertain), (home.Route.Drawing is { Tone: RouteTone.Protected, Reached: RouteDrawing.Everything }, home.Start.Look == StartLook.Protected));
+            Assert.Equal((isCertain, isCertain), (home.Route.IsCertain, home.Start.Look == StartLook.Protected));
         }
     }
 
@@ -84,7 +84,8 @@ public sealed class HomeTextTests
         Assert.Equal(Math.Min(2, steps.Length), home.Buttons.Length);
         Assert.All(home.Buttons, button => Assert.False(button.Text.Contains("button.", StringComparison.Ordinal), button.Text));
         Assert.Equal((true, true), (home.IsWarm, home.Buttons[0].IsNext));
-        Assert.Single(home.Route.Stops, stop => stop.IsWarm && stop.Place == (int)ReasonTable.Of(code).BreaksAt!);
+        var place = (int)ReasonTable.Of(code).BreaksAt!;
+        Assert.Equal(place is >= 1 and <= 3 ? [place] : [], home.Route.Boxes.Where(box => box.IsWarm).Select(box => box.Place));
     }
 
     [Fact]
@@ -168,7 +169,7 @@ public sealed class HomeTextTests
         var with = Homes.Show(Homes.Connected(All) with { TrafficBlocked = true }, Homes.Settings(CoverageMode.Computer));
         var without = Homes.Show(Homes.Connected(All), Homes.Settings(CoverageMode.Computer));
 
-        Assert.Equal((without.Route.Drawing, without.Route.Note), (with.Route.Drawing, with.Route.Note));
+        Assert.Equal((without.Route.IsCertain, without.Note), (with.Route.IsCertain, with.Note));
         Assert.Equal(["New Identity", "Refresh IP"], with.Buttons.Select(button => button.Text));
     }
 
@@ -180,7 +181,7 @@ public sealed class HomeTextTests
     {
         var home = Homes.Show(Homes.Connected(new Coverage.WholeComputer([Homes.App("game.exe", path)])), Homes.Settings(CoverageMode.Computer));
 
-        Assert.Equal((headline, note, path == TrafficPath.Direct), (home.Headline, home.Route.Note, home.Route.Drawing.HasDirectLine));
+        Assert.Equal((headline, note), (home.Headline, home.Note));
     }
 
     [Fact]
@@ -190,7 +191,7 @@ public sealed class HomeTextTests
 
         Assert.Equal("Your whole computer goes through Tor", Homes.Show(Homes.Connected(All), settings).Headline);
         var home = Homes.Show(Homes.Connected(All), settings.With(SettingsRegistry.BridgeCountry, "IR"));
-        Assert.Equal(("Your computer uses Tor, except for some websites", "Some websites open without Tor."), (home.Headline, home.Route.Note));
+        Assert.Equal(("Your computer uses Tor, except for some websites", "Some websites open without Tor."), (home.Headline, home.Note));
     }
 
     /// <summary>#73: it was asked for, but the system does not lead browsers to OnionHop, so the page must not say that it does.</summary>
@@ -211,7 +212,7 @@ public sealed class HomeTextTests
 
         Assert.Equal((false, false), (home.Protection.IsOn, home.Protection.CanChange));
         Assert.Contains("127.0.0.1:9050", home.Protection.Hint, StringComparison.Ordinal);
-        Assert.Equal("Apps with proxy", home.Route.Stops[0].Value);
+        Assert.Equal("Only apps you set up yourself use Tor", Homes.Show(Homes.Connected() with { SystemProxyOn = false }, facts: Homes.Facts with { HasSystemProxy = false }).Headline);
     }
 
     [Fact]

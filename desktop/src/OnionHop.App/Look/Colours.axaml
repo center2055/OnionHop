@@ -28,7 +28,6 @@
       <SolidColorBrush x:Key="GreenBrush" Color="#73D9A0" />
       <SolidColorBrush x:Key="WarmBrush" Color="#F2C166" />
       <SolidColorBrush x:Key="WarmTextBrush" Color="#F2C166" />
-      <SolidColorBrush x:Key="NodeBrush" Color="#F0F0F3" />
       <SolidColorBrush x:Key="DiscBrush" Color="#29292F" />
       <SolidColorBrush x:Key="SignOnStrongBrush" Color="#6A4CC8" />
       <SolidColorBrush x:Key="StrongHoverBrush" Color="#F0E8FF" />
@@ -60,7 +59,6 @@
       <SolidColorBrush x:Key="GreenBrush" Color="#1A7547" />
       <SolidColorBrush x:Key="WarmBrush" Color="#B87400" />
       <SolidColorBrush x:Key="WarmTextBrush" Color="#835400" />
-      <SolidColorBrush x:Key="NodeBrush" Color="#17181C" />
       <SolidColorBrush x:Key="DiscBrush" Color="#F6F6FA" />
       <SolidColorBrush x:Key="SignOnStrongBrush" Color="#6A4CC8" />
       <SolidColorBrush x:Key="StrongHoverBrush" Color="#F0E8FF" />
