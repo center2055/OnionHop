@@ -9,6 +9,7 @@ internal static class HttpConnect
     private const int LongestAnswer = 16 * 1024;
 
     /// <summary>Asks for the site. Afterwards the connection carries its bytes.</summary>
+    /// <exception cref="LoginRefusedException">The proxy wants another login.</exception>
     /// <exception cref="IOException">The proxy says no or hung up.</exception>
     public static async Task ConnectAsync(Stream proxy, Destination site, string? user, string? password, CancellationToken cancel)
     {
@@ -19,6 +20,7 @@ internal static class HttpConnect
 
         // The number stands behind the first blank: HTTP/1.1 200 OK.
         var words = (await ReadHeadAsync(proxy, cancel).ConfigureAwait(false)).Split(' ', 3);
+        if (words is [_, "407", ..]) throw new LoginRefusedException();
         if (words is not [_, "200", ..]) throw new IOException($"The proxy answers {(words is [_, { Length: 3 } code, ..] && code.All(char.IsAsciiDigit) ? code : "something else")}");
     }
 

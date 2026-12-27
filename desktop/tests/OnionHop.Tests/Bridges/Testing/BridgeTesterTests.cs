@@ -133,6 +133,18 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         Assert.Equal([TestAnswer.Silent, TestAnswer.Works], report.Bridges.Select(tested => tested.Answer));
     }
 
+    /// <summary>They look right in the line, but no program can go there.</summary>
+    [Theory]
+    [InlineData("a..b")]
+    [InlineData("site1.example:99999")]
+    [InlineData("[::1::]")]
+    public async Task An_address_that_leads_nowhere_only_costs_its_own_bridge(string place)
+    {
+        _internet.Site("site2.example", "198.51.100.2", Servers.Website("site2.example", Servers.Switching));
+        var report = await _internet.TestAsync([Sample.Line(Sample.WebTunnel(1).Replace("site1.example", place, StringComparison.Ordinal)), WebTunnel(2)]);
+        Assert.Equal([TestAnswer.Silent, TestAnswer.Works], report.Bridges.Select(tested => tested.Answer));
+    }
+
     [Fact]
     public async Task A_line_with_the_address_of_its_website_needs_no_question_for_the_name()
     {
@@ -172,16 +184,33 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         Assert.Equal($"cert={Sample.Cert};iat-mode=0", Assert.Single(_internet.ProgramQuestions).Settings);
     }
 
-    /// <summary>Ways over Amazon or an AMP cache name no front that could be asked for something else.</summary>
+    /// <summary>The way over Amazon names no front, and only who has its password could ask for more.</summary>
     [Theory]
-    [InlineData("site", TestAnswer.Works)]
-    [InlineData("cdn.ampproject.org", TestAnswer.Silent)]
+    [InlineData("sqs.us-east-2.amazonaws.com", TestAnswer.Works)]
+    [InlineData("blocked.example", TestAnswer.Silent)]
     public async Task Without_a_front_the_host_itself_has_to_be_there(string certificate, TestAnswer expected)
     {
-        var bridge = Sample.Line(Sample.Snowflake()).ViaAmpCache();
-        var host = Assert.Single(bridge.ContactHosts());
-        _internet.Site(host, "198.51.100.1", Servers.Website(certificate == "site" ? host : certificate, ""));
+        var bridge = Sample.Line($"snowflake 192.0.2.3:80 {Sample.Fingerprint} sqsqueue=https://sqs.us-east-2.amazonaws.com/1/queue sqscreds=x");
+        _internet.Site("sqs.us-east-2.amazonaws.com", "198.51.100.1", Servers.Website(certificate, ""));
         Assert.Equal(expected, await _internet.TestOneAsync(bridge));
+    }
+
+    /// <summary>Google is there in nearly every network. That does not say that it passes requests on to its AMP cache.</summary>
+    [Theory]
+    [InlineData("HTTP/1.1 200 OK\r\n\r\n", TestAnswer.Works)]
+    [InlineData("HTTP/1.1 404 Not Found\r\n\r\n", TestAnswer.Silent)]
+    [InlineData("", TestAnswer.Silent)]
+    public async Task Behind_an_AMP_cache_it_has_to_have_the_page_of_the_broker(string answer, TestAnswer expected)
+    {
+        List<string> heads = [], shown = [];
+        _internet.Site("www.google.com", "198.51.100.1", Servers.Website("www.google.com", answer, heads, shown));
+        var report = await _internet.TestAsync([Sample.Line(Sample.Snowflake()).ViaAmpCache()]);
+        Assert.Equal(expected, Assert.Single(report.Bridges).Answer);
+        Assert.Equal("www.google.com", Assert.Single(shown));
+        Assert.StartsWith("GET /c/s/snowflake-broker.torproject.net/ HTTP/1.1\r\nHost: snowflake--broker-torproject-net.cdn.ampproject.org\r\n", Assert.Single(heads));
+
+        // For another host the same front can still be good.
+        Assert.Empty(report.DeadFronts);
     }
 
     [Fact]
@@ -239,6 +268,21 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         var report = await _internet.TestAsync([Sample.Line(line)]);
         Assert.Equal(isClockWrong ? ReasonCode.ClockWrong : null, report.Problem?.Code);
         Assert.Equal(TestAnswer.Silent, Assert.Single(report.Bridges).Answer);
+    }
+
+    /// <summary>The page of a censor often has an old certificate of its own, and that says nothing about the clock.</summary>
+    [Theory]
+    [InlineData("stranger")]
+    [InlineData("other name")]
+    public async Task An_old_certificate_of_somebody_else_does_not_mean_a_wrong_clock(string whose)
+    {
+        foreach (var (name, address) in new[] { ("a1.example", "198.51.100.1"), ("b1.example", "198.51.100.2") })
+        {
+            var certificate = whose == "stranger" ? TlsSite.StrangerFor(name, startsInDays: -20, endsInDays: -10) : TlsSite.For("blocked.example", startsInDays: -20, endsInDays: -10);
+            _internet.Site(name, address, TlsSite.Start(certificate, visit => visit.ReadHeadAsync()));
+        }
+
+        Assert.Null((await _internet.TestAsync([Sample.Line(Sample.Snowflake())])).Problem);
     }
 
     [Fact]
@@ -389,6 +433,22 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         Assert.Equal(_internet.WhyNoProgram, report.Problem);
     }
 
+    /// <summary>A virus scanner can also end it in the middle. The bridges that were not asked any more are not dead.</summary>
+    [Theory]
+    [InlineData("192.0.2.2", 4)]
+    [InlineData("2001:db8::1", 3)]
+    public async Task A_program_that_ends_during_the_test_says_nothing_about_the_bridges_74(string last, int obfs4)
+    {
+        _internet.ProgramEndsAt = last;
+        _internet.Site("site1.example", "198.51.100.1", Servers.Website("site1.example", Servers.Switching));
+        BridgeLine[] bridges = [.. Enumerable.Range(1, obfs4).Select(Obfs4), WebTunnel(1)];
+
+        // The clock stands still, because Windows takes a moment to say that nobody listens any more.
+        var report = await _internet.Tester().TestAsync(bridges, new TestLimits(24, 2, TimeSpan.FromSeconds(12)), null, Cancel);
+        Assert.Equal(new Reason(ReasonCode.TransportDidNotStart, "It has ended in the middle"), report.Problem);
+        Assert.Equal(last == "192.0.2.2" ? [TestAnswer.Silent, TestAnswer.NotAsked, TestAnswer.NotAsked, TestAnswer.NotAsked, TestAnswer.Works] : [TestAnswer.Silent, TestAnswer.Silent, TestAnswer.Silent, TestAnswer.Works], report.Bridges.Select(tested => tested.Answer));
+    }
+
     [Theory]
     [InlineData(3, 2, false, ReasonCode.TransportBlockedLocally)]
     [InlineData(3, 1, false, ReasonCode.TransportBlockedLocally)]
@@ -447,6 +507,47 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         Assert.Equal(("site1.example", 443), (Assert.Single(proxy.Questions).Host, proxy.Questions.Single().Port));
         Assert.Empty(_internet.LookedUp);
         Assert.Empty(_internet.Contacted);
+    }
+
+    /// <summary>Then nothing gets out at all, and the bridges are not to blame.</summary>
+    [Fact]
+    public async Task A_proxy_that_is_gone_says_nothing_about_the_bridges_88()
+    {
+        await using var gone = await LocalService.StoppedAsync();
+        var tester = _internet.Tester(new UpstreamProxy(UpstreamProxyKind.Socks5, "127.0.0.1", gone.EndPoint.Port, null, null));
+        var report = await tester.TestAsync([Obfs4(1), WebTunnel(1), Plain(1)], TestLimits.EveryOne, null, Cancel);
+        Assert.All(report.Bridges, tested => Assert.Equal(TestAnswer.NotAsked, tested.Answer));
+        Assert.Equal(ReasonCode.UpstreamProxyFailed, report.Problem?.Code);
+        Assert.Equal(0, _internet.ProgramStarts);
+    }
+
+    /// <summary>A wrong password is no reason to call every own bridge dead.</summary>
+    [Theory]
+    [InlineData(UpstreamProxyKind.Https, 6)]
+    [InlineData(UpstreamProxyKind.Socks5, 6)]
+    [InlineData(UpstreamProxyKind.Socks5, 256)]
+    public async Task A_proxy_that_refuses_the_login_says_nothing_about_the_bridges_88(UpstreamProxyKind kind, int length)
+    {
+        await using var proxy = new LocalService(async (visitor, over) =>
+        {
+            var question = new byte[4096];
+            await visitor.ReadAtLeastAsync(question, 1, throwOnEndOfStream: false, over);
+            await visitor.WriteAsync(kind == UpstreamProxyKind.Https ? Encoding.ASCII.GetBytes("HTTP/1.1 407 Proxy Authentication Required\r\n\r\n") : [5, 2], over);
+            await visitor.ReadAtLeastAsync(question, 1, throwOnEndOfStream: false, over);
+            await visitor.WriteAsync((byte[])[1, 1], over);
+        });
+        var tester = _internet.Tester(new UpstreamProxy(kind, "127.0.0.1", proxy.EndPoint.Port, "jane", new string('x', length)));
+        var report = await tester.TestAsync([WebTunnel(1), Plain(1)], TestLimits.EveryOne, null, Cancel);
+        Assert.All(report.Bridges, tested => Assert.Equal(TestAnswer.NotAsked, tested.Answer));
+        Assert.Equal(new Reason(ReasonCode.UpstreamProxyFailed, "It refuses the login"), report.Problem);
+    }
+
+    /// <summary>On Linux a question for a name cannot be called back, and it can take half a minute.</summary>
+    [Fact]
+    public async Task A_name_that_is_never_found_does_not_hold_up_the_test_65()
+    {
+        _internet.NeverFound.Add("site1.example");
+        Assert.Equal(TestAnswer.Silent, await _internet.TestOneAsync(WebTunnel(1)).WaitAsync(FakeTorLab.Patience, Cancel));
     }
 
     [Fact]

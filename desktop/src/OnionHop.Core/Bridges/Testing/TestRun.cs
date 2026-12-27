@@ -24,9 +24,11 @@ internal sealed class TestRun(TestDoor door, ServerCheck servers, Func<Cancellat
     private Task<BridgeProgram>? _program;
     private Reason? _problem;
 
-    /// <summary>Gives what is wrong with the bridge program. Null: nothing was seen.</summary>
+    /// <summary>Gives what is wrong with this computer. Null: nothing was seen.</summary>
     public async Task<Reason?> AskAllAsync(ImmutableArray<Contact> contacts, int enough, TestNotes notes)
     {
+        if (contacts.IsEmpty) return null;
+        if (await WhyNoProxyAsync().ConfigureAwait(false) is { } noProxy) return noProxy;
         var open = new List<Task<ContactResult?>>();
         for (var next = 0; ;)
         {
@@ -48,6 +50,22 @@ internal sealed class TestRun(TestDoor door, ServerCheck servers, Func<Cancellat
         if (_program?.IsCompletedSuccessfully == true) await (await _program.ConfigureAwait(false)).DisposeAsync().ConfigureAwait(false);
     }
 
+    /// <summary>Without its proxy this computer reaches nobody, and all bridges would look dead (#88).</summary>
+    private async Task<Reason?> WhyNoProxyAsync()
+    {
+        using var limit = new CancellationTokenSource(TimeForOne, time);
+        using var both = CancellationTokenSource.CreateLinkedTokenSource(over, limit.Token);
+        try
+        {
+            await door.CheckProxyAsync(both.Token).ConfigureAwait(false);
+            return null;
+        }
+        catch (Exception error) when (error is OperationCanceledException or SocketException)
+        {
+            return over.IsCancellationRequested ? null : new Reason(ReasonCode.UpstreamProxyFailed, "The bridge test does not reach it");
+        }
+    }
+
     /// <summary>Never fails. Null: the test was over before the answer, so nobody knows.</summary>
     private async Task<ContactResult?> AskAsync(Contact contact)
     {
@@ -63,7 +81,8 @@ internal sealed class TestRun(TestDoor door, ServerCheck servers, Func<Cancellat
                 Contact.Bridge { Line: { Transport: Transport.Obfs4 } line } => door.MayContact(line.Host) ? ShakeHandsAsync(program!, line, both.Token) : throw new NotAskedException("It is an address at home"),
                 Contact.Bridge { Line: { Transport: Transport.WebTunnel } line } => servers.WebTunnelAsync(line, both.Token),
                 Contact.Bridge { Line: var line } => servers.RelayAsync(line, both.Token),
-                Contact.Front { Check: var check } => servers.FrontAsync(check, both.Token),
+                Contact.Front { Check: var check } => servers.FrontAsync(check, "/", both.Token),
+                Contact.Cache { Check: var check, Path: var path } => servers.FrontAsync(check, path, both.Token),
                 Contact.Host { Name: var name } => servers.HostAsync(name, both.Token),
                 _ => throw new NotAskedException("Nobody knows how"),
             }).ConfigureAwait(false);
@@ -103,9 +122,16 @@ internal sealed class TestRun(TestDoor door, ServerCheck servers, Func<Cancellat
         var program = await ProgramAsync().ConfigureAwait(false);
         using var limit = new CancellationTokenSource(TimeForOne, time);
         using var both = CancellationTokenSource.CreateLinkedTokenSource(over, limit.Token);
-        var tries = Enumerable.Range(0, TriesForProgram).Select(number => ReachesAsync(program, others[number % others.Count], both.Token));
-        var reached = await Task.WhenAll(tries).ConfigureAwait(false);
-        return reached.Contains(true) || over.IsCancellationRequested ? null : new Reason(ReasonCode.TransportBlockedLocally, "Bridges answer OnionHop, but not the bridge program");
+        try
+        {
+            var tries = Enumerable.Range(0, TriesForProgram).Select(number => ReachesAsync(program, others[number % others.Count], both.Token));
+            var reached = await Task.WhenAll(tries).ConfigureAwait(false);
+            return reached.Contains(true) || over.IsCancellationRequested ? null : new Reason(ReasonCode.TransportBlockedLocally, "Bridges answer OnionHop, but not the bridge program");
+        }
+        catch (ReasonException error)
+        {
+            return error.Reason;
+        }
     }
 
     private static async Task<bool> ReachesAsync(BridgeProgram program, BridgeLine bridge, CancellationToken cancel)
@@ -115,7 +141,7 @@ internal sealed class TestRun(TestDoor door, ServerCheck servers, Func<Cancellat
             await ShakeHandsAsync(program, bridge, cancel).ConfigureAwait(false);
             return true;
         }
-        catch (Exception error) when (error is OperationCanceledException or IOException or SocketException)
+        catch (Exception error) when (error is OperationCanceledException or IOException)
         {
             return false;
         }

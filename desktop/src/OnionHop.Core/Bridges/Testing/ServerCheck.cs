@@ -12,16 +12,18 @@ namespace OnionHop.Core.Bridges.Testing;
 /// <see cref="WrongDateException"/> or what connections throw.
 /// </summary>
 /// <param name="door">Opens the connections.</param>
-/// <param name="root">Whom to trust in place of the authorities of the system. Only tests have one.</param>
-internal sealed class ServerCheck(TestDoor door, X509Certificate2? root = null)
+/// <param name="certificates">Only tests have others than the usual ones.</param>
+internal sealed class ServerCheck(TestDoor door, Certificates? certificates = null)
 {
     private const int Https = 443;
     private const int LongestHead = 16 * 1024;
 
+    private readonly Certificates _certificates = certificates ?? Certificates.Usual;
+
     /// <summary>The website has to switch to the bridge behind it, and it does that only at the secret address in the line.</summary>
     public async Task WebTunnelAsync(BridgeLine bridge, CancellationToken cancel)
     {
-        var url = new Uri(bridge.Args.Value("url")!);
+        if (!Uri.TryCreate(bridge.Args.Value("url"), UriKind.Absolute, out var url)) throw new IOException("The address in the line is damaged");
         var place = bridge.Args.Value("addr") is { } other ? Destination.Parse(other, Https) : new Destination(url.IdnHost, url.Port);
 
         // The provider can get to see another name. The certificate still has to belong to the website.
@@ -43,18 +45,18 @@ internal sealed class ServerCheck(TestDoor door, X509Certificate2? root = null)
     }
 
     /// <summary>Whether the network behind the front passes requests on to the real host. That it is there does not tell.</summary>
-    public async Task FrontAsync(FrontCheck check, CancellationToken cancel)
+    public async Task FrontAsync(FrontCheck check, string path, CancellationToken cancel)
     {
         var connection = await door.OpenAsync(new Destination(check.Front, Https), cancel).ConfigureAwait(false);
         var front = await SecureAsync(connection, check.Front, check.Front, cancel).ConfigureAwait(false);
         await using (front.ConfigureAwait(false))
         {
-            var head = await AskAsync(front, $"GET / HTTP/1.1\r\nHost: {check.Host}\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r\n", cancel).ConfigureAwait(false);
+            var head = await AskAsync(front, $"GET {path} HTTP/1.1\r\nHost: {check.Host}\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r\n", cancel).ConfigureAwait(false);
             if (StatusOf(head).Split(' ')[0] != "200") throw new IOException("The front does not pass the request on");
         }
     }
 
-    /// <summary>For ways without a front that could be tried, such as an AMP cache: at least the host itself has to be there.</summary>
+    /// <summary>For ways without a front that could be tried, such as Amazon: at least the host itself has to be there.</summary>
     public async Task HostAsync(string host, CancellationToken cancel)
     {
         var connection = await door.OpenAsync(new Destination(host, Https), cancel).ConfigureAwait(false);
@@ -102,8 +104,11 @@ internal sealed class ServerCheck(TestDoor door, X509Certificate2? root = null)
 
         bool IsRight(object sender, X509Certificate? certificate, X509Chain? chain, SslPolicyErrors errors)
         {
-            isDateWrong = chain?.ChainStatus.Any(problem => problem.Status.HasFlag(X509ChainStatusFlags.NotTimeValid)) == true;
-            return certificate is X509Certificate2 site && (errors & ~SslPolicyErrors.RemoteCertificateNameMismatch) == SslPolicyErrors.None && site.MatchesHostname(owner);
+            if (certificate is not X509Certificate2 site || !site.MatchesHostname(owner)) return false;
+
+            // The page of a censor often has an old certificate of its own, which says nothing about the clock.
+            isDateWrong = _certificates.IsOnlyDateWrong(chain);
+            return _certificates.IsGood(chain, errors);
         }
     }
 
@@ -111,7 +116,7 @@ internal sealed class ServerCheck(TestDoor door, X509Certificate2? root = null)
     private async Task<SslStream> ShakeHandsAsync(Stream connection, string shown, RemoteCertificateValidationCallback isRight, CancellationToken cancel)
     {
         var secure = new SslStream(connection);
-        var options = new SslClientAuthenticationOptions { TargetHost = shown, RemoteCertificateValidationCallback = isRight, CertificateChainPolicy = Certificates.PolicyFor(root) };
+        var options = new SslClientAuthenticationOptions { TargetHost = shown, RemoteCertificateValidationCallback = isRight, CertificateChainPolicy = _certificates.Policy };
         try
         {
             await secure.AuthenticateAsClientAsync(options, cancel).ConfigureAwait(false);

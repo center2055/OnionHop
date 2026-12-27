@@ -2,6 +2,7 @@ using System.Net.Security;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using OnionHop.Core.Net;
 
 namespace OnionHop.Tests.Net;
 
@@ -27,11 +28,14 @@ internal sealed record TlsVisit(SslStream Stream, string ShownName)
     public Task SendAsync(string text) => Stream.WriteAsync(Encoding.UTF8.GetBytes(text)).AsTask();
 }
 
-/// <summary>Websites with https on this computer. Whoever visits them has to trust <see cref="Root"/>.</summary>
+/// <summary>Websites with https on this computer. Whoever visits them needs <see cref="Trusted"/>.</summary>
 internal static class TlsSite
 {
     /// <summary>An authority that only the tests know.</summary>
     public static X509Certificate2 Root { get; } = MakeRoot();
+
+    /// <summary>For whoever visits these websites.</summary>
+    public static Certificates Trusted { get; } = new(Root);
 
     /// <summary>Signed by nobody but itself, as relays do it.</summary>
     public static X509Certificate2 Stranger { get; } = MakeRoot();
@@ -55,6 +59,9 @@ internal static class TlsSite
 
     /// <summary>A certificate for this name, by <see cref="Root"/>.</summary>
     public static X509Certificate2 For(string name, int startsInDays = -1, int endsInDays = 30) => Signed(Root, name, startsInDays, endsInDays);
+
+    /// <summary>A certificate for this name, by somebody whom nobody trusts.</summary>
+    public static X509Certificate2 StrangerFor(string name, int startsInDays = -1, int endsInDays = 30) => Signed(Stranger, name, startsInDays, endsInDays);
 
     /// <summary>
     /// A certificate by somebody whom <see cref="Root"/> trusts, but the website does not say who that is. It only names the

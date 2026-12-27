@@ -1,5 +1,6 @@
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Testing;
+using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
 using OnionHop.Tests.Net;
 using OnionHop.Tunnel.SingBox;
@@ -26,6 +27,19 @@ public sealed class TestDoorTests
         await Assert.ThrowsAsync<IOException>(() => door.OpenAsync(new Destination("localhost", server.EndPoint.Port), Cancel));
         Assert.Equal(0, server.Visits);
         Assert.True(door.MayContact("8.8.8.8"));
+    }
+
+    /// <summary>A website in a line can have any name. One that no system and no proxy can take must not end the whole test.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_name_that_is_too_long_leads_nowhere(bool isBehindProxy)
+    {
+        await using var socks = new FakeSocks(_ => null, method: 0);
+        var door = TestDoor.ToInternet(isBehindProxy ? new UpstreamProxy(UpstreamProxyKind.Socks5, "127.0.0.1", socks.Port, null, null) : null);
+        var name = string.Join('.', Enumerable.Repeat("part", 60));
+        await Assert.ThrowsAsync<IOException>(() => door.OpenAsync(new Destination(name, 443), Cancel));
+        Assert.Empty(socks.Questions);
     }
 
     /// <summary>The tunnel is another program part that does not know this one, so both have the ranges.</summary>

@@ -28,6 +28,9 @@ internal sealed class TestInternet : IAsyncDisposable
 
     public ConcurrentQueue<string> LookedUp { get; } = new();
 
+    /// <summary>Names for which the system never comes back, whatever is asked of it.</summary>
+    public HashSet<string> NeverFound { get; } = [];
+
     public ConcurrentQueue<string> Log { get; } = new();
 
     /// <summary>Bridges that make the handshake with the bridge program. All others refuse it.</summary>
@@ -38,6 +41,9 @@ internal sealed class TestInternet : IAsyncDisposable
 
     /// <summary>A bridge that the bridge program does not reach the first time.</summary>
     public string? RefusedOnceByProgram { get; set; }
+
+    /// <summary>When the bridge program is asked for this bridge, it is ended by somebody, and is gone from then on.</summary>
+    public string? ProgramEndsAt { get; set; }
 
     public ConcurrentQueue<SocksQuestion> ProgramQuestions { get; } = new();
 
@@ -67,7 +73,7 @@ internal sealed class TestInternet : IAsyncDisposable
 
     public TestDoor Door(UpstreamProxy? proxy = null) => new(proxy, LookUpAsync, ConnectAsync, IsPublic);
 
-    public BridgeTester Tester(UpstreamProxy? proxy = null) => new(Door(proxy), door => new ServerCheck(door, TlsSite.Root), StartProgramAsync, Time, Log.Enqueue);
+    public BridgeTester Tester(UpstreamProxy? proxy = null) => new(Door(proxy), door => new ServerCheck(door, TlsSite.Trusted), StartProgramAsync, Time, Log.Enqueue);
 
     /// <summary>Runs until all that are left wait for a server that says nothing, and then as long as they are allowed to.</summary>
     public async Task<BridgeTestReport> TestAsync(IEnumerable<BridgeLine> bridges, TestLimits? limits = null, Action<TestedBridge>? tell = null)
@@ -87,6 +93,7 @@ internal sealed class TestInternet : IAsyncDisposable
     private Task<IPAddress[]> LookUpAsync(string name, CancellationToken cancel)
     {
         LookedUp.Enqueue(name);
+        if (NeverFound.Contains(name)) return new TaskCompletionSource<IPAddress[]>().Task;
         return _names.TryGetValue(name, out var addresses) ? Task.FromResult(addresses) : Task.FromException<IPAddress[]>(new SocketException((int)SocketError.HostNotFound));
     }
 
@@ -102,10 +109,18 @@ internal sealed class TestInternet : IAsyncDisposable
     {
         ProgramStarts++;
         if (WhyNoProgram is not null) throw new ReasonException(WhyNoProgram);
-        var program = new FakeSocks(async (question, over) =>
+        FakeSocks program = null!;
+        program = new FakeSocks(async (question, over) =>
         {
             ProgramQuestions.Enqueue(question);
             Contacted.Enqueue(new IPEndPoint(IPAddress.Parse(question.Host), question.Port));
+            if (question.Host == ProgramEndsAt)
+            {
+                // This visit is one of those that end now, so it cannot wait for that.
+                _ = program.DisposeAsync().AsTask();
+                await Task.Delay(Timeout.Infinite, over);
+            }
+
             if (SilentForProgram.Contains(question.Host)) await Task.Delay(Timeout.Infinite, over);
             var isUnlucky = question.Host == RefusedOnceByProgram && ProgramQuestions.First(asked => asked.Host == question.Host) == question;
             return !isUnlucky && GoodForProgram.Contains(question.Host) ? new MemoryStream() : null;

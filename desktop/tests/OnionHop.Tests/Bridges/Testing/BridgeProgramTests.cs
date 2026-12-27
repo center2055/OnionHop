@@ -51,11 +51,27 @@ public sealed class BridgeProgramTests : IAsyncDisposable
         await using var program = await BridgeProgram.StartAsync(Parts(), new UpstreamProxy(kind, host, 1080, "jane doe", "a@b/c:d%#?ä"), Cancel);
     }
 
+    /// <summary>Tor takes the name and looks it up itself. The program does not start with one.</summary>
+    [Fact]
+    public async Task The_proxy_of_the_user_can_have_a_name_88()
+    {
+        await using var program = await BridgeProgram.StartAsync(Parts(), new UpstreamProxy(UpstreamProxyKind.Socks5, "localhost", 1080, null, null), Cancel);
+    }
+
+    [Fact]
+    public async Task A_proxy_that_is_not_found_is_named_and_not_the_program_88()
+    {
+        var proxy = new UpstreamProxy(UpstreamProxyKind.Socks5, "a..b", 1080, null, null);
+        var error = await Assert.ThrowsAsync<ReasonException>(() => BridgeProgram.StartAsync(Parts(), proxy, Cancel));
+        Assert.Equal(ReasonCode.UpstreamProxyFailed, error.Reason.Code);
+        Assert.Equal(0, EngineBench.Running(_folder));
+    }
+
     [Fact]
     public async Task The_login_is_not_in_the_log_when_the_program_refuses_the_proxy_81()
     {
-        // The program reads "x y" as the end of the address.
-        var proxy = new UpstreamProxy(UpstreamProxyKind.Https, "proxy example", 1080, "jane", "secret");
+        // The program does not understand the part behind the percent sign.
+        var proxy = new UpstreamProxy(UpstreamProxyKind.Https, "fe80::1%5", 1080, "jane", "secret");
         var error = await Assert.ThrowsAsync<ReasonException>(() => BridgeProgram.StartAsync(Parts(), proxy, Cancel));
         Assert.Equal(new Reason(ReasonCode.TransportDidNotStart, "PROXY-ERROR failed to parse proxy config: invalid userinfo"), error.Reason);
         Assert.DoesNotContain(_log, line => line.Contains("secret", StringComparison.Ordinal) || line.Contains("jane", StringComparison.Ordinal));
@@ -108,14 +124,14 @@ public sealed class BridgeProgramTests : IAsyncDisposable
         await using var program = new BridgeProgram(new Dictionary<string, int> { ["meek_lite"] = socks.Port }, process: null);
 
         var way = program.WayBehind("https://front.example|a.example+b.example");
-        var answer = await new RouteClient(TimeProvider.System, TlsSite.Root).AskAsync(way, new WebQuestion(new Uri("https://service.example/moat")), Cancel);
+        var answer = await new RouteClient(TimeProvider.System, TlsSite.Trusted).AskAsync(way, new WebQuestion(new Uri("https://service.example/moat")), Cancel);
 
         Assert.Equal("hello", answer.Text);
         Assert.StartsWith("GET /moat HTTP/1.1\r\nHost: service.example\r\n", Assert.Single(requests));
         Assert.Equal("targets=https://front.example|a.example+b.example", Assert.Single(socks.Questions).Settings);
 
         // The front could read along if the certificate were not checked behind it.
-        await Assert.ThrowsAsync<WebFailure>(() => new RouteClient(TimeProvider.System, TlsSite.Root).AskAsync(way, new WebQuestion(new Uri("https://other.example/")), Cancel));
+        await Assert.ThrowsAsync<WebFailure>(() => new RouteClient(TimeProvider.System, TlsSite.Trusted).AskAsync(way, new WebQuestion(new Uri("https://other.example/")), Cancel));
     }
 
     [Fact]
@@ -123,6 +139,19 @@ public sealed class BridgeProgramTests : IAsyncDisposable
     {
         await using var program = new BridgeProgram(new Dictionary<string, int>(), process: null);
         await Assert.ThrowsAsync<IOException>(() => program.ConnectAsync(Sample.Line(Sample.Obfs4()), Cancel));
+    }
+
+    /// <summary>Hanging up without a word is about the bridge only as long as the program itself is still there.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_program_that_has_ended_is_no_silent_bridge_74(bool isStillThere)
+    {
+        await using var service = isStillThere ? new LocalService((_, _) => Task.CompletedTask) : await LocalService.StoppedAsync();
+        await using var program = new BridgeProgram(new Dictionary<string, int> { ["obfs4"] = service.EndPoint.Port }, process: null);
+        var connection = program.ConnectAsync(Sample.Line(Sample.Obfs4()), Cancel);
+        if (isStillThere) await Assert.ThrowsAnyAsync<IOException>(() => connection);
+        else Assert.Equal(ReasonCode.TransportDidNotStart, (await Assert.ThrowsAsync<ReasonException>(() => connection)).Reason.Code);
     }
 
     private EngineParts Parts(Func<Process, IDisposable>? tieToUs = null)

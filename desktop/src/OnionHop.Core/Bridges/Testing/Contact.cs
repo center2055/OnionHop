@@ -14,6 +14,9 @@ internal abstract record Contact(Transport Kind)
     /// <summary>The way to a Snowflake or meek bridge, with the name that the bridge program really sends (3.9, 3.10).</summary>
     public sealed record Front(Transport Kind, FrontCheck Check) : Contact(Kind);
 
+    /// <summary>The way to a Snowflake bridge through an AMP cache behind a front.</summary>
+    public sealed record Cache(Transport Kind, FrontCheck Check, string Path) : Contact(Kind);
+
     /// <summary>For Snowflake and meek without a front that could be tried.</summary>
     public sealed record Host(Transport Kind, string Name) : Contact(Kind);
 
@@ -21,6 +24,7 @@ internal abstract record Contact(Transport Kind)
     public static ImmutableArray<Contact> For(BridgeLine line) => line.Transport switch
     {
         Transport.Obfs4 or Transport.WebTunnel or Transport.Plain => [new Bridge(line)],
+        Transport.Snowflake when line.CachedPage() is { } page => [.. line.ContactHosts().Select(front => new Cache(line.Transport, new FrontCheck(front, page.Host), page.Path))],
         Transport.Snowflake or Transport.Meek => line.FrontChecks() is { IsEmpty: false } checks
             ? [.. checks.Select(check => new Front(line.Transport, check))]
             : [.. line.ContactHosts().Select(host => new Host(line.Transport, host))],

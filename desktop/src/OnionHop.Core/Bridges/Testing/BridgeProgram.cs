@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Engines;
@@ -39,6 +40,7 @@ internal sealed class BridgeProgram(IReadOnlyDictionary<string, int> ports, Engi
     /// <exception cref="ReasonException">It does not start.</exception>
     public static async Task<BridgeProgram> StartAsync(EngineParts parts, UpstreamProxy? proxy, CancellationToken cancel)
     {
+        proxy = await WithAddressAsync(proxy, cancel).ConfigureAwait(false);
         var filter = new LineFilter(parts.Folders, proxy, []);
         var ports = new ConcurrentDictionary<string, int>();
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -83,8 +85,8 @@ internal sealed class BridgeProgram(IReadOnlyDictionary<string, int> ports, Engi
     }
 
     /// <summary>Goes to a bridge. For obfs4 and WebTunnel this only comes back after a good handshake.</summary>
-    /// <exception cref="IOException">There was none, or the program is gone.</exception>
-    /// <exception cref="System.Net.Sockets.SocketException">The program is gone.</exception>
+    /// <exception cref="IOException">There was none.</exception>
+    /// <exception cref="ReasonException">The program is gone, which says nothing about the bridge.</exception>
     public Task<Stream> ConnectAsync(BridgeLine bridge, CancellationToken cancel) =>
         ConnectAsync(bridge.Transport, new Destination(bridge.Host, bridge.Port), bridge.Args, cancel);
 
@@ -112,9 +114,41 @@ internal sealed class BridgeProgram(IReadOnlyDictionary<string, int> ports, Engi
         return new SocksLogin(text.AsMemory(0, Math.Min(half, text.Length)), text.Length > half ? text.AsMemory(half) : new byte[1]);
     }
 
-    private Task<Stream> ConnectAsync(Transport kind, Destination target, IEnumerable<KeyValuePair<string, string>> settings, CancellationToken cancel)
+    private async Task<Stream> ConnectAsync(Transport kind, Destination target, IEnumerable<KeyValuePair<string, string>> settings, CancellationToken cancel)
     {
         if (!ports.TryGetValue(kind.TorName()!, out var port)) throw new IOException($"The bridge program has no {kind}");
-        return WebWay.WithAsync(IPAddress.Loopback.ToString(), port, server => Socks5.ConnectAsync(server, target, LoginOf(settings), cancel), cancel);
+        try
+        {
+            try
+            {
+                return await ToProgramAsync(server => Socks5.ConnectAsync(server, target, LoginOf(settings), cancel)).ConfigureAwait(false);
+            }
+            catch (IOException error) when (error is not SocksException)
+            {
+                // It hung up without a word. If it still listens, that was about this bridge.
+                await (await ToProgramAsync(_ => Task.CompletedTask).ConfigureAwait(false)).DisposeAsync().ConfigureAwait(false);
+                throw;
+            }
+        }
+        catch (SocketException)
+        {
+            throw new ReasonException(new Reason(ReasonCode.TransportDidNotStart, "It has ended in the middle"));
+        }
+
+        Task<Stream> ToProgramAsync(Func<Stream, Task> ask) => WebWay.WithAsync(IPAddress.Loopback.ToString(), port, ask, cancel);
+    }
+
+    /// <summary>Tor looks up the name of the proxy itself. The bridge program takes only an address there.</summary>
+    private static async Task<UpstreamProxy?> WithAddressAsync(UpstreamProxy? proxy, CancellationToken cancel)
+    {
+        if (proxy is null) return null;
+        try
+        {
+            return proxy with { Host = (await NameLookup.FindAsync(Dns.GetHostAddressesAsync, proxy.Host, cancel).ConfigureAwait(false))[0].ToString() };
+        }
+        catch (SocketException)
+        {
+            throw new ReasonException(new Reason(ReasonCode.UpstreamProxyFailed, "Its name is not found"));
+        }
     }
 }

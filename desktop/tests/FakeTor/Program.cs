@@ -1,3 +1,4 @@
+using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -81,7 +82,7 @@ TorScript FindScript(string torrc)
 }
 
 // Stands in for a pluggable transport: it says that all are ready and ends when Tor closes its input. As lyrebird does, it
-// refuses a proxy that does not take UDP if Snowflake is one of the names. Here none does.
+// refuses a proxy that is given by its name, and one that does not take UDP if Snowflake is one of the kinds. Here none does.
 static int PretendTransport()
 {
     string[] names = (Environment.GetEnvironmentVariable("TOR_PT_CLIENT_TRANSPORTS") ?? "").Split(',');
@@ -92,6 +93,11 @@ static int PretendTransport()
         if (!Regex.IsMatch(proxy, @"^[a-z0-9]+://(([\w.~!$&'()*+,;=:-]|%[0-9A-Fa-f]{2})+@)?[\w.\[\]:-]+$", RegexOptions.ECMAScript))
         {
             Console.WriteLine("PROXY-ERROR failed to parse proxy config: invalid userinfo");
+            return 1;
+        }
+        if (!IPAddress.TryParse(new Uri(proxy).IdnHost, out _))
+        {
+            Console.WriteLine("PROXY-ERROR failed to parse proxy config: proxy URI has invalid host");
             return 1;
         }
         if (names.Contains("snowflake"))

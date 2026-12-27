@@ -4,7 +4,8 @@ The program starts from these files, because in a censored network it cannot get
 taken once from the Android app in `android/`, only the numbers of the exit countries from OnionHop 3.13.
 `AndroidCopyTests` compares both sides and fails when one of them is changed alone. A wanted difference is listed there
 with its reason. All of them except this one and `bridge-cases.json` are built into `OnionHop.Core.dll`, where
-`Bridges/Supply/BundledData.cs` reads them. All files are UTF-8 without a byte order mark and end their lines with LF.
+`Bridges/Supply/BundledData.cs` reads them, and `Net/Certificates.cs` the certificate. All files are UTF-8 without a
+byte order mark and end their lines with LF.
 
 ## countries.json
 
@@ -43,6 +44,14 @@ At most 60 tested bridges of each kind from
 two webtunnel bridges have the same host, and no two of the others are in the same /16 network. Before a release
 `python -I android/scripts/snapshot-bridges.py` renews the Android copies, which are then copied here. The bridges in
 `vanilla.txt` do not hide that Tor is used, so they are only for people who choose them.
+
+## isrg-root-x1.pem
+
+The authority behind Let's Encrypt, which has signed for Tor's bridge service, for the places of the lists and for most
+WebTunnel bridges. A new Windows does not have it and gets it from Microsoft when it is needed first. OnionHop does not
+allow such a fetch, because it goes past Tor, so it brings this one along (`Net/Certificates.cs`). It is the file from
+`https://letsencrypt.org/certs/isrgrootx1.pem` and good until 2035-06-04. Its SHA-256 is
+`96BCEC06264976F37460779ACF28C5A7CFE8A3C0AAE11A8FFCEE05C0BDDF08C6`. The Android app does not need it, Android has it.
 
 ## bridge-cases.json
 

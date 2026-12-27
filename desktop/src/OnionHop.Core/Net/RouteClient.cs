@@ -3,7 +3,6 @@ using System.Net.Http.Headers;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
-using System.Security.Cryptography.X509Certificates;
 using System.Text;
 
 namespace OnionHop.Core.Net;
@@ -37,9 +36,11 @@ internal sealed class WebFailure(string message) : Exception(message);
 /// The one web client of OnionHop. It only takes a request together with its way, and never uses the proxy of the system.
 /// </summary>
 /// <param name="time">For the time limits.</param>
-/// <param name="root">Whom to trust in place of the authorities of the system. Only tests have one.</param>
-internal sealed class RouteClient(TimeProvider time, X509Certificate2? root = null)
+/// <param name="certificates">Only tests have others than the usual ones.</param>
+internal sealed class RouteClient(TimeProvider time, Certificates? certificates = null)
 {
+    private readonly Certificates _certificates = certificates ?? Certificates.Usual;
+
     private const int MostRedirects = 5;
 
     /// <exception cref="WebFailure">There is no usable answer, also when it took too long.</exception>
@@ -68,7 +69,14 @@ internal sealed class RouteClient(TimeProvider time, X509Certificate2? root = nu
         UseCookies = false,
         AllowAutoRedirect = false,
         ConnectCallback = async (request, cancel) => await way.OpenAsync(new Destination(request.DnsEndPoint.Host, request.DnsEndPoint.Port), cancel).ConfigureAwait(false),
-        SslOptions = new SslClientAuthenticationOptions { CertificateChainPolicy = Certificates.PolicyFor(root) },
+
+        // Else a visit through Tor would show the website a ticket from an earlier one without Tor.
+        SslOptions = new SslClientAuthenticationOptions
+        {
+            AllowTlsResume = false,
+            CertificateChainPolicy = _certificates.Policy,
+            RemoteCertificateValidationCallback = (_, _, chain, errors) => !errors.HasFlag(SslPolicyErrors.RemoteCertificateNameMismatch) && _certificates.IsGood(chain, errors),
+        },
     };
 
     private static async Task<WebAnswer> AskAsync(HttpMessageInvoker client, WebQuestion question, CancellationToken cancel)

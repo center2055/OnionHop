@@ -61,7 +61,7 @@ public abstract record WebWay
         var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
         try
         {
-            await socket.ConnectAsync(host, port, cancel).ConfigureAwait(false);
+            await socket.ConnectAsync(await NameLookup.FindAsync(Dns.GetHostAddressesAsync, host, cancel).ConfigureAwait(false), port, cancel).ConfigureAwait(false);
             var server = new NetworkStream(socket, ownsSocket: true);
             await ask(server).ConfigureAwait(false);
             return server;

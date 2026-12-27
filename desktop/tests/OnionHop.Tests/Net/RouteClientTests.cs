@@ -1,6 +1,9 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
+using OnionHop.Tests.Engines;
 using OnionHop.Tests.FakeTorTests;
 
 namespace OnionHop.Tests.Net;
@@ -13,7 +16,7 @@ public sealed class RouteClientTests
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
-    private RouteClient Client => new(_time, TlsSite.Root);
+    private RouteClient Client => new(_time, TlsSite.Trusted);
 
     [Fact]
     public async Task Through_Tor_the_name_goes_along_as_a_name_and_the_login_too()
@@ -43,6 +46,9 @@ public sealed class RouteClientTests
             Assert.False(handler.UseProxy);
             Assert.False(handler.AllowAutoRedirect);
             Assert.NotNull(handler.ConnectCallback);
+
+            // A website would see by the ticket that a visit through Tor and one without it are from the same computer.
+            Assert.False(handler.SslOptions.AllowTlsResume);
         });
     }
 
@@ -89,6 +95,18 @@ public sealed class RouteClientTests
         await using var site = TlsSite.Page("localhost", "hello");
         var answer = await Client.AskAsync(WebWay.WithoutTor(null), new WebQuestion(new Uri($"https://localhost:{site.EndPoint.Port}/")), Cancel);
         Assert.Equal("hello", answer.Text);
+    }
+
+    /// <summary>Many computers have an address of the newer kind that leads nowhere, and the wait for it takes the whole time.</summary>
+    [Fact]
+    public async Task Of_a_name_the_older_kind_of_address_goes_first()
+    {
+        await using var site = TlsSite.Page("localhost", "hello");
+        using var newer = new TcpListener(IPAddress.IPv6Loopback, site.EndPoint.Port);
+        newer.Start();
+        await using var connection = await new WebWay.Direct().OpenAsync(new Destination("localhost", site.EndPoint.Port), Cancel);
+        await EngineBench.UntilAsync(() => site.Visits == 1);
+        Assert.False(newer.Pending());
     }
 
     [Fact]
