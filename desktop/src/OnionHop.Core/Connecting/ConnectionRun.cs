@@ -281,10 +281,10 @@ internal sealed class ConnectionRun
             // Before anything has worked there is nothing that could go on meanwhile. The next round asks for the rights then.
             switch (_worked is null ? said : await _run.Rights.SiftAsync(said).ConfigureAwait(false))
             {
-                case RunEvent.Change(var wanted, var answer):
-                    var change = RequestChange.Between(_request, wanted);
-                    _request = wanted;
-                    _run.Answer(answer, null);
+                case RunEvent.Change wish:
+                    var change = RequestChange.Between(_request, wish.Request);
+                    _request = wish.Request;
+                    _run.Take(wish);
                     if (change is not { Engine: false, Exit: false, Cover: false }) (_cause, isOvertaken) = (null, true);
                     break;
 

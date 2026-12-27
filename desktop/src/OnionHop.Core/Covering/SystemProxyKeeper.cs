@@ -7,7 +7,7 @@ namespace OnionHop.Core.Covering;
 /// Points the system at our ports for as long as a connection lasts, and looks now and then whether that is still so.
 /// <see cref="SystemProxyGuard"/> decides what happens.
 /// </summary>
-internal sealed class SystemProxyKeeper(ISystemProxy proxy, Func<int, bool> isListening, Action<Func<Snapshot, Snapshot>> tell)
+internal sealed class SystemProxyKeeper(ISystemProxy proxy, Func<int, bool> isListening, Action<Func<Snapshot, Snapshot>> tell, Action<string> log)
 {
     private Pointed? _pointed;
     private bool _wasPutBack;
@@ -18,25 +18,19 @@ internal sealed class SystemProxyKeeper(ISystemProxy proxy, Func<int, bool> isLi
     /// <summary>Right after real data came through Tor. Null: it is as it should be.</summary>
     public async Task<Reason?> BeginAsync(Coverage coverage, LocalPorts ports, CancellationToken cancel)
     {
-        if (coverage is Coverage.Browser browser)
+        try
         {
-            var wanted = new Pointed(ports, browser);
-            if (_pointed == wanted) return null;
-            if (await proxy.ReadAsync(cancel).ConfigureAwait(false) is null)
-            {
-                // Nothing on this computer follows such a setting, so nothing goes past Tor that should not.
-                Notice(ConnectionNotices.NoDesktop, isOn: true);
-                return null;
-            }
+            if (coverage is Coverage.Browser browser) return await PointAsync(new Pointed(ports, browser), cancel).ConfigureAwait(false);
+            await LeaveAsync(coverage, cancel).ConfigureAwait(false);
+        }
+        catch (IOException error)
+        {
+            if (coverage is Coverage.Browser) return new Reason(ReasonCode.SystemProxyNotSet, error.Message);
 
-            _wasPutBack = false;
-            return await SetAsync(wanted, cancel).ConfigureAwait(false);
+            // This way needs no proxy. One that points at us goes on through Tor, and the end tries it again.
+            log($"The system proxy could not be put back: {error.Message}");
         }
 
-        await EndAsync().ConfigureAwait(false);
-        Notice(ConnectionNotices.NoDesktop, isOn: false);
-        var owner = await OwnerAsync(cancel).ConfigureAwait(false);
-        if (SystemProxyGuard.Decide(ProxyMoment.Connected, owner, coverage, _wasPutBack) == ProxyStep.PutBack) await proxy.RestoreAsync().ConfigureAwait(false);
         return null;
     }
 
@@ -63,6 +57,28 @@ internal sealed class SystemProxyKeeper(ISystemProxy proxy, Func<int, bool> isLi
         await proxy.RestoreAsync().ConfigureAwait(false);
         (_pointed, _isTouched) = (null, false);
         tell(now => now with { SystemProxyOn = false, Notices = now.Notices & ~ConnectionNotices.SystemProxyTakenAway });
+    }
+
+    private async Task<Reason?> PointAsync(Pointed wanted, CancellationToken cancel)
+    {
+        if (_pointed == wanted) return null;
+        if (await proxy.ReadAsync(cancel).ConfigureAwait(false) is null)
+        {
+            // Nothing on this computer follows such a setting, so nothing goes past Tor that should not.
+            Notice(ConnectionNotices.NoDesktop, isOn: true);
+            return null;
+        }
+
+        _wasPutBack = false;
+        return await SetAsync(wanted, cancel).ConfigureAwait(false);
+    }
+
+    private async Task LeaveAsync(Coverage coverage, CancellationToken cancel)
+    {
+        Notice(ConnectionNotices.NoDesktop, isOn: false);
+        await EndAsync().ConfigureAwait(false);
+        var owner = await OwnerAsync(cancel).ConfigureAwait(false);
+        if (SystemProxyGuard.Decide(ProxyMoment.Connected, owner, coverage, _wasPutBack) == ProxyStep.PutBack) await proxy.RestoreAsync().ConfigureAwait(false);
     }
 
     private async Task<Reason?> SetAsync(Pointed wanted, CancellationToken cancel)

@@ -119,6 +119,35 @@ public sealed class SystemProxyKeeperTests
         Assert.True(bench.Service.Current.SystemProxyOn);
     }
 
+    /// <summary>The tool of the system that is asked can hang or be gone.</summary>
+    [Fact]
+    public async Task A_setting_that_cannot_be_read_only_stops_the_way_that_needs_it()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Proxy.OnRead = () => throw new IOException("busy");
+        Assert.Equal(new Reason(ReasonCode.SystemProxyNotSet, "busy"), await bench.FailedAsync());
+
+        await bench.ConnectedAsync(ConnectionBench.OnlyPorts);
+        Assert.Contains(bench.Log, line => line.Contains("busy", StringComparison.Ordinal));
+    }
+
+    /// <summary>Our ports are still open, so whatever follows the old proxy goes through Tor. The end tries it once more.</summary>
+    [Fact]
+    public async Task A_proxy_that_stays_when_the_user_takes_another_way_does_not_end_the_connection()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync();
+        bench.Proxy.OnRestore = () => throw new IOException("in use");
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.OnlyPorts));
+        await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, Coverage: Coverage.PortOnly });
+        await bench.RunForAsync(2);
+        Assert.True(bench.Service.Current is { State: ConnectionState.Connected, SystemProxyOn: true });
+
+        bench.Proxy.OnRestore = () => Task.CompletedTask;
+        await bench.DisconnectAsync();
+        Assert.Equal(Snapshot.Off with { Version = bench.Service.Current.Version }, bench.Service.Current);
+    }
+
     [Fact]
     public async Task What_could_not_be_put_back_is_told_until_it_is()
     {

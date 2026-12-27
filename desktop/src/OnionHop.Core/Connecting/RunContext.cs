@@ -36,6 +36,13 @@ internal sealed class RunContext
 
     public void Post(RunEvent said) => _inbox.Writer.TryWrite(said);
 
+    /// <summary>From now on this is what the user has asked for.</summary>
+    public void Take(RunEvent.Change wish)
+    {
+        Tell(now => now with { Coverage = wish.Request.Coverage });
+        Answer(wish.Answer, null);
+    }
+
     /// <summary>It takes the way of the news, so whoever gets the answer already sees what has changed.</summary>
     public void Answer<T>(TaskCompletionSource<T> question, T answer) => Tell(now =>
     {

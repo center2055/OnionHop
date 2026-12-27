@@ -91,12 +91,9 @@ internal sealed class Watcher : IAsyncDisposable
             _over.Token.ThrowIfCancellationRequested();
             if (_link.Session.Exited.IsCompleted) return new WatchEnd.Lost(await _link.Session.Exited.ConfigureAwait(false));
 
-            // Before the look, because it can say why that look saw nothing.
-            if (said.IsCompleted)
-            {
-                if (await HearAllAsync().ConfigureAwait(false) is { } end) return end;
-                said = _run.Inbox.WaitToReadAsync(_over.Token).AsTask();
-            }
+            // Before the look, because the news can say why that look saw nothing. They can be there before the wait for them ends.
+            if (await HearAllAsync().ConfigureAwait(false) is { } end) return end;
+            if (said.IsCompleted) said = _run.Inbox.WaitToReadAsync(_over.Token).AsTask();
 
             if (_look is { IsCompleted: true } && await TakeLookAsync().ConfigureAwait(false) is { } lost) return lost;
             if (tick.IsCompleted)
@@ -147,9 +144,10 @@ internal sealed class Watcher : IAsyncDisposable
                 _run.Answer(answer, result);
                 return null;
 
-            case RunEvent.Change(var wanted, var answer):
-                var (problem, end) = await ChangeAsync(wanted).ConfigureAwait(false);
-                _run.Answer(answer, problem);
+            case RunEvent.Change wish:
+                var (problem, end) = await ChangeAsync(wish.Request).ConfigureAwait(false);
+                if (problem is null) _run.Take(wish);
+                else _run.Answer(wish.Answer, problem);
                 return end;
 
             case RunEvent.NetworkChanged:

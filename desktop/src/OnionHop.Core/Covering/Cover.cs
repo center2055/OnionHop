@@ -18,7 +18,7 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
     private static readonly TimeSpan TimeForPermission = TimeSpan.FromMinutes(4);
 
     private readonly Entrances _entrances = new(parts.Network.ReadCards, parts.Time, parts.Log);
-    private readonly SystemProxyKeeper _systemProxy = new(parts.SystemProxy, parts.IsListening, tell);
+    private readonly SystemProxyKeeper _systemProxy = new(parts.SystemProxy, parts.IsListening, tell, parts.Log);
     private readonly TunnelKeeper _tunnel = new(parts.Tunnel, engine, tell, post, parts.Log);
     private bool _hasPermission;
     private bool _isStillBlocked = isBlocked;

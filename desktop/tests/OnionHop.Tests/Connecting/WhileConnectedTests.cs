@@ -216,6 +216,28 @@ public sealed class WhileConnectedTests
         Assert.Single(bench.Engine.Starts);
     }
 
+    /// <summary>Home says what goes through Tor. After a change that is what the user has just chosen, and not what he had before.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task What_was_asked_for_last_is_shown_as_soon_as_it_is_taken(bool isConnected)
+    {
+        await using var bench = new ConnectionBench();
+        if (!isConnected) bench.Engine.Script = session => session.Report(50);
+        await bench.ConnectAsync();
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected or ConnectionState.Connecting { Now.Percent: 50 });
+        bench.Helper.AnswerToPermission = new Reason(ReasonCode.AdminDeclined);
+        if (isConnected)
+        {
+            Assert.NotNull(await bench.ApplyAsync(ConnectionBench.Whole));
+            Assert.Equal(new Coverage.Browser(), bench.Service.Current.Coverage);
+        }
+
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.OnlyPorts));
+
+        Assert.Equal(new Coverage.PortOnly(), bench.Service.Current.Coverage);
+    }
+
     [Fact]
     public async Task Rights_that_are_declined_leave_the_connection_as_it_is()
     {
