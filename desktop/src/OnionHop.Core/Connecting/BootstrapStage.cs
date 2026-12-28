@@ -1,3 +1,5 @@
+using OnionHop.Core.Bridges;
+
 namespace OnionHop.Core.Connecting;
 
 /// <summary>What the percentage of the engine means to a person. In the order in which the stages are reached.</summary>
@@ -29,6 +31,16 @@ public enum BootstrapStage
 
 public static class BootstrapStages
 {
+    /// <summary>Tor has the certificate of the other side.</summary>
+    private const int Handshake = 14;
+
+    /// <summary>
+    /// The programs for Snowflake and meek tell Tor of a connection before they have one, even without any network. So with
+    /// them somebody has only answered when the handshake is on its way.
+    /// </summary>
+    public static BootstrapStage Of(int percent, Transport kind) =>
+        kind is Transport.Snowflake or Transport.Meek && percent < Handshake && Of(percent) == BootstrapStage.Connected ? BootstrapStage.Connecting : Of(percent);
+
     /// <summary>
     /// The numbers are Tor's own (control-spec, bootstrap phases). At 2 percent the bridge program runs and looks for a
     /// bridge: Tor stays there if all bridges are dead or blocked, so this is not the fault of the program.

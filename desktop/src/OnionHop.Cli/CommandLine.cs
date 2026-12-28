@@ -19,7 +19,7 @@ internal sealed class CommandLine(CommandLineParts parts)
     /// honest, until OnionHop can be asked from outside.
     /// </summary>
     private const string OnlyInPrompt =
-        "This works only at the prompt that holds the connection. Start it with `" + Contracts.Programs.ShortName + "` and connect there. A connection in another window or in a service cannot be reached.";
+        "This works only at the prompt that holds the connection: start OnionHop without a command and connect there. A connection in another window or in a service cannot be reached.";
 
     /// <summary>How long a command waits to see what has come of it. The connection does not depend on that.</summary>
     private static readonly TimeSpan TimeToSee = TimeSpan.FromSeconds(10);
@@ -42,20 +42,23 @@ internal sealed class CommandLine(CommandLineParts parts)
     /// <summary>Gives the exit code.</summary>
     public async Task<int> RunAsync(IReadOnlyList<string> arguments, CancellationToken stop)
     {
+        var code = Success;
         try
         {
-            if (arguments.Count > 0) return await ExecuteAsync([.. arguments], isPrompt: false, stop);
-            await PromptAsync(stop);
-            return Success;
+            if (arguments.Count > 0) code = await ExecuteAsync([.. arguments], isPrompt: false, stop);
+            else await PromptAsync(stop);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
-            return Contracts.ExitCodes.Stopped;
+            code = Contracts.ExitCodes.Stopped;
         }
         finally
         {
             await CloseAsync();
         }
+
+        // A script or a service has to hear that programs may still be sent to a Tor that is gone.
+        return code == Success && Now.CleanUpNeeded ? Failure : code;
     }
 
     private async Task PromptAsync(CancellationToken stop)
@@ -104,6 +107,7 @@ internal sealed class CommandLine(CommandLineParts parts)
                 "exit-country" => await ChangeExitAsync(command, arguments, isPrompt, stop),
                 "proxy" => await SetProxyAsync(command, arguments, isPrompt, stop),
                 "update-bridges" => await UpdateBridgesAsync(stop),
+                "scan" => await ScanAsync(command, arguments, stop),
                 "json" => Switch(command, arguments, _isJson, on => _isJson = on),
                 "logs" => Switch(command, arguments, _showsLog, on => _showsLog = on),
                 "version" => Version(),
@@ -165,6 +169,7 @@ internal sealed class CommandLine(CommandLineParts parts)
         }
 
         if (IsOver(result)) return Failure;
+        foreach (var line in TunnelSentences.Of(request, result.Tunnel == TunnelCarrying.Yes)) Tell(line);
         if (!holds || isPrompt)
         {
             await SeeAddressAsync(stop);
@@ -245,6 +250,18 @@ internal sealed class CommandLine(CommandLineParts parts)
         }
     }
 
+    private async Task<int> ScanAsync(Command command, ImmutableArray<string> arguments, CancellationToken stop)
+    {
+        if (ScanOrder.Read(arguments) is not { } order) return WrongUse(command);
+        if (order.IsJson) _isJson = true;
+        if (order.IsGone) return Refuse($"OnionHop 4 does not use {order.Bridges}, so there is nothing to test.");
+        if (Now.State is not (ConnectionState.Off or ConnectionState.Failed or ConnectionState.Connected)) return Refuse("The connection does not stand right now, and a test would disturb it. Try it again when it stands, or type disconnect first.");
+        if (await OpenDataAsync() is not { } data) return Failure;
+        if (!LanAddressFinder.HasNetwork(parts.Cards())) return Refuse(Sentences.Of(new Reason(ReasonCode.NoNetwork)));
+
+        return await new BridgeScan(_terminal, data, parts.Time, _isJson).RunAsync(order, Open(data), stop);
+    }
+
     /// <summary>Null: it cannot work, and that has been said.</summary>
     private ConnectionRequest? Settle(AppSettings settings, UserData data)
     {
@@ -270,14 +287,18 @@ internal sealed class CommandLine(CommandLineParts parts)
     {
         if (_narrator is null)
         {
-            await parts.CleanUp();
+            if (await parts.CleanUp() is { } problem) return Refuse(Sentences.Of(problem));
             Tell("What a crashed OnionHop may have left in the settings of the system is gone. A connection in another window or in a service has to be ended there.");
             return Success;
         }
 
         var wasOff = Now.State is ConnectionState.Off;
         await _open!.Service.DisconnectAsync();
+
+        // Once more, now with the rights that a tunnel needs. Only if something is left.
+        var left = Now.CleanUpNeeded ? await _open.Service.RepairAsync() : null;
         await _narrator.UntilAsync(Now.Version - 1, _ => true, stop);
+        if (left is not null) return Refuse(Now.RepairNeeded ? Sentences.Of(left) : $"{Sentences.OfLeftovers(Now)} {Sentences.TryAgainHere}");
         if (wasOff) Tell("There is no connection.");
         return Success;
     }
@@ -431,6 +452,6 @@ internal sealed class CommandLine(CommandLineParts parts)
 
         if (_narrator is not null) await _narrator.DisposeAsync();
         if (_data is not null) await _data.DisposeAsync();
-        if (Now.CleanUpNeeded) _terminal.Warn($"Something in the settings of the system could not be put back. `{Contracts.Programs.ShortName} disconnect` tries it again.");
+        if (Now.CleanUpNeeded) _terminal.Warn($"{Sentences.OfLeftovers(Now)} To try it again, start OnionHop once more and type disconnect.");
     }
 }

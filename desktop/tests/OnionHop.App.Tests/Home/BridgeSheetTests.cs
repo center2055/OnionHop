@@ -11,6 +11,7 @@ using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
+using OnionHop.Tests;
 
 namespace OnionHop.App.Tests.Home;
 
@@ -129,7 +130,7 @@ public sealed class BridgeSheetTests
         bench.Settle();
 
         Assert.Equal((true, null), (isOver, bench.Home.Sheet));
-        await asking;
+        await asking.InTimeAsync();
     }
 
     /// <summary>The end takes the question back, and the sheet stays for a moment. An error then would be a crash with a report.</summary>
@@ -143,7 +144,7 @@ public sealed class BridgeSheetTests
         var asking = PressAsync(bench, "Ask Tor for bridges");
 
         answer.SetCanceled(TestContext.Current.CancellationToken);
-        await asking;
+        await asking.InTimeAsync();
         await PressAsync(bench, "Cancel");
 
         Assert.Null(bench.Home.Sheet);
@@ -161,7 +162,7 @@ public sealed class BridgeSheetTests
         var asking = PressAsync(bench, "Ask Tor for bridges");
         bench.Settle();
         answer.SetResult(new TorsAnswer.Bridges(Two, IsClockWrong: false));
-        await asking;
+        await asking.InTimeAsync();
         bench.Settle();
         Assert.Equal("Try again", (bench.Window.FocusManager!.GetFocusedElement() as Button)?.Content);
 
@@ -185,11 +186,11 @@ public sealed class BridgeSheetTests
         await PressAsync(bench, "Ask Tor for bridges");
         var wanted = PressAsync(bench, "Ask Tor for bridges");
         first.SetResult(new TorsAnswer.NoAnswer(null));
-        await given;
+        await given.InTimeAsync();
         Assert.Equal(["Cancel"], Words(bench));
 
         second.SetResult(new TorsAnswer.Bridges(Two, IsClockWrong: false));
-        await wanted;
+        await wanted.InTimeAsync();
         Assert.Equal("Tor has sent 2 bridges.", bench.Home.Sheet!.Text);
     }
 

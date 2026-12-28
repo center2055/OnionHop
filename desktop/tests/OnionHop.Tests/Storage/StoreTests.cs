@@ -187,7 +187,7 @@ public sealed class StoreTests : IDisposable
 
         first.Dispose();
         time.Advance(TimeSpan.FromSeconds(1));
-        using (await second)
+        using (await second.InTimeAsync())
         {
             var third = folder.EnterAsync();
             time.Advance(TimeSpan.FromSeconds(6));

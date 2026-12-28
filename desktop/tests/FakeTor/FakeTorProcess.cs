@@ -365,8 +365,11 @@ public sealed class FakeTorProcess : IAsyncDisposable
     private async Task<int> RunToEndAsync()
     {
         var (code, tidy) = await _end.Task;
-        _listeners.CloseAll();
+
+        // In this order. If a port closes while somebody still accepts there, .NET on Windows can forget the caller of just
+        // this moment: his connection stays open, and he waits for good (measured, about one in a hundred).
         await Tasks.StopAsync();
+        _listeners.CloseAll();
         Tasks.Dispose();
         if (_lock is not null)
             await _lock.DisposeAsync();

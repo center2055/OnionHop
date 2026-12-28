@@ -87,6 +87,7 @@ internal static class AppStart
         // The engines run there for previews too, see RealConnection.
         var programs = ProgramsFolder.Of(typeof(AppStart).Assembly.GetName().Version!.Major < 4);
         return new Outside(
+            Systems.Current,
             new RouteClient(time).AskAsync,
             website => SystemPages.Open(website),
             page => SystemPages.Open(page),
@@ -102,7 +103,7 @@ internal static class AppStart
             folder,
             $"{Contracts.Releases.TagPrefix}{typeof(AppStart).Assembly.GetName().Version!.ToString(3)}",
             first,
-            new SettingsOutside(Systems.Current, importAgain, () => StoredFiles.Delete(folder, programs)));
+            new SettingsOutside(importAgain, () => StoredFiles.Delete(folder, programs)));
     }
 
     /// <summary>Not on the thread of the window.</summary>

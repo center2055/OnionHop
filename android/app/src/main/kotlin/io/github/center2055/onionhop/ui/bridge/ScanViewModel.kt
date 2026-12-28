@@ -26,11 +26,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** What to scan. The other kinds have a few fixed servers, which Automatic tries anyway. */
+/** What to scan. Snowflake and meek have a few fixed servers, which Automatic tries anyway. */
 internal enum class ScanKind(@StringRes val label: Int, val transports: Set<Transport>) {
-    ALL(R.string.scan_all, setOf(Transport.OBFS4, Transport.WEBTUNNEL)),
+    ALL(R.string.scan_all, setOf(Transport.OBFS4, Transport.WEBTUNNEL, Transport.VANILLA)),
     OBFS4(R.string.transport_obfs4, setOf(Transport.OBFS4)),
     WEBTUNNEL(R.string.transport_webtunnel, setOf(Transport.WEBTUNNEL)),
+    VANILLA(R.string.transport_vanilla, setOf(Transport.VANILLA)),
 }
 
 /**
@@ -74,7 +75,10 @@ internal class ScanViewModel(
         _unwanted.value = emptySet()
         runner.start(ENOUGH, ignoresSignIn) {
             val known = bridges.load(country())
-            selector.forScan(kind.transports, known.country + known.others)
+            val lines = selector.forScan(kind.transports, known.country + known.others)
+            // Only who asks for vanilla bridges by name gets them ticked: they do not hide Tor.
+            if (kind != ScanKind.VANILLA) _unwanted.value = lines.filterNot { it.transport.isPluggable }.toSet()
+            lines
         }
     }
 

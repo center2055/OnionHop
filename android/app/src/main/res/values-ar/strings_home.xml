@@ -97,7 +97,7 @@
     <string name="home_next_internet">التحقق من الاتصال</string>
     <string name="home_next_internet_hint">يفتح إعدادات الإنترنت</string>
     <string name="home_next_automatic">دع OnionHop يختار</string>
-    <string name="home_next_automatic_hint">يجرّب كل طريقة قد تنجح هنا</string>
+    <string name="home_next_automatic_hint">يجرّب عدة طرق، واحدة تلو الأخرى</string>
     <string name="home_next_bridge">اختيار جسر آخر</string>
     <string name="home_next_bridge_hint">للشبكات التي تحظر Tor</string>
     <string name="home_next_own_bridge_hint">من قائمتك</string>
@@ -121,7 +121,7 @@
     <string name="home_bridge">الجسر</string>
     <string name="home_exit">نقطة الخروج</string>
     <string name="home_exit_any">أي بلد</string>
-    <string name="home_exit_looking_up">جارٍ معرفة العنوان الذي تراه المواقع</string>
+    <string name="home_exit_looking_up">جارٍ البحث</string>
     <string name="home_country_unknown">بلد غير معروف</string>
     <string name="home_check">التحقق في المتصفح</string>
     <string name="home_check_hint">يفتح check.torproject.org</string>

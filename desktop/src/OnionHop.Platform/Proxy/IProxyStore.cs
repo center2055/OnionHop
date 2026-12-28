@@ -30,6 +30,9 @@ internal interface IProxyStore
     /// <summary>The same settings with the proxy switched off.</summary>
     ImmutableArray<ProxyValue> Without(ImmutableArray<ProxyValue> now);
 
+    /// <summary>The same settings without a search for a proxy in the network. Only a fresh Windows searches.</summary>
+    ImmutableArray<ProxyValue> WithoutSearch(ImmutableArray<ProxyValue> now) => now;
+
     /// <summary>Each part in short.</summary>
     ImmutableArray<ProxyState> Describe(ImmutableArray<ProxyValue> values);
 

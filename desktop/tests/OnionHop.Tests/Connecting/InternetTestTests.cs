@@ -37,7 +37,7 @@ public sealed class InternetTestTests
         var answers = AnybodyAsync(Closed);
         _time.Advance(TimeSpan.FromSeconds(3));
 
-        Assert.False(await answers);
+        Assert.False(await answers.InTimeAsync());
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public sealed class InternetTestTests
         var answers = AnybodyAsync(new UpstreamProxy(UpstreamProxyKind.Socks5, "127.0.0.1", Closed.Port, null, null), Closed);
         _time.Advance(TimeSpan.FromSeconds(3));
 
-        Assert.False(await answers);
+        Assert.False(await answers.InTimeAsync());
     }
 
     [Fact]
@@ -88,5 +88,5 @@ public sealed class InternetTestTests
     private Task<bool> AnybodyAsync(params IPEndPoint[] addresses) => AnybodyAsync(proxy: null, addresses);
 
     private Task<bool> AnybodyAsync(UpstreamProxy? proxy, params IPEndPoint[] addresses) =>
-        new InternetTest(addresses, _time).AnybodyAnswersAsync(proxy, TestContext.Current.CancellationToken).WaitAsync(FakeTorLab.Patience);
+        new InternetTest(addresses, _time).AnybodyAnswersAsync(proxy, TestContext.Current.CancellationToken).InTimeAsync();
 }

@@ -64,7 +64,10 @@ internal static class HomePicks
     public static HomeSwitch Protection(HomeCase home, Texts texts)
     {
         var settings = home.Settings;
-        if (home.Mode == CoverageMode.Browser)
+
+        // The sentence above asks for the block to be switched off then, so its switch has to be here.
+        var mode = home.LacksOnlyBlock && home.Facts.NotTaken == ReasonCode.NotInThisVersion ? settings.Get(SettingsRegistry.Coverage) : home.Mode;
+        if (mode == CoverageMode.Browser)
         {
             var place = HomeText.PlaceOfPort(settings.Get(SettingsRegistry.SocksPort));
             return home.Facts.HasSystemProxy
@@ -73,9 +76,11 @@ internal static class HomePicks
         }
 
         // Only Windows knows from which program a connection comes when it decides whether to block it.
-        return home.Mode == CoverageMode.Apps && home.Facts.System != SystemKind.Windows
-            ? new HomeSwitch(IsBlock: true, texts["protect.block"], texts["protect.blockNot"], IsOn: false, CanChange: false)
-            : new HomeSwitch(IsBlock: true, texts["protect.block"], texts["protect.blockHint"], settings.Get(SettingsRegistry.Block));
+        if (mode == CoverageMode.Apps && home.Facts.System != SystemKind.Windows) return new HomeSwitch(IsBlock: true, texts["protect.block"], texts["protect.blockNot"], IsOn: false, CanChange: false);
+
+        // It is on for everybody from the start, but the block only comes with step 19. Only one that stands is promised.
+        var isOn = settings.Get(SettingsRegistry.Block);
+        return new HomeSwitch(IsBlock: true, texts["protect.block"], texts[!isOn ? "protect.blockOff" : home.Now.TrafficBlocked ? "protect.blockHint" : "protect.blockLater"], isOn);
     }
 
     public static ImmutableArray<Choice> Modes(Texts texts) =>

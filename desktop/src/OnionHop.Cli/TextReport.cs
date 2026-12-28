@@ -1,4 +1,6 @@
 using System.Globalization;
+using OnionHop.Core.Bridges;
+using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
 
 namespace OnionHop.Cli;
@@ -6,9 +8,12 @@ namespace OnionHop.Cli;
 /// <summary>One line for people. A problem goes to the errors.</summary>
 internal sealed record ReportLine(string Text, bool IsProblem = false);
 
-/// <summary>Makes text from snapshots, and nothing else.</summary>
+/// <summary>Makes text from what the program knows, and nothing else.</summary>
 internal static class TextReport
 {
+    /// <summary>Of a long list only the first ones are worth a look.</summary>
+    private const int MostRows = 15;
+
     /// <summary>What is new since the snapshot before.</summary>
     public static IEnumerable<ReportLine> News(Snapshot before, Snapshot now)
     {
@@ -40,6 +45,10 @@ internal static class TextReport
         {
             yield return new(now.Tunnel == TunnelCarrying.No ? "Nothing goes through the tunnel." : "It is not certain that everything goes through the tunnel.", IsProblem: true);
         }
+        else if (wasConnected is not null && now.Tunnel == TunnelCarrying.Yes && before.Tunnel is TunnelCarrying.No or TunnelCarrying.NotSure)
+        {
+            yield return new("Programs go through the tunnel again.");
+        }
     }
 
     /// <summary>All there is to know, for status.</summary>
@@ -58,10 +67,20 @@ internal static class TextReport
         }
 
         yield return Row("System proxy", now.SystemProxyOn ? "on" : "off");
+        if (now.State is ConnectionState.Connected && now.Tunnel != TunnelCarrying.NotApplicable)
+        {
+            yield return Row("Tunnel", now.Tunnel switch
+            {
+                TunnelCarrying.Yes => "on",
+                TunnelCarrying.No => "nothing goes through it right now",
+                _ => "it is not certain that everything goes through it",
+            });
+        }
+
         if (now.State is ConnectionState.Connected { Since: var since }) yield return Row("Uptime", Duration(time - since));
         if (now.Traffic is { } traffic) yield return Row("Traffic", $"down {Bytes(traffic.Down)}   up {Bytes(traffic.Up)}");
         foreach (var notice in Notices(now)) yield return Row("Attention", notice);
-        if (now.CleanUpNeeded) yield return Row("Attention", "something on this computer could not be put back");
+        if (now.CleanUpNeeded) yield return Row("Attention", $"{Sentences.OfLeftovers(now)} {Sentences.TryAgainHere}");
 
         static string Row(string name, string value) => $"  {name,-12}: {value}";
     }
@@ -74,6 +93,20 @@ internal static class TextReport
         .. now.Traffic is { } traffic ? [$"down {Bytes(traffic.Down)}", $"up {Bytes(traffic.Up)}"] : Array.Empty<string>(),
     ]);
 
+    /// <summary>What a test of bridges has shown.</summary>
+    /// <param name="report">The test.</param>
+    /// <param name="what">Such as "obfs4 bridges".</param>
+    public static IEnumerable<string> Scan(BridgeTestReport report, string what)
+    {
+        var answered = report.Bridges.Where(tested => tested.Answer == TestAnswer.Works).OrderBy(tested => tested.Milliseconds).ToList();
+        if (answered.Count > 0) yield return $"{answered.Count} of {report.Asked} {what} answered, the fastest first:";
+        else if (report.Asked > 0) yield return $"None of {report.Asked} {what} answered. This network may block them.";
+
+        foreach (var tested in answered.Take(MostRows)) yield return $"  {tested.Milliseconds,5} ms  {PlaceOf(tested.Bridge)}";
+        if (answered.Count > MostRows) yield return $"  ... and {answered.Count - MostRows} more.";
+        if (report.Asked < report.Bridges.Length) yield return $"Could not be tested: {report.Bridges.Length - report.Asked}.";
+    }
+
     /// <summary>What is different from what was asked for. A server without a desktop is connected all the same (#89).</summary>
     private static IEnumerable<string> Notices(Snapshot now)
     {
@@ -81,6 +114,21 @@ internal static class TextReport
         if (now.Notices.HasFlag(ConnectionNotices.SystemProxyTakenAway)) yield return $"Another program has changed the proxy of the system. Programs that use it do not go through Tor any more. Tor is at {Ports(now)}";
         if (now.Notices.HasFlag(ConnectionNotices.OtherExit)) yield return "The chosen exit relay is gone, so another one is used until it is back.";
         if (now.Notices.HasFlag(ConnectionNotices.BlockDamaged)) yield return "A part of the block is missing, so something may get out past Tor.";
+        if (now.Notices.HasFlag(ConnectionNotices.ForeignProxy)) yield return "The system is set to a proxy that is not from OnionHop. Programs that use it may not go through Tor. If websites do not open, switch that proxy off.";
+        if (now.Notices.HasFlag(ConnectionNotices.NoIpv6InTunnel)) yield return "IPv6 is switched off in parts of this system, so the tunnel has only IPv4. Most websites open all the same.";
+        if (now.Notices.HasFlag(ConnectionNotices.WereOutside)) yield return "The tunnel was away for a moment. What programs sent in that time may have gone out past Tor, and connections that they opened then can stay there. Close those programs and open them again.";
+        if (now.Notices.HasFlag(ConnectionNotices.OldConnections)) yield return "Programs that were online before can keep their old connections past Tor. Close them and open them again.";
+    }
+
+    /// <summary>
+    /// Where the way to the bridge begins. The address in the line is made up if it has a website or a front. Of a website
+    /// only the name: the rest of its address is the key to the bridge, and people show their screen to others.
+    /// </summary>
+    private static string PlaceOf(BridgeLine line)
+    {
+        if (line.Args.FirstOrDefault(argument => argument.Key is "fronts" or "front").Value is { } fronts) return fronts;
+        if (Uri.TryCreate(line.Args.FirstOrDefault(argument => argument.Key == "url").Value, UriKind.Absolute, out var site)) return site.Host;
+        return line.Host.Contains(':', StringComparison.Ordinal) ? $"[{line.Host}]:{line.Port}" : $"{line.Host}:{line.Port}";
     }
 
     private static bool DoesNotTell(Snapshot now) => now.State is ConnectionState.Connected && now.Route.Knowledge == RouteKnowledge.EngineDoesNotTell;

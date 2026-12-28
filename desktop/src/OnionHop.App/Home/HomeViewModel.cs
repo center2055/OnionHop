@@ -31,7 +31,7 @@ internal sealed partial class HomeViewModel : ObservableObject, ISheetPage, IDis
     private readonly SpeedMeter _speed = new();
     private readonly ITimer _clock;
     private readonly ITimer _moment;
-    private HomeFacts _facts = new();
+    private HomeFacts _facts;
     private Snapshot _now;
     private CancellationTokenSource? _looking;
     private bool _hasAgreed;
@@ -44,7 +44,7 @@ internal sealed partial class HomeViewModel : ObservableObject, ISheetPage, IDis
 
     public HomeViewModel(AppLook look, SnapshotSource source, HomeParts parts)
     {
-        (_look, _parts, _now) = (look, parts, source.Current);
+        (_look, _parts, _now, _facts) = (look, parts, source.Current, new HomeFacts { System = parts.Outside.System });
         _bridges = new BridgeWish(parts.Connection, parts.Settings, ShowBridges);
         _clock = parts.Time.CreateTimer(_ => parts.Post(OnTick), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _moment = parts.Time.CreateTimer(_ => parts.Post(() => Say(facts => facts with { News = RouteNews.None, Copied = null })), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
@@ -249,16 +249,10 @@ internal sealed partial class HomeViewModel : ObservableObject, ISheetPage, IDis
         if (await _parts.Connection.ReleaseTrafficAsync() is { } reason) _parts.Log($"The block could not be taken away: {reason}");
     }
 
+    /// <summary>If something is still left, the state says so and the button stays.</summary>
     private async Task RepairAsync()
     {
-        try
-        {
-            await _parts.Connection.CleanUpAsync();
-        }
-        catch (IOException error)
-        {
-            _parts.Log($"The network settings could not be put back: {error.Message}");
-        }
+        if (await _parts.Connection.RepairAsync() is { } reason) _parts.Log($"The network settings could not be put back: {reason}");
     }
 
     /// <summary>A narrow choice that does not work is given up. With the others only the user can say what else to try.</summary>
@@ -357,6 +351,7 @@ internal sealed partial class HomeViewModel : ObservableObject, ISheetPage, IDis
         if (StoodSince(before) != StoodSince(now) || (now.State is not ConnectionState.Off and not ConnectionState.Failed and not ConnectionState.Connected)) ForgetAddress();
         if (now.State is ConnectionState.Reconnecting) _facts = _facts with { LostSince = _facts.LostSince ?? _parts.Time.GetUtcNow() };
         else _facts = _facts with { LostSince = null };
+        _facts = _facts with { IsTunnelBack = now.Tunnel == TunnelCarrying.NotSure && (_facts.IsTunnelBack || before.Tunnel == TunnelCarrying.No) };
 
         // Whoever connects wants to see that, and no new bridges can be had meanwhile.
         if (_news is not null && now.State is not (ConnectionState.Off or ConnectionState.Failed)) CloseSheet();

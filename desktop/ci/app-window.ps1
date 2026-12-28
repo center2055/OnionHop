@@ -1,4 +1,4 @@
-# Reads and presses the window on a real desktop of Windows, for app-windows.ps1 and app-pages.ps1:
+# Reads and presses the window on a real desktop of Windows, for app-windows.ps1, app-pages.ps1 and app-tunnel.ps1:
 #   . "$PSScriptRoot/app-window.ps1"
 # Whoever takes it has set $shots, $result, $folder and $app before.
 $script:failed = $false
@@ -91,6 +91,7 @@ function Button($name) {
   try { $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); $pressed = $true } catch { $pressed = $false }
   Check "the button '$name' can be pressed" $true $pressed
 }
+function HelpOf($name) { "$(Parts | ForEach-Object { try { if ($_.Current.Name -eq $name) { $_.Current.HelpText } } catch { } } | Where-Object { $_ } | Select-Object -First 1)" } # What stands below a switch.
 function Relay($label) { "$(Says | Where-Object { $_.StartsWith("${label}: ") } | Select-Object -First 1)" -replace "^${label}: " } # The label is the word in front of it in its box.
 function Route { "$(Relay 'First relay') | $(Relay 'Middle') | $(Relay 'Exit')" }
 function Address { "$(Says | Where-Object { $_ -match '^((\d{1,3}\.){3}\d{1,3}|[0-9a-f]*:[0-9a-f:]+)$' } | Select-Object -First 1)" }

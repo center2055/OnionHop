@@ -59,7 +59,7 @@ internal sealed class ProxyLab : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await Proxy.DisposeAsync().AsTask().WaitAsync(FakeTorLab.Patience);
+        await Proxy.DisposeAsync().AsTask().InTimeAsync();
         await _lab.DisposeAsync();
         await _site.DisposeAsync();
     }

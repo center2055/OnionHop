@@ -85,6 +85,10 @@ public sealed class OwnBridges : IEquatable<OwnBridges>
     public OwnBridges Change(string identity, Func<OwnBridge, OwnBridge> change) =>
         With([.. All.Select(bridge => bridge.Identity == identity ? change(bridge) : bridge)]);
 
+    /// <param name="tests">By the identity of the bridge. A bridge without one keeps what it has.</param>
+    public OwnBridges WithTests(IReadOnlyDictionary<string, LastTest> tests) =>
+        With(All.Select(bridge => tests.TryGetValue(bridge.Identity, out var test) ? bridge with { Test = test } : bridge));
+
     public OwnBridges Remove(string identity) => With(All.RemoveAll(bridge => bridge.Identity == identity));
 
     /// <param name="identity">The bridge to move.</param>

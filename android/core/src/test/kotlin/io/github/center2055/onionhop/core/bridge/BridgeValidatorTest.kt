@@ -89,11 +89,54 @@ class BridgeValidatorTest {
     }
 
     @Test
+    fun `reads vanilla bridges and writes them without a name, as Tor wants them`() {
+        val text = "1.2.3.4:9001 $FINGERPRINT"
+        for (start in listOf("", "Bridge ", "vanilla ", "Bridge Vanilla ")) {
+            val line = valid(start + text)
+            assertEquals(text, line.raw)
+            assertEquals(Transport.VANILLA, line.transport)
+            assertEquals("1.2.3.4" to 9001, line.host to line.port)
+            assertEquals(FINGERPRINT, line.fingerprint)
+        }
+        assertEquals("[2001:db8::1]:443 $FINGERPRINT", valid("vanilla [2001:db8::1]:443 $FINGERPRINT - my relay").raw)
+    }
+
+    @Test
+    fun `a line that lost its name does not become a vanilla bridge`() {
+        val start = "1.2.3.4:443 $FINGERPRINT"
+        assertEquals(obfs4("1.2.3.4:443"), valid("$start cert=$CERT").raw)
+        assertEquals(Transport.WEBTUNNEL, valid("$start url=https://example.org/p ver=0.0.3").transport)
+        assertEquals(Transport.SNOWFLAKE, valid("$start url=https://broker.example fronts=a.example").transport)
+        for (argument in listOf("url=https://example.org/p", "iat-mode=0", "front=a.example", "sni-imitation=example.org")) {
+            assertProblem(BridgeProblem.ARGUMENT, "$start $argument")
+            assertProblem(BridgeProblem.ARGUMENT, "vanilla $start $argument")
+        }
+        assertProblem(BridgeProblem.CERT, "$start cert=abc")
+        assertProblem(BridgeProblem.ARGUMENT, "vanilla $start cert=$CERT iat-mode=0")
+    }
+
+    @Test
+    fun `rubbish with an address in it is no vanilla bridge`() {
+        for (text in listOf("1.2.3.4:443", "1.2.3.4:443 is my bridge", "1.2.3.4:443 ${FINGERPRINT.dropLast(1)}")) {
+            assertProblem(BridgeProblem.FINGERPRINT, text)
+        }
+        for (text in listOf("1.2.3.4:443 $FINGERPRINT Running Valid", "1.2.3.4:443 $FINGERPRINT 5.6.7.8:443 $FINGERPRINT")) {
+            assertProblem(BridgeProblem.ARGUMENT, text)
+        }
+        for (text in listOf("https://example.org/", "13:45 Bridges", "url=https://example.org/p ver=0.0.3", "vanilla", "vanilla ice")) {
+            assertTrue(text, BridgeValidator.check(text) is BridgeCheck.Invalid)
+        }
+        assertProblem(BridgeProblem.NOT_A_BRIDGE, "https://example.org/")
+        assertProblem(BridgeProblem.NOT_A_BRIDGE, "vanilla ice")
+        assertProblem(BridgeProblem.ADDRESS, "1.2.3:443 $FINGERPRINT")
+        assertProblem(BridgeProblem.ADDRESS, "example.org:443 $FINGERPRINT")
+        assertProblem(BridgeProblem.UNKNOWN_TRANSPORT, "Exit 1.2.3.4:443 $FINGERPRINT")
+    }
+
+    @Test
     fun `names what is not usable at all`() {
         assertProblem(BridgeProblem.NOT_A_BRIDGE, "")
         assertProblem(BridgeProblem.NOT_A_BRIDGE, "Here are your bridges:")
-        assertProblem(BridgeProblem.PLAIN_BRIDGE, "1.2.3.4:8080 $FINGERPRINT")
-        assertProblem(BridgeProblem.PLAIN_BRIDGE, "vanilla 1.2.3.4:8080 $FINGERPRINT")
         assertProblem(BridgeProblem.UNKNOWN_TRANSPORT, "conjure 192.0.2.3:80 $FINGERPRINT url=https://example.org")
         assertProblem(BridgeProblem.UNKNOWN_TRANSPORT, "direct 1.2.3.4:80 $FINGERPRINT")
     }

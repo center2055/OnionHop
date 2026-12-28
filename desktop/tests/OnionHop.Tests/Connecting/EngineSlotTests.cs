@@ -36,7 +36,7 @@ public sealed class EngineSlotTests
         if (isPaused) await _slot.PauseAsync();
 
         time.Advance(TimeSpan.FromSeconds(1));
-        await push;
+        await push.InTimeAsync();
 
         Assert.Equal(last, _calls.All[^1]);
     }

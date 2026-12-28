@@ -96,4 +96,23 @@ class BridgeSelectorTest {
         assertEquals(snapshot.size + 1, both.size)
         assertEquals(1, both.count { it.transport == Transport.WEBTUNNEL })
     }
+
+    @Test
+    fun `a scan asks vanilla bridges last`() {
+        val plain = (1..20).map { valid(vanilla("9.9.9.$it:9001")) }
+        val lines = selector().forScan(setOf(Transport.OBFS4, Transport.VANILLA), plain + snapshot)
+        assertEquals(snapshot.toSet(), lines.take(snapshot.size).toSet())
+        assertEquals(plain.toSet(), lines.drop(snapshot.size).toSet())
+        assertNotEquals(plain, lines.drop(snapshot.size))
+    }
+
+    @Test
+    fun `vanilla bridges are only for an attempt that asks for them`() {
+        val plain = (1..20).map { valid(vanilla("9.9.9.$it:9001")) }
+        val sources = BridgeSources(snapshot = plain + snapshot)
+        assertEquals(6, selector().forAttempt(Transport.VANILLA, sources).count { it.transport == Transport.VANILLA })
+        for (transport in Transport.entries - Transport.VANILLA) {
+            assertTrue(selector().forAttempt(transport, sources).none { it.transport == Transport.VANILLA })
+        }
+    }
 }

@@ -1,5 +1,6 @@
 using OnionHop.App.Start;
 using OnionHop.Core.Bridges;
+using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
 using OnionHop.Core.Storage;
 using OnionHop.Platform;
@@ -7,6 +8,7 @@ using OnionHop.Platform;
 namespace OnionHop.App.Bridges;
 
 /// <summary>What the page Bridges needs from the rest of the app.</summary>
+/// <param name="System">Some sentences are not the same on every system.</param>
 /// <param name="Settings">What the user has chosen.</param>
 /// <param name="Own">Their list.</param>
 /// <param name="Connection">Asks Tor, loads lists and tests.</param>
@@ -18,6 +20,7 @@ namespace OnionHop.App.Bridges;
 /// <param name="Post">Runs something on the thread of the window, later.</param>
 /// <param name="Log">Gets what went wrong, and never a bridge.</param>
 internal sealed record BridgesParts(
+    SystemKind System,
     Store<AppSettings> Settings,
     Store<OwnBridges> Own,
     IConnection Connection,

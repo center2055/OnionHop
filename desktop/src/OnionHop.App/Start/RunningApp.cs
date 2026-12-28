@@ -84,8 +84,7 @@ internal sealed class RunningApp : IDisposable
         var settings = Settings;
         (_autoStart, _coverage) = (settings.Get(SettingsRegistry.StartWithComputer), settings.Get(SettingsRegistry.Coverage));
         _look = new AppLook(app, settings);
-        _source = new SnapshotSource(parts.Connection.Current, parts.Time, Later);
-        parts.Connection.Changed += _source.Take;
+        _source = SnapshotSource.Of(parts.Connection, parts.Time, Later);
         _told = parts.Connection.Current;
         parts.Connection.Changed += WriteDown;
         _startStop = new StartStop(() => _source.Current, RequestOnce, parts.Connection.ConnectAsync, parts.Connection.DisconnectAsync, _source.Take, AsksBeforeConnecting);
@@ -93,9 +92,9 @@ internal sealed class RunningApp : IDisposable
         _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, parts.Data.Relays, _startStop, parts.Connection, parts.Outside, Open, OpenSetting, OpenReport, _copied.CopyAsync, parts.Time, Later, parts.Log));
         _home.Choices.ModeTaken += OnModeTaken;
         Updates = new UpdateWatch(new UpdateNotice(parts.Outside.Ask, parts.Outside.DataFolder, parts.Outside.Version, parts.Time, parts.Log), parts.Data.Settings, _source, Later);
-        _bridges = new BridgesViewModel(_look, _source, new BridgesParts(parts.Data.Settings, parts.Data.Bridges, parts.Connection, Files, () => OpenSetting(RowId.Fronts), parts.Outside.OpenSystemPage, _copied.CopyAsync, parts.Time, Later, parts.Log));
+        _bridges = new BridgesViewModel(_look, _source, new BridgesParts(parts.Outside.System, parts.Data.Settings, parts.Data.Bridges, parts.Connection, Files, () => OpenSetting(RowId.Fronts), parts.Outside.OpenSystemPage, _copied.CopyAsync, parts.Time, Later, parts.Log));
         var relays = new RelayWatch(parts.Data.Relays, parts.Connection, parts.Time);
-        _relays = new RelaysViewModel(_look, parts.Data.Settings, _source, relays, parts.Time, Later);
+        _relays = new RelaysViewModel(_look, parts.Outside.System, parts.Data.Settings, _source, relays, parts.Time, Later);
         relays.Follow(_source);
         _settings = new SettingsViewModel(_look, _source, PartsOfSettings());
         _logs = new LogsViewModel(_look, new LogsParts(parts.Book, parts.Detail, parts.Data.Settings, Report, _copied.CopyAsync, Files, parts.Time, Later, parts.Log));
@@ -247,7 +246,7 @@ internal sealed class RunningApp : IDisposable
         var outside = _parts.Outside.Settings;
         return new SettingsParts(
             _parts.Data,
-            new SettingsFacts(outside.System, AppVersion.ChannelOf(_parts.Outside.Version)),
+            new SettingsFacts(_parts.Outside.System, AppVersion.ChannelOf(_parts.Outside.Version)),
             _parts.Cards,
             outside.ImportAgain,
             Files,

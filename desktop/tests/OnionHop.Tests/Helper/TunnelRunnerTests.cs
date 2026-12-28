@@ -268,6 +268,27 @@ public sealed class TunnelRunnerTests
         lab.NothingIsLeft();
     }
 
+    /// <summary>The program knows nothing of its last run and gives out the first address of its range again, now for another site.</summary>
+    [Fact]
+    public async Task After_a_restart_no_address_means_another_site_than_before()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        await lab.StartAsync();
+        for (var round = 0; round < TunnelRunner.RestartsPerMinute; round++)
+        {
+            lab.Computer.Core!.End(7);
+            await lab.HearUntilAsync(happened => happened.Equals(Running));
+        }
+
+        // The app counts one further for its next plan.
+        await lab.AskAsync(Start(HelperLab.Plan() with { FakeAddressEpoch = (byte)(HelperLab.Plan().FakeAddressEpoch + 1) }));
+
+        var ranges = lab.Computer.Configs.Select(config => config.GetProperty("dns").GetProperty("servers")[0]).ToList();
+        Assert.Equal(TunnelRunner.RestartsPerMinute + 2, ranges.Select(range => range.GetProperty("inet4_range").GetString()).Distinct().Count());
+        Assert.Equal(ranges.Count, ranges.Select(range => range.GetProperty("inet6_range").GetString()).Distinct().Count());
+    }
+
     [Fact]
     public async Task After_a_minute_the_restarts_are_counted_anew()
     {
@@ -381,9 +402,9 @@ public sealed class TunnelRunnerTests
 
         lab.Computer.Core!.End(7);
 
-        var lines = new List<string>();
-        for (var heard = await lab.HearAsync(); !heard.Equals(Off); heard = await lab.HearAsync()) lines.Add(heard is HelperEvent.LogLine line ? line.Text : "");
-        Assert.Equal("Not undone: FirewallRules: The firewall is off.", lines[^1]);
+        var said = new List<HelperEvent>();
+        for (var heard = await lab.HearAsync(); !heard.Equals(Off); heard = await lab.HearAsync()) said.Add(heard);
+        Assert.Equal(new HelperEvent.NotUndone("FirewallRules: The firewall is off."), said[^1]);
     }
 
     /// <summary>The next connect begins with a Tor that is not ready, and then a rule for a country would keep every name waiting.</summary>

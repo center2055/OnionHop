@@ -7,6 +7,7 @@ using OnionHop.App.Home;
 using OnionHop.App.Look;
 using OnionHop.App.Shell;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
 using OnionHop.Core.Storage;
 
@@ -19,6 +20,7 @@ namespace OnionHop.App.Relays;
 internal sealed partial class RelaysViewModel : ObservableObject, IDisposable
 {
     private readonly AppLook _look;
+    private readonly SystemKind _system;
     private readonly Store<AppSettings> _settings;
     private readonly SnapshotSource _source;
     private readonly RelayWatch _watch;
@@ -31,14 +33,15 @@ internal sealed partial class RelaysViewModel : ObservableObject, IDisposable
     private bool _isJustRefreshed;
 
     /// <param name="look">For the words.</param>
+    /// <param name="system">Some sentences are not the same on every system.</param>
     /// <param name="settings">What the user has chosen.</param>
     /// <param name="source">The state of the connection.</param>
     /// <param name="watch">Has the list.</param>
     /// <param name="time">For the age of the list.</param>
     /// <param name="post">Runs something on the thread of the window, later.</param>
-    public RelaysViewModel(AppLook look, Store<AppSettings> settings, SnapshotSource source, RelayWatch watch, TimeProvider time, Action<Action> post)
+    public RelaysViewModel(AppLook look, SystemKind system, Store<AppSettings> settings, SnapshotSource source, RelayWatch watch, TimeProvider time, Action<Action> post)
     {
-        (_look, _settings, _source, _watch, _time) = (look, settings, source, watch, time);
+        (_look, _system, _settings, _source, _watch, _time) = (look, system, settings, source, watch, time);
         _moment = time.CreateTimer(_ => post(() => SayRefreshed(false)), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _picks = Compute();
         (Countries, Relays) = (_picks.Countries, _picks.Relays);
@@ -124,7 +127,7 @@ internal sealed partial class RelaysViewModel : ObservableObject, IDisposable
 
     private (string? Relay, string? Country) Chosen => (Settings.Get(Keys.Relay), Settings.Get(Keys.Country));
 
-    private RelayCase Case => new(new HomeCase(_source.Current, Settings, new HomeFacts()), _end, _watch.List, _watch.IsFromNow, _watch.HasFailed, _time.GetUtcNow(), _notTaken);
+    private RelayCase Case => new(new HomeCase(_source.Current, Settings, new HomeFacts { System = _system }), _end, _watch.List, _watch.IsFromNow, _watch.HasFailed, _time.GetUtcNow(), _notTaken);
 
     /// <summary>The user opens the page. After a first relay that did not work it shows the list that has to be changed.</summary>
     public void Open()

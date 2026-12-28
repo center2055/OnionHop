@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
-using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using OnionHop.Tests.Net;
 
 namespace OnionHop.Tests.Fetch;
 
@@ -18,18 +18,12 @@ public enum Fault
 /// <summary>A web server on this computer that can break its connections.</summary>
 public sealed class FileServer : IAsyncDisposable
 {
-    private readonly TcpListener listener = new(IPAddress.Loopback, 0);
-    private readonly CancellationTokenSource stop = new();
+    private readonly LocalService service;
     private readonly ConcurrentDictionary<string, byte[]> files = new();
     private readonly ConcurrentQueue<Fault> faults = new();
     private readonly ConcurrentQueue<string> requests = new();
-    private readonly Task running;
 
-    public FileServer()
-    {
-        listener.Start();
-        running = RunAsync();
-    }
+    public FileServer() => service = new LocalService(ServeAsync);
 
     public IReadOnlyList<string> Requests => [.. requests];
 
@@ -39,7 +33,7 @@ public sealed class FileServer : IAsyncDisposable
         return AddressOf(name);
     }
 
-    public string AddressOf(string name) => $"http://{listener.LocalEndpoint}/{name}";
+    public string AddressOf(string name) => $"http://{service.EndPoint}/{name}";
 
     /// <summary>Each of the next connections gets one of these.</summary>
     public void Plan(params Fault[] next)
@@ -47,49 +41,21 @@ public sealed class FileServer : IAsyncDisposable
         foreach (var fault in next) faults.Enqueue(fault);
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        await stop.CancelAsync();
-        await running;
-        listener.Dispose();
-        stop.Dispose();
-    }
+    public ValueTask DisposeAsync() => service.DisposeAsync();
 
-    private async Task RunAsync()
+    private async Task ServeAsync(NetworkStream stream, CancellationToken over)
     {
-        var open = new List<Task>();
-        try
-        {
-            while (true) open.Add(ServeAsync(await listener.AcceptTcpClientAsync(stop.Token)));
-        }
-        catch (OperationCanceledException)
-        {
-            await Task.WhenAll(open);
-        }
-    }
+        using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
+        var name = (await reader.ReadLineAsync(over))!.Split(' ')[1].TrimStart('/');
+        while (await reader.ReadLineAsync(over) is { Length: > 0 }) { }
+        requests.Enqueue(name);
 
-    private async Task ServeAsync(TcpClient client)
-    {
-        using var connection = client;
-        try
-        {
-            var stream = connection.GetStream();
-            using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
-            var name = (await reader.ReadLineAsync(stop.Token))!.Split(' ')[1].TrimStart('/');
-            while (await reader.ReadLineAsync(stop.Token) is { Length: > 0 }) { }
-            requests.Enqueue(name);
-
-            var found = files.TryGetValue(name, out var content);
-            content ??= [];
-            var head = $"HTTP/1.1 {(found ? "200 OK" : "404 Not Found")}\r\nContent-Length: {content.Length}\r\nConnection: close\r\n\r\n";
-            await stream.WriteAsync(Encoding.ASCII.GetBytes(head), stop.Token);
-            var isBroken = faults.TryDequeue(out var fault);
-            await stream.WriteAsync(isBroken ? content.AsMemory(0, content.Length / 2) : content, stop.Token);
-            if (isBroken && fault == Fault.FallsSilent) await Task.Delay(Timeout.Infinite, stop.Token);
-        }
-        catch (Exception e) when (e is IOException or OperationCanceledException)
-        {
-            // The client went away or the test is over.
-        }
+        var found = files.TryGetValue(name, out var content);
+        content ??= [];
+        var head = $"HTTP/1.1 {(found ? "200 OK" : "404 Not Found")}\r\nContent-Length: {content.Length}\r\nConnection: close\r\n\r\n";
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(head), over);
+        var isBroken = faults.TryDequeue(out var fault);
+        await stream.WriteAsync(isBroken ? content.AsMemory(0, content.Length / 2) : content, over);
+        if (isBroken && fault == Fault.FallsSilent) await Task.Delay(Timeout.Infinite, over);
     }
 }

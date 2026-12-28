@@ -85,13 +85,13 @@ internal sealed record NetworkParts(
 /// <summary>What leads programs into Tor that do not ask the system for a proxy.</summary>
 internal sealed record TunnelParts(
     ITunnelHost Host,
+    // A new one each time, because an address that a program still has must not mean another site.
     Func<TunnelNeeds, RoutingPlan> Plan,
-    // Whether requests really arrive in Tor through the tunnel.
-    Func<RoutingPlan, CancellationToken, Task<TunnelCarrying>> Check)
-{
-    /// <summary>Why this version has no tunnel. It is said before anything starts, also before the question for admin rights. Null: it has one.</summary>
-    public Reason? Missing { get; init; }
-}
+    // Whether a page really comes through the tunnel. The engine can say whether the request arrived.
+    Func<RoutingPlan, ITorSession?, CancellationToken, Task<TunnelCarrying>> Check,
+    // What the tunnel of this version cannot do. It is said before anything starts, also before the question for admin
+    // rights. Null: it can be tried.
+    Func<ConnectionRequest, Reason?> WhyNot);
 
 /// <summary>What the plan of the tunnel is made from.</summary>
 internal sealed record TunnelNeeds(

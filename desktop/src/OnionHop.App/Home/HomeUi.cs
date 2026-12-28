@@ -43,7 +43,7 @@ internal sealed record HomeFacts
 {
     public DateTimeOffset Now { get; init; }
 
-    public SystemKind System { get; init; } = Systems.Current;
+    public required SystemKind System { get; init; }
 
     /// <summary>Some desktops have no setting for a proxy, so the user has to type the address into the browser.</summary>
     public bool HasSystemProxy { get; init; } = true;
@@ -57,6 +57,9 @@ internal sealed record HomeFacts
     public DateTimeOffset? LostSince { get; init; }
 
     public RouteNews News { get; init; }
+
+    /// <summary>The tunnel was away and runs again, but nobody has seen yet that it carries.</summary>
+    public bool IsTunnelBack { get; init; }
 
     public AddressFacts Address { get; init; } = new();
 

@@ -3,10 +3,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Supply;
+using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
-using OnionHop.Tests.Engines;
-using OnionHop.Tests.FakeTorTests;
 
 namespace OnionHop.Tests.Bridges.Supply;
 
@@ -66,7 +65,7 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         Assert.Empty(_bench.ProgramStarts);
 
         await connection.CancelAsync();
-        await renewal.WaitAsync(FakeTorLab.Patience, Cancel);
+        await renewal.InTimeAsync();
     }
 
     [Fact]
@@ -98,7 +97,7 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         await RenewedAsync(TimeSpan.FromHours(22));
         Assert.Equal(18, _bench.Asked.Count);
         await connection.CancelAsync();
-        await renewal;
+        await renewal.InTimeAsync();
     }
 
     /// <summary>
@@ -126,7 +125,7 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         _bench.Time.Advance(HeadStart);
 
         // Two places for each of the three lists, and Tor's service three times.
-        await EngineBench.UntilAsync(() => _bench.Asked.Count == 9);
+        await Patience.UntilAsync(() => _bench.Asked.Count == 9);
         await Task.Delay(50, Cancel);
         Assert.Null(Supply.RenewedAt);
         Assert.Equal(before.All, Supply.Known.All);
@@ -139,7 +138,7 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         _bench.Everything();
         await RenewedAsync(TimeSpan.FromHours(1));
         await connection.CancelAsync();
-        await renewal;
+        await renewal.InTimeAsync();
     }
 
     /// <summary>The map alone is not enough, and neither are the lists alone, or plain bridges that Automatic never uses.</summary>
@@ -166,9 +165,9 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         using var connection = new CancellationTokenSource();
         var renewal = Supply.KeepFreshAsync(SupplyBench.Tor, "IR", connection.Token);
         _bench.Time.Advance(HeadStart);
-        await EngineBench.UntilAsync(() => _bench.Asked.Count == 3);
+        await Patience.UntilAsync(() => _bench.Asked.Count == 3);
         await connection.CancelAsync();
-        await renewal.WaitAsync(FakeTorLab.Patience, Cancel);
+        await renewal.InTimeAsync();
 
         // What has come is kept, but the renewal is not done.
         Assert.Contains(BridgeList.Read(ListText.Line(Transport.Obfs4, 1, 1))[0], _bench.List(Transport.Obfs4));
@@ -411,7 +410,7 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         await Task.Delay(50, Cancel);
         Assert.Single(_bench.Asked);
         go.SetResult();
-        Assert.Equal((LoadResult.Loaded, LoadResult.UpToDate), (await first, await second));
+        Assert.Equal((LoadResult.Loaded, LoadResult.UpToDate), (await first, await second.InTimeAsync()));
     }
 
     [Fact]
@@ -420,10 +419,10 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         _bench.Everything();
         _bench.Pages[$"{SupplyBench.GitHub}webtunnel_tested.txt"] = SupplyBench.NeverAsync;
         var load = Supply.LoadNewListsAsync(new WebWay.Direct(), null, Cancel);
-        await EngineBench.UntilAsync(() => _bench.Asked.Count == 2);
+        await Patience.UntilAsync(() => _bench.Asked.Count == 2);
         Assert.False(load.IsCompleted);
         _bench.Time.Advance(TimeSpan.FromMinutes(2));
-        Assert.Equal(LoadResult.Loaded, await load.WaitAsync(FakeTorLab.Patience, Cancel));
+        Assert.Equal(LoadResult.Loaded, await load.InTimeAsync());
         Assert.Contains(BridgeList.Read(ListText.Line(Transport.Obfs4, 1, 1))[0], _bench.List(Transport.Obfs4));
     }
 
@@ -444,13 +443,19 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
                 Interlocked.Increment(ref hasEnded);
             }
         };
-        Task[] clicks = [Supply.LoadNewListsAsync(new WebWay.Direct(), null, Cancel), Supply.AskTorAsync(SupplyBench.Tor, "IR", Cancel)];
+        _bench.WhileProgramStarts = _bench.Pages[SupplyBench.Settings];
+        Task[] clicks =
+        [
+            Supply.LoadNewListsAsync(new WebWay.Direct(), null, Cancel), Supply.AskTorAsync(SupplyBench.Tor, "IR", Cancel),
+            Supply.TestAsync([Sample.Line(Sample.Obfs4(1))], TestLimits.EveryOne, null, null, Cancel),
+        ];
 
         await Supply.DisposeAsync();
 
-        Assert.Equal(2, hasEnded);
+        Assert.Equal(3, hasEnded);
         await Assert.AllAsync(clicks, click => Assert.ThrowsAnyAsync<OperationCanceledException>(() => click));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Supply.LoadNewListsAsync(new WebWay.Direct(), null, Cancel));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Supply.TestAsync([], TestLimits.EveryOne, null, null, Cancel));
     }
 
     [Fact]
@@ -460,7 +465,7 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         using var stop = new CancellationTokenSource();
         var load = Supply.LoadNewListsAsync(new WebWay.Direct(), null, stop.Token);
         await stop.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => load.WaitAsync(FakeTorLab.Patience, Cancel));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => load.InTimeAsync());
 
         // And the next one gets its turn.
         _bench.Everything();
@@ -501,7 +506,7 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
     private async Task RenewedAsync(TimeSpan passes)
     {
         _bench.Time.Advance(passes);
-        await EngineBench.UntilAsync(() => Supply.RenewedAt == _bench.Time.GetUtcNow());
+        await Patience.UntilAsync(() => Supply.RenewedAt == _bench.Time.GetUtcNow());
     }
 
     /// <summary>A connection that lasts for this time.</summary>
@@ -513,6 +518,6 @@ public sealed class BridgeSupplyTests : IAsyncLifetime
         else _bench.Time.Advance(duration);
         await Task.Delay(50, Cancel);
         await connection.CancelAsync();
-        await renewal.WaitAsync(FakeTorLab.Patience, Cancel);
+        await renewal.InTimeAsync();
     }
 }

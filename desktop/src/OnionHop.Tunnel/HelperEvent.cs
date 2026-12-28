@@ -10,6 +10,7 @@ namespace OnionHop.Tunnel;
 [JsonDerivedType(typeof(StateChanged), nameof(StateChanged))]
 [JsonDerivedType(typeof(CoreExited), nameof(CoreExited))]
 [JsonDerivedType(typeof(ListLeftOut), nameof(ListLeftOut))]
+[JsonDerivedType(typeof(NotUndone), nameof(NotUndone))]
 [JsonDerivedType(typeof(LogLine), nameof(LogLine))]
 public abstract record HelperEvent
 {
@@ -36,6 +37,12 @@ public abstract record HelperEvent
 
     /// <summary>The tunnel program could not read this site list, so the tunnel runs without it (#68).</summary>
     public sealed record ListLeftOut(string Name) : HelperEvent;
+
+    /// <summary>
+    /// Something of a tunnel could not be put back, of this one or of one that an earlier helper has left. The helper tries it
+    /// again at its next start and with <see cref="HelperCommand.Repair"/>. The text is English and only for the log.
+    /// </summary>
+    public sealed record NotUndone(string What) : HelperEvent;
 
     /// <summary>A line of the tunnel program, not cleaned: it can hold addresses and sites.</summary>
     public sealed record LogLine(string Text) : HelperEvent;

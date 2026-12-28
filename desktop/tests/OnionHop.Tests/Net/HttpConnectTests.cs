@@ -1,6 +1,5 @@
 using System.Text;
 using OnionHop.Core.Net;
-using OnionHop.Tests.FakeTorTests;
 
 namespace OnionHop.Tests.Net;
 
@@ -66,7 +65,7 @@ public sealed class HttpConnectTests
             }
         });
         await using var app = await FakeSocks.ConnectAsync(proxy.EndPoint, Cancel);
-        var error = await Assert.ThrowsAsync<IOException>(() => HttpConnect.ConnectAsync(app, new Destination("site.example", 443), null, null, Cancel).WaitAsync(FakeTorLab.Patience, Cancel));
+        var error = await Assert.ThrowsAsync<IOException>(() => HttpConnect.ConnectAsync(app, new Destination("site.example", 443), null, null, Cancel).InTimeAsync());
         Assert.Equal("The proxy answers without an end", error.Message);
     }
 

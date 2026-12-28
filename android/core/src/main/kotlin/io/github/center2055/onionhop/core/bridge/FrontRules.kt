@@ -17,9 +17,9 @@ private const val AMP_BROKER = "https://snowflake-broker.torproject.net/"
 private const val AMP_CACHE = "https://cdn.ampproject.org/"
 private const val AMP_FRONT = "www.google.com"
 
-/** Names that the transport looks up and contacts. Empty for obfs4, which uses the address of the line. */
+/** Names that the transport looks up and contacts. Empty for the kinds that use the address of the line. */
 fun BridgeLine.contactHosts(): List<String> = when (transport) {
-    Transport.DIRECT, Transport.OBFS4 -> emptyList()
+    Transport.DIRECT, Transport.OBFS4, Transport.VANILLA -> emptyList()
     Transport.WEBTUNNEL -> listOfNotNull(args["addr"]?.substringBeforeLast(':')?.removeSurrounding("[", "]") ?: args["url"]?.let(::webHost))
     Transport.SNOWFLAKE, Transport.MEEK ->
         allFronts().ifEmpty { listOfNotNull((args["url"] ?: args["sqsqueue"])?.let(::webHost)) }

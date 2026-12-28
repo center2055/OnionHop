@@ -2,7 +2,6 @@ using System.IO.Pipes;
 using OnionHop.Core.Connecting;
 using OnionHop.Helper;
 using OnionHop.Platform;
-using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Helper;
 using OnionHop.Tunnel;
 
@@ -63,6 +62,92 @@ public sealed class TunnelHostTests
         Assert.Null(await host.AskPermissionAsync(Cancel));
     }
 
+    /// <summary>
+    /// The question stays on the screen when nobody in OnionHop waits for it any more, and it can be behind another window. A
+    /// second one beside it would have to be answered as well.
+    /// </summary>
+    [Fact]
+    public async Task Whoever_calls_a_question_off_and_asks_again_waits_for_the_same_one()
+    {
+        await using var lab = new HelperLab();
+        var starter = new Starter(lab) { UntilAnswered = new TaskCompletionSource() };
+        await using var host = new TunnelHost(starter, lab.Clock);
+        for (var i = 0; i < 2; i++) await AskAndCallOffAsync(host);
+
+        var asking = host.AskPermissionAsync(Cancel);
+        starter.UntilAnswered.SetResult();
+
+        Assert.Null(await asking.InTimeAsync());
+        Assert.Equal(1, starter.Questions);
+        Assert.Null(await host.StartAsync(HelperLab.Plan(), block: false, Cancel));
+    }
+
+    /// <summary>A program with all rights that nobody needs must not stay.</summary>
+    [Fact]
+    public async Task A_yes_to_a_question_that_was_called_off_leaves_no_helper()
+    {
+        await using var lab = new HelperLab();
+        var starter = new Starter(lab) { UntilAnswered = new TaskCompletionSource() };
+        await using var host = new TunnelHost(starter, lab.Clock);
+        await AskAndCallOffAsync(host);
+
+        starter.UntilAnswered.SetResult();
+        await starter.Last!.InTimeAsync();
+        await lab.WaitForEndAsync();
+
+        await using var next = new HelperLab();
+        starter.Lab = next;
+        Assert.Null(await host.AskPermissionAsync(Cancel));
+        Assert.Equal(2, starter.Questions);
+        await host.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task After_a_no_to_a_question_that_was_called_off_the_user_is_asked_again()
+    {
+        await using var lab = new HelperLab();
+        var starter = new Starter(lab) { UntilAnswered = new TaskCompletionSource(), Refusal = new Reason(ReasonCode.AdminDeclined) };
+        await using var host = new TunnelHost(starter, lab.Clock);
+        await AskAndCallOffAsync(host);
+        starter.UntilAnswered.SetResult();
+        await Assert.ThrowsAsync<ReasonException>(() => starter.Last!.InTimeAsync());
+
+        starter.Refusal = null;
+        Assert.Null(await host.AskPermissionAsync(Cancel));
+        Assert.Equal(2, starter.Questions);
+    }
+
+    [Fact]
+    public async Task The_end_of_the_app_ends_the_wait_for_a_question_that_was_called_off()
+    {
+        await using var lab = new HelperLab();
+        var starter = new Starter(lab) { UntilAnswered = new TaskCompletionSource() };
+        var host = new TunnelHost(starter, lab.Clock);
+        await AskAndCallOffAsync(host);
+
+        await host.DisposeAsync();
+
+        Assert.True(starter.Last!.IsCanceled);
+    }
+
+    /// <summary>The rules of a tunnel that stands are no leftovers. What is there after its helper has ended is.</summary>
+    [Fact]
+    public async Task While_a_helper_is_there_nothing_is_called_left_behind()
+    {
+        await using var lab = new HelperLab();
+        await using var host = new TunnelHost(new Starter(lab) { HasLeft = true }, lab.Clock);
+        var lost = new TaskCompletionSource();
+        host.Lost += _ => lost.TrySetResult();
+        Assert.True(host.HasLeftovers());
+
+        await host.AskPermissionAsync(Cancel);
+        Assert.False(host.HasLeftovers());
+
+        await lab.EndAppAsync();
+        await lost.Task.InTimeAsync();
+        Assert.True(host.HasLeftovers());
+    }
+
     /// <summary>Another program of the user could connect to the pipe first.</summary>
     [Fact]
     public async Task Whoever_does_not_know_the_code_is_not_the_helper()
@@ -92,12 +177,12 @@ public sealed class TunnelHostTests
             var asking = talk.AskAsync(new HelperCommand.Hello(HelperConnection.Protocol));
             await stranger.ReadCommandAsync(Cancel);
             await stranger.SendAsync(new HelperEvent.Welcome(HelperConnection.Protocol, "a guess", state, new Leftovers(false, false, false, false)), Cancel);
-            await asking.WaitAsync(FakeTorLab.Patience, Cancel);
+            await asking.InTimeAsync();
         }
 
         await stranger.SendAsync(new HelperEvent.StateChanged(state), Cancel);
 
-        Assert.Equal("over", await end.Task.WaitAsync(FakeTorLab.Patience, Cancel));
+        Assert.Equal("over", await end.Task.InTimeAsync());
     }
 
     /// <summary>The pipe takes no such message, and the answers to all later commands would be mixed up.</summary>
@@ -113,7 +198,7 @@ public sealed class TunnelHostTests
         var refused = await host.StartAsync(plan, block: false, Cancel);
 
         Assert.Equal(new Reason(ReasonCode.Internal, "The plan is refused: SiteListTooLarge."), refused);
-        Assert.Null(await host.StartAsync(HelperLab.Plan(), block: false, Cancel).WaitAsync(FakeTorLab.Patience, Cancel));
+        Assert.Null(await host.StartAsync(HelperLab.Plan(), block: false, Cancel).InTimeAsync());
     }
 
     /// <summary>A mistake in the window must not become a connect that waits forever.</summary>
@@ -125,7 +210,7 @@ public sealed class TunnelHostTests
         host.Happened += _ => throw new InvalidOperationException("A mistake in the window.");
         await host.AskPermissionAsync(Cancel);
 
-        var answer = await host.StartAsync(HelperLab.Plan(), block: false, Cancel).WaitAsync(FakeTorLab.Patience, Cancel);
+        var answer = await host.StartAsync(HelperLab.Plan(), block: false, Cancel).InTimeAsync();
 
         Assert.Equal(ReasonCode.TunnelStopped, answer!.Code);
         await Assert.ThrowsAsync<InvalidOperationException>(() => host.DisposeAsync().AsTask());
@@ -143,7 +228,7 @@ public sealed class TunnelHostTests
 
         await talk.DisposeAsync();
 
-        Assert.Null(await asking.WaitAsync(FakeTorLab.Patience, Cancel));
+        Assert.Null(await asking.InTimeAsync());
     }
 
     [Fact]
@@ -173,7 +258,7 @@ public sealed class TunnelHostTests
         };
         lab.Computer.SaysThatItRuns = false;
         lab.Computer.Core!.End(7);
-        await startsAgain.Task.WaitAsync(FakeTorLab.Patience, Cancel);
+        await startsAgain.Task.InTimeAsync();
 
         Assert.Null(await lab.Clock.RunUntilAsync(host.TellTorReadyAsync(ready: false), secondsPerStep: 1));
 
@@ -194,7 +279,7 @@ public sealed class TunnelHostTests
             if (happened is HelperEvent.LogLine) cancel.Cancel();
         };
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => host.StartAsync(HelperLab.Plan(), block: false, cancel.Token).WaitAsync(FakeTorLab.Patience, Cancel));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => host.StartAsync(HelperLab.Plan(), block: false, cancel.Token).InTimeAsync());
 
         lab.NothingIsLeft();
         lab.Computer.NamesComeFromTunnel = true;
@@ -214,11 +299,11 @@ public sealed class TunnelHostTests
             if (happened is HelperEvent.LogLine) starts.TrySetResult();
         };
         var starting = host.StartAsync(HelperLab.Plan(), block: false, Cancel);
-        await starts.Task.WaitAsync(FakeTorLab.Patience, Cancel);
+        await starts.Task.InTimeAsync();
 
         await lab.EndAppAsync();
 
-        Assert.Equal(ReasonCode.TunnelStopped, (await starting.WaitAsync(FakeTorLab.Patience, Cancel))!.Code);
+        Assert.Equal(ReasonCode.TunnelStopped, (await starting.InTimeAsync())!.Code);
     }
 
     /// <summary>A broken network without a word was the worst of it (3.13).</summary>
@@ -234,7 +319,7 @@ public sealed class TunnelHostTests
 
         await lab.EndAppAsync();
 
-        Assert.Equal(ReasonCode.TunnelStopped, (await lost.Task.WaitAsync(FakeTorLab.Patience, Cancel)).Code);
+        Assert.Equal(ReasonCode.TunnelStopped, (await lost.Task.InTimeAsync()).Code);
         Assert.Equal(ReasonCode.TunnelStopped, (await host.StartAsync(HelperLab.Plan(), block: false, Cancel))!.Code);
 
         await using var next = new HelperLab { Computer = lab.Computer };
@@ -279,6 +364,14 @@ public sealed class TunnelHostTests
     public void Every_problem_of_the_helper_has_a_reason() =>
         Assert.All(Enum.GetValues<HelperProblem>(), problem => Assert.StartsWith($"{problem}", HelperReasons.Of(new HelperEvent.Failed(problem, "x")).Detail, StringComparison.Ordinal));
 
+    private static async Task AskAndCallOffAsync(TunnelHost host)
+    {
+        using var cancel = new CancellationTokenSource();
+        var asking = host.AskPermissionAsync(cancel.Token);
+        await cancel.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asking.InTimeAsync());
+    }
+
     private static async Task<(Stream Ours, Stream Theirs)> PipeAsync()
     {
         var name = $"OnionHop-test-{Guid.NewGuid():N}";
@@ -302,9 +395,25 @@ public sealed class TunnelHostTests
 
         public int Questions { get; private set; }
 
-        public async Task<Stream> StartAsync(string code, CancellationToken cancel)
+        /// <summary>Null: the user answers at once.</summary>
+        public TaskCompletionSource? UntilAnswered { get; init; }
+
+        /// <summary>The answer to the last question.</summary>
+        public Task<Stream>? Last { get; private set; }
+
+        public bool HasLeft { get; init; }
+
+        public bool HasLeftovers() => HasLeft;
+
+        public Task<Stream> StartAsync(string code, CancellationToken cancel)
         {
             Questions++;
+            return Last = AnswerAsync(code, cancel);
+        }
+
+        private async Task<Stream> AnswerAsync(string code, CancellationToken cancel)
+        {
+            if (UntilAnswered is not null) await UntilAnswered.Task.WaitAsync(cancel);
             return Refusal is null ? Instead ?? await Lab.OpenAsync(Code ?? code) : throw new ReasonException(Refusal);
         }
     }

@@ -101,6 +101,20 @@ public static class Contracts
     }
 
     /// <summary>
+    /// What the helper of the tunnel has on a Windows computer. The uninstaller removes it, also after a helper that was
+    /// ended by force. The helper itself does not know this file, so a test compares both.
+    /// </summary>
+    public static class WindowsHelper
+    {
+        /// <summary>All rules of the tunnel in the firewall have this one name.</summary>
+        public const string FirewallRule = "OnionHop tunnel";
+
+        /// <summary>Both below %ProgramFiles%. The first one has the programs of each version, the other one a journal.</summary>
+        public const string ProgramsFolder = @"OnionHop\core";
+        public const string DataFolder = @"OnionHop\helper";
+    }
+
+    /// <summary>
     /// Firewalls know Tor and the bridge programs by their full path (#74), so these folders stay. The data folder lies
     /// below %APPDATA% (settings) and %LOCALAPPDATA% (programs), on Linux below ~/.config and ~/.local/share, on macOS
     /// both times below ~/Library/Application Support.

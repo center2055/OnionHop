@@ -8,7 +8,10 @@ using OnionHop.Core.Runtime;
 
 namespace OnionHop.App.Tests.Start;
 
-/// <summary>Opens nothing and asks nobody. The test says what a server answers and sees what was wanted.</summary>
+/// <summary>
+/// Opens nothing and asks nobody. The test says what a server answers and sees what was wanted. It is a Windows on every
+/// system, so that the same words come everywhere.
+/// </summary>
 internal sealed class FakeOutside(string folder, FirstOpening first, string version = "v4.0.0")
 {
     /// <summary>What would have been opened, in the order in which it came.</summary>
@@ -36,6 +39,7 @@ internal sealed class FakeOutside(string folder, FirstOpening first, string vers
     public ImmutableArray<string> Held { get; set; } = [];
 
     public Outside Parts => field ??= new Outside(
+        SystemKind.Windows,
         AskAsync,
         website => Opened.Add(website.AbsoluteUri),
         page => Opened.Add($"{page}"),
@@ -52,7 +56,6 @@ internal sealed class FakeOutside(string folder, FirstOpening first, string vers
         version,
         first,
         new SettingsOutside(
-            SystemKind.Windows,
             () => Task.FromResult(Old),
             () =>
             {

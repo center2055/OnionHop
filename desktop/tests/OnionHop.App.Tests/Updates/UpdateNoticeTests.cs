@@ -11,6 +11,7 @@ using OnionHop.App.Updates;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
 using OnionHop.Core.Settings;
+using OnionHop.Tests;
 
 namespace OnionHop.App.Tests.Updates;
 
@@ -68,7 +69,7 @@ public sealed class UpdateNoticeTests
             var asking = notice.KeepAskingAsync(9050, UpdateChannel.Stable, () => answers++, stop.Token);
             for (var hour = 0; hour < 11; hour++) time.Advance(TimeSpan.FromHours(1));
             await stop.CancelAsync();
-            await asking;
+            await asking.InTimeAsync();
         }
 
         // At noon, and at noon of the next day.
@@ -92,7 +93,7 @@ public sealed class UpdateNoticeTests
         var asking = new UpdateNotice(outside.Parts.Ask, folder.FullName, "v4.0.0", time, _ => { }).KeepAskingAsync(9050, UpdateChannel.Stable, () => { }, stop.Token);
         time.Advance(UpdateNotice.HeadStart);
         await stop.CancelAsync();
-        await asking;
+        await asking.InTimeAsync();
 
         Assert.Equal([Latest, Latest], outside.Asked);
         folder.Delete(recursive: true);
@@ -110,7 +111,7 @@ public sealed class UpdateNoticeTests
         var asking = notice.KeepAskingAsync(9050, UpdateChannel.Stable, () => { }, stop.Token);
         for (var minute = 0; minute < 60; minute++) time.Advance(TimeSpan.FromMinutes(1));
         await stop.CancelAsync();
-        await asking;
+        await asking.InTimeAsync();
 
         Assert.Equal([Latest], outside.Asked);
         Assert.Equal("v4.0.1", notice.Known(UpdateChannel.Stable));

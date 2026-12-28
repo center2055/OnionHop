@@ -25,6 +25,24 @@ public sealed class TorSessionTests : SessionTests
         Assert.Equal("Clock skew 9 from [ip]", (await EngineBench.ReachesAsync(session, 14, withProblem: true)).Problem!.Detail);
     }
 
+    /// <summary>So the check of the tunnel can say whether its request has arrived. A login of a browser is none of the tunnel.</summary>
+    [Fact]
+    public async Task The_requests_of_a_login_of_the_tunnel_are_counted()
+    {
+        const string more = " SOURCE_ADDR=127.0.0.1:50000 PURPOSE=USER CLIENT_PROTOCOL=SOCKS5";
+        var script = ReadyScripts.StuckAt10.Then(
+            new ControlEvent("STREAM", "7 NEW 0 site.example:443 SOCKS_USERNAME=\"<torS0X>0\" SOCKS_PASSWORD=\"mine\"" + more),
+            new ControlEvent("STREAM", "7 SENTCONNECT 3 site.example:443 SOCKS_USERNAME=\"<torS0X>0\" SOCKS_PASSWORD=\"mine\"" + more),
+            new ControlEvent("STREAM", "8 NEW 0 site.example:443 SOCKS_USERNAME=\"site\" SOCKS_PASSWORD=\"mine\"" + more),
+            new ControlEvent("STREAM", "9 NEW 0 site.example:443 SOCKS_USERNAME=\"<torS0X>0\" SOCKS_PASSWORD=\"other\"" + more),
+            new ControlEvent("STREAM", "10 NEW 0 site.example:443 SOCKS_USERNAME=\"<torS0X>0\" SOCKS_PASSWORD=\"mine\"" + more),
+            new ControlEvent("STATUS_CLIENT", "NOTICE BOOTSTRAP PROGRESS=15 TAG=handshake_done SUMMARY=\"x\""));
+        var session = await Bench.StartAsync(script);
+        await EngineBench.ReachesAsync(session, 15);
+
+        Assert.Equal((2, 1, 0), (session.CountRequestsOf("mine"), session.CountRequestsOf("other"), session.CountRequestsOf("nobody")));
+    }
+
     [Fact]
     public async Task A_complaint_stays_until_Tor_gets_further()
     {
@@ -66,7 +84,7 @@ public sealed class TorSessionTests : SessionTests
     public async Task A_Tor_that_dies_later_says_with_which_code()
     {
         var session = await Bench.ConnectedAsync(Good.Then(new Pause(TimeSpan.FromMilliseconds(100)), new Crash(7)));
-        Assert.Equal(new Reason(ReasonCode.EngineStopped, "It ended with code 7"), await session.Exited.WaitAsync(FakeTorLab.Patience, Cancel));
+        Assert.Equal(new Reason(ReasonCode.EngineStopped, "It ended with code 7"), await session.Exited.InTimeAsync());
         Assert.Null(await session.ReadTrafficAsync(Cancel));
         Assert.Equal(ReasonCode.EngineStopped, (await session.TakeNewRouteAsync(Cancel))!.Code);
         Assert.Equal(ReasonCode.EngineStopped, (await session.ChangeExitAsync(new RelayPin.Country("de"), Cancel))!.Code);
@@ -132,7 +150,7 @@ public sealed class TorSessionTests : SessionTests
         var session = await Bench.ConnectedAsync(Good);
         await Task.WhenAll(session.DisposeAsync().AsTask(), session.DisposeAsync().AsTask()).WaitAsync(TimeSpan.FromSeconds(3), Cancel);
         Assert.Contains(Bench.Log, line => line.Contains("Catching signal TERM, exiting cleanly.", StringComparison.Ordinal));
-        Assert.Equal(new Reason(ReasonCode.EngineStopped, "OnionHop has ended it"), await session.Exited);
+        Assert.Equal(new Reason(ReasonCode.EngineStopped, "OnionHop has ended it"), await session.Exited.InTimeAsync());
         Assert.Equal(0, Bench.Running());
     }
 
@@ -143,10 +161,10 @@ public sealed class TorSessionTests : SessionTests
         await UseClockAsync();
         var script = (ReadyScripts.GoodBridgeStart with { StartsTransports = true }).With(new ScriptedAnswer("SIGNAL HALT", "250 OK\r\n"));
         var session = await Bench.ConnectedAsync(script, Starts.Direct(Bench.Port).With(Starts.Obfs4));
-        await EngineBench.UntilAsync(() => Bench.Running() == 2);
+        await Patience.UntilAsync(() => Bench.Running() == 2);
         var stopping = session.DisposeAsync().AsTask();
         for (var second = 0; second < 9 && await Task.WhenAny(stopping, Task.Delay(300, Cancel)) != stopping; second++) Clock.Advance(TimeSpan.FromSeconds(1));
-        await stopping.WaitAsync(FakeTorLab.Patience, Cancel);
-        await EngineBench.UntilAsync(() => Bench.Running() == 0);
+        await stopping.InTimeAsync();
+        await Patience.UntilAsync(() => Bench.Running() == 0);
     }
 }

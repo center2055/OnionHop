@@ -22,16 +22,25 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
 
     public bool HasListeners => Happened is not null;
 
+    public bool IsBlocking => _state.Blocking == BlockState.On;
+
     public Reason? AnswerToPermission { get; set; }
 
     public Reason? AnswerToStart { get; set; }
 
     public Reason? AnswerToRelease { get; set; }
 
+    public Reason? AnswerToRepair { get; set; }
+
     /// <summary>Runs inside every call that can be cancelled, with its name in the log.</summary>
     public Func<string, CancellationToken, Task> OnCall { get; set; } = (_, _) => Task.CompletedTask;
 
     public List<RoutingPlan> Plans { get; } = [];
+
+    /// <summary>What an earlier helper has left on the computer.</summary>
+    public bool HasLeft { get; set; }
+
+    public bool HasLeftovers() => HasLeft;
 
     /// <summary>The helper itself ends. Whatever it is told gets this answer then, until the user lets another one start.</summary>
     public void Lose(Reason why)
@@ -52,7 +61,7 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
     public async Task<Reason?> AskPermissionAsync(CancellationToken cancel)
     {
         await Answer("ask for rights", null, cancel);
-        if (AnswerToPermission is null) _whyGone = null;
+        if (AnswerToPermission is null) Greet();
         return AnswerToPermission;
     }
 
@@ -61,7 +70,18 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
         Plans.Add(plan);
         var blocking = block ? BlockState.On : _state.Blocking;
         Enter(TunnelState.Starting, blocking);
-        var answer = await Answer(block ? "start tunnel with block" : "start tunnel", AnswerToStart, cancel);
+        Reason? answer;
+        try
+        {
+            answer = await Answer(block ? "start tunnel with block" : "start tunnel", AnswerToStart, cancel);
+        }
+        catch (OperationCanceledException)
+        {
+            // The real one takes back what was begun.
+            Enter(TunnelState.Off, blocking);
+            throw;
+        }
+
         Enter(answer is null ? TunnelState.Running : TunnelState.Off, blocking);
         return answer;
     }
@@ -85,7 +105,7 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
         return _whyGone;
     }
 
-    public async Task<Reason?> RepairAsync(CancellationToken cancel) => await AskPermissionAsync(cancel) ?? await Answer("repair", null, CancellationToken.None);
+    public async Task<Reason?> RepairAsync(CancellationToken cancel) => await AskPermissionAsync(cancel) ?? await Answer("repair", AnswerToRepair, CancellationToken.None);
 
     public ValueTask DisposeAsync()
     {
@@ -98,6 +118,13 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
         var done = new TaskCompletionSource();
         done.SetResult();
         return done;
+    }
+
+    /// <summary>A new helper puts back what an earlier one has left.</summary>
+    private void Greet()
+    {
+        (_whyGone, HasLeft) = (null, false);
+        Happened?.Invoke(new HelperEvent.Welcome(HelperConnection.Protocol, "code", _state, new Leftovers(false, false, false, false)));
     }
 
     private void Enter(TunnelState tunnel, BlockState blocking)

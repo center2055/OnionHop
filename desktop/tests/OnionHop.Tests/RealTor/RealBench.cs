@@ -147,14 +147,14 @@ internal sealed class RealBench : IAsyncDisposable
     }
 
     /// <summary>An open connection of one program, by its password at the SOCKS port.</summary>
-    public async Task<RawSocks> OpenAsync(string token)
+    public async Task<RawSocks> OpenAsync(string token, string user = "app")
     {
         for (var tries = 0; tries < 10; tries++)
         {
             var app = await RawSocks.ConnectAsync(new IPEndPoint(IPAddress.Loopback, Port));
             try
             {
-                if ((await app.ConnectToAsync("check.torproject.org", 443, "app", token))[1] == 0) return app;
+                if ((await app.ConnectToAsync("check.torproject.org", 443, user, token))[1] == 0) return app;
             }
             catch (TimeoutException)
             {

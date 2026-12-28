@@ -51,6 +51,11 @@ internal data class ScanState(
     val foundNothing: Boolean
         get() = answers.isEmpty() && (phase == ScanPhase.DONE || phase == ScanPhase.SIGN_IN && ignoresSignIn)
 
+    /** There were bridges that hide Tor, but only vanilla ones answered. */
+    val foundOnlyVanilla: Boolean
+        get() = phase == ScanPhase.DONE && answers.isNotEmpty() && answers.none { it.bridge.transport.isPluggable } &&
+            results.any { it.bridge.transport.isPluggable }
+
     /** Without the silent ones if the network was in the way, because then silence says nothing about a bridge. */
     val reliable: List<CheckedBridge>
         get() = if (phase == ScanPhase.DONE || phase == ScanPhase.STOPPED) results else answers

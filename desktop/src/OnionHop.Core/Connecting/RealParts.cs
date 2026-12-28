@@ -1,6 +1,7 @@
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Computer;
+using OnionHop.Core.Covering;
 using OnionHop.Core.Engines;
 using OnionHop.Core.Net;
 using OnionHop.Core.Planning;
@@ -12,9 +13,6 @@ namespace OnionHop.Core.Connecting;
 /// <summary>The one place that puts together what a real connection needs, so the app and the command line connect in the same way.</summary>
 internal static class RealParts
 {
-    /// <summary>The plan of the tunnel comes in step 18.</summary>
-    private static readonly Reason NoTunnelYet = new(ReasonCode.NotInThisVersion, "The tunnel");
-
     /// <param name="computer">The computer it runs on.</param>
     /// <param name="data">Has the memory of the networks.</param>
     /// <param name="supply">The known bridges, and where newer ones come from.</param>
@@ -40,7 +38,11 @@ internal static class RealParts
             CheckTraffic = new TrafficCheck(TrafficCheck.Pages, web, time).RunAsync,
             SystemProxy = computer.SystemProxy,
             IsListening = computer.IsListening,
-            Tunnel = new TunnelParts(helper, _ => throw new ReasonException(NoTunnelYet), (_, _) => Task.FromResult(TunnelCarrying.No)) { Missing = NoTunnelYet },
+            Tunnel = new TunnelParts(
+                helper,
+                new TunnelPlans(computer.OwnProgram, computer.RealPath, Systems.Current).Next,
+                new TunnelProof(web.AskAsync, time, log).RunAsync,
+                request => TunnelPlanner.WhyNot(request, Systems.Current)),
             Time = time,
             Random = Random.Shared,
             Log = log,

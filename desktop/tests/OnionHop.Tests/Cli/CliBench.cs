@@ -3,6 +3,7 @@ using System.Net.NetworkInformation;
 using Microsoft.Extensions.Time.Testing;
 using OnionHop.Cli;
 using OnionHop.Core.Bridges.Supply;
+using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Log;
 using OnionHop.Core.Net;
@@ -16,20 +17,16 @@ namespace OnionHop.Tests.Cli;
 /// <summary>The command line with a connection among fakes and an empty folder for the settings.</summary>
 internal sealed class CliBench : IAsyncDisposable
 {
-    /// <summary>Only so that a broken test ends.</summary>
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
-
     private readonly CallLog _output = new();
     private readonly CallLog _errors = new();
     private readonly CancellationTokenSource _stop = new();
-    private readonly ConnectionBench _connection = new(noTunnel: new Reason(ReasonCode.NotInThisVersion, "The tunnel"));
+    private readonly ConnectionBench _connection = new();
 
     public CliBench() => Engine.Script = session =>
     {
         session.Route = Route;
         session.Report(100);
     };
-
 
     public CallLog Calls => _connection.Calls;
 
@@ -53,10 +50,15 @@ internal sealed class CliBench : IAsyncDisposable
 
     public TextWriter? BrokenOutput { get; init; }
 
-    public Func<Task> OnCleanUp { get; set; } = () => Task.CompletedTask;
+    public Func<Task<Reason?>> OnCleanUp { get; set; } = () => Task.FromResult<Reason?>(null);
 
     /// <summary>What websites answer the search for new lists.</summary>
     public Func<WebWay, WebQuestion, Task<WebAnswer>> OnAsk { get; set; } = (_, _) => throw new WebFailure("Nobody is there");
+
+    /// <summary>Gives the tester of bridges, behind the proxy of the user.</summary>
+    public Func<UpstreamProxy?, BridgeTester> OnTest { get; set; } = _ => throw new NotSupportedException();
+
+    public bool HasNetwork { get; set; } = true;
 
     /// <summary>Gets the log as the parts of the connection write it.</summary>
     public Action<string> Log { get; private set; } = _ => { };
@@ -67,7 +69,7 @@ internal sealed class CliBench : IAsyncDisposable
 
     public void Stop() => _stop.Cancel();
 
-    public Task<int> RunAsync(params string[] arguments) => StartAsync(arguments).WaitAsync(Patience, CancellationToken.None);
+    public Task<int> RunAsync(params string[] arguments) => StartAsync(arguments).InTimeAsync();
 
     /// <summary>Types these lines at the prompt, then the input ends.</summary>
     public Task<int> TypeAsync(params string[] lines)
@@ -81,14 +83,14 @@ internal sealed class CliBench : IAsyncDisposable
         var terminal = new Terminal(Input, BrokenOutput ?? new Writer(_output), BrokenOutput ?? new Writer(_errors), HasPerson);
         return new CommandLine(new CommandLineParts(
             terminal,
-            () => UserData.OpenAsync(Folder, SystemKind.Linux, new FakeSecretProtection(), Time, _ => { }),
+            () => UserData.OpenAsync(Folder, SystemKind.Linux, new FakeSecretProtection(), TimeProvider.System, _ => { }),
             Open,
             async () =>
             {
                 Calls.Add("clean up");
-                await OnCleanUp();
+                return await OnCleanUp();
             },
-            () => [new NetworkCard("wlan0", "", NetworkInterfaceType.Wireless80211, true, false, [IPAddress.Parse("192.168.4.1")])],
+            () => [new NetworkCard("wlan0", "", NetworkInterfaceType.Wireless80211, HasNetwork, false, [IPAddress.Parse("192.168.4.1")])],
             new Redactor("/home/jane"),
             Time,
             "3.99.0+0123456789abcdef")).RunAsync(arguments, _stop.Token);
@@ -97,15 +99,7 @@ internal sealed class CliBench : IAsyncDisposable
     /// <summary>Waits until this stands in the output or the errors.</summary>
     public Task SeesAsync(string text) => UntilAsync(() => (Output + Errors).Contains(text, StringComparison.Ordinal), text);
 
-    public async Task UntilAsync(Func<bool> isSo, string what)
-    {
-        using var over = new CancellationTokenSource(Patience);
-        while (!isSo())
-        {
-            Assert.False(over.IsCancellationRequested, $"Never seen: {what}\n{Output}\n{Errors}");
-            await Task.Delay(5, CancellationToken.None);
-        }
-    }
+    public Task UntilAsync(Func<bool> isSo, string what) => Patience.UntilAsync(isSo, () => $"{Output}\n{Errors}", what);
 
     public async ValueTask DisposeAsync()
     {
@@ -118,7 +112,7 @@ internal sealed class CliBench : IAsyncDisposable
     {
         Log = log;
         var supply = new BridgeSupply(data.PublicBridges, (way, question, _) => OnAsk(way, question), (_, _) => throw new NotSupportedException(), Time, new Random(1), log);
-        return new OpenConnection(_connection.Service, supply, () =>
+        return new OpenConnection(_connection.Service, supply, OnTest, () =>
         {
             Calls.Add("close");
             return supply.DisposeAsync();

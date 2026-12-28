@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Time.Testing;
 using OnionHop.App.Shell;
+using OnionHop.App.Tests.Start;
 using OnionHop.Core.Connecting;
 
 namespace OnionHop.App.Tests.Shell;
@@ -59,6 +60,45 @@ public sealed class SnapshotSourceTests : IDisposable
         Assert.Single(_window);
         LetWindowWork();
         Assert.Equal([50], _shown);
+    }
+
+    /// <summary>Two threads of the connection tell at the same moment, and the slower one has the older state.</summary>
+    [Fact]
+    public void An_older_state_does_not_take_the_place_of_a_newer_one()
+    {
+        _source.Take(Version(2));
+        _source.Take(Version(1));
+        LetWindowWork();
+
+        Assert.Equal([2], _shown);
+    }
+
+    /// <summary>The user clicks a moment after the connection has told something, and the wish is refused at once.</summary>
+    [Fact]
+    public void A_refusal_is_shown_also_if_newer_news_are_on_their_way()
+    {
+        _source.Take(Version(1));
+        LetWindowWork();
+        _source.Take(Version(2) with { CleanUpNeeded = true });
+        _source.Take(Snapshots.Failed.State);
+        _time.Advance(SnapshotSource.Pause);
+        LetWindowWork();
+
+        Assert.IsType<ConnectionState.Failed>(_source.Current.State);
+        Assert.Equal((2, true), (_source.Current.Version, _source.Current.CleanUpNeeded));
+    }
+
+    /// <summary>The clean up at the start can end in just that moment, and nobody would tell the window of it again.</summary>
+    [Fact]
+    public void Nothing_is_lost_between_the_first_look_and_the_first_news()
+    {
+        var connection = new FakeConnection();
+        connection.BeforeSomeoneListens = () => connection.Tell(Snapshots.Connected);
+
+        using var source = SnapshotSource.Of(connection, _time, _window.Enqueue);
+        LetWindowWork();
+
+        Assert.IsType<ConnectionState.Connected>(source.Current.State);
     }
 
     [Fact]

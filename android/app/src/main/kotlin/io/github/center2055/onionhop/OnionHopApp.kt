@@ -17,6 +17,7 @@ import io.github.center2055.onionhop.connect.SmartConnector
 import io.github.center2055.onionhop.connect.SocketServerCheck
 import io.github.center2055.onionhop.connect.TextFile
 import io.github.center2055.onionhop.connect.UpdateCheck
+import io.github.center2055.onionhop.connect.UpdateStatus
 import io.github.center2055.onionhop.core.map.Moat
 import io.github.center2055.onionhop.core.smart.NetworkMemory
 import io.github.center2055.onionhop.core.tor.torVersionNumber
@@ -124,6 +125,11 @@ class OnionHopApp : Application(), ConnectionOwner {
 
     /** Null as long as this is the newest version that the app knows of. */
     val newVersion: StateFlow<LatestVersion?> get() = updates.newer
+
+    /** Null if a store tells people about new versions. */
+    val updateStatus: StateFlow<UpdateStatus>? get() = if (BuildConfig.CHECKS_FOR_UPDATES) updates.status else null
+
+    fun checkForUpdates() = updates.askNow()
 
     override val connection: ConnectionController by lazy {
         val connector = SmartConnector(

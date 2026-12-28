@@ -4,6 +4,7 @@ import io.github.center2055.onionhop.connect.RefreshState.NOT_CONNECTED
 import io.github.center2055.onionhop.connect.RefreshState.READY
 import io.github.center2055.onionhop.connect.RefreshState.RUNNING
 import io.github.center2055.onionhop.core.Transport.OBFS4
+import io.github.center2055.onionhop.core.Transport.VANILLA
 import io.github.center2055.onionhop.core.Transport.WEBTUNNEL
 import io.github.center2055.onionhop.core.map.Collector
 import io.github.center2055.onionhop.core.map.Moat
@@ -35,6 +36,7 @@ class BridgeRefresherTest {
         Moat.MAP_URL to mapJson("ir", webtunnel(1)),
         Collector.urls(OBFS4)[0] to newList.asText(),
         Collector.urls(WEBTUNNEL)[1] to (1..20).map(::webtunnel).asText(),
+        Collector.urls(VANILLA)[0] to (1..20).map(::vanilla).asText(),
         Moat.SETTINGS_URL to settingsJson(webtunnel(30)),
     )
 
@@ -65,7 +67,7 @@ class BridgeRefresherTest {
         connected(FakeWeb(answers))
         val known = store().load("IR")
         assertEquals(listOf(webtunnel(30), webtunnel(1)), known.country)
-        assertEquals(newList.toSet() + (1..20).map(::webtunnel), known.others.toSet())
+        assertEquals(newList.toSet() + (1..20).map(::webtunnel) + (1..20).map(::vanilla), known.others.toSet())
     }
 
     @Test
@@ -113,6 +115,21 @@ class BridgeRefresherTest {
             assertEquals(listOf(obfs4(99)), store().load("DE").others)
             assertNull(store().renewedAtMillis)
         }
+    }
+
+    /** Automatic never uses it. */
+    @Test
+    fun `the vanilla list neither holds up the others nor counts as a renewal`() = runTest {
+        val web = FakeWeb(answers)
+        connected({ request, maxBytes ->
+            if (request.url.toString() in Collector.urls(VANILLA)) awaitCancellation() else web.fetch(request, maxBytes)
+        })
+        assertEquals(listOf(webtunnel(30), webtunnel(1)), store().load("IR").country)
+
+        folder.root.listFiles()?.forEach(File::delete)
+        connected(FakeWeb(answers.filterKeys { it == Moat.MAP_URL || it in Collector.urls(VANILLA) }))
+        assertEquals((1..20).map(::vanilla).toSet(), store().load("DE").others.toSet())
+        assertNull(store().renewedAtMillis)
     }
 
     @Test

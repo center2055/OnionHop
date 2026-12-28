@@ -34,9 +34,6 @@ internal data class BridgeParts(
 
 /** Splits one line into its parts, forgiving everything that people and web pages do to bridge lines. */
 internal object BridgeParser {
-    /** Name for a bridge without a transport. Tor itself has no such name. */
-    const val PLAIN = "vanilla"
-
     private const val PREFIX = "Bridge"
     private const val ALIAS_MARK = "-"
     private val TRAILING_PUNCTUATION = charArrayOf(' ', ',', ';', '.')
@@ -75,14 +72,17 @@ internal object BridgeParser {
         return if (isAlias) tokens.take(mark) else tokens
     }
 
-    /** For lines that were copied without their first word. A webtunnel line may have `cert=` too, so it comes first. */
+    /**
+     * For lines without a first word. A webtunnel line may have `cert=` too, so it comes first. A vanilla bridge has no
+     * arguments; [BridgeValidator] refuses one with arguments that nobody knows.
+     */
     private fun guessTransport(args: List<String>): String {
         val keys = args.mapTo(HashSet()) { it.substringBefore('=') }
         return when {
             "url" in keys && "ver" in keys -> Transport.WEBTUNNEL.id
             "cert" in keys -> Transport.OBFS4.id
             "ice" in keys || "fronts" in keys -> Transport.SNOWFLAKE.id
-            else -> PLAIN
+            else -> Transport.VANILLA.id
         }
     }
 

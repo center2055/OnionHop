@@ -67,7 +67,13 @@ internal interface IConnection : IAsyncDisposable
     /// <summary>Whether this desktop has a proxy setting that browsers follow.</summary>
     Task<bool> HasSystemProxyAsync();
 
-    /// <summary>Takes away a system proxy that an OnionHop has left behind that could not end properly.</summary>
+    /// <summary>
+    /// Once at the start: takes away a system proxy that an OnionHop has left behind that could not end properly, and looks
+    /// whether a tunnel has left something. Asks for no rights.
+    /// </summary>
     /// <exception cref="IOException">The system does not let us.</exception>
     Task CleanUpAsync();
+
+    /// <summary>Also takes away what is left of a tunnel, for which the system asks the user. Null: everything is as before.</summary>
+    Task<Reason?> RepairAsync();
 }

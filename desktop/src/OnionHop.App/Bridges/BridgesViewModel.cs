@@ -124,7 +124,7 @@ internal sealed partial class BridgesViewModel : ObservableObject, IDisposable
 
     private OwnBridges List => _isPublic ? _public : _parts.Own.Current;
 
-    private BridgesCase Case => new(_now, Settings, _parts.Own.Current, _isPublic, List.All.Length, _scanner.State, _news?.Invoke(_look.Texts), [.. _rows.ChosenBridges], _copied is not null);
+    private BridgesCase Case => new(_parts.System, _now, Settings, _parts.Own.Current, _isPublic, List.All.Length, _scanner.State, _news?.Invoke(_look.Texts), [.. _rows.ChosenBridges], _copied is not null);
 
     private string? Country => _parts.Connection.CountryOf(Settings.Get(SettingsRegistry.BridgeCountry));
 

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using OnionHop.Core;
+using OnionHop.Tests;
 
 namespace OnionHop.App.Tests;
 
@@ -90,7 +91,7 @@ public sealed class OldHelperCallTests : IDisposable
         start.Environment["DOTNET_DISABLE_GUI_ERRORS"] = "1";
         using var process = Process.Start(start)!;
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        limit.CancelAfter(TimeSpan.FromSeconds(20));
+        limit.CancelAfter(Patience.Limit);
         try
         {
             var error = await process.StandardError.ReadToEndAsync(limit.Token);

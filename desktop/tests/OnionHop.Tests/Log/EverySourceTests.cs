@@ -86,7 +86,7 @@ public sealed class EverySourceTests
     private static async Task HearHelperAsync(Action<string> log)
     {
         var host = new FakeTunnelHost(new CallLog());
-        var parts = new TunnelParts(host, _ => throw new InvalidOperationException(), (_, _) => Task.FromResult(TunnelCarrying.Yes));
+        var parts = new TunnelParts(host, _ => throw new InvalidOperationException(), (_, _, _) => Task.FromResult(TunnelCarrying.Yes), _ => null);
         await using var keeper = new TunnelKeeper(parts, new EngineSlot(), _ => { }, _ => { }, log);
         host.Say(new HelperEvent.LogLine(Poison));
     }

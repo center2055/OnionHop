@@ -25,6 +25,9 @@ internal sealed class Watcher : IAsyncDisposable
 
     private static readonly TimeSpan BetweenLooks = TimeSpan.FromMinutes(5);
 
+    /// <summary>While nobody is certain that the tunnel carries.</summary>
+    private static readonly TimeSpan BetweenLooksAtTunnel = TimeSpan.FromMinutes(1);
+
     /// <summary>A program that makes Tor go back and forth between relays must not set off a look each time.</summary>
     private static readonly TimeSpan BetweenOtherExits = TimeSpan.FromSeconds(10);
 
@@ -37,6 +40,9 @@ internal sealed class Watcher : IAsyncDisposable
     /// </summary>
     private static readonly ImmutableArray<TimeSpan> WithoutInternet = [TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60)];
 
+    /// <summary>A computer that is only busy does not hold up a tick for so long.</summary>
+    private static readonly TimeSpan OnlyInStandby = TimeSpan.FromSeconds(30);
+
     private const int TicksBetweenProxyLooks = 5;
 
     private readonly RunContext _run;
@@ -44,6 +50,7 @@ internal sealed class Watcher : IAsyncDisposable
     private readonly LinkCheck _check;
     private readonly Link _link;
     private readonly CancellationTokenSource _over;
+    private readonly TunnelNeeds _needs;
     private ConnectionRequest _request;
     private ExitInfo? _exit;
     private RouteInfo _route = RouteInfo.Unknown;
@@ -51,6 +58,7 @@ internal sealed class Watcher : IAsyncDisposable
     private Task<Look>? _look;
     private CancellationTokenSource? _stopLook;
     private DateTimeOffset _nextLook;
+    private DateTimeOffset _lastTick;
     private DateTimeOffset _nextOtherExit;
     private int _looksWithoutInternet;
     private int _ticks;
@@ -59,13 +67,13 @@ internal sealed class Watcher : IAsyncDisposable
 
     /// <param name="run">What it shares with the rest of the connection.</param>
     /// <param name="routes">Has the limit for new routes, which also counts after a reconnect.</param>
-    /// <param name="request">What the user wants. It stands.</param>
+    /// <param name="needs">What the user wants and the tunnel knows. It stands.</param>
     /// <param name="link">The connection.</param>
     /// <param name="stop">The user's wish to end it.</param>
-    public Watcher(RunContext run, NewRoutes routes, ConnectionRequest request, Link link, CancellationToken stop)
+    public Watcher(RunContext run, NewRoutes routes, TunnelNeeds needs, Link link, CancellationToken stop)
     {
-        (_run, _routes, _request, _link) = (run, routes, request, link);
-        _check = new LinkCheck(run.Parts, run.Engine, run.Cover, request.UpstreamProxy);
+        (_run, _routes, _needs, _request, _link) = (run, routes, needs, needs.Request, link);
+        _check = new LinkCheck(run.Parts, run.Engine, run.Cover, _request.UpstreamProxy);
         _over = CancellationTokenSource.CreateLinkedTokenSource(stop);
     }
 
@@ -76,14 +84,18 @@ internal sealed class Watcher : IAsyncDisposable
     /// <exception cref="ReasonException">The tunnel is gone for good, so programs are not led into Tor any more.</exception>
     public async Task<WatchEnd> StayAsync()
     {
+        _lastTick = _run.Parts.Time.GetUtcNow();
         using var clock = new PeriodicTimer(BetweenTicks, _run.Parts.Time);
         if (_link.Session.Exited.IsCompleted) return new WatchEnd.Lost(await _link.Session.Exited.ConfigureAwait(false));
+
+        // Tor is paused until a new plan is in place, so a look would find it dead.
+        _isTunnelAway = _run.Cover.IsTunnelComingBack;
 
         // What has happened until now comes first. The tunnel can be gone again already.
         if (await HearAllAsync().ConfigureAwait(false) is { } early) return early;
         _renewal = _run.Parts.Bridges.KeepFresh(_request.Expert.SocksPort, _run.Ways.Country, _over.Token);
         ShowLink();
-        if (_look is null && _nextLook == default) BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, _link.Seen?.Check, _link.Seen?.Route, cancel));
+        if (_look is null && _nextLook == default && !_isTunnelAway) BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, _link.Seen?.Check, _link.Seen?.Route, cancel));
         var tick = clock.WaitForNextTickAsync(_over.Token).AsTask();
         var said = _run.Inbox.WaitToReadAsync(_over.Token).AsTask();
         while (true)
@@ -100,7 +112,7 @@ internal sealed class Watcher : IAsyncDisposable
             if (_look is { IsCompleted: true } && await TakeLookAsync().ConfigureAwait(false) is { } lost) return lost;
             if (tick.IsCompleted)
             {
-                await TickAsync().ConfigureAwait(false);
+                if (await TickAsync().ConfigureAwait(false) is { } other) return other;
                 tick = clock.WaitForNextTickAsync(_over.Token).AsTask();
             }
         }
@@ -114,13 +126,26 @@ internal sealed class Watcher : IAsyncDisposable
         _over.Dispose();
     }
 
-    private async Task TickAsync()
+    private async Task<WatchEnd?> TickAsync()
     {
+        // The computer was in standby. The network can be another one now, and the connections of Tor are dead.
+        var before = _lastTick;
+        _lastTick = _run.Parts.Time.GetUtcNow();
+        if (_lastTick - before > OnlyInStandby) await LetNetworkSettleAsync().ConfigureAwait(false);
+
         if (await _link.Session.ReadTrafficAsync(_over.Token).ConfigureAwait(false) is { } traffic) _run.Tell(now => now with { Traffic = traffic });
         if (++_ticks % TicksBetweenProxyLooks == 0) await _run.Cover.LookAsync(_over.Token).ConfigureAwait(false);
-        if (_look is not null || _isTunnelAway) return;
-        if (_run.Parts.Time.GetUtcNow() >= _nextLook) BeginLook(LookAsync);
-        else await FollowRouteAsync().ConfigureAwait(false);
+        if (_look is not null || _isTunnelAway) return null;
+        if (_run.Parts.Time.GetUtcNow() < _nextLook)
+        {
+            await FollowRouteAsync().ConfigureAwait(false);
+            return null;
+        }
+
+        // Another network has other names for the devices at home. By now it has settled.
+        if (!_run.Cover.FitsTunnel(_needs with { Request = _request, SearchDomains = _run.Parts.Network.Facts.SearchDomains })) return new WatchEnd.Changed(_request, KeepsEngine: true);
+        BeginLook(LookAsync);
+        return null;
     }
 
     /// <summary>
@@ -143,7 +168,7 @@ internal sealed class Watcher : IAsyncDisposable
         BeginLook(LookAsync);
     }
 
-    private Task<Look> LookAsync(CancellationToken cancel) => _check.RunAsync(_link, _request.Expert.SocksPort, seen: null, before: null, cancel);
+    private Task<Look> LookAsync(CancellationToken cancel) => _check.RunAgainAsync(_link, _request.Expert.SocksPort, cancel);
 
     private async Task<WatchEnd?> HearAllAsync()
     {
@@ -182,16 +207,15 @@ internal sealed class Watcher : IAsyncDisposable
                 return end;
 
             case RunEvent.NetworkChanged:
-                // What runs now would only see how the old network goes away.
-                await StopLookAsync().ConfigureAwait(false);
-                _looksWithoutInternet = 0;
-                _nextLook = _run.Parts.Time.GetUtcNow() + UntilNetworkSettles;
+                await LetNetworkSettleAsync().ConfigureAwait(false);
                 return null;
 
             case RunEvent.TunnelAway:
-                // A paused Tor has no page to show, and that says nothing about it.
+                // A paused Tor has no page to show, and that says nothing about it. It has closed all its routes, so the next page comes out elsewhere.
                 _isTunnelAway = true;
                 await StopLookAsync().ConfigureAwait(false);
+                (_exit, _route) = (null, RouteInfo.Unknown);
+                ShowLink();
                 return null;
 
             case RunEvent.TunnelBack:
@@ -206,6 +230,14 @@ internal sealed class Watcher : IAsyncDisposable
             default:
                 throw new InvalidOperationException($"Nobody knows what to do with {said.GetType().Name}.");
         }
+    }
+
+    /// <summary>What runs now would only see how the old network goes away.</summary>
+    private async Task LetNetworkSettleAsync()
+    {
+        await StopLookAsync().ConfigureAwait(false);
+        _looksWithoutInternet = 0;
+        _nextLook = _run.Parts.Time.GetUtcNow() + UntilNetworkSettles;
     }
 
     /// <summary>A wish that cannot be had leaves everything as it is.</summary>
@@ -261,7 +293,7 @@ internal sealed class Watcher : IAsyncDisposable
         if (look.Problem is null)
         {
             (_looksWithoutInternet, _run.OfflineSince) = (0, null);
-            _nextLook = now + BetweenLooks;
+            _nextLook = now + (_run.Cover.IsTunnelUncertain ? BetweenLooksAtTunnel : BetweenLooks);
             (_exit, _route) = (look.Exit, look.Route);
             if (look.IsExitUncertain) (_isOtherExit, _nextOtherExit) = (true, now + BetweenOtherExits);
             ShowLink();

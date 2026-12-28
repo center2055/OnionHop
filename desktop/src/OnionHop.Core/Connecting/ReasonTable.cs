@@ -50,6 +50,10 @@ public enum NextStep
     CloseOldVersion,
     SetProxyByHand,
     ReleaseTraffic,
+
+    /// <summary>Undoes what is left of a tunnel. Asks for the rights of an administrator.</summary>
+    Repair,
+
     CopyReport,
 }
 
@@ -117,6 +121,8 @@ public static class ReasonTable
             new(Ends, Forgotten, RouteStop.ThisComputer, [NextStep.TryAgain, NextStep.OnlyMyBrowser]),
         ReasonCode.BlockNotConfirmed or ReasonCode.BlockNotReleased or ReasonCode.TorOnlyRefused =>
             new(Ends, Forgotten, RouteStop.ThisComputer, [NextStep.ReleaseTraffic, NextStep.CopyReport]),
+        ReasonCode.NotUndone =>
+            new(Ends, Forgotten, RouteStop.ThisComputer, [NextStep.Repair, NextStep.CopyReport]),
 
         ReasonCode.Canceled =>
             new(Ends, Forgotten, null, []),

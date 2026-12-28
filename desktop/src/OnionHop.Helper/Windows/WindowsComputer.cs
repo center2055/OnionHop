@@ -13,9 +13,6 @@ namespace OnionHop.Helper.Windows;
 [SupportedOSPlatform("windows")]
 internal sealed class WindowsComputer(TimeProvider time) : IComputer
 {
-    /// <summary>All rules have this name, so that one call removes them.</summary>
-    private const string RuleName = "OnionHop tunnel";
-
     /// <summary>The names that computers at home shout into their network: mDNS, LLMNR and NetBIOS.</summary>
     private const string NamePorts = "5353,5355,137";
 
@@ -170,7 +167,7 @@ internal sealed class WindowsComputer(TimeProvider time) : IComputer
     }
 
     private Task<(int ExitCode, string Said)> FirewallAsync(string what, IReadOnlyList<string> rule, CancellationToken cancel) =>
-        RunAsync("netsh.exe", ["advfirewall", "firewall", what, "rule", $"name={RuleName}", .. rule], cancel);
+        RunAsync("netsh.exe", ["advfirewall", "firewall", what, "rule", $"name={CleanUp.FirewallRule}", .. rule], cancel);
 
     private async Task<(int ExitCode, string Said)> RunAsync(string tool, IReadOnlyList<string> arguments, CancellationToken cancel)
     {

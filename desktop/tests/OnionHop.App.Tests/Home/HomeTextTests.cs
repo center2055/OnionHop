@@ -30,6 +30,7 @@ public sealed class HomeTextTests
         { "Only your browser goes through Tor / Websites see the address of the exit, not yours.", Homes.Connected(), CoverageMode.Browser },
         { "Only 2 apps go through Tor / Websites see the address of the exit, not yours.", Homes.Connected(Two), CoverageMode.Apps },
         { "Your whole computer goes through Tor / Websites see the address of the exit, not yours.", Homes.Connected(All) with { TrafficBlocked = true }, CoverageMode.Computer },
+        { "Your computer goes through Tor / Websites see the address of the exit, not yours.", Homes.Connected(All), CoverageMode.Computer },
         { "Do not rely on Tor right now / OnionHop cannot tell if your apps go through Tor.", Homes.Connected(All) with { Tunnel = TunnelCarrying.NotSure }, CoverageMode.Computer },
         { "Your browser is offline until Tor is back / The connection was lost. OnionHop tries again by itself.", Away(new Coverage.Browser(), isBlocked: false), CoverageMode.Browser },
         { "The internet is blocked until Tor is back / The connection was lost. OnionHop tries again by itself.", Away(All, isBlocked: true), CoverageMode.Computer },
@@ -39,6 +40,7 @@ public sealed class HomeTextTests
         { "No bridge answered / This network may block Tor. New bridges often help.", Homes.Failed(ReasonCode.NothingAnswered, Tried(Homes.Snowflake)), CoverageMode.Browser },
         { "The internet is blocked / It stays blocked until you connect or restore it.", Snapshot.Off with { TrafficBlocked = true }, CoverageMode.Computer },
         { "Old settings were left over / OnionHop could not put your network settings back.", Snapshot.Off with { CleanUpNeeded = true }, CoverageMode.Browser },
+        { "Old settings were left over / A part of the tunnel is still on this computer. “Repair” takes it away and needs admin rights.", Snapshot.Off with { CleanUpNeeded = true, RepairNeeded = true }, CoverageMode.Computer },
     };
 
     [Theory]
@@ -178,6 +180,31 @@ public sealed class HomeTextTests
         Assert.Equal(["Repair"], Homes.Show(Snapshot.Off with { CleanUpNeeded = true }).Buttons.Select(button => button.Text));
     }
 
+    /// <summary>The reason itself has that button too, and nobody needs it twice.</summary>
+    [Fact]
+    public void What_could_not_be_undone_can_be_repaired_once()
+    {
+        foreach (var isLeft in new[] { true, false })
+        {
+            var home = Homes.Show(Homes.Failed(ReasonCode.NotUndone) with { CleanUpNeeded = isLeft, RepairNeeded = isLeft });
+
+            Assert.Equal(("Not everything could be put back", "A part of the tunnel is still on this computer. “Repair” takes it away and needs admin rights."), (home.Headline, home.Sentence));
+            Assert.Equal(["Repair", "Copy report"], home.Buttons.Select(button => button.Text));
+        }
+    }
+
+    /// <summary>The block is on from the start, so on Windows the first connect with a tunnel ends here until it is switched off.</summary>
+    [Theory]
+    [InlineData(SystemKind.Windows, "This preview cannot block the internet yet", "Switch off “Block the internet if Tor drops” below, then connect again.")]
+    [InlineData(SystemKind.Linux, "This preview cannot do that yet", "Apps and the whole computer need the tunnel, which comes later. Your browser can use Tor now.")]
+    public void What_this_version_cannot_do_is_called_by_its_name(SystemKind system, string headline, string sentence)
+    {
+        var home = Homes.Show(Homes.Failed(ReasonCode.NotInThisVersion), Homes.Settings(CoverageMode.Computer), facts: Homes.Facts with { System = system });
+
+        Assert.Equal((headline, sentence), (home.Headline, home.Sentence));
+        Assert.Equal(["Only my browser this time"], home.Buttons.Select(button => button.Text));
+    }
+
     /// <summary>The block also stands while connected. It must not make a good connection look like a broken one.</summary>
     [Fact]
     public void While_connected_nobody_hears_of_the_block()
@@ -195,7 +222,7 @@ public sealed class HomeTextTests
     [InlineData(TrafficPath.Direct, "Your computer uses Tor, except for some apps", "Some apps connect without Tor.")]
     public void A_program_that_goes_past_Tor_is_said(TrafficPath path, string headline, string note)
     {
-        var home = Homes.Show(Homes.Connected(new Coverage.WholeComputer([Homes.App("game.exe", path)])), Homes.Settings(CoverageMode.Computer));
+        var home = Homes.Show(Homes.Connected(new Coverage.WholeComputer([Homes.App("game.exe", path)])) with { TrafficBlocked = true }, Homes.Settings(CoverageMode.Computer));
 
         Assert.Equal((headline, note), (home.Headline, home.Note));
     }
@@ -205,7 +232,7 @@ public sealed class HomeTextTests
     {
         var settings = Homes.Settings(CoverageMode.Computer).With(SettingsRegistry.MyCountryDirect, true);
 
-        Assert.Equal("Your whole computer goes through Tor", Homes.Show(Homes.Connected(All), settings).Headline);
+        Assert.Equal("Your whole computer goes through Tor", Homes.Show(Homes.Connected(All) with { TrafficBlocked = true }, settings).Headline);
         var home = Homes.Show(Homes.Connected(All), settings.With(SettingsRegistry.BridgeCountry, "IR"));
         Assert.Equal(("Your computer uses Tor, except for some websites", "Some websites open without Tor."), (home.Headline, home.Note));
 

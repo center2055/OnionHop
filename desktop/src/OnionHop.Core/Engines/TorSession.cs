@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Threading.Channels;
@@ -6,6 +7,7 @@ using OnionHop.Core.Connecting;
 using OnionHop.Core.Relays;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.TorControl;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Core.Engines;
 
@@ -25,6 +27,7 @@ internal sealed class TorSession : ITorSession
     private readonly bool _withBridges;
     private readonly RelayFacts _relays;
     private readonly RouteReader _route = new();
+    private readonly ConcurrentDictionary<string, int> _requests = new();
     private readonly Channel<BootstrapProgress> _progress = Channel.CreateUnbounded<BootstrapProgress>(new UnboundedChannelOptions { SingleReader = true });
     private readonly TaskCompletionSource<Reason> _wantedEnd = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly CancellationTokenSource _over = new();
@@ -125,6 +128,8 @@ internal sealed class TorSession : ITorSession
         }
     }
 
+    public int? CountRequestsOf(string login) => _requests.GetValueOrDefault(login);
+
     public async Task<TrafficCount?> ReadTrafficAsync(CancellationToken cancel)
     {
         try
@@ -199,6 +204,9 @@ internal sealed class TorSession : ITorSession
         {
             var words = ControlWords.Read(reply.Text);
             _route.Take(words);
+
+            // Only those of the tunnel: other programs can give a new login for each page.
+            if (words.Plain is ["STREAM", _, "NEW", ..] && words["SOCKS_USERNAME"] == TunnelLogins.User && words["SOCKS_PASSWORD"] is { } login) _requests.AddOrUpdate(login, 1, (_, count) => count + 1);
             if (TorMessages.Bootstrap(words) is not { } report) continue;
 
             if (report.Percent > _now.Percent && !_isPaused) _missesItsProgram = false;

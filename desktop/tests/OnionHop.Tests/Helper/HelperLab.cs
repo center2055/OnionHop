@@ -122,7 +122,7 @@ internal sealed class HelperLab : IAsyncDisposable
         await WaitForEndAsync();
     }
 
-    public Task WaitForEndAsync() => TimeRuns ? Clock.RunUntilAsync(Helper, secondsPerStep: 1) : Helper.WaitAsync(FakeTorLab.Patience, Cancel);
+    public Task WaitForEndAsync() => TimeRuns ? Clock.RunUntilAsync(Helper, secondsPerStep: 1) : Helper.InTimeAsync();
 
     public void NothingIsLeft()
     {
@@ -140,7 +140,7 @@ internal sealed class HelperLab : IAsyncDisposable
         Directory.Delete(_ownRoot, recursive: true);
     }
 
-    private Task<T> WaitAsync<T>(Task<T> work) => TimeRuns ? Clock.RunUntilAsync(work, secondsPerStep: 1) : work.WaitAsync(FakeTorLab.Patience, Cancel);
+    private Task<T> WaitAsync<T>(Task<T> work) => TimeRuns ? Clock.RunUntilAsync(work, secondsPerStep: 1) : work.InTimeAsync();
 
     private async Task RunAsync(HelperConnection app, string code)
     {

@@ -19,11 +19,13 @@ public sealed class ConnectionOrderTests
         var shot = await bench.ConnectedAsync(ConnectionBench.Whole);
 
         Assert.Equal(["Preparing", "NeedsPermission", "Preparing", "Connecting", "Checking", "Connected"], bench.States);
-        Assert.Equal(["ask for rights", "start Tor", "check traffic", "start tunnel", "Tor is ready", "check tunnel"], bench.Calls.All);
+        Assert.Equal(["ask for rights", "start Tor", "check traffic", "start tunnel", "Tor is ready", "check tunnel", "stop search for a proxy"], bench.Calls.All);
         Assert.Equal((TunnelCarrying.Yes, false), (shot.Tunnel, shot.TrafficBlocked));
+        await bench.RunUntilAsync(_ => !bench.Proxy.Searches, step: 0);
 
         await bench.DisconnectAsync();
-        Assert.Equal(["stop tunnel", "stop Tor", "Tor is gone"], bench.Calls.All[^3..]);
+        Assert.Equal(["restore proxy", "proxy is as before", "stop tunnel", "stop Tor", "Tor is gone"], bench.Calls.All[^5..]);
+        Assert.True(bench.Proxy.Searches);
     }
 
     /// <summary>Otherwise everything would go out past Tor until the first try works, which is what the block is there against.</summary>
@@ -34,7 +36,7 @@ public sealed class ConnectionOrderTests
         var shot = await bench.ConnectedAsync(ConnectionBench.Bridges(BridgePolicy.Always, "RU") with { Coverage = new Coverage.WholeComputer([]), Block = true });
 
         Assert.Equal(
-            ["ask for rights", "start tunnel with block", "test bridges", "start Tor", "check traffic", "Tor is ready", "check tunnel"],
+            ["ask for rights", "start tunnel with block", "test bridges", "start Tor", "check traffic", "Tor is ready", "check tunnel", "stop search for a proxy"],
             bench.Calls.All);
         Assert.Equal((TunnelCarrying.Yes, true), (shot.Tunnel, shot.TrafficBlocked));
         Assert.Contains(bench.Shown, before => before is { State: ConnectionState.Connecting, TrafficBlocked: true });
@@ -142,7 +144,7 @@ public sealed class ConnectionOrderTests
             return BridgeTestResult.None;
         };
         await bench.ConnectAsync(ConnectionBench.Bridges(BridgePolicy.Always, "RU"));
-        await testing.Task;
+        await testing.Task.InTimeAsync();
         bench.Time.Advance(TimeSpan.FromMinutes(1));
 
         await bench.UntilAsync<ConnectionState.Connected>();

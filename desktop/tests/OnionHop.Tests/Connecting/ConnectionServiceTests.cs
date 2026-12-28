@@ -167,7 +167,7 @@ public sealed class ConnectionServiceTests
         Assert.Null(await bench.ApplyAsync(ConnectionBench.OnlyPorts));
         Assert.Single(bench.Engine.Starts);
         gate.SetResult();
-        await disconnected;
+        await disconnected.InTimeAsync();
         Assert.Equal(new Coverage.PortOnly(), (await bench.UntilAsync<ConnectionState.Connected>()).Coverage);
 
         Assert.Equal(["Disconnecting", "Off", "Preparing"], bench.States.SkipWhile(state => state != "Disconnecting").Take(3));
@@ -192,7 +192,7 @@ public sealed class ConnectionServiceTests
             gate.Wait(TimeSpan.FromSeconds(10));
         };
         await bench.ConnectAsync();
-        await held.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await held.Task.InTimeAsync();
         var clicked = bench.ConnectAsync();
         var applied = bench.Service.ApplyAsync(ConnectionBench.OnlyPorts);
         var disconnected = thenDisconnect ? bench.DisconnectAsync() : Task.CompletedTask;
@@ -211,7 +211,7 @@ public sealed class ConnectionServiceTests
         {
             Assert.Equal(new Coverage.PortOnly(), (await bench.UntilAsync<ConnectionState.Connected>()).Coverage);
             Assert.Contains("Failed", bench.States);
-            await applied;
+            await applied.InTimeAsync();
         }
     }
 
@@ -224,7 +224,7 @@ public sealed class ConnectionServiceTests
         await bench.ConnectedAsync();
         var clicks = Task.WhenAll(bench.DisconnectAsync(), bench.ConnectAsync(), bench.DisconnectAsync());
         gate.SetResult();
-        await clicks;
+        await clicks.InTimeAsync();
 
         Assert.IsType<ConnectionState.Off>(bench.Service.Current.State);
         Assert.Single(bench.Engine.Starts);
@@ -263,8 +263,42 @@ public sealed class ConnectionServiceTests
 
         await Assert.ThrowsAsync<ObjectDisposedException>(() => bench.ConnectAsync());
         gate.SetResult();
-        await closed;
+        await closed.InTimeAsync();
         Assert.Single(bench.Engine.Starts);
+    }
+
+    /// <summary>The window begins like this. A change that it does not hear of would stay wrong on the screen until the next one.</summary>
+    [Fact]
+    public async Task Whoever_listens_first_and_then_looks_misses_nothing()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Engine.Script = session =>
+        {
+            for (var news = 0; news < 200_000; news++) session.Report(30);
+            session.Report(100);
+        };
+        await bench.ConnectAsync();
+
+        // On a thread of its own beside the loop, and each time a little later, to meet the moment of a change.
+        var (looks, missed) = await Task.Run(() =>
+        {
+            var (looks, missed) = (0, 0);
+            for (; bench.Service.Current.State is not ConnectionState.Connected; looks++)
+            {
+                var first = 0L;
+                void Hear(Snapshot shot) => Interlocked.CompareExchange(ref first, shot.Version, 0);
+                bench.Service.Changed += Hear;
+                var seen = bench.Service.Current.Version;
+                SpinWait.SpinUntil(() => Interlocked.Read(ref first) != 0 || bench.Service.Current.State is ConnectionState.Connected);
+                bench.Service.Changed -= Hear;
+                if (Interlocked.Read(ref first) > seen + 1) missed++;
+                Thread.SpinWait(looks % 40);
+            }
+
+            return (looks, missed);
+        }).InTimeAsync();
+
+        Assert.True(missed == 0, $"{missed} of {looks} have missed a change");
     }
 
     [Fact]

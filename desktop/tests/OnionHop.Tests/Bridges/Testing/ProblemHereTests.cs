@@ -2,8 +2,6 @@ using System.Text;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
-using OnionHop.Tests.Engines;
-using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Net;
 
 namespace OnionHop.Tests.Bridges.Testing;
@@ -53,6 +51,54 @@ public sealed class ProblemHereTests : IAsyncDisposable
         Assert.Null((await _internet.TestAsync([Sample.Line(Sample.Snowflake())])).Problem);
     }
 
+    /// <summary>The clock of these tests ran on while a good server was only late, and the bridge looked dead (seen on Linux).</summary>
+    [Fact]
+    public async Task A_good_bridge_does_not_look_dead_because_this_computer_is_busy()
+    {
+        _internet.Server("203.0.113.1", TlsSite.Start(TlsSite.Stranger, async visit =>
+        {
+            await visit.Stream.ReadExactlyAsync(new byte[11]);
+            await Task.Delay(500);
+            await visit.Stream.WriteAsync((byte[])[0, 0, 7, 0, 2, 0, 5]);
+            await visit.Stream.ReadExactlyAsync(new byte[1]);
+        }));
+
+        Assert.Equal(TestAnswer.Works, await _internet.TestOneAsync(Plain(1)));
+        Assert.Equal(TimeSpan.Zero, _internet.Time.Passed);
+    }
+
+    /// <summary>Whoever tests their bridges on a train would else find them all marked as dead.</summary>
+    [Fact]
+    public async Task Without_internet_nobody_knows_anything_about_the_bridges()
+    {
+        var report = await _internet.Tester(anybodyAnswers: _ => Task.FromResult(false)).TestAsync([Obfs4(1), Obfs4(2)], TestLimits.EveryOne, null, Cancel);
+        Assert.All(report.Bridges, tested => Assert.Equal(TestAnswer.NotAsked, tested.Answer));
+        Assert.Equal(ReasonCode.NothingGetsOut, report.Problem?.Code);
+    }
+
+    /// <summary>A firewall can hold back the bridge program and everybody else, and then the program is what the user can mend.</summary>
+    [Fact]
+    public async Task What_is_wrong_with_the_bridge_program_is_said_also_without_internet_74()
+    {
+        _internet.WhyNoProgram = new Reason(ReasonCode.TransportDidNotStart);
+        var report = await _internet.Tester(anybodyAnswers: _ => Task.FromResult(false)).TestAsync([Obfs4(1), WebTunnel(1)], TestLimits.EveryOne, null, Cancel);
+        Assert.Equal(ReasonCode.TransportDidNotStart, report.Problem?.Code);
+    }
+
+    [Fact]
+    public async Task Whether_there_is_internet_is_asked_only_after_silence()
+    {
+        var asked = 0;
+        var tester = _internet.Tester(anybodyAnswers: _ => Task.FromResult(++asked > 0));
+        _internet.GoodForProgram.Add("192.0.2.1");
+        await tester.TestAsync([Obfs4(1)], TestLimits.EveryOne, null, Cancel);
+        Assert.Equal(0, asked);
+
+        var report = await tester.TestAsync([Obfs4(1), Obfs4(2)], TestLimits.EveryOne, null, Cancel);
+        Assert.Equal([TestAnswer.Works, TestAnswer.Silent], report.Bridges.Select(tested => tested.Answer));
+        Assert.Equal((1, null), (asked, report.Problem));
+    }
+
     /// <summary>In 3.x every obfs4 bridge was dead then.</summary>
     [Fact]
     public async Task A_program_that_does_not_start_says_nothing_about_the_bridges_74()
@@ -75,7 +121,7 @@ public sealed class ProblemHereTests : IAsyncDisposable
         BridgeLine[] bridges = [.. Enumerable.Range(1, obfs4).Select(Obfs4), WebTunnel(1)];
 
         // The clock stands still, because Windows takes a moment to say that nobody listens any more.
-        var report = await _internet.Tester().TestAsync(bridges, new TestLimits(24, 2, TimeSpan.FromSeconds(12)), null, Cancel);
+        var report = await _internet.Tester().TestAsync(bridges, new TestLimits(24, 2, TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(5)), null, Cancel);
         Assert.Equal(new Reason(ReasonCode.TransportDidNotStart, "It has ended in the middle"), report.Problem);
         Assert.Equal(last == "192.0.2.2" ? [TestAnswer.Silent, TestAnswer.NotAsked, TestAnswer.NotAsked, TestAnswer.NotAsked, TestAnswer.Works] : [TestAnswer.Silent, TestAnswer.Silent, TestAnswer.Silent, TestAnswer.Works], report.Bridges.Select(tested => tested.Answer));
     }
@@ -100,7 +146,7 @@ public sealed class ProblemHereTests : IAsyncDisposable
     public async Task Bridges_that_were_not_asked_are_no_sign_of_a_firewall()
     {
         _internet.Site("site1.example", "198.51.100.1", Servers.Website("site1.example", Servers.Switching));
-        var report = await _internet.TestAsync([WebTunnel(1), .. Enumerable.Range(1, 5).Select(Obfs4)], new TestLimits(24, 1, TimeSpan.FromSeconds(12)));
+        var report = await _internet.TestAsync([WebTunnel(1), .. Enumerable.Range(1, 5).Select(Obfs4)], new TestLimits(24, 1, TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(5)));
         Assert.Null(report.Problem);
         Assert.Equal(0, _internet.ProgramStarts);
     }
@@ -111,10 +157,10 @@ public sealed class ProblemHereTests : IAsyncDisposable
     {
         _internet.Site("site1.example", "198.51.100.1", Servers.Website("site1.example", Servers.Switching));
         _internet.SilentForProgram.Add("2001:db8::1");
-        var test = _internet.Tester().TestAsync([.. Enumerable.Range(1, 3).Select(Obfs4), WebTunnel(1)], new TestLimits(24, 10, TimeSpan.FromSeconds(4)), null, Cancel);
-        await EngineBench.UntilAsync(() => _internet.ProgramQuestions.Count == 6);
+        var test = _internet.Tester().TestAsync([.. Enumerable.Range(1, 3).Select(Obfs4), WebTunnel(1)], new TestLimits(24, 10, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(5)), null, Cancel);
+        await Patience.UntilAsync(() => _internet.ProgramQuestions.Count == 6);
         _internet.Time.Advance(TimeSpan.FromSeconds(4));
-        var report = await test.WaitAsync(FakeTorLab.Patience, Cancel);
+        var report = await test.InTimeAsync();
         Assert.Null(report.Problem);
         Assert.Equal(WebTunnel(1), Assert.Single(report.Answered));
     }
@@ -189,7 +235,7 @@ public sealed class ProblemHereTests : IAsyncDisposable
     {
         await using var gone = await LocalService.StoppedAsync();
         var tester = _internet.Tester(new UpstreamProxy(UpstreamProxyKind.Socks5, "127.0.0.1", gone.EndPoint.Port, null, null));
-        var report = await tester.TestAsync([WebTunnel(1)], new TestLimits(24, 10, TimeSpan.Zero), null, Cancel);
+        var report = await tester.TestAsync([WebTunnel(1)], new TestLimits(24, 10, TimeSpan.Zero, TimeSpan.FromSeconds(5)), null, Cancel);
         Assert.Null(report.Problem);
         Assert.Equal(TestAnswer.NotAsked, Assert.Single(report.Bridges).Answer);
     }

@@ -4,7 +4,6 @@ using OnionHop.Core.Engines;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.TorControl;
 using OnionHop.Platform;
-using OnionHop.Tests.FakeTorTests;
 
 namespace OnionHop.Tests.Engines;
 
@@ -21,11 +20,11 @@ public sealed class EngineProcessTests
             ? new ProgramStart("cmd.exe", ["/c", @".\tor.exe", "-f", "torrc"], bench.Folders.Tor)
             : new ProgramStart("/bin/sh", ["-c", "./tor -f torrc; exit 0"], bench.Folders.Tor);
         var process = EngineProcess.Start(start, tieToUs: null, bench.Log.Enqueue, TimeProvider.System);
-        await EngineBench.UntilAsync(() => bench.Log.Any(line => line.Contains("Opened Socks listener", StringComparison.Ordinal)));
+        await Patience.UntilAsync(() => bench.Log.Any(line => line.Contains("Opened Socks listener", StringComparison.Ordinal)));
         Assert.Equal(1, bench.Running());
 
         await process.DisposeAsync();
-        await EngineBench.UntilAsync(() => bench.Running() == 0);
+        await Patience.UntilAsync(() => bench.Running() == 0);
     }
 
     /// <summary>They say why it has ended.</summary>
@@ -42,7 +41,7 @@ public sealed class EngineProcessTests
             if (line == "290") Thread.Sleep(200);
             last = line;
         }, TimeProvider.System);
-        Assert.Equal(0, await process.Exited.WaitAsync(FakeTorLab.Patience, TestContext.Current.CancellationToken));
+        Assert.Equal(0, await process.Exited.InTimeAsync());
         Assert.Equal("300", last);
     }
 
@@ -65,7 +64,7 @@ public sealed class EngineProcessTests
             : new ProgramStart("/bin/sh", ["-c", "sleep 90 & echo $!"], Path.GetTempPath());
         var said = new List<string>();
         await using var process = EngineProcess.Start(start, ChildPrograms.TieToUs, said.Add, TimeProvider.System);
-        Assert.Equal(0, await process.Exited.WaitAsync(FakeTorLab.Patience, TestContext.Current.CancellationToken));
+        Assert.Equal(0, await process.Exited.InTimeAsync());
         // Windows ends the child together with the process.
         if (!OperatingSystem.IsWindows()) Process.GetProcessById(int.Parse(said[0], CultureInfo.InvariantCulture)).Kill();
     }
@@ -82,7 +81,7 @@ public sealed class EngineProcessTests
             ? new ProgramStart("cmd.exe", ["/c", "type", "said"], bench.Folders.Tor)
             : new ProgramStart("cat", ["said"], bench.Folders.Tor);
         await using var process = EngineProcess.Start(start, tieToUs: null, bench.Log.Enqueue, TimeProvider.System);
-        Assert.Equal(0, await process.Exited.WaitAsync(FakeTorLab.Patience, TestContext.Current.CancellationToken));
+        Assert.Equal(0, await process.Exited.InTimeAsync());
         Assert.Equal([Said], bench.Log);
     }
 }

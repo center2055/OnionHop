@@ -23,7 +23,7 @@ public sealed class RightsWhileConnectedTests
         Assert.False(answer.IsCompleted);
 
         question.Answer(null);
-        Assert.Null(await answer);
+        Assert.Null(await answer.InTimeAsync());
         await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes, SystemProxyOn: false });
         Assert.Equal(1, question.Times);
     }
@@ -43,7 +43,7 @@ public sealed class RightsWhileConnectedTests
             await question.IsOpen;
             Assert.IsType<ConnectionState.Reconnecting>(bench.Service.Current.State);
             question.Answer(refusal);
-            Assert.Equal(refusal, await answer);
+            Assert.Equal(refusal, await answer.InTimeAsync());
 
             // With a no the connection has to come back as it was, and the browser was never outside.
             bench.Engine.OnStart = _ => Task.CompletedTask;
@@ -68,7 +68,7 @@ public sealed class RightsWhileConnectedTests
 
         await bench.RunUntilAsync(_ => answer.IsCompleted, step: 5);
 
-        Assert.Equal(ReasonCode.AdminDeclined, (await answer)?.Code);
+        Assert.Equal(ReasonCode.AdminDeclined, (await answer.InTimeAsync())?.Code);
         Assert.True(question.IsOver);
         Assert.Equal(["Preparing", "Connecting", "Checking", "Connected"], bench.States);
         Assert.DoesNotContain("restore proxy", bench.Calls.All);
@@ -103,11 +103,11 @@ public sealed class RightsWhileConnectedTests
         await question.IsOpen;
 
         var second = bench.ApplyAsync(needsRightsToo ? ConnectionBench.Blocked : ConnectionBench.OnlyPorts);
-        Assert.Equal(ReasonCode.Canceled, (await first)?.Code);
+        Assert.Equal(ReasonCode.Canceled, (await first.InTimeAsync())?.Code);
         if (needsRightsToo) question.Answer(null);
         else await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, SystemProxyOn: false });
 
-        Assert.Null(await second);
+        Assert.Null(await second.InTimeAsync());
         Assert.Equal((1, true), (question.Times, question.IsOver));
         await bench.UntilAsync(shot => shot.State is ConnectionState.Connected && shot.TrafficBlocked == needsRightsToo);
         Assert.Single(bench.Engine.Starts);
@@ -137,21 +137,21 @@ public sealed class RightsWhileConnectedTests
             await answer.Task.WaitAsync(cancel);
         };
         var first = bench.ApplyAsync(ConnectionBench.Blocked);
-        await isOpen.Task;
+        await isOpen.Task.InTimeAsync();
         var back = bench.ApplyAsync(ConnectionBench.Request);
-        await closes.Task;
+        await closes.Task.InTimeAsync();
 
         // The third wish is in the queue before the first question is over.
         var third = bench.Service.ApplyAsync(ConnectionBench.Whole);
         await bench.Service.CleanUpAsync();
         mayClose.SetResult();
-        Assert.Equal((ReasonCode.Canceled, null), ((await first)?.Code, await back));
+        Assert.Equal((ReasonCode.Canceled, null), ((await first.InTimeAsync())?.Code, await back.InTimeAsync()));
         bench.Engine.Session.Exit(ReasonCode.EngineStopped);
         await bench.UntilConnectedAsync(2);
 
         Assert.Equal((2, false), (times, third.IsCompleted));
         answer.SetResult();
-        Assert.Null(await third);
+        Assert.Null(await third.InTimeAsync());
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public sealed class RightsWhileConnectedTests
 
         await bench.DisconnectAsync();
 
-        Assert.Equal((ReasonCode.Canceled, true), ((await answer)?.Code, question.IsOver));
+        Assert.Equal((ReasonCode.Canceled, true), ((await answer.InTimeAsync())?.Code, question.IsOver));
         Assert.Equal(Snapshot.Off with { Version = bench.Service.Current.Version }, bench.Service.Current);
     }
 
@@ -205,7 +205,7 @@ public sealed class RightsWhileConnectedTests
             };
         }
 
-        public Task IsOpen => _isOpen.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        public Task IsOpen => _isOpen.Task.InTimeAsync();
 
         public bool IsOver { get; private set; }
 

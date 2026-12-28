@@ -47,6 +47,17 @@ internal sealed class LinkCheck(ConnectionParts parts, EngineSlot engine, Cover 
     }
 
     /// <summary>
+    /// While a connection stands. A tunnel that nobody was certain of is looked at too: it can be fine by now, and if it does
+    /// not carry, that must not be shown as a connection for ever.
+    /// </summary>
+    public async Task<Look> RunAgainAsync(Link link, int socksPort, CancellationToken cancel)
+    {
+        var look = await RunAsync(link, socksPort, seen: null, before: null, cancel).ConfigureAwait(false);
+        if (look.Problem is null && cover.IsTunnelUncertain && await cover.CheckTunnelAsync(cancel).ConfigureAwait(false) is { } problem) throw new ReasonException(problem);
+        return look;
+    }
+
+    /// <summary>
     /// After the tunnel program has started again. Sometimes Tor still thinks that its relays are gone. Off and on for a
     /// moment helps then (E1), and if that does not help either, only a new Tor does.
     /// </summary>

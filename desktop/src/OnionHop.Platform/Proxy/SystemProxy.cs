@@ -89,8 +89,30 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
             _own = own;
             foreach (var place in _places.Where(place => place.Role != PlaceRole.OnlyCleanedUp))
             {
-                var problem = await SetAsync(place.Store, _note, own, cancel).ConfigureAwait(false);
+                var problem = await ChangeAsync(place.Store, _note, now => place.Store.With(now, own.SocksPort, own.HttpPort), cancel).ConfigureAwait(false);
                 if (problem is not null && place.Role == PlaceRole.Decides) return NotSet(problem);
+            }
+
+            return null;
+        }
+        catch (IOException error)
+        {
+            return NotSet(error.Message);
+        }
+    }, cancel);
+
+    public Task<Reason?> StopSearchAsync(CancellationToken cancel) => TakeTurnAsync(async () =>
+    {
+        try
+        {
+            foreach (var store in _places.Where(place => place.Role == PlaceRole.Decides).Select(place => place.Store))
+            {
+                // Mostly there is nothing to do. Then no other OnionHop has to wait for the note.
+                if (await store.ReadAsync(cancel).ConfigureAwait(false) is not { } now || store.WithoutSearch(now).SequenceEqual(now)) continue;
+                if (_note is null && !await PutBackAsync().ConfigureAwait(false)) return NotSet(HeldByAnother);
+                _note ??= ProxyNote.TryOpen(_notePath);
+                if (_note is null) return NotSet(HeldByAnother);
+                if (await ChangeAsync(store, _note, store.WithoutSearch, cancel).ConfigureAwait(false) is { } problem) return NotSet(problem);
             }
 
             return null;
@@ -142,13 +164,13 @@ public sealed class SystemProxy : ISystemProxy, IDisposable
     private static Reason NotSet(string detail) => new(ReasonCode.SystemProxyNotSet, detail);
 
     /// <summary>Null: it is set and was read back.</summary>
-    private async Task<string?> SetAsync(IProxyStore store, ProxyNote note, OwnProxy proxy, CancellationToken cancel)
+    private async Task<string?> ChangeAsync(IProxyStore store, ProxyNote note, Func<ImmutableArray<ProxyValue>, ImmutableArray<ProxyValue>> change, CancellationToken cancel)
     {
         try
         {
             if (await store.ReadAsync(cancel).ConfigureAwait(false) is not { } now) return "There is no desktop here with a proxy setting.";
 
-            var own = store.With(now, proxy.SocksPort, proxy.HttpPort);
+            var own = change(now);
             note.Add(
             [
                 .. from pair in now.Zip(own)

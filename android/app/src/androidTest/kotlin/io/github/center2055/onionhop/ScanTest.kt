@@ -23,6 +23,9 @@ class ScanTest {
     @Test
     fun someWebtunnelBridgesAnswer() = answersOf(Transport.WEBTUNNEL)
 
+    @Test
+    fun someVanillaBridgesAnswer() = answersOf(Transport.VANILLA)
+
     private fun answersOf(transport: Transport) = runBlocking {
         val bridges = app.bridges.load(country = null).others.filter { it.transport == transport }.shuffled()
         val checked = withTimeout(LIMIT_MILLIS) { BridgeScan(app.servers).check(bridges, ENOUGH).toList() }

@@ -44,7 +44,7 @@ public sealed class DownloadCacheTests
         var cache = new DownloadCache(lab.CacheFolder, client, time);
 
         var path = await cache.GetAsync(lab.Offer("a.zip", Content), TestContext.Current.CancellationToken)
-            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            .InTimeAsync();
 
         Assert.Equal(Content, await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
     }
@@ -60,7 +60,7 @@ public sealed class DownloadCacheTests
 
         await stop.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => download.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => download.InTimeAsync());
         Assert.Empty(lab.CachedFiles);
         Assert.Single(lab.Server.Requests);
     }

@@ -28,6 +28,12 @@ internal sealed record PreparedTunnel(RoutingPlan Plan, string Folder, IReadOnly
         Plan = Plan with { Sites = [.. Plan.Sites.Select(site => site with { Lists = [.. site.Lists.Where(list => names.Contains(list.Name))] })] },
     };
 
+    /// <summary>
+    /// The tunnel program begins again with the first address of its range, so in the same one an address that a program still
+    /// has would open another site (E1). Three further and not the next one, which the app takes for its next plan.
+    /// </summary>
+    public PreparedTunnel WithOtherAddresses() => this with { Plan = Plan with { FakeAddressEpoch = (byte)((Plan.FakeAddressEpoch + 3) % PlanCheck.FakeAddressEpochs) } };
+
     public PreparedTunnel WithoutIpv6() => this with { Plan = Plan with { Options = Plan.Options with { Ipv6 = false } } };
 
     public async Task WriteListsAsync(TunnelSystem system, CancellationToken cancel)

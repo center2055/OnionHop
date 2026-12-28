@@ -287,7 +287,7 @@ public sealed class HttpProxyLimitTests
         await busy.SendAsync("CONNECT example.org:443 HTTP/1.1\r\n\r\n");
         await busy.ReadHeadAsync();
 
-        await lab.Proxy.DisposeAsync().AsTask().WaitAsync(FakeTorLab.Patience, TestContext.Current.CancellationToken);
+        await lab.Proxy.DisposeAsync().AsTask().InTimeAsync();
 
         using var next = new TcpListener(lab.Address);
         next.Start();

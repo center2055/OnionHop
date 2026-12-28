@@ -4,6 +4,7 @@ using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Engines;
 using OnionHop.Tests.Engines;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Tests.RealTor;
 
@@ -61,6 +62,23 @@ public sealed partial class RealTorTests : IAsyncLifetime
         await _bench.OpenPageAsync();
         var traffic = await session.ReadTrafficAsync(Cancel);
         Assert.True(traffic?.Down > 10_000 && traffic.Up > 1_000, $"{traffic}");
+        await _bench.StopAsync(session);
+    }
+
+    /// <summary>So the check of the tunnel knows whether its question has reached Tor, when no page comes back.</summary>
+    [Fact]
+    public async Task What_the_tunnel_asks_for_is_counted_by_the_login()
+    {
+        var session = await _bench.ConnectAsync(_bench.Classic, Direct, TimeForDirect);
+        using var app = await _bench.OpenAsync("mine", TunnelLogins.User);
+        using var other = await _bench.OpenAsync("mine", "another user");
+
+        // Its answer comes after all that Tor has told before.
+        await session.ReadTrafficAsync(Cancel);
+
+        // One more for each exit that did not work.
+        Assert.InRange(session.CountRequestsOf("mine") ?? 0, 1, 10);
+        Assert.Equal(0, session.CountRequestsOf("somebody"));
         await _bench.StopAsync(session);
     }
 
@@ -203,11 +221,11 @@ public sealed partial class RealTorTests : IAsyncLifetime
     {
         SkipWithoutArtiHop(kind);
         using var owner = KilledOwner.Start(kind, _bench.Folders.Root, _bench.Port);
-        await EngineBench.UntilAsync(() => _bench.Running() > 1, TimeSpan.FromSeconds(60));
+        await Patience.UntilAsync(() => _bench.Running() > 1);
         owner.Kill();
         await owner.WaitForExitAsync(Cancel);
         var began = Stopwatch.GetTimestamp();
-        await EngineBench.UntilAsync(() => _bench.Running() == 0, TimeSpan.FromSeconds(20));
+        await Patience.UntilAsync(() => _bench.Running() == 0);
         RealBench.Say($"all gone {Stopwatch.GetElapsedTime(began).TotalSeconds:0.0} s after OnionHop");
     }
 

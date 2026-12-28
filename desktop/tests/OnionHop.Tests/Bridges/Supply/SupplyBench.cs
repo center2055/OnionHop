@@ -50,6 +50,9 @@ internal sealed class SupplyBench : IAsyncDisposable
 
     public ConcurrentQueue<UpstreamProxy?> ProgramStarts { get; } = new();
 
+    /// <summary>Null: it is there at once.</summary>
+    public Func<CancellationToken, Task>? WhileProgramStarts { get; set; }
+
     public string File => Path.Combine(_folder, Contracts.SettingsFiles.PublicBridges);
 
     /// <summary>Three days after the lists in the program were made.</summary>
@@ -66,7 +69,7 @@ internal sealed class SupplyBench : IAsyncDisposable
     public async Task OpenAsync()
     {
         if (Data is not null) await Data.DisposeAsync();
-        Data = await UserData.OpenAsync(_folder, SystemKind.Linux, new FakeSecretProtection(), Time, Log.Enqueue);
+        Data = await UserData.OpenAsync(_folder, SystemKind.Linux, new FakeSecretProtection(), TimeProvider.System, Log.Enqueue);
         Supply = new BridgeSupply(Data.PublicBridges, AskAsync, StartProgramAsync, Time, new Random(1), Log.Enqueue);
     }
 
@@ -107,9 +110,10 @@ internal sealed class SupplyBench : IAsyncDisposable
         return Pages.TryGetValue(question.Address.AbsoluteUri, out var page) ? await page(cancel) : throw new WebFailure("There is no connection to the site");
     }
 
-    private Task<BridgeProgram> StartProgramAsync(UpstreamProxy? proxy, CancellationToken cancel)
+    private async Task<BridgeProgram> StartProgramAsync(UpstreamProxy? proxy, CancellationToken cancel)
     {
         ProgramStarts.Enqueue(proxy);
-        return WhyNoProgram is null ? Task.FromResult(new BridgeProgram(new Dictionary<string, int>(), process: null)) : throw new ReasonException(WhyNoProgram);
+        if (WhileProgramStarts is not null) await WhileProgramStarts(cancel);
+        return WhyNoProgram is null ? new BridgeProgram(new Dictionary<string, int>(), process: null) : throw new ReasonException(WhyNoProgram);
     }
 }

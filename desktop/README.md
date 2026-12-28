@@ -58,6 +58,14 @@ The workflow `desktop-helper.yml` starts the real helper with the real sing-box 
 ended by force, a changed sing-box, a second user (`ci/helper-lab.ps1`, `RealHelperTests.cs`). Start it after a change of
 the helper, by hand or by a push to a branch such as `ci/v4-helper-1`. It is always green too, so read its summary.
 
+`desktop-tunnel-real.yml` does all of it together with the real Tor: the command line with `connect --mode tun`, then the
+whole computer and some apps through the parts that the app uses (`ci/tunnel-real.ps1`, `RealTunnelTests.cs`). It ends the
+tunnel program, Tor, the helper and the command line by force, records what goes over the network adapter and looks there
+for names, UDP and IPv6 of programs that belong to Tor. One program sends all the time (`ci/tunnel-sender.ps1`), so the
+result also says when and for how long something got past Tor between two states. After each end routes, names, proxy and
+firewall have to be as before. Start it after a change of the tunnel or of the connection, by hand or by a push to a
+branch such as `ci/v4-tunnel-real-1`. Its summary says GREEN or RED.
+
 A new version of sing-box needs its own checksum in `versions.json`, for the archive and for the program inside. The
 helper starts nothing else. `OnionHop.Fetch` says which value it has found.
 
@@ -80,7 +88,9 @@ in `Languages/en.json` and `de.json`, and the tests name what is missing. The pa
 `.github/workflows/desktop-app.yml` opens the real window on Windows and on a virtual desktop of Linux, connects with the
 real Tor and ends the app in every way, also with a crash (`ci/app-windows.ps1`, `ci/app-linux.sh`). Then it uses every page
 (`ci/app-pages.ps1`, `ci/app-pages.sh`). It reads the page as a screen reader does and compares it with what Tor and the
-network say. Start it by hand, or push to a branch `ci/v4-app-*`. The run is always green, so read its summary, also for red
+network say. On a second Windows it chooses the whole computer in the window (`ci/app-tunnel.ps1`), kills the tunnel program
+and the helper, and compares the machine with what it was before. `ci/window-archive.sh` packs the window that was tried on
+Windows, for people who test it. Start it by hand, or push to a branch `ci/v4-app-*`. The run is always green, so read its summary, also for red
 tests, and look at its pictures.
 
 The engines are tried with the real programs only on machines of GitHub: `.github/workflows/desktop-real-tor.yml` runs
@@ -91,6 +101,15 @@ bridge test, and loads new lists directly, through Tor and from Tor's bridge ser
 The command line is tried there as people use it: as a service, from a script, through public bridges and with ArtiHop.
 `.github/workflows/desktop-cli.yml` runs `ci/command-line.sh` when it is started by hand, or for a push to a branch
 `ci/v4-cli-*`.
+
+`desktop-censored.yml` runs `ci/censored.sh` in the same way: the normal `connect` in a container behind a firewall that
+first blocks all public relays, then everything but web traffic too, and then everything. It is also done with the
+clocks of Iran and Moscow, because there OnionHop begins with bridges. It says after how many seconds and with which
+kind of bridge it connects, or after how many it says that nothing gets out. It also tries `scan`. Start it after every
+change of the plan of the ways or of the bridge test. `desktop-testers.yml` packs the command line with all its programs
+and licences for people who want to try it (`ci/testers-archive.sh`), and tries each archive on a computer that has
+never seen it (`ci/try-testers-archive.sh`). The archives stay with the run. They are no release, because OnionHop 3
+would offer that as a new version. A push to a branch `ci/v4-censor-*` starts both.
 
 Whole connections with the real Tor and the real proxy setting are tried in the same way, from the click to the end:
 `.github/workflows/desktop-connection.yml` runs `ci/real-tor.sh RealConnectionTests RealTorTests`, by hand or for a push to
@@ -103,7 +122,20 @@ It is made from four things: the computer (`ThisComputer` in Platform), the sett
 place that puts the rest together. The command line does it in `OpenConnection.cs`, the window in `Start/RealConnection.cs`.
 
 - Call `CleanUpAsync` once at the start of the program. It takes away what a crash has left.
-- `WhyNot(request)` says what this version cannot do yet, before anything starts. Today that is the tunnel.
+- `WhyNot(request)` says what this version cannot do yet, before anything starts. Today that is the tunnel on Linux and
+  macOS, and the block.
+- `Connecting/TryRunner.cs` tries one way after the other. A bridge that stands still is given up after a minute, and after
+  half a minute as long as another kind that has answered the test waits for its first turn. Then it gets a second try with
+  all its time. A time that the user has set is exact.
+- `Covering/TunnelPlanner.cs` makes the plan of the tunnel out of the request and of what the network says. It asks nobody.
+  `TunnelKeeper.cs` leads the helper by it, starts, checks and ends the tunnel, and hears when it dies.
+- "Connected" with a tunnel means that a page came through the tunnel itself. When its program ends, Tor is paused at once,
+  so that nothing hangs that could go out elsewhere, and goes on when the tunnel is back.
+- What the tunnel alone does not hold: programs that were online before the connect, all programs in the moment its own
+  program starts again, and a program that ties itself to the network adapter. The first two are notices in the snapshot.
+  The third is for the block, and until then the real run counts what gets out that way.
+- If the helper dies, something of the tunnel can stay in Windows. The snapshot then says `RepairNeeded`, and `RepairAsync`
+  takes it away. It asks for the rights again.
 - `Settings/RequestFrom.cs` makes a request out of the settings, and it is the only place that knows both.
 - `Snapshot` says everything that is shown. Whoever shows it has no state of its own.
 - At the end close the service first, then the helper, the supply and the computer.
@@ -111,11 +143,15 @@ place that puts the rest together. The command line does it in `OpenConnection.c
 What OnionHop asks by itself:
 
 - Before it is connected: three websites through Tor, to see whether data comes through and where it comes out. Two answers
-  are enough. Where Tor is blocked, first a few bridges directly, to see which ones answer.
+  are enough.
+- Where Tor is often blocked before the first try, and everywhere else after a first try that looks blocked: a few bridges
+  directly, to see which ones answer, and the STUN servers of the Snowflake bridges, because Snowflake needs UDP.
 - When nothing comes through: a few large servers past Tor, to tell a computer without internet from a blocked Tor. Like the
   test of the bridges this goes through the upstream proxy, if the user has set one.
 - While it is connected: the same websites every five minutes and after a new route. If the exit changes during such a look,
   a second one follows. Half a minute after the connect, and once a day, new lists of bridges.
+- With a tunnel: the front page of `www.torproject.org` through the tunnel, after the connect and after each new start of
+  the tunnel program. It takes up to three tries.
 - The websites of the look are asked without a login, because a browser comes out where such a request does. Everything else
   has a login of its own, so that Tor takes other relays for it.
 - `JoinedConnectionTests.cs` counts these visits. If you add one, that test has to know it.
@@ -130,11 +166,14 @@ name and value of 3.13 is still in them. What V4 does not have any more is accep
 - Results go to the output, everything else to the errors. With `--json` or `json on` the output has only JSON, one object
   in each line.
 - It ends with 0 after a connection that the user ended, 1 if something did not work, 2 after a typing mistake and 130 if
-  it was stopped before it was connected.
+  it was stopped before it was connected. An old proxy of the system that could not be put back is a 1 too.
+- `scan` goes to the bridges past Tor, so it says before what the provider can see. It loads no list, and without internet it
+  keeps nothing.
 - `status`, `watch`, `newnym`, `exit-country` and `proxy` work at the prompt that holds the connection. They wait up to ten
   seconds for the result, so that the next line of a script sees it.
 - The options are laid over the saved settings, and `Settings/RequestFrom.cs` in Core makes the connection out of them, as
   in the app. A choice that cannot count is said.
+- `--mode tun` is always the whole computer. Rules for programs and sites come from the saved settings.
 - A computer without a desktop has no proxy setting. The connection stands all the same, and one line says so.
 
 ## Rules
@@ -155,6 +194,8 @@ name and value of 3.13 is still in them. What V4 does not have any more is accep
   who uses a name before you change it.
 - A comment says why, not what. A lesson from an old bug gets a comment or a test name with its issue number.
 - A test is named like a sentence and must be able to fail: break the code once and see it red.
+- A test waits with `InTimeAsync` or `Patience.UntilAsync`, which name what they wait for. A clock that nobody moves is no
+  limit. `NoStandstill.cs` ends whatever still waits after minutes. A server of a test is a `LocalService`.
 - Texts and comments are plain English, without long dashes. No names of people, no real addresses: use the ranges for
   documentation, such as `192.0.2.1` and `2001:db8::1`.
 - Actions in workflows are pinned by their hash.

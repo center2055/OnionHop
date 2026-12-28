@@ -13,6 +13,7 @@ import io.github.center2055.onionhop.connect.asText
 import io.github.center2055.onionhop.connect.mapJson
 import io.github.center2055.onionhop.connect.obfs4
 import io.github.center2055.onionhop.connect.snowflake
+import io.github.center2055.onionhop.connect.vanilla
 import io.github.center2055.onionhop.connect.webtunnel
 import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.core.map.Collector
@@ -49,11 +50,13 @@ class ScanViewModelTest {
     private val networks = FakeNetworks()
     private val obfs4 = (1..40).map(::obfs4)
     private val webtunnel = (1..40).map(::webtunnel)
+    private val vanilla = (1..40).map(::vanilla)
     private val bundled = mapOf(
         "map.json" to mapJson("ir", obfs4(50)),
         "builtin.txt" to snowflake("front.example").raw,
         "obfs4.txt" to obfs4.asText(),
         "webtunnel.txt" to webtunnel.asText(),
+        "vanilla.txt" to vanilla.asText(),
     )
     private val store by lazy { BridgeStore(File(folder.root, "bridges"), 1, bundled::getValue, dispatcher) }
     private val refresher by lazy { BridgeRefresher(store, { null }, log = {}) }
@@ -83,7 +86,8 @@ class ScanViewModelTest {
     @Test
     fun `scans what the phone knows of the chosen kind`() = runTest(dispatcher) {
         val expected = mapOf(
-            ScanKind.OBFS4 to obfs4 + obfs4(50), ScanKind.WEBTUNNEL to webtunnel, ScanKind.ALL to obfs4 + obfs4(50) + webtunnel,
+            ScanKind.OBFS4 to obfs4 + obfs4(50), ScanKind.WEBTUNNEL to webtunnel, ScanKind.VANILLA to vanilla,
+            ScanKind.ALL to obfs4 + obfs4(50) + webtunnel + vanilla,
         )
         for ((kind, bridges) in expected) {
             val model = scanModel(FakeServers())
@@ -103,6 +107,27 @@ class ScanViewModelTest {
         runCurrent()
         assertEquals(10, model.scan.value.answers.size)
         assertEquals("not one more contact than needed", 10, servers.asked.size)
+    }
+
+    @Test
+    fun `vanilla bridges come last in a scan of all kinds and are not ticked there`() = runTest(dispatcher) {
+        val found = obfs4.take(3) + vanilla
+        val servers = FakeServers(alive = found.toSet())
+        val model = scanModel(servers)
+        model.start(ScanKind.ALL, ignoresSignIn = false)
+        runCurrent()
+        val answers = model.scan.value.answers.map { it.bridge }
+        assertEquals(10, answers.size)
+        assertEquals(obfs4.take(3).toSet(), (answers - model.unwanted.value).toSet())
+        assertTrue("the others go first", servers.asked.indexOfFirst { it.startsWith("2.") } >= obfs4.size + webtunnel.size)
+
+        val picked = answers.first { it in vanilla }
+        model.want(picked, isWanted = true)
+        assertEquals(obfs4.take(3).toSet() + picked, (answers - model.unwanted.value).toSet())
+
+        model.start(ScanKind.VANILLA, ignoresSignIn = false)
+        runCurrent()
+        assertEquals(emptySet<Any>(), model.unwanted.value)
     }
 
     @Test

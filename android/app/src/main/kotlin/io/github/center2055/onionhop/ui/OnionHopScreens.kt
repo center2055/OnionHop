@@ -3,6 +3,7 @@ package io.github.center2055.onionhop.ui
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.center2055.onionhop.ConnectionState
+import io.github.center2055.onionhop.connect.UpdateStatus
 import io.github.center2055.onionhop.log.LogBook
 import io.github.center2055.onionhop.settings.ChangeSettings
 import io.github.center2055.onionhop.settings.Settings
@@ -37,6 +38,8 @@ fun OnionHopScreens(
     logBook: LogBook,
     notices: Notices,
     torVersion: StateFlow<String?>,
+    updateStatus: StateFlow<UpdateStatus>?,
+    onCheckForUpdates: () -> Unit,
 ) = AppShell { destination, navigator ->
     val onOpen = navigator::open
     val onBack = navigator::back
@@ -53,8 +56,10 @@ fun OnionHopScreens(
         Destination.ALWAYS_ON -> AlwaysOnScreen(onBack)
         Destination.HIDE -> HideScreen(settings, onChange, onBack)
         Destination.LOGS -> LogsScreen(logBook, onBack)
-        Destination.ABOUT ->
-            AboutScreen(torVersion.collectAsStateWithLifecycle().value, onOpen, onBack, notices.newVersion)
+        Destination.ABOUT -> AboutScreen(
+            torVersion.collectAsStateWithLifecycle().value, onOpen, onBack,
+            notices.newVersion, updateStatus?.collectAsStateWithLifecycle()?.value, onCheckForUpdates,
+        )
         Destination.LICENCES -> LicencesScreen(onBack)
     }
 }

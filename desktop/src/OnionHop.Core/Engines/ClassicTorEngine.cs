@@ -70,7 +70,7 @@ public sealed class ClassicTorEngine(EngineParts parts, Func<string, bool> hasEx
             Environment = system == SystemKind.Linux ? new Dictionary<string, string?> { ["LD_LIBRARY_PATH"] = folders.Tor } : [],
         };
 
-    private static string ProgramIn(EngineFolders folders, SystemKind system) => Path.Combine(folders.Tor, system.ProgramFile("tor"));
+    internal static string ProgramIn(EngineFolders folders, SystemKind system) => Path.Combine(folders.Tor, system.ProgramFile("tor"));
 
     private EngineProcess Run(string torrc, EngineOutput output)
     {

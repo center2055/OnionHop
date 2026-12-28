@@ -25,11 +25,11 @@ internal sealed class WholeConnection : IAsyncDisposable
 
     private readonly ConcurrentQueue<Snapshot> _shown = new();
 
-    private WholeConnection(ComputerParts computer, string settings, UserData data, RouteClient? web, Func<ConnectionParts, ConnectionParts> change)
+    private WholeConnection(ComputerParts computer, string settings, UserData data, RouteClient? web, Func<ConnectionParts, ConnectionParts> change, ITunnelHost helper)
     {
         (_computer, _settings, _data) = (computer, settings, data);
         Supply = web is null ? new BridgeSupply(computer, data) : new BridgeSupply(data.PublicBridges, OnlyThroughTor(web), (_, _) => throw new NotSupportedException(), computer.Time, new Random(1), computer.Log);
-        Service = new ConnectionService(change(RealParts.Of(computer, data, Supply, new FakeTunnelHost(new CallLog()), web ?? new RouteClient(computer.Time))));
+        Service = new ConnectionService(change(RealParts.Of(computer, data, Supply, helper, web ?? new RouteClient(computer.Time))));
         Service.Changed += _shown.Enqueue;
     }
 
@@ -40,10 +40,11 @@ internal sealed class WholeConnection : IAsyncDisposable
     /// <param name="computer">Where it runs.</param>
     /// <param name="web">Knows the websites of the test. Null: the real ones.</param>
     /// <param name="change">Puts something else in the place of a part.</param>
-    public static async Task<WholeConnection> OpenAsync(ComputerParts computer, RouteClient? web, Func<ConnectionParts, ConnectionParts> change)
+    /// <param name="helper">Null: one that only acts as if it had a tunnel.</param>
+    public static async Task<WholeConnection> OpenAsync(ComputerParts computer, RouteClient? web, Func<ConnectionParts, ConnectionParts> change, ITunnelHost? helper = null)
     {
         var settings = Directory.CreateTempSubdirectory("settings-").FullName;
-        return new WholeConnection(computer, settings, await UserData.OpenAsync(settings, Systems.Current, new FakeSecretProtection(), computer.Time, computer.Log), web, change);
+        return new WholeConnection(computer, settings, await UserData.OpenAsync(settings, Systems.Current, new FakeSecretProtection(), TimeProvider.System, computer.Log), web, change, helper ?? new FakeTunnelHost(new CallLog()));
     }
 
     /// <summary>"Only my browser", the direct way, and ports that nobody else has.</summary>
@@ -57,7 +58,7 @@ internal sealed class WholeConnection : IAsyncDisposable
     public int Running => EngineBench.Running(_computer.Programs);
 
     /// <summary>Fails if the connection does before.</summary>
-    public async Task<Snapshot> UntilAsync(Func<Snapshot, bool> isIt, TimeSpan limit)
+    public async Task<Snapshot> UntilAsync(Func<Snapshot, bool> isIt, TimeSpan? limit = null)
     {
         var started = Stopwatch.GetTimestamp();
         while (true)
@@ -65,13 +66,13 @@ internal sealed class WholeConnection : IAsyncDisposable
             var shot = Service.Current;
             if (isIt(shot)) return shot;
             if (shot.State is ConnectionState.Failed failed) throw new InvalidOperationException($"The connection has failed: {failed.Report.Main}");
-            if (Stopwatch.GetElapsedTime(started) > limit) throw new TimeoutException($"Still {shot.State.GetType().Name}, {shot.Attempts.LastOrDefault()?.Percent} percent");
+            if (Stopwatch.GetElapsedTime(started) > (limit ?? Patience.Limit)) throw new TimeoutException($"Still {shot.State.GetType().Name}, {shot.Attempts.LastOrDefault()?.Percent} percent");
             await Task.Delay(20, TestContext.Current.CancellationToken);
         }
     }
 
     /// <summary>With the address of the exit, which a new connection does not know for a moment, if the engine tells its route at all.</summary>
-    public Task<Snapshot> ConnectedAsync(TimeSpan limit) => UntilAsync(
+    public Task<Snapshot> ConnectedAsync(TimeSpan? limit = null) => UntilAsync(
         shot => shot is { State: ConnectionState.Connected { Exit: not null }, Route.Knowledge: RouteKnowledge.Known }
             or { State: ConnectionState.Connected { Exit: null }, Route.Knowledge: RouteKnowledge.EngineDoesNotTell },
         limit);

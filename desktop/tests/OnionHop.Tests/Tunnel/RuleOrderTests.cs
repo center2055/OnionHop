@@ -103,6 +103,23 @@ public sealed class RuleOrderTests
         Assert.Equal("direct", Connect(walk, TunnelSystem.Linux, "tor", "192.168.1.9", "tcp", 9001));
     }
 
+    /// <summary>
+    /// While Tor is away its port refuses the question. The tunnel program would then give no answer at all, and nobody but
+    /// it may give one: a question that goes to the network instead would name the site there.
+    /// </summary>
+    [Theory]
+    [InlineData(TunnelSystem.Linux)]
+    [InlineData(TunnelSystem.Windows)]
+    public void A_server_that_does_not_answer_becomes_a_clear_failure_and_no_other_one_is_asked(TunnelSystem system)
+    {
+        var walk = new RuleWalk(SingBoxConfig.Build(Everything(system, TrafficPath.Tor), TunnelCases.Environment(system)), World) { HasAnswerBehindTor = false, HasAnswerInNetwork = false };
+
+        Assert.Equal(["failed", "failed"], ((string[])["TXT", "MX"]).Select(type => walk.Ask(null, "site.example", type)));
+        Assert.Equal("failed", walk.Ask(null, "printer.lan"));
+        Assert.Equal("failed", walk.Ask(null, "front.example"));
+        Assert.Equal("fake", walk.Ask(null, "country.example"));
+    }
+
     /// <summary>In a cafe the network is a stranger. It must not hear what the computers in it look for.</summary>
     [Theory]
     [InlineData(TunnelSystem.Linux, "not there")]

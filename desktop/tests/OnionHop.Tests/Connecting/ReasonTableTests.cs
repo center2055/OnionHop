@@ -1,3 +1,4 @@
+using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
 
 namespace OnionHop.Tests.Connecting;
@@ -89,4 +90,16 @@ public sealed class ReasonTableTests
         Assert.Equal(stage, BootstrapStages.Of(percent));
         Assert.Equal(reason, stage.WhenStuck());
     }
+
+    [Theory]
+    [InlineData(10, Transport.Snowflake, BootstrapStage.Connecting)]
+    [InlineData(10, Transport.Meek, BootstrapStage.Connecting)]
+    [InlineData(10, Transport.Obfs4, BootstrapStage.Connected)]
+    [InlineData(10, Transport.WebTunnel, BootstrapStage.Connected)]
+    [InlineData(10, Transport.Direct, BootstrapStage.Connected)]
+    [InlineData(14, Transport.Snowflake, BootstrapStage.Connected)]
+    [InlineData(1, Transport.Snowflake, BootstrapStage.TransportStarting)]
+    [InlineData(100, Transport.Meek, BootstrapStage.Done)]
+    public void Snowflake_and_meek_have_an_answer_only_with_the_handshake(int percent, Transport kind, BootstrapStage stage) =>
+        Assert.Equal(stage, BootstrapStages.Of(percent, kind));
 }

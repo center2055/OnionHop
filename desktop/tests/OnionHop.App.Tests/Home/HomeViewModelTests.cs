@@ -44,7 +44,7 @@ public sealed class HomeViewModelTests
                 HomeAction.AskTor => "ask Tor for DE, Get new bridges",
                 HomeAction.LoadLists => "load lists for DE, Get new bridges",
                 HomeAction.ReleaseTraffic => "release",
-                HomeAction.Repair => "clean up",
+                HomeAction.Repair => "repair",
                 HomeAction.CloseOldVersion => "connect, close OnionHop 3",
                 HomeAction.ChooseExit or HomeAction.OtherWay => "list",
                 HomeAction.OpenBridges => "Bridges",
@@ -84,6 +84,48 @@ public sealed class HomeViewModelTests
             bench.Time.Advance(TimeSpan.FromMinutes(minutes));
             bench.Settle();
         }
+    }
+
+    /// <summary>A tunnel that has come back has not shown yet that it carries, and one that was never away is not on its way back.</summary>
+    [AvaloniaFact]
+    public async Task A_tunnel_that_was_away_is_told_to_be_back_until_it_is_certain_again()
+    {
+        const string Back = "The tunnel runs again. OnionHop still has to make sure that it leads into Tor.";
+        await using var bench = await OpenAsync(Homes.Settings(CoverageMode.Computer));
+        var now = Homes.Connected(new Coverage.WholeComputer([]));
+
+        Tell(TunnelCarrying.NotSure);
+        Assert.Equal("OnionHop cannot tell if your apps go through Tor.", bench.Home.Ui.Sentence);
+
+        Tell(TunnelCarrying.No);
+        Tell(TunnelCarrying.NotSure);
+        Assert.Equal(("Do not rely on Tor right now", Back), (bench.Home.Ui.Headline, bench.Home.Ui.Sentence));
+        Assert.Equal((false, StartLook.Working), (bench.Home.Ui.Route.IsCertain, bench.Home.Ui.Start.Look));
+
+        // Whatever else is told meanwhile.
+        bench.Tell(now with { Tunnel = TunnelCarrying.NotSure, Traffic = new TrafficCount(1, 1) });
+        Assert.Equal(Back, bench.Home.Ui.Sentence);
+
+        Tell(TunnelCarrying.Yes);
+        Assert.Equal((true, StartLook.Protected), (bench.Home.Ui.Route.IsCertain, bench.Home.Ui.Start.Look));
+        Tell(TunnelCarrying.NotSure);
+        Assert.Equal("OnionHop cannot tell if your apps go through Tor.", bench.Home.Ui.Sentence);
+
+        void Tell(TunnelCarrying carrying) => bench.Tell(now with { Tunnel = carrying });
+    }
+
+    /// <summary>The user has said no to the question for the rights, for example. The button is still there.</summary>
+    [AvaloniaFact]
+    public async Task A_repair_that_fails_is_written_down_and_can_be_tried_again()
+    {
+        await using var bench = await OpenAsync();
+        bench.Tell(Snapshot.Off with { CleanUpNeeded = true, RepairNeeded = true });
+        bench.Connection.NotRepaired = new Reason(ReasonCode.AdminDeclined);
+
+        await PressAsync(bench, HomeAction.Repair);
+
+        Assert.Contains(bench.Log, line => line.Contains(nameof(ReasonCode.AdminDeclined), StringComparison.Ordinal));
+        Assert.Equal(["Repair"], bench.Home.Ui.Buttons.Select(button => button.Text));
     }
 
     /// <summary>Whoever is on a button with the keyboard would lose it, if the page made new ones each second.</summary>
@@ -207,13 +249,14 @@ public sealed class HomeViewModelTests
 
         bench.Home.Choices.Mode = CoverageMode.Computer;
         bench.Settle();
-        Assert.Equal(("Only your browser goes through Tor", "\u201CWhole computer\u201D comes in a later version. The connection goes on as before."), (bench.Home.Ui.Headline, bench.Home.Ui.Sentence));
+        Assert.Equal("Only your browser goes through Tor", bench.Home.Ui.Headline);
+        Assert.EndsWith("The connection goes on as before.", bench.Home.Ui.Sentence, StringComparison.Ordinal);
 
         // Only newer choices count, so this says nothing about the connection.
         bench.Connection.NotTaken = new Reason(ReasonCode.Canceled);
         bench.Home.Choices.Exit = "SE";
         bench.Settle();
-        Assert.StartsWith("\u201CWhole computer\u201D comes in a later version.", bench.Home.Ui.Sentence, StringComparison.Ordinal);
+        Assert.EndsWith("The connection goes on as before.", bench.Home.Ui.Sentence, StringComparison.Ordinal);
 
         bench.Connection.NotTaken = null;
         bench.Home.Choices.Mode = CoverageMode.Browser;

@@ -1,6 +1,7 @@
 using OnionHop.Core.Computer;
 using OnionHop.Core.Log;
 using OnionHop.Platform.Proxy;
+using OnionHop.Platform.Windows;
 
 namespace OnionHop.Platform;
 
@@ -25,7 +26,8 @@ public sealed class ThisComputer : IDisposable
         // The proxy belongs to the computer. So also a preview finds what an installed OnionHop has left, and the other way.
         _systemProxy = SystemProxy.OfThisComputer(ProgramsFolder.Of(preview: false), time);
         Parts = new ComputerParts(
-            package, ProgramsFolder.Of(preview), _systemProxy, _network, SystemProxy.IsListening, OldVersion.IsOpen, SystemLanguages.Read(), ChildPrograms.TieToUs, time,
+            package, ProgramsFolder.Of(preview), _systemProxy, _network, SystemProxy.IsListening, OldVersion.IsOpen, SystemLanguages.Read(),
+            Environment.ProcessPath ?? "", RealPath, ChildPrograms.TieToUs, time,
             line => log(redactor.Clean(line)));
     }
 
@@ -36,4 +38,6 @@ public sealed class ThisComputer : IDisposable
         _network.Dispose();
         _systemProxy.Dispose();
     }
+
+    private static string RealPath(string path) => OperatingSystem.IsWindows() ? WindowsFile.RealPath(path) : path;
 }

@@ -73,6 +73,21 @@ public abstract record WebWay
         internal override Task<Stream> OpenAsync(Destination site, CancellationToken cancel) => WithAsync(site.Host, site.Port, _ => Task.CompletedTask, cancel);
     }
 
+    /// <summary>
+    /// As any other program, for the check of the tunnel. That one knows a site by a made-up address. With a real one nothing
+    /// is sent, because it would go out past Tor. All that a tunnel of OnionHop ever gives out count: the helper changes them
+    /// at each start of its program.
+    /// </summary>
+    internal sealed record IntoTunnel(Func<IPAddress, bool> IsMadeUp) : WebWay
+    {
+        internal override async Task<Stream> OpenAsync(Destination site, CancellationToken cancel)
+        {
+            var addresses = await NameLookup.FindAsync(Dns.GetHostAddressesAsync, site.Host, cancel).ConfigureAwait(false);
+            if (!addresses.All(IsMadeUp)) throw new ReasonException(new Reason(ReasonCode.TunnelNotCarrying, "Names do not come from the tunnel"));
+            return await WithAsync(addresses[0].ToString(), site.Port, _ => Task.CompletedTask, cancel).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>Hidden behind a large website by the bridge program. It always ends at the same service, whatever is asked for.</summary>
     internal sealed record BehindFront(Func<CancellationToken, Task<Stream>> Open) : WebWay
     {

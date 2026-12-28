@@ -3,7 +3,6 @@ using FakeTor;
 using FakeTor.Scripts;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
-using OnionHop.Tests.Engines;
 using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Net;
 
@@ -77,7 +76,7 @@ public sealed class TrafficCheckTests : IAsyncDisposable
         var check = new TrafficCheck([Hangs("one.example")], _web, _time).RunAsync(tor.SocksPort.Port, cancel.Token);
         await cancel.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => check.WaitAsync(FakeTorLab.Patience, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => check.InTimeAsync());
     }
 
     /// <summary>Two good answers always include an address, because only one site tells none.</summary>
@@ -115,11 +114,11 @@ public sealed class TrafficCheckTests : IAsyncDisposable
         var check = new TrafficCheck(pages, _web, _time).RunAsync(tor.SocksPort.Port, TestContext.Current.CancellationToken);
         if (firstRoundHangs)
         {
-            await EngineBench.UntilAsync(() => tor.Requests.Count == 3);
+            await Patience.UntilAsync(() => tor.Requests.Count == 3);
             _time.Advance(TrafficCheck.TimeForRound);
         }
 
-        return (tor, await check.WaitAsync(FakeTorLab.Patience));
+        return (tor, await check.InTimeAsync());
     }
 
     private CheckPage Address(string host, string text) => new(Site(host, text), TrafficCheck.OnlyAddress);

@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
 using OnionHop.Platform.Windows;
@@ -21,14 +20,13 @@ public sealed class TunnelHost : ITunnelHost
     /// </summary>
     internal static readonly TimeSpan CommandLimit = TimeSpan.FromMinutes(3);
 
-    private const int CodeLength = 32;
-
     private readonly IHelperStarter _starter;
+    private readonly HelperQuestion _question;
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _oneQuestion = new(1, 1);
     private HelperTalk? _talk;
 
-    internal TunnelHost(IHelperStarter starter, TimeProvider time) => (_starter, _time) = (starter, time);
+    internal TunnelHost(IHelperStarter starter, TimeProvider time) => (_starter, _question, _time) = (starter, new HelperQuestion(starter), time);
 
     public event Action<HelperEvent>? Happened;
 
@@ -44,8 +42,8 @@ public sealed class TunnelHost : ITunnelHost
         try
         {
             if (_talk is { IsOver: false }) return null;
-            var code = RandomNumberGenerator.GetHexString(CodeLength);
-            var talk = new HelperTalk(new HelperConnection(await _starter.StartAsync(code, cancel).ConfigureAwait(false)), code, happened => Happened?.Invoke(happened), Over);
+            var (code, helper) = await _question.AskAsync(cancel).ConfigureAwait(false);
+            var talk = new HelperTalk(new HelperConnection(helper), code, happened => Happened?.Invoke(happened), Over);
             talk.Begin();
             var refusal = await WelcomeAsync(talk, code, cancel).ConfigureAwait(false);
             if (refusal is null) _talk = talk;
@@ -90,9 +88,13 @@ public sealed class TunnelHost : ITunnelHost
     public async Task<Reason?> RepairAsync(CancellationToken cancel) =>
         await AskPermissionAsync(cancel).ConfigureAwait(false) ?? await TellAsync(new HelperCommand.Repair()).ConfigureAwait(false);
 
+    /// <summary>What a helper of our own has not put back it has said itself.</summary>
+    public bool HasLeftovers() => _talk is not { IsOver: false } && _starter.HasLeftovers();
+
     /// <summary>Tells the helper to undo everything and to end.</summary>
     public async ValueTask DisposeAsync()
     {
+        await _question.DisposeAsync().ConfigureAwait(false);
         if (_talk is not { } talk) return;
 
         // First of all, so that its end surprises nobody.
@@ -162,5 +164,7 @@ public sealed class TunnelHost : ITunnelHost
     private sealed class NoStarter : IHelperStarter
     {
         public Task<Stream> StartAsync(string code, CancellationToken cancel) => throw new ReasonException(new Reason(ReasonCode.NotInThisVersion, "The helper"));
+
+        public bool HasLeftovers() => false;
     }
 }

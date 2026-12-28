@@ -1,8 +1,9 @@
 package io.github.center2055.onionhop.ui.home
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector3D
+import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.TwoWayConverter
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -13,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -21,6 +23,7 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import io.github.center2055.onionhop.ui.components.RowGap
 import io.github.center2055.onionhop.ui.theme.Spacing
 import kotlin.math.sqrt
 import kotlinx.coroutines.CoroutineScope
@@ -28,14 +31,19 @@ import kotlinx.coroutines.launch
 
 private const val BUTTON_SHARE = 0.36f
 
-/** More distance would tear the rows away from the state. */
-private val GAP_MAX = 96.dp
+/** What the button leaves over is shared between above it and below the state, so that both look equally large. */
+private const val GAP_SHARE = 0.4f
+
+/** More distance than this would tear the rows away from the state, so what is left over is above and below it all. */
+private val SHARED_MAX = 240.dp
 
 /** Between the name of the app and the circle beside it. */
 private val NAME_GAP = Spacing.s
 
-/** [top] is where the round button begins, [gap] the free space between the state and the rows. */
-internal data class ColumnFit(val top: Dp, val button: Dp, val gap: Dp)
+internal data class ButtonPlace(val top: Dp, val size: Dp)
+
+/** [gap] is the free space between the state and the rows. */
+internal data class ColumnFit(val button: ButtonPlace, val gap: Dp)
 
 /**
  * The button gets what the texts and rows leave over of the [window], so that nobody has to scroll in the usual
@@ -53,18 +61,19 @@ internal fun fitColumn(window: DpSize, name: DpSize, rest: Dp, smallest: Dp): Co
     val button = minOf(free - Spacing.m, corner.largestCircle(free)).coerceIn(smallest, largest)
     val top = maxOf(Spacing.m, corner.topOf(button))
     val left = (free - top - button).coerceAtLeast(0.dp)
-    val gap = left.coerceAtMost(GAP_MAX)
-    return ColumnFit(top + (left - gap) / 2, button, gap)
+    val shared = left.coerceAtMost(SHARED_MAX)
+    val gap = shared * GAP_SHARE
+    return ColumnFit(ButtonPlace(top + (shared - gap) + (left - shared) / 2, button), gap)
 }
 
 /**
- * What becomes of this fit when the texts change within one state and leave [free], for which alone [wanted] would be
- * right. The button never grows and moves only if it has to, because somebody may be about to press it.
+ * What becomes of this place when the texts leave [free], for which alone [wanted] would be right. The button never
+ * grows and moves only if it has to, because somebody may be about to press it.
  */
-internal fun ColumnFit.keptFor(free: Dp, wanted: ColumnFit): ColumnFit {
-    val button = minOf(button, wanted.button)
-    val top = minOf(top, maxOf(free - button, wanted.top))
-    return ColumnFit(top, button, gap = (free - top - button).coerceIn(0.dp, GAP_MAX))
+internal fun ButtonPlace.keptFor(free: Dp, wanted: ButtonPlace): ButtonPlace {
+    if (top + size <= free) return this
+    val size = minOf(size, wanted.size)
+    return ButtonPlace(top = minOf(top, maxOf(free - size, wanted.top)), size)
 }
 
 /** The corner of the name that is closest to the circle: [x] from the middle of the window, [y] from its top. */
@@ -83,50 +92,82 @@ private class NameCorner(private val x: Dp, private val y: Dp) {
     }
 }
 
-/** Home in one column. The button moves to its new size when the [state] changes. */
+/**
+ * What stands below the button or beside it. [aboveBridge] are those of the [rows] that stand above the line with the
+ * bridge, and [status] is told whether there is room for more than what is needed.
+ */
+internal class HomeParts(
+    val status: @Composable (isRoomy: Boolean) -> Unit,
+    val rows: @Composable () -> Unit,
+    val aboveBridge: @Composable () -> Unit,
+)
+
+/**
+ * Home in one column. The button and the line with the bridge have the place that is right for the [usual] parts and
+ * for the [words] that it usually has, whatever Home shows. Only if the [shown] parts need more room, they give way,
+ * and the button moves to its new place when the [state] changes.
+ */
 @Composable
 internal fun FittingColumn(
     height: Dp,
+    isRoomy: Boolean,
     state: Any,
     name: @Composable () -> Unit,
     button: @Composable () -> Unit,
-    status: @Composable () -> Unit,
-    rows: @Composable () -> Unit,
+    shown: HomeParts,
+    usual: HomeParts,
+    words: @Composable () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val follower = remember(height) { FitFollower(scope) }
+    val follower = remember(height) { PlaceFollower(scope) }
     Layout(
-        contents = listOf(name, button, status, rows),
+        contents = listOf(
+            name, button, { shown.status(isRoomy) }, shown.rows, { Unseen(shown.aboveBridge) },
+            { Unseen { usual.status(isRoomy) } }, { Unseen(usual.rows) }, { Unseen(usual.aboveBridge) }, words,
+        ),
         modifier = Modifier.verticalScroll(rememberScrollState()),
-    ) { (nameParts, buttonParts, statusParts, rowParts), constraints ->
+    ) { parts, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         fun List<Measurable>.measured(limits: Constraints = loose) = map { it.measure(limits) }
 
         val width = constraints.maxWidth
-        val placedName = nameParts.measured()
-        val placedStatus = statusParts.measured()
-        val placedRows = rowParts.measured()
+        val buttonParts = parts[1]
+        val placedName = parts[0].measured()
+        val placedStatus = parts[2].measured()
+        val placedRows = parts[3].measured()
+        val aboveBridge = parts[4].measured().height()
+        val usualStatus = parts[5].measured().height()
+        val usualRows = parts[6].measured().height()
+        val usualAboveBridge = parts[7].measured().height()
+
         val bottom = Spacing.m.roundToPx()
-        val rest = (placedStatus.height() + placedRows.height() + bottom).toDp()
         val widest = width - (Spacing.cardMargin * 2).roundToPx()
-        val wanted = fitColumn(
+        val smallest = buttonParts.maxOf { it.minIntrinsicHeight(widest) }.toDp()
+        val usualSmallest = parts[8].maxOf { it.minIntrinsicHeight(widest) }.toDp()
+        fun fitFor(rest: Dp, smallest: Dp) = fitColumn(
             DpSize(width.toDp(), height),
             DpSize((placedName.maxOfOrNull { it.width } ?: 0).toDp(), placedName.height().toDp()),
-            rest,
-            smallest = buttonParts.maxOf { it.minIntrinsicHeight(widest) }.toDp(),
+            rest, smallest,
         )
-        val fit = follower.follow(wanted, height - rest, state)
-        val shown = follower.shown
-        val placedButton = buttonParts.measured(loose.copy(minHeight = shown.button.roundToPx(), maxWidth = widest))
+        val home = fitFor((usualStatus + usualRows + bottom).toDp(), maxOf(smallest, usualSmallest))
+        val rest = (placedStatus.height() + placedRows.height() + bottom).toDp()
+        val end = follower.follow(home.button.keptFor(height - rest, fitFor(rest, smallest).button), height - rest, state)
+        val now = follower.now
+        val placedButton = buttonParts.measured(loose.copy(minHeight = now.size.toPx().toInt(), maxWidth = widest))
 
-        val statusTop = shown.top.roundToPx() + placedButton.height()
+        val statusTop = now.top.roundToPx() + placedButton.height()
         // While the button still moves, the rows are already where they stay.
-        val rowsTop = maxOf(statusTop, (fit.top + fit.button + fit.gap).roundToPx()) + placedStatus.height()
+        val lastStatusTop = maxOf(statusTop, end.top.roundToPx() + end.size.toPx().toInt())
+        fun Int.withGap() = if (this == 0) 0 else this + RowGap.roundToPx()
+        val usualRowsTop = (home.button.top + home.button.size + home.gap).roundToPx() + usualStatus
+        val rowsTop = (usualRowsTop + usualAboveBridge.withGap() - aboveBridge.withGap())
+            .coerceAtMost(height.roundToPx() - bottom - placedRows.height())
+            .coerceAtLeast(lastStatusTop + placedStatus.height())
         layout(width, maxOf(rowsTop + placedRows.height() + bottom, height.roundToPx())) {
             fun List<Placeable>.placeAt(y: Int) = forEach {
                 it.placeRelative(Alignment.CenterHorizontally.align(it.width, width, LayoutDirection.Ltr), y)
             }
-            placedButton.placeAt(shown.top.roundToPx())
+            placedButton.placeAt(now.top.roundToPx())
             placedName.forEach { it.placeRelative(0, 0) }
             placedStatus.placeAt(statusTop)
             placedRows.placeAt(rowsTop)
@@ -134,31 +175,35 @@ internal fun FittingColumn(
     }
 }
 
+/** For what is only measured and never placed. Screen readers must not find it. */
+@Composable
+internal fun Unseen(content: @Composable () -> Unit) = Box(Modifier.clearAndSetSemantics {}) { content() }
+
 private fun List<Placeable>.height() = maxOfOrNull { it.height } ?: 0
 
-/** Animates from the fit of one state to that of the next. */
-private class FitFollower(private val scope: CoroutineScope) {
-    private var animated: Animatable<ColumnFit, *>? = null
-    private var target: ColumnFit? = null
+/** Animates the button from its place in one state to that in the next. */
+private class PlaceFollower(private val scope: CoroutineScope) {
+    private var animated: Animatable<ButtonPlace, *>? = null
+    private var target: ButtonPlace? = null
     private var state: Any? = null
 
-    val shown: ColumnFit get() = checkNotNull(animated).value
+    val now: ButtonPlace get() = checkNotNull(animated).value
 
     /** Returns where it is going. */
-    fun follow(wanted: ColumnFit, free: Dp, state: Any): ColumnFit {
+    fun follow(wanted: ButtonPlace, free: Dp, state: Any): ButtonPlace {
         val last = target
         val next = if (last != null && state == this.state) last.keptFor(free, wanted) else wanted
         this.state = state
         target = next
-        val fit = animated ?: Animatable(next, FitConverter).also { animated = it }
-        if (last != null && next != last) scope.launch { fit.animateTo(next) }
+        val place = animated ?: Animatable(next, PlaceConverter).also { animated = it }
+        if (last != null && next != last) scope.launch { place.animateTo(next) }
         return next
     }
 
     private companion object {
-        val FitConverter = TwoWayConverter<ColumnFit, AnimationVector3D>(
-            { AnimationVector3D(it.top.value, it.button.value, it.gap.value) },
-            { ColumnFit(it.v1.dp, it.v2.dp, it.v3.dp) },
+        val PlaceConverter = TwoWayConverter<ButtonPlace, AnimationVector2D>(
+            { AnimationVector2D(it.top.value, it.size.value) },
+            { ButtonPlace(it.v1.dp, it.v2.dp) },
         )
     }
 }

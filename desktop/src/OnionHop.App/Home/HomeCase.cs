@@ -1,6 +1,7 @@
 using OnionHop.App.Shell;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
 using OnionHop.Tunnel;
 
@@ -97,11 +98,17 @@ internal sealed record HomeCase(Snapshot Now, AppSettings Settings, HomeFacts Fa
     public bool HasDirectApps => Covered == Covered.Computer && Rules.Any(rule => rule.Path == TrafficPath.Direct);
 
     public bool HasDirectSites => IsInTunnel
-        && (Settings.Get(SettingsRegistry.Sites).Any(rule => rule.Path == TrafficPath.Direct)
-            || (Settings.Get(SettingsRegistry.MyCountryDirect) && Settings.Get(SettingsRegistry.BridgeCountry) is not null));
+        && (Settings.Get(SettingsRegistry.Sites).Any(rule => rule.Path == TrafficPath.Direct && (!LacksLists || rule.Kind is SiteKind.Domain or SiteKind.AddressRange))
+            || (Settings.Get(SettingsRegistry.MyCountryDirect) && Settings.Get(SettingsRegistry.BridgeCountry) is not null && !LacksLists));
 
     /// <summary>The rules for websites are left out, because only a tunnel sees where a program goes.</summary>
     public bool HasUnusedSites => Facts.Unused.Any(unused => unused.Why == WhyUnused.NeedsTunnel);
+
+    /// <summary>The rules for whole countries and kinds of websites do nothing yet, so nothing goes past Tor because of them either.</summary>
+    public bool LacksLists => Facts.Unused.Any(unused => unused.Why == WhyUnused.ListsComeLater);
+
+    /// <summary>What this version cannot do yet: on Windows only the block, elsewhere the whole tunnel.</summary>
+    public bool LacksOnlyBlock => Facts.System == SystemKind.Windows;
 
     /// <summary>The block also stands while connected, but as long as the tunnel does too it stops nothing that anybody wants.</summary>
     public bool IsBlocked => Now.TrafficBlocked && (!IsOn || IsTunnelAway);

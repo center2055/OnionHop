@@ -1,5 +1,7 @@
 using System.Reflection;
 using OnionHop.Core;
+using OnionHop.Helper;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Tests;
 
@@ -41,6 +43,10 @@ public sealed class ContractsTests
         ["WindowsSetup.CommandLineFolder"] = @"Programs\OnionHop CLI",
 
         ["MacApp.BundleId"] = "com.onionhop.v3",
+
+        ["WindowsHelper.FirewallRule"] = "OnionHop tunnel",
+        ["WindowsHelper.ProgramsFolder"] = @"OnionHop\core",
+        ["WindowsHelper.DataFolder"] = @"OnionHop\helper",
 
         ["TorOnlyMode.RuleGroup"] = "OnionHop Tor-only mode",
         ["TorOnlyMode.RuleNamePrefix"] = "OnionHop Tor-only mode: ",
@@ -162,6 +168,19 @@ public sealed class ContractsTests
         var old = ConstantsOf(typeof(Contracts.OldVersion)).Select(constant => constant.Value);
 
         Assert.Empty(ConstantsOf(typeof(Contracts.SettingsFiles)).Select(constant => constant.Value).Intersect(old));
+    }
+
+    /// <summary>The helper knows nothing of the app, so it has names of its own for the same things.</summary>
+    [Fact]
+    public void The_uninstaller_finds_what_the_helper_has_left()
+    {
+        var folders = new ProtectedFolders("programs");
+
+        Assert.Equal(CleanUp.FirewallRule, Contracts.WindowsHelper.FirewallRule);
+        Assert.Equal(Below(Contracts.WindowsHelper.ProgramsFolder), folders.Core);
+        Assert.Equal(Below(Contracts.WindowsHelper.DataFolder), folders.HelperData);
+
+        static string Below(string folder) => Path.Combine(["programs", .. folder.Split('\\')]);
     }
 
     private static IEnumerable<KeyValuePair<string, object>> ConstantsOf(Type type, string prefix = "") => type

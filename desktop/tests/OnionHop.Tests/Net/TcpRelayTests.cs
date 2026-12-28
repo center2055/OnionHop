@@ -22,12 +22,12 @@ public sealed class TcpRelayTests
         var running = relay.RunAsync(relay.SendAllAsync, TestContext.Current.CancellationToken);
 
         await program.SendAsync("question"u8.ToArray(), TestContext.Current.CancellationToken);
-        await way.Refused.Task.WaitAsync(FakeTorLab.Patience, TestContext.Current.CancellationToken);
+        await way.Refused.Task.InTimeAsync();
         await Task.Delay(50, TestContext.Current.CancellationToken);
         await tor.SendAsync("answer"u8.ToArray(), TestContext.Current.CancellationToken);
         tor.Shutdown(SocketShutdown.Both);
 
-        await running.WaitAsync(FakeTorLab.Patience, TestContext.Current.CancellationToken);
+        await running.InTimeAsync();
         client.Shutdown(SocketShutdown.Send);
         Assert.Equal("answer".Length, await program.ReceiveAsync(new byte[100], TestContext.Current.CancellationToken));
     }
@@ -48,12 +48,12 @@ public sealed class TcpRelayTests
         for (var part = 0; part < 4; part++)
         {
             await tor.SendAsync("x"u8.ToArray(), cancel);
-            Assert.Equal(1, await program.ReceiveAsync(new byte[1], cancel).AsTask().WaitAsync(FakeTorLab.Patience, cancel));
+            Assert.Equal(1, await program.ReceiveAsync(new byte[1], cancel).AsTask().InTimeAsync());
             time.Advance(TcpRelay.LongestSilence * 0.7);
         }
 
         time.Advance(TcpRelay.LongestSilence);
-        await running.WaitAsync(FakeTorLab.Patience, cancel);
+        await running.InTimeAsync();
     }
 
     private static async Task<(Socket One, Socket Other)> PairAsync()

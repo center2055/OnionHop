@@ -13,7 +13,7 @@ namespace OnionHop.App.Shell;
 /// <param name="show">Shows a state that does not come from the connection.</param>
 /// <param name="asksBefore">True: the user has to answer something first, and is being asked now.</param>
 internal sealed class StartStop(
-    Func<Snapshot> now, Func<bool, ConnectionRequest> request, Func<ConnectionRequest, Task> connect, Func<Task> disconnect, Action<Snapshot> show, Func<bool> asksBefore)
+    Func<Snapshot> now, Func<bool, ConnectionRequest> request, Func<ConnectionRequest, Task> connect, Func<Task> disconnect, Action<ConnectionState> show, Func<bool> asksBefore)
 {
     /// <summary>What the word on the button says. A press that comes too late, when it already says something else, does nothing.</summary>
     /// <param name="connects">Whether the word meant to connect.</param>
@@ -34,7 +34,7 @@ internal sealed class StartStop(
         catch (ReasonException error)
         {
             // The connection has never heard of this wish, but the user has to see why nothing happens.
-            show(now() with { State = new ConnectionState.Failed(FailureReport.Of(error.Reason)) });
+            show(new ConnectionState.Failed(FailureReport.Of(error.Reason)));
         }
         catch (ObjectDisposedException)
         {

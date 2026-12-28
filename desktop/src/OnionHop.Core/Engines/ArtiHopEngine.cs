@@ -78,7 +78,7 @@ public sealed class ArtiHopEngine(EngineParts parts, Func<string, bool> hasExit)
         writer.Write(ArtiHopConfig.Write(start, data, TransportPrograms.FullPath(parts.Folders, System)));
     }
 
-    private static string ProgramIn(EngineFolders folders, SystemKind system) => Path.Combine(folders.ArtiHop, system.ProgramFile("artihop"));
+    internal static string ProgramIn(EngineFolders folders, SystemKind system) => Path.Combine(folders.ArtiHop, system.ProgramFile("artihop"));
 
     internal static ProgramStart Describe(EngineFolders folders, IEnumerable<string> arguments, SystemKind system)
     {

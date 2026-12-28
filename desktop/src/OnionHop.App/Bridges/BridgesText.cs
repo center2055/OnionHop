@@ -3,11 +3,13 @@ using OnionHop.App.Home;
 using OnionHop.App.Languages;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
 
 namespace OnionHop.App.Bridges;
 
 /// <summary>What the page is about right now.</summary>
+/// <param name="System">Some sentences are not the same on every system.</param>
 /// <param name="Now">The connection.</param>
 /// <param name="Settings">What the user has chosen.</param>
 /// <param name="Own">Their list.</param>
@@ -17,9 +19,9 @@ namespace OnionHop.App.Bridges;
 /// <param name="News">What has just happened to the list. Null: nothing.</param>
 /// <param name="Chosen">In the list.</param>
 /// <param name="IsCopied">Just now.</param>
-internal sealed record BridgesCase(Snapshot Now, AppSettings Settings, OwnBridges Own, bool IsPublic, int Listed, ScanState? Scan, Foot? News, ImmutableArray<OwnBridge> Chosen, bool IsCopied)
+internal sealed record BridgesCase(SystemKind System, Snapshot Now, AppSettings Settings, OwnBridges Own, bool IsPublic, int Listed, ScanState? Scan, Foot? News, ImmutableArray<OwnBridge> Chosen, bool IsCopied)
 {
-    public HomeCase Home => new(Now, Settings, new HomeFacts());
+    public HomeCase Home => new(Now, Settings, new HomeFacts { System = System });
 
     /// <summary>Of the list that the page shows.</summary>
     public ScanState? ScanHere => Scan?.IsPublic == IsPublic ? Scan : null;

@@ -8,9 +8,6 @@ internal static class BridgeChanges
 {
     public static HashSet<string> Identities(this IEnumerable<OwnBridge> bridges) => [.. bridges.Select(bridge => bridge.Identity)];
 
-    public static OwnBridges WithTests(this OwnBridges list, IReadOnlyDictionary<string, LastTest> tests) =>
-        list.Each(bridge => tests.TryGetValue(bridge.Identity, out var test) ? bridge with { Test = test } : bridge);
-
     public static OwnBridges Switched(this OwnBridges list, IReadOnlySet<string> which, bool isOn) =>
         list.Each(bridge => which.Contains(bridge.Identity) ? bridge with { IsOn = isOn } : bridge);
 

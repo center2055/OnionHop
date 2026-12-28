@@ -9,7 +9,6 @@ using OnionHop.Core.Planning;
 using OnionHop.Core.Runtime;
 using OnionHop.Tests.Bridges.Supply;
 using OnionHop.Tests.Fakes;
-using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Net;
 
 namespace OnionHop.Tests.Connecting;
@@ -90,7 +89,7 @@ public sealed class JoinedConnectionTests : IAsyncLifetime
     {
         await ConnectAsync("RU");
         await PassAsync(30);
-        await UntilAsync(() => _whole.Supply.RenewedAt is not null);
+        await Patience.UntilAsync(() => _whole.Supply.RenewedAt is not null);
 
         string[] lists = [.. PublicLists.Kinds.Select(kind => $"{SupplyBench.GitHub}{PublicLists.NameOf(kind)}_tested.txt")];
         Assert.Equal([SupplyBench.Map, .. lists, SupplyBench.BuiltIn, SupplyBench.Settings], _loaded);
@@ -125,7 +124,7 @@ public sealed class JoinedConnectionTests : IAsyncLifetime
             Bridges = new BridgeChoice(policy, kind, [], [], ViaAmpCache: false, country),
             Expert = _whole.Request.Expert with { SocksPort = _tor.Port },
         });
-        await _whole.UntilAsync(shot => shot.State is ConnectionState.Connected, FakeTorLab.Patience);
+        await _whole.UntilAsync(shot => shot.State is ConnectionState.Connected);
     }
 
     /// <summary>In small steps, because one timer after the other has to begin.</summary>
@@ -136,12 +135,6 @@ public sealed class JoinedConnectionTests : IAsyncLifetime
             _pages.Time.Advance(TimeSpan.FromSeconds(1));
             await Task.Delay(1, TestContext.Current.CancellationToken);
         }
-    }
-
-    private static async Task UntilAsync(Func<bool> isIt)
-    {
-        using var limit = new CancellationTokenSource(FakeTorLab.Patience);
-        while (!isIt()) await Task.Delay(5, limit.Token);
     }
 
     private Task<T> NoteAsync<T>(string what, T answer)

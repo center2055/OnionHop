@@ -8,6 +8,7 @@ import io.github.center2055.onionhop.connect.ScanPhase
 import io.github.center2055.onionhop.connect.ScanState
 import io.github.center2055.onionhop.connect.obfs4
 import io.github.center2055.onionhop.connect.snowflake
+import io.github.center2055.onionhop.connect.vanilla
 import io.github.center2055.onionhop.connect.webtunnel
 import java.time.Instant
 import java.time.ZoneId
@@ -44,6 +45,19 @@ class ScanTextTest {
         val scan = ScanState(ScanPhase.SIGN_IN, 12, silent, ignoresSignIn = true)
         assertEquals(R.string.scan_nothing, scan.obstacle())
         assertEquals("still not the fault of the bridges", emptyList<Any>(), scan.reliable)
+    }
+
+    @Test
+    fun `offers other ways if only vanilla bridges answered, but not if the user asked for those alone`() {
+        val living = CheckedBridge(vanilla(1), answered = true, millis = 62)
+        val scan = ScanState(ScanPhase.DONE, 13, silent + living)
+        assertTrue(scan.foundOnlyVanilla)
+        assertNull("one has answered", scan.obstacle())
+        for (results in listOf(listOf(living), silent, scan.results + answer)) {
+            assertFalse(scan.copy(results = results).foundOnlyVanilla)
+        }
+        assertFalse(scan.copy(phase = ScanPhase.RUNNING).foundOnlyVanilla)
+        assertFalse(scan.copy(phase = ScanPhase.STOPPED).foundOnlyVanilla)
     }
 
     @Test

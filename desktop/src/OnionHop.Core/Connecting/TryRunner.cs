@@ -9,8 +9,11 @@ namespace OnionHop.Core.Connecting;
 /// <param name="Engine">The program that speaks Tor.</param>
 /// <param name="Plan">The tries in their order.</param>
 /// <param name="Start">How the engine starts. The bridges come from the try.</param>
+/// <param name="LookAround">
+/// After a first try that looks blocked: what is still worth a try. The plan has a problem if that is nothing.
+/// </param>
 /// <param name="Show">Gets all tries so far, how many there are to be, and whether Tor is ready already.</param>
-internal sealed record Round(ITorEngine Engine, AttemptPlan Plan, EngineStart Start, Action<ImmutableArray<Attempt>, int, bool> Show);
+internal sealed record Round(ITorEngine Engine, AttemptPlan Plan, EngineStart Start, Func<Attempt, CancellationToken, Task<AttemptPlan>> LookAround, Action<ImmutableArray<Attempt>, int, bool> Show);
 
 /// <summary>An engine through which real data comes.</summary>
 /// <param name="Session">The engine.</param>
@@ -39,25 +42,58 @@ internal sealed class TryRunner(ConnectionParts parts, EngineSlot slot, WayFinde
     public async Task<RoundEnd> RunAsync(Round round, CancellationToken stop)
     {
         var tries = round.Plan.Attempts.ToList();
+        var putOff = new List<PlannedAttempt>();
         var ended = ImmutableArray<Attempt>.Empty;
         for (var i = 0; i < tries.Count; i++)
         {
             var (before, planned) = (ended, tries[i]);
-            var (end, link) = await TryAsync(round, planned, i + 1, (attempt, isReady) => round.Show(before.Add(attempt), tries.Count, isReady), stop).ConfigureAwait(false);
+            var (end, link, isPutOff) = await TryAsync(round, planned, i + 1, OthersWait(i), (attempt, isReady) => round.Show(before.Add(attempt), tries.Count + putOff.Count, isReady), stop).ConfigureAwait(false);
             ended = ended.Add(end);
             ways.Remember(end);
             if (link is not null) return new RoundEnd(link, null);
 
             await slot.StopAsync().ConfigureAwait(false);
             if (ReasonTable.Of(end.Reason!.Code).EndsTries) return RoundEnd.Failed(end.Reason);
+            if (isPutOff)
+            {
+                putOff.Add(planned);
+                continue;
+            }
+
             var ofThisKind = ended.Count(attempt => attempt.Way.Transport == end.Way.Transport);
-            if (ways.Again(planned, end, ofThisKind) is { } again) tries.Insert(i + 1, again);
+            if (ways.Again(planned, end, ofThisKind) is { } again)
+            {
+                tries.Insert(i + 1, again);
+                continue;
+            }
+
+            if (i == 0 && tries.Count > 1 && LooksBlocked(end))
+            {
+                var rest = await round.LookAround(end, stop).ConfigureAwait(false);
+                if (rest.Problem is { } nobody) return RoundEnd.Failed(nobody);
+                tries = [planned, .. rest.Attempts];
+            }
+
+            // Before those that were silent in the test, and before the direct way where that is the last hope.
+            if (OthersWait(i)) continue;
+            tries.InsertRange(i + 1, putOff);
+            putOff.Clear();
         }
 
         return RoundEnd.Failed(ended.MaxBy(attempt => attempt.Percent)!.Reason!);
+
+        // A kind of bridge that has answered the test comes for the first time after this try.
+        bool OthersWait(int now) => tries.Skip(now + 1).Any(other => ways.HasAnswered(other.Way.Transport) && !tries.Take(now + 1).Any(had => had.Way.Transport == other.Way.Transport));
     }
 
-    private async Task<(Attempt End, Link? Link)> TryAsync(Round round, PlannedAttempt planned, int number, Action<Attempt, bool> show, CancellationToken stop)
+    /// <summary>
+    /// Nobody has answered, or only a relay that the censor has missed. Then Tor hangs before it has the list of the others.
+    /// </summary>
+    private static bool LooksBlocked(Attempt end) =>
+        end.Reason!.Code is ReasonCode.NothingAnswered or ReasonCode.NoConnectionToBridge or ReasonCode.HandshakeNotFinished
+        || end.Reason.Code == ReasonCode.DownloadStalled && end.Reached < BootstrapStage.Relays;
+
+    private async Task<(Attempt End, Link? Link, bool IsPutOff)> TryAsync(Round round, PlannedAttempt planned, int number, bool othersWait, Action<Attempt, bool> show, CancellationToken stop)
     {
         var started = parts.Time.GetTimestamp();
         var attempt = new Attempt(
@@ -65,10 +101,11 @@ internal sealed class TryRunner(ConnectionParts parts, EngineSlot slot, WayFinde
             planned.Bridges.Length, ways.AnsweredOf(planned), AttemptResult.Running, Reason: null);
         Show(attempt, isReady: false);
         Reason? reason;
+        var isPutOff = false;
         try
         {
             var session = await StartAsync(round, planned, stop).ConfigureAwait(false);
-            reason = await FollowAsync(session, planned, planned.BudgetIsExact ? started : parts.Time.GetTimestamp(), Reached, stop).ConfigureAwait(false);
+            (reason, isPutOff) = await FollowAsync(session, planned, planned.BudgetIsExact ? started : parts.Time.GetTimestamp(), othersWait, Reached, stop).ConfigureAwait(false);
             if (reason is null)
             {
                 Show(attempt, isReady: true);
@@ -77,7 +114,7 @@ internal sealed class TryRunner(ConnectionParts parts, EngineSlot slot, WayFinde
                 if (reason is null)
                 {
                     Show(attempt with { Result = AttemptResult.Works }, isReady: true);
-                    return (attempt, new Link(session, planned.Way, parts.Time.GetUtcNow(), seen));
+                    return (attempt, new Link(session, planned.Way, parts.Time.GetUtcNow(), seen), false);
                 }
 
                 async Task<Reason?> CheckAsync(CancellationToken cancel)
@@ -99,9 +136,9 @@ internal sealed class TryRunner(ConnectionParts parts, EngineSlot slot, WayFinde
         }
 
         Show(attempt with { Result = AttemptResult.Failed, Reason = Explained(reason, attempt) }, isReady: false);
-        return (attempt, null);
+        return (attempt, null, isPutOff);
 
-        void Reached(int percent) => Show(attempt with { Percent = percent, Reached = BootstrapStages.Of(percent) }, isReady: false);
+        void Reached(int percent) => Show(attempt with { Percent = percent, Reached = BootstrapStages.Of(percent, planned.Way.Transport) }, isReady: false);
 
         void Show(Attempt now, bool isReady)
         {
@@ -117,8 +154,8 @@ internal sealed class TryRunner(ConnectionParts parts, EngineSlot slot, WayFinde
         return await slot.StartAsync(round.Engine, round.Start with { Bridges = planned.Bridges }, over.Token).ConfigureAwait(false);
     }
 
-    /// <summary>Until the engine is ready or <see cref="AttemptDeadline"/> ends the try. Null: it is ready.</summary>
-    private async Task<Reason?> FollowAsync(ITorSession session, PlannedAttempt planned, long begun, Action<int> reached, CancellationToken stop)
+    /// <summary>Until the engine is ready or <see cref="AttemptDeadline"/> ends the try. No reason: it is ready.</summary>
+    private async Task<(Reason? Reason, bool IsPutOff)> FollowAsync(ITorSession session, PlannedAttempt planned, long begun, bool othersWait, Action<int> reached, CancellationToken stop)
     {
         using var over = CancellationTokenSource.CreateLinkedTokenSource(stop);
         using var clock = new PeriodicTimer(Second, parts.Time);
@@ -134,18 +171,19 @@ internal sealed class TryRunner(ConnectionParts parts, EngineSlot slot, WayFinde
                 stop.ThrowIfCancellationRequested();
                 if (next.IsCompleted)
                 {
-                    if (!await next.ConfigureAwait(false)) return await session.Exited.WaitAsync(stop).ConfigureAwait(false);
+                    if (!await next.ConfigureAwait(false)) return (await session.Exited.WaitAsync(stop).ConfigureAwait(false), false);
                     if (reports.Current.Percent > now.Percent) moved = parts.Time.GetTimestamp();
                     now = reports.Current with { Percent = Math.Max(now.Percent, reports.Current.Percent) };
                     reached(now.Percent);
-                    if (now.Percent >= 100) return null;
+                    if (now.Percent >= 100) return (null, false);
                     next = reports.MoveNextAsync().AsTask();
                 }
 
                 if (tick.IsCompleted) tick = clock.WaitForNextTickAsync(over.Token).AsTask();
-                if (AttemptDeadline.Decide(planned, parts.Time.GetElapsedTime(begun), now.Percent, parts.Time.GetElapsedTime(moved)) == DeadlineDecision.End)
+                var decision = AttemptDeadline.Decide(planned, parts.Time.GetElapsedTime(begun), now.Percent, parts.Time.GetElapsedTime(moved), othersWait);
+                if (decision is DeadlineDecision.End or DeadlineDecision.LetOthersFirst)
                 {
-                    return now.Problem ?? new Reason(BootstrapStages.Of(now.Percent).WhenStuck(), $"Stopped at {now.Percent} percent");
+                    return (now.Problem ?? new Reason(BootstrapStages.Of(now.Percent, planned.Way.Transport).WhenStuck(), $"Stopped at {now.Percent} percent"), decision == DeadlineDecision.LetOthersFirst);
                 }
             }
         }

@@ -17,7 +17,6 @@ internal sealed class RealConnection : IConnection
 {
     private readonly ThisComputer _computer;
     private readonly BridgeSupply _supply;
-    private readonly BridgeScan _scan;
     private readonly TunnelHost _helper;
     private readonly ConnectionService _service;
 
@@ -25,7 +24,6 @@ internal sealed class RealConnection : IConnection
     {
         _computer = new ThisComputer(AppContext.BaseDirectory, isPreview, time, log);
         _supply = new BridgeSupply(_computer.Parts, data);
-        _scan = new BridgeScan(_computer.Parts);
         _helper = TunnelHost.OfThisComputer(time);
         _service = new ConnectionService(_computer.Parts with { Detail = detail }, data, _supply, _helper);
     }
@@ -63,18 +61,19 @@ internal sealed class RealConnection : IConnection
     public ImmutableArray<BridgeLine> BridgesToSearch(string? country) => _supply.ToSearch(country);
 
     public Task<BridgeTestReport> TestBridgesAsync(IEnumerable<BridgeLine> bridges, TestLimits limits, UpstreamProxy? proxy, Action<TestedBridge> tell, CancellationToken cancel) =>
-        _scan.RunAsync(bridges, limits, proxy, tell, cancel);
+        _supply.TestAsync(bridges, limits, proxy, tell, cancel);
 
     public async Task<bool> HasSystemProxyAsync() => await _computer.Parts.SystemProxy.ReadAsync(CancellationToken.None) is not null;
 
     public Task CleanUpAsync() => _service.CleanUpAsync();
+
+    public Task<Reason?> RepairAsync() => _service.RepairAsync();
 
     public async ValueTask DisposeAsync()
     {
         await _service.DisposeAsync();
         await _helper.DisposeAsync();
         await _supply.DisposeAsync();
-        await _scan.DisposeAsync();
         _computer.Dispose();
     }
 

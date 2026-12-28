@@ -256,7 +256,7 @@ public sealed class ProgramTests : IAsyncDisposable
     {
         while (true)
         {
-            string? line = await process.StandardOutput.ReadLineAsync().WaitAsync(FakeTorLab.Patience);
+            string? line = await process.StandardOutput.ReadLineAsync().InTimeAsync();
             Assert.NotNull(line);
             if (line.Contains(part, StringComparison.Ordinal))
                 return line;
@@ -265,7 +265,7 @@ public sealed class ProgramTests : IAsyncDisposable
 
     private static async Task<int> ExitCodeAsync(Process process)
     {
-        await process.WaitForExitAsync().WaitAsync(FakeTorLab.Patience);
+        await process.WaitForExitAsync().InTimeAsync();
         return process.ExitCode;
     }
 

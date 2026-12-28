@@ -61,20 +61,13 @@ public sealed class BridgeTestReportTests
     public void The_page_warns_when_fewer_than_one_in_five_answer_74(int silent, bool isDoubtful) =>
         Assert.Equal(isDoubtful, Report([Works(1, 100), .. Enumerable.Range(2, silent).Select(Silent)]).IsDoubtful);
 
-    /// <summary>Without a network, or behind a firewall, the silence of a bridge says nothing about it.</summary>
-    [Theory]
-    [InlineData(null, 2)]
-    [InlineData(ReasonCode.NoNetwork, 1)]
-    [InlineData(ReasonCode.TransportBlockedLocally, 1)]
-    public void A_silence_is_only_kept_if_nothing_is_wrong_here(ReasonCode? problem, int kept)
+    /// <summary>If somebody was asked and nobody has answered, a connect looks whether there is any internet.</summary>
+    [Fact]
+    public void The_plan_hears_how_many_were_asked()
     {
-        var report = Report(Works(1, 100), Silent(2), new TestedBridge(Sample.Line(Sample.Obfs4(3)), TestAnswer.NotAsked)) with { Problem = problem is { } code ? new Reason(code) : null };
-
-        var toKeep = report.ToKeep(DateTimeOffset.UnixEpoch);
-
-        Assert.Equal(kept, toKeep.Count);
-        Assert.Equal(new LastTest(DateTimeOffset.UnixEpoch, Worked: true, 100), toKeep[Sample.Line(Sample.Obfs4(1)).Identity]);
-        if (kept == 2) Assert.False(toKeep[Sample.Line(Sample.Obfs4(2)).Identity].Worked);
+        Assert.Equal(9, Report([.. Enumerable.Range(1, 9).Select(Silent)]).ForPlan().Asked);
+        Assert.Equal(2, Report(Works(1, 100), Silent(2)).ForPlan().Asked);
+        Assert.Equal(0, Report(new TestedBridge(Sample.Line(Sample.Obfs4(1)), TestAnswer.NotAsked)).ForPlan().Asked);
     }
 
     /// <summary>With three own bridges the page can say that none answers, and all three stay.</summary>
@@ -88,13 +81,28 @@ public sealed class BridgeTestReportTests
         Assert.Empty(report.ForPlan().Silent);
     }
 
-    [Fact]
-    public void A_result_is_kept_only_when_the_bridge_was_asked()
+    /// <summary>Else a wrong clock or a bridge program that does not start would mark all bridges of the user as dead.</summary>
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(ReasonCode.ClockWrong, true)]
+    [InlineData(ReasonCode.TransportBlockedLocally, true)]
+    public void Silence_is_kept_only_if_nothing_is_wrong_here(ReasonCode? problem, bool isOldResultLeft)
     {
-        var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        Assert.Equal(new LastTest(now, true, 80), Works(1, 80).ToKeep(now));
-        Assert.Equal(new LastTest(now, false, null), Silent(1).ToKeep(now));
-        Assert.Null(new TestedBridge(Sample.Line(Sample.Obfs4()), TestAnswer.NotAsked).ToKeep(now));
+        var (before, now) = (new LastTest(DateTimeOffset.UnixEpoch, true, 7), new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var own = OwnBridges.Empty.Add(Enumerable.Range(1, 4).Select(number => new OwnBridge(Sample.Obfs4(number), Test: before)));
+        var report = new BridgeTestReport([Works(1, 80), Silent(2), new TestedBridge(Sample.Line(Sample.Obfs4(3)), TestAnswer.NotAsked)], [], problem is { } code ? new Reason(code) : null);
+        Assert.Equal([new LastTest(now, true, 80), isOldResultLeft ? before : new LastTest(now, false), before, before], own.WithTests(report.ToKeep(now)).All.Select(bridge => bridge.Test));
+    }
+
+    [Theory]
+    [InlineData(false, ReasonCode.NothingGetsOut)]
+    [InlineData(true, null)]
+    public void Without_a_way_out_silence_says_nothing_about_a_bridge(bool hasAnswer, ReasonCode? problem)
+    {
+        var report = new BridgeTestReport([hasAnswer ? Works(1, 80) : Silent(1), Silent(2)], ["dead.example"], null).WithoutInternet();
+        Assert.Equal([hasAnswer ? TestAnswer.Works : TestAnswer.NotAsked, TestAnswer.NotAsked], report.Bridges.Select(tested => tested.Answer));
+        Assert.Empty(report.DeadFronts);
+        Assert.Equal(problem, report.Problem?.Code);
     }
 
     private static BridgeTestReport Report(params TestedBridge[] bridges) => new([.. bridges], [], null);

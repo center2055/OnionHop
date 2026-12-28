@@ -1,6 +1,5 @@
 using FakeTor.Scripts;
 using OnionHop.Core.Connecting;
-using OnionHop.Tests.FakeTorTests;
 
 namespace OnionHop.Tests.Engines;
 
@@ -61,7 +60,7 @@ public sealed class ExitChangeTests : SessionTests
 
         // From the start on: Tor itself would wait without a word.
         session = await Bench.StartAsync(Site, Starts.Direct(Bench.Port) with { Route = new RouteChoice(null, pin) });
-        if (expected is not null) Assert.Equal(expected, await session.Exited.WaitAsync(FakeTorLab.Patience, Cancel));
+        if (expected is not null) Assert.Equal(expected, await session.Exited.InTimeAsync());
         else await EngineBench.ReachesAsync(session, 100);
     }
 
@@ -70,9 +69,9 @@ public sealed class ExitChangeTests : SessionTests
     {
         var script = Good with { Relays = [.. Good.Relays, new TorRelay("bad", Starts.Print, "203.0.113.9", "de", "Exit", "BadExit", "Running", "Valid")] };
         var asExit = await Bench.StartAsync(script, Starts.Direct(Bench.Port) with { Route = new RouteChoice(null, new RelayPin.Relay(Starts.Print)) });
-        Assert.Equal(ReasonCode.PinnedExitUnavailable, (await asExit.Exited.WaitAsync(FakeTorLab.Patience, Cancel)).Code);
+        Assert.Equal(ReasonCode.PinnedExitUnavailable, (await asExit.Exited.InTimeAsync()).Code);
         var asFirst = await Bench.StartAsync(script, Starts.Direct(Bench.Port) with { Route = new RouteChoice(new RelayPin.Relay(Starts.Print), null) });
-        Assert.Equal(ReasonCode.PinnedFirstRelayUnavailable, (await asFirst.Exited.WaitAsync(FakeTorLab.Patience, Cancel)).Code);
+        Assert.Equal(ReasonCode.PinnedFirstRelayUnavailable, (await asFirst.Exited.InTimeAsync()).Code);
     }
 
     /// <summary>The user has changed their mind before Tor had the list of relays, so the old choice must not end it.</summary>
@@ -106,7 +105,7 @@ public sealed class ExitChangeTests : SessionTests
         var session = await Bench.StartAsync(script, Starts.Direct(Bench.Port) with { Route = new RouteChoice(null, new RelayPin.Relay(Starts.Print)) });
         Assert.NotNull(await session.ChangeExitAsync(new RelayPin.Country("de"), Cancel));
         Assert.Null(await session.TakeNewRouteAsync(Cancel));
-        Assert.Equal(ReasonCode.PinnedExitUnavailable, (await session.Exited.WaitAsync(FakeTorLab.Patience, Cancel)).Code);
+        Assert.Equal(ReasonCode.PinnedExitUnavailable, (await session.Exited.InTimeAsync()).Code);
     }
 
     [Fact]
@@ -114,7 +113,7 @@ public sealed class ExitChangeTests : SessionTests
     {
         var script = Good.With(new ScriptedAnswer("GETINFO consensus/valid-until", "", ThenClose: true));
         var session = await Bench.StartAsync(script, Starts.Direct(Bench.Port) with { Route = new RouteChoice(null, new RelayPin.Relay(Starts.Print)) });
-        Assert.Equal(new Reason(ReasonCode.EngineStopped, "It ended with code 0"), await session.Exited.WaitAsync(FakeTorLab.Patience, Cancel));
+        Assert.Equal(new Reason(ReasonCode.EngineStopped, "It ended with code 0"), await session.Exited.InTimeAsync());
     }
 
     /// <summary>The list on the disk may be old and lack a relay that is there.</summary>

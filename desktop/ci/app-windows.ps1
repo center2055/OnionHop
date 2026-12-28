@@ -204,20 +204,23 @@ Start-Sleep 2
 Picture "18-connected-again"
 Say "      the relays: $((Says | Where-Object { $_ -match '^(First relay|Bridge|Middle|Exit): ' }) -join ' | ')"
 
-# The tunnel comes later, so the connection does not take this choice. From the first line of the list a step up leads to the last.
-function NotTaken { SaysThat ".*Whole computer.* comes in a later version\. The connection goes on as before\." }
+# The block comes later, so the connection does not take this choice. From the first line of the list a step up leads to the last.
+$block = "Block the internet if Tor drops"
+function NotTaken { SaysThat ".*$block.* comes in a later version, so switch it off for now\. The connection goes on as before\." }
 Button "Mode: Only your browser"
 Start-Sleep 1
 Press "{UP}{ENTER}"
 WaitUntil 20 { NotTaken }
 Check "a choice that the connection does not take is said" $true (NotTaken)
 Check "and the connection goes on" "1 1 True" "$(Proxy) $(Tors) $(SaysThat "Only your browser goes through Tor")"
+Check "the switch that it asks for is there" "On" (Stands $block)
 Picture "19-not-taken"
 Button "Mode: Whole computer"
 Start-Sleep 1
 Press "{DOWN}{ENTER}"
 WaitUntil 20 { -not (NotTaken) }
 Check "back to the old choice, there is nothing to say" "False True" "$(NotTaken) $(SaysThat "Mode: Only your browser")"
+Check "and the switch is that of the system proxy again" "On" (Stands "System proxy")
 ShutDown "while connected"
 Check "the proxy is as before" $before (Proxy)
 
@@ -227,8 +230,9 @@ Open
 WaitUntil 40 { Visible }
 Start-Sleep 2
 Press "^{ENTER}"
-WaitUntil 20 { SaysThat "This preview cannot do that yet" }
-Check "the page says that the tunnel comes later" $true (SaysThat "This preview cannot do that yet")
+WaitUntil 20 { SaysThat "This preview cannot block the internet yet" }
+Check "the page says that the block comes later" $true (SaysThat "This preview cannot block the internet yet")
+Check "and what to do" $true (SaysThat "Switch off .*$block.* below, then connect again\.")
 Picture "20-not-yet"
 Button "Only my browser this time"
 WaitUntil 240 { (Proxy) -eq 1 }

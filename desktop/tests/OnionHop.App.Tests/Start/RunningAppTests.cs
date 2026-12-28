@@ -7,6 +7,7 @@ using OnionHop.App.Shell;
 using OnionHop.App.Tests.Look;
 using OnionHop.App.Tests.Shell;
 using OnionHop.Core.Settings;
+using OnionHop.Tests;
 
 namespace OnionHop.App.Tests.Start;
 
@@ -192,7 +193,7 @@ public sealed class RunningAppTests
 
         await bench.Ending.RunAsync();
         cleaning.SetResult();
-        await opening;
+        await opening.InTimeAsync();
         await bench.Home.PressCommand.ExecuteAsync(null);
 
         Assert.Equal(["clean up", "undo", "undone"], bench.Connection.Calls);

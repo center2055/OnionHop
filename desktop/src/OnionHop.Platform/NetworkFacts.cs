@@ -77,7 +77,6 @@ internal sealed class NetworkFacts : INetworkFacts, IDisposable
         {
             var before = _adapters;
 
-            // Also if it is the same network: the router can say its endings a moment after the address.
             _adapters = now;
             if (now.Length == before.Length && now.Zip(before).All(pair => AreEqual(pair.First, pair.Second))) return;
         }
@@ -95,9 +94,12 @@ internal sealed class NetworkFacts : INetworkFacts, IDisposable
            select adapter,
     ];
 
-    /// <summary>IPv6 addresses do not count: the system takes a new one every day by itself.</summary>
+    /// <summary>
+    /// IPv6 addresses do not count: the system takes a new one every day by itself. The endings of names do, because a router
+    /// can say them a moment after the address, and the tunnel has to know them.
+    /// </summary>
     private static bool AreEqual(Adapter a, Adapter b) =>
-        a.Name == b.Name && Equals(a.Router, b.Router)
+        a.Name == b.Name && Equals(a.Router, b.Router) && a.SearchDomains.SequenceEqual(b.SearchDomains)
         && a.Addresses.Where(IsIPv4).SequenceEqual(b.Addresses.Where(IsIPv4));
 
     private static bool IsRouter(IPAddress address) => !address.Equals(IPAddress.Any) && !address.Equals(IPAddress.IPv6Any);

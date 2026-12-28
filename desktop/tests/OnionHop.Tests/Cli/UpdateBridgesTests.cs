@@ -63,7 +63,7 @@ public sealed class UpdateBridgesTests : IAsyncDisposable
         using var reader = new SilentReader("connect");
         _bench.Input = reader;
         var run = _bench.StartAsync();
-        await reader.Asked;
+        await reader.Asked.InTimeAsync();
         var gate = new TaskCompletionSource();
         _bench.Engine.OnStart = _ => gate.Task;
         _bench.Engine.Session.Exit(ReasonCode.EngineStopped);
@@ -74,7 +74,7 @@ public sealed class UpdateBridgesTests : IAsyncDisposable
         Assert.Empty(_asked);
         _bench.Stop();
         gate.SetResult();
-        await run;
+        await run.InTimeAsync();
     }
 
     /// <summary>Lists are what helps when a connect is not possible, so nothing that only a connect needs may be in the way.</summary>

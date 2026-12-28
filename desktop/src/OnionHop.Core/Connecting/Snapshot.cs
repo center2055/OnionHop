@@ -22,6 +22,12 @@ public sealed record Snapshot(
     bool CleanUpNeeded,
     ConnectionNotices Notices)
 {
+    /// <summary>
+    /// What could not be put back is a part of a tunnel, so <see cref="ConnectionService.RepairAsync"/> has to ask for the
+    /// rights of an administrator. <see cref="CleanUpNeeded"/> is set then too.
+    /// </summary>
+    public bool RepairNeeded { get; init; }
+
     public static Snapshot Off { get; } = new(
         0, new ConnectionState.Off(), [], null, RouteInfo.Unknown, null, TunnelCarrying.NotApplicable, false, null, false, false, ConnectionNotices.None);
 
@@ -46,6 +52,27 @@ public enum ConnectionNotices
 
     /// <summary>A part of the block is missing, so something may get out.</summary>
     BlockDamaged = 8,
+
+    /// <summary>
+    /// The system is set to a proxy that is not ours. Programs that follow it reach that one before the tunnel, so rules for
+    /// them do nothing, and with a proxy that is gone no website opens (3.7.5).
+    /// </summary>
+    ForeignProxy = 16,
+
+    /// <summary>
+    /// The system refuses the tunnel an address for IPv6, so only IPv4 goes through it. On Windows mostly a tool has changed
+    /// the value DisabledComponents (#81).
+    /// </summary>
+    NoIpv6InTunnel = 32,
+
+    /// <summary>
+    /// The tunnel was away for a moment without a block. What programs sent meanwhile went out past Tor, and what they opened
+    /// then can stay there.
+    /// </summary>
+    WereOutside = 64,
+
+    /// <summary>Programs that were online before the tunnel came can go on past it until they are started again (#83).</summary>
+    OldConnections = 128,
 }
 
 /// <summary>Bytes since the engine started, as it counts them. Whoever shows a speed works it out.</summary>

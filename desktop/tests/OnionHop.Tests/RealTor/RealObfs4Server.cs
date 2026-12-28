@@ -1,7 +1,6 @@
 using System.Net;
 using OnionHop.Core.Engines;
 using OnionHop.Core.Runtime;
-using OnionHop.Tests.FakeTorTests;
 
 namespace OnionHop.Tests.RealTor;
 
@@ -41,7 +40,7 @@ internal sealed class RealObfs4Server : IAsyncDisposable
         }, TimeProvider.System);
         try
         {
-            var words = await ready.Task.WaitAsync(FakeTorLab.Patience, cancel);
+            var words = await ready.Task.WaitAsync(Patience.Limit, cancel);
             return new RealObfs4Server(process, IPEndPoint.Parse(words[0]), words[1]["ARGS:".Length..].Split(',').Single(arg => arg.StartsWith("cert=", StringComparison.Ordinal))["cert=".Length..]);
         }
         catch

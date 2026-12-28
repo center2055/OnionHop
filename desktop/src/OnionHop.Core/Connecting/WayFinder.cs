@@ -33,6 +33,15 @@ internal sealed class WayFinder(BridgeKnowledge bridges, NetworkParts network, R
     /// <summary>Whether anybody has answered in this round, so the network leads out.</summary>
     public bool KnowsWayOut { get; private set; }
 
+    /// <summary>Whether the bridges were tested in this round.</summary>
+    public bool HasTested => _test is not null;
+
+    /// <summary>Whether that test has really asked somebody and nobody has answered.</summary>
+    public bool IsAllSilent => _test is { Asked: > 0, Answered.IsEmpty: true };
+
+    /// <summary>Whether a bridge of this kind has answered the test in this round.</summary>
+    public bool HasAnswered(Transport kind) => _test is { } test && test.Answered.Any(line => line.Transport == kind);
+
     /// <summary>Before every round. What was found out in the last one may be over, or belong to another network.</summary>
     /// <param name="keepsLists">
     /// Whether the tries keep to the bridges of the round before. A tunnel that stands knows only their names, and the lists
@@ -90,7 +99,8 @@ internal sealed class WayFinder(BridgeKnowledge bridges, NetworkParts network, R
     public PlannedAttempt? Again(PlannedAttempt tried, Attempt end, int triesOfKind)
     {
         // A direct start can hang at 50 percent for no reason, and the next one goes well (E4). The way itself was open.
-        if (tried.Way.Transport == Transport.Direct) return end.Reason?.Code == ReasonCode.DownloadStalled && triesOfKind == 1 ? tried : null;
+        // Without the list of the relays it was not: see TryRunner.
+        if (tried.Way.Transport == Transport.Direct) return end.Reason?.Code == ReasonCode.DownloadStalled && end.Reached >= BootstrapStage.Relays && triesOfKind == 1 ? tried : null;
 
         if (end.Reason?.Code != ReasonCode.NoTraffic || triesOfKind >= MostTriesOfOneKind || tried.Way.Origin == BridgeOrigin.Own) return null;
         // Planned like the first ones, so that the fronts and the ports of the user count here too.

@@ -84,6 +84,27 @@ public sealed class BridgeSupply : IAsyncDisposable
     /// <summary>For a connect. Reads only what is here and asks nobody.</summary>
     internal KnownBridges Known => new(_saved.Current, _time.GetUtcNow());
 
+    /// <summary>The public bridges of one kind that are here, for a test that the user starts. Asks nobody.</summary>
+    public ImmutableArray<BridgeLine> ListOf(Transport kind) => [.. Known.All.Where(bridge => bridge.Transport == kind)];
+
+    /// <summary>
+    /// The click on "Start scan", which can come before the first connect. It goes past Tor, so the provider can see whom it
+    /// asks.
+    /// </summary>
+    /// <param name="bridges">In the order in which they are asked.</param>
+    /// <param name="limits">How much it may do.</param>
+    /// <param name="proxy">The proxy of the user.</param>
+    /// <param name="tell">Gets every bridge as soon as it is clear what it does. Called by one thread at a time.</param>
+    /// <param name="cancel">When the user does not want it any more. What was told until then counts.</param>
+    /// <exception cref="OperationCanceledException">The caller cancels, or the program ends.</exception>
+    public Task<BridgeTestReport> TestAsync(IEnumerable<BridgeLine> bridges, TestLimits limits, UpstreamProxy? proxy, Action<TestedBridge>? tell, CancellationToken cancel) =>
+        _clicks.RunAsync(over => TesterThrough(proxy).TestAsync(bridges, limits, tell, over), cancel);
+
+    /// <summary>The same for the command line, which waits for its test itself.</summary>
+    /// <param name="proxy">The proxy of the user.</param>
+    public BridgeTester TesterThrough(UpstreamProxy? proxy) => new(
+        TestParts.Of(proxy, cancel => _startProgram(proxy, cancel), _time), _log, cancel => new InternetTest(InternetTest.Addresses, _time).AnybodyAnswersAsync(proxy, cancel));
+
     /// <summary>
     /// The daily renewal. To be started when Tor is connected, and ended together with the connection. Never fails.
     /// </summary>
@@ -174,7 +195,7 @@ public sealed class BridgeSupply : IAsyncDisposable
     /// The click can come before the first connect, which else puts the programs into their folder. The place is held
     /// while the program runs, so that a connect does not take it for one that a crash has left behind.
     /// </summary>
-    internal static async Task<BridgeProgram> StartProgramAsync(ComputerParts computer, UpstreamProxy? proxy, CancellationToken cancel)
+    private static async Task<BridgeProgram> StartProgramAsync(ComputerParts computer, UpstreamProxy? proxy, CancellationToken cancel)
     {
         var place = await new RuntimeFiles(computer.Package, computer.Programs, computer.Time, computer.Log).PrepareAsync(cancel).ConfigureAwait(false);
         try

@@ -12,7 +12,8 @@ public enum TestAnswer
     Silent,
 
     /// <summary>
-    /// It was not its turn before the end, or it cannot be asked: there is no program for it, or it lies at home.
+    /// Nobody knows: it was not its turn before the end, there is no program for it, it lies at home, or nothing got out of
+    /// this network.
     /// </summary>
     NotAsked,
 }
@@ -31,9 +32,9 @@ public sealed record TestedBridge(BridgeLine Bridge, TestAnswer Answer, int? Mil
 /// <param name="Bridges">One for each bridge, in the order in which they were given.</param>
 /// <param name="DeadFronts">Fronts that were asked and gave no right answer.</param>
 /// <param name="Problem">
-/// What is wrong here and not with the bridges: the bridge program does not start, has ended, or gets no connection where
-/// OnionHop gets one (#74), the proxy lets nobody through (#88), the clock is wrong, or a scan has found that there is no
-/// internet at all. Null: nothing was seen.
+/// What is wrong here and not with the bridges: nothing gets out of this network, the bridge program does not start, has
+/// ended, or gets no connection where OnionHop gets one (#74), the proxy lets nobody through (#88), or the clock is wrong.
+/// Null: nothing was seen.
 /// </param>
 public sealed record BridgeTestReport(ImmutableArray<TestedBridge> Bridges, ImmutableHashSet<string> DeadFronts, Reason? Problem)
 {
@@ -56,12 +57,21 @@ public sealed record BridgeTestReport(ImmutableArray<TestedBridge> Bridges, Immu
 
     /// <summary>
     /// What to keep with own bridges, by their identity. As long as something is wrong here, it says nothing about a bridge
-    /// that it is silent.
+    /// that it is silent, and the result from before stays.
     /// </summary>
     public IReadOnlyDictionary<string, LastTest> ToKeep(DateTimeOffset now) => Bridges
         .Where(tested => tested.Answer == TestAnswer.Works || (tested.Answer == TestAnswer.Silent && Problem is null))
         .DistinctBy(tested => tested.Bridge.Identity)
         .ToDictionary(tested => tested.Bridge.Identity, tested => tested.ToKeep(now)!);
+
+    /// <summary>Whether a bridge gave no answer although it was asked.</summary>
+    internal bool HasSilent => Bridges.Any(tested => tested.Answer == TestAnswer.Silent);
+
+    /// <summary>For a network that nobody answers in, or not any more. Then silence says nothing about a bridge or a front.</summary>
+    internal BridgeTestReport WithoutInternet() => new(
+        [.. Bridges.Select(tested => tested.Answer == TestAnswer.Silent ? tested with { Answer = TestAnswer.NotAsked } : tested)],
+        [],
+        Problem ?? (Answered.Any() ? null : new Reason(ReasonCode.NothingGetsOut)));
 
     /// <summary>
     /// What the planner makes its order from. Without a kind in which enough have answered, silence is not believed at all:
@@ -75,9 +85,9 @@ public sealed record BridgeTestReport(ImmutableArray<TestedBridge> Bridges, Immu
             Asked: kind.Count(tested => tested.Answer != TestAnswer.NotAsked),
             Answered: kind.Count(tested => tested.Answer == TestAnswer.Works))).ToList();
         ImmutableArray<BridgeLine> answered = [.. Answered];
-        if (!kinds.Exists(kind => kind.Answered > 0 && kind.Answered * Share >= kind.Asked)) return BridgeTestResult.None with { Answered = answered };
+        if (!kinds.Exists(kind => kind.Answered > 0 && kind.Answered * Share >= kind.Asked)) return BridgeTestResult.None with { Answered = answered, Asked = Asked };
 
         var silent = kinds.Where(kind => kind.Answered == 0 && kind.Asked > 0 && kind.Asked >= Math.Min(Many, kind.All)).Select(kind => kind.Kind);
-        return new BridgeTestResult(answered, silent.ToImmutableHashSet(), DeadFronts);
+        return new BridgeTestResult(answered, silent.ToImmutableHashSet(), DeadFronts) { Asked = Asked };
     }
 }

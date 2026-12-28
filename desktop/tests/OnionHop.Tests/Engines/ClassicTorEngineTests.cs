@@ -38,9 +38,9 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
     public async Task WebTunnel_goes_through_lyrebird_from_a_folder_with_a_blank_51_88()
     {
         var session = await _bench.ConnectedAsync(WithTransport, Starts.Direct(_bench.Port).With(Starts.WebTunnel));
-        await EngineBench.UntilAsync(() => _bench.Running() == 2);
+        await Patience.UntilAsync(() => _bench.Running() == 2);
         await session.DisposeAsync();
-        await EngineBench.UntilAsync(() => _bench.Running() == 0);
+        await Patience.UntilAsync(() => _bench.Running() == 0);
         Assert.DoesNotContain(_bench.Log, line => line.Contains("anaged proxy", StringComparison.Ordinal));
     }
 
@@ -50,14 +50,14 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
     {
         await using var server = new LocalServer();
         var session = await _bench.ConnectedAsync(WithTransport.Reaches("example.org", server.EndPoint), Starts.Direct(_bench.Port).With(Starts.Obfs4));
-        await EngineBench.UntilAsync(() => _bench.Running() == 2);
+        await Patience.UntilAsync(() => _bench.Running() == 2);
         Assert.Null(await session.SetNetworkAsync(enabled: false, Cancel));
-        await EngineBench.UntilAsync(() => _bench.Log.Any(line => line.Contains("Managed proxy \"N/A\"", StringComparison.Ordinal)));
+        await Patience.UntilAsync(() => _bench.Log.Any(line => line.Contains("Managed proxy \"N/A\"", StringComparison.Ordinal)));
         Assert.Null(await session.SetNetworkAsync(enabled: true, Cancel));
-        await EngineBench.UntilAsync(() => _bench.Running() == 2);
+        await Patience.UntilAsync(() => _bench.Running() == 2);
         Assert.Equal(0, await _bench.AskAsync("example.org"));
         await session.DisposeAsync();
-        Assert.Equal(new Reason(ReasonCode.EngineStopped, "OnionHop has ended it"), await session.Exited);
+        Assert.Equal(new Reason(ReasonCode.EngineStopped, "OnionHop has ended it"), await session.Exited.InTimeAsync());
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
     public async Task A_bridge_program_that_is_missing_long_after_a_pause_ends_Tor()
     {
         var session = await PausedAsync(whilePaused: "", later: "650 STATUS_CLIENT NOTICE BOOTSTRAP PROGRESS=75 TAG=enough_dirinfo SUMMARY=\"x\"\r\n" + IsMissing);
-        Assert.Equal(ReasonCode.TransportDidNotStart, (await session.Exited.WaitAsync(FakeTorLab.Patience, Cancel)).Code);
+        Assert.Equal(ReasonCode.TransportDidNotStart, (await session.Exited.InTimeAsync()).Code);
     }
 
     /// <summary>A Tor at 50 percent that was paused and goes on. NEWNYM only gives the script a moment to speak.</summary>
@@ -204,10 +204,10 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
         var script = new TorScript().With(new ScriptedAnswer("AUTHENTICATE", ""));
         using var user = new CancellationTokenSource();
         var starting = _bench.StartAsync(script, cancel: user.Token);
-        await EngineBench.UntilAsync(() => _bench.Log.Any(line => line.Contains("Opened Control listener", StringComparison.Ordinal)));
+        await Patience.UntilAsync(() => _bench.Log.Any(line => line.Contains("Opened Control listener", StringComparison.Ordinal)));
         await user.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => starting);
-        await EngineBench.UntilAsync(() => _bench.Running() == 0);
+        await Patience.UntilAsync(() => _bench.Running() == 0);
     }
 
     [Theory]
@@ -217,7 +217,7 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
     {
         var error = await Assert.ThrowsAsync<ReasonException>(() => _bench.StartAsync(new TorScript().With(new ScriptedAnswer(command, answer))));
         Assert.Equal(code, error.Reason.Code);
-        await EngineBench.UntilAsync(() => _bench.Running() == 0);
+        await Patience.UntilAsync(() => _bench.Running() == 0);
     }
 
     [Fact]
@@ -232,7 +232,7 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
             try
             {
                 var session = await _bench.StartAsync(new TorScript().Then(steps));
-                return await session.Exited.WaitAsync(FakeTorLab.Patience, Cancel);
+                return await session.Exited.InTimeAsync();
             }
             catch (ReasonException error)
             {
@@ -247,13 +247,13 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
     {
         var start = Starts.Direct(_bench.Port).Behind(UpstreamProxyKind.Socks5);
         var session = await _bench.ConnectedAsync(WithTransport, start.With(Starts.Obfs4));
-        await EngineBench.UntilAsync(() => _bench.Running() == 2);
+        await Patience.UntilAsync(() => _bench.Running() == 2);
         Assert.Equal(ReasonCode.UpstreamProxyFailed, (await session.ChangeBridgesAsync([Starts.Snowflake], Cancel))!.Code);
         Assert.Null(await session.ChangeBridgesAsync([Starts.WebTunnel], Cancel));
         await session.DisposeAsync();
 
         session = await _bench.StartAsync(new TorScript { StartsTransports = true }, start.With(Starts.Snowflake));
-        var reason = await session.Exited.WaitAsync(FakeTorLab.Patience, Cancel);
+        var reason = await session.Exited.InTimeAsync();
         Assert.Equal(ReasonCode.UpstreamProxyFailed, reason.Code);
         Assert.Contains("proxy test failure", reason.Detail, StringComparison.Ordinal);
     }
@@ -268,7 +268,7 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
     {
         var start = Starts.Direct(_bench.Port).With(Starts.Obfs4) with { UpstreamProxy = new(kind, "192.0.2.1", 1080, "Jane Doe", "a/b:c@d#e?f%\u00e4") };
         var session = await _bench.ConnectedAsync(WithTransport, start);
-        await EngineBench.UntilAsync(() => _bench.Running() == 2);
+        await Patience.UntilAsync(() => _bench.Running() == 2);
         Assert.Equal(ReasonCode.UpstreamProxyFailed, (await session.ChangeBridgesAsync([Starts.Plain], Cancel))!.Code);
         Assert.False(session.Exited.IsCompleted);
     }
@@ -295,20 +295,20 @@ public sealed class ClassicTorEngineTests : IAsyncLifetime
         var script = ReadyScripts.GoodDirectStart.With(new ScriptedAnswer("GETINFO traffic", "nonsense\r\n"));
         var session = await _bench.ConnectedAsync(script);
         Assert.Null(await session.ReadTrafficAsync(Cancel));
-        Assert.Equal(ReasonCode.EngineStopped, (await session.Exited.WaitAsync(FakeTorLab.Patience, Cancel)).Code);
-        await EngineBench.UntilAsync(() => _bench.Running() == 0);
+        Assert.Equal(ReasonCode.EngineStopped, (await session.Exited.InTimeAsync()).Code);
+        await Patience.UntilAsync(() => _bench.Running() == 0);
         Assert.Contains(_bench.Log, line => line.Contains("Owning controller connection has closed", StringComparison.Ordinal));
     }
 
     /// <summary>What Tor prints comes on another way than its progress and can be a moment behind.</summary>
-    private Task SaysItIsDoneAsync() => EngineBench.UntilAsync(() => _bench.Log.Any(line => line.EndsWith("Bootstrapped 100% (done): Done", StringComparison.Ordinal)));
+    private Task SaysItIsDoneAsync() => Patience.UntilAsync(() => _bench.Log.Any(line => line.EndsWith("Bootstrapped 100% (done): Done", StringComparison.Ordinal)));
 
     private async Task<Reason> EndsWithoutTransportAsync()
     {
         // As a real Tor: it says that the program failed and then that the bridge has none.
         var script = new TorScript { StartsTransports = true }.Then(new Phase("starting"), new Pause(TimeSpan.FromMilliseconds(100)), new Problem("Can't connect to bridge", "PT_MISSING"));
         var session = await _bench.StartAsync(script, Starts.Direct(_bench.Port).With(Starts.Obfs4));
-        return await session.Exited.WaitAsync(FakeTorLab.Patience, Cancel);
+        return await session.Exited.InTimeAsync();
     }
 
     private async Task<Reason> RefusedAsync(EngineStart start) =>

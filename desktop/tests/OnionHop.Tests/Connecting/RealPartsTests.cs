@@ -9,7 +9,6 @@ using OnionHop.Core.Relays;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Storage;
 using OnionHop.Tests.Engines;
-using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Fakes;
 using OnionHop.Tests.Net;
 using OnionHop.Tests.Planning;
@@ -28,7 +27,7 @@ public sealed class RealPartsTests : IAsyncLifetime
     private ComputerParts Computer => QuietComputer.Of("no package", Path.Combine(_folder, "programs"), _ => { }) with { Time = _time };
 
     public async ValueTask InitializeAsync() =>
-        _data = await UserData.OpenAsync(Path.Combine(_folder, "settings"), Systems.Current, new FakeSecretProtection(), _time, _ => { });
+        _data = await UserData.OpenAsync(Path.Combine(_folder, "settings"), Systems.Current, new FakeSecretProtection(), TimeProvider.System, _ => { });
 
     public async ValueTask DisposeAsync()
     {
@@ -42,7 +41,7 @@ public sealed class RealPartsTests : IAsyncLifetime
     {
         await using var service = new ConnectionService(Of(Computer with { IsOldVersionOpen = () => true }));
         await service.ConnectAsync(ConnectionBench.Request);
-        await EngineBench.UntilAsync(() => service.Current.State is ConnectionState.Failed);
+        await Patience.UntilAsync(() => service.Current.State is ConnectionState.Failed);
         Assert.Equal(ReasonCode.OldVersionRunning, ((ConnectionState.Failed)service.Current.State).Report.Main.Code);
         Assert.False(Directory.Exists(Computer.Programs));
     }
@@ -98,12 +97,13 @@ public sealed class RealPartsTests : IAsyncLifetime
         Assert.False(session.Exited.IsCompleted);
     }
 
-    /// <summary>Else a connect would show a tunnel that carries nothing.</summary>
+    /// <summary>The block comes in step 19, and the tunnel on Linux and macOS in steps 20 and 21.</summary>
     [Fact]
-    public async Task The_tunnel_is_refused_before_anything_starts()
+    public async Task What_the_tunnel_cannot_do_yet_is_refused_before_anything_starts()
     {
         await using var service = new ConnectionService(Of(Computer));
-        Assert.Equal(ReasonCode.NotInThisVersion, service.WhyNot(ConnectionBench.Whole)?.Code);
+        Assert.Equal(ReasonCode.NotInThisVersion, service.WhyNot(ConnectionBench.Blocked)?.Code);
+        Assert.Equal(OperatingSystem.IsWindows() ? null : ReasonCode.NotInThisVersion, service.WhyNot(ConnectionBench.Whole)?.Code);
         Assert.Null(service.WhyNot(ConnectionBench.Request));
     }
 
@@ -116,7 +116,7 @@ public sealed class RealPartsTests : IAsyncLifetime
         input = input with { Request = input.Request with { UpstreamProxy = new UpstreamProxy(UpstreamProxyKind.Socks5, "127.0.0.1", proxy.Port, null, null) } };
         var order = new BridgeTestOrder(AttemptPlanner.Plan(input, new Random(1)), input, new EngineFolders(Computer.Programs));
 
-        var result = await Of(Computer).Bridges.Test(order, Cancel).WaitAsync(FakeTorLab.Patience, Cancel);
+        var result = await Of(Computer).Bridges.Test(order, Cancel).WaitAsync(Patience.Limit, Cancel);
         Assert.Empty(result.Answered);
         Assert.NotEmpty(proxy.Questions);
         Assert.All(proxy.Questions, question => Assert.EndsWith(".example", question.Host, StringComparison.Ordinal));

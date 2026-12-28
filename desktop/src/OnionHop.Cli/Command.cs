@@ -23,6 +23,7 @@ internal sealed record Command(string Name, ImmutableArray<string> OtherNames, s
         new("exit-country", ["exitcountry"], "<country|auto>", "another exit country, without a new connection"),
         new("proxy", [], "<on|off>", "set or clear the proxy of the system while you are connected"),
         new("update-bridges", ["refresh-bridges"], "", "load new lists of public bridges, through Tor if you are connected"),
+        new("scan", [], "<kind|custom> [count] [--use] [--json]", "test which bridges answer in this network, for example scan obfs4 50. custom: your own. --use: connect with those that answer"),
         new("json", [], "[on|off]", "one JSON object in each line instead of text"),
         new("logs", [], "[on|off]", "show what Tor and OnionHop say, without bridges and addresses"),
         new("version", ["-v", "--version"], "", "the version"),
@@ -30,9 +31,7 @@ internal sealed record Command(string Name, ImmutableArray<string> OtherNames, s
         new("quit", ["exit", "q"], "", "disconnect and leave"),
         Later("ip"),
         Later("bridges", "bridge-types"),
-        Later("scan"),
         Later("reachability", "race"),
-
         Later("countries", "country", "locations"),
         Later("snowflake", "sf"),
         Later("plan"),
