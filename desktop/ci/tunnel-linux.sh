@@ -47,6 +47,7 @@ if ! timeout 400 docker exec -e CI -e ONIONHOP_DISPOSABLE_MACHINE lab bash /ci/t
   say "WRONG the container could not be prepared" "$(tail -15 artifacts/prepare.txt)" RED
   exit 0
 fi
+grep -a '^note' artifacts/prepare.txt
 
 sudo dumpcap -q -i "br-${network:0:12}" -w /tmp/lab.pcapng 2> /dev/null &
 until [ -s /tmp/lab.pcapng ] || ! kill -0 $!; do sleep 0.2; done

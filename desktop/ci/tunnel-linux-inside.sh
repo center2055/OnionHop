@@ -51,6 +51,12 @@ for server in sys.argv[1:]:
 ASK
 }
 
+start_polkit() {
+  local polkitd
+  polkitd=$(ls /usr/lib/polkit-1/polkitd /usr/libexec/polkitd /usr/lib/policykit-1/polkitd 2> /dev/null | head -1)
+  "$polkitd" --no-debug > /tmp/polkitd.txt 2>&1 &
+}
+
 prepare() {
   export DEBIAN_FRONTEND=noninteractive
   case "$ID" in
@@ -88,7 +94,10 @@ RULES
     printf '[%s]\nIdentity=unix-user:%s\nAction=org.freedesktop.policykit.exec\nResultAny=%s\nResultInactive=%s\nResultActive=%s\n' "$1" "$1" "$2" "$2" "$2" > "/etc/polkit-1/localauthority/50-local.d/$1.pkla"
   done
   if has_systemd; then
-    systemctl restart polkit
+    if ! systemctl restart polkit; then
+      journalctl -u polkit -n 20 --no-pager -o cat | hide | sed 's/^/note  polkit: /'
+      start_polkit
+    fi
     install_packages nftables squashfuse squashfs-tools fuse3
     umount /etc/resolv.conf
     ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
@@ -101,8 +110,7 @@ RULES
     dbus-uuidgen --ensure
     mkdir -p /run/dbus
     dbus-daemon --system --fork
-    polkitd=$(ls /usr/lib/polkit-1/polkitd /usr/libexec/polkitd /usr/lib/policykit-1/polkitd 2> /dev/null | head -1)
-    "$polkitd" --no-debug > /tmp/polkitd.txt 2>&1 &
+    start_polkit
   fi
   for _ in $(seq 30); do su tester -c "pkexec /bin/true" 2> /dev/null && break; sleep 1; done
   su tester -c "pkexec /usr/bin/id -u"
@@ -111,7 +119,13 @@ RULES
 # What ufw and firewalld come down to: nothing comes in but answers. The tunnel has to work behind it (#97).
 drop_incoming() {
   if has_systemd; then return; fi
-  if has nft; then
+  if [ "$ID" = fedora ]; then
+    # The real one, because nearly every computer with Fedora has it.
+    install_packages firewalld
+    firewalld --nofork --nopid > /tmp/firewalld.txt 2>&1 &
+    for _ in $(seq 40); do firewall-cmd --state > /dev/null 2>&1 && break; sleep 0.5; done
+    say "      firewalld: $(firewall-cmd --state 2>&1), $(firewall-cmd --set-default-zone=drop 2>&1)"
+  elif has nft; then
     nft -f - <<'RULES'
 table inet others {
   chain in {
@@ -306,6 +320,15 @@ MARKS
   check "the tunnel program has its sign" 77110 "$(ps -o egid= -p "$(pids sing-box)" | tr -d ' ')"
   check "only the tunnel runs as root" tester "$(ps -o user= -p "$(pids tor)")"
   tied 192.0.2.54 9
+  if has nft; then
+    nft delete table inet onionhop_block
+    within 2 "somebody takes the block away: it comes back" has_block
+  fi
+  if [ "$ID" = fedora ]; then
+    check "the firewall of the system starts anew" success "$(firewall-cmd --reload 2>&1)"
+    check "and the block still stands" yes "$(has_block && echo yes || echo no)"
+    check "and it is still in Tor" '"IsTor":true' "$(in_tor)"
+  fi
   ask newnym
   sleep 3
   check "after a new identity it is still in Tor" '"IsTor":true' "$(in_tor)"
