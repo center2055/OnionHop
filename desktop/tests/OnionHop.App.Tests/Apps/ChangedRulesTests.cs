@@ -47,6 +47,13 @@ public sealed class ChangedRulesTests
 
         Wait(bench);
         Assert.Equal(["apply"], bench.Connection.Calls);
+
+        // The country is known by now, so this is again only a rule.
+        bench.Apps.Rows[0].TakeCommand.Execute(TrafficPath.Direct);
+        bench.Settle();
+        Assert.Equal(["apply"], bench.Connection.Calls);
+        Wait(bench);
+        Assert.Equal(["apply", "apply"], bench.Connection.Calls);
     }
 
     [AvaloniaFact]

@@ -86,7 +86,7 @@
                       <ContentControl VerticalAlignment="Center" Content="{Binding Ui}" ContentTemplate="{StaticResource RuleName}" Focusable="False" />
                       <c:WayButton Grid.Column="1" AutomationProperties.Name="{Binding Ui.DirectName}" Classes="direct" Command="{Binding TakeCommand}" CommandParameter="{x:Static t:TrafficPath.Direct}" IsChecked="{Binding Ui.IsDirect, Mode=OneWay}" />
                       <c:WayButton Grid.Column="2" AutomationProperties.Name="{Binding Ui.BlockedName}" Command="{Binding TakeCommand}" CommandParameter="{x:Static t:TrafficPath.Blocked}" IsChecked="{Binding Ui.IsBlocked, Mode=OneWay}" />
-                      <Button Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource apps.remove}" Classes="icon" Command="{Binding RemoveCommand}" ToolTip.Tip="{DynamicResource apps.remove}">
+                      <Button Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.HelpText="{Binding Ui.Name}" AutomationProperties.Name="{DynamicResource apps.remove}" Classes="icon" Command="{Binding RemoveCommand}" ToolTip.Tip="{DynamicResource apps.remove}">
                         <c:Icon Data="{StaticResource CloseSign}" />
                       </Button>
                       <TextBlock Grid.Row="1" Grid.ColumnSpan="4" Margin="32,0,0,6" Classes="hint wrong" IsVisible="{Binding Ui.Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Ui.Problem}" />

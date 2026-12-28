@@ -59,6 +59,7 @@ public sealed class ContractsTests
 
         ["Folders.Data"] = "OnionHop",
         ["Folders.PreviewData"] = "OnionHop-preview",
+        ["Folders.SiteLists"] = "site-lists",
         ["Folders.Tor"] = "tor",
         ["Folders.Transports"] = "tor/pluggable_transports",
         ["Folders.TorData"] = "tor-data-4",

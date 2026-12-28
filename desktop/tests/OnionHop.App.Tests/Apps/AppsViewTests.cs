@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -104,6 +106,22 @@ public sealed class AppsViewTests
         await using var bench = await ShownAsync();
 
         Assert.Equal(["Firefox: Tor", "Firefox: Direct", "Firefox: Blocked"], Ways(bench, line: 0).Select(AutomationProperties.GetName));
+    }
+
+    /// <summary>It does not click. What comes with Avalonia only marks the button then, and the page would show what does not count.</summary>
+    [AvaloniaFact]
+    public async Task A_screen_reader_that_chooses_a_way_changes_the_rule()
+    {
+        await using var bench = await ShownAsync();
+
+        var peer = Assert.IsAssignableFrom<ISelectionItemProvider>(ControlAutomationPeer.CreatePeerForElement(Ways(bench, line: 0)[(int)TrafficPath.Blocked]));
+        Assert.False(peer.IsSelected);
+        peer.Select();
+        bench.Settle();
+
+        Assert.Equal(TrafficPath.Blocked, bench.Data.Settings.Current.Get(SettingsRegistry.Apps)[0].Path);
+        Assert.True(peer.IsSelected);
+        Assert.Equal([false, false, true], Ways(bench, line: 0).Select(button => button.IsChecked == true));
     }
 
     [AvaloniaFact]

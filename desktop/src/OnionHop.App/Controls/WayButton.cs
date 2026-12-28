@@ -1,4 +1,7 @@
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Controls.Automation.Peers;
 
 namespace OnionHop.App.Controls;
 
@@ -12,5 +15,17 @@ internal sealed class WayButton : RadioButton
 
     protected override void Toggle()
     {
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    /// <summary>That of Avalonia marks the button when a screen reader chooses it, and nobody hears of it.</summary>
+    private sealed class Peer(WayButton button) : RadioButtonAutomationPeer(button), ISelectionItemProvider
+    {
+        void ISelectionItemProvider.Select()
+        {
+            EnsureEnabled();
+            button.OnClick();
+        }
     }
 }
