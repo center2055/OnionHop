@@ -5,9 +5,17 @@ using OnionHop.App.Start;
 namespace OnionHop.App.Tests.Start;
 
 /// <summary>
+/// Not beside the tests that calculate for a long time. On a busy computer they take every thread, and then the first
+/// OnionHop does not get one to answer with.
+/// </summary>
+[CollectionDefinition(nameof(AfterTheOthers), DisableParallelization = true)]
+public sealed class AfterTheOthers;
+
+/// <summary>
 /// With names that nobody else has, so that no test ever talks to an OnionHop that really runs. A mutex belongs to a
 /// thread, so every OnionHop here has its own.
 /// </summary>
+[Collection(nameof(AfterTheOthers))]
 public sealed class SingleInstanceTests
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);

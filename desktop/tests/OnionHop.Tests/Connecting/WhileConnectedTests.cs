@@ -349,7 +349,9 @@ public sealed class WhileConnectedTests
         await bench.ConnectAsync(ConnectionBench.Request);
         var shot = await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.NotApplicable });
         Assert.Equal((true, false), (shot.SystemProxyOn, shot.TrafficBlocked));
-        Assert.Equal([$"set proxy to {shot.Ports!.Socks}", "stop tunnel"], bench.Calls.All[before..].Take(2));
+
+        // The look at the traffic that the block has asked for can still come in between.
+        Assert.Equal([$"set proxy to {shot.Ports!.Socks}", "stop tunnel"], bench.Calls.All[before..].Where(call => !call.StartsWith("check", StringComparison.Ordinal)).Take(2));
 
         await bench.ConnectAsync(ConnectionBench.OnlyPorts);
         await bench.UntilAsync(shot => shot is { State: ConnectionState.Connected, SystemProxyOn: false });
