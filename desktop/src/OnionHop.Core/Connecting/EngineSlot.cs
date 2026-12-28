@@ -22,20 +22,22 @@ internal sealed class EngineSlot
         }
     }
 
+    private bool IsPaused
+    {
+        get
+        {
+            lock (_lock) return _isPaused;
+        }
+    }
+
     /// <summary>Ends the last one first: both need the same port and the same data.</summary>
     /// <exception cref="ReasonException">It did not start.</exception>
     public async Task<ITorSession> StartAsync(ITorEngine engine, EngineStart start, CancellationToken cancel)
     {
         await StopAsync().ConfigureAwait(false);
         var session = await engine.StartAsync(start, cancel).ConfigureAwait(false);
-        bool isPaused;
-        lock (_lock)
-        {
-            _session = session;
-            isPaused = _isPaused;
-        }
-
-        if (isPaused) await session.SetNetworkAsync(enabled: false, cancel).ConfigureAwait(false);
+        lock (_lock) _session = session;
+        if (IsPaused) await TellAsync(session, cancel).ConfigureAwait(false);
         return session;
     }
 
@@ -78,10 +80,23 @@ internal sealed class EngineSlot
     {
         await SetNetworkAsync(enabled: false).ConfigureAwait(false);
         await Task.Delay(ShortPause, time, cancel).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        bool isPaused;
-        lock (_lock) isPaused = _isPaused;
-        if (!isPaused) await SetNetworkAsync(enabled: true).ConfigureAwait(false);
+        if (!IsPaused && Session is { } session) await TellAsync(session, CancellationToken.None).ConfigureAwait(false);
         cancel.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>
+    /// Says to an engine what counts now. That can change while the word is on its way, and then the engine must not stay with
+    /// the older one: it would be paused beside a tunnel that stands.
+    /// </summary>
+    private async Task TellAsync(ITorSession session, CancellationToken cancel)
+    {
+        bool isPaused;
+        do
+        {
+            isPaused = IsPaused;
+            await session.SetNetworkAsync(enabled: !isPaused, cancel).ConfigureAwait(false);
+        }
+        while (IsPaused != isPaused);
     }
 
     private Task SetNetworkAsync(bool enabled) => Session?.SetNetworkAsync(enabled, CancellationToken.None) ?? Task.CompletedTask;
