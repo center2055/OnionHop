@@ -54,8 +54,7 @@ public sealed class TunnelChangeTests
 
         Assert.Null(await bench.ApplyAsync(ConnectionBench.Whole));
 
-        await bench.UntilTunnelIsBackAsync(shown);
-        await bench.RunUntilAsync(shot => shot is { Tunnel: TunnelCarrying.Yes, TrafficBlocked: false }, step: 0);
+        Assert.False((await bench.UntilTunnelIsBackAsync(shown)).TrafficBlocked);
         Assert.False(bench.Helper.IsBlocking);
         string[] steps = ["start tunnel", "release block"];
         Assert.Equal(steps, bench.Calls.All[before..].Where(steps.Contains));
