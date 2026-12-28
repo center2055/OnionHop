@@ -207,6 +207,16 @@ internal sealed class ConnectionBench : IAsyncDisposable
     public Task<Snapshot> UntilConnectedAsync(int times) =>
         UntilAsync(shot => shot.State is ConnectionState.Connected && States.Count(state => state == nameof(ConnectionState.Connected)) == times);
 
+    /// <summary>
+    /// Until the tunnel carries again after it was away. What is shown comes a moment behind the helper, so without the count
+    /// the tunnel from before would be taken for the next one.
+    /// </summary>
+    /// <param name="shown">How much was shown before the tunnel was touched.</param>
+    /// <param name="step">How many seconds of the fake time go by each time.</param>
+    public Task<Snapshot> UntilTunnelIsBackAsync(int shown, double step = 0) => RunUntilAsync(
+        shot => shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes } && Shown.Skip(shown).Any(old => old.Tunnel == TunnelCarrying.No),
+        step);
+
     /// <summary>Lets the fake time run until something is so. For what needs many timers one after the other.</summary>
     public async Task<Snapshot> RunUntilAsync(Func<Snapshot, bool> isIt, double step = 1, int most = 300)
     {

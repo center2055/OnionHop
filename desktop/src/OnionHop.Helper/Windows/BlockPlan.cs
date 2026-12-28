@@ -89,7 +89,7 @@ internal static class BlockPlan
     [
         .. AddressAssignment(),
         .. request.AllowLocalNetwork ? [.. Names([]), .. MadeUp([])] : Array.Empty<FilterSpec>(),
-        .. BothWays.Except(Outgoing).Select(layer => new FilterSpec("everything else", layer, Rest, false)),
+        .. BothWays.Select(layer => new FilterSpec("everything else", layer, Rest, false)),
         .. Forwarded.SelectMany(layer => Forward(request, layer)),
     ];
 
@@ -104,7 +104,7 @@ internal static class BlockPlan
         [
             .. Names([.. programs, new Match.Program(only.NameService)]),
             .. programs.Length > 0 && request.AllowLocalNetwork ? MadeUp(programs) : [],
-            .. programs.Length > 0 ? BothWays.Except(Outgoing).Select(layer => new FilterSpec("everything else", layer, Rest, false, programs)) : [],
+            .. programs.Length > 0 ? BothWays.Select(layer => new FilterSpec("everything else", layer, Rest, false, programs)) : [],
         ];
     }
 
