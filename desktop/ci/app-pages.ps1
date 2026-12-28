@@ -174,6 +174,8 @@ Check "the report is clean" "" "$(Unclean $report)"
 Picture "report"
 if (-not (Unclean $report)) { Say $report }
 Press "{ESC}"
+WaitUntil 5 { SaysThat "Export" }
+Check "Escape leads back to the log" $true (SaysThat "Export")
 
 # The window of the system asks where to. The log goes on meanwhile.
 $file = "$env:RUNNER_TEMP\exported-log.txt"
@@ -183,8 +185,9 @@ Picture "logs-export"
 [Windows.Forms.SendKeys]::SendWait("^a")
 [Windows.Forms.SendKeys]::SendWait("$file{ENTER}")
 WaitUntil 15 { Test-Path $file }
-Check "the whole log is in the file" "True True" "$(Select-String -Quiet "OnionHop: Connected" $file) $(Select-String -Quiet "Bootstrapped 100%" $file)"
-Check "and it is clean" "" "$(Unclean "$(Get-Content -Raw $file)")"
+$exported = if (Test-Path $file) { Get-Content -Raw $file } else { "" }
+Check "the whole log is in the file" "True True" "$($exported -match "OnionHop: Connected") $($exported -match "Bootstrapped 100%")"
+Check "and it is clean" "" "$(Unclean $exported)"
 
 Press "^{ENTER}"
 WaitUntil 30 { SaysThat ".*Disconnected" }

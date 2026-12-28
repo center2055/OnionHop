@@ -194,6 +194,36 @@ public sealed class FieldTests
         Assert.Equal(1, closed);
     }
 
+    /// <summary>A button is off while its work runs. Escape did nothing after the report was copied and another program had the clipboard.</summary>
+    [AvaloniaFact]
+    public void Escape_leads_back_also_after_the_button_with_the_focus_was_switched_off()
+    {
+        var closed = 0;
+        var copy = new Button { Content = "Copy" };
+        var stage = Stage.Show(() => new Sheet { Title = "Report", CloseCommand = new RelayCommand(() => closed++), Content = copy });
+        Assert.True(copy.IsFocused);
+
+        copy.IsEnabled = false;
+        Stage.Settle();
+        copy.IsEnabled = true;
+        stage.Press(PhysicalKey.Escape);
+
+        Assert.Equal(1, closed);
+    }
+
+    /// <summary>Somebody who has gone on to the menu does not want to be fetched back.</summary>
+    [AvaloniaFact]
+    public void A_sheet_leaves_the_focus_where_the_user_has_put_it()
+    {
+        var other = new Button { Content = "Home" };
+        Stage.Show(() => new StackPanel { Children = { other, new Sheet { Title = "Report", Content = new Button { Content = "Copy" } } } });
+
+        other.Focus();
+        Stage.Settle();
+
+        Assert.True(other.IsFocused);
+    }
+
     [AvaloniaFact]
     public void The_button_with_the_arrow_closes_a_sheet_too()
     {
