@@ -21,7 +21,7 @@ chmod 777 "$shared"
 say() { printf '%s\n' "$@" | tee -a "$result"; }
 
 say "== $image"
-# For the container in which systemd answers the questions for names.
+# The server for names of this machine. The one of Docker asks from out here, where no tunnel of the container can hear it.
 awk '/^nameserver/ {print $2; exit}' /run/systemd/resolve/resolv.conf > "$shared/upstream.txt"
 docker network create --ipv6 --subnet fd77:77::/64 lab > /dev/null
 network=$(docker network inspect lab --format '{{.Id}}')
@@ -30,18 +30,22 @@ start=(docker run -d --name lab --network lab -v "$folder:/unpacked:ro" -v "$tes
 case "$image" in
   # The way of a real computer: systemd starts everything and answers all questions for names.
   *+systemd)
-    docker build -q -t with-systemd - > /dev/null <<BUILD
+    docker build -t with-systemd - > artifacts/build.txt 2>&1 <<BUILD || say "$(tail -20 artifacts/build.txt)"
 FROM ${image%+systemd}
-RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends systemd-sysv systemd-resolved ufw > /dev/null
-CMD ["/sbin/init"]
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends systemd systemd-sysv systemd-resolved ufw
 BUILD
-    "${start[@]}" --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /tmp with-systemd > /dev/null
+    init=$(docker run --rm with-systemd sh -c 'ls /sbin/init /usr/lib/systemd/systemd /lib/systemd/systemd 2> /dev/null | head -1')
+    "${start[@]}" --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /tmp with-systemd "${init:-/sbin/init}" > /dev/null
+    for _ in $(seq 60); do docker exec lab test -S /run/systemd/private && break; sleep 0.5; done
+    timeout 60 docker exec lab systemctl is-system-running --wait
     ;;
-  *) "${start[@]}" --cap-add NET_ADMIN "$image" sleep infinity > /dev/null ;;
+  # Without the second right no program there can tell whose connection it sees, not even as root.
+  *) "${start[@]}" --cap-add NET_ADMIN --cap-add SYS_PTRACE "$image" sleep infinity > /dev/null ;;
 esac
 
 if ! timeout 400 docker exec -e CI -e ONIONHOP_DISPOSABLE_MACHINE lab bash /ci/tunnel-linux-inside.sh prepare > artifacts/prepare.txt 2>&1; then
-  say "WRONG the container could not be prepared" "$(tail -15 artifacts/prepare.txt)"
+  say "WRONG the container could not be prepared" "$(tail -15 artifacts/prepare.txt)" RED
+  exit 0
 fi
 
 sudo dumpcap -q -i "br-${network:0:12}" -w /tmp/lab.pcapng 2> /dev/null &

@@ -21,7 +21,7 @@ hide() { sed -E 's/([0-9]{1,3}\.){3}[0-9]{1,3}/[ip]/g; s/([0-9a-fA-F]{1,4}:){2,}
 check() {
   if [ "$2" = "$3" ]; then say "ok    $1"; else say "WRONG $1: expected '$2', got '$3'"; told; fi
 }
-told() { tail -n 6 "$err" 2> /dev/null | sed 's/^/        /' | cut -c1-300 | hide; }
+told() { tail -n 10 "$err" 2> /dev/null | sed 's/^/        /' | cut -c1-300 | hide; }
 
 has_systemd() { [ -d /run/systemd/system ]; }
 has() { command -v "$1" > /dev/null; }
@@ -31,6 +31,24 @@ install_packages() {
     fedora) dnf install -y -q "$@" > /dev/null 2>&1 ;;
     arch) pacman -S --noconfirm --needed "$@" > /dev/null ;;
   esac
+}
+
+# The first that answers in here. Docker's own server is out of the question: tunnel-linux.sh.
+find_name_server() {
+  python3 - $(cat /shared/upstream.txt) 9.9.9.9 1.1.1.1 8.8.8.8 <<'ASK'
+import socket, sys
+QUESTION = b"\x12\x34\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x05check\x0atorproject\x03org\x00\x00\x01\x00\x01"
+for server in sys.argv[1:]:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as asker:
+        asker.settimeout(3)
+        try:
+            asker.sendto(QUESTION, (server, 53))
+            if asker.recv(512)[:2] == QUESTION[:2]:
+                print(server)
+                break
+        except OSError:
+            pass
+ASK
 }
 
 prepare() {
@@ -47,6 +65,10 @@ prepare() {
       install_packages polkit dbus iproute2 procps-ng python curl diffutils
       ;;
   esac
+  # Fedora leaves it out of its image, and its brother understands the same words.
+  has su || ln -s "$(command -v runuser)" /usr/local/bin/su
+  server=$(find_name_server)
+  has_systemd || echo "nameserver $server" > /etc/resolv.conf
   for name in tester refused alone; do useradd --create-home --shell /bin/bash "$name"; done
 
   # There is nobody who could type a password. One user gets the rights at once, one never, and nobody can ask the third.
@@ -66,12 +88,12 @@ RULES
     printf '[%s]\nIdentity=unix-user:%s\nAction=org.freedesktop.policykit.exec\nResultAny=%s\nResultInactive=%s\nResultActive=%s\n' "$1" "$1" "$2" "$2" "$2" > "/etc/polkit-1/localauthority/50-local.d/$1.pkla"
   done
   if has_systemd; then
-    systemctl restart dbus polkit
+    systemctl restart polkit
     install_packages nftables squashfuse squashfs-tools fuse3
     umount /etc/resolv.conf
     ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
     systemctl start systemd-resolved
-    resolvectl dns eth0 "$(cat /shared/upstream.txt)"
+    resolvectl dns eth0 "$server"
     resolvectl domain eth0 home.example
     ufw default deny incoming
     ufw --force enable
@@ -119,10 +141,10 @@ rules_and_routes() {
   if has_systemd; then resolvectl dns; resolvectl domain; fi
 }
 firewall() {
-  if has nft; then nft list ruleset 2> /dev/null | sed -E 's/ counter packets [0-9]+ bytes [0-9]+/ counter/'; fi
+  if has nft; then nft list ruleset | sed -E 's/ counter packets [0-9]+ bytes [0-9]+/ counter/'; fi
   if has iptables; then { iptables-save; ip6tables-save; } | sed -E '/^#/d; s/\[[0-9]+:[0-9]+\]//'; fi
 }
-state() { rules_and_routes; firewall; }
+state() { { rules_and_routes; firewall; } 2> /dev/null; }
 as_before() { # as_before <when>
   state > /tmp/now.txt
   check "$1 everything is as before" "" "$(diff /tmp/before.txt /tmp/now.txt | head -12)"
@@ -131,7 +153,9 @@ as_before() { # as_before <when>
 
 now() { date +%s%3N; }
 moment() { echo "$(now) $*" >> /shared/times.txt; }
-runs() { pgrep -xc "$1"; }
+# Those that live. What has ended keeps its number here, because nobody in these containers takes it away.
+pids() { ps -eo pid=,stat=,comm= | awk -v name="$1" '$2 !~ /^Z/ && $3 == name { print $1 }'; }
+runs() { pids "$1" | wc -l; }
 within() { # within <seconds> <what> <command...>
   local limit=$1 what=$2 began; shift 2
   began=$(now)
@@ -151,6 +175,7 @@ open_app() { # open_app <user>
   su "$1" -c "cd && exec '$place/OnionHopV3.Cli'" < /tmp/orders > "$out" 2> "$err" &
   exec 3> /tmp/orders
   ask "json on"
+  ask "logs on"
 }
 ask() { from=$(wc -l < "$out"); echo "$1" >&3; }
 said() { tail -n "+$((from + 1))" "$out" | grep -q "$1"; }
@@ -158,10 +183,14 @@ close_app() { ask quit; exec 3>&-; wait_for_app; }
 wait_for_app() { for _ in $(seq 300); do [ "$(runs OnionHopV3.Cli)" = 0 ] && return; sleep 0.1; done; say "WRONG the command line does not end"; pkill -9 -x OnionHopV3.Cli; }
 
 is_connected() { said '"connected":true'; }
-is_over() { tail -n 1 "$out" | grep -q '"connected":false,"status":"Disconnected"'; }
-has_block() { [ -e "$block" ]; }
-no_tunnel() { [ "$(pgrep -xc 'OnionHopHelper|OnionHopWatch|sing-box')" = 0 ] && ! ip link show OnionHop > /dev/null 2>&1; }
-no_rules() { no_tunnel && rules_and_routes | diff -q /tmp/routes-before.txt - > /dev/null; }
+is_over() { tail -n 1 "$out" | grep -q '"connected":false,"status":"Disconnected"' && [ ! -e "$block" ]; }
+# The note alone proves nothing.
+has_block() {
+  [ -e "$block" ] || return 1
+  if has nft; then nft list table inet onionhop_block; else iptables -S ONIONHOP_BLOCK && ip6tables -S ONIONHOP_BLOCK; fi > /dev/null 2>&1
+}
+no_tunnel() { [ "$(runs OnionHopHelper)$(runs OnionHopWatch)$(runs sing-box)" = 000 ] && ! ip link show OnionHop > /dev/null 2>&1; }
+no_rules() { no_tunnel && rules_and_routes 2> /dev/null | diff -q /tmp/routes-before.txt - > /dev/null; }
 in_tor() { curl -s --max-time 40 --retry 3 --retry-all-errors https://check.torproject.org/api/ip | grep -o '"IsTor":[a-z]*'; }
 
 connect() { # connect <when> [options]
@@ -172,6 +201,17 @@ connect() { # connect <when> [options]
   [ "$1" != "the first time" ] || while_tor_connects
   within 180 "$1 it is connected" is_connected || return 1
   check "$1 a program without any settings is in Tor" '"IsTor":true' "$(in_tor)"
+}
+
+# Why nothing connects. Everything after that would only wait in vain.
+give_up() {
+  say "      Said last:" "$(tail -n 60 "$err" | cut -c1-260)"
+  say "      Routes:" "$(ip -4 rule; ip -4 route show table 77110)"
+  say "      Programs:" "$(ps -eo stat=,egid=,user=,comm= | grep -E 'OnionHop|sing-box|tor$|lyrebird')"
+  say "      A name:" "$(timeout 5 getent ahosts www.torproject.org | head -3)"
+  close_app
+  touch /shared/stop
+  wait
 }
 
 # As a browser that was open before.
@@ -212,7 +252,7 @@ repair() {
 
 # one_try <user> <options>: a connect that has to fail, with its words
 one_try() { su "$1" -c "timeout 100 $place/OnionHopV3.Cli connect --mode tun --hold off ${2:-}" > "$out" 2> "$err" < /dev/null; echo $?; }
-words() { grep -qF "$1" "$err" && echo yes || echo no; }
+words() { grep -qF -- "$1" "$err" && echo yes || echo no; }
 
 try() {
   cat > /shared/marks.txt <<'MARKS'
@@ -237,7 +277,7 @@ MARKS
   fi
   drop_incoming
   state > /tmp/before.txt
-  rules_and_routes > /tmp/routes-before.txt
+  rules_and_routes > /tmp/routes-before.txt 2> /dev/null
   say "      nft: $(has nft && echo yes || echo no), iptables: $(has iptables && iptables --version || echo no)"
 
   say "== The question for the password"
@@ -247,19 +287,29 @@ MARKS
   check "and says that it was refused" yes "$(words "they were refused")"
   as_before "after both"
 
+  if ! has_systemd; then
+    say "== In a container where root may not look at other programs"
+    setpriv --bounding-set -sys_ptrace timeout 100 "$place/OnionHopV3.Cli" connect --mode tun --hold off > "$out" 2> "$err" < /dev/null
+    check "a connect ends with 1" 1 $?
+    check "and says what the container needs" yes "$(words "--cap-add SYS_PTRACE")"
+    within 5 "and the helper has ended" no_tunnel
+    as_before "afterwards"
+  fi
+
   say "== As a normal user"
   if has_systemd; then mount_like_appimage; fi
   open_app tester
-  connect "the first time"
-  helper=$(pgrep -x OnionHopHelper)
+  connect "the first time" || { give_up; return; }
+  helper=$(pids OnionHopHelper)
   check "the programs lie where only root can write" "root 755 root 755" "$(cd /var/lib/onionhop/core/* && echo $(stat -c '%U %a' OnionHopHelper sing-box))"
   check "nothing is left of the copy for root" 0 "$(find ~tester -name 'helper-*' | wc -l)"
-  check "the tunnel program has its sign" 77110 "$(ps -o egid= -p "$(pgrep -x sing-box)" | tr -d ' ')"
-  check "only the tunnel runs as root" tester "$(ps -o user= -p "$(pgrep -x tor)")"
+  check "the tunnel program has its sign" 77110 "$(ps -o egid= -p "$(pids sing-box)" | tr -d ' ')"
+  check "only the tunnel runs as root" tester "$(ps -o user= -p "$(pids tor)")"
   tied 192.0.2.54 9
   ask newnym
   sleep 3
   check "after a new identity it is still in Tor" '"IsTor":true' "$(in_tor)"
+  core=$(pids sing-box)
   pkill -9 -x sing-box
   within 60 "the tunnel program is killed: the tunnel comes back" tunnel_is_back
   check "and is still in Tor" '"IsTor":true' "$(in_tor)"
@@ -271,7 +321,7 @@ MARKS
   disconnect "the first time"
 
   connect "the second time"
-  check "nobody is asked a second time" "$helper" "$(pgrep -x OnionHopHelper)"
+  check "nobody is asked a second time" "$helper" "$(pids OnionHopHelper)"
   pkill -9 -x OnionHopV3.Cli
   within 5 "the app is killed: tunnel, helper, rules and routes are gone" no_rules
   check "the block stays" yes "$(has_block && echo yes || echo no)"
@@ -305,19 +355,36 @@ MARKS
   disconnect "without the block"
   close_app
 
+  if has_systemd; then signed_names; fi
   if has nft; then some_apps; fi
 
+  # Root would mount an AppImage itself.
   say "== As root"
+  place=/unpacked
   for home in /root /home/tester; do
     HOME=$home timeout 240 "$place/OnionHopV3.Cli" connect --mode tun --smart off --hold off > "$out" 2> "$err" < /dev/null
     check "with the home folder $home it connects without a question" 0 $?
     within 5 "and the helper has ended" no_tunnel
     as_before "afterwards"
   done
-  check "the files belong to the user again" "" "$(find /home/tester ! -user tester | head -5)"
+  check "the files belong to the user again" "" "$(find /home/tester ! -user tester 2> /dev/null | head -5)"
 
   touch /shared/stop
   wait
+}
+
+# Some systems accept only signed names. Nobody has signed the addresses that a tunnel makes up.
+signed_names() {
+  say "== Where only signed names count"
+  mkdir -p /etc/systemd/resolved.conf.d
+  printf '[Resolve]\nDNSSEC=yes\n' > /etc/systemd/resolved.conf.d/onionhop-test.conf
+  systemctl restart systemd-resolved
+  open_app tester
+  connect "with signed names"
+  disconnect "with signed names"
+  close_app
+  rm /etc/systemd/resolved.conf.d/onionhop-test.conf
+  systemctl restart systemd-resolved
 }
 
 # The command line has no option for it, so a test connects here with the parts of the app.
@@ -338,7 +405,7 @@ some_apps() {
   as_before "afterwards"
 }
 
-tunnel_is_back() { [ "$(runs sing-box)" = 1 ] && ip link show OnionHop > /dev/null 2>&1; }
+tunnel_is_back() { [ "$(runs sing-box)" = 1 ] && [ "$(pids sing-box)" != "$core" ] && ip link show OnionHop > /dev/null 2>&1; }
 
 # An AppImage is a folder that only its user can see. Not even root can look into it.
 mount_like_appimage() {
