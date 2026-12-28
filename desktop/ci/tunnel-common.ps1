@@ -53,6 +53,7 @@ function Add-IPv6 {
     New-NetIPAddress -InterfaceIndex $card -IPAddress 'fd77:77::5' -PrefixLength 64 | Out-Null
     New-NetNeighbor -InterfaceIndex $card -IPAddress 'fe80::77' -LinkLayerAddress '02-00-00-00-00-77' -State Permanent | Out-Null
     New-NetRoute -InterfaceIndex $card -DestinationPrefix '::/0' -NextHop 'fe80::77' | Out-Null
+    $script:HasIPv6 = $true
 }
 
 # Only the real adapters. That of the tunnel comes later and is not looked at.
@@ -65,7 +66,8 @@ function Start-Capture {
 function Read-Capture {
     & pktmon.exe stop | Out-Null
     & pktmon.exe etl2pcap "$Lab\wire.etl" --out "$Lab\wire.pcapng" | Out-Null
-    & python.exe "$PSScriptRoot\packets.py" "$Lab\wire.pcapng" $Marks $Times "$Lab\packets.txt"
+    $cannot = @(if (-not $script:HasIPv6) { 'IPv6' })
+    & python.exe "$PSScriptRoot\packets.py" "$Lab\wire.pcapng" $Marks $Times "$Lab\packets.txt" @cannot
     $lines = @(Get-Content "$Lab\packets.txt" -Encoding UTF8)
     $script:Wrong += @($lines | Where-Object { $_ -like 'WRONG*' }).Count
     $lines | ForEach-Object { Say $_ }

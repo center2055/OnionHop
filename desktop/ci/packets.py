@@ -1,11 +1,11 @@
-"""Reads what went over the real network adapter: packets.py <capture.pcapng> <marks.txt> <times.txt> <result.txt>
+"""Reads what went over the real network adapter: packets.py <capture.pcapng> <marks.txt> <times.txt> <result.txt> [IPv6]
 
 A line of the marks is "never", "must" or "known", then a name or an address, then what it stands for. "Known" can be there
 or not, so it is counted and not judged. The result says for each one how many packets had it. It never says
 anything about other packets, because they belong to the machine.
 
 A line of the times is a time in milliseconds, "in" or "out", then what begins there. From "in" on no packet of
-tunnel-sender.ps1 may be here, from "out" on they may."""
+tunnel-sender.ps1 may be here, from "out" on they may. The last word names what this machine cannot send at all."""
 import ipaddress
 import struct
 import sys
@@ -83,10 +83,10 @@ def of_sender(times, sent):
 
 
 def main():
-    capture, marks, moments, result = sys.argv[1:]
+    capture, marks, moments, result, *cannot = sys.argv[1:]
     with open(moments, encoding="utf-8-sig") as file:
         times = [(float(at), rule, what) for at, rule, what in (line.strip().split(" ", 2) for line in file if line.strip())]
-    sent = {kind: [] for kind in SENDER}
+    sent = {kind: [] for kind in SENDER if kind not in cannot}
     with open(marks, encoding="utf-8-sig") as file:
         wanted = [line.strip().split(" ", 2) for line in file if line.strip()]
     names, addresses, seen, total = {}, {}, {}, 0
@@ -102,7 +102,8 @@ def main():
         to = target(packet)
         word = addresses.get(to)
         content = packet.lower()
-        for kind, of_it in SENDER.items():
+        for kind in sent:
+            of_it = SENDER[kind]
             if of_it == to or (isinstance(of_it, bytes) and of_it in content):
                 sent[kind].append(time)
         for found in ([word] if word else []) + [name for text, name in names.items() if text in content]:
