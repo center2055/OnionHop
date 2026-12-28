@@ -1,0 +1,176 @@
+name: Desktop V4, setup for Windows
+
+# Builds the setups of OnionHop V4 (desktop/packaging/windows) and tries them on real machines with Windows, together with the
+# released OnionHop 3.13, the real Tor network and the whole computer in the tunnel:
+#   preview   beside a 3.13 that has to stay exactly as it was (ci/setup-preview.ps1)
+# The setup of the preview is in the artifact setup-preview-win-x64. It is not signed and not a release.
+#
+# GitHub sends a mail for every failed run, so a red test never fails this one. Look at the summary: it says RED or GREEN.
+on:
+  push:
+    branches: ["ci/v4-setup**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  build:
+    runs-on: windows-2025
+    continue-on-error: true
+    timeout-minutes: 50
+    env:
+      # The scripts change the machine they run on and refuse to start without this.
+      ONIONHOP_DISPOSABLE_MACHINE: 1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          global-json-file: desktop/global.json
+
+      - name: Build the setups
+        continue-on-error: true
+        shell: pwsh
+        timeout-minutes: 30
+        run: desktop/ci/setup-build.ps1
+
+      - name: Summary
+        if: always()
+        continue-on-error: true
+        shell: bash
+        timeout-minutes: 2
+        run: |
+          { echo "## The setups"; echo '```'; tail -c 30000 desktop/artifacts/setup-result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          name: setup-preview-win-x64
+          path: desktop/artifacts/setup/preview
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Only for the jobs below.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        continue-on-error: true
+        timeout-minutes: 8
+        with:
+          name: setup-for-the-tests
+          path: desktop/artifacts/setup
+          if-no-files-found: ignore
+          retention-days: 1
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 2
+        with:
+          name: setup-build
+          path: desktop/artifacts/setup-result.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
+  windows:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [preview]
+    name: ${{ matrix.part }}
+    runs-on: windows-2025
+    continue-on-error: true
+    timeout-minutes: 90
+    env:
+      ONIONHOP_DISPOSABLE_MACHINE: 1
+    steps:
+      - name: Keep the name and the addresses of this machine out of the log
+        timeout-minutes: 2
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $addresses = [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
+            ForEach-Object { $_.GetIPProperties().UnicastAddresses.Address } |
+            Where-Object { $_ -and -not [Net.IPAddress]::IsLoopback($_) } |
+            ForEach-Object { $_.ToString() -replace '%.*' }
+          @([Net.Dns]::GetHostName()) + @($addresses) | Sort-Object -Unique | ForEach-Object { "::add-mask::$_" }
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        continue-on-error: true
+        timeout-minutes: 8
+        with:
+          name: setup-for-the-tests
+          path: desktop/artifacts/setup
+
+      - name: Use the setup
+        continue-on-error: true
+        shell: pwsh
+        timeout-minutes: 65
+        run: desktop/ci/setup-${{ matrix.part }}.ps1 55
+
+      - name: Summary
+        if: always()
+        continue-on-error: true
+        shell: bash
+        timeout-minutes: 2
+        run: |
+          { echo "## Setup: ${{ matrix.part }}"; echo '```'; tail -c 60000 desktop/artifacts/setup-result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          name: setup-${{ matrix.part }}
+          path: |
+            desktop/artifacts/setup-result.txt
+            desktop/artifacts/setup-pictures/
+            desktop/artifacts/setup-logs/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # All other tests of the same state, on both systems.
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    name: tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          global-json-file: desktop/global.json
+
+      - name: Build and test
+        continue-on-error: true
+        shell: bash
+        timeout-minutes: 20
+        run: bash desktop/ci/build-and-test.sh
