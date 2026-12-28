@@ -1,5 +1,3 @@
-using OnionHop.Tunnel;
-
 namespace OnionHop.Helper;
 
 /// <summary>
@@ -19,31 +17,34 @@ internal sealed class CleanUp(HelperFolder folder, CoreFolder core, IComputer co
 
     private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(50);
 
+    /// <summary>In this order. The rest belongs to the block, and only the user lifts that.</summary>
+    private static IReadOnlyList<Change> OfTunnel { get; } = [Change.TunnelProgram, Change.FirewallRules, Change.Files];
+
+    private IReadOnlyList<Change> Changes => [.. OfTunnel.Intersect(folder.Journal.Changes)];
+
     /// <summary>What an earlier helper did not undo.</summary>
-    /// <returns>What was found, and what of it is still there.</returns>
-    public async Task<(Leftovers Found, IReadOnlyList<string> Left)> AfterEarlierHelperAsync()
+    /// <returns>Whether there was something of a tunnel, and what is still there.</returns>
+    public async Task<(bool Found, IReadOnlyList<string> Left)> AfterEarlierHelperAsync()
     {
         // An adapter that nobody has written down: the journal is gone.
-        var found = !folder.Journal.Changes.IsEmpty || computer.HasAdapter(AdapterName);
+        var found = Changes.Count > 0 || computer.HasAdapter(AdapterName);
         var left = found
             ? await RepairAsync().ConfigureAwait(false)
             : await RemoveOldAdaptersAsync().ConfigureAwait(false);
-
-        // The block belongs to step 19, the rules and tasks of 3.x to step 23.
-        return (new Leftovers(Tunnel: found, Block: false, Dns: false, OldVersion: false), left);
+        return (found, left);
     }
 
-    /// <summary>Everything that OnionHop could ever have changed, whatever the journal says.</summary>
+    /// <summary>Everything that OnionHop could ever have changed for a tunnel, whatever the journal says.</summary>
     /// <inheritdoc cref="AfterTunnelAsync"/>
     public async Task<IReadOnlyList<string>> RepairAsync() =>
     [
-        .. await UndoAsync(Enum.GetValues<Change>()).ConfigureAwait(false),
+        .. await UndoAsync(OfTunnel).ConfigureAwait(false),
         .. await RemoveOldAdaptersAsync().ConfigureAwait(false),
     ];
 
     /// <summary>What stands in the journal.</summary>
     /// <returns>What is still there, in English and only for the log.</returns>
-    public Task<IReadOnlyList<string>> AfterTunnelAsync() => UndoAsync(folder.Journal.Changes.Order().ToArray());
+    public Task<IReadOnlyList<string>> AfterTunnelAsync() => UndoAsync(Changes);
 
     /// <summary>False: it is still there after a while.</summary>
     public async Task<bool> WaitForAdapterAsync(CancellationToken cancel)

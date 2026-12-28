@@ -46,7 +46,7 @@ internal sealed class LinuxComputer(string self, LinuxFolders places, ILinuxTool
     public string? ShortPath(string path) => null;
 
     public ICoreProcess Start(string program, IReadOnlyList<string> arguments, string folder, Action<string> line) =>
-        new ChildProgram(self, SignedStart.Line(program, arguments), folder, LinuxTools.Variables, line);
+        new ChildProgram(self, SignedStart.Line(program, arguments), folder, line, LinuxTools.Variables);
 
     /// <summary>Also those of the other kind of package: only one tunnel can stand on a computer.</summary>
     public void EndPrograms(string coreFolder, string name)

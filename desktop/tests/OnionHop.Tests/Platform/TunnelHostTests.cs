@@ -171,7 +171,7 @@ public sealed class TunnelHostTests
         var end = new TaskCompletionSource<string>();
         await using var talk = new HelperTalk(new HelperConnection(ours), "c3D4", _ => end.TrySetResult("believed"), _ => end.TrySetResult("over"));
         talk.Begin();
-        var state = new HelperState(TunnelState.Running, BlockState.Off, TorOnly: false);
+        var state = new HelperState(TunnelState.Running, BlockState.Off, BlocksOnlyApps: false, TorOnly: false);
         if (greetsFirst)
         {
             var asking = talk.AskAsync(new HelperCommand.Hello(HelperConnection.Protocol));

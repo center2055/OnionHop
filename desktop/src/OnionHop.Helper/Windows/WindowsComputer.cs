@@ -11,12 +11,11 @@ using OnionHop.Tunnel.SingBox;
 namespace OnionHop.Helper.Windows;
 
 [SupportedOSPlatform("windows")]
-internal sealed class WindowsComputer(TimeProvider time) : IComputer
+internal sealed class WindowsComputer(SystemTool tools) : IComputer
 {
     /// <summary>The names that computers at home shout into their network: mDNS, LLMNR and NetBIOS.</summary>
     private const string NamePorts = "5353,5355,137";
 
-    private static readonly TimeSpan ToolLimit = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan EndLimit = TimeSpan.FromSeconds(2);
 
     public TunnelSystem System => TunnelSystem.Windows;
@@ -47,22 +46,9 @@ internal sealed class WindowsComputer(TimeProvider time) : IComputer
         folder.Create(security);
     }
 
-    public unsafe string? ShortPath(string path)
-    {
-        // Only on drives of this computer. Asking a share would send the administrator's login to it.
-        if (path.Length < 3 || path[1] != ':' || new DriveInfo(path[..1]).DriveType == DriveType.Network) return null;
-        var size = Native.GetShortPathName(path, null, 0);
-        if (size <= 0) return null;
-        var text = new char[size];
-        fixed (char* first = text)
-        {
-            var length = Native.GetShortPathName(path, first, size);
-            return length > 0 && length < size ? new string(first, 0, length) : null;
-        }
-    }
+    public string? ShortPath(string path) => ShortForm.Of(path);
 
-    public ICoreProcess Start(string program, IReadOnlyList<string> arguments, string folder, Action<string> line) =>
-        new ChildProgram(program, arguments, folder, new Dictionary<string, string> { ["SystemRoot"] = Environment.GetFolderPath(Environment.SpecialFolder.Windows), ["TEMP"] = folder, ["TMP"] = folder }, line);
+    public ICoreProcess Start(string program, IReadOnlyList<string> arguments, string folder, Action<string> line) => new ChildProgram(program, arguments, folder, line);
 
     /// <summary>By the full path: many programs bring a tunnel program with the same name.</summary>
     public void EndPrograms(string coreFolder, string name)
@@ -162,24 +148,7 @@ internal sealed class WindowsComputer(TimeProvider time) : IComputer
 
     private async Task<(int ExitCode, string Said)> RunAsync(string tool, IReadOnlyList<string> arguments, CancellationToken cancel)
     {
-        var said = new List<string>();
-        void Add(string line)
-        {
-            lock (said) said.Add(line.Trim());
-        }
-
-        using var process = Start(Path.Combine(Environment.SystemDirectory, tool), arguments, Environment.SystemDirectory, Add);
-        try
-        {
-            return (await process.Ended.WaitAsync(ToolLimit, time, cancel).ConfigureAwait(false), string.Join(' ', said));
-        }
-        catch (TimeoutException error)
-        {
-            throw new IOException($"{tool} did not end in time.", error);
-        }
-        finally
-        {
-            process.Kill();
-        }
+        var (exitCode, said) = await tools.RunAsync(tool, arguments, cancel).ConfigureAwait(false);
+        return (exitCode, string.Join(' ', said));
     }
 }

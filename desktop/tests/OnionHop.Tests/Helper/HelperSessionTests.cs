@@ -17,7 +17,7 @@ public sealed class HelperSessionTests
 
         Assert.Equal(HelperLab.Code, welcome.Code);
         Assert.Equal(HelperConnection.Protocol, welcome.Protocol);
-        Assert.Equal(new HelperState(TunnelState.Off, BlockState.Off, TorOnly: false), welcome.State);
+        Assert.Equal(new HelperState(TunnelState.Off, BlockState.Off, BlocksOnlyApps: false, TorOnly: false), welcome.State);
         Assert.Equal(new Leftovers(Tunnel: false, Block: false, Dns: false, OldVersion: false), welcome.Found);
     }
 
@@ -59,17 +59,14 @@ public sealed class HelperSessionTests
         await lab.WaitForEndAsync();
     }
 
-    /// <summary>Until step 19. A tunnel without the block that was asked for would be a false promise.</summary>
     [Fact]
-    public async Task Block_and_Tor_only_mode_are_refused_for_now()
+    public async Task Tor_only_mode_is_refused_for_now()
     {
         await using var lab = new HelperLab();
         await lab.WelcomeAsync();
 
-        var block = await lab.AskAsync(new HelperCommand.StartTunnel(HelperLab.Plan(), Block: true));
         var torOnly = await lab.AskAsync(new HelperCommand.SetTorOnly(true, [@"C:\Tor\tor.exe"]));
 
-        Assert.Equal(HelperProblem.BlockNotConfirmed, Assert.IsType<HelperEvent.Failed>(Assert.Single(block)).Problem);
         Assert.Equal(HelperProblem.TorOnlyRefused, Assert.IsType<HelperEvent.Failed>(Assert.Single(torOnly)).Problem);
         Assert.Null(lab.Computer.Core);
     }

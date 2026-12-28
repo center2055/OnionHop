@@ -27,6 +27,8 @@ public sealed class CleanUpTests
 
         var welcome = await lab.WelcomeAsync();
 
+        // Behind the Welcome comes what belongs to the block.
+        await lab.AskAsync(new HelperCommand.TorReady(false));
         Assert.True(welcome.Found.Tunnel);
         lab.NothingIsLeft();
     }

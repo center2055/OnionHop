@@ -33,7 +33,7 @@ internal static class LinuxHelper
         var parts = new LinuxParts(self, places);
         using var folder = parts.Folder;
         using var block = parts.Block;
-        using var session = new HelperSession(app, start.Code, folder, parts.Core, parts.Computer, TimeProvider.System);
+        using var session = new HelperSession(app, start.Code, folder, parts.Core, parts.System);
         var wanted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var end = PosixSignalRegistration.Create(PosixSignal.SIGTERM, signal =>
         {

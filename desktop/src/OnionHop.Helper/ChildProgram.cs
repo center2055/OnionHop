@@ -12,10 +12,13 @@ internal sealed class ChildProgram : ICoreProcess
     /// <param name="program">Its full path.</param>
     /// <param name="arguments">Each as one text.</param>
     /// <param name="folder">Where it works.</param>
-    /// <param name="environment">All variables that it gets. The user can set some that change what a program does, and this one has all rights.</param>
     /// <param name="line">Gets every line that it says, on another thread.</param>
+    /// <param name="variables">
+    /// All that it gets. The user can set some that change what a program does, and this one has all rights. Null: the few
+    /// without which no program of Windows works.
+    /// </param>
     /// <exception cref="IOException">It cannot be started.</exception>
-    public ChildProgram(string program, IReadOnlyList<string> arguments, string folder, IReadOnlyDictionary<string, string> environment, Action<string> line)
+    public ChildProgram(string program, IReadOnlyList<string> arguments, string folder, Action<string> line, IReadOnlyDictionary<string, string>? variables = null)
     {
         var start = new ProcessStartInfo(program, arguments)
         {
@@ -30,7 +33,7 @@ internal sealed class ChildProgram : ICoreProcess
         };
 
         start.Environment.Clear();
-        foreach (var (name, value) in environment) start.Environment[name] = value;
+        foreach (var (name, value) in variables ?? OfWindows(folder)) start.Environment[name] = value;
         _process = new Process { StartInfo = start };
         try
         {
@@ -61,6 +64,9 @@ internal sealed class ChildProgram : ICoreProcess
     }
 
     public void Dispose() => _process.Dispose();
+
+    private static Dictionary<string, string> OfWindows(string folder) =>
+        new() { ["SystemRoot"] = Environment.GetFolderPath(Environment.SpecialFolder.Windows), ["TEMP"] = folder, ["TMP"] = folder };
 
     private async Task<int> EndAsync(Action<string> line)
     {

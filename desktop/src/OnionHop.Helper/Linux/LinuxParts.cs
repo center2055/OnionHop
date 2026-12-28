@@ -18,14 +18,14 @@ internal sealed class LinuxParts
         var tools = new LinuxTools();
         IReadOnlyList<IFirewall> firewalls = [new NftFirewall(tools), new IptablesFirewall(tools, File.Exists(Ipv6InKernel))];
         var computer = new LinuxComputer(self, places, tools, firewalls);
-        Computer = computer;
         Folder = new HelperFolder(places.HelperData, computer, TimeProvider.System);
         Core = CoreFor(Path.GetDirectoryName(self)!, places, computer);
         Block = new LinuxBlock(firewalls, places.BlockNote, () => Folder.IsMine);
+        System = new SystemParts(computer, Block, new LinuxPrograms(), TimeProvider.System);
         CleanUp = new CleanUp(Folder, Core, computer, TimeProvider.System);
     }
 
-    public IComputer Computer { get; }
+    public SystemParts System { get; }
 
     public HelperFolder Folder { get; }
 

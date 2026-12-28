@@ -11,13 +11,15 @@ namespace OnionHop.Helper;
 /// other: <see cref="HelperSession"/> takes care of that.
 /// </summary>
 internal sealed class TunnelRunner(
-    IComputer computer,
+    SystemParts system,
     HelperFolder folder,
     CoreFolder core,
     CleanUp cleanUp,
-    TimeProvider time,
+    BlockKeeper blocks,
     // Is called from several threads.
     Action<HelperEvent> say,
+    // The state is another one.
+    Action changed,
     // The tunnel program has ended by itself. Whoever hears it calls RestartAsync when it is its turn.
     Action<RunningTunnel> ended)
 {
@@ -38,6 +40,8 @@ internal sealed class TunnelRunner(
 
     private const int TriesWithOldAdapter = 4;
 
+    private readonly IComputer _computer = system.Computer;
+    private readonly TimeProvider _time = system.Time;
     private readonly Queue<long> _restarts = new();
     private PreparedTunnel? _plan;
     private RunningTunnel? _running;
@@ -47,9 +51,9 @@ internal sealed class TunnelRunner(
 
     /// <summary>
     /// Takes the new plan, also while a tunnel runs. Everything that can be wrong with it is found before that tunnel is
-    /// touched. After a failure later on there is no tunnel.
+    /// touched. After a failure later on there is no tunnel. The block comes before all of it, and no failure takes it away.
     /// </summary>
-    public async Task StartAsync(RoutingPlan plan, CancellationToken cancel)
+    public async Task StartAsync(RoutingPlan plan, bool block, CancellationToken cancel)
     {
         if (PlanCheck.Check(plan) is { } wrong) throw new HelperException(HelperProblem.PlanRefused, $"The plan is refused: {wrong}.");
         core.Prepare();
@@ -57,6 +61,7 @@ internal sealed class TunnelRunner(
         try
         {
             prepared = await PrepareAsync(plan, cancel).ConfigureAwait(false);
+            if (block) await blocks.RaiseAsync(prepared, FinderFor(prepared), cancel).ConfigureAwait(false);
         }
         catch when (_plan is not null)
         {
@@ -130,8 +135,8 @@ internal sealed class TunnelRunner(
 
     private async Task<PreparedTunnel> PrepareAsync(RoutingPlan plan, CancellationToken cancel)
     {
-        var prepared = PreparedTunnel.Of(plan, folder.AddTunnelFolder(), computer);
-        await prepared.WriteListsAsync(computer.System, cancel).ConfigureAwait(false);
+        var prepared = PreparedTunnel.Of(plan, folder.AddTunnelFolder(), _computer);
+        await prepared.WriteListsAsync(_computer.System, cancel).ConfigureAwait(false);
 
         var refusal = "";
         var bad = await ListSieve.FindBadAsync(prepared.Lists, async lists =>
@@ -145,15 +150,19 @@ internal sealed class TunnelRunner(
         return prepared.WithLists([.. prepared.Lists.Except(bad)]);
     }
 
+    /// <summary>Null: everything goes through the tunnel, so nobody has to be found.</summary>
+    private ProgramFinder? FinderFor(PreparedTunnel prepared) =>
+        prepared.Plan.Default == TrafficPath.Tor ? null : new ProgramFinder(system.Programs, prepared, _computer.System);
+
     /// <summary>Lets the tunnel program read the finished file without starting anything.</summary>
     private async Task<(bool Passes, string Last)> CheckAsync(PreparedTunnel prepared, CancellationToken cancel)
     {
-        var file = await prepared.WriteConfigAsync(computer.System, null, cancel).ConfigureAwait(false);
+        var file = await prepared.WriteConfigAsync(_computer.System, null, cancel).ConfigureAwait(false);
         var lines = new CoreLines(say);
-        using var check = computer.Start(core.Program, ["check", "--disable-color", "-c", file], prepared.Folder, lines.Add);
+        using var check = _computer.Start(core.Program, ["check", "--disable-color", "-c", file], prepared.Folder, lines.Add);
         try
         {
-            return (await check.Ended.WaitAsync(CheckLimit, time, cancel).ConfigureAwait(false) == 0, lines.Last);
+            return (await check.Ended.WaitAsync(CheckLimit, _time, cancel).ConfigureAwait(false) == 0, lines.Last);
         }
         catch (TimeoutException)
         {
@@ -162,7 +171,7 @@ internal sealed class TunnelRunner(
         finally
         {
             // Until it is gone, its folder cannot be deleted.
-            await check.KillAsync(StopLimit, time).ConfigureAwait(false);
+            await check.KillAsync(StopLimit, _time).ConfigureAwait(false);
         }
     }
 
@@ -173,10 +182,10 @@ internal sealed class TunnelRunner(
     /// </summary>
     private async Task<bool> ComesBackAsync(CancellationToken cancel)
     {
-        using var late = new CancellationTokenSource(RestartLimit, time);
+        using var late = new CancellationTokenSource(RestartLimit, _time);
         using var over = CancellationTokenSource.CreateLinkedTokenSource(cancel, late.Token);
-        var start = time.GetTimestamp();
-        while (time.GetElapsedTime(start) < CountedFor && MayRestart())
+        var start = _time.GetTimestamp();
+        while (_time.GetElapsedTime(start) < CountedFor && MayRestart())
         {
             Enter(TunnelState.Starting);
             try
@@ -217,7 +226,7 @@ internal sealed class TunnelRunner(
             }
             else if (problem == CoreProblem.AdapterStillThere && tries < TriesWithOldAdapter)
             {
-                await Task.Delay(PauseForOldAdapter, time, cancel).ConfigureAwait(false);
+                await Task.Delay(PauseForOldAdapter, _time, cancel).ConfigureAwait(false);
             }
             else
             {
@@ -233,17 +242,17 @@ internal sealed class TunnelRunner(
         await cleanUp.WaitForAdapterAsync(cancel).ConfigureAwait(false);
 
         var torReady = new TorReadySwitch(FreePort(), RandomNumberGenerator.GetHexString(32));
-        var file = await _plan!.WriteConfigAsync(computer.System, torReady, cancel).ConfigureAwait(false);
+        var file = await _plan!.WriteConfigAsync(_computer.System, torReady, cancel).ConfigureAwait(false);
         var lines = new CoreLines(say);
-        if (computer.HasRulesBeforeStart) await AddRulesAsync(cancel).ConfigureAwait(false);
+        if (_computer.HasRulesBeforeStart) await AddRulesAsync(cancel).ConfigureAwait(false);
         folder.Journal.Add(Change.TunnelProgram);
-        var running = new RunningTunnel(computer.Start(core.Program, ["run", "--disable-color", "-c", file, "-D", _plan.Folder], _plan.Folder, lines.Add), lines, torReady);
+        var running = new RunningTunnel(_computer.Start(core.Program, ["run", "--disable-color", "-c", file, "-D", _plan.Folder], _plan.Folder, lines.Add), lines, torReady);
 
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         var comesUp = ComeUpAsync(running, stop.Token);
         try
         {
-            await Task.WhenAny(comesUp, running.Process.Ended).WaitAsync(StartLimit, time, cancel).ConfigureAwait(false);
+            await Task.WhenAny(comesUp, running.Process.Ended).WaitAsync(StartLimit, _time, cancel).ConfigureAwait(false);
             if (!running.Process.Ended.IsCompleted)
             {
                 await comesUp.ConfigureAwait(false);
@@ -266,7 +275,7 @@ internal sealed class TunnelRunner(
         async Task DropAsync(RunningTunnel failed)
         {
             await stop.CancelAsync().ConfigureAwait(false);
-            await failed.StopAsync(StopLimit, time).ConfigureAwait(false);
+            await failed.StopAsync(StopLimit, _time).ConfigureAwait(false);
             await comesUp.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             failed.Dispose();
         }
@@ -275,6 +284,7 @@ internal sealed class TunnelRunner(
     private async Task ComeUpAsync(RunningTunnel running, CancellationToken cancel)
     {
         await running.Lines.Started.WaitAsync(cancel).ConfigureAwait(false);
+        blocks.LetTunnelOut(CleanUp.AdapterName);
         await PrepareSystemAsync(cancel).ConfigureAwait(false);
         await WaitForNameAsync(cancel).ConfigureAwait(false);
         if (!await SwitchAsync(running, cancel).ConfigureAwait(false)) throw new HelperException(HelperProblem.TunnelDidNotStart, "The tunnel program did not take the word about Tor.");
@@ -285,7 +295,7 @@ internal sealed class TunnelRunner(
         if (!folder.Journal.Changes.Contains(Change.FirewallRules)) await AddRulesAsync(cancel).ConfigureAwait(false);
         try
         {
-            computer.SetSearchDomains(CleanUp.AdapterName, _plan!.Plan.AllowLocalNetwork ? _plan.Plan.Names.HomeSuffixes : []);
+            _computer.SetSearchDomains(CleanUp.AdapterName, _plan!.Plan.AllowLocalNetwork ? _plan.Plan.Names.HomeSuffixes : []);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -302,7 +312,7 @@ internal sealed class TunnelRunner(
         folder.Journal.Add(Change.FirewallRules);
         try
         {
-            await computer.AddRulesAsync(onlySomeApps: _plan!.Plan.Default == TrafficPath.Direct, cancel).ConfigureAwait(false);
+            await _computer.AddRulesAsync(onlySomeApps: _plan!.Plan.Default == TrafficPath.Direct, cancel).ConfigureAwait(false);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -320,7 +330,7 @@ internal sealed class TunnelRunner(
         {
             try
             {
-                var addresses = await computer.LookUpAsync(plan.Check.Name, cancel).WaitAsync(LookUpLimit, time, cancel).ConfigureAwait(false);
+                var addresses = await _computer.LookUpAsync(plan.Check.Name, cancel).WaitAsync(LookUpLimit, _time, cancel).ConfigureAwait(false);
                 if (addresses.Any(plan.IsMadeUp)) return;
             }
             catch (TimeoutException)
@@ -328,7 +338,7 @@ internal sealed class TunnelRunner(
                 // Asked again: Windows can wait for a server that is gone.
             }
 
-            await Task.Delay(PauseBetweenLookUps, time, cancel).ConfigureAwait(false);
+            await Task.Delay(PauseBetweenLookUps, _time, cancel).ConfigureAwait(false);
         }
     }
 
@@ -337,7 +347,7 @@ internal sealed class TunnelRunner(
     {
         if (!SingBoxConfig.NeedsTorReady(_plan!.Plan)) return true;
         using var request = running.TorReady.Request(_torReady);
-        return await computer.SendAsync(request, cancel).ConfigureAwait(false) == HttpStatusCode.NoContent;
+        return await _computer.SendAsync(request, cancel).ConfigureAwait(false) == HttpStatusCode.NoContent;
     }
 
     private async Task WatchAsync(RunningTunnel running)
@@ -354,15 +364,15 @@ internal sealed class TunnelRunner(
     {
         if (_running is not { } running) return;
         _running = null;
-        await running.StopAsync(StopLimit, time).ConfigureAwait(false);
+        await running.StopAsync(StopLimit, _time).ConfigureAwait(false);
         running.Dispose();
     }
 
     private bool MayRestart()
     {
-        while (_restarts.TryPeek(out var first) && time.GetElapsedTime(first) >= CountedFor) _restarts.Dequeue();
+        while (_restarts.TryPeek(out var first) && _time.GetElapsedTime(first) >= CountedFor) _restarts.Dequeue();
         if (_restarts.Count >= RestartsPerMinute) return false;
-        _restarts.Enqueue(time.GetTimestamp());
+        _restarts.Enqueue(_time.GetTimestamp());
         return true;
     }
 
@@ -370,7 +380,7 @@ internal sealed class TunnelRunner(
     {
         if (State == state) return;
         State = state;
-        say(new HelperEvent.StateChanged(HelperSession.StateOf(state)));
+        changed();
     }
 
     private static int FreePort()

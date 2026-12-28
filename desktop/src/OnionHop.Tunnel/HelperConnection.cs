@@ -14,7 +14,7 @@ public sealed class HelperConnection(Stream stream) : IDisposable
     /// Goes up with every change of a message. Hello and Failed themselves never change, or two versions could not tell
     /// each other that they do not fit.
     /// </summary>
-    public const int Protocol = 2;
+    public const int Protocol = 3;
 
     /// <summary>Room for a plan with all its site lists.</summary>
     public const int MaxMessageBytes = 16 * 1024 * 1024;

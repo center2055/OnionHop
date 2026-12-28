@@ -10,7 +10,7 @@ namespace OnionHop.Tests.Fakes;
 /// </summary>
 internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
 {
-    private HelperState _state = new(TunnelState.Off, BlockState.Off, TorOnly: false);
+    private HelperState _state = new(TunnelState.Off, BlockState.Off, BlocksOnlyApps: false, TorOnly: false);
     private Reason? _whyGone;
 
     /// <summary>Done unless the helper is just starting its program again.</summary>

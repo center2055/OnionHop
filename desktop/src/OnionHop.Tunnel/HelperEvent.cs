@@ -51,6 +51,8 @@ public abstract record HelperEvent
 public sealed record HelperState(
     TunnelState Tunnel,
     BlockState Blocking,
+    // The block closes only the chosen programs, and the looking up of names for all.
+    bool BlocksOnlyApps,
     // Read from the Windows firewall, never remembered.
     bool TorOnly);
 

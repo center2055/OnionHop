@@ -13,6 +13,9 @@ internal enum Change
 
     /// <summary>The configuration and the site lists of a tunnel. They name sites and hold passwords.</summary>
     Files,
+
+    /// <summary>A rule that keeps virtual machines from devices at home. It belongs to the block, so it stays when a tunnel ends.</summary>
+    HomeOfMachines,
 }
 
 /// <summary>

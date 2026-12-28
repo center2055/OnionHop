@@ -67,7 +67,7 @@ internal sealed class LinuxTools : ILinuxTools
     }
 
     public IDisposable? Follow(string tool, IReadOnlyList<string> arguments, Action<string> line) =>
-        Find(tool) is { } program ? new Followed(new ChildProgram(program, arguments, "/", Variables, line)) : null;
+        Find(tool) is { } program ? new Followed(new ChildProgram(program, arguments, "/", line, Variables)) : null;
 
     private static string? Find(string tool) => Folders.Select(folder => Path.Combine(folder, tool)).FirstOrDefault(File.Exists);
 
