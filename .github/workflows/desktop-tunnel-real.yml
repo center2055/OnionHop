@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [tunnel, quick-before, quick-shut, quick-tor]
+        part: [tunnel, tor-only, machines, window]
     name: ${{ matrix.part }}
     runs-on: windows-2025
     timeout-minutes: 110
@@ -63,17 +63,6 @@ jobs:
         with:
           global-json-file: desktop/global.json
 
-      - name: Another helper
-        if: startsWith(matrix.part, 'quick')
-        timeout-minutes: 2
-        continue-on-error: true
-        run: |
-          case "${{ matrix.part }}" in
-            quick-before) sed -i "/blocks.ShutTunnel/d" src/OnionHop.Helper/TunnelRunner.cs ;;
-            quick-tor) tr -d '\r' < ci/unknown-to-tor.patch | git -C .. apply --ignore-whitespace ;;
-          esac
-          git diff --stat
-
       - name: Get the bundled programs
         if: matrix.part != 'window'
         timeout-minutes: 10
@@ -89,18 +78,16 @@ jobs:
           dotnet publish src/OnionHop.Cli -c Release -r win-x64 --self-contained -o "$RUNNER_TEMP/cli" -v quiet -nologo
 
       - name: Build the tests
-        if: matrix.part == 'tunnel' || startsWith(matrix.part, 'quick')
+        if: matrix.part == 'tunnel'
         timeout-minutes: 15
         continue-on-error: true
         run: dotnet build tests/OnionHop.Tests -c Release -v quiet -nologo
 
       - name: Whole computer and some apps through Tor
-        if: matrix.part == 'tunnel' || startsWith(matrix.part, 'quick')
+        if: matrix.part == 'tunnel'
         timeout-minutes: 60
         continue-on-error: true
         shell: powershell
-        env:
-          LAB_ONLY: ${{ startsWith(matrix.part, 'quick') && '*hangs_up*' || '' }}
         run: ./ci/tunnel-real.ps1 "$env:RUNNER_TEMP\helper" "$env:RUNNER_TEMP\programs" "$env:RUNNER_TEMP\cli"
 
       - name: Get OnionHop 3.13 and build the window

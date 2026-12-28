@@ -5,8 +5,9 @@ internal static class ConnectionRules
 {
     private const string TakeOverQuestion = "hijack-dns";
 
-    // A pattern that fits every program: turned around it fits what has no known program.
-    private static IReadOnlyList<string> AnyProgram { get; } = ["."];
+    // They fit every program: turned around they fit what has no known one. sing-box says ":System Idle Process" for the process
+    // 0, to which Windows gives a connection that its program has closed. ":System" is the kernel.
+    private static IReadOnlyList<string> AnyProgram { get; } = ["^[^:]", "^:System$"];
 
     /// <summary>Tor carries neither of them.</summary>
     private static IReadOnlyList<string> UdpAndPing { get; } = ["udp", "icmp"];
@@ -87,8 +88,17 @@ internal static class ConnectionRules
         // Packets of the Linux kernel itself have no program, such as those of WireGuard, but they have an owner.
         if (system == TunnelSystem.Linux) yield return new Rule { Network = ["udp"], UserId = [0] }.To(Outbounds.Direct);
 
-        // A program that closes its socket right after sending is not found any more, and neither is its owner. It could be
-        // one that belongs into Tor. A rule made of two, because "invert" turns a whole rule around.
-        yield return new Rule { Type = "logical", Mode = "and", Rules = [new() { Network = ["udp"] }, new() { ProcessPathRegex = AnyProgram, Invert = true }] }.Refused();
+        // A program that hangs up at once is not found any more, and neither is its owner. It could be one that belongs into
+        // Tor. Virtual machines and containers have no program either, so their connections are not refused.
+        yield return WithoutProgram("udp").Refused();
+        yield return WithoutProgram("tcp").To(Outbounds.Tor);
     }
+
+    /// <summary>Made of two rules, because "invert" turns a whole one around.</summary>
+    private static Rule WithoutProgram(string network) => new()
+    {
+        Type = "logical",
+        Mode = "and",
+        Rules = [new() { Network = [network] }, new() { ProcessPathRegex = AnyProgram, Invert = true }],
+    };
 }

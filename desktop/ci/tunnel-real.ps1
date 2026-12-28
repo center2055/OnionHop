@@ -110,13 +110,14 @@ try {
     Send-Marks 'a program without a tunnel' $TorCurl 'must'
     Test-AsBefore 'after nothing at all'
     Start-Sender
-    if (-not $env:LAB_ONLY) { Test-CommandLine; Test-WithoutRights }
+    Test-CommandLine
+    Test-WithoutRights
     Stop-Sender
 
     Say '== The tests'
     $env:ONIONHOP_REAL_TOR = $Programs
     $env:ONIONHOP_TUNNEL_LAB = $Lab
-    foreach ($tests in $(if ($env:LAB_ONLY) { $env:LAB_ONLY } else { '*RealTorTests.What_the_tunnel_asks_for*', '*RealTunnelTests*', '*RealBlockTests*' })) {
+    foreach ($tests in '*RealTorTests.What_the_tunnel_asks_for*', '*RealTunnelTests*', '*RealBlockTests*') {
         & "$Desktop\artifacts\bin\OnionHop.Tests\release\OnionHop.Tests.exe" -noLogo -noColor -showLiveOutput -method $tests | Where-Object { $_.Trim() } | ForEach-Object { Say $_ }
         Check "$tests is green" ($LASTEXITCODE -eq 0)
     }

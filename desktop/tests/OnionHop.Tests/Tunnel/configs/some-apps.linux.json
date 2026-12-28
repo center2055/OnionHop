@@ -67,7 +67,8 @@
       { "process_path_regex": ["^/usr/bin/notes$"], "network": ["udp", "icmp"], "action": "reject", "no_drop": true },
       { "process_path_regex": ["^/usr/bin/notes$"], "action": "route", "outbound": "tor" },
       { "user_id": [0], "network": ["udp"], "action": "route", "outbound": "direct" },
-      { "type": "logical", "mode": "and", "rules": [{ "network": ["udp"] }, { "invert": true, "process_path_regex": ["."] }], "action": "reject", "no_drop": true }
+      { "type": "logical", "mode": "and", "rules": [{ "network": ["udp"] }, { "invert": true, "process_path_regex": ["^[^:]", "^:System$"] }], "action": "reject", "no_drop": true },
+      { "type": "logical", "mode": "and", "rules": [{ "network": ["tcp"] }, { "invert": true, "process_path_regex": ["^[^:]", "^:System$"] }], "action": "route", "outbound": "tor" }
     ],
     "final": "direct"
   }

@@ -65,7 +65,8 @@
       { "process_path_regex": ["(?i)^C:\\\\Program Files\\\\Mail\\\\mail\\.exe$"], "action": "route", "outbound": "tor-app1" },
       { "process_path_regex": ["(?i)^C:\\\\Tools\\\\notes\\.exe$"], "network": ["udp", "icmp"], "action": "reject", "no_drop": true },
       { "process_path_regex": ["(?i)^C:\\\\Tools\\\\notes\\.exe$"], "action": "route", "outbound": "tor" },
-      { "type": "logical", "mode": "and", "rules": [{ "network": ["udp"] }, { "invert": true, "process_path_regex": ["."] }], "action": "reject", "no_drop": true }
+      { "type": "logical", "mode": "and", "rules": [{ "network": ["udp"] }, { "invert": true, "process_path_regex": ["^[^:]", "^:System$"] }], "action": "reject", "no_drop": true },
+      { "type": "logical", "mode": "and", "rules": [{ "network": ["tcp"] }, { "invert": true, "process_path_regex": ["^[^:]", "^:System$"] }], "action": "route", "outbound": "tor" }
     ],
     "final": "direct"
   }

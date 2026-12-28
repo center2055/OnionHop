@@ -171,6 +171,16 @@ def fire(target, port):
     return ""
 
 
+def hang_up(target, port):
+    """One connection after the other, each closed before anybody can answer it. For most of them sing-box finds no program."""
+    for _ in range(20):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.setblocking(False)
+            sock.connect_ex((target, port))
+        time.sleep(0.05)
+    return ""
+
+
 # --- the other sides -----------------------------------------------------------------------------------------------
 
 def serve(role, log_file):
@@ -199,6 +209,8 @@ def serve(role, log_file):
                 questions(sock)
             elif sock.recv(4000):
                 sock.sendall(b"direct")
+            else:
+                log(f"tcp {sock.getsockname()[0].removeprefix('::ffff:')} {port} gone")
 
     def udp(address, port):
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -421,6 +433,12 @@ class Lab:
             self.run("mail", "fire", target, port)
             time.sleep(1)
             got = "refused" if self.count_gone(target, port) == before else "direct"
+        elif program == "nobody" and way[0] == "tcp":
+            before = len(self.log.read_text().splitlines())
+            self.run("mail", "hang_up", target, port)
+            time.sleep(1)
+            heard = self.log.read_text().splitlines()[before:]
+            got = "direct" if f"tcp {target} {port} gone" in heard else "Tor" if f"tor {target} {port}" in heard else "nothing"
         else:
             got = self.run("mail" if program == "nobody" else program, "attempt", target, way[0], port, says.rstrip(")"))
         way_out, _, host = got.partition(" to ")
@@ -453,14 +471,14 @@ class Lab:
 
     def table(self, name, column):
         box = self.tunnel(name)
-        # A TCP connection always has a sender.
-        rows = [row for row in TABLES["connections"] if not (row[0] == "nobody" and row[2].startswith("tcp"))]
-        silent = [row for row in rows if row[0] == "mail" and row[column] != "direct"]
+        rows = TABLES["connections"]
+        # A connection of nobody comes from the Tor program here.
+        silent = [row for row in rows if (row[0] == "mail" or (row[0] == "nobody" and row[2].startswith("tcp"))) and row[column] != "direct"]
         wrong, packets = self.capture(silent, column)
         wrong += [problem for row in rows if row not in silent and (problem := self.connection(row, column))]
         questions = TABLES["questions"] if column == 3 else []
         wrong += [problem for row in questions if (problem := self.question(row))]
-        self.say(f"- {name}: **{len(rows) + len(questions) - len(wrong)} of {len(rows) + len(questions)}** rows as in the table, {len(TABLES['connections']) - len(rows)} rows cannot be tried here")
+        self.say(f"- {name}: **{len(rows) + len(questions) - len(wrong)} of {len(rows) + len(questions)}** rows as in the table")
         self.say(f"- {name}: **{len(packets)} packets** on the network card during {len(silent)} rows of the Tor program (expected 0)")
         self.stop(box)
         return [f"{name}: {problem}" for problem in wrong + packets[:5]]
@@ -616,6 +634,8 @@ class Lab:
                                lambda row: row[0] == "mail" and row[4].startswith("Tor") and "onion" not in row[1])
         problems += self.fault("packets without a program are not refused", lambda rule: rule.get("type") == "logical" and rule["action"] == "reject",
                                lambda row: row[0] == "nobody" and row[2].startswith("udp"))
+        problems += self.fault("connections without a program do not go to Tor", lambda rule: rule.get("type") == "logical" and rule["action"] == "route",
+                               lambda row: row[0] == "nobody" and row[2].startswith("tcp"))
         problems += self.bad_exit() + self.slow_answers() + self.no_answer()
         problems += self.programs() + self.onion_port() + self.closed_home() + self.small_packets()
         return problems + self.without_ipv6()  # the last one, because it switches IPv6 off in the system
@@ -656,5 +676,7 @@ if __name__ == "__main__":
         print(through_port(values[0], int(values[1])))
     elif command == "fire":
         print(fire(values[0], int(values[1])))
+    elif command == "hang_up":
+        print(hang_up(values[0], int(values[1])))
     else:
         main(command, *values)
