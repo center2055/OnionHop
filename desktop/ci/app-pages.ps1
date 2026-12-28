@@ -180,11 +180,12 @@ Check "Escape leads back to the log" $true (SaysThat "Export")
 # The window of the system asks where to. The log goes on meanwhile.
 $file = "$env:RUNNER_TEMP\exported-log.txt"
 Use "Export"
-Start-Sleep 3
+WaitUntil 20 { $front = [Desktop]::GetForegroundWindow(); $front -ne (Window) -and [Desktop]::IsWindowVisible($front) }
+Start-Sleep 1
 Picture "logs-export"
 [Windows.Forms.SendKeys]::SendWait("^a")
 [Windows.Forms.SendKeys]::SendWait("$file{ENTER}")
-WaitUntil 15 { Test-Path $file }
+WaitUntil 15 { (Get-Item $file -ErrorAction SilentlyContinue).Length -gt 0 }
 $exported = if (Test-Path $file) { Get-Content -Raw $file } else { "" }
 Check "the whole log is in the file" "True True" "$($exported -match "OnionHop: Connected") $($exported -match "Bootstrapped 100%")"
 Check "and it is clean" "" "$(Unclean $exported)"

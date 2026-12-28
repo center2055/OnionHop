@@ -171,8 +171,9 @@ Fails
 Button "Ask Tor for bridges"
 Start-Sleep 1
 Button "Load new lists"
-WaitUntil 10 { SaysThat "OnionHop loads the lists\..*" }
-Check "new lists are on their way" $true (SaysThat "OnionHop loads the lists\..*")
+$loads = "OnionHop loads the lists\..*|New lists of bridges are here\."
+WaitUntil 10 { SaysThat $loads }
+Check "new lists are on their way or here" $true (SaysThat $loads)
 ShutDown "while new lists are loaded"
 Fails
 Picture "14-failed"

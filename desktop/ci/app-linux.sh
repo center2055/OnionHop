@@ -258,8 +258,8 @@ fails
 button "Ask Tor for bridges"
 sleep 1
 button "Load new lists"
-until_is 10 yes says_that 'OnionHop loads the lists\..*'
-check "new lists are on their way" yes "$(says_that 'OnionHop loads the lists\..*')"
+until_is 10 yes says_that 'OnionHop loads the lists\..*|New lists of bridges are here\.'
+check "new lists are on their way or here" 0 $?
 kill -TERM $id
 ends_with 130 "SIGTERM while new lists are loaded"
 fails

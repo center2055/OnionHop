@@ -194,7 +194,9 @@ picture logs-end
 # The window of the system asks where to.
 file="$work/exported-log.txt"
 use "Export"
-sleep 3
+asks_where() { [ "$(xdotool getactivewindow getwindowname 2> /dev/null)" = OnionHop ] && echo no || echo yes; }
+until_is 20 yes asks_where
+sleep 2
 picture logs-export
 xdotool key ctrl+a
 xdotool type --delay 40 "$file"
