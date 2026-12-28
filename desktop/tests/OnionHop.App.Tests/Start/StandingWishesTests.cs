@@ -55,6 +55,26 @@ public sealed class StandingWishesTests
         Assert.DoesNotContain("wie bisher", bench.Home.Ui.Sentence, StringComparison.Ordinal);
     }
 
+    /// <summary>These two say what was wrong with the tunnel itself, so another block changes nothing about it.</summary>
+    [AvaloniaTheory]
+    [InlineData(ReasonCode.TunnelStartFailed)]
+    [InlineData(ReasonCode.UpstreamProxyInsideTunnel)]
+    public async Task A_tunnel_that_does_not_fit_is_asked_for_again_when_its_own_settings_change(ReasonCode why)
+    {
+        await using var bench = await ConnectedAsync();
+        RefuseTunnels(bench, why);
+        Change(bench, now => now.With(SettingsRegistry.Coverage, CoverageMode.Computer));
+
+        Change(bench, now => now.With(SettingsRegistry.Block, false));
+        Assert.IsType<Coverage.Browser>(Covered(bench));
+
+        bench.Connection.WhyNot = _ => null;
+        Change(bench, now => why == ReasonCode.TunnelStartFailed
+            ? now.With(SettingsRegistry.Sites, [new SiteRule(SiteKind.Domain, "example.org", TrafficPath.Direct)])
+            : now.With(SettingsRegistry.UpstreamAddress, new ProxyAddress("192.0.2.1", 1080)));
+        Assert.IsType<Coverage.WholeComputer>(Covered(bench));
+    }
+
     [AvaloniaFact]
     public async Task It_comes_back_with_Connect()
     {
@@ -67,6 +87,12 @@ public sealed class StandingWishesTests
         await bench.Home.PressCommand.ExecuteAsync(null);
 
         Assert.IsType<Coverage.WholeComputer>(Covered(bench));
+
+        // This time the user has said yes, so the refusal of the last connection is not said again.
+        bench.Connection.WhyNot = _ => null;
+        bench.Tell(Homes.Connected(new Coverage.WholeComputer([])));
+        Change(bench, now => now.With(SettingsRegistry.ExitCountry, "SE"));
+        Assert.DoesNotContain("wie bisher", bench.Home.Ui.Sentence, StringComparison.Ordinal);
     }
 
     /// <summary>The question for admin rights can stand there for minutes, and meanwhile somebody chooses a country.</summary>

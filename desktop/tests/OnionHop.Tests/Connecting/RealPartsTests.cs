@@ -10,6 +10,7 @@ using OnionHop.Core.Runtime;
 using OnionHop.Core.Storage;
 using OnionHop.Tests.Engines;
 using OnionHop.Tests.Fakes;
+using OnionHop.Tests.FakeTorTests;
 using OnionHop.Tests.Net;
 using OnionHop.Tests.Planning;
 
@@ -93,7 +94,7 @@ public sealed class RealPartsTests : IAsyncLifetime
         _data.Relays.Update(_ => new RelayList(_time.GetUtcNow(), [new Relay(new string('A', 40), "one", "AQ", 1000, CanBeExit: true, CanBeFirst: false)]));
 
         await using var session = await Of(Computer).CreateEngine(TorEngineKind.Classic, folders)
-            .StartAsync(Starts.Direct() with { Route = new RouteChoice(null, new RelayPin.Country("aq")) }, Cancel);
+            .StartAsync(Starts.Direct(FakeTorLab.FreePort()) with { Route = new RouteChoice(null, new RelayPin.Country("aq")) }, Cancel);
         Assert.False(session.Exited.IsCompleted);
     }
 

@@ -80,7 +80,7 @@ internal sealed class EngineSlot
     {
         await SetNetworkAsync(enabled: false).ConfigureAwait(false);
         await Task.Delay(ShortPause, time, cancel).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        if (!IsPaused && Session is { } session) await TellAsync(session, CancellationToken.None).ConfigureAwait(false);
+        if (Session is { } session) await TellAsync(session, CancellationToken.None).ConfigureAwait(false);
         cancel.ThrowIfCancellationRequested();
     }
 
