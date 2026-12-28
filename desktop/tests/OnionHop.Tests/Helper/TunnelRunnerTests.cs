@@ -78,11 +78,14 @@ public sealed class TunnelRunnerTests
         Assert.DoesNotContain("NOTES~1", config, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public async Task A_refused_IPv6_address_is_left_out_at_the_next_try_issue_81()
+    /// <summary>First the words on Windows, then those on a Linux with IPv6 switched off (E1).</summary>
+    [Theory]
+    [InlineData("set ipv6 address: Element not found.")]
+    [InlineData("add address fdfe:dcba:9876::1/126: permission denied")]
+    public async Task A_refused_IPv6_address_is_left_out_at_the_next_try_issue_81(string words)
     {
         await using var lab = new HelperLab();
-        lab.Computer.RefusesIpv6 = true;
+        (lab.Computer.RefusesIpv6, lab.Computer.WordsAboutIpv6) = (true, words);
         await lab.WelcomeAsync();
 
         var heard = await lab.AskAsync(Start(HelperLab.Plan()));
