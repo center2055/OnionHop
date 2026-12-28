@@ -139,6 +139,20 @@ public sealed class ConnectionBlockTests
         await bench.UntilAsync(shot => shot is { TrafficBlocked: true, Notices: ConnectionNotices.BlockWasDamaged });
     }
 
+    /// <summary>Closing OnionHop is a stop and no crash, so the block opens with it (3.13).</summary>
+    [Fact]
+    public async Task Closing_OnionHop_while_connected_lifts_the_block()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Blocked);
+        Assert.True(bench.Helper.IsBlocking);
+
+        await bench.Service.DisposeAsync().AsTask().InTimeAsync();
+
+        Assert.False(bench.Helper.IsBlocking);
+        Assert.Contains("stop tunnel", bench.Calls.All);
+    }
+
     /// <summary>OnionHop was killed while nothing but Tor could get out. The next one finds that and has the button (3.8.3).</summary>
     [Theory]
     [InlineData(true)]
