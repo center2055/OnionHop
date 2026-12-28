@@ -352,6 +352,7 @@ public sealed class BridgeTesterTests : IAsyncDisposable
         _internet.Name("site1.example", "198.18.0.7").Name("a1.example", "fd6f:6e69:6f6e::7").Name("b1.example", "198.18.0.8");
         var report = await _internet.TestAsync([WebTunnel(1), Sample.Line(Sample.Snowflake())]);
         Assert.All(report.Bridges, tested => Assert.Equal(TestAnswer.NotAsked, tested.Answer));
+        Assert.True(report.HasNamesInTunnel);
         Assert.Empty(report.DeadFronts);
         Assert.Empty(_internet.Contacted);
     }

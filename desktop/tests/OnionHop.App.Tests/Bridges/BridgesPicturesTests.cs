@@ -26,6 +26,7 @@ public sealed class BridgesPicturesTests
         { "scan", "en", Colours.Dark, 100, 1000, 680 },
         { "after scan", "en", Colours.Dark, 100, 1000, 680 },
         { "after scan", "de", Colours.Light, 150, 1000, 680 },
+        { "scan in tunnel", "de", Colours.Dark, 150, 760, 1300 },
         { "public", "en", Colours.Dark, 100, 1000, 680 },
         { "public", "de", Colours.Dark, 100, 760, 560 },
         { "bad lines", "en", Colours.Dark, 100, 1000, 680 },
@@ -66,6 +67,11 @@ public sealed class BridgesPicturesTests
                 bench.Connection.Scan.Works(3, 80);
                 bench.Connection.Scan.IsSilent(4);
                 bench.Connection.Scan.End();
+                break;
+            case "scan in tunnel":
+                page.ScanCommand.Execute(null);
+                bench.Connection.Scan!.IsSilent(1);
+                bench.Connection.Scan.End(inTunnel: true);
                 break;
             case "public":
                 page.LoadCommand.Execute(null);

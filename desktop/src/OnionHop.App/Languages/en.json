@@ -481,6 +481,7 @@
   "bridge.offerPublic": "None of them is saved before you press a button.",
   "bridge.doubt": "Maybe this network blocks the test. A bridge without an answer can still work.",
   "bridge.scanThem": "Start a scan to find the ones that answer.",
+  "bridge.notInTunnel": "While a tunnel or VPN runs, bridges behind a website cannot be tested. Stop it first.",
   "bridge.refused": "OnionHop is connecting right now. Try it again afterwards.",
   "bridge.emptyFile": "There is no bridge in this file.",
   "bridge.fileProblem": "The file could not be read.",

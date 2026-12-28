@@ -2,8 +2,10 @@ using System.Collections.Immutable;
 using System.Net;
 using OnionHop.Cli;
 using OnionHop.Core.Bridges;
+using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
+using OnionHop.Tests.Bridges;
 
 namespace OnionHop.Tests.Cli;
 
@@ -177,6 +179,14 @@ public sealed class ReportTests
     {
         var sentences = Enum.GetValues<WhyUnused>().Select(why => Sentences.Of(new UnusedSetting(SettingsRegistry.Fronts, why))).ToList();
         Assert.Equal(sentences.Distinct(), sentences);
+    }
+
+    [Fact]
+    public void A_scan_beside_a_running_tunnel_says_which_bridges_it_could_not_test()
+    {
+        var report = new BridgeTestReport([new TestedBridge(Sample.Line(Sample.Obfs4(1)), TestAnswer.Works, 80), new TestedBridge(Sample.Line(Sample.WebTunnel(2)), TestAnswer.NotAsked)], [], null);
+        Assert.Equal("Could not be tested: 1.", TextReport.Scan(report, "own bridges").Last());
+        Assert.Equal("While a tunnel or VPN runs, bridges behind a website cannot be tested. Stop it first.", TextReport.Scan(report with { HasNamesInTunnel = true }, "own bridges").Last());
     }
 
     [Fact]

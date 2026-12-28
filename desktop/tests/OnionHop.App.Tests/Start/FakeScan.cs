@@ -22,8 +22,10 @@ internal sealed class FakeScan(ImmutableArray<BridgeLine> asked, TestLimits limi
     public void IsSilent(int place) => Tell(new TestedBridge(Asked[place], TestAnswer.Silent));
 
     /// <summary>Those that have said nothing were not asked any more.</summary>
-    public void End(Reason? problem = null) =>
-        _report.SetResult(new BridgeTestReport([.. Asked.Select(bridge => _told.Find(tested => tested.Bridge == bridge) ?? new TestedBridge(bridge, TestAnswer.NotAsked))], [], problem));
+    /// <param name="problem">What is wrong here.</param>
+    /// <param name="inTunnel">Because the tunnel stands.</param>
+    public void End(Reason? problem = null, bool inTunnel = false) =>
+        _report.SetResult(new BridgeTestReport([.. Asked.Select(bridge => _told.Find(tested => tested.Bridge == bridge) ?? new TestedBridge(bridge, TestAnswer.NotAsked))], [], problem) { HasNamesInTunnel = inTunnel });
 
     private void Tell(TestedBridge tested)
     {

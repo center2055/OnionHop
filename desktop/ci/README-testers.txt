@@ -16,7 +16,7 @@ How to start it
   your browser then goes through Tor. To see that, open https://check.torproject.org
   Type  disconnect  to end the connection and  quit  to leave. The proxy of your computer is then as it was before.
   Type  help  to see what else it can do. The help calls the program "onionhop". Here that is OnionHopV3.Cli.exe or
-  ./OnionHopV3.Cli
+  ./OnionHopV3.Cli  It also names the tunnel, --mode tun. That needs programs that are not in this archive.
   If the program or the computer was ended by force, your browser may have no connection. Then start the program again and
   type  disconnect
 

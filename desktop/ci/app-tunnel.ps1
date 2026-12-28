@@ -137,9 +137,10 @@ InTunnel "with the new route"
 Picture "t05-new-identity"
 
 Say "== Bridges are tested beside the tunnel"
-# In the tunnel every address would seem to answer, also one that nobody has. No line of the public list is ever printed.
+# Public ones from the repository. No line of them is ever printed.
 $lines = @(Get-Content data/bridges/obfs4.txt | Where-Object { $_ -match '^obfs4 ' })
-$pasted = @(0..5 | ForEach-Object { $lines[$_ * 6] }) + ($lines[40] -replace '^obfs4 \S+', 'obfs4 192.0.2.1:443')
+$pasted = @(0..5 | ForEach-Object { $lines[$_ * 6] }) + (Get-Content data/bridges/webtunnel.txt | Where-Object { $_ -match '^webtunnel ' } | Select-Object -First 1)
+$places = $pasted[0..5] | ForEach-Object { ($_ -split ' ')[1] -replace ':\d+$' }
 Press "^4"
 Button "Add bridges"
 WaitUntil 5 { SaysThat "Paste your bridge lines" }
@@ -149,16 +150,24 @@ WaitUntil 5 { SaysThat "7 bridges found\." }
 Button "Add"
 WaitUntil 5 { SaysThat "7 bridges chosen" }
 Check "seven bridges are in the list" $true (SaysThat "7 bridges chosen")
-Button "Test"
-$inside, $time = @{}, [Diagnostics.Stopwatch]::StartNew()
-while ($time.Elapsed.TotalSeconds -lt 150 -and -not (SaysThat "Tested: 7 of 7\. Answers: \d+\.")) {
-  foreach ($one in Get-NetTCPConnection -LocalAddress 198.19.255.* -ErrorAction SilentlyContinue) { $inside["$((Get-Process -Id $one.OwningProcess -ErrorAction SilentlyContinue).ProcessName)"] = 1 }
-  Start-Sleep -Milliseconds 100
+$row = Parts | Where-Object { try { $_.Current.Name -match '^obfs4 .*, not tested$' } catch { $false } } | Select-Object -First 1
+try { $row = $row.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern); $row.Select(); $row.RemoveFromSelection() } catch { }
+WaitUntil 5 { SaysThat "Choose .*" }
+$left = "While a tunnel or VPN runs, bridges behind a website cannot be tested\. Stop it first\."
+$reached = @{}
+Button "Start scan"
+WaitUntil 100 {
+  # Beside the tunnel its program goes to the bridge itself. Otherwise it would only go to Tor on this computer.
+  # A bridge can answer in a quarter of a second, so this looks more often than at the words on the page.
+  foreach ($look in 1..10) {
+    Get-NetTCPConnection -OwningProcess (Get-Process sing-box).Id -ErrorAction SilentlyContinue | Where-Object RemoteAddress -in $places | ForEach-Object { $reached[$_.RemoteAddress] = 1 }
+  }
+  SaysThat ".*$left"
 }
-Say "      $(Says | Where-Object { $_ -match '^Tested: ' } | Select-Object -First 1)"
-Check "some of them answer, and not all" $true (SaysThat "Tested: 7 of 7\. Answers: [1-6]\.")
-Check "the one that nobody has does not" $true (SaysThat ".*192\.0\.2\.1.*, no answer, today")
-Check "no program of Tor was in the tunnel meanwhile" "" (($inside.Keys | Where-Object { $_ -match '^(tor|lyrebird)$' }) -join " ")
+Say "      $(Says | Where-Object { $_ -match '^Tested: ' } | Select-Object -First 1) Seen on their way past Tor: $($reached.Count)"
+Check "six of them are asked, and some answer" $true (SaysThat "Tested: 6 of 7\. Answers: [1-6]\.")
+Check "they are asked past Tor" $true ($reached.Count -gt 0)
+Check "the page says why the seventh was left out" $true (SaysThat ".*$left")
 Picture "t06-bridges-tested"
 Press "^1"
 Start-Sleep 1

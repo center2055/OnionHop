@@ -18,6 +18,9 @@ internal enum Silence
 
     /// <summary>Snowflake would get nowhere here, so its front was not even asked.</summary>
     NoUdp,
+
+    /// <summary>A tunnel has answered the question for the name, so nobody knows where the server is.</summary>
+    NameInTunnel,
 }
 
 /// <summary>Turns the answers of the contacts into results of the bridges, as they come in.</summary>
@@ -34,6 +37,8 @@ internal sealed class TestNotes(ImmutableArray<BridgeLine> bridges, Action<Teste
 
     /// <summary>Whether every front has a certificate of another time. A single one may really have let it expire.</summary>
     public bool IsClockWrong => _results.Values.Where(result => result.Contact is Contact.Front && result.Answer != TestAnswer.NotAsked).ToList() is { Count: > 1 } fronts && fronts.TrueForAll(front => front.Why == Silence.WrongDate);
+
+    public bool HasNamesInTunnel => _results.Values.Any(result => result.Why == Silence.NameInTunnel);
 
     /// <summary>A front can be asked for two hosts. One right answer is enough for it.</summary>
     public ImmutableHashSet<string> DeadFronts => FrontsThat(TestAnswer.Silent).ToImmutableHashSet(StringComparer.OrdinalIgnoreCase).Except(FrontsThat(TestAnswer.Works));

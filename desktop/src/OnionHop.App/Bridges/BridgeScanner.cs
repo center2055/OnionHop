@@ -15,8 +15,9 @@ namespace OnionHop.App.Bridges;
 /// <param name="Answered">How many of them work.</param>
 /// <param name="IsOver">Nothing is asked any more.</param>
 /// <param name="IsDoubtful">So few answer that this network may block the test (#74).</param>
+/// <param name="HasNamesInTunnel">Bridges behind a website were left out, because a tunnel stands.</param>
 /// <param name="Problem">What is wrong here, so that the silence of a bridge says nothing. Null: nothing is known.</param>
-internal sealed record ScanState(bool IsPublic, int Total, int Tested = 0, int Answered = 0, bool IsOver = false, bool IsDoubtful = false, ReasonCode? Problem = null);
+internal sealed record ScanState(bool IsPublic, int Total, int Tested = 0, int Answered = 0, bool IsOver = false, bool IsDoubtful = false, bool HasNamesInTunnel = false, ReasonCode? Problem = null);
 
 /// <summary>Runs one scan at a time and knows its results before they are stored.</summary>
 /// <param name="connection">Asks the bridges.</param>
@@ -59,7 +60,7 @@ internal sealed class BridgeScanner(IConnection connection, Store<AppSettings> s
         {
             var report = await connection.TestBridgesAsync(bridges, limits, RequestFrom.ProxyOf(settings.Current), tested => post(() => Take(tested)), running.Token);
             foreach (var tested in report.Bridges) _results[tested.Bridge.Identity] = tested;
-            State = State with { Tested = report.Asked, Answered = report.Answered.Count(), IsOver = true, IsDoubtful = report.IsDoubtful, Problem = report.Problem?.Code };
+            State = State with { Tested = report.Asked, Answered = report.Answered.Count(), IsOver = true, IsDoubtful = report.IsDoubtful, HasNamesInTunnel = report.HasNamesInTunnel, Problem = report.Problem?.Code };
             return report.ToKeep(time.GetUtcNow());
         }
         catch (ReasonException error)

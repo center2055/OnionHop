@@ -130,10 +130,11 @@ internal static class BridgesText
         }
 
         // Without an answer there is nothing to offer, and nobody may take a silent list for a dead one (#74).
-        if (scan.Answered == 0) return new Foot(scan.Tested == 0 ? "" : texts["bridge.doubt"], []);
+        var leftOut = scan.HasNamesInTunnel ? texts["bridge.notInTunnel"] : "";
+        if (scan.Answered == 0) return new Foot(scan.Tested == 0 ? leftOut : $"{texts["bridge.doubt"]} {leftOut}".TrimEnd(), []);
         var use = new BridgesButton(BridgesAction.UseOnlyAnswering, texts["bridge.useThese"], IsNext: true);
         return new Foot(
-            texts[scan.IsDoubtful ? "bridge.doubt" : page.IsPublic ? "bridge.offerPublic" : "bridge.offer"],
+            $"{texts[scan.IsDoubtful ? "bridge.doubt" : page.IsPublic ? "bridge.offerPublic" : "bridge.offer"]} {leftOut}".TrimEnd(),
             page.IsPublic ? [use, new BridgesButton(BridgesAction.AddAnswering, texts["bridge.addThese"])] : [use]);
     }
 }

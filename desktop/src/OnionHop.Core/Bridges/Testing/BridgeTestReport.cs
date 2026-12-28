@@ -44,6 +44,12 @@ public sealed record BridgeTestReport(ImmutableArray<TestedBridge> Bridges, Immu
     /// <summary>If fewer than one in this many answer, the test itself is probably blocked (#74).</summary>
     private const int Share = 5;
 
+    /// <summary>
+    /// Whether bridges were not asked because a tunnel stands. That of OnionHop and those of some other programs give out
+    /// made-up addresses for names, so nothing behind a website can be asked past them.
+    /// </summary>
+    public bool HasNamesInTunnel { get; init; }
+
     /// <summary>The fastest one first.</summary>
     public IEnumerable<BridgeLine> Answered => Bridges.Where(tested => tested.Answer == TestAnswer.Works).OrderBy(tested => tested.Milliseconds).Select(tested => tested.Bridge);
 
@@ -68,10 +74,12 @@ public sealed record BridgeTestReport(ImmutableArray<TestedBridge> Bridges, Immu
     internal bool HasSilent => Bridges.Any(tested => tested.Answer == TestAnswer.Silent);
 
     /// <summary>For a network that nobody answers in, or not any more. Then silence says nothing about a bridge or a front.</summary>
-    internal BridgeTestReport WithoutInternet() => new(
-        [.. Bridges.Select(tested => tested.Answer == TestAnswer.Silent ? tested with { Answer = TestAnswer.NotAsked } : tested)],
-        [],
-        Problem ?? (Answered.Any() ? null : new Reason(ReasonCode.NothingGetsOut)));
+    internal BridgeTestReport WithoutInternet() => this with
+    {
+        Bridges = [.. Bridges.Select(tested => tested.Answer == TestAnswer.Silent ? tested with { Answer = TestAnswer.NotAsked } : tested)],
+        DeadFronts = [],
+        Problem = Problem ?? (Answered.Any() ? null : new Reason(ReasonCode.NothingGetsOut)),
+    };
 
     /// <summary>
     /// What the planner makes its order from. Without a kind in which enough have answered, silence is not believed at all:

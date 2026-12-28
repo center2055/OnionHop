@@ -59,7 +59,7 @@ public sealed class BridgeTester
         await using (run.ConfigureAwait(false)) problem = await run.AskAllAsync(Contact.For(all, limits.MostContacts)).ConfigureAwait(false);
         cancel.ThrowIfCancellationRequested();
 
-        var report = new BridgeTestReport(notes.All, notes.DeadFronts, notes.IsClockWrong ? new Reason(ReasonCode.ClockWrong, "The certificates of all fronts are from another time") : problem);
+        var report = new BridgeTestReport(notes.All, notes.DeadFronts, notes.IsClockWrong ? new Reason(ReasonCode.ClockWrong, "The certificates of all fronts are from another time") : problem) { HasNamesInTunnel = notes.HasNamesInTunnel };
         if (_anybodyAnswers is not null && report.HasSilent && !await _anybodyAnswers(cancel).ConfigureAwait(false)) report = report.WithoutInternet();
         _log($"Bridge test: {string.Join(", ", report.Bridges.GroupBy(tested => tested.Bridge.Transport).Select(kind => $"{kind.Key} {kind.Count(tested => tested.Answer == TestAnswer.Works)} of {kind.Count(tested => tested.Answer != TestAnswer.NotAsked)}"))} answered");
         if (report.Problem is not null) _log($"Bridge test: {report.Problem}");

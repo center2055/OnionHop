@@ -50,7 +50,7 @@ internal sealed class TestDoor(
         var found = site.Address is { } address ? [address] : await NameLookup.FindAsync(lookUp, site.Host, cancel).ConfigureAwait(false);
 
         // While the tunnel runs, a name can turn out to be one of its made-up addresses, which lead nowhere from here.
-        if (found.Any(PublicInternet.IsMadeUp)) throw new NotAskedException("The tunnel has made up the address");
+        if (found.Any(PublicInternet.IsMadeUp)) throw new NotAskedException("A tunnel has made up the address", Silence.NameInTunnel);
 
         SocketException? problem = null;
         foreach (var place in found.Where(mayContact))
@@ -83,4 +83,7 @@ internal sealed class TestDoor(
 }
 
 /// <summary>A bridge or a front that could not be asked at all.</summary>
-internal sealed class NotAskedException(string message) : Exception(message);
+internal sealed class NotAskedException(string message, Silence why = Silence.OfTheServer) : Exception(message)
+{
+    public Silence Why { get; } = why;
+}

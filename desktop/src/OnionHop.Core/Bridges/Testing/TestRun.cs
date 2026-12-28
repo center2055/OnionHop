@@ -94,7 +94,7 @@ internal sealed class TestRun(TestParts parts, TestLimits limits, TestNotes note
         catch (Exception error) when (error is NotAskedException or ReasonException)
         {
             _problem ??= (error as ReasonException)?.Reason;
-            return new ContactResult(contact, TestAnswer.NotAsked);
+            return new ContactResult(contact, TestAnswer.NotAsked, Why: (error as NotAskedException)?.Why ?? Silence.OfTheServer);
         }
         catch (Exception error)
         {

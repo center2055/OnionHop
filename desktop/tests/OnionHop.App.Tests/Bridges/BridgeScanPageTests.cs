@@ -189,6 +189,19 @@ public sealed class BridgeScanPageTests
         Assert.Equal([(answering.Raw, "60 ms"), (bench.Connection.Public[1].Raw, "not tested"), (silent.Raw, "no answer")], bench.Bridges.Rows.Select(row => (row.Bridge.Text, Plain(row.Ui.Ping))));
     }
 
+    /// <summary>A tunnel answers for every name, so a scan reaches only bridges with an address of their own.</summary>
+    [AvaloniaTheory]
+    [InlineData(false, "")]
+    [InlineData(true, "Home can use only the ones that answer. ")]
+    public async Task The_page_says_why_some_bridges_are_not_tested_while_a_tunnel_runs(bool someAnswer, string before)
+    {
+        await using var bench = await OpenAsync(BridgeSamples.Five);
+        bench.Bridges.ScanCommand.Execute(null);
+        if (someAnswer) Answer(bench, scan => scan.Works(0, 60));
+        Answer(bench, scan => scan.End(inTunnel: true));
+        Assert.Equal($"{before}While a tunnel or VPN runs, bridges behind a website cannot be tested. Stop it first.", bench.Bridges.Ui.Foot.Text);
+    }
+
     [AvaloniaFact]
     public async Task After_a_search_only_the_public_bridges_that_answer_are_exported()
     {
