@@ -30,6 +30,7 @@ public sealed partial class SystemChangeGuard
         ["ci/try-testers-archive.sh"] = "Gives the unpacked archive to the user of a service, only on machines of GitHub that are thrown away afterwards.",
         ["ci/app-linux.sh"] = "Only reads the proxy of the desktop, and runs only on machines of GitHub that are thrown away afterwards.",
         ["ci/command-line.sh"] = "Installs the service of the README, only on machines of GitHub that are thrown away afterwards.",
+        ["tests/OnionHop.Tests/Helper/FirewallScriptsTests.cs"] = "Puts functions of its own in the place of these commands, and the real ones cannot be found there.",
         ["tests/OnionHop.Tests/Guards/"] = "Holds the words themselves and never runs them.",
     };
 
