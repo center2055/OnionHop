@@ -108,12 +108,12 @@ public sealed class StandingWishesTests
         Assert.Equal(["apply", "apply"], bench.Connection.Calls);
     }
 
-    /// <summary>Otherwise a block that this version does not have yet would keep back every new rule.</summary>
+    /// <summary>Otherwise a Linux without a tool for the firewall would keep back every new rule.</summary>
     [AvaloniaFact]
     public async Task A_tunnel_that_stands_takes_new_rules_beside_a_refused_block()
     {
         await using var bench = await ConnectedAsync(Homes.Settings().With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.Block, false));
-        bench.Connection.WhyNot = request => request.Block ? new Reason(ReasonCode.NotInThisVersion) : null;
+        bench.Connection.WhyNot = request => request.Block ? new Reason(ReasonCode.NoFirewallTool) : null;
         Change(bench, now => now.With(SettingsRegistry.Block, true));
 
         Change(bench, now => now.With(SettingsRegistry.Sites, [new SiteRule(SiteKind.Domain, "example.org", TrafficPath.Direct)]));

@@ -245,7 +245,7 @@ public sealed class HomeViewModelTests
     {
         await using var bench = await OpenAsync();
         bench.Tell(Homes.Connected());
-        bench.Connection.WhyNot = _ => new Reason(ReasonCode.NotInThisVersion);
+        bench.Connection.WhyNot = _ => new Reason(ReasonCode.HelperDidNotStart);
 
         bench.Home.Choices.Mode = CoverageMode.Computer;
         bench.Settle();
@@ -272,7 +272,7 @@ public sealed class HomeViewModelTests
         bench.Tell(Homes.Connected());
         Assert.EndsWith("Your website rules do not count in this mode.", bench.Home.Ui.Note, StringComparison.Ordinal);
 
-        bench.Connection.WhyNot = _ => new Reason(ReasonCode.NotInThisVersion);
+        bench.Connection.WhyNot = _ => new Reason(ReasonCode.HelperDidNotStart);
         bench.Home.Choices.Mode = CoverageMode.Computer;
         bench.Settle();
         Assert.EndsWith("Your website rules do not count in this mode.", bench.Home.Ui.Note, StringComparison.Ordinal);

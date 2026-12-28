@@ -289,12 +289,14 @@ sleep 2
 picture 19-connected-again
 say "      the relays: $(says | grep -E '^(First relay|Bridge|Middle|Exit): ' | paste -sd '|')"
 
-# The tunnel comes later, so the connection does not take this choice. From the first line of the list a step up leads to the last.
-not_taken() { says_that '.*Whole computer.* comes in a later version\. The connection goes on as before\.'; }
+# This folder has no helper, and nobody is there to type a password. So this window can only lead the browser, and it has to say
+# so. The whole computer is tried by tunnel-linux.sh. From the first line of the list a step up leads to the last.
+why='(The admin helper did not start|OnionHop may not change the network|No admin rights)'
+not_taken() { says_that ".*$why\. The connection goes on as before\."; }
 button "Mode: Only your browser"
 sleep 1
 xdotool key Up Return
-until_is 20 yes not_taken
+until_is 40 yes not_taken
 check "a choice that the connection does not take is said" yes "$(not_taken)"
 check "and the connection goes on" "'manual' 1 yes" "$(mode) $(tors) $(says_that 'Only your browser goes through Tor')"
 picture 20-not-taken
@@ -307,15 +309,16 @@ timeout 40 "$app" --shutdown-existing > /dev/null 2>&1
 ends_with 0 "--shutdown-existing while connected"
 check "the proxy is as before" "$before" "$(mode)"
 
-say "== What this version cannot do yet"
+say "== The whole computer without its helper"
 choose '{"coverage.mode": "computer"}'
 open
 until_is 40 yes visible
 sleep 2
 press ctrl+Return
-until_is 20 yes says_that 'This preview cannot do that yet'
-check "the page says that the tunnel comes later" yes "$(says_that 'This preview cannot do that yet')"
-picture 21-not-yet
+until_is 40 yes says_that "$why"
+check "the page says what is missing" yes "$(says_that "$why")"
+check "and that nothing is blocked" no "$(says_that '.*blocked.*')"
+picture 21-no-helper
 button "Only my browser this time"
 until_is 240 "'manual'" mode
 sleep 2

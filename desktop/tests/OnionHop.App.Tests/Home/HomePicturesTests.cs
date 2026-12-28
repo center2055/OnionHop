@@ -82,7 +82,7 @@ public sealed class HomePicturesTests
         if (state == "sites unused") bench.Home.TellUnused([new UnusedSetting(SettingsRegistry.Sites, WhyUnused.NeedsTunnel)]);
         if (state == "tunnel back") Show(bench, StateFor("tunnel away"));
         Show(bench, StateFor(state));
-        if (state == "not taken") bench.Home.TellNotTaken(new Reason(ReasonCode.NotInThisVersion));
+        if (state == "not taken") bench.Home.TellNotTaken(new Reason(ReasonCode.HelperDidNotStart));
         if (state is "scanner" or "new bridges" or "bridges came") bench.Home.DoCommand.Execute(bench.Home.Ui.Buttons[0]);
         if (state == "bridges came")
         {

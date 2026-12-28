@@ -3,10 +3,14 @@ OnionHop 4, a preview with the window (version 3.99.0), for Windows
 What works
   Home, Bridges, Relays, Settings, Logs and About, with the real Tor.
   "Only your browser": programs that use the proxy of Windows go through Tor, all others do not.
-  "Whole computer": the other programs go through Tor too. Windows asks for administrator rights for it. This version cannot
-  block the internet yet, so first switch off "Block the internet if Tor drops" on Home. Without the block a program can go
-  online without Tor for a moment, for example when the connection drops.
-  The internet block and the page Apps come later.
+  "Whole computer": the other programs go through Tor too. Windows asks for administrator rights for it.
+  "Block the internet if Tor drops" is on for that at first. Then nothing gets out past Tor while OnionHop connects and while
+  Tor is away. "Disconnect" ends the block. After a connection that failed or a crash the internet stays blocked until you
+  press "Restore internet" on Home. If you switch the block off, a program can go online without Tor for a moment, for example
+  when the connection drops.
+  "Tor-only mode" on the page Settings is off at first. It lets only Tor out, also while OnionHop is closed and after a restart
+  of Windows, until you switch it off there.
+  The page Apps comes later, so "Some apps" on Home has nothing to choose from yet.
   It is not finished. Do not rely on it if your safety depends on it.
 
 How to start it
@@ -16,13 +20,17 @@ How to start it
   To see that it works, connect and open https://check.torproject.org in your browser.
 
 How to remove it
-  Press Disconnect, quit OnionHop with a right click on its icon beside the clock, and delete the folder. Then press Windows+R,
-  type %APPDATA%, press Enter and delete the folder OnionHop-preview. Do the same with %LOCALAPPDATA%.
+  Press Disconnect. If Home then says that the internet is blocked, press "Restore internet". Switch off "Tor-only mode" on the
+  page Settings if it is on. Without OnionHop nothing is left that could do these two for you.
+  Quit OnionHop with a right click on its icon beside the clock, and delete the folder. Then press Windows+R, type %APPDATA%,
+  press Enter and delete the folder OnionHop-preview. Do the same with %LOCALAPPDATA%.
   If you have used "Whole computer", type %ProgramFiles% in the same way, open the folder OnionHop and delete the folders
   "core" and "helper" in it.
   An OnionHop 3 on this computer and its settings are not touched.
 
-If you have no internet after a crash, start OnionHop again. It puts Windows back as it was. If it shows "Repair", press that.
+If you have no internet, start OnionHop again. If it says that the internet is blocked, press "Restore internet". If it shows
+"Repair", press that. If neither helps, look at "Tor-only mode" on the page Settings, and then choose "Restart" in the start
+menu, not "Shut down".
 
 The folder "licences" has the licences of the programs in this archive. The source of OnionHop is at
 https://github.com/center2055/OnionHop

@@ -196,7 +196,7 @@ public sealed class HomeTextTests
     [Fact]
     public void What_this_version_cannot_do_is_called_by_its_name()
     {
-        var home = Homes.Show(Homes.Failed(ReasonCode.NotInThisVersion), Homes.Settings(CoverageMode.Computer), facts: Homes.Facts with { System = SystemKind.Linux });
+        var home = Homes.Show(Homes.Failed(ReasonCode.NotInThisVersion), Homes.Settings(CoverageMode.Computer), facts: Homes.Facts with { System = SystemKind.MacOS });
 
         Assert.Equal(("This preview cannot do that yet", "Apps and the whole computer need the tunnel, which comes later. Your browser can use Tor now."), (home.Headline, home.Sentence));
         Assert.Equal(["Only my browser this time"], home.Buttons.Select(button => button.Text));

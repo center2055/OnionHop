@@ -202,16 +202,17 @@ Start-Sleep 2
 Picture "18-connected-again"
 Say "      the relays: $((Says | Where-Object { $_ -match '^(First relay|Bridge|Middle|Exit): ' }) -join ' | ')"
 
-# The block comes later, so the connection does not take this choice. From the first line of the list a step up leads to the last.
-$block = "Block the internet if Tor drops"
-function NotTaken { SaysThat ".*$block.* comes in a later version, so switch it off for now\. The connection goes on as before\." }
+# Without its helper this window can only lead the browser, and it has to say so. The whole computer is tried on a machine of
+# its own, by app-tunnel.ps1. From the first line of the list a step up leads to the last.
+$helper = "$folder/OnionHopHelper.exe"
+Move-Item $helper "$env:RUNNER_TEMP/OnionHopHelper.exe"
+function NotTaken { SaysThat ".*The admin helper did not start\. The connection goes on as before\." }
 Button "Mode: Only your browser"
 Start-Sleep 1
 Press "{UP}{ENTER}"
-WaitUntil 20 { NotTaken }
+WaitUntil 40 { NotTaken }
 Check "a choice that the connection does not take is said" $true (NotTaken)
 Check "and the connection goes on" "1 1 True" "$(Proxy) $(Tors) $(SaysThat "Only your browser goes through Tor")"
-Check "the switch that it asks for is there" "On" (Stands $block)
 Picture "19-not-taken"
 Button "Mode: Whole computer"
 Start-Sleep 1
@@ -222,16 +223,16 @@ Check "and the switch is that of the system proxy again" "On" (Stands "System pr
 ShutDown "while connected"
 Check "the proxy is as before" $before (Proxy)
 
-Say "== What this version cannot do yet"
+Say "== The whole computer without its helper"
 Choose @{ "coverage.mode" = "computer" }
 Open
 WaitUntil 40 { Visible }
 Start-Sleep 2
 Press "^{ENTER}"
-WaitUntil 20 { SaysThat "This preview cannot block the internet yet" }
-Check "the page says that the block comes later" $true (SaysThat "This preview cannot block the internet yet")
-Check "and what to do" $true (SaysThat "Switch off .*$block.* below, then connect again\.")
-Picture "20-not-yet"
+WaitUntil 40 { SaysThat "The admin helper did not start" }
+Check "the page says what is missing" $true (SaysThat "The admin helper did not start")
+Check "and that nothing is blocked" $false (SaysThat ".*blocked.*")
+Picture "20-no-helper"
 Button "Only my browser this time"
 WaitUntil 240 { (Proxy) -eq 1 }
 Start-Sleep 2
@@ -241,6 +242,7 @@ Picture "21-only-the-browser"
 ShutDown "while connected"
 Check "the proxy is as before" $before (Proxy)
 Choose @{ "coverage.mode" = "browser" }
+Move-Item "$env:RUNNER_TEMP/OnionHopHelper.exe" $helper
 
 Say "== The end right after the start"
 Choose @{ "start.connect" = $true }

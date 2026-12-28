@@ -18,7 +18,8 @@ How to start it
   Linux only, for the whole computer: type  connect --mode tun  instead. A desktop asks for the password of an administrator
   then. Without a desktop start it with sudo. Until you type  disconnect  nothing gets out past Tor, also while Tor is away.
   Type  help  to see what else it can do. The help calls the program "onionhop". Here that is OnionHopV3.Cli.exe or
-  ./OnionHopV3.Cli  It also names the tunnel, --mode tun. That needs programs that are not in this archive.
+  ./OnionHopV3.Cli  On Windows it also names the tunnel, --mode tun, and tor-only. Those need programs that are not in this
+  archive.
   If the program or the computer was ended by force, your browser may have no connection. Then start the program again and
   type  disconnect
 

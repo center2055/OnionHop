@@ -99,7 +99,7 @@ public sealed class HomeNoticesTests
     [Fact]
     public void A_wish_for_a_tunnel_that_cannot_be_had_yet_says_what_is_missing()
     {
-        var facts = Homes.Facts with { System = SystemKind.Linux, NotTaken = ReasonCode.NotInThisVersion };
+        var facts = Homes.Facts with { System = SystemKind.MacOS, NotTaken = ReasonCode.NotInThisVersion };
 
         var home = Homes.Show(Homes.Connected(), Homes.Settings(CoverageMode.Computer), facts: facts);
 

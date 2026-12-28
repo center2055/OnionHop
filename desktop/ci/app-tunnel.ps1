@@ -6,7 +6,7 @@
 # long. It runs as administrator, so Windows asks nothing.
 # Never fails, because every failed run sends a mail: what came out is in app-result.txt, which the workflow puts into the
 # summary of the run.
-param([int]$Minutes = 25)
+param([int]$Minutes = 30)
 Set-Location (Join-Path $PSScriptRoot "..")
 if ($env:ONIONHOP_DISPOSABLE_MACHINE -ne "1" -or $env:GITHUB_ACTIONS -ne "true") { "This is not a machine that is thrown away. Nothing was done."; exit 0 }
 
@@ -110,6 +110,15 @@ function WatchExits($seconds) {
   Say "      in the tunnel meanwhile: $(($programs.Keys | Sort-Object) -join ", ")"
 }
 function CanRefresh { @(Parts | Where-Object { try { $_.Current.Name -eq "Refresh IP" -and $_.Current.IsEnabled } catch { $false } }).Count -gt 0 }
+
+# Tor-only mode switches off every exception of others, and the service of the machine has one of them. Added afterwards, so
+# the mode does not know it.
+$ofTheRunner = "CI runner (test only)"
+function AddContact {
+  $names = $ofTheMachine -replace "\.exe$" -join "|"
+  $paths = @(Get-Process | Where-Object { $_.Path -and $_.ProcessName -match "^($names)$" } | ForEach-Object Path | Sort-Object -Unique) + "C:\lab\contact\Contact.exe"
+  foreach ($path in $paths) { New-NetFirewallRule -Group $ofTheRunner -DisplayName "CI runner: $(Split-Path $path -Leaf)" -Direction Outbound -Action Allow -Program $path | Out-Null }
+}
 
 netsh.exe advfirewall export "C:\lab\firewall.wfw" | Out-Null
 $clock = Start-Process powershell.exe ($machine + "clock", $Minutes, "$lab/clock.txt") -WindowStyle Hidden -PassThru
@@ -243,17 +252,49 @@ Closed "started again" "The internet is blocked" "t12-found-block"
 Check "it has asked for no rights until then" "" (OfTheTunnel)
 Restore "after the next start"
 
-Say "== The whole computer, chosen while the browser is connected"
+Say "== Tor-only mode, switched on the page Settings"
+$torOnly = "Tor-only mode"
 Button "Mode: Whole computer"
 Start-Sleep 1
 Press "{DOWN}{ENTER}"
 WaitUntil 5 { SaysThat "Mode: Only your browser" }
+Press "^2"
+Start-Sleep 1
+Check "it is off at first" "Off" (Stands $torOnly)
+Turn $torOnly "On"
+WaitUntil 180 { (HelpOf $torOnly) -match "^Only Tor may use the internet" }
+AddContact
+Check "the firewall has taken it" "On Block" "$(Stands $torOnly) $((Get-NetFirewallProfile -PolicyStore ActiveStore | ForEach-Object DefaultOutboundAction | Sort-Object -Unique) -join " ")"
+Check "it says what still goes past Tor" "Only Tor may use the internet, also while OnionHop is closed. Windows still looks up names of websites past Tor, except while the whole computer uses Tor." (HelpOf $torOnly)
+Picture "t13-tor-only"
+Press "^1"
+WaitUntil 10 { SaysThat "Only Tor can reach the internet" }
+Check "Home says it too" $true (SaysThat "Only Tor can reach the internet")
+& $inTor --silent --noproxy "*" --max-time 10 --output NUL https://check.torproject.org/api/ip
+Check "no program gets a page" $true ($LASTEXITCODE -ne 0)
+Press "^{ENTER}"
+WaitUntil 240 { SaysThat "Only your browser goes through Tor" }
+Check "but Tor does" $true ((ThroughTor https://check.torproject.org/api/ip) -match '"IsTor":true')
+Picture "t14-tor-only-connected"
+Press "^{ENTER}"
+WaitUntil 40 { SaysThat "Only Tor can reach the internet" }
+Press "^2"
+Start-Sleep 1
+Turn $torOnly "Off"
+WaitUntil 180 { (HelpOf $torOnly) -match "^Only Tor may use the internet" }
+Get-NetFirewallRule -Group $ofTheRunner | Remove-NetFirewallRule
+AsBefore "switched off again" "^program OnionHop(Helper|V3)$"
+Press "^1"
+WaitUntil 10 { SaysThat $off }
+Check "and a program gets a page again" "True false" "$(SaysThat $off) $(IsTor $inTor)"
+
+Say "== The whole computer, chosen while the browser is connected"
 Press "^{ENTER}"
 WaitUntil 180 { (Proxy) -eq 1 -and (SaysThat "Only your browser goes through Tor") } # The proxy is set a moment before the page says so.
 Check "the browser is connected" "1 True" "$(Proxy) $(SaysThat "Only your browser goes through Tor")"
 ChooseComputer
 InTunnel "without a disconnect"
-Picture "t13-from-the-browser"
+Picture "t15-from-the-browser"
 Turn $block "Off"
 WaitUntil 60 { -not (HasBlock) }
 Check "switched off while connected, the filters go" $false ([bool](HasBlock))
@@ -262,7 +303,7 @@ Turn $block "On"
 WaitUntil 60 { HasBlock }
 Check "switched on again, they come back" $true ([bool](HasBlock))
 InTunnel "with the block again"
-Picture "t14-block-again"
+Picture "t16-block-again"
 ShutDown "while the tunnel stands"
 AsBefore "after the end of the program"
 Check "nothing has crashed" $false (Test-Path "$saved/crash-report.txt")
