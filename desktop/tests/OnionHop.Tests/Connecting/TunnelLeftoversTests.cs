@@ -56,6 +56,7 @@ public sealed class TunnelLeftoversTests
         await bench.Service.CleanUpAsync();
         Assert.Equal((true, true, true), Left(bench.Service.Current));
         await bench.ConnectedAsync(ConnectionBench.Whole);
+        Assert.Equal((true, true, true), Left(bench.Service.Current));
         await bench.DisconnectAsync();
         Assert.Equal((true, true, true), Left(bench.Service.Current));
 
