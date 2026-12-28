@@ -1,4 +1,5 @@
-# Reads and presses the window on a real desktop of Windows, for app-windows.ps1, app-pages.ps1 and app-tunnel.ps1:
+# Reads and presses the window on a real desktop of Windows, for app-windows.ps1, app-pages.ps1, app-tunnel.ps1 and the
+# tests of the setup:
 #   . "$PSScriptRoot/app-window.ps1"
 # Whoever takes it has set $shots, $result, $folder and $app before.
 $script:failed = $false
@@ -18,9 +19,11 @@ function WaitUntil($seconds, [scriptblock] $done) {
 }
 
 # The program as ci/window-archive.sh packs it: without a setup the helper and the program of the tunnel lie beside it.
-function Build {
-  dotnet publish src/OnionHop.App -c Release -r win-x64 --self-contained -v quiet --nologo -o $folder
-  if ($LASTEXITCODE -eq 0) { dotnet publish src/OnionHop.Helper -c Release -r win-x64 -v quiet --nologo -o "$env:RUNNER_TEMP/helper" }
+# With a version it calls itself that. A program below 4 is a preview and has folders of its own.
+function Build($version) {
+  $named = if ($version) { "-p:Version=$version" }
+  dotnet publish src/OnionHop.App -c Release -r win-x64 --self-contained -v quiet --nologo $named -o $folder
+  if ($LASTEXITCODE -eq 0) { dotnet publish src/OnionHop.Helper -c Release -r win-x64 -v quiet --nologo $named -o "$env:RUNNER_TEMP/helper" }
   if ($LASTEXITCODE -eq 0) { dotnet run --project tools/OnionHop.Fetch -c Release -- fetch win-x64 "$env:RUNNER_TEMP/package" }
   if ($LASTEXITCODE -ne 0) { Say "RED: the build failed."; exit 0 }
   Copy-Item -Recurse "$env:RUNNER_TEMP/package/tor", "$env:RUNNER_TEMP/package/vpn", "$env:RUNNER_TEMP/package/licences", "$env:RUNNER_TEMP/helper/OnionHopHelper.exe" $folder

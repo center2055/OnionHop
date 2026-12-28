@@ -11,8 +11,7 @@
 #define Helper "OnionHopHelper.exe"
 #define Tunnel "sing-box.exe"
 #define Mark "of-the-setup.txt"
-#define OldId "{A7E27E1E-1598-41B3-B1C2-8A7F2F4F0D33}"
-#define Id OldId
+#define Id "{A7E27E1E-1598-41B3-B1C2-8A7F2F4F0D33}"
 #define Name "OnionHop V3"
 #define Folder "{localappdata}\Programs\OnionHop V3"
 #define Shortcut "{group}\OnionHop V3"
@@ -30,7 +29,7 @@
 #endif
 
 [Setup]
-AppId={#StringChange(Id, "{", "{{")}
+AppId={{#Id}
 AppName={#Name}
 AppVersion={#Version}
 AppVerName={#Name} {#Version}
@@ -61,7 +60,6 @@ CloseApplications=no
 RestartIfNeededByRun=no
 ; In the list of an OnionHop 3 stand commands that end every OnionHop on the computer by force.
 UninstallLogMode=overwrite
-SetupLogging=yes
 ; A signed release names its tool with /DSignToolName and the command behind it with /S.
 #ifdef SignToolName
 SignTool={#SignToolName}
@@ -136,7 +134,7 @@ begin
 #ifndef Preview
   else if not RemoveLogonTasks then Result := CustomMessage('TaskStays')
 #endif
-  else if not WaitUntilFree(ExpandConstant('{app}\{#Program}'), 15) then Result := FmtMessage(CustomMessage('StillOpen'), ['{#Name}'])
+  else if not WaitUntilFree(ExpandConstant('{app}\{#Program}'), 30) then Result := FmtMessage(CustomMessage('StillOpen'), ['{#Name}'])
   else if not WaitUntilFree(CoreFile('{#Helper}'), 15) or not WaitUntilFree(CoreFile('{#Tunnel}'), 5) then Result := CustomMessage('OtherTunnel')
   else if not RemoveOldFiles then Result := FmtMessage(CustomMessage('FilesStay'), ['{#Name}']);
 end;

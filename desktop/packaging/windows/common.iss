@@ -1,19 +1,24 @@
 // What both forms of the setup do, and their uninstallers.
 
-// Windows lets nobody write to the file of a program that runs. The path counts and not the name, because an OnionHop 3 and
-// a copy without a setup have the same names.
-function IsInUse(FileName: String): Boolean;
+function IsHeld(FileName: String; Share: Word): Boolean;
 var
   Content: TFileStream;
 begin
   Result := False;
   if not FileExists(FileName) then exit;
   try
-    Content := TFileStream.Create(FileName, fmOpenReadWrite or fmShareExclusive);
+    Content := TFileStream.Create(FileName, fmOpenReadWrite or Share);
     Content.Free;
   except
     Result := True;
   end;
+end;
+
+// Windows lets nobody write to the file of a program that runs. The path counts and not the name, because an OnionHop 3 and
+// a copy without a setup have the same names. A scanner that only reads the file is no program that runs.
+function IsInUse(FileName: String): Boolean;
+begin
+  Result := IsHeld(FileName, fmShareDenyNone);
 end;
 
 function WaitUntilFree(FileName: String; Seconds: Integer): Boolean;
@@ -44,29 +49,14 @@ begin
   Result := Result and (Code = 0);
 end;
 
-#ifdef Preview
-// Whether an OnionHop 3 with a setup is open.
-function IsOldVersionOpen: Boolean;
-var
-  Folder: String;
-begin
-  Result := RegQueryStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#OldId}_is1', 'InstallLocation', Folder)
-    and IsInUse(AddBackslash(Folder) + '{#Program}');
-end;
-#endif
-
-// It undoes its connection first. An OnionHop that is not the one of this setup would hear the same call, so it is only
-// made while ours is open. Ours and an OnionHop 3 are never both open, unless one of them hangs.
+// It undoes its connection first. An OnionHop 3 would hear the same call, so it is only made while ours is open: of all
+// programs with this name only one opens a window.
 function EndOnionHop: Boolean;
 begin
-  Result := not IsInUse(ExpandConstant('{app}\{#Program}'));
-  if Result then exit;
-#ifdef Preview
-  if IsOldVersionOpen then exit;
-#endif
-  Result := AskOnionHop('--shutdown-existing');
+  Result := not IsInUse(ExpandConstant('{app}\{#Program}')) or AskOnionHop('--shutdown-existing');
 end;
 
+// Nobody may even read them, or they could not be deleted.
 function AreFree(Folder: String): Boolean;
 var
   Found: TFindRec;
@@ -75,9 +65,8 @@ begin
   if not FindFirst(AddBackslash(Folder) + '*', Found) then exit;
   try
     repeat
-      if (Found.Name = '.') or (Found.Name = '..') then continue;
-      if Found.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0 then Result := AreFree(AddBackslash(Folder) + Found.Name)
-      else Result := not IsInUse(AddBackslash(Folder) + Found.Name);
+      if Found.Attributes and FILE_ATTRIBUTE_DIRECTORY = 0 then Result := not IsHeld(AddBackslash(Folder) + Found.Name, fmShareExclusive)
+      else if (Found.Name <> '.') and (Found.Name <> '..') then Result := AreFree(AddBackslash(Folder) + Found.Name);
     until not Result or not FindNext(Found);
   finally
     FindClose(Found);
@@ -99,8 +88,8 @@ begin
   if not FindFirst(AddBackslash(Folder) + '*', Found) then exit;
   try
     repeat
-      if (Found.Name = '.') or (Found.Name = '..') or (Pos('unins', Lowercase(Found.Name)) = 1) then continue;
-      if not DelTree(AddBackslash(Folder) + Found.Name, True, True, True) then Result := False;
+      if (Found.Name <> '.') and (Found.Name <> '..') and (Pos('unins', Lowercase(Found.Name)) <> 1) then
+        if not DelTree(AddBackslash(Folder) + Found.Name, True, True, True) then Result := False;
     until not FindNext(Found);
   finally
     FindClose(Found);
@@ -151,11 +140,40 @@ begin
   Result := RegKeyExists(HKLM, 'SOFTWARE\OnionHopBlock');
 end;
 
+// Of every user who is signed in, because whoever removes OnionHop can be another person. In these files stands what the
+// proxy of Windows was before. An OnionHop that runs holds its own, and one that has undone everything leaves it empty.
+function ProxyNotes: TArrayOfString;
+var
+  Users: TArrayOfString;
+  Folder: String;
+  I: Integer;
+begin
+  if not RegGetSubkeyNames(HKEY_USERS, '', Users) then exit;
+  for I := 0 to GetArrayLength(Users) - 1 do
+  begin
+    if not RegQueryStringValue(HKEY_USERS, Users[I] + '\Volatile Environment', 'LOCALAPPDATA', Folder) then continue;
+    if not FileExists(Folder + '\OnionHop\system-proxy-before.txt') or IsInUse(Folder + '\OnionHop\system-proxy-before.txt') then continue;
+    SetArrayLength(Result, GetArrayLength(Result) + 1);
+    Result[GetArrayLength(Result) - 1] := Folder + '\OnionHop\system-proxy-before.txt';
+  end;
+end;
+
+function IsProxyLeft: Boolean;
+var
+  Notes: TArrayOfString;
+  Size, I: Integer;
+begin
+  Result := False;
+  Notes := ProxyNotes;
+  for I := 0 to GetArrayLength(Notes) - 1 do
+    if FileSize(Notes[I], Size) and (Size > 0) then Result := True;
+end;
+
 procedure PrepareToUninstall;
 var
-  CanAsk, SwitchesOff: Boolean;
+  CanAsk, SwitchesOff, IsUndone: Boolean;
 begin
-  if not EndOnionHop or not WaitUntilFree(ExpandConstant('{app}\{#Program}'), 15) then Stop(FmtMessage(CustomMessage('StillOpen'), ['{#Name}']));
+  if not EndOnionHop or not WaitUntilFree(ExpandConstant('{app}\{#Program}'), 30) then Stop(FmtMessage(CustomMessage('StillOpen'), ['{#Name}']));
   if not WaitUntilFree(CoreFile('{#Helper}'), 15) or not WaitUntilFree(CoreFile('{#Tunnel}'), 5) then Stop(CustomMessage('OtherTunnel'));
 
   CanAsk := FileExists(ExpandConstant('{app}\{#Program}'));
@@ -168,8 +186,8 @@ begin
   end;
 #endif
   if SwitchesOff and not (CanAsk and AskOnionHop('--disable-tor-only-mode')) then AskWhetherToGoOn(CustomMessage('TorOnlyStays'));
-  if CanAsk then CanAsk := AskOnionHop('--remove-leftovers') else CanAsk := not IsBlocked;
-  if not CanAsk then AskWhetherToGoOn(CustomMessage('LeftoversStay'));
+  if CanAsk then IsUndone := AskOnionHop('--remove-leftovers') else IsUndone := not IsBlocked;
+  if not IsUndone or IsProxyLeft then AskWhetherToGoOn(CustomMessage('LeftoversStay'));
 end;
 
 // Of every user who is signed in, because the administrator can be another person.
@@ -189,17 +207,30 @@ begin
   end;
 end;
 
+procedure RemoveProxyNotes;
+var
+  Notes: TArrayOfString;
+  I: Integer;
+begin
+  Notes := ProxyNotes;
+  for I := 0 to GetArrayLength(Notes) - 1 do
+  begin
+    DeleteFile(Notes[I]);
+    RemoveDir(ExtractFileDir(Notes[I]));
+  end;
+end;
+
 // The journal of the helper. While another OnionHop has a tunnel, its helper holds the file with the lock.
 procedure RemoveTheRest;
 var
   Folder: String;
 begin
   RemoveAutoStart;
+  RemoveProxyNotes;
   Folder := ExpandConstant('{commonpf}\OnionHop');
   if not IsInUse(Folder + '\helper\helper.lock') then DelTree(Folder + '\helper', True, True, True);
   RemoveDir(Folder + '\core');
   RemoveDir(Folder);
   RemoveDir(ExpandConstant('{commonappdata}\OnionHop'));
-  RemoveDir(ExpandConstant('{localappdata}\OnionHop'));
   if DirExists(Folder) then SuppressibleMsgBox(FmtMessage(CustomMessage('CoreStays'), [Folder]), mbInformation, MB_OK, IDOK);
 end;

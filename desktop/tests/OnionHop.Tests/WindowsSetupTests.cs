@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using OnionHop.Core;
+using OnionHop.Platform.Proxy;
 using OnionHop.Tests.Guards;
 using OnionHop.Tunnel;
 
@@ -23,7 +24,7 @@ public sealed partial class WindowsSetupTests
             ["Helper"] = ProtectedFolders.HelperName,
             ["Tunnel"] = ProtectedFolders.TunnelProgramName,
             ["Mark"] = Contracts.WindowsHelper.SetupMark,
-            ["OldId"] = Contracts.WindowsSetup.AppId,
+            ["Id"] = Contracts.WindowsSetup.AppId,
             ["Name"] = "OnionHop V3",
             ["Folder"] = $@"{{localappdata}}\{Contracts.WindowsSetup.AppFolder}",
             ["Shortcut"] = @"{group}\OnionHop V3",
@@ -65,6 +66,7 @@ public sealed partial class WindowsSetupTests
         Assert.Contains($@"'{{commonappdata}}\{Contracts.TorOnlyMode.StateFile}'", Code);
         Assert.Contains($"'\"{Contracts.TorOnlyMode.EnabledByField}\": \"{Contracts.TorOnlyMode.EnabledByUs}\"'", Code);
         Assert.Contains($"'{BlockSign.Key}'", Code);
+        Assert.Contains($@"'\{Contracts.Folders.Data}\{SystemProxy.NoteFile}'", Code);
         Assert.Contains($"'{Contracts.OldVersion.HelperTaskPrefix}'", Code);
         Assert.Contains($@"'{{userappdata}}\{Contracts.Folders.Data}\'", Code);
         Assert.Contains($"'{Contracts.OldVersion.OnionServicesFile}'", Code);

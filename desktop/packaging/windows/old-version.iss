@@ -59,16 +59,30 @@ begin
   Result := SuppressibleMsgBox(FmtMessage(CustomMessage('NotYet'), [Uses]), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES;
 end;
 
-// It starts OnionHop with administrator rights at every logon, one for each user.
-function IsLogonTask(Task: Variant): Boolean;
+// They start OnionHop with administrator rights at every logon, one for each user, and they are hidden.
+function LogonTasks(Root: Variant): TArrayOfString;
+var
+  Tasks: Variant;
+  Name: String;
+  Count, I: Integer;
 begin
-  Result := Pos('OnionHop Persistent Admin Helper ', Task.Name) = 1;
+  // 1: the hidden ones too.
+  Tasks := Root.GetTasks(1);
+  Count := Tasks.Count;
+  for I := 1 to Count do
+  begin
+    Name := Tasks.Item(I).Name;
+    if Pos('OnionHop Persistent Admin Helper ', Name) <> 1 then continue;
+    SetArrayLength(Result, GetArrayLength(Result) + 1);
+    Result[GetArrayLength(Result) - 1] := Name;
+  end;
 end;
 
 // Whether they are gone is looked up again, because OnionHop 3 took a refusal for "there is none".
 function RemoveLogonTasks: Boolean;
 var
-  Service, Root, Tasks, Task: Variant;
+  Service, Root: Variant;
+  Names: TArrayOfString;
   I: Integer;
 begin
   Result := False;
@@ -76,19 +90,13 @@ begin
     Service := CreateOleObject('Schedule.Service');
     Service.Connect();
     Root := Service.GetFolder('\');
-    // 1: the hidden ones too, and these are hidden.
-    Tasks := Root.GetTasks(1);
-    for I := 1 to Tasks.Count do
+    Names := LogonTasks(Root);
+    for I := 0 to GetArrayLength(Names) - 1 do
     begin
-      Task := Tasks.Item(I);
-      if not IsLogonTask(Task) then continue;
-      Task.Stop(0);
-      Root.DeleteTask(Task.Name, 0);
+      Root.GetTask(Names[I]).Stop(0);
+      Root.DeleteTask(Names[I], 0);
     end;
-
-    Result := True;
-    Tasks := Root.GetTasks(1);
-    for I := 1 to Tasks.Count do if IsLogonTask(Tasks.Item(I)) then Result := False;
+    Result := GetArrayLength(LogonTasks(Root)) = 0;
   except
     Log(GetExceptionMessage);
   end;

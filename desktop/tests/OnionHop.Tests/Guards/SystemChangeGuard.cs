@@ -17,6 +17,7 @@ public sealed partial class SystemChangeGuard
         ["ci/tunnel-common.ps1"] = "Saves the rules of the firewall for the end, on a machine that is thrown away afterwards.",
         ["ci/app-tunnel.ps1"] = "Saves the rules of the firewall for the end, on a machine that is thrown away afterwards.",
         ["ci/tor-only-real.ps1"] = "Lets the service of the machine out while the Tor-only mode is tried, on a machine that is thrown away afterwards.",
+        ["ci/setup-"] = "Compares tasks, services and rules before and after a setup, and plants some of its own, on a machine that is thrown away afterwards.",
         ["ci/helper-lab.ps1"] = "Looks at the rules that the helper has left, on a machine that is thrown away afterwards.",
         ["packaging/windows/"] = "The setup is started as administrator, puts the helper into its folder and removes the logon tasks of 3.x.",
         ["src/OnionHop.Platform/Windows/WindowsHelperStarter.cs"] = "Asks the user for the helper, the only place that does.",
