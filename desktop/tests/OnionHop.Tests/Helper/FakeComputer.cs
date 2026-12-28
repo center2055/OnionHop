@@ -109,7 +109,10 @@ internal sealed class FakeComputer : IComputer
         return Task.FromResult<IReadOnlyList<IPAddress>>([NamesComeFromTunnel && Adapter ? IPNetwork.Parse(range).BaseAddress : IPAddress.Parse("192.0.2.1")]);
     }
 
-    public Task AddRulesAsync(CancellationToken cancel)
+    /// <summary>As on Linux.</summary>
+    public bool HasRulesBeforeStart { get; init; }
+
+    public Task AddRulesAsync(bool onlySomeApps, CancellationToken cancel)
     {
         Calls.Add($"add rules, journal: {ReadJournal()}");
         if (!FirewallWorks) throw new IOException("The firewall is off.");
@@ -125,7 +128,7 @@ internal sealed class FakeComputer : IComputer
         return Task.CompletedTask;
     }
 
-    public void SetSearchDomain(string adapter, string? domain) => SearchDomain = domain;
+    public void SetSearchDomains(string adapter, IReadOnlyList<string> domains) => SearchDomain = domains is [var first, ..] ? first : null;
 
     public async Task<HttpStatusCode> SendAsync(HttpRequestMessage request, CancellationToken cancel)
     {

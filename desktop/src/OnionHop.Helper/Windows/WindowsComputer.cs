@@ -61,7 +61,8 @@ internal sealed class WindowsComputer(TimeProvider time) : IComputer
         }
     }
 
-    public ICoreProcess Start(string program, IReadOnlyList<string> arguments, string folder, Action<string> line) => new ChildProgram(program, arguments, folder, line);
+    public ICoreProcess Start(string program, IReadOnlyList<string> arguments, string folder, Action<string> line) =>
+        new ChildProgram(program, arguments, folder, new Dictionary<string, string> { ["SystemRoot"] = Environment.GetFolderPath(Environment.SpecialFolder.Windows), ["TEMP"] = folder, ["TMP"] = folder }, line);
 
     /// <summary>By the full path: many programs bring a tunnel program with the same name.</summary>
     public void EndPrograms(string coreFolder, string name)
@@ -112,7 +113,9 @@ internal sealed class WindowsComputer(TimeProvider time) : IComputer
         }
     }
 
-    public async Task AddRulesAsync(CancellationToken cancel)
+    public bool HasRulesBeforeStart => false;
+
+    public async Task AddRulesAsync(bool onlySomeApps, CancellationToken cancel)
     {
         // Without the first two the firewall throws away the refusals of the tunnel, and a program waits instead of trying
         // another way. The third closes the ways past the tunnel for names without a dot.
@@ -129,12 +132,12 @@ internal sealed class WindowsComputer(TimeProvider time) : IComputer
         if (exitCode == 0) throw new IOException($"The firewall keeps the rules of the tunnel: {said}");
     }
 
-    public unsafe void SetSearchDomain(string adapter, string? domain)
+    public unsafe void SetSearchDomains(string adapter, IReadOnlyList<string> domains)
     {
         var id = Guid.Parse((Adapter(adapter) ?? throw new IOException("The adapter of the tunnel is gone.")).Id);
 
         // An adapter with the same name gets back what it had before, so "none" has to be said too.
-        fixed (char* text = domain ?? "")
+        fixed (char* text = domains is [var first, ..] ? first : "")
         {
             var settings = new Native.DnsSettings { Version = Native.DnsSettingsVersion1, Flags = Native.DnsSettingDomain, Domain = text };
             var error = Native.SetInterfaceDnsSettings(id, &settings);
@@ -142,19 +145,7 @@ internal sealed class WindowsComputer(TimeProvider time) : IComputer
         }
     }
 
-    public async Task<HttpStatusCode> SendAsync(HttpRequestMessage request, CancellationToken cancel)
-    {
-        using var client = new HttpClient(new SocketsHttpHandler { UseProxy = false }) { Timeout = EndLimit };
-        try
-        {
-            using var answer = await client.SendAsync(request, cancel).ConfigureAwait(false);
-            return answer.StatusCode;
-        }
-        catch (Exception error) when (error is HttpRequestException || (error is TaskCanceledException && !cancel.IsCancellationRequested))
-        {
-            throw new IOException($"The tunnel program does not listen: {error.Message}", error);
-        }
-    }
+    public Task<HttpStatusCode> SendAsync(HttpRequestMessage request, CancellationToken cancel) => LocalRequest.SendAsync(request, EndLimit, cancel);
 
     private static NetworkInterface? Adapter(string name) => OldAdapters.Present().FirstOrDefault(adapter => adapter.Name == name);
 

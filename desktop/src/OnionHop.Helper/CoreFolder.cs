@@ -9,17 +9,27 @@ namespace OnionHop.Helper;
 /// fills it. Packages without a setup leave it to the helper, which copies the file from beside itself.
 /// </summary>
 internal sealed class CoreFolder(
+    // Holds the folders of all versions.
     string root,
-    Version version,
+    string folder,
     string source,
     // Names and checksums, from TrustedPrograms.
     IReadOnlyDictionary<string, string> programs,
     string programName,
     IComputer computer)
 {
-    private readonly string _folder = Path.Combine(root, version.ToString());
+    private const UnixFileMode ForEverybody =
+        UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
 
-    public string Program => Path.Combine(_folder, programName);
+    public CoreFolder(string root, Version version, string source, IReadOnlyDictionary<string, string> programs, string programName, IComputer computer)
+        : this(root, Path.Combine(root, version.ToString()), source, programs, programName, computer)
+    {
+    }
+
+    public string Program => Path.Combine(folder, programName);
+
+    /// <summary>A package of the system has put the programs where only root can write. They are used from there.</summary>
+    private bool IsFromPackage => folder == source;
 
     /// <summary>Ends what a dead helper has left running, of this version or another one.</summary>
     public void EndPrograms() => computer.EndPrograms(root, programName);
@@ -29,11 +39,15 @@ internal sealed class CoreFolder(
     public void Prepare()
     {
         if (!programs.ContainsKey(programName)) throw new HelperException(HelperProblem.CoreNotTrusted, $"This version knows no checksum for {programName}.");
-        computer.ProtectFolder(root, othersMayRead: true);
-        computer.ProtectFolder(_folder, othersMayRead: true);
+        if (!IsFromPackage)
+        {
+            computer.ProtectFolder(root, othersMayRead: true);
+            computer.ProtectFolder(folder, othersMayRead: true);
+        }
+
         foreach (var (name, checksum) in programs)
         {
-            var file = Path.Combine(_folder, name);
+            var file = Path.Combine(folder, name);
             if (!IsRight(file, checksum)) Copy(Path.Combine(source, name), file, checksum);
         }
     }
@@ -43,14 +57,14 @@ internal sealed class CoreFolder(
     /// </summary>
     public void RemoveOlderVersions()
     {
-        foreach (var folder in Directory.EnumerateDirectories(root))
+        if (IsFromPackage || !Version.TryParse(Path.GetFileName(folder), out var version)) return;
+        foreach (var older in Directory.EnumerateDirectories(root).Where(older => Version.TryParse(Path.GetFileName(older), out var other) && other < version))
         {
-            if (!Version.TryParse(Path.GetFileName(folder), out var other) || other >= version) continue;
             try
             {
-                // Windows lets nobody write to a program that runs. Without this look half of the folder would be gone.
-                foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)) new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();
-                Directory.Delete(folder, recursive: true);
+                // No system lets somebody write to a program that runs. Without this look half of the folder would be gone.
+                foreach (var file in Directory.EnumerateFiles(older, "*", SearchOption.AllDirectories)) new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();
+                Directory.Delete(older, recursive: true);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
@@ -71,6 +85,9 @@ internal sealed class CoreFolder(
 
         var copy = to + ".new";
         File.Copy(from, copy, overwrite: true);
+
+        // An archive can have lost the right to start it.
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(copy, ForEverybody);
         if (!IsRight(copy, checksum))
         {
             File.Delete(copy);

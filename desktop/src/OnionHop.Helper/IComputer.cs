@@ -31,14 +31,20 @@ internal interface IComputer
     /// <summary>Asks the system anew and not its memory. Empty: there is no answer.</summary>
     Task<IReadOnlyList<IPAddress>> LookUpAsync(string name, CancellationToken cancel);
 
+    /// <summary>
+    /// Whether the rules have to stand before the tunnel program starts. They are put up anew at every start then, because they
+    /// depend on the plan.
+    /// </summary>
+    bool HasRulesBeforeStart { get; }
+
     /// <summary>The rules of the firewall without which the tunnel is slow to refuse and names get out beside it.</summary>
-    Task AddRulesAsync(CancellationToken cancel);
+    Task AddRulesAsync(bool onlySomeApps, CancellationToken cancel);
 
     /// <summary>Also when there are none.</summary>
     Task RemoveRulesAsync(CancellationToken cancel);
 
-    /// <summary>The ending that the system puts behind a name without a dot. Null: none.</summary>
-    void SetSearchDomain(string adapter, string? domain);
+    /// <summary>The endings that the system puts behind a name without a dot. Windows takes only the first.</summary>
+    void SetSearchDomains(string adapter, IReadOnlyList<string> domains);
 
     /// <summary>Sends a request to a program on this computer, past every proxy.</summary>
     Task<HttpStatusCode> SendAsync(HttpRequestMessage request, CancellationToken cancel);

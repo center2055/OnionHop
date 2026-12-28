@@ -235,6 +235,7 @@ internal sealed class TunnelRunner(
         var torReady = new TorReadySwitch(FreePort(), RandomNumberGenerator.GetHexString(32));
         var file = await _plan!.WriteConfigAsync(computer.System, torReady, cancel).ConfigureAwait(false);
         var lines = new CoreLines(say);
+        if (computer.HasRulesBeforeStart) await AddRulesAsync(cancel).ConfigureAwait(false);
         folder.Journal.Add(Change.TunnelProgram);
         var running = new RunningTunnel(computer.Start(core.Program, ["run", "--disable-color", "-c", file, "-D", _plan.Folder], _plan.Folder, lines.Add), lines, torReady);
 
@@ -279,32 +280,37 @@ internal sealed class TunnelRunner(
         if (!await SwitchAsync(running, cancel).ConfigureAwait(false)) throw new HelperException(HelperProblem.TunnelDidNotStart, "The tunnel program did not take the word about Tor.");
     }
 
+    private async Task PrepareSystemAsync(CancellationToken cancel)
+    {
+        if (!folder.Journal.Changes.Contains(Change.FirewallRules)) await AddRulesAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            computer.SetSearchDomains(CleanUp.AdapterName, _plan!.Plan.AllowLocalNetwork ? _plan.Plan.Names.HomeSuffixes : []);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            SayMissing(error);
+        }
+    }
+
     /// <summary>
     /// Not worth a failed start: with the firewall of Windows switched off its rules cannot be set, and the tunnel carries
     /// all the same.
     /// </summary>
-    private async Task PrepareSystemAsync(CancellationToken cancel)
+    private async Task AddRulesAsync(CancellationToken cancel)
     {
+        folder.Journal.Add(Change.FirewallRules);
         try
         {
-            if (folder.Journal.Add(Change.FirewallRules)) await computer.AddRulesAsync(cancel).ConfigureAwait(false);
+            await computer.AddRulesAsync(onlySomeApps: _plan!.Plan.Default == TrafficPath.Direct, cancel).ConfigureAwait(false);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             SayMissing(error);
         }
-
-        try
-        {
-            computer.SetSearchDomain(CleanUp.AdapterName, _plan!.Plan.AllowLocalNetwork ? _plan.Plan.Names.HomeSuffixes.FirstOrDefault() : null);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            SayMissing(error);
-        }
-
-        void SayMissing(Exception error) => say(new HelperEvent.LogLine($"The tunnel runs without a part of its settings: {error.Message}"));
     }
+
+    private void SayMissing(Exception error) => say(new HelperEvent.LogLine($"The tunnel runs without a part of its settings: {error.Message}"));
 
     /// <summary>That the program runs proves nothing: names can still go past it. So one of them has to get a made-up address.</summary>
     private async Task WaitForNameAsync(CancellationToken cancel)
