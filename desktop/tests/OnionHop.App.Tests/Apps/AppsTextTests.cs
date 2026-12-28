@@ -21,7 +21,7 @@ public sealed class AppsTextTests
     [Theory]
     [InlineData("en", "Everything else connects directly", "see your own address")]
     [InlineData("de", "Alles andere verbindet sich direkt", "sehen deine eigene Adresse")]
-    public void The_sentence_about_some_apps_names_both_sides_lesson_of_3_8(string language, string rest, string address)
+    public void The_sentence_about_some_apps_names_both_sides_3_8(string language, string rest, string address)
     {
         var sides = Show(Some, language: language).Sides;
 
@@ -171,7 +171,7 @@ public sealed class AppsTextTests
     }
 
     [Fact]
-    public void A_missing_list_is_said_and_stops_nothing_issue_68()
+    public void A_missing_list_is_said_and_stops_nothing_68()
     {
         var settings = Some.With(SettingsRegistry.Sites, AppSamples.Sites);
 

@@ -382,7 +382,10 @@ public sealed class RouteClientTests
             await visit.SendAsync($"HTTP/1.1 {status} X\r\nContent-Length: 0\r\n\r\n");
         });
         await using var tor = new FakeSocks(_ => site.EndPoint);
-        Assert.Equal($"The answer has the status {status}", (await FailsAsync(new WebWay.ThroughTor(tor.Port, "a", "b"), $"https://{Site}/")).Message);
+        var failure = await FailsAsync(new WebWay.ThroughTor(tor.Port, "a", "b"), $"https://{Site}/");
+
+        // Only the first one says that asking again is of no use.
+        Assert.Equal(($"The answer has the status {status}", status == 404), (failure.Message, failure.IsNotThere));
     }
 
     [Fact]

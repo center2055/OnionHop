@@ -78,7 +78,7 @@ public sealed class AppsPageTests
     }
 
     [AvaloniaFact]
-    public async Task A_program_with_a_Tor_of_its_own_starts_with_direct_lesson_of_step_22()
+    public async Task A_program_with_a_Tor_of_its_own_stays_outside_the_tunnel()
     {
         await using var bench = await AppSamples.OpenAsync();
         bench.Outside.Apps.There = [AppSamples.TorBrowser];
@@ -91,7 +91,7 @@ public sealed class AppsPageTests
     }
 
     [AvaloniaFact]
-    public async Task A_program_that_is_not_here_is_added_by_its_name_with_blanks_and_without_exe_lesson_of_3_13()
+    public async Task A_program_that_is_not_here_is_added_by_its_name_with_blanks_and_without_exe_3_13()
     {
         await using var bench = await AppSamples.OpenAsync();
         var box = OpenAdd(bench);
