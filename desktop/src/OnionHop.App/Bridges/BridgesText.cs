@@ -17,9 +17,11 @@ namespace OnionHop.App.Bridges;
 /// <param name="Listed">How many bridges it has, also without the filter.</param>
 /// <param name="Scan">The one that runs, or the last one. Null: there was none.</param>
 /// <param name="News">What has just happened to the list. Null: nothing.</param>
+/// <param name="WayBefore">What Home used before that, if that has changed it.</param>
 /// <param name="Chosen">In the list.</param>
 /// <param name="IsCopied">Just now.</param>
-internal sealed record BridgesCase(SystemKind System, Snapshot Now, AppSettings Settings, OwnBridges Own, bool IsPublic, int Listed, ScanState? Scan, Foot? News, ImmutableArray<OwnBridge> Chosen, bool IsCopied)
+internal sealed record BridgesCase(
+    SystemKind System, Snapshot Now, AppSettings Settings, OwnBridges Own, bool IsPublic, int Listed, ScanState? Scan, Foot? News, BridgeUse? WayBefore, ImmutableArray<OwnBridge> Chosen, bool IsCopied)
 {
     public HomeCase Home => new(Now, Settings, new HomeFacts { System = System });
 
@@ -60,15 +62,24 @@ internal static class BridgesText
         return $"{headline}. {sentence}";
     }
 
-    /// <summary>The button that uses only some bridges, if the one in use is not among them. Otherwise what takes that one away.</summary>
+    /// <summary>The button below the list that takes the way or the bridge in use away. Otherwise what else here does that.</summary>
     private static string WhatReconnects(BridgesCase page, Texts texts)
     {
         if (!page.HasConnection) return "";
         var isOwnUsed = page.Settings.Get(SettingsRegistry.Bridges) == BridgeUse.Own;
-        var use = FootOf(page, texts).Buttons.FirstOrDefault(button => button.Action is BridgesAction.UseOnlyChosen or BridgesAction.UseOnlyAnswering);
-        var used = use?.Action == BridgesAction.UseOnlyChosen ? page.Chosen : page.Own.All.Where(bridge => bridge.Test is { Worked: true });
-        var isKept = isOwnUsed && used.Any(bridge => bridge.Line is { } line && page.Now.Route.IsThrough(line));
-        return use is not null && !isKept ? texts.Say("bridge.useReconnects", use.Text) : isOwnUsed ? texts["bridge.reconnects"] : "";
+        if (isOwnUsed && page.Now.State is not ConnectionState.Connected) return texts["bridge.beginsAgain"];
+        if (FootOf(page, texts).Buttons.FirstOrDefault(button => TakesAway(button.Action)) is { } button) return texts.Say("bridge.useReconnects", button.Text);
+        return isOwnUsed ? texts[page.Now.Route.KnowsBridge ? "bridge.reconnects" : "bridge.anyReconnects"] : "";
+
+        bool TakesAway(BridgesAction action) => action switch
+        {
+            BridgesAction.UseOnlyChosen => !isOwnUsed || !page.Chosen.Any(IsInUse),
+            BridgesAction.UseOnlyAnswering => !isOwnUsed || !page.Own.All.Any(bridge => bridge.Test is { Worked: true } && IsInUse(bridge)),
+            BridgesAction.Undo => isOwnUsed && page.WayBefore is { } before && before != BridgeUse.Own,
+            _ => false,
+        };
+
+        bool IsInUse(OwnBridge bridge) => bridge.Line is { } line && page.Now.Route.IsThrough(line);
     }
 
     private static HomePick WayOf(BridgesCase page, Texts texts)

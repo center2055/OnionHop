@@ -252,13 +252,12 @@
         </StackPanel>
       </Border>
 
+      <!-- Right below the buttons that it is about. At the end of the page nobody saw it with a long list. -->
+      <c:Notice Name="Reconnects" Margin="0,-4" IsVisible="{Binding Ui.Reconnects, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Ui.Reconnects}" />
       <Border Padding="{DynamicResource StripPadding}" Classes="card">
         <c:LinkRow Title="{DynamicResource settings.fronts}" MinHeight="48" Classes="first" Command="{Binding OpenFrontsCommand}" Hint="{DynamicResource bridge.frontsHint}" Value="{Binding Ui.Fronts}" />
       </Border>
-      <StackPanel Spacing="4">
-        <c:Notice Name="Reconnects" IsVisible="{Binding Ui.Reconnects, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Ui.Reconnects}" />
-        <c:Notice Text="{DynamicResource bridge.scanSeen}" />
-      </StackPanel>
+      <c:Notice Text="{DynamicResource bridge.scanSeen}" />
     </StackPanel>
   </Panel>
 </UserControl>

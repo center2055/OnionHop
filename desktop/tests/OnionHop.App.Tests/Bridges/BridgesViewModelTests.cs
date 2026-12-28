@@ -355,7 +355,6 @@ public sealed class BridgesViewModelTests
         bench.Settle();
 
         Assert.Equal(["apply"], bench.Connection.Calls);
-        Assert.Equal("New bridges count from the next connect. Deleting, changing or switching off the one in use reconnects Tor.", bench.Bridges.Ui.Reconnects);
         Assert.Equal(5, bench.Connection.Request!.Bridges.Own.Length);
     }
 
@@ -374,9 +373,30 @@ public sealed class BridgesViewModelTests
 
         bench.Bridges.Chosen.Select(1);
         await PressAsync(bench, BridgesAction.UseOnlyChosen);
-
         Assert.Equal(BridgePolicy.Own, bench.Connection.Request!.Bridges.Policy);
-        Assert.StartsWith("New bridges count from the next connect.", bench.Bridges.Ui.Reconnects, StringComparison.Ordinal);
+
+        // It gives Home its old way back, which is another start of Tor too.
+        Assert.Equal("“Undo” reconnects Tor for a moment.", bench.Bridges.Ui.Reconnects);
+        await PressAsync(bench, BridgesAction.Undo);
+        Assert.Equal((BridgePolicy.Automatic, ""), (bench.Connection.Request!.Bridges.Policy, bench.Bridges.Ui.Reconnects));
+    }
+
+    /// <summary>What it says is what a change then does, see StandingWishesTests.</summary>
+    [AvaloniaFact]
+    public async Task What_a_change_of_the_own_list_does_depends_on_the_connection()
+    {
+        await using var bench = await OpenAsync(now => now.With(SettingsRegistry.Bridges, BridgeUse.Own));
+        Assert.Equal("", bench.Bridges.Ui.Reconnects);
+
+        bench.Tell(Home.Homes.In(new ConnectionState.Reconnecting(new Reason(ReasonCode.EngineStopped), Now: null, NextTry: null)));
+        Assert.Equal("Tor is not connected right now. A change to your bridges counts at once, and Tor starts from the beginning.", bench.Bridges.Ui.Reconnects);
+
+        // Nobody knows which one is in use, so it can be any.
+        bench.Tell(Home.Homes.Connected());
+        Assert.Equal("New bridges count from the next connect. Deleting, changing or switching off one reconnects Tor.", bench.Bridges.Ui.Reconnects);
+
+        bench.Tell(BridgeSamples.Through(BridgeSamples.Five.All[0].Text));
+        Assert.Equal("New bridges count from the next connect. Deleting, changing or switching off the one in use reconnects Tor.", bench.Bridges.Ui.Reconnects);
     }
 
     /// <summary>With the own list only somebody who chooses another one leaves the bridge in use. With another way everybody does.</summary>

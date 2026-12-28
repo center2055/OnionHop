@@ -167,6 +167,21 @@ public sealed class BridgesViewTests
     /// A list of 5,000 is what people bring from other tools. Only the lines that somebody sees are drawn, so neither the page
     /// nor a scan gets slow by it. The limit is far above what it needs, so that a busy computer does not fail it.
     /// </summary>
+    /// <summary>Whoever has more bridges than fit has to see it before they press a button, and not after they have scrolled.</summary>
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("de")]
+    public async Task What_reconnects_Tor_is_seen_beside_the_buttons_also_with_a_long_list(string language)
+    {
+        await using var bench = await OpenAsync(language);
+        bench.Data.Bridges.Update(_ => OwnBridges.Empty.With(OwnBridges.Read(BridgeSamples.Many(40))));
+        bench.Tell(BridgeSamples.Through(bench.Data.Bridges.Current.All[0].Text));
+
+        var sentence = bench.Window.GetVisualDescendants().OfType<Notice>().Single(notice => notice.Name == "Reconnects");
+
+        Assert.InRange(sentence.TranslatePoint(new Point(0, sentence.Bounds.Height), bench.Window)!.Value.Y, 1, bench.Window.Bounds.Height);
+    }
+
     [AvaloniaFact]
     public async Task Five_thousand_bridges_do_not_slow_the_page()
     {

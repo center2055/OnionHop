@@ -488,6 +488,8 @@
   "bridge.frontsHint": "SNI. OnionHop testet sie von selbst.",
   "bridge.frontsNone": "Keine",
   "bridge.reconnects": "Neue Brücken zählen ab dem nächsten Verbinden. Wer die genutzte löscht, ändert oder abschaltet, verbindet Tor neu.",
+  "bridge.anyReconnects": "Neue Brücken zählen ab dem nächsten Verbinden. Wer eine löscht, ändert oder abschaltet, verbindet Tor neu.",
+  "bridge.beginsAgain": "Tor ist gerade nicht verbunden. Eine Änderung an deinen Brücken zählt sofort, und Tor beginnt von vorn.",
   "bridge.useReconnects": "„{0}“ verbindet Tor kurz neu.",
   "bridge.scanSeen": "Der Scan kontaktiert die Brücken ohne Tor. Dein Anbieter kann das sehen.",
   "bridge.pasteTitle": "Füge deine Brückenzeilen ein",
