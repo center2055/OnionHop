@@ -1,5 +1,6 @@
 using OnionHop.Core.Computer;
 using OnionHop.Core.Log;
+using OnionHop.Platform.Linux;
 using OnionHop.Platform.Proxy;
 using OnionHop.Platform.Windows;
 
@@ -39,5 +40,5 @@ public sealed class ThisComputer : IDisposable
         _systemProxy.Dispose();
     }
 
-    private static string RealPath(string path) => OperatingSystem.IsWindows() ? WindowsFile.RealPath(path) : path;
+    private static string RealPath(string path) => OperatingSystem.IsWindows() ? WindowsFile.RealPath(path) : OperatingSystem.IsLinux() ? LinuxFile.RealPath(path) : path;
 }
