@@ -24,7 +24,7 @@ function Build($version) {
   $named = if ($version) { "-p:Version=$version" }
   dotnet publish src/OnionHop.App -c Release -r win-x64 --self-contained -v quiet --nologo $named -o $folder
   if ($LASTEXITCODE -eq 0) { dotnet publish src/OnionHop.Helper -c Release -r win-x64 -v quiet --nologo $named -o "$env:RUNNER_TEMP/helper" }
-  if ($LASTEXITCODE -eq 0) { dotnet run --project tools/OnionHop.Fetch -c Release -- fetch win-x64 "$env:RUNNER_TEMP/package" }
+  if ($LASTEXITCODE -eq 0 -and -not (Test-Path "$env:RUNNER_TEMP/package")) { dotnet run --project tools/OnionHop.Fetch -c Release -- fetch win-x64 "$env:RUNNER_TEMP/package" }
   if ($LASTEXITCODE -ne 0) { Say "RED: the build failed."; exit 0 }
   Copy-Item -Recurse "$env:RUNNER_TEMP/package/tor", "$env:RUNNER_TEMP/package/vpn", "$env:RUNNER_TEMP/package/licences", "$env:RUNNER_TEMP/helper/OnionHopHelper.exe" $folder
 }

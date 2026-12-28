@@ -4,6 +4,7 @@
 # artifacts/setup-result.txt, the pictures of all windows and the logs of the setups lie beside it.
 Set-Location (Join-Path $PSScriptRoot "..")
 $ProgressPreference = "SilentlyContinue"
+$ErrorActionPreference = "Continue" # GitHub sets another one, and then the first small error would end everything.
 $shots = "$PWD/artifacts/setup-pictures"
 $logs = "$PWD/artifacts/setup-logs"
 $result = "$PWD/artifacts/setup-result.txt"
@@ -60,7 +61,7 @@ function State {
     }
   }
   Get-ScheduledTask | ForEach-Object { "task $($_.TaskPath)$($_.TaskName): $($_.Actions.Execute) $($_.Actions.Arguments), $($_.Principal.RunLevel)$(if ($_.TaskName -like "OnionHop*") { ", $($_.State)" })" }
-  Get-CimInstance Win32_BaseService | ForEach-Object { "service $($_.Name): $($_.PathName), $($_.StartMode)" }
+  Get-ChildItem HKLM:\SYSTEM\CurrentControlSet\Services | ForEach-Object { "service $($_.PSChildName): $($_.GetValue("ImagePath")), $($_.GetValue("Start"))" }
   foreach ($key in "HKLM:\SOFTWARE\Microsoft", "HKLM:\SOFTWARE\WOW6432Node\Microsoft", "HKCU:\Software\Microsoft") {
     Get-ItemProperty "$key\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | ForEach-Object { "installed $($_.DisplayName) $($_.DisplayVersion) as $($_.PSChildName)" }
   }
