@@ -42,8 +42,11 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
     /// <summary>Why programs cannot be led into Tor in this way at all. Null: it can be tried.</summary>
     public static Reason? WhyNot(ConnectionRequest request, TunnelParts tunnel) => NeedsTunnel(request) ? tunnel.WhyNot(request) : null;
 
-    /// <summary>Whether the user has to be asked for admin rights first. All ways but the tunnel need none (#84).</summary>
-    public bool NeedsPermission(ConnectionRequest request) => !_tunnel.HasPermission && NeedsTunnel(request);
+    /// <summary>
+    /// Whether the user has to be asked for admin rights first. All ways but the tunnel need none (#84), but nothing gets to Tor
+    /// through an old block, and only an administrator can lift it.
+    /// </summary>
+    public bool NeedsPermission(ConnectionRequest request) => !_tunnel.HasPermission && (_isStillBlocked || NeedsTunnel(request));
 
     public async Task<Reason?> AskPermissionAsync(CancellationToken cancel)
     {
@@ -51,7 +54,9 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
         using var over = CancellationTokenSource.CreateLinkedTokenSource(cancel, late.Token);
         try
         {
-            return await _tunnel.AskPermissionAsync(over.Token).ConfigureAwait(false);
+            var refusal = await _tunnel.AskPermissionAsync(over.Token).ConfigureAwait(false);
+            if (refusal is null && _tunnel.Plan is null) _isStillBlocked |= _tunnel.HasFoundBlock;
+            return refusal;
         }
         catch (OperationCanceledException) when (late.IsCancellationRequested && !cancel.IsCancellationRequested)
         {

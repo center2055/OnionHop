@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
 using OnionHop.Helper;
 using OnionHop.Platform;
@@ -135,17 +136,17 @@ public sealed class TunnelHostTests
     public async Task While_a_helper_is_there_nothing_is_called_left_behind()
     {
         await using var lab = new HelperLab();
-        await using var host = new TunnelHost(new Starter(lab) { HasLeft = true }, lab.Clock);
+        await using var host = new TunnelHost(new Starter(lab) { Seen = new HelperTraces(true, true, false, TorOnlyState.On) }, lab.Clock);
         var lost = new TaskCompletionSource();
         host.Lost += _ => lost.TrySetResult();
-        Assert.True(host.HasLeftovers());
+        Assert.Equal(new HelperTraces(true, true, false, TorOnlyState.On), host.Look());
 
         await host.AskPermissionAsync(Cancel);
-        Assert.False(host.HasLeftovers());
+        Assert.Equal(new HelperTraces(false, false, false, TorOnlyState.On), host.Look());
 
         await lab.EndAppAsync();
         await lost.Task.InTimeAsync();
-        Assert.True(host.HasLeftovers());
+        Assert.True(host.Look().NeedsRepair);
     }
 
     /// <summary>Another program of the user could connect to the pipe first.</summary>
@@ -401,9 +402,9 @@ public sealed class TunnelHostTests
         /// <summary>The answer to the last question.</summary>
         public Task<Stream>? Last { get; private set; }
 
-        public bool HasLeft { get; init; }
+        public HelperTraces Seen { get; init; } = HelperTraces.None;
 
-        public bool HasLeftovers() => HasLeft;
+        public HelperTraces Look() => Seen;
 
         public Task<Stream> StartAsync(string code, CancellationToken cancel)
         {

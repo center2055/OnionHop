@@ -31,9 +31,9 @@ return await new CommandLine(new CommandLineParts(
         using var computer = new ThisComputer(AppContext.BaseDirectory, isPreview, TimeProvider.System, _ => { });
         await computer.Parts.SystemProxy.RestoreAsync();
 
-        // The system asks the user only if a tunnel has left something.
+        // The system asks the user only if a tunnel or a block has been left.
         await using var helper = TunnelHost.OfThisComputer(TimeProvider.System);
-        return helper.HasLeftovers() ? await helper.RepairAsync(CancellationToken.None) : null;
+        return helper.Look() is { NeedsRepair: true } or { IsBlocked: true } ? await helper.RepairAsync(CancellationToken.None) : null;
     },
     () => LanAddressFinder.ReadCards(),
     new Redactor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),

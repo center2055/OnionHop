@@ -1,3 +1,4 @@
+using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
 
 namespace OnionHop.Platform;
@@ -13,6 +14,6 @@ internal interface IHelperStarter
     /// <exception cref="ReasonException">The user said no, or no helper came.</exception>
     Task<Stream> StartAsync(string code, CancellationToken cancel);
 
-    /// <summary>Whether a helper that was ended by force has left something behind. Needs no rights, because nothing is changed.</summary>
-    bool HasLeftovers();
+    /// <summary>What a helper that was ended by force has left behind, and the Tor-only mode. Needs no rights, because nothing is changed.</summary>
+    HelperTraces Look();
 }

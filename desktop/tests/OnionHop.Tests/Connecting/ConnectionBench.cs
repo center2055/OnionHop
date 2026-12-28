@@ -46,7 +46,7 @@ internal sealed class ConnectionBench : IAsyncDisposable
             CheckTraffic = CheckTrafficAsync,
             SystemProxy = systemProxy ?? Proxy,
             IsListening = port => ListeningPorts.Contains(port),
-            Tunnel = new TunnelParts(Helper, PlanTunnel, CheckTunnelAsync, _ => NoTunnel),
+            Tunnel = new TunnelParts(Helper, folders => [Path.Combine(folders.Tor, "tor")], PlanTunnel, CheckTunnelAsync, _ => NoTunnel),
             Time = Time,
             Random = new Random(1),
             Log = Log.Enqueue,

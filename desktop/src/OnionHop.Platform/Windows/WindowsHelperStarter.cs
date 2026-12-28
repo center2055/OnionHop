@@ -4,6 +4,7 @@ using System.IO.Pipes;
 using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
 using OnionHop.Tunnel;
 
@@ -62,7 +63,7 @@ internal sealed class WindowsHelperStarter(
         }
     }
 
-    public bool HasLeftovers() => WindowsLeftovers.AreThere();
+    public HelperTraces Look() => WindowsTraces.Look();
 
     /// <summary>
     /// Windows may not let the app watch a program of another account. The helper works all the same, and then only the time

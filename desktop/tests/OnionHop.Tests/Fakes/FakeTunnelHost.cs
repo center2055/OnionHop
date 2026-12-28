@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
 using OnionHop.Tunnel;
@@ -12,6 +13,7 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
 {
     private HelperState _state = new(TunnelState.Off, BlockState.Off, BlocksOnlyApps: false, TorOnly: TorOnlyState.Off);
     private Reason? _whyGone;
+    private bool _isThere;
 
     /// <summary>Done unless the helper is just starting its program again.</summary>
     private TaskCompletionSource _isFree = Done();
@@ -20,7 +22,8 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
 
     public event Action<Reason>? Lost;
 
-    public bool HasListeners => Happened is not null;
+    /// <summary>The service always listens, and a run only while it goes on.</summary>
+    public int Listeners => Happened?.GetInvocationList().Length ?? 0;
 
     public bool IsBlocking => _state.Blocking == BlockState.On;
 
@@ -32,20 +35,51 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
 
     public Reason? AnswerToRepair { get; set; }
 
+    public Reason? AnswerToTorOnly { get; set; }
+
     /// <summary>Runs inside every call that can be cancelled, with its name in the log.</summary>
     public Func<string, CancellationToken, Task> OnCall { get; set; } = (_, _) => Task.CompletedTask;
 
     public List<RoutingPlan> Plans { get; } = [];
 
-    /// <summary>What an earlier helper has left on the computer.</summary>
+    /// <summary>What an earlier helper has left of its tunnel on the computer.</summary>
     public bool HasLeft { get; set; }
 
-    public bool HasLeftovers() => HasLeft;
+    /// <summary>Whether the block has ever been away since the last time a tunnel was started with it.</summary>
+    public bool WasOpen { get; private set; }
+
+    /// <summary>The programs of the Tor-only mode.</summary>
+    public ImmutableArray<string> TorOnlyPrograms { get; private set; } = [];
+
+    public HelperTraces Look() => _isThere
+        ? HelperTraces.None with { TorOnly = _state.TorOnly }
+        : new(HasLeft, _state.Blocking != BlockState.Off, _state is { BlocksOnlyApps: true, Blocking: not BlockState.Off }, _state.TorOnly);
+
+    /// <summary>An OnionHop before this one was killed while its block stood.</summary>
+    public void LeaveBlock(bool onlyApps = false) => _state = _state with { Blocking = BlockState.On, BlocksOnlyApps = onlyApps };
+
+    /// <summary>The computer was started anew.</summary>
+    public void LoseBlock() => _state = _state with { Blocking = BlockState.Off };
+
+    /// <summary>Somebody else switches it, such as 3.13 or the command line.</summary>
+    public void Switch(TorOnlyState mode)
+    {
+        if (_isThere) Say(new HelperEvent.StateChanged(_state with { TorOnly = mode }));
+        else _state = _state with { TorOnly = mode };
+    }
+
+    public async Task<Reason?> SetTorOnlyAsync(bool isOn, ImmutableArray<string> programs, CancellationToken cancel)
+    {
+        if (await AskPermissionAsync(cancel) is { } refusal) return refusal;
+        TorOnlyPrograms = programs;
+        if (AnswerToTorOnly is null) Say(new HelperEvent.StateChanged(_state with { TorOnly = isOn ? TorOnlyState.On : TorOnlyState.Off }));
+        return await Answer(isOn ? "Tor-only on" : "Tor-only off", AnswerToTorOnly, CancellationToken.None);
+    }
 
     /// <summary>The helper itself ends. Whatever it is told gets this answer then, until the user lets another one start.</summary>
     public void Lose(Reason why)
     {
-        (_whyGone, _state) = (why, _state with { Tunnel = TunnelState.Off });
+        (_whyGone, _state, _isThere) = (why, _state with { Tunnel = TunnelState.Off }, false);
         _isFree.TrySetResult();
         Lost?.Invoke(why);
     }
@@ -69,6 +103,8 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
     {
         Plans.Add(plan);
         var blocking = block ? BlockState.On : _state.Blocking;
+        _state = _state with { BlocksOnlyApps = plan.Default != TrafficPath.Tor };
+        if (_state.Blocking == BlockState.Off) WasOpen = false;
         Enter(TunnelState.Starting, blocking);
         Reason? answer;
         try
@@ -94,8 +130,9 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
 
     public Task<Reason?> ReleaseBlockAsync()
     {
-        if (AnswerToRelease is null) Enter(_state.Tunnel, BlockState.Off);
-        return Answer("release block", AnswerToRelease);
+        var problem = AnswerToRelease ?? (_isThere || _whyGone is not null || _state.Blocking == BlockState.Off ? null : new Reason(ReasonCode.BlockNotReleased, "There is no helper."));
+        if (problem is null) Enter(_state.Tunnel, BlockState.Off);
+        return Answer("release block", problem);
     }
 
     public async Task<Reason?> TellTorReadyAsync(bool ready)
@@ -123,12 +160,13 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
     /// <summary>A new helper puts back what an earlier one has left.</summary>
     private void Greet()
     {
-        (_whyGone, HasLeft) = (null, false);
+        (_whyGone, HasLeft, _isThere) = (null, false, true);
         Happened?.Invoke(new HelperEvent.Welcome(HelperConnection.Protocol, "code", _state, new Leftovers(false, false, false, false)));
     }
 
     private void Enter(TunnelState tunnel, BlockState blocking)
     {
+        WasOpen |= blocking == BlockState.Off;
         var next = _state with { Tunnel = tunnel, Blocking = blocking };
         if (_whyGone is null && next != _state) Say(new HelperEvent.StateChanged(next));
     }

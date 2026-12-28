@@ -4,9 +4,9 @@ using OnionHop.Platform.Windows;
 namespace OnionHop.Tests.Platform;
 
 [SupportedOSPlatform("windows")]
-public sealed class WindowsLeftoversTests
+public sealed class WindowsTracesTests
 {
-    public WindowsLeftoversTests() => Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows has this firewall.");
+    public WindowsTracesTests() => Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows has this firewall.");
 
     /// <summary>As Windows keeps its rules. 3.x and other programs have some with nearly the same name.</summary>
     [Theory]
@@ -15,5 +15,5 @@ public sealed class WindowsLeftoversTests
     [InlineData("v2.33|Action=Allow|Active=TRUE|Dir=In|Name=Another program|Desc=Not the OnionHop tunnel|", false)]
     [InlineData("v2.33|Action=Allow|Active=TRUE|Dir=In|Name=OnionHop tunnel of somebody|", false)]
     [InlineData(null, false)]
-    public void Only_our_own_rules_are_leftovers(string? rule, bool isOurs) => Assert.Equal(isOurs, WindowsLeftovers.IsOurs(rule));
+    public void Only_our_own_rules_are_leftovers(string? rule, bool isOurs) => Assert.Equal(isOurs, WindowsTraces.IsOurs(rule));
 }

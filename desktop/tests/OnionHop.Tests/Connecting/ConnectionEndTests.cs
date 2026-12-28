@@ -34,7 +34,7 @@ public sealed class ConnectionEndTests
         var end = bench.Service.Current;
         Assert.Equal(Snapshot.Off with { Version = end.Version }, end);
         Assert.Equal("Disconnecting", bench.States[^2]);
-        Assert.Equal((false, false), (bench.Network.HasListeners, bench.Helper.HasListeners));
+        Assert.Equal((false, 1), (bench.Network.HasListeners, bench.Helper.Listeners));
         Assert.Equal(UndoneAfter(moment), bench.Calls.All.SkipWhile(call => call is not ("restore proxy" or "stop Tor")));
         var attempt = Assert.Single(bench.Shown.Last(shot => !shot.Attempts.IsEmpty).Attempts);
         Assert.Equal(moment is Moment.SettingTheProxy or Moment.Connected ? AttemptResult.Works : AttemptResult.Canceled, attempt.Result);

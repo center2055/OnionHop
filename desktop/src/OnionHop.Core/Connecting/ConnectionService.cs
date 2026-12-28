@@ -33,11 +33,17 @@ public sealed class ConnectionService : IAsyncDisposable
     private Task _work = Task.CompletedTask;
     private Task _cancel = Task.CompletedTask;
     private ConnectionRequest? _next;
-    private Click? _click;
-    private bool _closing;
 
     /// <summary>The last click on Connect that went to a run. If that is just ending by itself, it never hears of it.</summary>
-    private sealed record Click(Task Taken, ConnectionRequest Request);
+    private Click? _click;
+
+    /// <summary>What the run follows, in the words of the user, and what it was asked after that.</summary>
+    private ConnectionRequest? _followed;
+
+    private Click? _asked;
+    private bool _closing;
+
+    private sealed record Click(Task<Reason?> Taken, ConnectionRequest Request);
 
     /// <summary>With the real Tor. What it is given stays with the caller, who disposes this first.</summary>
     /// <param name="computer">The computer it runs on.</param>
@@ -53,6 +59,7 @@ public sealed class ConnectionService : IAsyncDisposable
     {
         _parts = parts;
         _loop = LoopAsync();
+        _parts.Tunnel.Host.Happened += Hear;
     }
 
     /// <summary>Every change in order, on the loop itself. So a listener is quick and never waits for a method of this class.</summary>
@@ -111,8 +118,30 @@ public sealed class ConnectionService : IAsyncDisposable
     }
 
     /// <summary>
+    /// Tor-only mode: the Windows firewall lets only Tor out, connected or not and also after a restart, until this switches it
+    /// off again (#94). The system asks the user. A connection that stands leads nothing past Tor from then on. Null: it is done.
+    /// </summary>
+    public async Task<Reason?> SetTorOnlyAsync(bool isOn, CancellationToken cancel)
+    {
+        try
+        {
+            // The firewall knows programs by their path, so they have to be in their place.
+            using var place = isOn ? await _parts.PrepareFiles(cancel).ConfigureAwait(false) : null;
+            return await _parts.Tunnel.Host.SetTorOnlyAsync(isOn, place is null ? [] : _parts.Tunnel.Programs(place.Folders), cancel).ConfigureAwait(false);
+        }
+        catch (ReasonException error)
+        {
+            return error.Reason;
+        }
+        finally
+        {
+            _commands.Writer.TryWrite(new Command.TorOnly(_parts.Tunnel.Host.Look().TorOnly));
+        }
+    }
+
+    /// <summary>
     /// Puts the system proxy back where an OnionHop that is gone has left it, or where this one could not, and looks whether a
-    /// tunnel has left something. Once at the start of the program. Asks for no rights. A connection waits for it.
+    /// tunnel or a block has been left. Once at the start of the program. Asks for no rights. A connection waits for it.
     /// </summary>
     public async Task CleanUpAsync()
     {
@@ -164,6 +193,7 @@ public sealed class ConnectionService : IAsyncDisposable
         }
 
         await _loop.ConfigureAwait(false);
+        _parts.Tunnel.Host.Happened -= Hear;
     }
 
     private Task SendAsync(Func<TaskCompletionSource, Command> command)
@@ -220,7 +250,7 @@ public sealed class ConnectionService : IAsyncDisposable
 
             case Command.Connect connect:
                 if (_stop is null) Start(connect.Request);
-                else if (TakesWishes) PassOn(connect.Request);
+                else if (TakesWishes) _click = new Click(PassOn(connect.Request), connect.Request);
                 else _next = connect.Request;
 
                 // A repair can stand at the question for the rights for minutes, and the click counts more.
@@ -231,7 +261,7 @@ public sealed class ConnectionService : IAsyncDisposable
             case Command.Apply apply:
                 if (_next is not null) _next = apply.Request;
                 if (_click is not null) _click = _click with { Request = apply.Request };
-                if (TakesWishes) Ask(new RunEvent.Change(apply.Request, apply.Answer), apply.Answer.Task, why => apply.Answer.TrySetResult(why));
+                if (TakesWishes) Ask(new RunEvent.Change(Allowed(apply.Request, apply.Answer.Task), apply.Answer), apply.Answer.Task, why => apply.Answer.TrySetResult(why));
                 else apply.Answer.SetResult(null);
                 break;
 
@@ -273,17 +303,52 @@ public sealed class ConnectionService : IAsyncDisposable
                 Show(Current.State is ConnectionState.Disconnecting ? next with { State = Current.State } : next);
                 break;
 
+            // A run hears of its block itself, in the order of its steps.
+            case Command.Helper(var state):
+                if (_run is null) Show(Current.WithBlock(state.Blocking, state.BlocksOnlyApps));
+                TakeTorOnly(state.TorOnly);
+                break;
+
+            case Command.TorOnly(var now):
+                TakeTorOnly(now);
+                break;
+
             case Command.Ended(var end):
                 Finish(end);
                 break;
         }
     }
 
-    private void PassOn(ConnectionRequest request)
+    /// <returns>Null as its result: the run follows it.</returns>
+    private Task<Reason?> PassOn(ConnectionRequest request)
     {
         var taken = new TaskCompletionSource<Reason?>();
-        _click = new Click(taken.Task, request);
-        _run!.Post(new RunEvent.Change(request, taken));
+        _run!.Post(new RunEvent.Change(Allowed(request, taken.Task), taken));
+        return taken.Task;
+    }
+
+    /// <summary>
+    /// With Tor-only mode nothing is led past Tor. The firewall lets the tunnel program out, so it would take the rest out with it.
+    /// </summary>
+    private ConnectionRequest Allowed(ConnectionRequest wish, Task<Reason?> answer)
+    {
+        TakeAnswer();
+        _asked = new Click(answer, wish);
+        return Current.TorOnly == TorOnlyState.Off ? wish : wish.WithoutDirect();
+    }
+
+    private void TakeAnswer()
+    {
+        if (_asked is { Taken: { IsCompletedSuccessfully: true, Result: null } }) _followed = _asked.Request;
+    }
+
+    /// <summary>Another program can switch it on or off too, also in the middle of a connection.</summary>
+    private void TakeTorOnly(TorOnlyState now)
+    {
+        if (now == Current.TorOnly) return;
+        Show(Current with { TorOnly = now });
+        TakeAnswer();
+        if (TakesWishes && _followed is { } wish) PassOn(wish);
     }
 
     private void Ask(RunEvent question, Task answer, Action<Reason> giveUp)
@@ -342,6 +407,8 @@ public sealed class ConnectionService : IAsyncDisposable
 
     private void Start(ConnectionRequest request)
     {
+        Show(With(_parts.Tunnel.Host.Look()));
+        request = Allowed(request, Task.FromResult<Reason?>(null));
         Show(AtRest() with { State = new ConnectionState.Preparing(PrepareStep.Files), Coverage = request.Coverage });
         var run = new ConnectionRun(request, _parts, Tell, isBlocked: Current.HasBlock);
         _run = run;
@@ -358,6 +425,11 @@ public sealed class ConnectionService : IAsyncDisposable
         _work = Task.Run(async () => _commands.Writer.TryWrite(new Command.Ended(await work(stop).ConfigureAwait(false))), CancellationToken.None);
     }
 
+    private void Hear(HelperEvent said)
+    {
+        if (said is HelperEvent.StateChanged(var state)) _commands.Writer.TryWrite(new Command.Helper(state));
+    }
+
     private void Tell(Func<Snapshot, Snapshot> change) => _commands.Writer.TryWrite(new Command.News(change));
 
     /// <summary>Puts one thing back while there is no connection.</summary>
@@ -370,10 +442,19 @@ public sealed class ConnectionService : IAsyncDisposable
 
     private async Task RestoreSystemProxyAsync()
     {
-        if (_parts.Tunnel.Host.HasLeftovers()) Tell(now => now with { RepairNeeded = true, CleanUpNeeded = true });
+        var seen = _parts.Tunnel.Host.Look();
+        Tell(_ => With(seen));
         await _parts.SystemProxy.RestoreAsync().ConfigureAwait(false);
         Tell(now => now with { SystemProxyOn = false, CleanUpNeeded = now.RepairNeeded });
     }
+
+    /// <summary>What an earlier OnionHop has left. A block stays until the user lifts it, and Home has the button for that.</summary>
+    private Snapshot With(HelperTraces seen) => (seen.IsBlocked && !Current.HasBlock ? Current.WithBlock(BlockState.On, seen.BlocksOnlyApps) : Current) with
+    {
+        RepairNeeded = Current.RepairNeeded || seen.NeedsRepair,
+        CleanUpNeeded = Current.CleanUpNeeded || seen.NeedsRepair,
+        TorOnly = seen.TorOnly,
+    };
 
     /// <summary>The helper of this app or a new one undoes what is left of any tunnel.</summary>
     private async Task<RunEnd> UndoLeftoversAsync(TaskCompletionSource<Reason?> answer, CancellationToken stop)
@@ -390,13 +471,7 @@ public sealed class ConnectionService : IAsyncDisposable
 
         if (problem is null)
         {
-            Tell(now => now with
-            {
-                TrafficBlocked = false,
-                Notices = now.Notices & ~ConnectionNotices.BlockDamaged,
-                RepairNeeded = false,
-                CleanUpNeeded = now.SystemProxyOn,
-            });
+            Tell(now => now.WithBlock(BlockState.Off, onlyApps: false) with { RepairNeeded = false, CleanUpNeeded = now.SystemProxyOn });
         }
 
         // Behind it, so that whoever gets the answer already sees what has changed.
@@ -411,7 +486,7 @@ public sealed class ConnectionService : IAsyncDisposable
     private async Task ReleaseBlockAsync()
     {
         if (await _parts.Tunnel.Host.ReleaseBlockAsync().ConfigureAwait(false) is { } problem) throw new ReasonException(problem);
-        Tell(now => now with { TrafficBlocked = false, Notices = now.Notices & ~ConnectionNotices.BlockDamaged, CleanUpNeeded = now.SystemProxyOn || now.RepairNeeded });
+        Tell(now => now.WithBlock(BlockState.Off, onlyApps: false) with { CleanUpNeeded = now.SystemProxyOn || now.RepairNeeded });
     }
 
     /// <summary>Nothing runs any more. A failure keeps its tries, because Home shows them.</summary>
@@ -434,7 +509,9 @@ public sealed class ConnectionService : IAsyncDisposable
         TrafficBlocked = Current.TrafficBlocked,
         CleanUpNeeded = Current.CleanUpNeeded,
         RepairNeeded = Current.RepairNeeded,
-        Notices = Current.Notices & ConnectionNotices.BlockDamaged,
+        BlocksOnlyApps = Current.BlocksOnlyApps,
+        TorOnly = Current.TorOnly,
+        Notices = Current.Notices & (ConnectionNotices.BlockDamaged | ConnectionNotices.BlockWasDamaged),
     };
 
     private void Show(Snapshot next)
@@ -476,6 +553,10 @@ public sealed class ConnectionService : IAsyncDisposable
         public sealed record CleanUp(TaskCompletionSource Done) : Command;
 
         public sealed record Repair(TaskCompletionSource<Reason?> Answer) : Command;
+
+        public sealed record Helper(HelperState State) : Command;
+
+        public sealed record TorOnly(TorOnlyState Now) : Command;
 
         public sealed record News(Func<Snapshot, Snapshot> Change) : Command;
 

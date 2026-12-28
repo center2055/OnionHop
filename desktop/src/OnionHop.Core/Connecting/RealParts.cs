@@ -21,6 +21,7 @@ internal static class RealParts
     public static ConnectionParts Of(ComputerParts computer, UserData data, BridgeSupply supply, ITunnelHost helper, RouteClient web)
     {
         var (time, log) = (computer.Time, computer.Log);
+        var plans = new TunnelPlans(computer.OwnProgram, computer.RealPath, Systems.Current);
         return new ConnectionParts
         {
             IsOldVersionOpen = computer.IsOldVersionOpen,
@@ -40,7 +41,8 @@ internal static class RealParts
             IsListening = computer.IsListening,
             Tunnel = new TunnelParts(
                 helper,
-                new TunnelPlans(computer.OwnProgram, computer.RealPath, Systems.Current).Next,
+                plans.ProgramsIn,
+                plans.Next,
                 new TunnelProof(web.AskAsync, time, log).RunAsync,
                 request => TunnelPlanner.WhyNot(request, Systems.Current)),
             Time = time,

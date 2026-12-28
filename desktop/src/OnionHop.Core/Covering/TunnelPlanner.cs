@@ -22,9 +22,8 @@ internal static class TunnelPlanner
     /// <summary>What the tunnel cannot do, known before anything starts. Null: it can be tried.</summary>
     public static Reason? WhyNot(ConnectionRequest request, SystemKind system)
     {
-        // Linux follows in step 20, macOS in step 21, the block in step 19.
+        // Linux follows in step 20, macOS in step 21.
         if (system != SystemKind.Windows) return new Reason(ReasonCode.NotInThisVersion, "The tunnel on this system. Programs that use a proxy can go through Tor here");
-        if (request.Block) return new Reason(ReasonCode.NotInThisVersion, "To block the internet while Tor is away. Switch this off to connect");
         if (AppsOf(request.Coverage).Length + request.Sites.Length > PlanCheck.MaxEntries) return new Reason(ReasonCode.TunnelStartFailed, $"There are more than {PlanCheck.MaxEntries} rules for programs and sites");
         return RunsIntoTunnel(request) ? new Reason(ReasonCode.UpstreamProxyInsideTunnel) : null;
     }

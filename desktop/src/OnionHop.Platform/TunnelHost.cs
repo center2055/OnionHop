@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
 using OnionHop.Platform.Windows;
@@ -19,6 +20,9 @@ public sealed class TunnelHost : ITunnelHost
     /// that would tear down a tunnel that is about to come back.
     /// </summary>
     internal static readonly TimeSpan CommandLimit = TimeSpan.FromMinutes(3);
+
+    /// <summary>Its commands are slow, and there can be hundreds of rules of others.</summary>
+    internal static readonly TimeSpan FirewallLimit = TimeSpan.FromMinutes(15);
 
     private readonly IHelperStarter _starter;
     private readonly HelperQuestion _question;
@@ -81,15 +85,24 @@ public sealed class TunnelHost : ITunnelHost
 
     public Task<Reason?> StopAsync(bool keepBlock) => TellAsync(new HelperCommand.StopTunnel(keepBlock));
 
-    public Task<Reason?> ReleaseBlockAsync() => TellAsync(new HelperCommand.ReleaseBlock());
+    /// <summary>Only an administrator can lift a block, so without a helper it stays.</summary>
+    public Task<Reason?> ReleaseBlockAsync() => Look().IsBlocked
+        ? Task.FromResult<Reason?>(new Reason(ReasonCode.BlockNotReleased, "There is no helper."))
+        : TellAsync(new HelperCommand.ReleaseBlock());
 
     public Task<Reason?> TellTorReadyAsync(bool ready) => TellAsync(new HelperCommand.TorReady(ready));
 
     public async Task<Reason?> RepairAsync(CancellationToken cancel) =>
         await AskPermissionAsync(cancel).ConfigureAwait(false) ?? await TellAsync(new HelperCommand.Repair()).ConfigureAwait(false);
 
-    /// <summary>What a helper of our own has not put back it has said itself.</summary>
-    public bool HasLeftovers() => _talk is not { IsOver: false } && _starter.HasLeftovers();
+    public async Task<Reason?> SetTorOnlyAsync(bool isOn, ImmutableArray<string> programs, CancellationToken cancel) =>
+        await AskPermissionAsync(cancel).ConfigureAwait(false) ?? await TellAsync(_talk!, new HelperCommand.SetTorOnly(isOn, programs), FirewallLimit).ConfigureAwait(false);
+
+    public HelperTraces Look()
+    {
+        var seen = _starter.Look();
+        return _talk is { IsOver: false } ? HelperTraces.None with { TorOnly = seen.TorOnly } : seen;
+    }
 
     /// <summary>Tells the helper to undo everything and to end.</summary>
     public async ValueTask DisposeAsync()
@@ -99,7 +112,7 @@ public sealed class TunnelHost : ITunnelHost
 
         // First of all, so that its end surprises nobody.
         _talk = null;
-        await TellAsync(talk, new HelperCommand.Quit()).ConfigureAwait(false);
+        await TellAsync(talk, new HelperCommand.Quit(), CommandLimit).ConfigureAwait(false);
         await talk.DisposeAsync().ConfigureAwait(false);
     }
 
@@ -132,13 +145,13 @@ public sealed class TunnelHost : ITunnelHost
     }
 
     /// <summary>Without a helper there is nothing to undo or to tell.</summary>
-    private Task<Reason?> TellAsync(HelperCommand command) => _talk is { } talk ? TellAsync(talk, command) : Task.FromResult<Reason?>(null);
+    private Task<Reason?> TellAsync(HelperCommand command) => _talk is { } talk ? TellAsync(talk, command, CommandLimit) : Task.FromResult<Reason?>(null);
 
-    private async Task<Reason?> TellAsync(HelperTalk talk, HelperCommand command)
+    private async Task<Reason?> TellAsync(HelperTalk talk, HelperCommand command, TimeSpan limit)
     {
         try
         {
-            return ReasonOf(await talk.AskAsync(command).WaitAsync(CommandLimit, _time).ConfigureAwait(false));
+            return ReasonOf(await talk.AskAsync(command).WaitAsync(limit, _time).ConfigureAwait(false));
         }
         catch (TimeoutException)
         {
@@ -165,6 +178,6 @@ public sealed class TunnelHost : ITunnelHost
     {
         public Task<Stream> StartAsync(string code, CancellationToken cancel) => throw new ReasonException(new Reason(ReasonCode.NotInThisVersion, "The helper"));
 
-        public bool HasLeftovers() => false;
+        public HelperTraces Look() => HelperTraces.None;
     }
 }
