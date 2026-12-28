@@ -92,7 +92,7 @@ RULES
     install_packages nftables squashfuse squashfs-tools fuse3
     umount /etc/resolv.conf
     ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
-    systemctl start systemd-resolved
+    systemctl restart systemd-resolved
     resolvectl dns eth0 "$server"
     resolvectl domain eth0 home.example
     ufw default deny incoming
@@ -147,7 +147,7 @@ rules_and_routes() {
   if has_systemd; then resolvectl dns; resolvectl domain; fi
 }
 firewall() {
-  if has nft; then nft list ruleset | sed -E 's/ counter packets [0-9]+ bytes [0-9]+/ counter/'; fi
+  if has nft; then nft list ruleset | sed -E 's/counter packets [0-9]+ bytes [0-9]+/counter/'; fi
   if has iptables; then { iptables-save; ip6tables-save; } | sed -E '/^#/d; s/\[[0-9]+:[0-9]+\]//'; fi
 }
 state() { { rules_and_routes; firewall; } 2> /dev/null; }
@@ -377,6 +377,7 @@ MARKS
 
   # Root would mount an AppImage itself.
   say "== As root"
+  if has_systemd; then su tester -c "fusermount3 -u ~/mounted"; fi
   place=/unpacked
   for home in /root /home/tester; do
     HOME=$home timeout 240 "$place/OnionHopV3.Cli" connect --mode tun --smart off --hold off > "$out" 2> "$err" < /dev/null
@@ -384,7 +385,7 @@ MARKS
     within 5 "and the helper has ended" no_tunnel
     as_before "afterwards"
   done
-  check "the files belong to the user again" "" "$(find /home/tester ! -user tester 2> /dev/null | head -5)"
+  check "the files belong to the user again" "" "$(find /home/tester ! -user tester | head -5)"
 
   touch /shared/stop
   wait "$sender"
