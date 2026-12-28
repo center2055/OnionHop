@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using OnionHop.Helper;
 using OnionHop.Helper.Linux;
 using OnionHop.Tunnel;
 
@@ -41,7 +42,7 @@ public sealed class RootFolderTests
             var program = Path.Combine(folder.FullName, "sing-box");
             File.Copy("/usr/bin/true", program);
 
-            Assert.Contains("root", Assert.Throws<IOException>(() => computer.Start(program, [], "/", _ => { })).Message, StringComparison.Ordinal);
+            Assert.Equal(HelperProblem.CoreNotTrusted, Assert.Throws<HelperException>(() => computer.Start(program, [], "/", _ => { })).Problem);
         }
         finally
         {

@@ -39,17 +39,14 @@ internal static class AppStart
         var taken = new V3Import(SettingsFolder.Of(preview: false), Systems.Current, new SecretProtection(), lines.Add).AtFirstStartAsync(data, installed: []).GetAwaiter().GetResult();
         var connection = new RealConnection(isPreview, data, time, lines.Add);
         RunningApp? running = null;
-        var ending = new Ending(connection.DisposeAsync, SaveAsync, time, lines.Add);
+        var ending = new Ending(connection.DisposeAsync, () => running?.SaveAsync() ?? data.DisposeAsync(), time, lines.Add);
         watch.Ending = ending;
 
         using var signals = new StopSignals(ending.RunAsync, () => LeaveFromOutside(Contracts.ExitCodes.Stopped), () => Environment.Exit(Contracts.ExitCodes.Stopped));
         if (!OperatingSystem.IsWindows()) signals.Listen();
 
-        async ValueTask SaveAsync()
-        {
-            await (running?.SaveAsync() ?? data.DisposeAsync());
-            RunAsRoot.GiveBack(folder);
-        }
+        // At every end but a kill, also when somebody presses Ctrl+C twice.
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => RunAsRoot.GiveBack(folder);
 
         return AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime([], desktop =>
         {

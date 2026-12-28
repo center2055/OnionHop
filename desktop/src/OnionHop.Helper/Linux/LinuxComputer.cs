@@ -58,7 +58,7 @@ internal sealed class LinuxComputer : IComputer
 
     /// <summary>Its checksum was right a moment ago. In a folder of somebody else that says nothing about now.</summary>
     public ICoreProcess Start(string program, IReadOnlyList<string> arguments, string folder, Action<string> line) => RootFolder.ProblemOf(program) is { } problem
-        ? throw new IOException(problem)
+        ? throw new HelperException(HelperProblem.CoreNotTrusted, problem)
         : new ChildProgram(_self, SignedStart.Line(program, arguments), folder, line, LinuxTools.Variables);
 
     /// <summary>Also those of the other kind of package: only one tunnel can stand on a computer.</summary>

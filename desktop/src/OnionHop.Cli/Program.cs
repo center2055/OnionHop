@@ -23,7 +23,10 @@ var terminal = Terminal.OfThisProcess();
 using var signals = new StopSignals(terminal.Warn, Environment.Exit);
 signals.Listen();
 
-var code = await new CommandLine(new CommandLineParts(
+// At every end but a kill, also when somebody presses Ctrl+C twice.
+AppDomain.CurrentDomain.ProcessExit += (_, _) => RunAsRoot.GiveBack(SettingsFolder.Of(isPreview));
+
+return await new CommandLine(new CommandLineParts(
     terminal,
     () => UserData.OpenAsync(SettingsFolder.Of(isPreview), Systems.Current, new SecretProtection(), TimeProvider.System, _ => { }),
     (data, log) => OpenConnection.OfThisComputer(isPreview, data, log),
@@ -40,5 +43,3 @@ var code = await new CommandLine(new CommandLineParts(
     new Redactor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
     TimeProvider.System,
     assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion)).RunAsync(args, signals.Token);
-RunAsRoot.GiveBack(SettingsFolder.Of(isPreview));
-return code;

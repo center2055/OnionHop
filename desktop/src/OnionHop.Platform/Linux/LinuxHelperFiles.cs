@@ -12,6 +12,10 @@ namespace OnionHop.Platform.Linux;
 internal sealed class LinuxHelperFiles(LinuxFolders folders, string app)
 {
     private const string TunnelProgram = "vpn/" + LinuxFolders.TunnelProgramName;
+    private const string Copies = "helper-";
+
+    /// <summary>Nobody leaves the window for the password open for so long.</summary>
+    private static readonly TimeSpan CopyIsForgotten = TimeSpan.FromDays(1);
 
     private string? _copy;
 
@@ -36,14 +40,7 @@ internal sealed class LinuxHelperFiles(LinuxFolders folders, string app)
 
     public void DeleteCopy()
     {
-        try
-        {
-            if (_copy is not null) Directory.Delete(_copy, recursive: true);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            // It lies in a folder of the user, and nothing uses it.
-        }
+        if (_copy is not null) TryDelete(_copy);
     }
 
     /// <summary>
@@ -52,7 +49,9 @@ internal sealed class LinuxHelperFiles(LinuxFolders folders, string app)
     /// </summary>
     private string CopyForRoot()
     {
-        _copy = Path.Combine(ProgramsFolder.Of(preview: ProtectedFolders.ThisVersion.Major < 4), $"helper-{Guid.NewGuid():N}");
+        var programs = ProgramsFolder.Of(preview: ProtectedFolders.ThisVersion.Major < 4);
+        DeleteForgotten(programs);
+        _copy = Path.Combine(programs, $"{Copies}{Guid.NewGuid():N}");
         Directory.CreateDirectory(_copy);
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(_copy, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         foreach (var name in (string[])[LinuxFolders.HelperName, TunnelProgram])
@@ -64,6 +63,25 @@ internal sealed class LinuxHelperFiles(LinuxFolders folders, string app)
         }
 
         return Path.Combine(_copy, LinuxFolders.HelperName);
+    }
+
+    /// <summary>An app that is killed during the question leaves its copy, and each has 80 MB.</summary>
+    internal static void DeleteForgotten(string programs)
+    {
+        if (!Directory.Exists(programs)) return;
+        foreach (var copy in new DirectoryInfo(programs).EnumerateDirectories($"{Copies}*").Where(copy => copy.LastWriteTimeUtc < DateTime.UtcNow - CopyIsForgotten)) TryDelete(copy.FullName);
+    }
+
+    private static void TryDelete(string copy)
+    {
+        try
+        {
+            Directory.Delete(copy, recursive: true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // It lies in a folder of the user, and nothing uses it.
+        }
     }
 
     /// <summary>A preview can change without a new number.</summary>
