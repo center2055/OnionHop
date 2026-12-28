@@ -73,6 +73,10 @@ public sealed class FirewallScriptsTests
         Assert.Equal(["Domain Private Public: Block", "OPEN Private"], said);
     }
 
+    /// <summary>
+    /// Only with the limit of the program itself, because the first start of PowerShell on a new machine has taken longer
+    /// than the common limit of the tests.
+    /// </summary>
     private static Task<(int ExitCode, IReadOnlyList<string> Said)> RunAsync(string script) =>
-        new SystemTool(TimeProvider.System).RunScriptAsync(OwnCommands + script, TestContext.Current.CancellationToken).InTimeAsync();
+        new SystemTool(TimeProvider.System).RunScriptAsync(OwnCommands + script, TestContext.Current.CancellationToken);
 }
