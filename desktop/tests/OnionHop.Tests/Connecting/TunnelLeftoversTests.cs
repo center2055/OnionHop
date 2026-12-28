@@ -143,6 +143,20 @@ public sealed class TunnelLeftoversTests
         Assert.Equal(Snapshot.Off with { Version = bench.Service.Current.Version }, bench.Service.Current);
     }
 
+    /// <summary>The computer is offline then, although nobody has ever told this program of a block (3.8.3).</summary>
+    [Fact]
+    public async Task The_block_of_a_helper_that_is_killed_before_it_can_say_so_is_found_all_the_same()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Helper.DiesBeforeItSpeaks = true;
+
+        Assert.Equal(HasEnded, await bench.FailedAsync(ConnectionBench.Blocked));
+        Assert.True(bench.Service.Current.TrafficBlocked);
+
+        Assert.Null(await bench.Service.ReleaseTrafficAsync());
+        Assert.Equal(Snapshot.Off with { Version = bench.Service.Current.Version }, bench.Service.Current);
+    }
+
     /// <summary>A click on Repair in a window that is just closing. The end has done what it can without a question.</summary>
     [Fact]
     public async Task A_repair_after_the_end_is_only_called_off()
