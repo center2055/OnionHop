@@ -2,8 +2,8 @@ OnionHop 4, a preview for testers (version 3.99.0)
 
 What this is
   The command line of the next OnionHop. It connects you with the Tor network, and if your network blocks Tor it looks for
-  a bridge by itself. There is no window yet, and no tunnel for the whole computer: only programs that use the proxy go
-  through Tor. It is not finished. Do not rely on it if your safety depends on it.
+  a bridge by itself. There is no window yet. Only programs that use the proxy go through Tor. On Linux it can
+  also lead the whole computer through Tor, see below. It is not finished. Do not rely on it if your safety depends on it.
   Your provider can see that you use Tor, or that you contact servers that are known as bridges. If that is dangerous where
   you are, do not take part in this test.
 
@@ -15,6 +15,8 @@ How to start it
   It says what it tries. That can take a few minutes. "Connected via ..." means that it worked. On a computer with a desktop
   your browser then goes through Tor. To see that, open https://check.torproject.org
   Type  disconnect  to end the connection and  quit  to leave. The proxy of your computer is then as it was before.
+  Linux only, for the whole computer: type  connect --mode tun  instead. A desktop asks for the password of an administrator
+  then. Without a desktop start it with sudo. Until you type  disconnect  nothing gets out past Tor, also while Tor is away.
   Type  help  to see what else it can do. The help calls the program "onionhop". Here that is OnionHopV3.Cli.exe or
   ./OnionHopV3.Cli
   If the program or the computer was ended by force, your browser may have no connection. Then start the program again and
@@ -33,6 +35,7 @@ How to remove it
   Windows: OnionHop-preview in %APPDATA% and OnionHop-preview in %LOCALAPPDATA%
            (press Windows+R, type one of the two names with the % and press Enter)
   Linux:   ~/.config/OnionHop-preview and ~/.local/share/OnionHop-preview
+           After a tunnel also /var/lib/onionhop, with: sudo rm -r /var/lib/onionhop
   Where the proxy of the system was set, a small file system-proxy-before.txt is left in a folder named OnionHop, in
   %LOCALAPPDATA% or ~/.local/share. An OnionHop 3 uses that folder too. So if you have one, delete only this file, else the
   whole folder. The settings of an OnionHop 3 are not touched.

@@ -1,0 +1,110 @@
+name: Desktop V4, tunnel on Linux
+
+# Leads five Linux systems and one with systemd through the real Tor network, ends the programs of OnionHop by force, and
+# looks at what went over the network meanwhile (desktop/ci/tunnel-linux.sh). Each system is a container with a network of
+# its own. Push a change of helper, tunnel or block to a ci/v4-tunnel-linux branch, or start it from the Actions tab.
+#
+# It always ends green, because GitHub sends a mail for every failed run. Look at the summary.
+# The window for the password cannot be answered here. desktop/docs/volunteer-helper-linux.md is for that.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["ci/v4-tunnel-linux**"]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  ONIONHOP_DISPOSABLE_MACHINE: 1
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          global-json-file: desktop/global.json
+
+      - name: Build the command line with the helper
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          bash desktop/ci/build-command-line.sh linux-x64 "$RUNNER_TEMP/onionhop" without-artihop 2>&1 | tail -40
+          ls -l "$RUNNER_TEMP/onionhop" "$RUNNER_TEMP/onionhop/vpn" | grep -v "\.dll$"
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/onionhop.tar.gz" onionhop
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          name: onionhop
+          path: ${{ runner.temp }}/onionhop.tar.gz
+          retention-days: 1
+
+      - name: Build and test
+        continue-on-error: true
+        timeout-minutes: 20
+        run: ONIONHOP_DISPOSABLE_MACHINE= bash desktop/ci/build-and-test.sh 2>&1 | grep -E -A12 "\[FAIL\]|Total:|error|GREEN|Long Running"
+
+  tunnel:
+    needs: build
+    if: always()
+    name: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:13", "ubuntu:22.04", "ubuntu:24.04", "ubuntu:24.04+systemd", "fedora:latest", "archlinux:latest"]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          name: onionhop
+          path: ${{ runner.temp }}
+
+      - name: Tools
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/onionhop.tar.gz"
+          echo "wireshark-common wireshark-common/install-setuid boolean false" | sudo debconf-set-selections
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends wireshark-common > /dev/null
+
+      - name: Tunnel and block
+        continue-on-error: true
+        timeout-minutes: 40
+        run: bash desktop/ci/tunnel-linux.sh "${{ matrix.image }}" "$RUNNER_TEMP/onionhop"
+
+      # On its own, so that it is there even if the step before ran out of time.
+      - name: Summary
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          { echo "## ${{ matrix.image }}"; echo '```'; tail -c 60000 desktop/artifacts/tunnel-linux.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

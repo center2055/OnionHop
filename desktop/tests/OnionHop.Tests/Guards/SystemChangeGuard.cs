@@ -31,6 +31,7 @@ public sealed partial class SystemChangeGuard
         ["tests/OnionHop.Tests/Platform/OnlyMyBrowserTests.cs"] = "Proves that these tools would be an error, and never runs them.",
         ["ci/censored.sh"] = "Blocks Tor like a censor, only on machines of GitHub that are thrown away afterwards.",
         ["ci/try-testers-archive.sh"] = "Gives the unpacked archive to the user of a service, only on machines of GitHub that are thrown away afterwards.",
+        ["ci/tunnel-linux"] = "Gives containers a firewall and a user who may ask for root, only on machines of GitHub that are thrown away afterwards.",
         ["ci/app-linux.sh"] = "Only reads the proxy of the desktop, and runs only on machines of GitHub that are thrown away afterwards.",
         ["ci/command-line.sh"] = "Installs the service of the README, only on machines of GitHub that are thrown away afterwards.",
         ["tests/OnionHop.Tests/Guards/"] = "Holds the words themselves and never runs them.",

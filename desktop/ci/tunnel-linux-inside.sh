@@ -1,0 +1,332 @@
+#!/usr/bin/env bash
+# The part of tunnel-linux.sh that runs in the container, as its root:
+#   bash tunnel-linux-inside.sh prepare | try
+# It uses the command line as people do, as a user who may ask for the rights of root, and ends its programs by force.
+set -uo pipefail
+
+if [ -z "${CI:-}" ] || [ -z "${ONIONHOP_DISPOSABLE_MACHINE:-}" ]; then
+  echo "This changes networks and firewalls, so it runs only on machines that are thrown away afterwards."
+  exit 0
+fi
+
+. /etc/os-release
+place=/unpacked
+out=/tmp/out.txt err=/tmp/err.txt
+block=/run/onionhop/block.json
+
+say() { printf '%s\n' "$@" | hide; }
+hide() { sed -E 's/([0-9]{1,3}\.){3}[0-9]{1,3}/[ip]/g; s/([0-9a-fA-F]{1,4}:){2,}[0-9a-fA-F:]*/[ip]/g'; }
+
+# check <what it should be> <expected> <what came out>
+check() {
+  if [ "$2" = "$3" ]; then say "ok    $1"; else say "WRONG $1: expected '$2', got '$3'"; told; fi
+}
+told() { tail -n 6 "$err" 2> /dev/null | sed 's/^/        /' | cut -c1-300 | hide; }
+
+has_systemd() { [ -d /run/systemd/system ]; }
+has() { command -v "$1" > /dev/null; }
+install_packages() {
+  case "$ID" in
+    debian | ubuntu) apt-get install -y -qq --no-install-recommends "$@" > /dev/null ;;
+    fedora) dnf install -y -q "$@" > /dev/null ;;
+    arch) pacman -S --noconfirm --needed "$@" > /dev/null ;;
+  esac
+}
+
+prepare() {
+  export DEBIAN_FRONTEND=noninteractive
+  case "$ID" in
+    debian | ubuntu)
+      apt-get update -qq
+      install_packages ca-certificates curl iproute2 procps python3 dbus
+      install_packages polkitd pkexec || install_packages policykit-1
+      ;;
+    fedora) install_packages polkit dbus-daemon iproute procps-ng python3 curl diffutils ;;
+    arch)
+      pacman -Sy --noconfirm > /dev/null
+      install_packages polkit dbus iproute2 procps-ng python curl diffutils
+      ;;
+  esac
+  for name in tester refused alone; do useradd --create-home --shell /bin/bash "$name"; done
+
+  # There is nobody who could type a password. One user gets the rights at once, one never, and nobody can ask the third.
+  mkdir -p /etc/polkit-1/rules.d /etc/polkit-1/localauthority/50-local.d
+  cat > /etc/polkit-1/rules.d/50-onionhop-test.rules <<'RULES'
+polkit.addRule(function (action, subject) {
+    if (action.id != "org.freedesktop.policykit.exec") return polkit.Result.NOT_HANDLED;
+    if (subject.user == "tester") return polkit.Result.YES;
+    if (subject.user == "refused") return polkit.Result.NO;
+    return polkit.Result.NOT_HANDLED;
+});
+RULES
+  chmod a+rx /etc/polkit-1/rules.d
+  # The same for the polkit of Ubuntu 22.04.
+  for rule in "tester yes" "refused no"; do
+    set -- $rule
+    printf '[%s]\nIdentity=unix-user:%s\nAction=org.freedesktop.policykit.exec\nResultAny=%s\nResultInactive=%s\nResultActive=%s\n' "$1" "$1" "$2" "$2" "$2" > "/etc/polkit-1/localauthority/50-local.d/$1.pkla"
+  done
+  if has_systemd; then
+    systemctl restart dbus polkit
+    install_packages nftables squashfuse squashfs-tools fuse3
+    umount /etc/resolv.conf
+    ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+    systemctl start systemd-resolved
+    resolvectl dns eth0 "$(cat /shared/upstream.txt)"
+    resolvectl domain eth0 home.example
+    ufw default deny incoming
+    ufw --force enable
+  else
+    dbus-uuidgen --ensure
+    mkdir -p /run/dbus
+    dbus-daemon --system --fork
+    polkitd=$(ls /usr/lib/polkit-1/polkitd /usr/libexec/polkitd /usr/lib/policykit-1/polkitd 2> /dev/null | head -1)
+    "$polkitd" --no-debug > /tmp/polkitd.txt 2>&1 &
+  fi
+  for _ in $(seq 30); do su tester -c "pkexec /bin/true" 2> /dev/null && break; sleep 1; done
+  su tester -c "pkexec /usr/bin/id -u"
+}
+
+# What ufw and firewalld come down to: nothing comes in but answers. The tunnel has to work behind it (#97).
+drop_incoming() {
+  if has_systemd; then return; fi
+  if has nft; then
+    nft -f - <<'RULES'
+table inet others {
+  chain in {
+    type filter hook input priority 0; policy drop;
+    iif lo accept
+    ct state established,related accept
+    icmpv6 type { nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept
+  }
+}
+RULES
+  else
+    for tool in iptables ip6tables; do
+      "$tool" -A INPUT -i lo -j ACCEPT
+      "$tool" -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+      [ "$tool" = iptables ] || ip6tables -A INPUT -p ipv6-icmp -j ACCEPT
+      "$tool" -P INPUT DROP
+    done
+  fi
+}
+
+# Everything that a tunnel or a block could change.
+rules_and_routes() {
+  ip -4 rule; ip -6 rule
+  { ip -4 route show table all; ip -6 route show table all; } | sed -E 's/ expires [0-9]+sec//' | sort
+  ip -brief link | grep -v '^lo' | awk '{print $1}'
+  cat /etc/resolv.conf
+  if has_systemd; then resolvectl dns; resolvectl domain; fi
+}
+firewall() {
+  if has nft; then nft list ruleset | sed -E 's/ counter packets [0-9]+ bytes [0-9]+/ counter/'; fi
+  if has iptables; then { iptables-save; ip6tables-save; } | sed -E '/^#/d; s/\[[0-9]+:[0-9]+\]//'; fi
+}
+state() { rules_and_routes; firewall; }
+as_before() { # as_before <when>
+  state > /tmp/now.txt
+  check "$1 everything is as before" "" "$(diff /tmp/before.txt /tmp/now.txt | head -12)"
+  check "$1 no note is left" "" "$(ls "$block" /run/onionhop/helper/journal.txt 2> /dev/null)"
+}
+
+now() { date +%s%3N; }
+moment() { echo "$(now) $*" >> /shared/times.txt; }
+runs() { pgrep -xc "$1"; }
+within() { # within <seconds> <what> <command...>
+  local limit=$1 what=$2 began; shift 2
+  began=$(now)
+  until "$@"; do
+    if [ $(($(now) - began)) -gt $((limit * 1000)) ]; then say "WRONG $what: not within $limit s"; told; return 1; fi
+    sleep 0.05
+  done
+  say "ok    $what: after $(($(now) - began)) ms"
+}
+
+# The prompt of the command line. The orders come through a pipe.
+open_app() { # open_app <user>
+  rm -f /tmp/orders
+  mkfifo -m 666 /tmp/orders
+  : > "$out"; : > "$err"
+  chmod 666 "$out" "$err"
+  su "$1" -c "cd && exec '$place/OnionHopV3.Cli'" < /tmp/orders > "$out" 2> "$err" &
+  exec 3> /tmp/orders
+  ask "json on"
+}
+ask() { from=$(wc -l < "$out"); echo "$1" >&3; }
+said() { tail -n "+$((from + 1))" "$out" | grep -q "$1"; }
+close_app() { ask quit; exec 3>&-; wait_for_app; }
+wait_for_app() { for _ in $(seq 300); do [ "$(runs OnionHopV3.Cli)" = 0 ] && return; sleep 0.1; done; say "WRONG the command line does not end"; pkill -9 -x OnionHopV3.Cli; }
+
+is_connected() { said '"connected":true'; }
+is_over() { tail -n 1 "$out" | grep -q '"connected":false,"status":"Disconnected"'; }
+has_block() { [ -e "$block" ]; }
+no_tunnel() { [ "$(pgrep -xc 'OnionHopHelper|OnionHopWatch|sing-box')" = 0 ] && ! ip link show OnionHop > /dev/null 2>&1; }
+no_rules() { no_tunnel && rules_and_routes | diff -q /tmp/routes-before.txt - > /dev/null; }
+in_tor() { curl -s --max-time 40 --retry 3 --retry-all-errors https://check.torproject.org/api/ip | grep -o '"IsTor":[a-z]*'; }
+
+connect() { # connect <when> [options]
+  ask "connect --mode tun --smart off ${2:-}"
+  within 60 "$1 the block stands" has_block || return 1
+  sleep 0.1
+  moment in "$1"
+  [ "$1" != "the first time" ] || while_tor_connects
+  within 180 "$1 it is connected" is_connected || return 1
+  check "$1 a program without any settings is in Tor" '"IsTor":true' "$(in_tor)"
+}
+
+# As a browser that was open before.
+while_tor_connects() {
+  curl -s --max-time 3 http://192.0.2.77/ > /dev/null
+  curl -s --max-time 3 http://onionhopcurl.example.com/ > /dev/null
+  check "Tor is still connecting meanwhile" no "$(is_connected && echo yes || echo no)"
+}
+
+# A program that ties itself to the adapter, which the routes do not lead into the tunnel.
+tied() { # tied <address> <port>
+  python3 - "$@" <<'TIED'
+import socket, sys
+with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
+    sender.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, b"eth0")
+    try:
+        sender.sendto(b"tied to the adapter", (sys.argv[1], int(sys.argv[2])))
+    except OSError:
+        pass
+TIED
+}
+
+disconnect() { # disconnect <when>
+  moment out "$1, after the disconnect"
+  ask disconnect
+  within 60 "$1 it is disconnected" is_over
+  as_before "$1, after the disconnect,"
+}
+
+# From another window, as somebody does it whose OnionHop is gone.
+repair() {
+  moment out "$1, after the repair"
+  su tester -c "$place/OnionHopV3.Cli disconnect" > "$out" 2> "$err"
+  check "$1 a new OnionHop lifts the block" 0 $?
+  within 5 "$1 the helper for that has ended" no_tunnel
+  as_before "$1, after the repair,"
+}
+
+# one_try <user> <options>: a connect that has to fail, with its words
+one_try() { su "$1" -c "timeout 100 $place/OnionHopV3.Cli connect --mode tun --hold off ${2:-}" > "$out" 2> "$err" < /dev/null; echo $?; }
+words() { grep -qF "$1" "$err" && echo yes || echo no; }
+
+try() {
+  cat > /shared/marks.txt <<'MARKS'
+never 192.0.2.77 a browser while Tor connects
+never onionhopcurl a name for it
+never 192.0.2.54 a program tied to the adapter, with the block
+never 192.0.2.53 a question for a name, tied to the adapter, without the block
+known 192.0.2.55 a program tied to the adapter, without the block
+MARKS
+  moment out "before the first tunnel"
+  su tester -c "CI=1 ONIONHOP_DISPOSABLE_MACHINE=1 python3 /ci/tunnel-sender.py /shared/stop" &
+  sleep 3
+  say "      $PRETTY_NAME, names by $(readlink /etc/resolv.conf || echo a plain file)"
+
+  if ! has nft && ! has iptables; then
+    say "== Without nftables and iptables"
+    state > /tmp/before.txt
+    check "a connect ends with 1" 1 "$(one_try tester)"
+    check "and says what to do" yes "$(words "Install the package nftables, or add --block off")"
+    as_before "afterwards"
+    if [ "$ID" = debian ]; then install_packages iptables; else install_packages nftables; fi
+  fi
+  drop_incoming
+  state > /tmp/before.txt
+  rules_and_routes > /tmp/routes-before.txt
+  say "      nft: $(has nft && echo yes || echo no), iptables: $(has iptables && iptables --version || echo no)"
+
+  say "== The question for the password"
+  check "without a desktop a connect ends with 1" 1 "$(one_try alone)"
+  check "and says what to type" yes "$(words "Start this with sudo")"
+  check "refused: it ends with 1" 1 "$(one_try refused)"
+  check "and says that it was refused" yes "$(words "they were refused")"
+  as_before "after both"
+
+  say "== As a normal user"
+  if has_systemd; then mount_like_appimage; fi
+  open_app tester
+  connect "the first time"
+  helper=$(pgrep -x OnionHopHelper)
+  check "the programs lie where only root can write" "root 755 root 755" "$(cd /var/lib/onionhop/core/* && echo $(stat -c '%U %a' OnionHopHelper sing-box))"
+  check "nothing is left of the copy for root" 0 "$(find ~tester -name 'helper-*' | wc -l)"
+  check "the tunnel program has its sign" 77110 "$(ps -o egid= -p "$(pgrep -x sing-box)" | tr -d ' ')"
+  check "only the tunnel runs as root" tester "$(ps -o user= -p "$(pgrep -x tor)")"
+  tied 192.0.2.54 9
+  ask newnym
+  sleep 3
+  check "after a new identity it is still in Tor" '"IsTor":true' "$(in_tor)"
+  pkill -9 -x sing-box
+  within 60 "the tunnel program is killed: the tunnel comes back" tunnel_is_back
+  check "and is still in Tor" '"IsTor":true' "$(in_tor)"
+  from=$(wc -l < "$out")
+  pkill -9 -x tor
+  within 120 "Tor is killed: it connects again" is_connected
+  check "and is still in Tor" '"IsTor":true' "$(in_tor)"
+  check "the block stands all the time" yes "$(has_block && echo yes || echo no)"
+  disconnect "the first time"
+
+  connect "the second time"
+  check "nobody is asked a second time" "$helper" "$(pgrep -x OnionHopHelper)"
+  pkill -9 -x OnionHopV3.Cli
+  within 5 "the app is killed: tunnel, helper, rules and routes are gone" no_rules
+  check "the block stays" yes "$(has_block && echo yes || echo no)"
+  exec 3>&-
+  sleep 5
+  repair "the app was killed:"
+
+  open_app tester
+  connect "the third time"
+  pkill -9 -x OnionHopHelper
+  within 5 "the helper is killed: tunnel, rules and routes are gone" no_rules
+  check "the block stays" yes "$(has_block && echo yes || echo no)"
+  sleep 5
+  disconnect "the helper was killed:"
+
+  connect "the fourth time"
+  pkill -9 -x 'OnionHopV3.Cli|OnionHopWatch|OnionHopHelper|sing-box'
+  exec 3>&-
+  sleep 5
+  check "all are killed: the block stays" yes "$(has_block && echo yes || echo no)"
+  repair "all were killed:"
+
+  say "== Without the block"
+  open_app tester
+  ask "connect --mode tun --smart off --block off"
+  within 180 "it is connected" is_connected
+  check "a program without any settings is in Tor" '"IsTor":true' "$(in_tor)"
+  check "there is no block" no "$(has_block && echo yes || echo no)"
+  tied 192.0.2.53 53
+  tied 192.0.2.55 9
+  disconnect "without the block"
+  close_app
+
+  say "== As root"
+  for home in /root /home/tester; do
+    HOME=$home timeout 240 "$place/OnionHopV3.Cli" connect --mode tun --smart off --hold off > "$out" 2> "$err" < /dev/null
+    check "with the home folder $home it connects without a question" 0 $?
+    within 5 "and the helper has ended" no_tunnel
+    as_before "afterwards"
+  done
+  check "the files belong to the user again" "" "$(find /home/tester ! -user tester | head -5)"
+
+  touch /shared/stop
+  wait
+}
+
+tunnel_is_back() { [ "$(runs sing-box)" = 1 ] && ip link show OnionHop > /dev/null 2>&1; }
+
+# An AppImage is a folder that only its user can see. Not even root can look into it.
+mount_like_appimage() {
+  mksquashfs /unpacked /tmp/onionhop.squashfs -quiet -no-progress > /dev/null
+  chmod a+r /tmp/onionhop.squashfs
+  su tester -c "mkdir ~/mounted && squashfuse /tmp/onionhop.squashfs ~/mounted"
+  check "root cannot look into the mounted folder" no "$(ls ~tester/mounted > /dev/null 2>&1 && echo yes || echo no)"
+  place=/home/tester/mounted
+}
+
+"$1"

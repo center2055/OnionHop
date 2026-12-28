@@ -60,7 +60,9 @@ tell_contents() { # tell_contents <folder>
   check "nothing is missing" "" "$missing"
   file="$1/README-testers.txt"
   check "the page for testers has the ends of lines of this system" "$([ -z "$end" ] && echo 0 || wc -l < "$file")" "$(tr -dc '\r' < "$file" | wc -c)"
-  check "nothing in it is only for the people who build it" "" "$(cd "$1" && find . -name '*.pdb' -o -name '*.xml' -o -iname 'sing-box*' -o -iname 'wintun*' | tr '\n' ' ')"
+  check "nothing in it is only for the people who build it" "" "$(cd "$1" && find . -name '*.pdb' -o -name '*.xml' -o -name '*.dbg' -o -iname 'wintun*' | tr '\n' ' ')"
+  # Only the one for Linux has the tunnel.
+  check "the tunnel has all of its parts or none" "$([ -z "$end" ] && echo 3 || echo 0)" "$(cd "$1" && ls OnionHopHelper* vpn/sing-box* licences/sing-box.txt 2> /dev/null | wc -l)"
   say "      its folders: $(cd "$1" && find . -mindepth 1 -type d -printf '%P ' | tr -s ' ')" "      its licences: $(cd "$1/licences" && ls | tr '\n' ' ')"
 }
 
