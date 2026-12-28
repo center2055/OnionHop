@@ -85,7 +85,12 @@ try {
     $hold = Start-Cli 'connect --smart off --proxy-scope local'
     Check 'it connects' (Wait-Said 'Press Ctrl\+C' 240)
     $page = ''
-    for ($try = 0; $try -lt 5 -and $page -notmatch '"IsTor":\s*true'; $try++) { $page = & $TorCurl --silent --max-time 60 --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip }
+    for ($try = 0; $try -lt 5 -and $page -notmatch '"IsTor":\s*true'; $try++) {
+        if ($try -gt 0) { Start-Sleep 5 }
+
+        # In quotes, because an error of the website has many lines, and those would be a list.
+        $page = "$(& $TorCurl --silent --max-time 60 --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip)"
+    }
     Check 'a program that uses the port of Tor gets a page' ($page -match '"IsTor":\s*true')
     Check 'and one that does not gets none' ((Get-Page $TorCurl 1) -eq 'no page')
     Get-Process OnionHopV3.Cli, tor -ErrorAction SilentlyContinue | Stop-Process -Force

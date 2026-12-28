@@ -277,7 +277,7 @@ Check "Home says it too" $true (SaysThat "Only Tor can reach the internet")
 Check "no program gets a page" $true ($LASTEXITCODE -ne 0)
 Press "^{ENTER}"
 WaitUntil 240 { SaysThat "Only your browser goes through Tor" }
-Check "but Tor does" $true ((ThroughTor https://check.torproject.org/api/ip) -match '"IsTor":true')
+Check "but Tor does" $true ("$(ThroughTor https://check.torproject.org/api/ip)" -match '"IsTor":true')
 Picture "t14-tor-only-connected"
 Press "^{ENTER}"
 WaitUntil 40 { SaysThat "Only Tor can reach the internet" }
