@@ -70,6 +70,26 @@ public sealed class ConnectionBlockTests
         Assert.Equal((false, false), (bench.Service.Current.TrafficBlocked, bench.Service.Current.CleanUpNeeded));
     }
 
+    /// <summary>Home shows the button only if the state says so. The service is held here right after the answer.</summary>
+    [Fact]
+    public async Task Whoever_hears_that_the_block_did_not_go_away_already_sees_the_button()
+    {
+        using var isSeen = new ManualResetEventSlim();
+        await using var bench = new ConnectionBench();
+        await FailWithBlockAsync(bench);
+        bench.Helper.AnswerToRelease = bench.Helper.AnswerToRepair = new Reason(ReasonCode.BlockNotReleased);
+        bench.OnLog = line =>
+        {
+            if (line == "Cleaned up" && bench.Calls.All.Contains("repair")) isSeen.Wait(Patience.Limit);
+        };
+
+        await bench.Service.ReleaseTrafficAsync().InTimeAsync();
+        var seen = bench.Service.Current;
+        isSeen.Set();
+
+        Assert.Equal((true, true), (seen.TrafficBlocked, seen.CleanUpNeeded));
+    }
+
     /// <summary>Nothing could reach Tor through the old block, and with a new one there is no moment in between.</summary>
     [Fact]
     public async Task The_next_connect_takes_the_old_block_over_or_away()

@@ -49,7 +49,11 @@ internal sealed class ConnectionBench : IAsyncDisposable
             Tunnel = new TunnelParts(Helper, PlanTunnel, CheckTunnelAsync, _ => NoTunnel),
             Time = Time,
             Random = new Random(1),
-            Log = Log.Enqueue,
+            Log = line =>
+            {
+                Log.Enqueue(line);
+                OnLog(line);
+            },
         });
         Service.Changed += _shown.Enqueue;
     }
@@ -84,6 +88,9 @@ internal sealed class ConnectionBench : IAsyncDisposable
     public CallLog Calls { get; } = new();
 
     public ConcurrentQueue<string> Log { get; } = new();
+
+    /// <summary>The connection writes its lines while it works, so a test can hold it at one of them.</summary>
+    public Action<string> OnLog { get; set; } = _ => { };
 
     public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
 

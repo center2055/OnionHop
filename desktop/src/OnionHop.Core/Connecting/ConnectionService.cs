@@ -401,16 +401,13 @@ public sealed class ConnectionService : IAsyncDisposable
             problem = stop.IsCancellationRequested ? new Reason(ReasonCode.Canceled) : Step.ReasonFor(error, ReasonCode.HelperTooSlow);
         }
 
-        if (problem is null)
+        Tell(now => problem is not null ? now with { CleanUpNeeded = true } : now with
         {
-            Tell(now => now with
-            {
-                TrafficBlocked = false,
-                Notices = now.Notices & ~ConnectionNotices.BlockDamaged,
-                RepairNeeded = false,
-                CleanUpNeeded = now.SystemProxyOn,
-            });
-        }
+            TrafficBlocked = false,
+            Notices = now.Notices & ~ConnectionNotices.BlockDamaged,
+            RepairNeeded = false,
+            CleanUpNeeded = now.SystemProxyOn,
+        });
 
         // Behind it, so that whoever gets the answer already sees what has changed.
         Tell(now =>
