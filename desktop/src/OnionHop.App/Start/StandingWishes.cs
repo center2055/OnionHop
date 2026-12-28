@@ -36,7 +36,7 @@ internal sealed record StandingWishes(Wish Taken, ImmutableArray<RefusedWish> Re
     /// Whether Tor goes through a bridge that the user has taken away. It can also change to one of those by itself, because
     /// they stay in its list until the next connect.
     /// </summary>
-    public bool IsThroughGone(OwnBridges own, RouteInfo route) => !own.Usable.Any(route.IsThrough) && Gone(own).Any(route.IsThrough);
+    public bool IsThroughGone(OwnBridges own, RouteInfo route) => !own.Usable.Any(route.IsThrough) && Gone(own).Any(line => route.IsThrough(line) || MayBeThrough(route, line));
 
     /// <summary>
     /// Another list means another start of Tor. A bridge that is new or was not in use is no reason to end a connection that
@@ -49,6 +49,9 @@ internal sealed record StandingWishes(Wish Taken, ImmutableArray<RefusedWish> Re
         // Nobody may stay on a bridge that they have taken away only because OnionHop does not know which one is in use.
         return IsThroughGone(wanted.Own, now.Route) || (!now.Route.KnowsBridge && !Gone(wanted.Own).IsEmpty);
     }
+
+    /// <summary>A line for meek may have no fingerprint. If Tor is at none of the others, it can be this one.</summary>
+    private static bool MayBeThrough(RouteInfo route, BridgeLine line) => line.Fingerprint is null && route.KnowsBridge;
 
     private ImmutableArray<BridgeLine> Gone(OwnBridges own) => [.. Taken.Own.Usable.Except(own.Usable)];
 

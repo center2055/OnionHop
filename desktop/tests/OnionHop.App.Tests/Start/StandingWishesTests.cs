@@ -213,6 +213,25 @@ public sealed class StandingWishesTests
         Assert.Equal(bridges, bench.Connection.Request!.Bridges.Own.Length);
     }
 
+    /// <summary>A line for meek may have no fingerprint, so nobody can say that Tor is not at just that one.</summary>
+    [AvaloniaTheory]
+    [InlineData("in use", 5)]
+    [InlineData("in use only later", 5)]
+    [InlineData("never in use", 6)]
+    public async Task A_bridge_without_a_fingerprint_that_goes_counts_unless_another_one_is_in_use(string when, int bridges)
+    {
+        var meek = new OwnBridge("meek_lite 192.0.2.20:80 url=https://meek.example.net/ front=cdn.example.org");
+        await using var bench = await ConnectedThroughAsync(First, BridgeSamples.Five.With([.. BridgeSamples.Five.All, meek]));
+        var throughMeek = BridgeSamples.Through(BridgeSamples.Plain("192.0.2.20:80", 9));
+        if (when == "in use") bench.Tell(throughMeek);
+
+        bench.Data.Bridges.Update(own => own.Remove(meek.Identity));
+        bench.Settle();
+        if (when == "in use only later") bench.Tell(throughMeek);
+
+        Assert.Equal(bridges, bench.Connection.Request!.Bridges.Own.Length);
+    }
+
     /// <summary>While Tor looks for a way nothing is lost by a new list, and the new bridge can be the one that works.</summary>
     [AvaloniaFact]
     public async Task While_Tor_connects_again_a_new_bridge_counts_at_once()
@@ -247,10 +266,10 @@ public sealed class StandingWishesTests
     }
 
     /// <summary>With the own list and this bridge of it.</summary>
-    private static async Task<AppBench> ConnectedThroughAsync(string bridge)
+    private static async Task<AppBench> ConnectedThroughAsync(string bridge, OwnBridges? list = null)
     {
         var bench = await AppBench.OpenAsync(Homes.Settings().With(SettingsRegistry.Bridges, BridgeUse.Own));
-        bench.Data.Bridges.Update(_ => BridgeSamples.Five);
+        bench.Data.Bridges.Update(_ => list ?? BridgeSamples.Five);
         await bench.Home.PressCommand.ExecuteAsync(null);
         bench.Tell(BridgeSamples.Through(bridge));
         return bench;
