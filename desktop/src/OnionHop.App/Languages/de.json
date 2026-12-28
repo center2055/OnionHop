@@ -254,6 +254,7 @@
   "exit.autoHint": "Tor wählt das Land.",
   "exit.autoLong": "Tor wählt. Klappt am besten.",
   "exit.hint": "Dieses Land sehen Websites.",
+  "exit.later": "Das sehen Websites, solange du verbunden bist.",
   "exit.now": "Jetzt: {0}",
   "exit.pick": "Ein einzelnes Relay wählen",
   "exit.search": "Land",

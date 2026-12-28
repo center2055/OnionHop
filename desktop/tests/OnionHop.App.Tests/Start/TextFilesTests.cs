@@ -1,4 +1,5 @@
 using OnionHop.App.Start;
+using OnionHop.Core.Runtime;
 
 namespace OnionHop.App.Tests.Start;
 
@@ -15,6 +16,14 @@ public sealed class TextFilesTests
 
         Assert.Equal(isRead, error is null);
         if (!isRead) Assert.IsType<IOException>(error);
+    }
+
+    /// <summary>On Linux it had the name of the program file, OnionHopV3.</summary>
+    [Fact]
+    public void The_window_for_a_file_is_called_like_the_program_on_Linux()
+    {
+        Assert.Equal("OnionHop", WindowFiles.TitleOn(SystemKind.Linux));
+        Assert.All([SystemKind.Windows, SystemKind.MacOS], system => Assert.Null(WindowFiles.TitleOn(system)));
     }
 
     /// <summary>The editor of Windows puts a sign in front of the text that no bridge line has.</summary>

@@ -100,9 +100,23 @@ public sealed class HomePartsTests
         var (off, on) = (Homes.Show(Snapshots.Off, settings), Homes.Show(Homes.Connected(), settings));
 
         Assert.Equal(("Some apps", "Split tunneling. 2 apps use Tor."), (off.Mode.Text, off.Mode.Hint));
-        Assert.Equal(("Austria", "The country that websites see.", false), (off.Exit.Text, off.Exit.Hint, off.Exit.IsLive));
+        Assert.Equal(("Austria", "What websites see while you are connected.", false), (off.Exit.Text, off.Exit.Hint, off.Exit.IsLive));
         Assert.Equal(("Only Snowflake", "Only this kind of bridge.", false), (off.Way.Text, off.Way.Hint, off.Way.IsLive));
         Assert.Equal(("Now: Austria", true, "Now with Snowflake", true), (on.Exit.Hint, on.Exit.IsLive, on.Way.Hint, on.Way.IsLive));
+    }
+
+    /// <summary>Below one chosen relay stood "The country that websites see.", also while they saw that of the user.</summary>
+    [Theory]
+    [InlineData(null, null, "Tor chooses the country.", "Tor chooses the country.")]
+    [InlineData("AT", null, "What websites see while you are connected.", "The country that websites see.")]
+    [InlineData(null, "0123456789ABCDEF0123456789ABCDEF01234567", "What websites see while you are connected.", "What websites see while you are connected.")]
+    public void Without_a_connection_nobody_is_told_that_websites_see_the_exit(string? country, string? relay, string whileOff, string whileNobodyKnows)
+    {
+        var settings = Homes.Settings().With(SettingsRegistry.ExitCountry, country).With(SettingsRegistry.ExitRelay, relay);
+        var connected = Homes.In(new ConnectionState.Connected(Homes.Noon, Homes.Snowflake, null));
+
+        Assert.Equal((whileOff, whileOff), (Homes.Show(Snapshots.Off, settings).Exit.Hint, Homes.Show(Snapshots.Connecting, settings).Exit.Hint));
+        Assert.Equal(whileNobodyKnows, Homes.Show(connected, settings).Exit.Hint);
     }
 
     [Theory]

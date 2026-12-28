@@ -1,6 +1,8 @@
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using OnionHop.Core;
+using OnionHop.Core.Runtime;
 
 namespace OnionHop.App.Start;
 
@@ -25,9 +27,12 @@ internal sealed class WindowFiles(TopLevel window) : ITextFiles
     /// <summary>Far more than any list. A film that was chosen by mistake must not fill the memory.</summary>
     public const int MostLetters = 8_000_000;
 
+    /// <summary>Without one, Linux shows the name of the program file. The other systems have good words of their own.</summary>
+    internal static string? TitleOn(SystemKind system) => system == SystemKind.Linux ? Contracts.ProductName : null;
+
     public async Task<string?> ReadAsync(string ending)
     {
-        var chosen = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { FileTypeFilter = [TypeOf(ending), FilePickerFileTypes.All] });
+        var chosen = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = TitleOn(Systems.Current), FileTypeFilter = [TypeOf(ending), FilePickerFileTypes.All] });
         if (chosen is not [var file, ..]) return null;
         using (file)
         {
@@ -42,7 +47,7 @@ internal sealed class WindowFiles(TopLevel window) : ITextFiles
     public async Task<bool> WriteAsync(string name, string text)
     {
         var ending = Path.GetExtension(name);
-        var file = await window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = name, DefaultExtension = ending, FileTypeChoices = [TypeOf(ending)] });
+        var file = await window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = TitleOn(Systems.Current), SuggestedFileName = name, DefaultExtension = ending, FileTypeChoices = [TypeOf(ending)] });
         if (file is null) return false;
         using (file)
         {

@@ -32,9 +32,11 @@ internal static class HomePicks
         var (relay, country) = (home.Settings.Get(SettingsRegistry.ExitRelay), home.Settings.Get(SettingsRegistry.ExitCountry));
         var name = relay is not null ? texts.Say("exit.oneRelay", HomeText.ShortFingerprint(relay)) : country is not null ? texts.Language.CountryName(country) : texts["exit.auto"];
         var now = home is { State: ConnectionState.Connected connected, HidesRelays: false } ? home.Now.Route.Exit?.Country ?? connected.Exit?.Country : null;
-        return now is not null
-            ? new HomePick(name, texts.Say("exit.now", texts.Language.CountryName(now)), IsLive: true)
-            : new HomePick(name, texts[relay is null && country is null ? "exit.autoHint" : "exit.hint"]);
+        if (now is not null) return new HomePick(name, texts.Say("exit.now", texts.Language.CountryName(now)), IsLive: true);
+
+        // Without a connection websites see the country of the user, and a relay is no country.
+        var isSeen = relay is null && home.State is ConnectionState.Connected;
+        return new HomePick(name, texts[relay is null && country is null ? "exit.autoHint" : isSeen ? "exit.hint" : "exit.later"]);
     }
 
     public static HomePick Way(HomeCase home, Texts texts)

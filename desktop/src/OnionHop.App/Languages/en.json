@@ -254,6 +254,7 @@
   "exit.autoHint": "Tor chooses the country.",
   "exit.autoLong": "Tor chooses. Works best.",
   "exit.hint": "The country that websites see.",
+  "exit.later": "What websites see while you are connected.",
   "exit.now": "Now: {0}",
   "exit.pick": "Choose one relay",
   "exit.search": "Country",
