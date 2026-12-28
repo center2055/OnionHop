@@ -51,6 +51,8 @@ function Get-Block { return @(Machine state | Where-Object { $_ -match '^(block 
 function Add-IPv6 {
     $card = (Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | Select-Object -First 1).ifIndex
     New-NetIPAddress -InterfaceIndex $card -IPAddress 'fd77:77::5' -PrefixLength 64 | Out-Null
+    # Windows first looks whether another computer has it, and only then come its routes. They belong to the state before.
+    for ($try = 0; $try -lt 30 -and -not (Get-NetRoute -DestinationPrefix 'fd77:77::5/128' -ErrorAction SilentlyContinue); $try++) { Start-Sleep -Seconds 1 }
     New-NetNeighbor -InterfaceIndex $card -IPAddress 'fe80::77' -LinkLayerAddress '02-00-00-00-00-77' -State Permanent | Out-Null
     New-NetRoute -InterfaceIndex $card -DestinationPrefix '::/0' -NextHop 'fe80::77' | Out-Null
     $script:HasIPv6 = $true

@@ -159,13 +159,13 @@ public sealed class EveryDeathTests
 
     private static async Task EndsWellAsync(ConnectionBench bench, string order, bool block, int before)
     {
-        // Without the program nothing may be called fine, for as long as it is away. A new plan starts it again, and on a busy
-        // computer the helper is still at the one from before the death.
-        var isAway = order.Contains(Program) && !order.Contains(ProgramIsBack) && !order.Contains(Helper) && order.IndexOf(Plan) < order.IndexOf(Program) && before > 0;
-        if (isAway)
+        // Without the program nothing may be called fine, for as long as it is away. A new plan starts it again, unless the
+        // connection already waits for the program. The real helper brings it back by itself then.
+        var isAway = order.Contains(Program) && !order.Contains(ProgramIsBack) && !order.Contains(Helper) && before > 0;
+        if (isAway) await bench.RunForAsync(30);
+        if (isAway && !bench.Helper.IsRunning)
         {
-            await bench.RunForAsync(30);
-            if (!bench.Helper.IsRunning) Assert.NotEqual(TunnelCarrying.Yes, bench.Service.Current.Tunnel);
+            Assert.NotEqual(TunnelCarrying.Yes, bench.Service.Current.Tunnel);
             await KillAsync(bench, ProgramIsBack);
         }
 
