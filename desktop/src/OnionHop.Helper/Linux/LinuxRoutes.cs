@@ -13,6 +13,8 @@ internal sealed class LinuxRoutes(ILinuxTools tools)
 
     private static readonly string[] Versions = ["-4", "-6"];
 
+    public bool CanBeChanged => HasRules(Versions[0]);
+
     /// <summary>For packets with our mark, which would leave past the tunnel otherwise.</summary>
     public void LeadMarkedBack()
     {
