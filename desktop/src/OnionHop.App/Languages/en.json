@@ -381,7 +381,7 @@
   "home.hole": "A part of the block is missing, so something may get past Tor.",
   "home.wasOpen": "A part of the block was missing for a moment, so something may have got past Tor.",
   "home.torOnlyHead": "Only Tor can reach the internet",
-  "home.torOnlyText": "Tor-only mode is on, so nothing reaches the internet until you connect.",
+  "home.torOnlyText": "Tor-only mode is on, so apps load nothing until you connect. Windows still looks up names of websites.",
   "home.torOnlyOpen": "Tor-only mode is on, but by now the Windows firewall lets other apps out.",
   "home.torOnlyAll": "Tor-only mode is on, so nothing is left out.",
   "note.someSites": "Some websites open without Tor.",

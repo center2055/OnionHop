@@ -153,12 +153,12 @@ public sealed class HomeNoticesTests
     public void With_Tor_only_mode_nothing_is_said_to_go_past_Tor()
     {
         var off = Homes.Show(Snapshots.Off with { TorOnly = TorOnlyState.On });
-        Assert.Equal(("Only Tor can reach the internet", "Tor-only mode is on, so nothing reaches the internet until you connect.", ""), (off.Headline, off.Sentence, off.Note));
+        Assert.Equal(("Only Tor can reach the internet", "Tor-only mode is on, so apps load nothing until you connect. Windows still looks up names of websites.", ""), (off.Headline, off.Sentence, off.Note));
 
         Assert.Equal("The internet is blocked until then.", Homes.Show(Snapshots.Connecting with { TorOnly = TorOnlyState.On }).Note);
         Assert.Equal("Nothing leaves without Tor.", Homes.Show(Homes.Connected() with { TorOnly = TorOnlyState.On }).Note);
         var failed = Homes.Show(Snapshots.Failed with { TorOnly = TorOnlyState.On });
-        Assert.EndsWith("so nothing reaches the internet until you connect.", failed.Sentence, StringComparison.Ordinal);
+        Assert.EndsWith("so apps load nothing until you connect. Windows still looks up names of websites.", failed.Sentence, StringComparison.Ordinal);
         Assert.Equal("Nothing leaves without Tor.", failed.Note);
 
         // The rules of the user that lead something past Tor do not count then.

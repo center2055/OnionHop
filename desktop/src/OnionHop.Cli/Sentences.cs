@@ -75,6 +75,10 @@ internal static class Sentences
         ? "The chosen programs have no internet, and no program can look up websites."
         : "This computer has no internet.";
 
+    /// <summary>The bridge programs need this way too, and Windows asks for all programs in one place. As in 3.13.</summary>
+    public const string NamesInTorOnly =
+        "Windows still looks up the names of websites past Tor. With `connect --mode tun` it does that through Tor too.";
+
     public const string TorOnlyDamaged =
         "Tor-only mode is switched on, but a part of it is missing, so programs may get out past Tor. Switch it on again with `tor-only on`, or off with `tor-only off`.";
 

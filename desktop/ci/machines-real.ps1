@@ -40,6 +40,7 @@ try {
     # Else the machine and its adapter would come and go.
     $alive = Start-Process wsl.exe '-d lab --exec /bin/sleep 3600' -WindowStyle Hidden -PassThru
     Say "it says: $(Invoke-Linux 'uname -r')"
+    Add-IPv6
     Start-Capture
     $script:Before = @(Machine state)
     Check 'no rule for machines is there before' (-not ($script:Before -like "$HomeRule*"))

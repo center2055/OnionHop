@@ -37,6 +37,7 @@ public sealed class TorOnlyCommandTests : IAsyncDisposable
             """
             Turning Tor-only mode on (Windows Firewall)...
             Tor-only mode is ON: only Tor's programs can reach the internet, also while disconnected. Turn it off with `tor-only off`.
+            Windows still looks up the names of websites past Tor. With `connect --mode tun` it does that through Tor too.
             Turning Tor-only mode off...
             Tor-only mode is OFF.
 

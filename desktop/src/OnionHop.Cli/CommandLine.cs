@@ -415,6 +415,7 @@ internal sealed class CommandLine(CommandLineParts parts)
                 Tell("Turning Tor-only mode on (Windows Firewall)...");
                 if (await SetAsync(isOn: true) is { } refused) return Refuse(Sentences.OfTorOnly(refused));
                 Tell("Tor-only mode is ON: only Tor's programs can reach the internet, also while disconnected. Turn it off with `tor-only off`.");
+                Tell(Sentences.NamesInTorOnly);
                 return Success;
             case Option.Off:
                 Tell("Turning Tor-only mode off...");

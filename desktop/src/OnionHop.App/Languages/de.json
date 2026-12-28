@@ -381,7 +381,7 @@
   "home.hole": "Ein Teil der Sperre fehlt. Es kann etwas an Tor vorbeigehen.",
   "home.wasOpen": "Ein Teil der Sperre fehlte kurz. Es kann etwas an Tor vorbeigegangen sein.",
   "home.torOnlyHead": "Nur Tor erreicht das Internet",
-  "home.torOnlyText": "Der Nur-Tor-Modus ist an, also erreicht nichts das Internet, bis du dich verbindest.",
+  "home.torOnlyText": "Der Nur-Tor-Modus ist an, also laden Apps nichts, bis du dich verbindest. Windows schlägt Namen von Websites weiter nach.",
   "home.torOnlyOpen": "Der Nur-Tor-Modus ist an, aber die Windows-Firewall lässt inzwischen andere Apps hinaus.",
   "home.torOnlyAll": "Der Nur-Tor-Modus ist an, also gibt es keine Ausnahmen.",
   "note.someSites": "Einige Websites laufen ohne Tor.",

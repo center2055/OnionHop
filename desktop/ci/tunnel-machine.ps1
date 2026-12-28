@@ -37,14 +37,15 @@ function Get-Filters {
 }
 function Remove-Filters($filters, [switch]$withTheRest) {
     Add-Type -Namespace Lab -Name Filters -MemberDefinition @'
-[DllImport("fwpuclnt.dll", CharSet = CharSet.Unicode)] public static extern uint FwpmEngineOpen0(string server, uint service, IntPtr identity, IntPtr session, out IntPtr engine);
+[DllImport("fwpuclnt.dll")] public static extern uint FwpmEngineOpen0(IntPtr server, uint service, IntPtr identity, IntPtr session, out IntPtr engine);
 [DllImport("fwpuclnt.dll")] public static extern uint FwpmFilterDeleteByKey0(IntPtr engine, ref Guid key);
 [DllImport("fwpuclnt.dll")] public static extern uint FwpmSubLayerDeleteByKey0(IntPtr engine, ref Guid key);
 [DllImport("fwpuclnt.dll")] public static extern uint FwpmProviderDeleteByKey0(IntPtr engine, ref Guid key);
 [DllImport("fwpuclnt.dll")] public static extern uint FwpmEngineClose0(IntPtr engine);
 '@
     $engine = [IntPtr]::Zero
-    if ([Lab.Filters]::FwpmEngineOpen0($null, 10, [IntPtr]::Zero, [IntPtr]::Zero, [ref]$engine) -ne 0) { throw 'The filters cannot be opened.' }
+    $code = [Lab.Filters]::FwpmEngineOpen0([IntPtr]::Zero, 10, [IntPtr]::Zero, [IntPtr]::Zero, [ref]$engine)
+    if ($code -ne 0) { throw "The filters cannot be opened: $code" }
     $gone = @($filters | Where-Object { [Guid]$key = $_.Key; [Lab.Filters]::FwpmFilterDeleteByKey0($engine, [ref]$key) -eq 0 }).Count
     if ($withTheRest) {
         [Guid]$key = $SubLayer; [Lab.Filters]::FwpmSubLayerDeleteByKey0($engine, [ref]$key) | Out-Null
@@ -107,7 +108,7 @@ function Test-Contact {
 function Remove-Block {
     $ErrorActionPreference = 'SilentlyContinue'
     Remove-Filters @(Get-Filters) -withTheRest
-    Get-SpareRoutes | Remove-NetRoute -Confirm:$false
+    Get-SpareRoutes | Remove-NetRoute -Confirm:$false -ErrorAction SilentlyContinue
     Remove-Item 'HKLM:\SOFTWARE\OnionHopBlock'
     Get-NetFirewallHyperVRule -PolicyStore ActiveStore | Where-Object Name -like 'OnionHop*' | Remove-NetFirewallHyperVRule
 }
@@ -118,7 +119,8 @@ function Restore-Machine {
     Start-Sleep -Seconds 1
     Remove-Block
     & $Netsh advfirewall import C:\lab\firewall.wfw
-    Get-NetAdapter | Where-Object Name -ne 'OnionHop' | Set-DnsClientServerAddress -ResetServerAddresses
+    # An adapter without an address has no servers for names, and the command does not care for the preference above.
+    Get-NetAdapter | Where-Object Name -ne 'OnionHop' | Set-DnsClientServerAddress -ResetServerAddresses -ErrorAction SilentlyContinue
     Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' ProxyEnable 0
 }
 function Wait-Clock([int]$minutes, [string]$file) {

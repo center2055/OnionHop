@@ -199,7 +199,7 @@ function Complete-Run {
 
     # Whatever went wrong: a machine that stays cut off cannot even tell GitHub that it is done.
     $script:Clock | Stop-Process -Force -ErrorAction SilentlyContinue
-    Machine 'put back' | Out-Null
+    try { Machine 'put back' | Out-Null } catch { Check 'the machine was put back' $false $_.Exception.Message }
     $color = if ($script:Wrong) { "RED, $($script:Wrong) wrong" } else { 'GREEN' }
     Say $color
     if ($env:GITHUB_STEP_SUMMARY) { @("## $color, $Title", '```') + @(Get-Content $Result -Encoding UTF8) + '```' | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding UTF8 }
