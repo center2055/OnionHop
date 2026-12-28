@@ -197,7 +197,7 @@ public sealed class EveryDeathTests
         }
         else
         {
-            Assert.Equal(0, before);
+            Assert.True(before == 0, $"It has stood and must come back: {shot.State}");
         }
 
         // Whatever has ended: nothing gets out until the user says so.
