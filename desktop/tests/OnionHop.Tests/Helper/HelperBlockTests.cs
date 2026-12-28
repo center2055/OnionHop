@@ -26,9 +26,12 @@ public sealed class HelperBlockTests
             Steps(lab).SkipWhile(call => call != "check"));
     }
 
-    /// <summary>Windows gives the adapter the same number again, and a block that fits is not touched.</summary>
+    /// <summary>
+    /// Windows gives the adapter the same number again. A connection that waits in it until the program has read its rules can
+    /// have lost its owner by then, and nobody knows any more that it belongs into Tor.
+    /// </summary>
     [Fact]
-    public async Task A_restart_of_the_tunnel_program_leaves_the_block_alone()
+    public async Task Nothing_gets_into_a_tunnel_that_comes_back_before_its_rules_are_read()
     {
         await using var lab = new HelperLab();
         await lab.WelcomeAsync();
@@ -37,7 +40,9 @@ public sealed class HelperBlockTests
         lab.Computer.Core!.End(1);
         await lab.HearUntilAsync(happened => happened is HelperEvent.StateChanged { State: { Tunnel: TunnelState.Running, Blocking: BlockState.On } });
 
-        Assert.Equal(2, lab.Computer.Block.Requests.Count);
+        Assert.Equal(
+            ["block with adapter 0", "read the block", "run", "read the block", "block with adapter 7", "read the block"],
+            Steps(lab).SkipWhile(call => call != "run").Skip(1).SkipWhile(call => call != "block with adapter 0"));
     }
 
     /// <summary>A block that is not there must never be called one, and a tunnel without it was not asked for.</summary>

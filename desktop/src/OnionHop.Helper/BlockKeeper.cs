@@ -86,7 +86,18 @@ internal sealed class BlockKeeper(IBlock block, IPrograms programs, CoreFolder c
         else if (!_isHomeOfMachinesSettled) await CloseHomeOfMachinesAsync(cancel).ConfigureAwait(false);
     }
 
-    /// <summary>The tunnel has its adapter now. Windows mostly gives it the same number again. Does nothing without a block.</summary>
+    /// <summary>
+    /// Before a tunnel program starts. Its adapter is there before it reads its rules, and mostly has the number of the last
+    /// one. What a chosen program sends by then waits in it, and once that program has hung up nobody can tell whose it was:
+    /// it would go past Tor.
+    /// </summary>
+    /// <inheritdoc cref="RaiseAsync" path="/exception"/>
+    public void ShutTunnel()
+    {
+        if (_wanted is { Adapter: not 0 }) Confirm(WithNewPrograms(_wanted) with { Adapter = 0 });
+    }
+
+    /// <summary>The tunnel has its adapter now. Does nothing without a block.</summary>
     /// <inheritdoc cref="RaiseAsync" path="/exception"/>
     public void LetTunnelOut(string adapter)
     {
