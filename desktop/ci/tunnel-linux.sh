@@ -28,11 +28,12 @@ network=$(docker network inspect lab --format '{{.Id}}')
 dotnet=$(dirname "$(readlink -f "$(command -v dotnet)")")
 start=(docker run -d --name lab --network lab -v "$folder:/unpacked:ro" -v "$tests:/tests:ro" -v "$dotnet:/dotnet:ro" -v "$PWD/ci:/ci:ro" -v "$shared:/shared" --device /dev/net/tun)
 case "$image" in
-  # The way of a real computer: systemd starts everything and answers all questions for names.
+  # The way of a real computer: systemd starts everything and answers all questions for names. Its bus has to know of polkit
+  # from the start, so that is in the image too.
   *+systemd)
     docker build -t with-systemd - > artifacts/build.txt 2>&1 <<BUILD || say "$(tail -20 artifacts/build.txt)"
 FROM ${image%+systemd}
-RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends systemd systemd-sysv systemd-resolved ufw
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends systemd systemd-sysv systemd-resolved ufw dbus polkitd pkexec
 BUILD
     init=$(docker run --rm with-systemd sh -c 'ls /sbin/init /usr/lib/systemd/systemd /lib/systemd/systemd 2> /dev/null | head -1')
     "${start[@]}" --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /tmp with-systemd "${init:-/sbin/init}" > /dev/null
@@ -47,7 +48,6 @@ if ! timeout 400 docker exec -e CI -e ONIONHOP_DISPOSABLE_MACHINE lab bash /ci/t
   say "WRONG the container could not be prepared" "$(tail -15 artifacts/prepare.txt)" RED
   exit 0
 fi
-grep -a '^note' artifacts/prepare.txt
 
 sudo dumpcap -q -i "br-${network:0:12}" -w /tmp/lab.pcapng 2> /dev/null &
 until [ -s /tmp/lab.pcapng ] || ! kill -0 $!; do sleep 0.2; done

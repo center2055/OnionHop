@@ -51,12 +51,6 @@ for server in sys.argv[1:]:
 ASK
 }
 
-start_polkit() {
-  local polkitd
-  polkitd=$(ls /usr/lib/polkit-1/polkitd /usr/libexec/polkitd /usr/lib/policykit-1/polkitd 2> /dev/null | head -1)
-  "$polkitd" --no-debug > /tmp/polkitd.txt 2>&1 &
-}
-
 prepare() {
   export DEBIAN_FRONTEND=noninteractive
   case "$ID" in
@@ -94,10 +88,7 @@ RULES
     printf '[%s]\nIdentity=unix-user:%s\nAction=org.freedesktop.policykit.exec\nResultAny=%s\nResultInactive=%s\nResultActive=%s\n' "$1" "$1" "$2" "$2" "$2" > "/etc/polkit-1/localauthority/50-local.d/$1.pkla"
   done
   if has_systemd; then
-    if ! systemctl restart polkit; then
-      journalctl -u polkit -n 20 --no-pager -o cat | hide | sed 's/^/note  polkit: /'
-      start_polkit
-    fi
+    systemctl restart polkit || journalctl -u polkit -n 20 --no-pager -o cat | hide
     install_packages nftables squashfuse squashfs-tools fuse3
     umount /etc/resolv.conf
     ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
@@ -110,7 +101,8 @@ RULES
     dbus-uuidgen --ensure
     mkdir -p /run/dbus
     dbus-daemon --system --fork
-    start_polkit
+    polkitd=$(ls /usr/lib/polkit-1/polkitd /usr/libexec/polkitd /usr/lib/policykit-1/polkitd 2> /dev/null | head -1)
+    "$polkitd" --no-debug > /tmp/polkitd.txt 2>&1 &
   fi
   for _ in $(seq 30); do su tester -c "pkexec /bin/true" 2> /dev/null && break; sleep 1; done
   su tester -c "pkexec /usr/bin/id -u"
@@ -225,7 +217,7 @@ give_up() {
   say "      A name:" "$(timeout 5 getent ahosts www.torproject.org | head -3)"
   close_app
   touch /shared/stop
-  wait
+  wait "$sender"
 }
 
 # As a browser that was open before.
@@ -278,6 +270,7 @@ known 192.0.2.55 a program tied to the adapter, without the block
 MARKS
   moment out "before the first tunnel"
   su tester -c "CI=1 ONIONHOP_DISPOSABLE_MACHINE=1 python3 /ci/tunnel-sender.py /shared/stop" &
+  sender=$!
   sleep 3
   say "      $PRETTY_NAME, names by $(readlink /etc/resolv.conf || echo a plain file)"
 
@@ -378,6 +371,7 @@ MARKS
   disconnect "without the block"
   close_app
 
+  from_package
   if has_systemd; then signed_names; fi
   if has nft; then some_apps; fi
 
@@ -393,7 +387,25 @@ MARKS
   check "the files belong to the user again" "" "$(find /home/tester ! -user tester 2> /dev/null | head -5)"
 
   touch /shared/stop
-  wait
+  wait "$sender"
+}
+
+# As a DEB or RPM package brings it: everything belongs to root already, and nothing is copied.
+from_package() {
+  local earlier=$place
+  say "== From the folder of a package"
+  rm -rf /var/lib/onionhop/core
+  place=/usr/lib/onionhop
+  cp -R /unpacked "$place"
+  open_app tester
+  connect "from a package"
+  check "the helper runs from there" "$place/OnionHopHelper" "$(readlink "/proc/$(pids OnionHopHelper)/exe")"
+  check "the tunnel program too" "$place/vpn/sing-box" "$(readlink "/proc/$(pids sing-box)/exe")"
+  check "nothing is copied" "" "$(ls -d /var/lib/onionhop/core 2> /dev/null)"
+  disconnect "from a package"
+  close_app
+  rm -rf "$place"
+  place=$earlier
 }
 
 # Some systems accept only signed names. Nobody has signed the addresses that a tunnel makes up.
