@@ -55,7 +55,7 @@ internal sealed record PreparedTunnel(RoutingPlan Plan, string Folder, IReadOnly
     private static TorReadySwitch NoSwitch { get; } = new(1, "check");
 
     private TunnelEnvironment Environment(TunnelSystem system, TorReadySwitch torReady) =>
-        new(system, CleanUp.AdapterName, Folder, ShortPaths, Mark: null, torReady);
+        new(system, CleanUp.AdapterName, Folder, ShortPaths, torReady);
 
     private static int Folders(string path) => path.Replace('/', '\\').TrimEnd('\\').Split('\\').Length;
 }

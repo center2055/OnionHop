@@ -62,7 +62,6 @@ public static class SingBoxConfig
         FindProcess: true,
         // For sites that go out directly, so that they also load while Tor stalls (#92).
         new Resolver(NameRules.Network),
-        environment.System == TunnelSystem.Linux ? environment.Mark : null,
         ConnectionRules.Build(plan, apps, sites, environment.System),
         plan.Default == TrafficPath.Tor ? Outbounds.Tor : Outbounds.Direct,
         sites.Lists.Count == 0 ? null : [.. sites.Lists.Select(name => new ListPart("local", name, "binary", environment.ListFile(name)))]);

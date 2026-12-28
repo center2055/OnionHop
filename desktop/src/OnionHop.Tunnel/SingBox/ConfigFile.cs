@@ -35,6 +35,8 @@ internal sealed record Inbound(string Type, string Tag)
     public IReadOnlyList<string>? Address { get; init; }
     public bool? AutoRoute { get; init; }
     public bool? StrictRoute { get; init; }
+    public int? Iproute2TableIndex { get; init; }
+    public int? Iproute2RuleIndex { get; init; }
     public IReadOnlyList<string>? RouteAddress { get; init; }
     public string? Stack { get; init; }
     public int? Mtu { get; init; }
@@ -55,7 +57,6 @@ internal sealed record RoutePart(
     bool AutoDetectInterface,
     bool FindProcess,
     Resolver DefaultDomainResolver,
-    int? DefaultMark,
     IReadOnlyList<Rule> Rules,
     string Final,
     IReadOnlyList<ListPart>? RuleSet);
