@@ -41,11 +41,12 @@ try {
     HybridBypassApps = ($ofTheMachine -join "`n")
   }
   AddLogonTask
-  & $oldCli tor-only on | Out-Null
-  AddContact
   OpenOld
   WaitUntil 300 { (IsTor $inTor) -eq "true" }
-  Check "3.13 has the whole computer in Tor, and its Tor-only mode is on" "true Block" "$(IsTor $inTor) $(Outbound)"
+  Check "3.13 has the whole computer in Tor" "true" (IsTor $inTor)
+  & $oldCli tor-only on | Out-Null
+  AddContact
+  Check "its Tor-only mode is on, and its tunnel still runs" "Block 1" "$(Outbound) $(@(Get-Process sing-box -ErrorAction SilentlyContinue).Count)"
   Picture "r1-old-connected"
   $record = (Get-FileHash "$env:ProgramData/OnionHop/tor-only-mode.json").Hash
   $savedBridges = (Get-FileHash $bridges).Hash
