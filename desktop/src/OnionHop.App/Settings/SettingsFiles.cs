@@ -40,6 +40,8 @@ internal sealed partial class SettingsFiles : ObservableObject, ISheetPage
         switch (row)
         {
             case RowId.OwnBridges: _parts.Open(PageKind.Bridges); break;
+            case RowId.AppRules: _parts.Open(PageKind.Apps); break;
+            case RowId.SiteRules: _parts.OpenSites(); break;
             case RowId.ImportAgain: Show(texts => SettingsSheets.TakeOver(_facts(), texts)); break;
             case RowId.SaveFile: Show(SettingsSheets.Save); break;
             case RowId.LoadFile: return LoadAsync();

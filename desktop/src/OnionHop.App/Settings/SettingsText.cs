@@ -67,6 +67,8 @@ internal static class SettingsText
     private static string ValueOf(SettingsRow row, AppSettings settings, SettingsFacts facts, Texts texts) => row.Id switch
     {
         RowId.OwnBridges => facts.OwnBridges == 0 ? texts["settings.none"] : texts.Language.Number(facts.OwnBridges),
+        RowId.AppRules => texts.Count("apps.rules", settings.Get(SettingsRegistry.Apps).Length),
+        RowId.SiteRules => texts.Count("apps.rules", settings.Get(SettingsRegistry.Sites).Length),
         RowId.TorOnly => facts.TorOnlyAsked ?? facts.Connection.TorOnly != TorOnlyState.Off ? RowValues.On : RowValues.Off,
         _ => RowValues.Read(row, settings, facts.Usual),
     };
@@ -87,6 +89,8 @@ internal static class SettingsText
             RowId.Engine => texts[settings.Get(SettingsRegistry.Engine) == TorEngineKind.Classic ? "settings.classicTorHint" : "settings.artiHopHint"],
             RowId.Fronts when settings.Get(SettingsRegistry.AmpCache) => Sentences(texts[row.Hint!], texts["settings.ampFront"]),
             RowId.HttpPort when facts.Connection.Ports is { } ports && ports.Http != settings.Get(SettingsRegistry.HttpPort) => ports.Http is { } other ? texts.Say("settings.httpMoved", $"{other}") : texts["settings.httpNone"],
+
+            RowId.MyCountryDirect => settings.Get(SettingsRegistry.BridgeCountry) is { } country ? texts.Say("apps.countryHint", texts.Language.CountryName(country)) : texts["apps.countryNone"],
 
             // Tor would have to be reached through the proxy, and Snowflake cannot.
             RowId.UpstreamType when settings.Get(SettingsRegistry.UpstreamType) == UpstreamProxyType.Https && settings.Get(SettingsRegistry.Bridges) != BridgeUse.Never => Sentences(texts[row.Hint!], texts["settings.noSnowflake"]),
@@ -109,6 +113,7 @@ internal static class SettingsText
         RowId.TorOnly => facts.TorOnlyAsked is null ? ProblemOfTorOnly(facts.TorOnlyRefused, facts.Connection.TorOnly, texts) : null,
         RowId.SocksPort when facts.Connection.TakenPort == settings.Get(SettingsRegistry.SocksPort) => texts["settings.portTaken"],
         RowId.UpstreamAddress when settings.Get(SettingsRegistry.UpstreamAddress) is null => texts["settings.upstreamMissing"],
+        RowId.MyCountryDirect when settings.Get(SettingsRegistry.MyCountryDirect) && settings.Get(SettingsRegistry.BridgeCountry) is null => texts["apps.countryMissing"],
         RowId.UpstreamUser when facts.HasLostLogin && settings.Get(SettingsRegistry.UpstreamLogin) is null => texts["settings.passwordLost"],
         RowId.ShareInterface when settings.Get(SettingsRegistry.ShareLan) && facts.Cards is { } cards && settings.Get(SettingsRegistry.ShareInterface) is { } chosen && LanAddressFinder.Named(cards, chosen) is null =>
             texts["settings.shareGone"],

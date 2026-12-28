@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:a="using:OnionHop.App.About"
+             xmlns:g="using:OnionHop.App.Apps"
              xmlns:c="using:OnionHop.App.Controls"
              xmlns:b="using:OnionHop.App.Bridges"
              xmlns:h="using:OnionHop.App.Home"
@@ -146,9 +147,9 @@
           <Panel IsVisible="{Binding Page, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static s:PageKind.About}}">
             <a:AboutView Name="About" DataContext="{Binding About}" />
           </Panel>
-          <Border VerticalAlignment="Top" Classes="card" IsVisible="{Binding IsLater}">
-            <TextBlock Classes="empty" Text="{DynamicResource page.later}" />
-          </Border>
+          <Panel IsVisible="{Binding Page, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static s:PageKind.Apps}}">
+            <g:AppsView Name="Apps" DataContext="{Binding Apps}" />
+          </Panel>
         </s:PagePanel>
       </ScrollViewer>
     </DockPanel>

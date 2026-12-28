@@ -6,7 +6,7 @@ using OnionHop.Core.Runtime;
 
 namespace OnionHop.App.Start;
 
-/// <summary>Files with text that the user chooses in the window of the system. The tests have some that lie nowhere.</summary>
+/// <summary>Files that the user chooses in the window of the system. The tests have some that lie nowhere.</summary>
 internal interface ITextFiles
 {
     /// <param name="ending">Files with this one are shown first: .txt or .json.</param>
@@ -19,6 +19,10 @@ internal interface ITextFiles
     /// <returns>False: the user has changed their mind.</returns>
     /// <exception cref="IOException">It cannot be written.</exception>
     Task<bool> WriteAsync(string name, string text);
+
+    /// <summary>Only asks which one. Nothing is read.</summary>
+    /// <returns>The path of the file of a program. Null: the user has chosen none.</returns>
+    Task<string?> ChooseProgramAsync();
 }
 
 /// <summary>Asks with the window of the system.</summary>
@@ -58,6 +62,15 @@ internal sealed class WindowFiles(TopLevel window) : ITextFiles
                 return true;
             });
         }
+    }
+
+    public async Task<string?> ChooseProgramAsync()
+    {
+        // Linux knows a program by the rights of its file and not by an ending.
+        FilePickerFileType[] types = OperatingSystem.IsWindows() ? [new("EXE") { Patterns = ["*.exe"] }] : [];
+        var chosen = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = TitleOn(Systems.Current), FileTypeFilter = types });
+        if (chosen is not [var file, ..]) return null;
+        using (file) return file.TryGetLocalPath();
     }
 
     internal static async Task<string> ReadAsync(Stream stream)

@@ -22,6 +22,7 @@ internal enum SettingsGroup
     Proxy,
     Tor,
     Tunnel,
+    Rules,
 }
 
 internal enum RowKind
@@ -109,6 +110,9 @@ internal enum RowId
     TunnelMtu,
     TunnelIpv6,
     OwnEndings,
+    AppRules,
+    SiteRules,
+    MyCountryDirect,
 }
 
 /// <summary>One line of the page, as it always is.</summary>

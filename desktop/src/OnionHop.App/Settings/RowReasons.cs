@@ -36,7 +36,7 @@ internal static class RowReasons
             RowId.Block when mode == CoverageMode.Apps && facts.System != SystemKind.Windows => texts["protect.blockNot"],
             RowId.HomeNetwork when mode == CoverageMode.Browser && settings.Get(SettingsRegistry.ProxyScope) == ProxyScope.Local => OnlyWith("protect.proxy"),
             RowId.TunnelStack when facts.System == SystemKind.Windows => texts["settings.stackOnWindows"],
-            RowId.Block or RowId.TunnelStack or RowId.TunnelMtu or RowId.TunnelIpv6 or RowId.OwnEndings when mode == CoverageMode.Browser =>
+            RowId.Block or RowId.TunnelStack or RowId.TunnelMtu or RowId.TunnelIpv6 or RowId.OwnEndings or RowId.MyCountryDirect when mode == CoverageMode.Browser =>
                 texts.Say("settings.onlyWithTwo", texts["mode.apps"], texts["mode.computer"]),
             RowId.OwnEndings when !settings.Get(SettingsRegistry.HomeNetwork) => OnlyWith("settings.homeNetwork"),
             _ => null,

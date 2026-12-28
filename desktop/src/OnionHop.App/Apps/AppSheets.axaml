@@ -1,0 +1,117 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="using:OnionHop.App.Apps"
+             xmlns:c="using:OnionHop.App.Controls"
+             xmlns:t="using:OnionHop.Tunnel"
+             x:Class="OnionHop.App.Apps.AppSheets"
+             x:DataType="a:AppsViewModel"
+             Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <MergeResourceInclude Source="/Apps/RuleLines.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <!-- Without a ring, because taking one is all that can be done with it. -->
+      <ControlTheme x:Key="ProgramLine" x:DataType="c:Choice" TargetType="ListBoxItem">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
+        <Setter Property="AutomationProperties.HelpText" Value="{Binding Aside}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="MinHeight" Value="42" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Border Padding="8,4" Background="{TemplateBinding Background}" BackgroundSizing="OuterBorderEdge" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="2" CornerRadius="6">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <c:Icon Width="20" Height="20" Data="{StaticResource AppFileSign}" Foreground="{DynamicResource SoftBrush}" Line="1.5" />
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" FontWeight="Medium" Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" MaxWidth="240" VerticalAlignment="Center" Foreground="{DynamicResource SoftBrush}" Text="{Binding Aside}" TextTrimming="CharacterEllipsis" />
+              </Grid>
+            </Border>
+          </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+          <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+        </Style>
+        <Style Selector="^:focus-visible">
+          <Setter Property="BorderBrush" Value="{DynamicResource TextBrush}" />
+        </Style>
+      </ControlTheme>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="TextBlock.wayName">
+      <Setter Property="Width" Value="{DynamicResource WayWidth}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- Made only when there is one, because a sheet takes the focus when it appears. -->
+  <ContentControl Content="{Binding Sheet}" Focusable="False">
+    <ContentControl.DataTemplates>
+      <DataTemplate x:DataType="a:AddBox">
+        <c:Sheet Title="{DynamicResource apps.add}" CloseCommand="{Binding $parent[a:AppSheets].((a:AppsViewModel)DataContext).CloseSheetCommand}" Text="{DynamicResource apps.addText}">
+          <StackPanel Spacing="12">
+            <WrapPanel ItemSpacing="10" LineSpacing="8">
+              <c:SearchBox Name="AppSearch" Width="272" PlaceholderText="{DynamicResource apps.search}" TakeFirstCommand="{Binding TakeFirstCommand}" Text="{Binding Search}" />
+              <Button Name="ChooseFile" Command="{Binding ChooseFileCommand}" Content="{DynamicResource apps.chooseFile}" />
+            </WrapPanel>
+            <c:Notice Name="AddProblem" AutomationProperties.LiveSetting="Polite" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Problem}" />
+            <c:ChoiceList Name="Programs" MaxHeight="{DynamicResource TableHeight}" AutomationProperties.Name="{DynamicResource apps.search}" IsVisible="{Binding !!Hits.Length}" ItemContainerTheme="{StaticResource ProgramLine}" ItemsSource="{Binding Hits}" Value="{Binding Taken}" />
+            <TextBlock Name="NoPrograms" AutomationProperties.LiveSetting="Polite" Classes="soft" IsVisible="{Binding Empty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Empty}" />
+            <StackPanel IsVisible="{Binding ByName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Spacing="6">
+              <Button Name="AddByName" HorizontalAlignment="Left" Command="{Binding AddByNameCommand}" Content="{Binding ByName}" />
+              <TextBlock Classes="hint" Text="{DynamicResource apps.addByNameHint}" />
+            </StackPanel>
+          </StackPanel>
+        </c:Sheet>
+      </DataTemplate>
+
+      <DataTemplate x:DataType="a:SitesBox">
+        <c:Sheet Title="{DynamicResource apps.sites}" CloseCommand="{Binding $parent[a:AppSheets].((a:AppsViewModel)DataContext).CloseSheetCommand}" Text="{DynamicResource apps.sitesText}">
+          <StackPanel Spacing="12">
+            <StackPanel>
+              <Grid MinHeight="38" Margin="{DynamicResource StripPadding}" ColumnDefinitions="*,Auto,Auto,42" IsVisible="{Binding !!Rows.Count}">
+                <TextBlock Grid.Column="1" Classes="wayName" Text="{DynamicResource apps.direct}" />
+                <TextBlock Grid.Column="2" Classes="wayName" Text="{DynamicResource apps.blocked}" />
+              </Grid>
+              <c:Table Name="Sites" AutomationProperties.Name="{DynamicResource apps.sites}" ItemContainerTheme="{StaticResource RuleLine}" ItemsSource="{Binding Rows}" SelectionMode="Single,Toggle">
+                <c:Table.ItemTemplate>
+                  <DataTemplate x:DataType="a:SiteRow">
+                    <Grid ColumnDefinitions="*,Auto,Auto,42">
+                      <ContentControl VerticalAlignment="Center" Content="{Binding Ui}" ContentTemplate="{StaticResource RuleName}" Focusable="False" />
+                      <c:WayButton Grid.Column="1" AutomationProperties.Name="{Binding Ui.DirectName}" Classes="direct" Command="{Binding TakeCommand}" CommandParameter="{x:Static t:TrafficPath.Direct}" IsChecked="{Binding Ui.IsDirect, Mode=OneWay}" />
+                      <c:WayButton Grid.Column="2" AutomationProperties.Name="{Binding Ui.BlockedName}" Command="{Binding TakeCommand}" CommandParameter="{x:Static t:TrafficPath.Blocked}" IsChecked="{Binding Ui.IsBlocked, Mode=OneWay}" />
+                      <Button Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource apps.remove}" Classes="icon" Command="{Binding RemoveCommand}" ToolTip.Tip="{DynamicResource apps.remove}">
+                        <c:Icon Data="{StaticResource CloseSign}" />
+                      </Button>
+                    </Grid>
+                  </DataTemplate>
+                </c:Table.ItemTemplate>
+              </c:Table>
+              <TextBlock Name="NoSites" Classes="soft" IsVisible="{Binding !Rows.Count}" Text="{DynamicResource apps.noSites}" />
+            </StackPanel>
+            <c:TextAndButtons IsVisible="{Binding Removed, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <TextBlock VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Classes="soft" Text="{Binding Removed}" />
+              <Button Name="UndoSite" Command="{Binding UndoCommand}" Content="{DynamicResource common.undo}" />
+            </c:TextAndButtons>
+
+            <StackPanel Spacing="8">
+              <TextBlock AutomationProperties.HeadingLevel="2" Classes="heading" Text="{DynamicResource apps.addSite}" />
+              <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <c:ChoiceBox Name="SiteKindField" Width="176" AutomationProperties.Name="{DynamicResource apps.kind}" ItemsSource="{Binding Kinds}" Value="{Binding Kind}" />
+                <TextBox Name="SiteField" Width="272" AutomationProperties.Name="{DynamicResource apps.addSite}" Classes="address" IsVisible="{Binding !IsCountry}" PlaceholderText="{Binding Example}" Text="{Binding Typed}" />
+                <c:ChoiceBox Name="SiteCountry" Width="272" AutomationProperties.Name="{DynamicResource apps.kindCountry}" IsVisible="{Binding IsCountry}" ItemsSource="{Binding CountryChoices}" Value="{Binding Country}" />
+                <Button Name="AddDirect" Command="{Binding AddCommand}" CommandParameter="{x:Static t:TrafficPath.Direct}" Content="{DynamicResource apps.addDirect}" IsEnabled="{Binding HasRoom}" />
+                <Button Name="AddBlocked" Command="{Binding AddCommand}" CommandParameter="{x:Static t:TrafficPath.Blocked}" Content="{DynamicResource apps.addBlocked}" IsEnabled="{Binding HasRoom}" />
+              </WrapPanel>
+              <TextBlock Name="KindHint" Classes="hint" IsVisible="{Binding KindHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding KindHint}" />
+              <c:Notice Name="SiteProblem" AutomationProperties.LiveSetting="Polite" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Problem}" />
+            </StackPanel>
+          </StackPanel>
+        </c:Sheet>
+      </DataTemplate>
+    </ContentControl.DataTemplates>
+  </ContentControl>
+</UserControl>

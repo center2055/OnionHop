@@ -72,6 +72,10 @@ internal static class SettingsTable
         new(RowId.TunnelMtu, SettingsGroup.Tunnel, RowKind.Field, "settings.packetSize", null, All.TunnelMtu),
         new(RowId.TunnelIpv6, SettingsGroup.Tunnel, RowKind.Switch, "settings.tunnelIpv6", null, All.TunnelIpv6),
         new(RowId.OwnEndings, SettingsGroup.Tunnel, RowKind.Field, "settings.endings", "settings.endingsHint", All.OwnEndings),
+
+        new(RowId.AppRules, SettingsGroup.Rules, RowKind.Link, "settings.apps", "settings.appsHint", All.Apps),
+        new(RowId.SiteRules, SettingsGroup.Rules, RowKind.Link, "settings.sites", "settings.sitesHint", All.Sites),
+        new(RowId.MyCountryDirect, SettingsGroup.Rules, RowKind.Switch, "apps.country", null, All.MyCountryDirect),
     ];
 
     public static SettingsTab TabOf(SettingsGroup group) => group switch
@@ -92,7 +96,8 @@ internal static class SettingsTable
         SettingsGroup.Bridges => "settings.groupBridges",
         SettingsGroup.Proxy => "settings.groupProxy",
         SettingsGroup.Tor => "settings.groupTor",
-        _ => "settings.groupTunnel",
+        SettingsGroup.Tunnel => "settings.groupTunnel",
+        _ => "settings.groupRules",
     };
 
     /// <summary>
@@ -103,10 +108,7 @@ internal static class SettingsTable
 
     /// <summary>What needs a page or a function that is not there yet. A switch that does nothing would be a lie.</summary>
     private static string? ComesLater(Setting setting) =>
-        setting == All.Apps ? "settings.apps"
-        : setting == All.Sites ? "settings.sites"
-        : setting == All.MyCountryDirect ? "settings.countrySites"
-        : setting == All.Notifications ? "settings.notifications"
+        setting == All.Notifications ? "settings.notifications"
         : setting == All.Volunteer ? "settings.volunteer"
         : setting == All.VolunteerCapacity ? "settings.volunteerPeople"
         : null;

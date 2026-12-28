@@ -44,7 +44,7 @@ public static class RuleLists
     }
 
     public static AppSettings WithoutRule(this AppSettings settings, SiteRule site) =>
-        settings.With(SettingsRegistry.Sites, settings.Get(SettingsRegistry.Sites).RemoveAll(rule => RuleForms.IdentityOf(rule) == RuleForms.IdentityOf(site)));
+        settings.With(SettingsRegistry.Sites, settings.Get(SettingsRegistry.Sites).RemoveAll(rule => IsSame(rule, site)));
 
     /// <summary>What somebody has typed. People also copy a whole web address, or write "*." in front. Null: it is no website and no address.</summary>
     /// <param name="typed">With <see cref="SiteKind.Domain"/> it can also be an address or a range of them.</param>
@@ -59,7 +59,10 @@ public static class RuleLists
 
     public static bool IsSame(AppMatcher one, AppMatcher other) => RuleForms.IdentityOf(one) == RuleForms.IdentityOf(other);
 
+    /// <summary>The same website, whatever its way is.</summary>
+    public static bool IsSame(SiteRule one, SiteRule other) => RuleForms.IdentityOf(one) == RuleForms.IdentityOf(other);
+
     private static int PlaceOf(this ImmutableArray<AppRule> rules, AppMatcher app) => rules.IndexOf(rules.FirstOrDefault(rule => IsSame(rule.App, app))!);
 
-    private static int PlaceOf(this ImmutableArray<SiteRule> rules, SiteRule site) => rules.IndexOf(rules.FirstOrDefault(rule => RuleForms.IdentityOf(rule) == RuleForms.IdentityOf(site))!);
+    private static int PlaceOf(this ImmutableArray<SiteRule> rules, SiteRule site) => rules.IndexOf(rules.FirstOrDefault(rule => IsSame(rule, site))!);
 }

@@ -37,8 +37,6 @@ internal static class SettingsSearch
         ["details"] = "import.homeShowsIt",
         ["website"] = "import.linkOnHome",
         ["source"] = "import.oneBridgeSource",
-        ["splitTunnel"] = "settings.later",
-        ["siteRules"] = "settings.later",
         ["volunteer"] = "settings.later",
         ["onions"] = "settings.later",
     }.ToFrozenDictionary(StringComparer.Ordinal);

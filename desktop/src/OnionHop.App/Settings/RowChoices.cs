@@ -59,7 +59,7 @@ internal static class RowChoices
         return settings.Get(SettingsRegistry.ExitRelay) is { } relay ? [new Choice(RowValues.OneRelay, texts.Say("exit.oneRelay", HomeText.ShortFingerprint(relay))), .. countries] : [.. countries];
     }
 
-    private static IEnumerable<Choice> AllCountries(Texts texts) =>
+    public static IEnumerable<Choice> AllCountries(Texts texts) =>
         Countries.All.Select(code => new Choice(code, texts.Language.CountryName(code))).OrderBy(country => country.Text, texts.Language.Order);
 
     /// <summary>A number from the command line or from 3.x has a line too, or the list would show nothing.</summary>

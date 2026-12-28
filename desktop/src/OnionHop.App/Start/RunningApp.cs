@@ -5,6 +5,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using OnionHop.App.About;
+using OnionHop.App.Apps;
 using OnionHop.App.Bridges;
 using OnionHop.App.Home;
 using OnionHop.App.Logs;
@@ -58,11 +59,18 @@ internal sealed record AppParts(
 /// <summary>Puts the window, the tray and the connection together, and decides what closing the window means.</summary>
 internal sealed class RunningApp : IDisposable
 {
+    /// <summary>
+    /// New rules start the tunnel anew, which every program feels. Whoever goes through the list and clicks several times gets
+    /// that once.
+    /// </summary>
+    internal static readonly TimeSpan UntilRulesCount = TimeSpan.FromSeconds(1.5);
+
     private readonly AppParts _parts;
     private readonly AppLook _look;
     private readonly SnapshotSource _source;
     private readonly StartStop _startStop;
     private readonly HomeViewModel _home;
+    private readonly AppsViewModel _apps;
     private readonly BridgesViewModel _bridges;
     private readonly RelaysViewModel _relays;
     private readonly SettingsViewModel _settings;
@@ -70,9 +78,17 @@ internal sealed class RunningApp : IDisposable
     private readonly CopiedText _copied;
     private readonly Tray _tray;
     private readonly AsyncRelayCommand _quit;
+
+    /// <summary>Waits for the next click, see <see cref="UntilRulesCount"/>.</summary>
+    private readonly ITimer _rulesWait;
+
     private StartWithComputer _autoStart;
     private Task _autoStartWritten = Task.CompletedTask;
     private CoverageMode _coverage;
+
+    /// <summary>What the connection has heard of, or will in a moment.</summary>
+    private AppSettings _followed;
+
     private StandingWishes _wishes;
     private bool _isOnlyBrowser;
     private bool _wasOff = true;
@@ -84,7 +100,8 @@ internal sealed class RunningApp : IDisposable
     {
         _parts = parts;
         var settings = Settings;
-        (_autoStart, _coverage) = (settings.Get(SettingsRegistry.StartWithComputer), settings.Get(SettingsRegistry.Coverage));
+        (_autoStart, _coverage, _followed) = (settings.Get(SettingsRegistry.StartWithComputer), settings.Get(SettingsRegistry.Coverage), settings);
+        _rulesWait = parts.Time.CreateTimer(_ => Later(() => ApplyToConnection(Settings)), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _wishes = new StandingWishes(Wanted, []);
         _look = new AppLook(app, settings);
         _source = SnapshotSource.Of(parts.Connection, parts.Time, Later);
@@ -96,6 +113,8 @@ internal sealed class RunningApp : IDisposable
         _home.Choices.ModeTaken += OnModeTaken;
         Updates = new UpdateWatch(new UpdateNotice(parts.Outside.Ask, parts.Outside.DataFolder, parts.Outside.Version, parts.Time, parts.Log), parts.Data.Settings, _source, Later);
         _bridges = new BridgesViewModel(_look, _source, new BridgesParts(parts.Outside.System, parts.Data.Settings, parts.Data.Bridges, parts.Connection, Files, () => OpenSetting(RowId.Fronts), parts.Outside.OpenSystemPage, _copied.CopyAsync, parts.Time, Later, parts.Log));
+        _apps = new AppsViewModel(_look, _source, new AppsParts(parts.Outside.System, parts.Data.Settings, parts.Connection, parts.Outside.Apps, parts.Data.SiteLists, Files, Later, parts.Log));
+        _apps.Choices.ModeTaken += OnModeTaken;
         var relays = new RelayWatch(parts.Data.Relays, parts.Connection, parts.Time);
         _relays = new RelaysViewModel(_look, parts.Outside.System, parts.Data.Settings, _source, relays, parts.Time, Later);
         relays.Follow(_source);
@@ -105,6 +124,7 @@ internal sealed class RunningApp : IDisposable
         {
             Bridges = _bridges,
             Relays = _relays,
+            Apps = _apps,
             Settings = _settings,
             Logs = _logs,
             About = new AboutViewModel(_look, _source, Updates, parts.Outside),
@@ -130,6 +150,8 @@ internal sealed class RunningApp : IDisposable
     public UpdateWatch Updates { get; }
 
     private AppSettings Settings => _parts.Data.Settings.Current;
+
+    private bool IsRunning => _source.Current.State is not (ConnectionState.Off or ConnectionState.Failed or ConnectionState.Disconnecting);
 
     private Wish Wanted => new(_isOnlyBrowser ? Settings.With(SettingsRegistry.Coverage, CoverageMode.Browser) : Settings, _parts.Data.Bridges.Current);
 
@@ -179,10 +201,12 @@ internal sealed class RunningApp : IDisposable
 
     public void Dispose()
     {
+        _rulesWait.Dispose();
         _tray.Dispose();
         Updates.Dispose();
         _home.Dispose();
         _bridges.Dispose();
+        _apps.Dispose();
         _relays.Dispose();
         _logs.Dispose();
         _copied.Dispose();
@@ -259,9 +283,16 @@ internal sealed class RunningApp : IDisposable
             _parts.Leave,
             isOn => _parts.Connection.SetTorOnlyAsync(isOn, CancellationToken.None),
             Open,
+            OpenSites,
             _copied.CopyAsync,
             Later,
             _parts.Log);
+    }
+
+    private void OpenSites()
+    {
+        Open(PageKind.Apps);
+        _apps.OpenSites();
     }
 
     /// <summary>The end of everything first: a last save would bring the files back, and Tor holds its own.</summary>
@@ -290,6 +321,7 @@ internal sealed class RunningApp : IDisposable
         {
             var isThere = await _parts.Connection.HasSystemProxyAsync();
             _home.TellSystemProxy(isThere);
+            _apps.TellSystemProxy(isThere);
             _settings.TellSystemProxy(isThere);
         }
         catch (IOException error)
@@ -350,7 +382,16 @@ internal sealed class RunningApp : IDisposable
         var settings = Settings;
         _look.Apply(settings);
         if (Window.HasOwnBar != WantsOwnBar(settings)) Window.HasOwnBar = WantsOwnBar(settings);
-        ApplyToConnection(settings);
+        if (IsRunning && HasOnlyNewRules(_followed, settings))
+        {
+            _apps.TellChanging();
+            _rulesWait.Change(UntilRulesCount, Timeout.InfiniteTimeSpan);
+        }
+        else
+        {
+            ApplyToConnection(settings);
+        }
+
         if (_autoStart == settings.Get(SettingsRegistry.StartWithComputer)) return;
         QueueAutoStart(settings.Get(SettingsRegistry.StartWithComputer));
     });
@@ -388,7 +429,15 @@ internal sealed class RunningApp : IDisposable
         // Whoever chooses now what should use Tor means it from now on.
         if (_coverage != settings.Get(SettingsRegistry.Coverage)) _isOnlyBrowser = false;
         _coverage = settings.Get(SettingsRegistry.Coverage);
-        if (_source.Current.State is not (ConnectionState.Off or ConnectionState.Failed or ConnectionState.Disconnecting)) _ = ApplyAsync();
+        _followed = settings;
+        _rulesWait.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        if (IsRunning) _ = ApplyAsync();
+    }
+
+    private static bool HasOnlyNewRules(AppSettings before, AppSettings now)
+    {
+        var changed = SettingsRegistry.All.Where(setting => before.TextOf(setting) != now.TextOf(setting)).ToList();
+        return changed.Count > 0 && changed.All(setting => setting == SettingsRegistry.Apps || setting == SettingsRegistry.Sites || setting == SettingsRegistry.MyCountryDirect);
     }
 
     /// <summary>What the connection refuses is left out, and then it is asked for the rest. So a refused mode does not keep back another exit.</summary>
@@ -427,10 +476,11 @@ internal sealed class RunningApp : IDisposable
         TellNotTaken(_wishes.Why);
     }
 
-    /// <summary>On both pages, because on both of them it can have been changed.</summary>
+    /// <summary>On all pages on which it can have been changed.</summary>
     private void TellNotTaken(Reason? why)
     {
         _home.TellNotTaken(why);
+        _apps.TellNotTaken(why);
         _relays.TellNotTaken(why);
     }
 

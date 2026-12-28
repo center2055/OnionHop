@@ -79,7 +79,7 @@ internal static class RowValues
 
         // One sign for the switch and none for what belongs to it: both go back together.
         RowId.AllowedPorts or RowId.UpstreamPassword => false,
-        _ => row.Setting is { } setting && settings.IsChanged(setting),
+        _ => row is { Setting: { } setting, Kind: not RowKind.Link } && settings.IsChanged(setting),
     };
 
     private static RowAnswer Text(AppSettings settings, Setting setting, string typed)

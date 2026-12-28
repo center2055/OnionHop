@@ -1,0 +1,23 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="using:OnionHop.App.Apps" xmlns:c="using:OnionHop.App.Controls">
+  <ControlTheme x:Key="RuleLine" x:DataType="a:RuleRow" BasedOn="{StaticResource TableLine}" TargetType="ListBoxItem">
+    <Setter Property="AutomationProperties.Name" Value="{Binding Ui.Spoken}" />
+    <Setter Property="AutomationProperties.HelpText" Value="{Binding Ui.Problem}" />
+  </ControlTheme>
+
+  <!-- The first column. Where there is no room, what stands beside the name goes below it. -->
+  <DataTemplate x:Key="RuleName" x:DataType="a:RuleUi">
+    <Grid Margin="0,2" ColumnDefinitions="Auto,*" ColumnSpacing="12" ToolTip.Tip="{Binding Place}">
+      <Panel Width="20" Height="20">
+        <c:Icon Data="{StaticResource AppFileSign}" Foreground="{DynamicResource SoftBrush}" IsVisible="{Binding !IsWebsite}" Line="1.5" />
+        <c:Icon Data="{StaticResource WebsiteSign}" Foreground="{DynamicResource SoftBrush}" IsVisible="{Binding IsWebsite}" Line="1.5" />
+      </Panel>
+      <StackPanel Grid.Column="1" Margin="0,0,8,0" VerticalAlignment="Center">
+        <WrapPanel ItemSpacing="12">
+          <TextBlock Classes="ruleName" FontWeight="Medium" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="hint" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+        </WrapPanel>
+        <TextBlock Classes="hint" Foreground="{DynamicResource WarmTextBrush}" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Problem}" />
+      </StackPanel>
+    </Grid>
+  </DataTemplate>
+</ResourceDictionary>

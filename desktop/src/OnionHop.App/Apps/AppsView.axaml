@@ -1,0 +1,156 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="using:OnionHop.App.Apps"
+             xmlns:c="using:OnionHop.App.Controls"
+             xmlns:t="using:OnionHop.Tunnel"
+             x:Class="OnionHop.App.Apps.AppsView"
+             x:DataType="a:AppsViewModel"
+             Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <MergeResourceInclude Source="/Apps/RuleLines.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="StackPanel.way">
+      <Setter Property="Width" Value="{DynamicResource WayWidth}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="StackPanel.way TextBlock">
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="TextAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.wayName">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.wayHint">
+      <Setter Property="LineHeight" Value="16" />
+    </Style>
+    <Style Selector="c|SettingRow > c|ChoiceBox">
+      <Setter Property="Width" Value="{DynamicResource FieldWidth}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <a:AppSheets />
+    <StackPanel IsVisible="{Binding IsUsual}" Spacing="{DynamicResource PageGap}">
+      <TextBlock MaxWidth="736" HorizontalAlignment="Left" Classes="soft" Text="{DynamicResource apps.lead}" />
+      <WrapPanel ItemSpacing="12" LineSpacing="6">
+        <c:Segments Name="Modes" AutomationProperties.Name="{DynamicResource mode.title}" ItemsSource="{Binding Choices.Modes}" TakenCommand="{Binding Choices.TakeModeCommand}" Value="{Binding Choices.Mode}" />
+        <TextBlock Name="ModeHint" VerticalAlignment="Center" Classes="hint" Text="{Binding Ui.Mode.Hint}" />
+      </WrapPanel>
+
+      <ItemsControl Name="Notices" IsVisible="{Binding !!Ui.Notices.Length}" ItemsSource="{Binding Ui.Notices}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="8" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="a:AppsNotice">
+            <c:TextAndButtons Least="320">
+              <c:Notice VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Text="{Binding Text}" />
+              <Panel>
+                <Button Command="{Binding $parent[a:AppsView].((a:AppsViewModel)DataContext).DoCommand}" CommandParameter="{Binding Button}" Content="{Binding Button.Text}" IsVisible="{Binding Button, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </Panel>
+            </c:TextAndButtons>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Border Padding="0" Classes="card" ClipToBounds="True">
+        <StackPanel>
+          <Grid MinHeight="50" Margin="{DynamicResource StripPadding}" ColumnDefinitions="*,Auto,Auto,Auto">
+            <TextBlock VerticalAlignment="Center" Classes="hint" FontWeight="Medium" Text="{DynamicResource apps.app}" />
+            <StackPanel Grid.Column="1" Classes="way">
+              <TextBlock Classes="wayName" Text="{DynamicResource apps.tor}" />
+              <TextBlock Classes="hint wayHint" Text="{DynamicResource apps.torHint}" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Classes="way">
+              <TextBlock Classes="wayName" Text="{DynamicResource apps.direct}" />
+              <TextBlock Classes="hint wayHint" Text="{DynamicResource apps.directHint}" />
+            </StackPanel>
+            <StackPanel Grid.Column="3" Classes="way">
+              <TextBlock Classes="wayName" Text="{DynamicResource apps.blocked}" />
+              <TextBlock Classes="hint wayHint" Text="{DynamicResource apps.blockedHint}" />
+            </StackPanel>
+          </Grid>
+
+          <c:Table Name="Table" AutomationProperties.Name="{DynamicResource nav.apps}" IsVisible="{Binding Ui.HasRules}" ItemContainerTheme="{StaticResource RuleLine}" ItemsSource="{Binding Rows}" SelectedItem="{Binding Chosen}" SelectionMode="Single,Toggle">
+            <c:Table.KeyBindings>
+              <KeyBinding Command="{Binding RemoveChosenCommand}" Gesture="Delete" />
+              <KeyBinding Command="{Binding LetGoCommand}" Gesture="Escape" />
+            </c:Table.KeyBindings>
+            <c:Table.ItemTemplate>
+              <DataTemplate x:DataType="a:AppRow">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                  <ContentControl VerticalAlignment="Center" Content="{Binding Ui}" ContentTemplate="{StaticResource RuleName}" Focusable="False" />
+                  <c:WayButton Grid.Column="1" AutomationProperties.Name="{Binding Ui.TorName}" Classes="tor" Classes.live="{Binding $parent[a:AppsView].((a:AppsViewModel)DataContext).Ui.IsLive}" Command="{Binding TakeCommand}" CommandParameter="{x:Static t:TrafficPath.Tor}" IsChecked="{Binding Ui.IsTor, Mode=OneWay}" />
+                  <c:WayButton Grid.Column="2" AutomationProperties.Name="{Binding Ui.DirectName}" Classes="direct" Command="{Binding TakeCommand}" CommandParameter="{x:Static t:TrafficPath.Direct}" IsChecked="{Binding Ui.IsDirect, Mode=OneWay}" />
+                  <c:WayButton Grid.Column="3" AutomationProperties.Name="{Binding Ui.BlockedName}" Command="{Binding TakeCommand}" CommandParameter="{x:Static t:TrafficPath.Blocked}" IsChecked="{Binding Ui.IsBlocked, Mode=OneWay}" />
+                </Grid>
+              </DataTemplate>
+            </c:Table.ItemTemplate>
+          </c:Table>
+
+          <!-- Always in sight, also below two hundred programs: it says what happens to everything that is not in the list. -->
+          <ItemsControl Name="Others" ItemsSource="{Binding Ui.Others}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="a:RuleUi">
+                <Border MinHeight="42" Padding="{DynamicResource StripPadding}" AutomationProperties.Name="{Binding Spoken}" BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0">
+                  <Grid ColumnDefinitions="*,Auto,Auto,Auto" IsEnabled="False">
+                    <ContentControl VerticalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource RuleName}" Focusable="False" />
+                    <c:WayButton Grid.Column="1" AutomationProperties.Name="{Binding TorName}" Classes="tor" Classes.live="{Binding $parent[a:AppsView].((a:AppsViewModel)DataContext).Ui.IsLive}" IsChecked="{Binding IsTor, Mode=OneWay}" />
+                    <c:WayButton Grid.Column="2" AutomationProperties.Name="{Binding DirectName}" Classes="direct" IsChecked="{Binding IsDirect, Mode=OneWay}" />
+                    <c:WayButton Grid.Column="3" AutomationProperties.Name="{Binding BlockedName}" IsChecked="{Binding IsBlocked, Mode=OneWay}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <Border Name="Foot" MinHeight="52" Padding="{DynamicResource SwitchPadding}" BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0">
+            <c:TextAndButtons Margin="0,3" VerticalAlignment="Center">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Name="FootName" FontWeight="SemiBold" IsVisible="{Binding Ui.Foot.Name, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Ui.Foot.Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Name="FootText" AutomationProperties.LiveSetting="Polite" Classes="soft" IsVisible="{Binding Ui.Foot.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Ui.Foot.Text}" />
+              </StackPanel>
+              <ItemsControl Name="FootButtons" VerticalAlignment="Center" ItemsSource="{Binding Ui.Foot.Buttons}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel ItemSpacing="8" LineSpacing="8" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="a:AppsButton">
+                    <Button Command="{Binding $parent[a:AppsView].((a:AppsViewModel)DataContext).DoCommand}" CommandParameter="{Binding}" Content="{Binding Text}" ToolTip.Tip="{Binding Tip}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </c:TextAndButtons>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <StackPanel MaxWidth="736" HorizontalAlignment="Left" Spacing="4">
+        <TextBlock Name="Sides" Classes="soft" Text="{Binding Ui.Sides}" />
+        <TextBlock Name="Force" AutomationProperties.LiveSetting="Polite" Classes="soft" IsVisible="{Binding Ui.Force, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Ui.Force}" />
+      </StackPanel>
+
+      <Border Padding="{DynamicResource StripPadding}" Classes="card" IsVisible="{Binding Ui.HasRules}">
+        <StackPanel>
+          <c:SettingRow Title="{DynamicResource apps.country}" MinHeight="48" Classes="first" Hint="{Binding Ui.Country.Hint}" Problem="{Binding Ui.Country.Problem}">
+            <c:Switch Name="MyCountry" IsChecked="{Binding IsMyCountryDirect}" />
+          </c:SettingRow>
+          <c:SettingRow Title="{DynamicResource first.country}" MinHeight="48" Classes="sub" Hint="{DynamicResource first.countryHint}" IsVisible="{Binding IsMyCountryDirect}">
+            <c:ChoiceBox Name="CountryField" ItemsSource="{Binding Countries}" Value="{Binding Country}" />
+          </c:SettingRow>
+          <c:LinkRow Name="OpenSites" Title="{DynamicResource apps.sites}" MinHeight="48" Command="{Binding OpenSitesCommand}" Value="{Binding Ui.Sites}" />
+        </StackPanel>
+      </Border>
+      <TextBlock Name="Limits" MaxWidth="736" HorizontalAlignment="Left" Classes="hint" IsVisible="{Binding Ui.Limits, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Ui.Limits}" />
+    </StackPanel>
+  </Panel>
+</UserControl>
