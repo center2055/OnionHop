@@ -222,6 +222,16 @@ public sealed class RequestFromTests
         Assert.Equal(expected, string.Join(", ", Settle(settings).Request.Sites.Select(site => $"{site.Kind} {site.Value} {site.Path}")));
     }
 
+    /// <summary>The tunnel would not start with one rule more. Without this one the sites only go through Tor.</summary>
+    [Fact]
+    public void My_country_is_left_out_when_there_is_no_room_for_it_and_that_is_said()
+    {
+        var settings = With("coverage.mode=computer;sites.myCountryDirect=on;bridges.country=DE")
+            .WithText(SettingsRegistry.Sites, string.Join('\n', Enumerable.Range(1, PlanCheck.MaxEntries).Select(number => $"direct domain:site{number}.example")))!;
+        Assert.Equal(PlanCheck.MaxEntries, Settle(settings).Request.Sites.Length);
+        Assert.Equal("sites.myCountryDirect TooManyRules", Said(Settle(settings)));
+    }
+
     /// <summary>A rule that does nothing must not look as if it did. Whether a list is missing says the tunnel.</summary>
     [Theory]
     [InlineData("coverage.mode=apps", "blocked category:category-ads-all", "")]

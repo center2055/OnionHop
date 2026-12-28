@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Net;
 using OnionHop.Core.Connecting;
 using OnionHop.Tunnel;
 
@@ -55,6 +56,14 @@ internal static class RuleForms
     public static string IdentityOf(AppMatcher app) => $"{app.Kind}:{app.Value.ToUpperInvariant()}";
 
     public static string IdentityOf(SiteRule rule) => $"{rule.Kind}:{rule.Value}";
+
+    /// <summary>The website or the address in what people write, which is often a whole web address. In the form of a rule, without its way.</summary>
+    public static string PlaceIn(string entry)
+    {
+        if (IPAddress.TryParse(entry.Split('/')[0], out _)) return $"range:{entry}";
+        var site = entry[(entry.IndexOf("://", StringComparison.Ordinal) is >= 0 and var scheme ? scheme + 3 : 0)..];
+        return $"domain:{site.Split('/')[0].Trim().TrimStart('.').ToLowerInvariant()}";
+    }
 
     /// <summary>A name in another script goes over the wire in its converted form. Null: it cannot be converted.</summary>
     private static string? AsInPlan(SiteKind kind, string value)

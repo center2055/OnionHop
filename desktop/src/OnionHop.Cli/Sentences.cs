@@ -1,6 +1,7 @@
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Cli;
 
@@ -54,6 +55,7 @@ internal static class Sentences
             WhyUnused.NoSnowflakeThroughHttpsProxy => "Snowflake is not tried, because it cannot go through an HTTPS proxy.",
             WhyUnused.ArtiHopDecides => $"{name} does not count with ArtiHop, which decides that by itself.",
             WhyUnused.NeedsTunnel => $"{name} would need a tunnel. Here only programs that use the proxy go through Tor.",
+            WhyUnused.TooManyRules => $"{name} does not count: there is no room for one more rule. The tunnel takes {PlanCheck.MaxEntries}.",
             _ => $"{name} does not count until your country is set.",
         };
     }

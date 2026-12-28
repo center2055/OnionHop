@@ -34,6 +34,9 @@ public enum WhyUnused
     /// <summary>Nobody has said which country is "my country".</summary>
     CountryIsMissing,
 
+    /// <summary>The tunnel takes only so many rules, and one more would stop the connection.</summary>
+    TooManyRules,
+
     /// <summary>A rule for a site needs somebody who sees all connections. The proxy of the system is only used by programs that want to.</summary>
     NeedsTunnel,
 }
@@ -219,6 +222,9 @@ public static class RequestFrom
 
         // A rule that the user has written for this country counts more.
         var mine = new SiteRule(SiteKind.Country, country.ToLowerInvariant(), TrafficPath.Direct);
-        return sites.Any(rule => RuleForms.IdentityOf(rule) == RuleForms.IdentityOf(mine)) ? sites : sites.Add(mine);
+        if (sites.Any(rule => RuleForms.IdentityOf(rule) == RuleForms.IdentityOf(mine))) return sites;
+        if (sites.Length + settings.Get(SettingsRegistry.Apps).Length < PlanCheck.MaxEntries) return sites.Add(mine);
+        if (hasTunnel) unused.Add(new(SettingsRegistry.MyCountryDirect, WhyUnused.TooManyRules));
+        return sites;
     }
 }

@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Net;
 using System.Text.RegularExpressions;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Runtime;
@@ -106,21 +105,13 @@ internal static partial class OldRules
     private static IEnumerable<string> Places(OldSettings old, TrafficPath path, string sites, string countries, string categories)
     {
         var way = Forms.WordOf(path);
-        return Entries(old.Text(sites)).Select(entry => $"{way} {SiteIn(entry)}")
+        return Entries(old.Text(sites)).Select(entry => $"{way} {RuleForms.PlaceIn(entry)}")
             .Concat(Entries(old.Text(countries)).Select(code => $"{way} country:{code.ToLowerInvariant()}"))
             .Concat(Entries(old.Text(categories)).Select(name => $"{way} category:{name.ToLowerInvariant()}"));
     }
 
     private static IEnumerable<string> Entries(string? text) =>
         (text ?? "").Split(['\n', '\r', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(entry => entry[0] != '#');
-
-    /// <summary>People also entered whole web addresses.</summary>
-    private static string SiteIn(string entry)
-    {
-        if (IPAddress.TryParse(entry.Split('/')[0], out _)) return $"range:{entry}";
-        var site = entry[(entry.IndexOf("://", StringComparison.Ordinal) is >= 0 and var scheme ? scheme + 3 : 0)..];
-        return $"domain:{site.Split('/')[0].Trim().TrimStart('.').ToLowerInvariant()}";
-    }
 
     private static IEnumerable<string> Rules(TrafficPath path, IEnumerable<string> names) =>
         names.Distinct(StringComparer.OrdinalIgnoreCase).Select(name => RuleForms.App.Write(new AppRule(new AppMatcher(MatchKind.Name, name), path)));
