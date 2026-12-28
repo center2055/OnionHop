@@ -67,7 +67,8 @@ GREEN or RED for each:
   takes parts of the block away.
 - `tor-only` (`ci/tor-only-real.ps1`): OnionHop 3.13 switches the Tor-only mode on and V4 off, and the other way round. It also
   tries what the uninstaller calls.
-- `machines` (`ci/machines-real.ps1`): Linux inside Windows, with an open and a closed home network.
+- `machines` (`ci/machines-real.ps1`): Linux inside Windows, with an open and a closed home network. Only here there is no IPv6.
+  In three of the first six runs GitHub lost the contact to this machine and there was no result. Why is not known yet.
 - `window` (`ci/app-tunnel.ps1`): the whole computer in the window, with the button "Restore internet" and a start that finds the
   block of a program that was killed.
 
@@ -145,7 +146,13 @@ place that puts the rest together. The command line does it in `OpenConnection.c
   disconnect or `ReleaseTrafficAsync`. `ITunnelHost.Look` finds one that was left, without asking for rights, and the next
   start of the program offers to lift it. `BlockKeeper.cs` in the helper looks every five seconds whether a part is gone, says
   so and puts it back.
-- With "Some apps" the block keeps only the chosen programs in, by their path, on every adapter but the tunnel.
+- With "Some apps" the block keeps only the chosen programs in, by their path, on every adapter but the tunnel. A program that
+  is chosen by its name alone gets its filter when it runs. The helper looks for new ones every five seconds and before each
+  start of the tunnel program, so one that is started while there is no tunnel is outside for up to five seconds, and after
+  the end of the helper until the next connect. A path or a folder has no such gap.
+- Windows looks up names for all programs. With "Some apps" it may do that only through the tunnel, on the ports 53 and 853.
+  If somebody has switched on DNS over HTTPS in Windows itself, those questions use the port of all websites and are not held.
+  Nobody has tried yet what Windows does then. With "Whole computer" they are held like everything else.
 - The Tor-only mode is a switch of the firewall and works without a connection too. Its rules and its record are those of
   3.13, so that each version can undo the other. V4 reads the record only if an administrator or the system owns it.
 - If the helper dies, something of the tunnel can stay in Windows. The snapshot then says `RepairNeeded`, and `RepairAsync`

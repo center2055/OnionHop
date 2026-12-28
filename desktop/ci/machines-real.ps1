@@ -1,7 +1,8 @@
 # Linux in a machine inside Windows (WSL 2) behind the tunnel and the block, with the home network closed:
 #   powershell -File ci/machines-real.ps1 <helper> <programs> <command line> <archive with a small Linux>
 # Such a machine never passes the normal filters of Windows. Only the routes and a rule for machines keep it in, so what
-# leaves is looked at on the real adapter. It gets no IPv6 here, because a runner with both lost its contact to GitHub.
+# leaves is looked at on the real adapter. In three of six runs GitHub lost the contact to this machine and there was no
+# result, once with IPv6 and twice without. Why is not known: Linux on such a runner, or OnionHop. IPv6 is left out here.
 # It runs only on machines of GitHub that are thrown away afterwards, and it never fails, because every failed run sends a
 # mail: the result stands in artifacts/tunnel-real.txt and in the summary.
 param([Parameter(Mandatory)][string]$Helper, [Parameter(Mandatory)][string]$Programs, [Parameter(Mandatory)][string]$CommandLine, [Parameter(Mandatory)][string]$Linux, [int]$Minutes = 25)

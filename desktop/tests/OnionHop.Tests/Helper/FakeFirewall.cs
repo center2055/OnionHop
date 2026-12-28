@@ -25,6 +25,9 @@ internal sealed class FakeFirewall(CallLog calls) : IFirewall
     /// <summary>A company sets this firewall, so whatever is changed here does not count.</summary>
     public bool IsSetByCompany { get; set; }
 
+    /// <summary>It says that it has closed everything, and nothing has changed.</summary>
+    public bool OnlySaysSo { get; set; }
+
     /// <summary>The name of the call that fails.</summary>
     public string? Fails { get; set; }
 
@@ -74,6 +77,7 @@ internal sealed class FakeFirewall(CallLog calls) : IFirewall
     public Task CloseAsync()
     {
         Add("close");
+        if (OnlySaysSo) return Task.CompletedTask;
         foreach (var network in Networks) Outbound[network] = "Block";
         return IsSetByCompany ? throw new IOException("Somebody else decides about this firewall.") : Task.CompletedTask;
     }

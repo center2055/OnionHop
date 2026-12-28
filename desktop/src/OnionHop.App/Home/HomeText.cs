@@ -149,7 +149,7 @@ internal static class HomeText
         Covered.Ports => "home.awayApps",
         Covered.Browser => "home.awayBrowser",
         Covered.Computer when home is { IsBlocked: true, PastTor: PastTor.Nothing } => "home.awayComputer",
-        _ when home is { IsBlocked: false, HasTunnel: false } => "home.awayOpen",
+        _ when home is { IsBlocked: false, HasTunnel: false, IsTorOnly: false } => "home.awayOpen",
         _ when home is { IsBlocked: false, Now.Tunnel: TunnelCarrying.NotSure } => "home.unsureHead",
         Covered.Computer when home.PastTor == PastTor.Nothing => "home.awayOffline",
         _ => "home.awayApps",

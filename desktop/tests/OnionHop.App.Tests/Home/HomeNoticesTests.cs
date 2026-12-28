@@ -161,6 +161,10 @@ public sealed class HomeNoticesTests
         Assert.EndsWith("so apps load nothing until you connect. Windows still looks up names of websites.", failed.Sentence, StringComparison.Ordinal);
         Assert.Equal("Nothing leaves without Tor.", failed.Note);
 
+        // Also with a block that is switched off nothing gets out while the tunnel is away.
+        var away = Homes.Show(Homes.In(new ConnectionState.Reconnecting(new Reason(ReasonCode.TunnelStopped), null, null)) with { Coverage = All, Tunnel = TunnelCarrying.No, TorOnly = TorOnlyState.On }, Homes.Settings(CoverageMode.Computer));
+        Assert.Equal(("Your computer is offline until Tor is back", "Nothing leaves without Tor."), (away.Headline, away.Note));
+
         // The rules of the user that lead something past Tor do not count then.
         var direct = Homes.Settings(CoverageMode.Computer).With(SettingsRegistry.Sites, [new SiteRule(SiteKind.Domain, "example.org", TrafficPath.Direct)]);
         var all = Homes.Show(Homes.Connected(All) with { TrafficBlocked = true, TorOnly = TorOnlyState.On }, direct);

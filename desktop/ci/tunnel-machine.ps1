@@ -59,6 +59,7 @@ function Break-Block([string]$part) {
     switch ($part) {
         'all filters' { Remove-Filters @(Get-Filters) }
         'a route' { Get-SpareRoutes | Select-Object -First 1 | Remove-NetRoute -Confirm:$false; 'a route is gone' }
+        'the sign' { Remove-Item 'HKLM:\SOFTWARE\OnionHopBlock'; 'the sign is gone' }
         default { Remove-Filters @(Get-Filters | Where-Object Name -eq "OnionHop: $part") }
     }
 }

@@ -306,9 +306,11 @@ public sealed class TunnelHostTests
         Assert.InRange(TunnelHost.CommandLimit, TunnelRunner.RestartLimit + TimeSpan.FromSeconds(30), TunnelHost.StartLimit);
     }
 
-    /// <summary>3.13 heard "stop" too late, and the tunnel of a canceled connect stayed.</summary>
-    [Fact]
-    public async Task A_canceled_start_leaves_no_tunnel()
+    /// <summary>3.13 heard "stop" too late, and the tunnel of a canceled connect stayed. Whether the block goes too is for the caller to say.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_canceled_start_leaves_no_tunnel_and_lifts_no_block(bool block)
     {
         await using var lab = new HelperLab();
         await using var host = new TunnelHost(new Starter(lab), lab.Clock);
@@ -320,9 +322,10 @@ public sealed class TunnelHostTests
             if (happened is HelperEvent.LogLine) cancel.Cancel();
         };
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => host.StartAsync(HelperLab.Plan(), block: false, cancel.Token).InTimeAsync());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => host.StartAsync(HelperLab.Plan(), block, cancel.Token).InTimeAsync());
 
         lab.NothingIsLeft();
+        Assert.Equal(block, lab.Computer.Block.Standing is not null);
         lab.Computer.NamesComeFromTunnel = true;
         Assert.Null(await host.StartAsync(HelperLab.Plan(), block: false, Cancel));
     }

@@ -406,6 +406,8 @@ public sealed class ConnectionService : IAsyncDisposable
             return;
         }
 
+        // A helper that was ended by force may not have come to say that its block stands.
+        if (run is not null) Show(With(_parts.Tunnel.Host.Look()));
         Rest(byUser ? new ConnectionState.Off() : new ConnectionState.Failed(FailureReport.Of(end.Reason)));
 
         // Last, or whoever connects now takes the end of the clean up for the end of the new connection.

@@ -54,6 +54,7 @@ public sealed class HelperBlockTests
 
         Assert.Equal(HelperProblem.BlockNotConfirmed, Assert.IsType<HelperEvent.Failed>(Assert.Single(said)).Problem);
         Assert.Null(lab.Computer.Core);
+        Assert.False(lab.Computer.Block.HasSign);
         lab.NothingIsLeft();
     }
 
@@ -70,6 +71,78 @@ public sealed class HelperBlockTests
         Assert.Equal(HelperProblem.BlockNotConfirmed, Assert.IsType<HelperEvent.Failed>(said[^1]).Problem);
         Assert.NotNull(lab.Computer.Block.Standing);
         lab.NothingIsLeft();
+    }
+
+    /// <summary>Then this computer is offline, and only who knows of the block can offer a button that helps (3.8.3).</summary>
+    [Fact]
+    public async Task A_block_that_fails_halfway_is_told_looked_after_and_can_be_lifted()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        lab.Computer.Block.FailsHalfway = true;
+
+        var said = await lab.AskAsync(StartBlocked(HelperLab.Plan()));
+
+        Assert.Equal([State(TunnelState.Off, BlockState.Damaged), new HelperEvent.Failed(HelperProblem.BlockNotConfirmed, "The block does not stand: Windows takes no route.")], said);
+        Assert.Null(lab.Computer.Core);
+
+        lab.Computer.Block.FailsHalfway = false;
+        Assert.Equal([State(TunnelState.Off)], await LookAsync(lab, happened => happened is HelperEvent.StateChanged));
+
+        await lab.AskAsync(new HelperCommand.ReleaseBlock());
+        Assert.Null(lab.Computer.Block.Standing);
+    }
+
+    [Fact]
+    public async Task A_block_that_nobody_can_read_back_is_told_and_can_be_lifted()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        lab.Computer.Block.FallsSilent = true;
+
+        var said = await lab.AskAsync(StartBlocked(HelperLab.Plan()));
+
+        Assert.Equal(State(TunnelState.Off, BlockState.Damaged), said[0]);
+        Assert.Equal(HelperProblem.BlockNotConfirmed, Assert.IsType<HelperEvent.Failed>(said[^1]).Problem);
+
+        lab.Computer.Block.CannotBeRead = false;
+        await lab.AskAsync(new HelperCommand.ReleaseBlock());
+        Assert.Null(lab.Computer.Block.Standing);
+    }
+
+    /// <summary>It can be there all the same. Whoever calls it gone takes the button away that lifts it.</summary>
+    [Fact]
+    public async Task A_block_that_cannot_be_read_at_the_start_is_neither_called_gone_nor_lifted()
+    {
+        var computer = new FakeComputer { Block = { CannotBeRead = true, Standing = new BlockRequest("box", 7, AllowLocalNetwork: true, Only: null) } };
+        await using var lab = new HelperLab { Computer = computer };
+
+        var welcome = await lab.WelcomeAsync();
+        await lab.AskAsync(new HelperCommand.TorReady(false));
+
+        Assert.Equal(BlockState.Damaged, welcome.State.Blocking);
+        Assert.True(welcome.Found.Block);
+        Assert.DoesNotContain("remove the block", computer.Calls.All);
+
+        computer.Block.CannotBeRead = false;
+        Assert.Equal([State(TunnelState.Off)], await LookAsync(lab, happened => happened is HelperEvent.StateChanged));
+        await lab.AskAsync(new HelperCommand.ReleaseBlock());
+        Assert.Null(computer.Block.Standing);
+    }
+
+    /// <summary>"On" is only what Windows has just confirmed.</summary>
+    [Fact]
+    public async Task A_block_that_cannot_be_read_any_more_is_not_called_on()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        await lab.StartBlockedAsync();
+        lab.Computer.Block.CannotBeRead = true;
+
+        Assert.Equal([State(TunnelState.Running, BlockState.Damaged)], await LookAsync(lab, happened => happened is HelperEvent.StateChanged));
+
+        lab.Computer.Block.CannotBeRead = false;
+        Assert.Equal([State(TunnelState.Running)], await LookAsync(lab, happened => happened is HelperEvent.StateChanged));
     }
 
     public static TheoryData<string> Ends => ["app", "tunnel for good", "failed start", "new plan refused", "canceled start", "quit", "stop that keeps it"];
@@ -209,6 +282,41 @@ public sealed class HelperBlockTests
         Assert.NotNull(first.Computer.Block.Standing);
     }
 
+    /// <summary>What the other one has lifted by now is no block any more.</summary>
+    [Fact]
+    public async Task The_end_of_the_block_of_another_helper_is_told_too()
+    {
+        await using var first = new HelperLab();
+        await first.WelcomeAsync();
+        await first.StartBlockedAsync();
+        await using var second = new HelperLab { Root = first.Root, Computer = first.Computer, TimeRuns = true };
+        await second.WelcomeAsync();
+
+        await first.AskAsync(new HelperCommand.ReleaseBlock());
+
+        Assert.Equal([State(TunnelState.Off, BlockState.Off)], await LookAsync(second, happened => happened is HelperEvent.StateChanged));
+    }
+
+    /// <summary>Else the block would keep the next tunnel away from Tor, and nobody would mend it.</summary>
+    [Fact]
+    public async Task The_block_of_another_helper_that_has_ended_is_looked_after_by_the_next_tunnel()
+    {
+        await using var first = new HelperLab();
+        await first.WelcomeAsync();
+        await first.StartBlockedAsync();
+        await using var second = new HelperLab { Root = first.Root, Computer = first.Computer, TimeRuns = true };
+        await second.WelcomeAsync();
+        await first.EndAppAsync();
+        first.Computer.Block.Standing = first.Computer.Block.Standing! with { Adapter = 5 };
+
+        await second.StartAsync();
+        Assert.Equal(FakeBlock.Adapter, first.Computer.Block.Standing.Adapter);
+
+        first.Computer.Block.Missing = "A filter is missing.";
+        await LookAsync(second, happened => happened is HelperEvent.StateChanged { State.Blocking: BlockState.On });
+        Assert.Null(first.Computer.Block.Missing);
+    }
+
     [Fact]
     public async Task A_damaged_block_is_told_and_mended()
     {
@@ -288,6 +396,61 @@ public sealed class HelperBlockTests
         Assert.Single(lab.Computer.Block.Standing!.Only!.Programs);
     }
 
+    /// <summary>Until the tunnel is back it would be outside, and nobody looks meanwhile.</summary>
+    [Fact]
+    public async Task A_chosen_program_that_has_just_started_is_closed_in_before_a_tunnel_that_ended_comes_back()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        await lab.StartBlockedAsync(SomeApps(new AppRoute(new(MatchKind.Name, "chat"), TrafficPath.Tor, null)));
+        var closed = new List<string[]>();
+        lab.Computer.WhenStarted = () =>
+        {
+            closed.Add(lab.Computer.Block.Standing!.Only!.Programs);
+            lab.Computer.Programs.Runs.Add("/opt/other/chat");
+        };
+
+        lab.Computer.Programs.Runs.Add("/opt/chat");
+        lab.Computer.Core!.End(1);
+        await lab.HearUntilAsync(happened => happened is HelperEvent.StateChanged { State: { Tunnel: TunnelState.Running, Blocking: BlockState.On } });
+
+        Assert.Single(Assert.Single(closed));
+        Assert.Equal(2, lab.Computer.Block.Standing!.Only!.Programs.Length);
+    }
+
+    /// <summary>What closes the whole computer stays like that until somebody gets another block.</summary>
+    [Fact]
+    public async Task A_refused_change_to_some_apps_opens_nothing_for_the_others()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        await lab.StartBlockedAsync();
+        lab.Computer.Block.TakesNothing = true;
+        Assert.IsType<HelperEvent.Failed>((await lab.AskAsync(StartBlocked(SomeApps(new AppRoute(new(MatchKind.Name, "chat"), TrafficPath.Tor, null)))))[^1]);
+        (lab.Computer.Block.TakesNothing, lab.Computer.Block.Missing) = (false, "A filter is missing.");
+
+        await LookAsync(lab, happened => happened is HelperEvent.StateChanged { State.Blocking: BlockState.On });
+
+        Assert.Null(lab.Computer.Block.Standing!.Only);
+    }
+
+    /// <summary>The block comes first, so nothing is outside while the old tunnel program makes room for the new one.</summary>
+    [Fact]
+    public async Task A_tunnel_goes_on_if_the_block_of_the_next_one_does_not_stand()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        await lab.StartAsync();
+        var core = lab.Computer.Core!;
+        lab.Computer.Block.TakesNothing = true;
+
+        var said = await lab.AskAsync(StartBlocked(HelperLab.Plan()));
+
+        Assert.Equal(HelperProblem.BlockNotConfirmed, Assert.IsType<HelperEvent.Failed>(Assert.Single(said)).Problem);
+        Assert.False(core.WasKilled);
+        Assert.Same(core, lab.Computer.Core);
+    }
+
     [Fact]
     public async Task The_app_hears_that_only_some_programs_are_blocked()
     {
@@ -322,6 +485,10 @@ public sealed class HelperBlockTests
 
         await lab.StartBlockedAsync(closed);
         await lab.StartBlockedAsync();
+        Assert.False(lab.Computer.Block.IsHomeOfMachinesClosed);
+
+        // A machine is no chosen program, so it goes on like all the others.
+        await lab.StartBlockedAsync(SomeApps() with { AllowLocalNetwork = false });
         Assert.False(lab.Computer.Block.IsHomeOfMachinesClosed);
     }
 

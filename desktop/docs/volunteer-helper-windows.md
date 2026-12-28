@@ -96,7 +96,20 @@ netsh wfp show filters file=- | Select-String OnionHop
 Get-NetRoute -InterfaceIndex 1 | Where-Object DestinationPrefix -like '*/1'
 ```
 
-## 6. A computer without IPv6
+## 6. Linux inside Windows
+
+Only for somebody who has WSL 2 already. On GitHub it worked in some runs, and in others the whole test machine went silent.
+Nobody knows yet whether OnionHop had to do with that, so please save your work first.
+
+| Do | Should happen |
+| --- | --- |
+| Start Linux, then turn on the tunnel, and open a page in Linux | It loads, and check.torproject.org says that it comes through Tor. |
+| Leave both on for half an hour and use the computer | Windows stays usable, and pages load in Windows and in Linux. |
+| Turn off the tunnel | Pages load in both without Tor. |
+
+If the computer stops answering or loses the internet, write down when that was and what you had done just before.
+
+## 7. A computer without IPv6
 
 Only for somebody who has switched IPv6 off in Windows (the value `DisabledComponents`) or wants to do it for this test. It
 needs a restart, so GitHub cannot try it.

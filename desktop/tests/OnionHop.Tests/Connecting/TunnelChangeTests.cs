@@ -43,6 +43,24 @@ public sealed class TunnelChangeTests
         Assert.Single(bench.Engine.Starts);
     }
 
+    /// <summary>It goes only when the new tunnel stands, so nothing was outside and nothing of that kind is said.</summary>
+    [Fact]
+    public async Task A_block_that_is_switched_off_while_connected_goes_after_the_new_tunnel_stands()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Blocked);
+        await bench.RunUntilAsync(shot => shot.Tunnel == TunnelCarrying.Yes, step: 0);
+        var (before, shown) = (bench.Calls.All.Length, bench.Shown.Length);
+
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.Whole));
+
+        Assert.False((await bench.UntilTunnelIsBackAsync(shown)).TrafficBlocked);
+        Assert.False(bench.Helper.IsBlocking);
+        string[] steps = ["start tunnel", "release block"];
+        Assert.Equal(steps, bench.Calls.All[before..].Where(steps.Contains));
+        Assert.Equal(ConnectionNotices.None, bench.Service.Current.Notices);
+    }
+
     /// <summary>Between two plans programs can be outside. The page must not call that fine, also not while there is no Tor.</summary>
     [Theory]
     [InlineData(false)]

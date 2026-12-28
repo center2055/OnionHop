@@ -44,6 +44,9 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
 
     public List<RoutingPlan> Plans { get; } = [];
 
+    /// <summary>It is ended by force when its block has just come up, and nobody has heard of that yet.</summary>
+    public bool DiesBeforeItSpeaks { get; set; }
+
     /// <summary>What an earlier helper has left of its tunnel on the computer.</summary>
     public bool HasLeft { get; set; }
 
@@ -104,6 +107,13 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
     public async Task<Reason?> StartAsync(RoutingPlan plan, bool block, CancellationToken cancel)
     {
         Plans.Add(plan);
+        if (DiesBeforeItSpeaks)
+        {
+            LeaveBlock();
+            Lose(new Reason(ReasonCode.TunnelStopped, "The helper has ended."));
+            return _whyGone;
+        }
+
         var blocking = block ? BlockState.On : _state.Blocking;
         _state = _state with { BlocksOnlyApps = plan.Default != TrafficPath.Tor };
         if (_state.Blocking == BlockState.Off) WasOpen = false;

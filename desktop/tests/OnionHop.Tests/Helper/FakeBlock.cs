@@ -20,6 +20,15 @@ internal sealed class FakeBlock(FakeComputer computer) : IBlock
     /// <summary>It says that it has put the block up, and there is nothing.</summary>
     public bool OnlySaysSo { get; set; }
 
+    /// <summary>The filters stand, and then something else goes wrong.</summary>
+    public bool FailsHalfway { get; set; }
+
+    /// <summary>The filters are taken, and then Windows says nothing more about them.</summary>
+    public bool FallsSilent { get; set; }
+
+    /// <summary>By which an app without rights finds the block.</summary>
+    public bool HasSign { get; private set; }
+
     public bool KeepsEverything { get; set; }
 
     public bool CannotBeRead { get; set; }
@@ -35,10 +44,13 @@ internal sealed class FakeBlock(FakeComputer computer) : IBlock
     public void Set(BlockRequest request)
     {
         computer.Calls.Add($"block with adapter {request.Adapter}");
+        HasSign = true;
         if (TakesNothing) throw new IOException("The service of the filters does not run.");
         Requests.Add(request);
         if (OnlySaysSo) return;
-        (Standing, Missing) = (request, null);
+        (Standing, Missing) = (request, FailsHalfway ? "A spare route is missing." : null);
+        if (FailsHalfway) throw new IOException("Windows takes no route.");
+        CannotBeRead |= FallsSilent;
     }
 
     public BlockReport Read()
@@ -54,7 +66,7 @@ internal sealed class FakeBlock(FakeComputer computer) : IBlock
     {
         computer.Calls.Add("remove the block");
         if (KeepsEverything) throw new IOException("The filters are held by another program.");
-        (Standing, Missing) = (null, null);
+        (Standing, Missing, HasSign) = (null, null, false);
     }
 
     public ulong FindAdapter(string name) => computer.HasAdapter(name) ? Adapter : 0;

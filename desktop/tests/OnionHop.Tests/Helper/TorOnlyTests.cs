@@ -166,6 +166,21 @@ public sealed class TorOnlyTests
         Assert.Equal(before, lab.Computer.Firewall.Lines);
     }
 
+    /// <summary>"On" is what can be read afterwards, and not that every command has worked.</summary>
+    [Fact]
+    public async Task A_firewall_that_lets_others_out_all_the_same_is_told_and_left_as_it_was()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        lab.Computer.Firewall.OnlySaysSo = true;
+        var before = lab.Computer.Firewall.Lines;
+
+        Assert.Equal("The firewall still lets other programs out.", (await RefusedAsync(lab, On)).Detail);
+
+        Assert.Equal(before, lab.Computer.Firewall.Lines);
+        Assert.Null(lab.Computer.Firewall.Record);
+    }
+
     [Fact]
     public async Task A_firewall_that_is_switched_off_is_told_before_anything_is_changed()
     {
@@ -178,17 +193,58 @@ public sealed class TorOnlyTests
         Assert.Equal(["ask"], CallsOf(lab));
     }
 
+    [Theory]
+    [InlineData("open")]
+    [InlineData("others on")]
+    public async Task What_cannot_be_put_back_is_told_and_stays_written_down(string fails)
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        var before = lab.Computer.Firewall.Lines;
+        await SwitchAsync(lab, On);
+        lab.Computer.Firewall.Fails = fails;
+
+        Assert.Equal(HelperProblem.NotUndone, (await RefusedAsync(lab, Off)).Problem);
+
+        Assert.NotNull(lab.Computer.Firewall.Record);
+        lab.Computer.Firewall.Fails = null;
+        await SwitchAsync(lab, Off);
+        Assert.Equal(before, lab.Computer.Firewall.Lines);
+    }
+
+    /// <summary>One thing that Windows does not take back must not keep the other programs locked out.</summary>
     [Fact]
-    public async Task What_cannot_be_put_back_is_told_and_stays_written_down()
+    public async Task The_rules_of_others_come_back_also_if_something_else_does_not()
     {
         await using var lab = new HelperLab();
         await lab.WelcomeAsync();
         await SwitchAsync(lab, On);
         lab.Computer.Firewall.Fails = "open";
 
-        Assert.Equal(HelperProblem.NotUndone, (await RefusedAsync(lab, Off)).Problem);
+        await RefusedAsync(lab, Off);
 
-        Assert.NotNull(lab.Computer.Firewall.Record);
+        Assert.Equal([true, true, false], lab.Computer.Firewall.Others.Values);
+    }
+
+    /// <summary>For example after an update with other programs. Whoever has closed his computer does not want it opened by a mistake.</summary>
+    [Theory]
+    [InlineData("allow")]
+    [InlineData("others off")]
+    [InlineData("close")]
+    public async Task A_mode_that_is_on_stays_on_if_switching_it_on_again_fails(string fails)
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        var before = lab.Computer.Firewall.Lines;
+        await SwitchAsync(lab, On);
+        lab.Computer.Firewall.Fails = fails;
+
+        Assert.Equal(HelperProblem.TorOnlyRefused, (await RefusedAsync(lab, On)).Problem);
+
+        Assert.Equal(TorOnlyState.On, lab.Computer.Firewall.TorOnly);
+        lab.Computer.Firewall.Fails = null;
+        await SwitchAsync(lab, Off);
+        Assert.Equal(before, lab.Computer.Firewall.Lines);
     }
 
     /// <summary>The Windows firewall refuses rules with short paths below the folder of a user (#96).</summary>

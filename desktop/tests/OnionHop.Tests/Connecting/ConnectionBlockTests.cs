@@ -89,6 +89,23 @@ public sealed class ConnectionBlockTests
         Assert.Equal(1, bench.Calls.All.Count(call => call == "release block"));
     }
 
+    /// <summary>It came after the look at the start: another OnionHop was killed only then. Without its tunnel nothing would reach Tor.</summary>
+    [Fact]
+    public async Task A_block_that_only_the_helper_has_found_goes_before_Tor_starts()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Helper.OnCall = (call, _) =>
+        {
+            if (call == "ask for rights") bench.Helper.LeaveBlock();
+            return Task.CompletedTask;
+        };
+
+        Assert.False((await bench.ConnectedAsync(ConnectionBench.Whole)).TrafficBlocked);
+
+        Assert.Equal(["ask for rights", "release block", "start Tor"], bench.Calls.All.Take(3));
+        Assert.False(bench.Helper.IsBlocking);
+    }
+
     [Fact]
     public async Task An_old_block_also_goes_away_if_the_user_cancels_the_next_connect_early()
     {
