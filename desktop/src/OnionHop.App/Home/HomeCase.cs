@@ -107,7 +107,7 @@ internal sealed record HomeCase(Snapshot Now, AppSettings Settings, HomeFacts Fa
     /// <summary>The rules for whole countries and kinds of websites do nothing yet, so nothing goes past Tor because of them either.</summary>
     public bool LacksLists => Facts.Unused.Any(unused => unused.Why == WhyUnused.ListsComeLater);
 
-    /// <summary>What this version cannot do yet: on Windows only the block, elsewhere the whole tunnel.</summary>
+    /// <summary>What this version cannot do yet: on Windows only the block, on macOS the whole tunnel. Linux has both.</summary>
     public bool LacksOnlyBlock => Facts.System == SystemKind.Windows;
 
     /// <summary>The block also stands while connected, but as long as the tunnel does too it stops nothing that anybody wants.</summary>

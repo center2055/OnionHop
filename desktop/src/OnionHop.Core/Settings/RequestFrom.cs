@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
+using OnionHop.Core.Runtime;
 using OnionHop.Core.Storage;
 using OnionHop.Tunnel;
 
@@ -58,8 +59,9 @@ public static class RequestFrom
     /// <param name="settings">With the login for the proxy, as <see cref="UserData"/> gives it.</param>
     /// <param name="own">The user's own bridges.</param>
     /// <param name="cards">The network adapters. Only asked if Tor is shared on one of them.</param>
+    /// <param name="system">On which system. Null: this one.</param>
     /// <exception cref="ReasonException">Two choices contradict each other, or something is missing that was chosen.</exception>
-    public static SettledRequest Settings(AppSettings settings, OwnBridges own, Func<IEnumerable<NetworkCard>> cards)
+    public static SettledRequest Settings(AppSettings settings, OwnBridges own, Func<IEnumerable<NetworkCard>> cards, SystemKind? system = null)
     {
         var unused = ImmutableArray.CreateBuilder<UnusedSetting>();
         var coverage = CoverageOf(settings);
@@ -69,7 +71,7 @@ public static class RequestFrom
             bridges,
             RouteOf(settings, bridges.Policy, unused),
             settings.Get(SettingsRegistry.Engine),
-            Block: settings.Get(SettingsRegistry.Block) && coverage is Coverage.SomeApps or Coverage.WholeComputer,
+            Block: settings.Get(SettingsRegistry.Block) && CanBlockFor(coverage, system ?? Systems.Current),
             ShareOf(settings, cards),
             ProxyOf(settings),
             SitesOf(settings, hasTunnel: coverage is Coverage.SomeApps or Coverage.WholeComputer, unused),
@@ -91,6 +93,9 @@ public static class RequestFrom
         if (request is { Engine: TorEngineKind.ArtiHop, Expert.Tor.Ipv6: not null }) unused.Add(new(SettingsRegistry.TorIpv6, WhyUnused.ArtiHopDecides));
         return new SettledRequest(request, unused.ToImmutable());
     }
+
+    /// <summary>Only Windows knows from which program a connection comes when it decides whether to block it. Elsewhere it is all or nothing.</summary>
+    private static bool CanBlockFor(Coverage coverage, SystemKind system) => coverage is Coverage.WholeComputer || (coverage is Coverage.SomeApps && system == SystemKind.Windows);
 
     private static Coverage CoverageOf(AppSettings settings) => (settings.Get(SettingsRegistry.Coverage), settings.Get(SettingsRegistry.ProxyScope)) switch
     {

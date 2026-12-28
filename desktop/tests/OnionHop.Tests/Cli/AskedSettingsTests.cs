@@ -44,7 +44,7 @@ public sealed class AskedSettingsTests
         Assert.Equal(new Coverage.Browser(SocksOnly: false), Over(New.WithAnswered()));
         Assert.Equal(new Coverage.Browser(SocksOnly: true), Over(New.WithImported([])));
 
-        static Coverage Over(AppSettings saved) => Request(AskedSettings.Over(saved, ImmutableDictionary<string, string>.Empty)).Coverage;
+        static Coverage Over(AppSettings saved) => Request(AskedSettings.Over(saved, ImmutableDictionary<string, string>.Empty, Systems.Current)).Coverage;
     }
 
     [Theory]
@@ -59,13 +59,26 @@ public sealed class AskedSettingsTests
         Assert.Equal(note, string.Join('\n', asked.Notes));
     }
 
-    /// <summary>The command line of 3.13 had no block. Whoever expects one from the app has to know.</summary>
+    /// <summary>The block for Windows comes with step 19. Whoever expects one has to know.</summary>
     [Fact]
-    public void A_tunnel_from_the_command_line_blocks_nothing_and_says_so()
+    public void On_Windows_a_tunnel_from_the_command_line_blocks_nothing_and_says_so()
     {
-        var asked = Ask("--mode tun", "");
+        var asked = Ask("--mode tun", "", SystemKind.Windows);
         Assert.False(Request(asked).Block);
         Assert.StartsWith("Nothing is blocked here", Assert.Single(asked.Notes), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("--mode tun", "", true, "")]
+    [InlineData("--mode tun", "protection.block=off", false, "")]
+    [InlineData("--mode tun --block off", "", false, "")]
+    [InlineData("--mode tun --block on", "protection.block=off", true, "")]
+    [InlineData("--mode proxy --block on", "", false, "--block counts only with --mode tun.")]
+    public void On_Linux_the_block_is_the_one_of_the_settings_or_of_this_one_option(string words, string saved, bool blocks, string note)
+    {
+        var asked = Ask(words, saved, SystemKind.Linux);
+        Assert.Equal(blocks, Request(asked).Block);
+        Assert.Equal(note, string.Join('\n', asked.Notes));
     }
 
     /// <summary>A script must not suddenly need the rights of an administrator, but the user has to know that less goes through Tor.</summary>
@@ -249,14 +262,14 @@ public sealed class AskedSettingsTests
     public void Everything_else_stays_as_in_the_app_89()
     {
         var saved = Saved("proxy.scope=system;proxy.socksPort=9150;connect.timeout=60;tor.padding=on;bridges.country=IR;protection.block=off;proxy.scope=socks");
-        Assert.Equal(saved, AskedSettings.Over(saved, ImmutableDictionary<string, string>.Empty).Settings);
+        Assert.Equal(saved, AskedSettings.Over(saved, ImmutableDictionary<string, string>.Empty, Systems.Current).Settings);
     }
 
-    private static Asked Ask(string words, string saved)
+    private static Asked Ask(string words, string saved, SystemKind? system = null)
     {
         var read = ConnectOptions.Read(words.Split(' ', StringSplitOptions.RemoveEmptyEntries), ConnectOptions.All);
         Assert.Null(read.Problem);
-        return AskedSettings.Over(Saved(saved), read.Given);
+        return AskedSettings.Over(Saved(saved), read.Given, system ?? Systems.Current);
     }
 
     private static AppSettings Saved(string settings) => settings.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(pair => pair.Split('=', 2))

@@ -81,7 +81,7 @@ public sealed class CommandLineTunnelTests : IAsyncLifetime
 
     [Theory]
     [InlineData(ReasonCode.AdminDeclined, "Say yes when the system asks, or use --mode proxy")]
-    [InlineData(ReasonCode.NoRightsHere, "Start this in a terminal that runs as administrator, or use --mode proxy")]
+    [InlineData(ReasonCode.NoRightsHere, "Start this with sudo, on Windows in a terminal that runs as administrator, or use --mode proxy")]
     public async Task Without_rights_one_sentence_says_what_to_do(ReasonCode code, string help)
     {
         _bench.Connection.Helper.AnswerToPermission = new Reason(code);

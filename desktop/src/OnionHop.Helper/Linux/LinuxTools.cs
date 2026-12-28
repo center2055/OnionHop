@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Helper.Linux;
 
@@ -30,15 +31,12 @@ internal sealed class LinuxTools : ILinuxTools
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
 
-    /// <summary>The last one is where NixOS has everything.</summary>
-    private static readonly string[] Folders = ["/usr/sbin", "/usr/bin", "/sbin", "/bin", "/run/current-system/sw/bin"];
-
     /// <summary>What a tool says is read, so it always has to be in the same language.</summary>
-    public static IReadOnlyDictionary<string, string> Variables { get; } = new Dictionary<string, string> { ["PATH"] = string.Join(':', Folders), ["LC_ALL"] = "C" };
+    public static IReadOnlyDictionary<string, string> Variables { get; } = new Dictionary<string, string> { ["PATH"] = string.Join(':', LinuxFolders.OfTools), ["LC_ALL"] = "C" };
 
     public ToolAnswer? Run(string tool, IReadOnlyList<string> arguments, string input = "")
     {
-        if (Find(tool) is not { } program) return null;
+        if (LinuxFolders.ToolNamed(tool) is not { } program) return null;
         var start = new ProcessStartInfo(program, arguments)
         {
             WorkingDirectory = "/",
@@ -67,9 +65,7 @@ internal sealed class LinuxTools : ILinuxTools
     }
 
     public IDisposable? Follow(string tool, IReadOnlyList<string> arguments, Action<string> line) =>
-        Find(tool) is { } program ? new Followed(new ChildProgram(program, arguments, "/", line, Variables)) : null;
-
-    private static string? Find(string tool) => Folders.Select(folder => Path.Combine(folder, tool)).FirstOrDefault(File.Exists);
+        LinuxFolders.ToolNamed(tool) is { } program ? new Followed(new ChildProgram(program, arguments, "/", line, Variables)) : null;
 
     private sealed class Followed(ChildProgram program) : IDisposable
     {

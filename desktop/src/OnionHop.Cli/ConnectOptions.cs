@@ -53,6 +53,7 @@ internal static class ConnectOptions
             "lan-interface", "the name or the address of a network adapter", text => text.Equals("auto", StringComparison.OrdinalIgnoreCase) ? null : text,
             "the same, but only on this adapter, for example wlan0"),
         Option.Choice("tun-stack", "gvisor, mixed or system", ["gvisor", "mixed", "system", "auto"], "who handles the packets of the tunnel"),
+        Option.Switch("block", "stop everything that does not go through the tunnel, also while Tor is away. Only with --mode tun"),
         Option.Switch("hold", "keep running until you end it. Off: only try whether it connects"),
         Option.Switch("json", "one JSON object for each change, for scripts"),
         Option.Choice("tun-core", "sing-box", ["sing-box|singbox", "xray"], "") with

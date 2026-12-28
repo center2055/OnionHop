@@ -61,8 +61,8 @@ internal static class HomePicks
     {
         var settings = home.Settings;
 
-        // The sentence above asks for the block to be switched off then, so its switch has to be here.
-        var mode = home.LacksOnlyBlock && home.Facts.NotTaken == ReasonCode.NotInThisVersion ? settings.Get(SettingsRegistry.Coverage) : home.Mode;
+        // The sentence above speaks of the block then, so its switch has to be here.
+        var mode = home.Facts.NotTaken == ReasonCode.NoFirewallTool || (home.LacksOnlyBlock && home.Facts.NotTaken == ReasonCode.NotInThisVersion) ? settings.Get(SettingsRegistry.Coverage) : home.Mode;
         if (mode == CoverageMode.Browser)
         {
             var place = HomeText.PlaceOfPort(settings.Get(SettingsRegistry.SocksPort));
@@ -74,9 +74,9 @@ internal static class HomePicks
         // Only Windows knows from which program a connection comes when it decides whether to block it.
         if (mode == CoverageMode.Apps && home.Facts.System != SystemKind.Windows) return new HomeSwitch(IsBlock: true, texts["protect.block"], texts["protect.blockNot"], IsOn: false, CanChange: false);
 
-        // It is on for everybody from the start, but the block only comes with step 19. Only one that stands is promised.
+        // It is on for everybody from the start, but the block for Windows only comes with step 19. Only one that stands is promised there.
         var isOn = settings.Get(SettingsRegistry.Block);
-        return new HomeSwitch(IsBlock: true, texts["protect.block"], texts[!isOn ? "protect.blockOff" : home.Now.TrafficBlocked ? "protect.blockHint" : "protect.blockLater"], isOn);
+        return new HomeSwitch(IsBlock: true, texts["protect.block"], texts[!isOn ? "protect.blockOff" : home.Now.TrafficBlocked || !home.LacksOnlyBlock ? "protect.blockHint" : "protect.blockLater"], isOn);
     }
 
     public static ImmutableArray<Choice> Modes(Texts texts) =>

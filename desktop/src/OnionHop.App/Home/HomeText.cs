@@ -185,6 +185,7 @@ internal static class HomeText
             ReasonCode.UpstreamProxyFailed => Both(NameOf(code), $"{settings.Get(SettingsRegistry.UpstreamAddress)!.Host}:{settings.Get(SettingsRegistry.UpstreamAddress)!.Port}"),
             ReasonCode.PortBusy => Both(NameOf(code), settings.Get(SettingsRegistry.SocksPort)),
             ReasonCode.NotInThisVersion when home.LacksOnlyBlock => Both($"{NameOf(code)}Block", texts["protect.block"]),
+            ReasonCode.NoFirewallTool => Both(NameOf(code), texts["protect.block"]),
             _ => Both(NameOf(code)),
         };
 

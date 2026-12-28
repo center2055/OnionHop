@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using OnionHop.Cli;
+using OnionHop.Core.Runtime;
 using OnionHop.Tests.Bridges;
 
 namespace OnionHop.Tests.Cli;
@@ -43,7 +44,7 @@ public sealed class OptionTests
         {
             var read = ConnectOptions.Read(words, ConnectOptions.All);
             Assert.Null(read.Problem);
-            Assert.Null(AskedSettings.Over(AskedSettingsTests.New, read.Given).Problem);
+            Assert.Null(AskedSettings.Over(AskedSettingsTests.New, read.Given, Systems.Current).Problem);
         }
     });
 

@@ -89,15 +89,18 @@ public sealed class HomeNoticesTests
         Assert.Equal("Your computer goes through Tor", Homes.Show(Homes.Connected(All), Homes.Settings(CoverageMode.Computer).With(SettingsRegistry.Block, false)).Headline);
     }
 
-    /// <summary>The switch is on for everybody from the start, but the block comes with step 19. Only one that stands may be promised.</summary>
+    [Fact]
+    public void On_Linux_the_switch_has_its_block_from_the_start() =>
+        Assert.Equal("Kill switch. Nothing leaves without Tor by accident.", Homes.Show(Snapshots.Off, Homes.Settings(CoverageMode.Computer), facts: Homes.Facts with { System = SystemKind.Linux }).Protection.Hint);
+
+    /// <summary>The switch is on for everybody from the start, but the block for Windows comes with step 19. Only one that stands may be promised.</summary>
     [Theory]
-    [InlineData(CoverageMode.Computer, SystemKind.Windows)]
-    [InlineData(CoverageMode.Apps, SystemKind.Windows)]
-    [InlineData(CoverageMode.Computer, SystemKind.Linux)]
-    public void A_switch_that_is_on_does_not_promise_a_block_that_this_version_does_not_have(CoverageMode mode, SystemKind system)
+    [InlineData(CoverageMode.Computer)]
+    [InlineData(CoverageMode.Apps)]
+    public void A_switch_that_is_on_does_not_promise_a_block_that_this_version_does_not_have(CoverageMode mode)
     {
         const string Nothing = "Kill switch. This preview does not have it yet, so nothing is blocked.";
-        var (settings, facts) = (Homes.Settings(mode).With(SettingsRegistry.Block, true), Homes.Facts with { System = system });
+        var (settings, facts) = (Homes.Settings(mode).With(SettingsRegistry.Block, true), Homes.Facts with { System = SystemKind.Windows });
         var on = Homes.Connected(mode == CoverageMode.Apps ? new Coverage.SomeApps(Homes.Apps) : All);
 
         Assert.Equal(Nothing, Homes.Show(Snapshots.Off, settings, facts: facts).Protection.Hint);
@@ -109,7 +112,7 @@ public sealed class HomeNoticesTests
     /// <summary>The block is still switched on, and that is why the change was not taken.</summary>
     [Theory]
     [InlineData(SystemKind.Windows, "“Block the internet if Tor drops” comes in a later version, so switch it off for now. The connection goes on as before.", true)]
-    [InlineData(SystemKind.Linux, "“Whole computer” comes in a later version. The connection goes on as before.", false)]
+    [InlineData(SystemKind.MacOS, "“Whole computer” comes in a later version. The connection goes on as before.", false)]
     public void A_wish_for_a_tunnel_that_cannot_be_had_yet_says_what_is_missing(SystemKind system, string sentence, bool hasBlock)
     {
         var facts = Homes.Facts with { System = system, NotTaken = ReasonCode.NotInThisVersion };

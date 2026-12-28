@@ -148,11 +148,20 @@ public sealed class TunnelPlannerTests
         Assert.Equal(new Reason(ReasonCode.TunnelStartFailed, "The plan is refused: PacketSize"), error.Reason);
     }
 
+    /// <summary>Whoever has asked for the block must not find out later that there is none. Without that wish nothing is missing.</summary>
+    [Fact]
+    public void A_Linux_without_a_firewall_program_is_told_before_the_connect()
+    {
+        Assert.Equal(ReasonCode.NoFirewallTool, TunnelPlanner.WhyNot(ConnectionBench.Blocked, SystemKind.Linux, canBlock: false)?.Code);
+        Assert.Null(TunnelPlanner.WhyNot(ConnectionBench.Whole, SystemKind.Linux, canBlock: false));
+    }
+
     [Theory]
     [InlineData("whole", SystemKind.Windows, null)]
-    [InlineData("whole", SystemKind.Linux, ReasonCode.NotInThisVersion)]
+    [InlineData("whole", SystemKind.Linux, null)]
     [InlineData("whole", SystemKind.MacOS, ReasonCode.NotInThisVersion)]
     [InlineData("block", SystemKind.Windows, ReasonCode.NotInThisVersion)]
+    [InlineData("block", SystemKind.Linux, null)]
     [InlineData("many rules", SystemKind.Windows, ReasonCode.TunnelStartFailed)]
     [InlineData("proxy here", SystemKind.Windows, ReasonCode.UpstreamProxyInsideTunnel)] // (#80)
     [InlineData("proxy by name", SystemKind.Windows, ReasonCode.UpstreamProxyInsideTunnel)]
@@ -173,7 +182,7 @@ public sealed class TunnelPlannerTests
             "proxy elsewhere" => whole with { UpstreamProxy = At("192.0.2.50") },
             _ => whole,
         };
-        Assert.Equal(expected, TunnelPlanner.WhyNot(request, system)?.Code);
+        Assert.Equal(expected, TunnelPlanner.WhyNot(request, system, canBlock: true)?.Code);
 
         static UpstreamProxy At(string host) => new(UpstreamProxyKind.Socks5, host, 1080, null, null);
     }

@@ -3,6 +3,7 @@ using OnionHop.Core.Log;
 using OnionHop.Platform.Linux;
 using OnionHop.Platform.Proxy;
 using OnionHop.Platform.Windows;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Platform;
 
@@ -28,7 +29,7 @@ public sealed class ThisComputer : IDisposable
         _systemProxy = SystemProxy.OfThisComputer(ProgramsFolder.Of(preview: false), time);
         Parts = new ComputerParts(
             package, ProgramsFolder.Of(preview), _systemProxy, _network, SystemProxy.IsListening, OldVersion.IsOpen, SystemLanguages.Read(),
-            Environment.ProcessPath ?? "", RealPath, ChildPrograms.TieToUs, time,
+            Environment.ProcessPath ?? "", RealPath, () => !OperatingSystem.IsLinux() || LinuxFolders.HasFirewallTool, ChildPrograms.TieToUs, time,
             line => log(redactor.Clean(line)));
     }
 

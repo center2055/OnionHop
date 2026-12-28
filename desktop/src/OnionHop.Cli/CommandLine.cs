@@ -4,6 +4,7 @@ using OnionHop.Core;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
+using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
 using OnionHop.Core.Storage;
 
@@ -138,7 +139,7 @@ internal sealed class CommandLine(CommandLineParts parts)
         if (Now.State is not (ConnectionState.Off or ConnectionState.Failed)) return Refuse("There is a connection already. Type disconnect first.");
 
         if (await OpenDataAsync() is not { } data) return Refuse("Nothing was connected.");
-        var asked = AskedSettings.Over(data.Settings.Current, options.Given);
+        var asked = AskedSettings.Over(data.Settings.Current, options.Given, Systems.Current);
         if (asked.Problem is { } problem) return Refuse($"{problem} Nothing was connected.", WrongUsage);
         foreach (var note in asked.Notes) _terminal.Warn(note);
         if (Settle(asked.Settings, data) is not { } request) return Failure;

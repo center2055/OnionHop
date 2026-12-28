@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
 
 namespace OnionHop.Cli;
@@ -17,7 +18,10 @@ internal sealed record Asked(AppSettings Settings, ImmutableArray<string> Notes,
 /// </summary>
 internal static class AskedSettings
 {
-    public static Asked Over(AppSettings saved, IReadOnlyDictionary<string, string> given)
+    /// <param name="saved">As the user has set it.</param>
+    /// <param name="given">The options that were typed.</param>
+    /// <param name="system">On which system.</param>
+    public static Asked Over(AppSettings saved, IReadOnlyDictionary<string, string> given, SystemKind system)
     {
         if (given.GetValueOrDefault("lan") == Option.Off && given.ContainsKey("lan-interface"))
         {
@@ -25,7 +29,7 @@ internal static class AskedSettings
         }
 
         var notes = ImmutableArray.CreateBuilder<string>();
-        var settings = WithCoverage(saved, given, notes);
+        var settings = WithCoverage(saved, given, system, notes);
         settings = WithBridges(settings, given, notes);
         settings = WithRoute(settings, given, notes);
 
@@ -52,17 +56,23 @@ internal static class AskedSettings
         return new Asked(settings, notes.ToImmutable());
     }
 
-    private static AppSettings WithCoverage(AppSettings settings, IReadOnlyDictionary<string, string> given, ImmutableArray<string>.Builder notes)
+    private static AppSettings WithCoverage(AppSettings settings, IReadOnlyDictionary<string, string> given, SystemKind system, ImmutableArray<string>.Builder notes)
     {
         var scope = given.GetValueOrDefault("proxy-scope");
         if (given.GetValueOrDefault("mode") == "tun")
         {
             if (scope is not null) notes.Add("--proxy-scope does not count with --mode tun: the tunnel carries all programs.");
 
-            // As in 3.13, where the command line never blocked anything.
-            if (settings.Get(SettingsRegistry.Block)) notes.Add("Nothing is blocked here while Tor or the tunnel is away. Programs can get out past Tor then.");
-            return settings.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.Block, false);
+            settings = settings.With(SettingsRegistry.Coverage, CoverageMode.Computer);
+            if (given.TryGetValue("block", out var blocks)) return settings.With(SettingsRegistry.Block, blocks == Option.On);
+
+            // The setting is on for everybody from the start, and the block for Windows comes with step 19.
+            if (system != SystemKind.Windows || !settings.Get(SettingsRegistry.Block)) return settings;
+            notes.Add("Nothing is blocked here while Tor or the tunnel is away. Programs can get out past Tor then.");
+            return settings.With(SettingsRegistry.Block, false);
         }
+
+        if (given.GetValueOrDefault("block") == Option.On) notes.Add("--block counts only with --mode tun.");
 
         // Scripts rely on the proxy where nothing is said, and a tunnel needs rights that a script does not have.
         if (!given.ContainsKey("mode") && settings.Get(SettingsRegistry.Coverage) != CoverageMode.Browser)

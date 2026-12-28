@@ -20,11 +20,15 @@ internal static class TunnelPlanner
     private static IPEndPoint DnsThroughTor => IPEndPoint.Parse("1.1.1.1:443");
 
     /// <summary>What the tunnel cannot do, known before anything starts. Null: it can be tried.</summary>
-    public static Reason? WhyNot(ConnectionRequest request, SystemKind system)
+    /// <param name="request">What was asked for.</param>
+    /// <param name="system">On which system.</param>
+    /// <param name="canBlock">Whether there is a program here that can block the internet.</param>
+    public static Reason? WhyNot(ConnectionRequest request, SystemKind system, bool canBlock)
     {
-        // Linux follows in step 20, macOS in step 21, the block in step 19.
-        if (system != SystemKind.Windows) return new Reason(ReasonCode.NotInThisVersion, "The tunnel on this system. Programs that use a proxy can go through Tor here");
-        if (request.Block) return new Reason(ReasonCode.NotInThisVersion, "To block the internet while Tor is away. Switch this off to connect");
+        // macOS follows in step 21, the block for Windows in step 19.
+        if (system == SystemKind.MacOS) return new Reason(ReasonCode.NotInThisVersion, "The tunnel on this system. Programs that use a proxy can go through Tor here");
+        if (request.Block && system == SystemKind.Windows) return new Reason(ReasonCode.NotInThisVersion, "To block the internet while Tor is away. Switch this off to connect");
+        if (request.Block && !canBlock) return new Reason(ReasonCode.NoFirewallTool);
         if (AppsOf(request.Coverage).Length + request.Sites.Length > PlanCheck.MaxEntries) return new Reason(ReasonCode.TunnelStartFailed, $"There are more than {PlanCheck.MaxEntries} rules for programs and sites");
         return RunsIntoTunnel(request) ? new Reason(ReasonCode.UpstreamProxyInsideTunnel) : null;
     }

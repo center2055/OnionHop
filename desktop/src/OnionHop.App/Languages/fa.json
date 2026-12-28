@@ -139,7 +139,7 @@
   "reason.systemProxyNotSet": "مرورگر شما تنظیم نشد",
   "explain.systemProxyNotSet": "سیستم پروکسی را نپذیرفت. می‌توانید خودتان آن را وارد کنید.",
   "reason.noFirewallTool": "اینجا نمی‌توان چیزی را مسدود کرد",
-  "explain.noFirewallTool": "لینوکس برای این کار به nftables یا iptables نیاز دارد. یکی از آن‌ها را نصب کنید.",
+  "explain.noFirewallTool": "ممکن است برنامه‌ها بدون Tor وصل شوند. nftables را نصب کنید، یا «{0}» را در پایین خاموش کنید.",
   "reason.blockNotConfirmed": "مسدودسازی کار نمی‌کند",
   "explain.blockNotConfirmed": "OnionHop مطمئن نیست که هیچ چیز بدون Tor خارج نمی‌شود.",
   "reason.blockNotReleased": "اینترنت هنوز مسدود است",

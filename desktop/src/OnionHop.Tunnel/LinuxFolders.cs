@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace OnionHop.Tunnel;
 
 /// <summary>
@@ -14,6 +16,14 @@ public sealed record LinuxFolders(string Root)
     public const string WatcherName = "OnionHopWatch";
 
     public static LinuxFolders OfThisComputer { get; } = new("/");
+
+    /// <summary>Where the programs of the system lie. Nobody but root can put something there. The last one is where NixOS has everything.</summary>
+    public static ImmutableArray<string> OfTools { get; } = ["/usr/sbin", "/usr/bin", "/sbin", "/bin", "/run/current-system/sw/bin"];
+
+    /// <summary>Whether the block can work here. Many containers and small systems have neither of the two.</summary>
+    public static bool HasFirewallTool => ToolNamed("nft") is not null || ToolNamed("iptables") is not null;
+
+    public static string? ToolNamed(string name) => OfTools.Select(folder => Path.Combine(folder, name)).FirstOrDefault(File.Exists);
 
     /// <summary>The whole program, if a DEB or RPM package has brought it. Then nothing is copied.</summary>
     public string Package => Path.Combine(Root, "usr/lib/onionhop");
