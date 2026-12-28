@@ -41,7 +41,9 @@ internal sealed class WindowsFirewall(SystemTool tools) : IFirewall
 
     public async Task SwitchAsync(IReadOnlyList<string> rules, bool on)
     {
-        foreach (var some in rules.Chunk(RulesPerScript)) await RunAsync(FirewallScripts.Switch(some, on), CancellationToken.None).ConfigureAwait(false);
+        var stuck = new List<string>();
+        foreach (var some in rules.Chunk(RulesPerScript)) stuck.AddRange(After(await RunAsync(FirewallScripts.Switch(some, on), CancellationToken.None).ConfigureAwait(false), FirewallScripts.Stuck));
+        if (stuck.Count > 0) throw new IOException($"Rules of other programs do not follow: {string.Join(' ', stuck)}");
     }
 
     public async Task CloseAsync()

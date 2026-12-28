@@ -166,6 +166,21 @@ public sealed class TorOnlyTests
         Assert.Equal(before, lab.Computer.Firewall.Lines);
     }
 
+    /// <summary>"On" is what can be read afterwards, and not that every command has worked.</summary>
+    [Fact]
+    public async Task A_firewall_that_lets_others_out_all_the_same_is_told_and_left_as_it_was()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        lab.Computer.Firewall.OnlySaysSo = true;
+        var before = lab.Computer.Firewall.Lines;
+
+        Assert.Equal("The firewall still lets other programs out.", (await RefusedAsync(lab, On)).Detail);
+
+        Assert.Equal(before, lab.Computer.Firewall.Lines);
+        Assert.Null(lab.Computer.Firewall.Record);
+    }
+
     [Fact]
     public async Task A_firewall_that_is_switched_off_is_told_before_anything_is_changed()
     {

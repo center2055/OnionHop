@@ -297,6 +297,26 @@ public sealed class HelperBlockTests
         Assert.Equal([State(TunnelState.Off, BlockState.Off)], await LookAsync(second, happened => happened is HelperEvent.StateChanged));
     }
 
+    /// <summary>Else the block would keep the next tunnel away from Tor, and nobody would mend it.</summary>
+    [Fact]
+    public async Task The_block_of_another_helper_that_has_ended_is_looked_after_by_the_next_tunnel()
+    {
+        await using var first = new HelperLab();
+        await first.WelcomeAsync();
+        await first.StartBlockedAsync();
+        await using var second = new HelperLab { Root = first.Root, Computer = first.Computer, TimeRuns = true };
+        await second.WelcomeAsync();
+        await first.EndAppAsync();
+        first.Computer.Block.Standing = first.Computer.Block.Standing! with { Adapter = 5 };
+
+        await second.StartAsync();
+        Assert.Equal(FakeBlock.Adapter, first.Computer.Block.Standing.Adapter);
+
+        first.Computer.Block.Missing = "A filter is missing.";
+        await LookAsync(second, happened => happened is HelperEvent.StateChanged { State.Blocking: BlockState.On });
+        Assert.Null(first.Computer.Block.Missing);
+    }
+
     [Fact]
     public async Task A_damaged_block_is_told_and_mended()
     {
@@ -412,6 +432,23 @@ public sealed class HelperBlockTests
         await LookAsync(lab, happened => happened is HelperEvent.StateChanged { State.Blocking: BlockState.On });
 
         Assert.Null(lab.Computer.Block.Standing!.Only);
+    }
+
+    /// <summary>The block comes first, so nothing is outside while the old tunnel program makes room for the new one.</summary>
+    [Fact]
+    public async Task A_tunnel_goes_on_if_the_block_of_the_next_one_does_not_stand()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        await lab.StartAsync();
+        var core = lab.Computer.Core!;
+        lab.Computer.Block.TakesNothing = true;
+
+        var said = await lab.AskAsync(StartBlocked(HelperLab.Plan()));
+
+        Assert.Equal(HelperProblem.BlockNotConfirmed, Assert.IsType<HelperEvent.Failed>(Assert.Single(said)).Problem);
+        Assert.False(core.WasKilled);
+        Assert.Same(core, lab.Computer.Core);
     }
 
     [Fact]
