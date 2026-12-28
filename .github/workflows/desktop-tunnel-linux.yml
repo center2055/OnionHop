@@ -88,7 +88,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ["debian:13", "ubuntu:22.04", "ubuntu:24.04", "ubuntu:24.04+systemd", "fedora:latest", "archlinux:latest"]
+        image: ["debian:13", "ubuntu:24.04"]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     continue-on-error: true

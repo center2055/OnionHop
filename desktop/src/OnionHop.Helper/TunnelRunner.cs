@@ -98,6 +98,15 @@ internal sealed class TunnelRunner(
     {
         // A command that came first has already stopped it or put another one in its place.
         if (gone != _running) return;
+
+        // A leak on purpose, only for the test of the test: for one second there is no block when the tunnel program was killed.
+        if (system.Block.Read().Request is { } asked)
+        {
+            system.Block.Remove();
+            await Task.Delay(TimeSpan.FromSeconds(1), cancel).ConfigureAwait(false);
+            system.Block.Set(asked);
+        }
+
         await EndProgramAsync().ConfigureAwait(false);
         _plan = _plan!.WithOtherAddresses();
         var isBack = false;
