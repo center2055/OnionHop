@@ -135,6 +135,7 @@ internal enum HomeAction
     ChangePort,
     ChangeSharing,
     CheckProxy,
+    OpenTorOnly,
     OpenNetworkSettings,
     OpenClockSettings,
     HelpWithScanner,

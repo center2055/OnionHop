@@ -216,6 +216,7 @@ internal sealed partial class HomeViewModel : ObservableObject, ISheetPage, IDis
             case HomeAction.ChangePort: _parts.OpenSetting(RowId.SocksPort); break;
             case HomeAction.ChangeSharing: _parts.OpenSetting(RowId.ShareInterface); break;
             case HomeAction.CheckProxy: _parts.OpenSetting(RowId.UpstreamType); break;
+            case HomeAction.OpenTorOnly: _parts.OpenSetting(RowId.TorOnly); break;
             case HomeAction.CopyReport: _parts.OpenReport(); break;
             case HomeAction.OpenNetworkSettings: _parts.Outside.OpenSystemPage(Platform.SystemPage.Network); break;
             case HomeAction.OpenClockSettings: _parts.Outside.OpenSystemPage(Platform.SystemPage.Clock); break;

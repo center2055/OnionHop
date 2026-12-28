@@ -50,7 +50,7 @@ public sealed class HomeViewModelTests
                 HomeAction.OpenBridges => "Bridges",
                 HomeAction.OpenRelays => "Relays",
                 HomeAction.OpenApps => "Apps",
-                HomeAction.ChangePort or HomeAction.ChangeSharing or HomeAction.CheckProxy => "Settings",
+                HomeAction.ChangePort or HomeAction.ChangeSharing or HomeAction.CheckProxy or HomeAction.OpenTorOnly => "Settings",
                 HomeAction.OpenNetworkSettings => "Network",
                 HomeAction.OpenClockSettings => "Clock",
                 HomeAction.HelpWithScanner => "If a virus scanner stops Tor",

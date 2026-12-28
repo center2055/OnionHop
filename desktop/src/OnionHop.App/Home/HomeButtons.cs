@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using OnionHop.App.Languages;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
+using OnionHop.Tunnel;
 
 namespace OnionHop.App.Home;
 
@@ -21,6 +22,7 @@ internal static class HomeButtons
         { HasLeftovers: true, HasBlock: false } => [Repair(texts)],
         { HasBlock: true, IsWorking: false, State: not ConnectionState.Disconnecting } => home.State is ConnectionState.Reconnecting { NextTry: not null } ? [Release(texts), Of(NextStep.OtherWay, home, texts)] : [Release(texts)],
         { State: ConnectionState.Reconnecting { NextTry: not null } } => [Of(NextStep.OtherWay, home, texts)],
+        { State: ConnectionState.Off, Now.TorOnly: not TorOnlyState.Off } => [NewIdentity(home, texts), TorOnly(texts)],
         { IsProxyMissing: true } => [NewIdentity(home, texts), Of(NextStep.SetProxyByHand, home, texts)],
         _ => [NewIdentity(home, texts), new HomeButton(HomeAction.LookUpAddress, texts["button.refresh"], CanPress: HomeAddress.CanAsk(home), Tip: !home.IsOn ? texts["address.askTip"] : home.HidesRelays ? texts["address.artiHop"] : null)],
     };
@@ -71,6 +73,9 @@ internal static class HomeButtons
             steps = failure.Main.Code == ReasonCode.NothingGetsOut ? [Release(texts), Of(NextStep.TryAgain, home, texts)] : [.. steps.Take(1), Release(texts)];
         }
 
+        // Without a connection it keeps everything else offline, like a block.
+        if (home is { IsTorOnly: true, HasBlock: false }) steps = [.. steps.Take(1), TorOnly(texts)];
+
         return [.. steps.Select((button, place) => button with { IsNext = place == 0 })];
     }
 
@@ -78,6 +83,9 @@ internal static class HomeButtons
         new(HomeAction.NewIdentity, texts["button.newIdentity"], CanPress: home.IsOn && home.Facts.News != RouteNews.Taken);
 
     private static HomeButton Release(Texts texts) => new(HomeAction.ReleaseTraffic, texts["button.release"]);
+
+    /// <summary>Leads to its switch.</summary>
+    private static HomeButton TorOnly(Texts texts) => new(HomeAction.OpenTorOnly, texts["settings.torOnly"]);
 
     private static HomeButton Repair(Texts texts) => new(HomeAction.Repair, texts["button.repair"]);
 }

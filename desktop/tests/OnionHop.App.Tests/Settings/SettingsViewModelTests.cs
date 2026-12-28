@@ -366,6 +366,7 @@ public sealed class SettingsViewModelTests
     [InlineData(HomeAction.ChangePort, RowId.SocksPort)]
     [InlineData(HomeAction.ChangeSharing, RowId.ShareInterface)]
     [InlineData(HomeAction.CheckProxy, RowId.UpstreamType)]
+    [InlineData(HomeAction.OpenTorOnly, RowId.TorOnly)]
     internal async Task Home_leads_to_the_row_that_it_means(HomeAction action, RowId row)
     {
         await using var bench = await AppBench.OpenAsync(Settings.With(SettingsRegistry.ShareLan, true).With(SettingsRegistry.UpstreamType, UpstreamProxyType.Socks5).With(SettingsRegistry.UpstreamAddress, new ProxyAddress("proxy.example", 1080)));

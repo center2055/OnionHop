@@ -172,13 +172,33 @@ public sealed class HomeNoticesTests
         Assert.Equal(("Your whole computer goes through Tor", "Tor-only mode is on, so nothing is left out.", "Nothing leaves without Tor."), (all.Headline, all.Sentence, all.Note));
     }
 
+    /// <summary>Without a connection every other program is offline then, and only the switch on another page ends that.</summary>
+    [Fact]
+    public void While_Tor_only_mode_keeps_the_computer_offline_a_button_leads_to_its_switch()
+    {
+        var failed = Homes.Failed(ReasonCode.NothingAnswered);
+        var left = failed with { CleanUpNeeded = true, RepairNeeded = true };
+
+        Assert.Equal(["New Identity", "Tor-only mode"], ButtonsOf(Snapshots.Off));
+        Assert.Equal([Homes.Show(failed).Buttons[0].Text, "Tor-only mode"], ButtonsOf(failed));
+        Assert.Equal(["Repair", "Tor-only mode"], ButtonsOf(left));
+
+        // The block comes first. While Tor carries, nobody is offline.
+        Assert.Equal(["Restore internet"], ButtonsOf(Snapshots.Off with { TrafficBlocked = true }));
+        Assert.DoesNotContain("Tor-only mode", ButtonsOf(failed with { TrafficBlocked = true }));
+        Assert.DoesNotContain("Tor-only mode", ButtonsOf(Homes.Connected()));
+
+        static IEnumerable<string> ButtonsOf(Snapshot now) => Homes.Show(now with { TorOnly = TorOnlyState.On }).Buttons.Select(button => button.Text);
+    }
+
     /// <summary>It was switched on, and by now somebody has changed the firewall. Nobody may rely on it any more.</summary>
     [Fact]
     public void A_Tor_only_mode_that_does_not_hold_is_told()
     {
         const string Open = "Tor-only mode is on, but by now the Windows firewall lets other apps out.";
 
-        Assert.Equal(("Your traffic is not going through Tor", Open), Homes.Show(Snapshots.Off with { TorOnly = TorOnlyState.Damaged }) is var off ? (off.Headline, off.Sentence) : default);
+        var off = Homes.Show(Snapshots.Off with { TorOnly = TorOnlyState.Damaged });
+        Assert.Equal(("Your traffic is not going through Tor", Open, "Tor-only mode"), (off.Headline, off.Sentence, off.Buttons[1].Text));
         var on = Homes.Show(Homes.Connected() with { TorOnly = TorOnlyState.Damaged });
         Assert.Equal((Open, "Other apps connect without Tor."), (on.Sentence, on.Note));
     }
