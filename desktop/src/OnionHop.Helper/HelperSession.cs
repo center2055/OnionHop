@@ -184,7 +184,7 @@ internal sealed class HelperSession : IDisposable
                 await _tunnel.TellTorReadyAsync(ready.Ready, replaced).ConfigureAwait(false);
                 break;
             case HelperCommand.Repair:
-                await TakeFolderAsync(HelperProblem.TunnelDidNotStart, replaced).ConfigureAwait(false);
+                await TakeFolderAsync(HelperProblem.NotUndone, replaced).ConfigureAwait(false);
                 await _tunnel.StopAsync().ConfigureAwait(false);
                 await ReleaseAsync(await _cleanUp.RepairAsync().ConfigureAwait(false)).ConfigureAwait(false);
                 break;

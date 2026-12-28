@@ -151,7 +151,7 @@ public sealed class HelperSessionTests
 
         Assert.False(welcome.Found.Tunnel);
         Assert.Equal("Another OnionHop on this computer has a tunnel.", Assert.IsType<HelperEvent.Failed>(Assert.Single(start)).Detail);
-        Assert.IsType<HelperEvent.Failed>(Assert.Single(repair));
+        Assert.Equal(HelperProblem.NotUndone, Assert.IsType<HelperEvent.Failed>(Assert.Single(repair)).Problem);
         Assert.IsType<HelperEvent.Done>(Assert.Single(stop));
         Assert.False(first.Computer.Core!.WasKilled);
         Assert.True(first.Computer.Rules);

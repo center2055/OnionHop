@@ -14,16 +14,14 @@ internal static class Program
     {
         // Must stay the first line, before anything of Avalonia is touched. Otherwise the old logon task opens a
         // window with administrator rights.
-        if (OldHelperCall.IsOne(args))
-        {
-            return Contracts.ExitCodes.Success;
-        }
+        if (OldHelperCall.IsOne(args)) return Contracts.ExitCodes.Success;
 
         var order = StartOrders.Of(args);
+        return order is StartOrder.DisableTorOnlyMode or StartOrder.RemoveLeftovers ? UndoStart.Run(order) : Open(order);
+    }
 
-        // Whoever calls these must hear that nothing was undone, because V4 cannot do it yet.
-        if (order is StartOrder.DisableTorOnlyMode or StartOrder.RemoveLeftovers) return Contracts.ExitCodes.Failure;
-
+    private static int Open(StartOrder order)
+    {
         using var instance = SingleInstance.OfThisUser();
         if (order == StartOrder.ShutdownExisting)
         {

@@ -37,8 +37,8 @@ public sealed class OldHelperCallTests : IDisposable
     public void Every_other_start_is_a_normal_one(params string[] args) => Assert.False(OldHelperCall.IsOne(args));
 
     /// <summary>
-    /// The task of 3.x runs at every logon with administrator rights. The program is started without the files of
-    /// Avalonia, so it fails here as soon as it touches a window before it looks at the arguments.
+    /// The task of 3.x runs at every logon with administrator rights. The program is started without the files of Avalonia and
+    /// without all that touches the computer, so it fails here as soon as it needs one of them before it looks at the arguments.
     /// </summary>
     [Theory]
     [InlineData("--helper")]
@@ -46,7 +46,7 @@ public sealed class OldHelperCallTests : IDisposable
     [InlineData("--pipe x")]
     public async Task The_program_ends_at_once_and_without_a_window(string arguments)
     {
-        CopyProgramWithoutAvalonia();
+        CopyProgramAlone();
         var times = new List<TimeSpan>();
         for (var i = 0; i < 3; i++)
         {
@@ -60,23 +60,23 @@ public sealed class OldHelperCallTests : IDisposable
     }
 
     /// <summary>
-    /// Otherwise the test above could not fail. These two are the only other starts that never look for another OnionHop,
-    /// so they are safe on every computer. The uninstaller must hear that V4 has not undone anything yet.
+    /// Otherwise the test above could not fail. The two starts of the uninstaller need the part that touches the computer. It
+    /// is missing here, so they are safe on every computer, and the uninstaller hears that nothing was undone.
     /// </summary>
     [Theory]
     [InlineData("--remove-leftovers")]
     [InlineData("--disable-tor-only-mode")]
-    public async Task Another_start_without_a_window_does_not_end_like_that(string arguments)
+    public async Task What_the_uninstaller_starts_says_that_it_did_not_work(string arguments)
     {
-        CopyProgramWithoutAvalonia();
+        CopyProgramAlone();
 
         Assert.Equal((Contracts.ExitCodes.Failure, ""), await RunAsync(arguments));
     }
 
-    private void CopyProgramWithoutAvalonia()
+    private void CopyProgramAlone()
     {
         // Without the .deps.json .NET takes the files it finds and does not miss the others before they are used.
-        var files = Directory.EnumerateFiles(AppContext.BaseDirectory, "OnionHop*").Where(path => !path.EndsWith(".deps.json", StringComparison.Ordinal));
+        var files = Directory.EnumerateFiles(AppContext.BaseDirectory, "OnionHop*").Where(path => !path.EndsWith(".deps.json", StringComparison.Ordinal) && Path.GetFileName(path) != "OnionHop.Platform.dll");
         foreach (var file in files)
         {
             File.Copy(file, Path.Combine(_folder, Path.GetFileName(file)));

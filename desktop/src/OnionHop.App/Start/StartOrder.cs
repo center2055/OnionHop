@@ -13,7 +13,7 @@ internal enum StartOrder
     /// <summary>Ends the OnionHop that is running, so that its files can be replaced.</summary>
     ShutdownExisting,
 
-    /// <summary>Both undo something and never open a window. What they undo does not exist in V4 yet.</summary>
+    /// <summary>Both undo something and never open a window.</summary>
     DisableTorOnlyMode,
     RemoveLeftovers,
 }

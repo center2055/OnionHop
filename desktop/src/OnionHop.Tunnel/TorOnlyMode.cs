@@ -41,14 +41,15 @@ public static class TorOnlyMode
     [SupportedOSPlatform("windows")]
     public static TorOnlyState Read()
     {
+        var hasFile = File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), StateFile));
         try
         {
-            var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), StateFile);
-            return StateOf(File.Exists(file), Profiles.All(profile => LetsNobodyOut(ValueOf(profile, "EnableFirewall"), ValueOf(profile, "DefaultOutboundAction"))));
+            return StateOf(hasFile, Profiles.All(profile => LetsNobodyOut(ValueOf(profile, "EnableFirewall"), ValueOf(profile, "DefaultOutboundAction"))));
         }
         catch (Exception error) when (error is IOException or SecurityException or UnauthorizedAccessException)
         {
-            return TorOnlyState.Off;
+            // Nobody can say then that it holds.
+            return StateOf(hasFile, letsNobodyOut: false);
         }
     }
 
