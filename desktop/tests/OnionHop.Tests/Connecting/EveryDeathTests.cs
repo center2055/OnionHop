@@ -169,12 +169,13 @@ public sealed class EveryDeathTests
             await KillAsync(bench, ProgramIsBack);
         }
 
-        // It still says that all is well until the news of the last death is there. So the state is read after that news, not before.
-        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed || (HasNoticedAll() && IsFine(bench.Service.Current)));
+        // It still says that all is well until the news of the last death is there. So the state is read after that news, not before,
+        // and only once: a moment later the same connection can be shown as lost, because what is shown comes behind.
         var shot = bench.Service.Current;
+        await bench.RunUntilAsync(now => (shot = now).State is ConnectionState.Failed || (HasNoticedAll() && IsFine(shot = bench.Service.Current)));
         if (order.Contains(Helper))
         {
-            await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed, step: 0);
+            await bench.RunUntilAsync(now => now.State is ConnectionState.Failed, step: 0);
             Assert.Equal(ReasonCode.TunnelStopped, (await bench.FailureAsync()).Code);
             Assert.Equal((true, true), (bench.Service.Current.RepairNeeded, bench.Service.Current.CleanUpNeeded));
 
