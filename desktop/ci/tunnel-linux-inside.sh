@@ -195,7 +195,7 @@ has_block() {
   [ -e "$block" ] || return 1
   if has nft; then nft list table inet onionhop_block; else iptables -S ONIONHOP_BLOCK && ip6tables -S ONIONHOP_BLOCK; fi > /dev/null 2>&1
 }
-no_tunnel() { [ "$(runs OnionHopHelper)$(runs OnionHopWatch)$(runs sing-box)" = 000 ] && ! ip link show OnionHop > /dev/null 2>&1; }
+no_tunnel() { [ "$(runs OnionHopHelper)$(runs OnionHopWatch)$(runs sing-box)$(runs nft)" = 0000 ] && ! ip link show OnionHop > /dev/null 2>&1; }
 no_rules() { no_tunnel && rules_and_routes 2> /dev/null | diff -q /tmp/routes-before.txt - > /dev/null; }
 in_tor() { curl -s --max-time 40 --retry 3 --retry-all-errors https://check.torproject.org/api/ip | grep -o '"IsTor":[a-z]*'; }
 
@@ -313,6 +313,8 @@ MARKS
   check "the tunnel program has its sign" 77110 "$(ps -o egid= -p "$(pids sing-box)" | tr -d ' ')"
   check "only the tunnel runs as root" tester "$(ps -o user= -p "$(pids tor)")"
   tied 192.0.2.54 9
+  su alone -c "/unpacked/OnionHopV3.Cli disconnect" > /tmp/other.txt 2>&1 < /dev/null
+  check "another user can end nothing of it and is not asked for a password" 0 $?
   if has nft; then
     nft delete table inet onionhop_block
     within 2 "somebody takes the block away: it comes back" has_block
@@ -362,16 +364,19 @@ MARKS
 
   say "== Without the block"
   open_app tester
-  ask "connect --mode tun --smart off --block off"
-  within 180 "it is connected" is_connected
-  check "a program without any settings is in Tor" '"IsTor":true' "$(in_tor)"
+  connect_without_block "the first time"
   check "there is no block" no "$(has_block && echo yes || echo no)"
   tied 192.0.2.53 53
   tied 192.0.2.55 9
   disconnect "without the block"
-  close_app
+  # Nothing is repaired here, so only the watcher can have opened the names again.
+  killed_without_block OnionHopHelper
+  ask disconnect
+  killed_without_block OnionHopV3.Cli
+  exec 3>&-
 
   from_package
+  as_a_service
   if has_systemd; then signed_names; fi
   if has nft; then some_apps; fi
 
@@ -386,9 +391,74 @@ MARKS
     as_before "afterwards"
   done
   check "the files belong to the user again" "" "$(find /home/tester ! -user tester | head -5)"
+  in_a_hurry
+  if has_systemd; then without_ipv6; fi
 
   touch /shared/stop
   wait "$sender"
+}
+
+connect_without_block() { # connect_without_block <when>
+  ask "connect --mode tun --smart off --block off"
+  within 180 "$1 it is connected" is_connected || return 1
+  sleep 1
+  moment in "without the block, $1"
+  check "$1 a program without any settings is in Tor" '"IsTor":true' "$(in_tor)"
+}
+killed_without_block() { # killed_without_block <process>
+  connect_without_block "before $1 is killed" || return
+  moment out "without the block, $1 is killed"
+  pkill -9 -x "$1"
+  within 5 "$1 is killed: tunnel, helper, rules and routes are gone" no_rules
+  as_before "$1 was killed:"
+}
+
+# systemd ends a service by telling all of its programs at once, and elsewhere people do the same by hand.
+as_a_service() {
+  # Root cannot look into a mounted AppImage of somebody else.
+  local line=(/unpacked/OnionHopV3.Cli connect --mode tun --smart off --json)
+  say "== As a service"
+  : > "$out"; : > "$err"; from=0
+  if has_systemd; then
+    systemd-run --quiet --unit onionhop-test --setenv HOME=/root -p "StandardOutput=file:$out" -p "StandardError=file:$err" "${line[@]}"
+  else
+    HOME=/root "${line[@]}" > "$out" 2> "$err" < /dev/null &
+  fi
+  within 180 "it is connected" is_connected
+  check "the block stands" yes "$(has_block && echo yes || echo no)"
+  moment in "as a service"
+  check "a program without any settings is in Tor" '"IsTor":true' "$(in_tor)"
+  moment out "the service is stopped"
+  if has_systemd; then systemctl stop onionhop-test; else pkill -TERM -x 'OnionHopV3.Cli|OnionHopHelper|OnionHopWatch|sing-box|tor'; fi
+  within 20 "the service is stopped: all of it has ended" no_tunnel
+  wait_for_app
+  as_before "the service was stopped:"
+}
+
+# Ctrl+C twice, as root in the home folder of a user.
+in_a_hurry() {
+  : > "$out"; : > "$err"; from=0
+  HOME=/home/tester "$place/OnionHopV3.Cli" connect --mode tun --smart off --block off --json > "$out" 2> "$err" < /dev/null &
+  within 180 "once more as root: it is connected" is_connected
+  local app; app=$(pids OnionHopV3.Cli)
+  kill -TERM "$app"; kill -HUP "$app"
+  wait_for_app
+  check "it is told to end twice and ends at once" yes "$(words "OnionHop ends now")"
+  within 5 "and the helper has ended" no_tunnel
+  as_before "afterwards"
+  check "the files belong to the user all the same" "" "$(find /home/tester ! -user tester | head -5)"
+}
+
+# As the last one, because the adapter does not get its address back.
+without_ipv6() {
+  say "== Where IPv6 is switched off"
+  sysctl -q -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1
+  state > /tmp/before.txt
+  open_app tester
+  connect "without IPv6"
+  check "the tunnel program was refused its address of IPv6 first" yes "$(words Ipv6AddressRefused)"
+  disconnect "without IPv6"
+  close_app
 }
 
 # As a DEB or RPM package brings it: everything belongs to root already, and nothing is copied.
@@ -405,6 +475,10 @@ from_package() {
   check "nothing is copied" "" "$(ls -d /var/lib/onionhop/core 2> /dev/null)"
   disconnect "from a package"
   close_app
+  chmod o+w "$place/vpn"
+  check "others can write there: a connect ends with 1" 1 "$(one_try tester)"
+  check "and says so" yes "$(words "Others than root can write into $place/vpn")"
+  as_before "afterwards"
   rm -rf "$place"
   place=$earlier
 }

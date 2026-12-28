@@ -145,6 +145,8 @@ place that puts the rest together. The command line does it in `OpenConnection.c
   `/usr/lib/onionhop`. From everywhere else it copies itself and sing-box to `/var/lib/onionhop/core`, where only root can
   write, and goes on from there. A second process waits for the end of the helper and takes the tunnel away if that was no
   good end (`Linux/LinuxWatcher.cs`). Rules, routes and packets of ours have the numbers in `LinuxNumbers.cs`.
+- systemd stops a service by telling app and helper at the same time. The helper then gives the app ten seconds to say
+  whether the block stays. After that it ends by itself, and the block stays.
 - At the end close the service first, then the helper, the supply and the computer.
 
 What OnionHop asks by itself:
@@ -196,6 +198,8 @@ name and value of 3.13 is still in them. What V4 does not have any more is accep
 - Without nftables and iptables there is no block, and a program that asks a server for names past the tunnel is not stopped.
 - A service on this computer that asks for names in an encrypted way of its own gets no names from the tunnel. The tunnel does
   not start then, and OnionHop says that names do not come from it.
+- If OnionHop runs as root in the home folder of a user and is killed there, the files that it has written stay with root.
+  The next run as root gives them back.
 - A container needs the rights `NET_ADMIN` and `SYS_PTRACE` and the device `/dev/net/tun`. OnionHop says when the second one is
   missing. Docker's own server for names (127.0.0.11) can ask from outside of the container. Then the container needs an
   ordinary one in `/etc/resolv.conf`.
