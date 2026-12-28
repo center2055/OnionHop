@@ -4,6 +4,7 @@ using OnionHop.App.Languages;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
 using OnionHop.Core.Settings;
+using OnionHop.Tunnel;
 
 namespace OnionHop.App.Settings;
 
@@ -46,6 +47,7 @@ internal static class SettingsText
         var avoidsTor = now.Get(SettingsRegistry.Bridges) is not (BridgeUse.Automatic or BridgeUse.Never) || now.Get(SettingsRegistry.UpstreamType) != UpstreamProxyType.None;
         return Sentences(
             texts["settings.restoreHint"],
+            TorOnlyStays(facts, texts),
             avoidsTor ? texts.Say("settings.restoreDirect", texts["way.title"], texts["settings.upstream"]) : null,
             Reconnects(now, restored, facts, texts) ? texts["settings.reconnects"] : null)!;
     }
@@ -59,9 +61,13 @@ internal static class SettingsText
         bool Has(RowId row, AppSettings settings) => IsThere(row, settings, facts) && RowReasons.WhyNot(row, settings, facts, texts) is null;
     }
 
+    /// <summary>For whoever thinks that everything is as at the beginning now. Null: it is off, so nothing stays.</summary>
+    public static string? TorOnlyStays(SettingsFacts facts, Texts texts) => facts.Connection.TorOnly == TorOnlyState.Off ? null : texts["settings.torOnlyStaysOn"];
+
     private static string ValueOf(SettingsRow row, AppSettings settings, SettingsFacts facts, Texts texts) => row.Id switch
     {
         RowId.OwnBridges => facts.OwnBridges == 0 ? texts["settings.none"] : texts.Language.Number(facts.OwnBridges),
+        RowId.TorOnly => facts.TorOnlyAsked ?? facts.Connection.TorOnly != TorOnlyState.Off ? RowValues.On : RowValues.Off,
         _ => RowValues.Read(row, settings, facts.Usual),
     };
 
@@ -76,6 +82,7 @@ internal static class SettingsText
             RowId.ExitCountry => texts[settings.Get(SettingsRegistry.ExitCountry) is null && settings.Get(SettingsRegistry.ExitRelay) is null ? "exit.autoHint" : "exit.hint"],
             RowId.SystemProxy => texts.Say(row.Hint!, place),
             RowId.Block => HomePicks.BlockHint(settings.Get(SettingsRegistry.Block), settings.Get(SettingsRegistry.Coverage), texts),
+            RowId.TorOnly => facts.TorOnlyAsked is null ? Sentences(texts[row.Hint!], texts["settings.torOnlyNames"]) : texts["settings.torOnlyAsks"],
             RowId.ShareLan when settings.Get(SettingsRegistry.ShareLan) && facts.Connection.Ports is null => Sentences(texts[row.Hint!], texts["settings.shareLater"]),
             RowId.Engine => texts[settings.Get(SettingsRegistry.Engine) == TorEngineKind.Classic ? "settings.classicTorHint" : "settings.artiHopHint"],
             RowId.Fronts when settings.Get(SettingsRegistry.AmpCache) => Sentences(texts[row.Hint!], texts["settings.ampFront"]),
@@ -99,6 +106,7 @@ internal static class SettingsText
     /// <summary>What keeps OnionHop from connecting although the value itself is allowed.</summary>
     private static string? ProblemOf(RowId row, AppSettings settings, SettingsFacts facts, Texts texts) => row switch
     {
+        RowId.TorOnly => facts.TorOnlyAsked is null ? ProblemOfTorOnly(facts.TorOnlyRefused, facts.Connection.TorOnly, texts) : null,
         RowId.SocksPort when facts.Connection.TakenPort == settings.Get(SettingsRegistry.SocksPort) => texts["settings.portTaken"],
         RowId.UpstreamAddress when settings.Get(SettingsRegistry.UpstreamAddress) is null => texts["settings.upstreamMissing"],
         RowId.UpstreamUser when facts.HasLostLogin && settings.Get(SettingsRegistry.UpstreamLogin) is null => texts["settings.passwordLost"],
@@ -106,6 +114,17 @@ internal static class SettingsText
             texts["settings.shareGone"],
         _ => null,
     };
+
+    /// <summary>A refusal alone does not say what counts now.</summary>
+    private static string? ProblemOfTorOnly(ReasonCode? refused, TorOnlyState now, Texts texts) => Sentences(
+        refused is { } why ? texts[$"reason.{HomeText.NameOf(why)}"] : null,
+        now switch
+        {
+            TorOnlyState.Damaged => Sentences(texts["home.torOnlyOpen"], texts["settings.torOnlyAgain"]),
+            _ when refused is null => null,
+            TorOnlyState.On => texts["settings.torOnlyStaysOn"],
+            _ => texts["settings.torOnlyStaysOff"],
+        });
 
     private static string? PlaceholderOf(RowId row, AppSettings settings, Texts texts) => row switch
     {

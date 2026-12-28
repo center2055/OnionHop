@@ -22,6 +22,8 @@ internal static class SettingsTable
         new(RowId.SystemTitleBar, SettingsGroup.Look, RowKind.Switch, "settings.titleBar", null, All.SystemTitleBar),
         new(RowId.ReduceMotion, SettingsGroup.Look, RowKind.Switch, "settings.lessMovement", null, All.ReduceMotion),
 
+        // Not a setting: the Windows firewall holds it, also for 3.x and the command line.
+        new(RowId.TorOnly, SettingsGroup.Privacy, RowKind.Switch, "settings.torOnly", "settings.torOnlyHint"),
         new(RowId.ShareLan, SettingsGroup.Privacy, RowKind.Switch, "protect.share", "settings.shareHint", All.ShareLan) { Counts = Counts.ReconnectsTor },
         new(RowId.Addresses, SettingsGroup.Privacy, RowKind.Addresses, "protect.share", "settings.shareHint") { Under = RowId.ShareLan },
         new(RowId.ClearOnDisconnect, SettingsGroup.Privacy, RowKind.Switch, "settings.clearLog", "settings.clearLogHint", All.ClearOnDisconnect),

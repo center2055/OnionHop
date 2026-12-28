@@ -410,6 +410,8 @@
   "settings.titleBar": "نوار عنوان سیستم",
   "settings.lessMovement": "حرکت کمتر",
   "settings.shareHint": "دستگاه‌های دیگر می‌توانند از Tor این رایانه استفاده کنند",
+  "settings.torOnly": "حالت فقط Tor",
+  "settings.torOnlyHint": "فقط Tor اجازه اینترنت دارد، حتی وقتی OnionHop بسته است",
   "settings.clearLog": "پاک کردن داده‌های جلسه هنگام قطع اتصال",
   "settings.clearCopied": "پاک کردن آدرس‌های کپی‌شده پس از یک دقیقه",
   "settings.clearCopiedHint": "حفاظت از کلیپ‌بورد",

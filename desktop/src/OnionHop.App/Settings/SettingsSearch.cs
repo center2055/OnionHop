@@ -37,7 +37,6 @@ internal static class SettingsSearch
         ["details"] = "import.homeShowsIt",
         ["website"] = "import.linkOnHome",
         ["source"] = "import.oneBridgeSource",
-        ["torOnly"] = "settings.later",
         ["splitTunnel"] = "settings.later",
         ["siteRules"] = "settings.later",
         ["volunteer"] = "settings.later",

@@ -19,6 +19,7 @@ internal static class RowReasons
         {
             RowId.Previews when !settings.Get(SettingsRegistry.UpdateNotice) => OnlyWith("settings.checkUpdates"),
             RowId.SystemTitleBar when facts.System != SystemKind.Windows => texts["settings.titleBarAlways"],
+            RowId.TorOnly when facts.System != SystemKind.Windows => texts["settings.torOnlySystem"],
             RowId.SystemProxy or RowId.OnlySocks when mode != CoverageMode.Browser => OnlyWith("mode.browser"),
             RowId.SystemProxy or RowId.OnlySocks when !facts.HasSystemProxy => texts.Say("protect.proxyMissing", HomeText.PlaceOfPort(settings.Get(SettingsRegistry.SocksPort))),
             RowId.OnlySocks when settings.Get(SettingsRegistry.ProxyScope) == ProxyScope.Local => OnlyWith("protect.proxy"),

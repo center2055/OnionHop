@@ -38,6 +38,7 @@ public sealed class SettingsSearchTests
     [InlineData("ipv6 tunnel", RowId.TunnelIpv6)]
     [InlineData("SNI", RowId.Fronts)]
     [InlineData("mtu", RowId.TunnelMtu)]
+    [InlineData("only tor", RowId.TorOnly)]
     [InlineData("whonix", null)]
     internal void Words_can_be_written_in_any_way(string typed, RowId? found)
     {

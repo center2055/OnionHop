@@ -20,6 +20,7 @@ using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
+using OnionHop.Tunnel;
 
 namespace OnionHop.App.Tests.Settings;
 
@@ -408,6 +409,64 @@ public sealed class SettingsViewModelTests
 
         Assert.Contains("127.0.0.1:9050", Rows.Get(bench, RowId.SystemProxy).Ui.WhyNot, StringComparison.Ordinal);
         Assert.False(Rows.Control<Switch>(bench, RowId.SystemProxy).IsEffectivelyEnabled);
+    }
+
+    /// <summary>Windows asks for the rights, and until somebody answers nothing is switched. A second click must not ask twice.</summary>
+    [AvaloniaFact]
+    public async Task Tor_only_mode_is_on_when_the_firewall_has_taken_it()
+    {
+        await using var bench = await OpenAsync();
+        var answer = new TaskCompletionSource<Reason?>();
+        bench.Connection.OnTorOnly = () => answer.Task;
+        var (row, control) = (Rows.Get(bench, RowId.TorOnly), Rows.Control<Switch>(bench, RowId.TorOnly));
+        Assert.False(control.IsChecked);
+
+        Click();
+        Click();
+        Assert.Equal((true, "If Windows asks whether OnionHop may change the network, choose Yes."), (control.IsChecked, row.Ui.Hint));
+        Assert.Equal(["Tor-only on"], AskedFor());
+
+        answer.SetResult(null);
+        await bench.Settings.SwitchingTorOnly;
+        bench.Settle();
+        Assert.True(control.IsChecked);
+        Assert.StartsWith("Only Tor may use the internet", row.Ui.Hint, StringComparison.Ordinal);
+
+        // The connection says the same a moment later, and somebody can switch it off anywhere.
+        bench.Tell(Snapshot.Off with { TorOnly = TorOnlyState.On });
+        Assert.True(control.IsChecked);
+        bench.Tell(Snapshot.Off);
+        Assert.False(control.IsChecked);
+
+        void Click()
+        {
+            Stage.Click(bench.Window, InView(bench, control));
+            bench.Settle();
+        }
+
+        IEnumerable<string> AskedFor() => bench.Connection.Calls.Where(call => call.StartsWith("Tor-only", StringComparison.Ordinal));
+    }
+
+    /// <summary>Whoever says no has to see that nothing has changed, in both directions.</summary>
+    [AvaloniaTheory]
+    [InlineData(TorOnlyState.Off, "No admin rights. Tor-only mode stays off.")]
+    [InlineData(TorOnlyState.On, "No admin rights. Tor-only mode stays on.")]
+    public async Task A_refused_Tor_only_mode_goes_back_and_says_so(TorOnlyState before, string problem)
+    {
+        await using var bench = await OpenAsync();
+        bench.Tell(Snapshot.Off with { TorOnly = before });
+        bench.Connection.OnTorOnly = () => Task.FromResult<Reason?>(new Reason(ReasonCode.AdminDeclined));
+        var (row, control) = (Rows.Get(bench, RowId.TorOnly), Rows.Control<Switch>(bench, RowId.TorOnly));
+
+        Stage.Click(bench.Window, InView(bench, control));
+        await bench.Settings.SwitchingTorOnly;
+        bench.Settle();
+
+        Assert.Equal((before == TorOnlyState.On, problem), (control.IsChecked, row.Ui.Problem));
+        Assert.Contains(bench.Log, line => line.StartsWith("Tor-only mode could not be switched", StringComparison.Ordinal));
+        bench.Settings.IsOpen = false;
+        bench.Settings.IsOpen = true;
+        Assert.Null(row.Ui.Problem);
     }
 
     private static AppSettings Settings { get; } = Stage.Settings(system: SystemKind.Windows);

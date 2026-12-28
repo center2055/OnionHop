@@ -7,6 +7,7 @@ using OnionHop.App.Look;
 using OnionHop.App.Shell;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
+using OnionHop.Tunnel;
 
 namespace OnionHop.App.Settings;
 
@@ -50,7 +51,12 @@ internal sealed partial class SettingsViewModel : ObservableObject
             if (!SetProperty(ref field, value)) return;
             Forget();
             Files.CloseSheet();
-            if (!value) return;
+            if (!value)
+            {
+                _facts = _facts with { TorOnlyRefused = null };
+                return;
+            }
+
             Refresh();
             LookingAround = LookAroundAsync();
         }
@@ -58,6 +64,9 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>Ends when the page knows the network adapters.</summary>
     public Task LookingAround { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Ends when Windows has done what the switch for Tor-only mode said, or has refused it.</summary>
+    public Task SwitchingTorOnly { get; private set; } = Task.CompletedTask;
 
     public ImmutableArray<GroupModel> Groups { get; private set => SetProperty(ref field, value); } = [];
 
@@ -146,6 +155,13 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     private void Write(RowModel row, string typed)
     {
+        if (row.Row.Id == RowId.TorOnly)
+        {
+            if (_facts.TorOnlyAsked is null) SwitchingTorOnly = SwitchTorOnlyAsync(typed == RowValues.On);
+            else _parts.Post(() => PutBack(row, typed));
+            return;
+        }
+
         var answer = RowValues.Write(row.Row, typed, _parts.Settings);
         if (row is FieldRow field) field.Refused = answer.Problem;
         if (answer.Settings is { } changed && !changed.Equals(_parts.Settings))
@@ -154,6 +170,27 @@ internal sealed partial class SettingsViewModel : ObservableObject
             _parts.Data.Settings.Update(now => RowValues.Write(row.Row, typed, now).Settings ?? now);
         }
 
+        Refresh();
+    }
+
+    /// <summary>The control has already changed, and it only follows a value that is another one than before.</summary>
+    private void PutBack(RowModel row, string typed)
+    {
+        row.Ui = row.Ui with { Value = typed };
+        Refresh();
+    }
+
+    /// <summary>Windows asks for the rights first, and that takes as long as the user takes.</summary>
+    private async Task SwitchTorOnlyAsync(bool isOn)
+    {
+        _facts = _facts with { TorOnlyAsked = isOn, TorOnlyRefused = null };
+        Refresh();
+        var refused = await _parts.SetTorOnly(isOn);
+        if (refused is not null) _parts.Log($"Tor-only mode could not be switched {(isOn ? "on" : "off")}: {refused}");
+
+        // The connection tells the new state a moment later. Until then the switch must not jump back.
+        var now = refused is null ? isOn ? TorOnlyState.On : TorOnlyState.Off : _facts.Connection.TorOnly;
+        _facts = _facts with { TorOnlyAsked = null, TorOnlyRefused = refused?.Code, Connection = _facts.Connection with { TorOnly = now } };
         Refresh();
     }
 

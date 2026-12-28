@@ -1,6 +1,7 @@
 using OnionHop.App.Logs;
 using OnionHop.App.Tests.Home;
 using OnionHop.Core.Connecting;
+using OnionHop.Tunnel;
 
 namespace OnionHop.App.Tests.Logs;
 
@@ -88,6 +89,20 @@ public sealed class DiaryTests
                 "The block is on: nothing gets past the tunnel",
                 "The block is off",
                 "The block is on: the chosen apps do not get past the tunnel",
+            ],
+            states.Zip(states.Skip(1), Diary.News).SelectMany(lines => lines));
+    }
+
+    [Fact]
+    public void Tor_only_mode_is_told_too()
+    {
+        var states = new[] { TorOnlyState.Off, TorOnlyState.On, TorOnlyState.On, TorOnlyState.Damaged, TorOnlyState.Off }.Select(state => Snapshot.Off with { TorOnly = state }).ToList();
+
+        Assert.Equal(
+            [
+                "Tor-only mode is on: the Windows firewall lets only Tor out",
+                "Warning: Tor-only mode is on, but the Windows firewall lets other programs out",
+                "Tor-only mode is off",
             ],
             states.Zip(states.Skip(1), Diary.News).SelectMany(lines => lines));
     }

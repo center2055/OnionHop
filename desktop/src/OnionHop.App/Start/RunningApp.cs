@@ -257,6 +257,7 @@ internal sealed class RunningApp : IDisposable
             Files,
             DeleteStoredAsync,
             _parts.Leave,
+            isOn => _parts.Connection.SetTorOnlyAsync(isOn, CancellationToken.None),
             Open,
             _copied.CopyAsync,
             Later,

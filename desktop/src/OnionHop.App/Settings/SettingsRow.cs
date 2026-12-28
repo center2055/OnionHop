@@ -66,6 +66,7 @@ internal enum RowId
     TextSize,
     SystemTitleBar,
     ReduceMotion,
+    TorOnly,
     ShareLan,
     Addresses,
     ClearOnDisconnect,
@@ -116,7 +117,7 @@ internal enum RowId
 /// <param name="Kind">What stands at its end.</param>
 /// <param name="Title">The key of its title.</param>
 /// <param name="Hint">The key of what stands below the title. Null: nothing, or something that depends on the settings.</param>
-/// <param name="Setting">What it shows and changes. Null: it only leads somewhere.</param>
+/// <param name="Setting">What it shows and changes. Null: it leads somewhere, or the state of this computer is what counts.</param>
 internal sealed record SettingsRow(RowId Id, SettingsGroup Group, RowKind Kind, string Title, string? Hint = null, Setting? Setting = null)
 {
     public Counts Counts { get; init; }

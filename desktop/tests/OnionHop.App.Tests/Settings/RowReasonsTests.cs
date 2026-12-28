@@ -7,6 +7,7 @@ using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
+using OnionHop.Tunnel;
 
 namespace OnionHop.App.Tests.Settings;
 
@@ -157,6 +158,43 @@ public sealed class RowReasonsTests
 
         var row = SettingsTable.Rows.Single(row => row.Id == RowId.Block);
         Assert.Contains(words, SettingsText.Of(row, settings, Facts, Texts.Of(Language.English)).Hint, StringComparison.Ordinal);
+    }
+
+    /// <summary>#94. It holds back programs and not the names that Windows looks up for them, and only Windows has it.</summary>
+    [Fact]
+    public void Tor_only_mode_says_what_still_goes_past_Tor()
+    {
+        var texts = Texts.Of(Language.English);
+        var row = SettingsTable.Rows.Single(row => row.Id == RowId.TorOnly);
+
+        Assert.Equal(
+            "Only Tor may use the internet, also while OnionHop is closed. Windows still looks up names of websites past Tor, except while the whole computer uses Tor.",
+            SettingsText.Of(row, New, Facts, texts).Hint);
+        Assert.Null(WhyNot(RowId.TorOnly, New));
+        Assert.All([SystemKind.Linux, SystemKind.MacOS], system => Assert.Equal("Works through the Windows firewall, so it is only there on Windows.", WhyNot(RowId.TorOnly, New, system)));
+    }
+
+    /// <summary>A switch that is on while the firewall lets everything out was the worst of both.</summary>
+    [Fact]
+    public void Tor_only_mode_with_a_hole_says_so_and_how_to_close_it()
+    {
+        var facts = Facts with { Connection = new ConnectionFacts(IsOn: false, null, null) { TorOnly = TorOnlyState.Damaged } };
+
+        var ui = SettingsText.Of(SettingsTable.Rows.Single(row => row.Id == RowId.TorOnly), New, facts, Texts.Of(Language.English));
+
+        Assert.Equal((RowValues.On, "Tor-only mode is on, but by now the Windows firewall lets other apps out. Switch it off and on again."), (ui.Value, ui.Problem));
+    }
+
+    /// <summary>It is no setting, so neither button switches it off.</summary>
+    [Fact]
+    public void Whoever_sets_back_or_deletes_everything_reads_that_Tor_only_mode_stays()
+    {
+        var texts = Texts.Of(Language.English);
+        var on = Facts with { Connection = new ConnectionFacts(IsOn: false, null, null) { TorOnly = TorOnlyState.On } };
+
+        Assert.EndsWith("websites stay. Tor-only mode stays on.", SettingsText.AboutRestoring(New, New, on, texts), StringComparison.Ordinal);
+        Assert.EndsWith("OnionHop 3 stay. Tor-only mode stays on.", SettingsSheets.Delete(on, texts).After, StringComparison.Ordinal);
+        Assert.EndsWith("OnionHop 3 stay.", SettingsSheets.Delete(Facts, texts).After, StringComparison.Ordinal);
     }
 
     private static ConnectionRequest RequestOf(AppSettings settings) => RequestFrom.Settings(settings, OwnBridges.Empty, () => [Card]).Request;

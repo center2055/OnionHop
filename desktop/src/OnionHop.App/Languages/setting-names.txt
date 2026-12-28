@@ -46,7 +46,7 @@ tor.engine	Tor engine	Tor-Engine	Moteur Tor	Движок Tor	Tor 引擎	موتو
 tor.engine	Runtime preference	Laufzeit-Präferenz	Préférence d'exécution	Предпочтение среды выполнения	运行时首选项	ترجیح محیط اجرا	ئامادەکاری ڕانتایم	ایجرا ترجیحی
 updates.notify	Check for updates	Nach Updates suchen	Rechercher des mises à jour	Проверять обновления	检查更新	بررسی بروزرسانی‌ها	بررسی نوێکردنەوەکان	یئنیله‌مه‌لری یوخلا
 updates.channel	Update channel	Update-Kanal	Canal de mise à jour	Канал обновлений	更新通道	کانال بروزرسانی	ناوەندی نوێکردنەوە	یئنیله‌مه کانالی
-torOnly	Tor-only mode	Nur-Tor-Modus	Mode Tor uniquement	Режим «только Tor»	仅 Tor 模式	حالت فقط Tor	دۆخی تەنها Tor	یالنیز Tor مودو
+TorOnly	Tor-only mode	Nur-Tor-Modus	Mode Tor uniquement	Режим «только Tor»	仅 Tor 模式	حالت فقط Tor	دۆخی تەنها Tor	یالنیز Tor مودو
 splitTunnel	Split Tunneling (Hybrid mode)	Split-Tunneling (Hybridmodus)	Tunnellisation partagée (mode hybride)	Раздельное туннелирование (гибридный режим)	分流隧道（混合模式）	تونل‌زنی تقسیمی (حالت ترکیبی)	Split Tunneling (دۆخی هیبرید)	بؤلونموش تونل (هیبریدی مود)
 splitTunnel	Split tunneling: choose apps	Split-Tunneling: Apps auswählen	Tunnel partagé : choisir les applis	Раздельное туннелирование: выбор приложений	分流：选择应用	تونل‌زنی تقسیمی: انتخاب برنامه‌ها	split tunneling: هەڵبژاردنی بەرنامەکان	بؤلونموش تونل: آپپ سئچ
 splitTunnel	Route all web traffic (ports 80/443) through Tor	Gesamten Web-Traffic (Ports 80/443) über Tor leiten	Acheminer tout le trafic web (ports 80/443) via Tor	Направлять весь веб-трафик (порты 80/443) через Tor	通过 Tor 路由所有 Web 流量（端口 80/443）	هدایت تمام ترافیک وب (پورت‌های 80/443) از طریق Tor	هەموو ترافیکی وێب (پۆرتی 80/443) لە ڕێگەی Tor بههێنە	بوتون وئب ترافیکینی (پورت‌لار 80/443) Tor اوستوندن یؤنله‌ندیر

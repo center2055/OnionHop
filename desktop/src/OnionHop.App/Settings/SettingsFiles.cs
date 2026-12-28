@@ -43,7 +43,7 @@ internal sealed partial class SettingsFiles : ObservableObject, ISheetPage
             case RowId.ImportAgain: Show(texts => SettingsSheets.TakeOver(_facts(), texts)); break;
             case RowId.SaveFile: Show(SettingsSheets.Save); break;
             case RowId.LoadFile: return LoadAsync();
-            case RowId.DeleteAll: Show(SettingsSheets.Delete); break;
+            case RowId.DeleteAll: Show(texts => SettingsSheets.Delete(_facts(), texts)); break;
             default: throw new ArgumentOutOfRangeException(nameof(row), row, "A row that leads nowhere.");
         }
 

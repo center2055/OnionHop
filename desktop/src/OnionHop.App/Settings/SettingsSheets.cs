@@ -40,12 +40,12 @@ internal static class SettingsSheets
     }
 
     /// <summary>The harmless button comes first, because it has the keyboard when the sheet opens.</summary>
-    public static HomeSheet Delete(Texts texts) => Ask(
+    public static HomeSheet Delete(SettingsFacts facts, Texts texts) => Ask(
         texts["settings.deleteAll"],
         texts["settings.deleteText"],
         "",
         [texts["settings.deleteSettings"], texts["settings.deleteBridges"], texts["settings.deleteOnions"], texts["settings.deleteTor"]],
-        texts["settings.deleteStays"],
+        string.Join(' ', texts["settings.deleteStays"], SettingsText.TorOnlyStays(facts, texts)).TrimEnd(),
         [Cancel(texts), new HomeButton(HomeAction.DeleteStored, texts["settings.deleteDo"], IsNext: false)]);
 
     /// <summary>OnionHop has already ended its connection and cannot go on.</summary>

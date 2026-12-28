@@ -4,6 +4,7 @@ using OnionHop.Core.Net;
 using OnionHop.Core.Relays;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
+using OnionHop.Tunnel;
 
 namespace OnionHop.App.Settings;
 
@@ -26,6 +27,12 @@ internal sealed record SettingsFacts(SystemKind System, UpdateChannel Usual)
 
     /// <summary>There is a login for the proxy, but this user or this computer cannot open it.</summary>
     public bool HasLostLogin { get; init; }
+
+    /// <summary>How the user has just switched Tor-only mode, while Windows may still ask. Null: nothing is going on.</summary>
+    public bool? TorOnlyAsked { get; init; }
+
+    /// <summary>Why Tor-only mode is still as it was.</summary>
+    public ReasonCode? TorOnlyRefused { get; init; }
 }
 
 /// <summary>The part of the state of the connection that this page depends on. Everything else changes every second.</summary>
@@ -34,10 +41,16 @@ internal sealed record SettingsFacts(SystemKind System, UpdateChannel Usual)
 /// <param name="Ports">Where Tor can be reached now.</param>
 internal sealed record ConnectionFacts(bool IsOn, int? TakenPort, LocalPorts? Ports)
 {
+    /// <summary>What the Windows firewall does.</summary>
+    public TorOnlyState TorOnly { get; init; }
+
     public static ConnectionFacts Of(Snapshot now, int socksPort) => new(
         now.State is not (ConnectionState.Off or ConnectionState.Failed or ConnectionState.Disconnecting),
 
         // Only Tor needs its port, and it has the one of the settings. The HTTP port takes another one by itself (#28).
         now.State is ConnectionState.Failed { Report.Main.Code: ReasonCode.PortBusy } ? socksPort : null,
-        now.Ports);
+        now.Ports)
+    {
+        TorOnly = now.TorOnly,
+    };
 }

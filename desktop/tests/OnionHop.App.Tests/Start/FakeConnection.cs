@@ -50,6 +50,9 @@ internal sealed class FakeConnection : IConnection
     /// <summary>Why something is still left after a repair. Null: nothing is.</summary>
     public Reason? NotRepaired { get; set; }
 
+    /// <summary>What Windows and the user say to Tor-only mode. The test ends the waiting.</summary>
+    public Func<Task<Reason?>> OnTorOnly { get; set; } = () => Task.FromResult<Reason?>(null);
+
     /// <summary>What becomes of the wish for a new route.</summary>
     public RouteNews NewRoute { get; set; } = RouteNews.Taken;
 
@@ -101,7 +104,7 @@ internal sealed class FakeConnection : IConnection
     public Task<Reason?> SetTorOnlyAsync(bool isOn, CancellationToken cancel)
     {
         Calls.Add(isOn ? "Tor-only on" : "Tor-only off");
-        return Task.FromResult<Reason?>(null);
+        return OnTorOnly();
     }
 
     public Task<Reason?> ReleaseTrafficAsync()

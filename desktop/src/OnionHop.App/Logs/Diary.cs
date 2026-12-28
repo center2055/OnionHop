@@ -1,5 +1,6 @@
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
+using OnionHop.Tunnel;
 
 namespace OnionHop.App.Logs;
 
@@ -28,6 +29,7 @@ internal static class Diary
         if (now.SystemProxyOn != before.SystemProxyOn) yield return now.SystemProxyOn ? "The system proxy is on" : "The system proxy is off";
         if (now.Tunnel != before.Tunnel && NameOf(now.Tunnel) is { } tunnel) yield return tunnel;
         if (BlockOf(now) is var block && block != BlockOf(before)) yield return block;
+        if (now.TorOnly != before.TorOnly) yield return NameOf(now.TorOnly);
         foreach (var notice in Enum.GetValues<ConnectionNotices>())
         {
             if (now.Notices.HasFlag(notice) && !before.Notices.HasFlag(notice) && NameOf(notice) is { } name) yield return $"Warning: {name}";
@@ -91,6 +93,13 @@ internal static class Diary
         { TrafficBlocked: false } => "Warning: A part of the block is missing, so something can get out past Tor",
         { BlocksOnlyApps: true } => "The block is on: the chosen apps do not get past the tunnel",
         _ => "The block is on: nothing gets past the tunnel",
+    };
+
+    private static string NameOf(TorOnlyState torOnly) => torOnly switch
+    {
+        TorOnlyState.On => "Tor-only mode is on: the Windows firewall lets only Tor out",
+        TorOnlyState.Damaged => "Warning: Tor-only mode is on, but the Windows firewall lets other programs out",
+        _ => "Tor-only mode is off",
     };
 
     private static string? NameOf(ConnectionNotices notice) => notice switch
