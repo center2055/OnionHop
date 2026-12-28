@@ -39,6 +39,8 @@ public sealed class SettingsSearchTests
     [InlineData("SNI", RowId.Fronts)]
     [InlineData("mtu", RowId.TunnelMtu)]
     [InlineData("only tor", RowId.TorOnly)]
+    [InlineData("hybrid mode", RowId.AppRules)]
+    [InlineData("block these countries", RowId.SiteRules)]
     [InlineData("whonix", null)]
     internal void Words_can_be_written_in_any_way(string typed, RowId? found)
     {
@@ -60,7 +62,7 @@ public sealed class SettingsSearchTests
 
     [Theory]
     [InlineData("dns", "DNS leak protection", "Not a switch any more.")]
-    [InlineData("split", "Split Tunneling", "This version of OnionHop cannot do it yet.")]
+    [InlineData("run as a snowflake", "Run as a Snowflake proxy", "This version of OnionHop cannot do it yet.")]
     [InlineData("xray", "xray", "Gone.")]
     public void What_is_gone_or_comes_later_says_so(string typed, string title, string text)
     {

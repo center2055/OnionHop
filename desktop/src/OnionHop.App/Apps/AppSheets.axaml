@@ -45,6 +45,9 @@
       <Setter Property="TextAlignment" Value="Center" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <Style Selector="TextBlock.wrong">
+      <Setter Property="Foreground" Value="{DynamicResource WarmTextBrush}" />
+    </Style>
   </UserControl.Styles>
 
   <!-- Made only when there is one, because a sheet takes the focus when it appears. -->
@@ -79,13 +82,14 @@
               <c:Table Name="Sites" AutomationProperties.Name="{DynamicResource apps.sites}" ItemContainerTheme="{StaticResource RuleLine}" ItemsSource="{Binding Rows}" SelectionMode="Single,Toggle">
                 <c:Table.ItemTemplate>
                   <DataTemplate x:DataType="a:SiteRow">
-                    <Grid ColumnDefinitions="*,Auto,Auto,42">
+                    <Grid ColumnDefinitions="*,Auto,Auto,42" RowDefinitions="Auto,Auto">
                       <ContentControl VerticalAlignment="Center" Content="{Binding Ui}" ContentTemplate="{StaticResource RuleName}" Focusable="False" />
                       <c:WayButton Grid.Column="1" AutomationProperties.Name="{Binding Ui.DirectName}" Classes="direct" Command="{Binding TakeCommand}" CommandParameter="{x:Static t:TrafficPath.Direct}" IsChecked="{Binding Ui.IsDirect, Mode=OneWay}" />
                       <c:WayButton Grid.Column="2" AutomationProperties.Name="{Binding Ui.BlockedName}" Command="{Binding TakeCommand}" CommandParameter="{x:Static t:TrafficPath.Blocked}" IsChecked="{Binding Ui.IsBlocked, Mode=OneWay}" />
                       <Button Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource apps.remove}" Classes="icon" Command="{Binding RemoveCommand}" ToolTip.Tip="{DynamicResource apps.remove}">
                         <c:Icon Data="{StaticResource CloseSign}" />
                       </Button>
+                      <TextBlock Grid.Row="1" Grid.ColumnSpan="4" Margin="32,0,0,6" Classes="hint wrong" IsVisible="{Binding Ui.Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Ui.Problem}" />
                     </Grid>
                   </DataTemplate>
                 </c:Table.ItemTemplate>
@@ -100,9 +104,9 @@
             <StackPanel Spacing="8">
               <TextBlock AutomationProperties.HeadingLevel="2" Classes="heading" Text="{DynamicResource apps.addSite}" />
               <WrapPanel ItemSpacing="8" LineSpacing="8">
-                <c:ChoiceBox Name="SiteKindField" Width="176" AutomationProperties.Name="{DynamicResource apps.kind}" ItemsSource="{Binding Kinds}" Value="{Binding Kind}" />
-                <TextBox Name="SiteField" Width="272" AutomationProperties.Name="{DynamicResource apps.addSite}" Classes="address" IsVisible="{Binding !IsCountry}" PlaceholderText="{Binding Example}" Text="{Binding Typed}" />
-                <c:ChoiceBox Name="SiteCountry" Width="272" AutomationProperties.Name="{DynamicResource apps.kindCountry}" IsVisible="{Binding IsCountry}" ItemsSource="{Binding CountryChoices}" Value="{Binding Country}" />
+                <c:ChoiceBox Name="SiteKindField" Width="216" AutomationProperties.Name="{DynamicResource apps.kind}" ItemsSource="{Binding Kinds}" Value="{Binding Kind}" />
+                <TextBox Name="SiteField" Width="216" AutomationProperties.Name="{DynamicResource apps.addSite}" Classes="address" IsVisible="{Binding !IsCountry}" PlaceholderText="{Binding Example}" Text="{Binding Typed}" />
+                <c:ChoiceBox Name="SiteCountry" Width="216" AutomationProperties.Name="{DynamicResource apps.kindCountry}" IsVisible="{Binding IsCountry}" ItemsSource="{Binding CountryChoices}" Value="{Binding Country}" />
                 <Button Name="AddDirect" Command="{Binding AddCommand}" CommandParameter="{x:Static t:TrafficPath.Direct}" Content="{DynamicResource apps.addDirect}" IsEnabled="{Binding HasRoom}" />
                 <Button Name="AddBlocked" Command="{Binding AddCommand}" CommandParameter="{x:Static t:TrafficPath.Blocked}" Content="{DynamicResource apps.addBlocked}" IsEnabled="{Binding HasRoom}" />
               </WrapPanel>

@@ -15,9 +15,6 @@ public sealed class SettingsTableTests
     /// <summary>What it does comes in this step of the plan. Until then a switch for it would do nothing.</summary>
     private static readonly ImmutableArray<(Setting Setting, int Step)> Later =
     [
-        (SettingsRegistry.Apps, 22),
-        (SettingsRegistry.Sites, 22),
-        (SettingsRegistry.MyCountryDirect, 22),
         (SettingsRegistry.Volunteer, 25),
         (SettingsRegistry.VolunteerCapacity, 25),
 

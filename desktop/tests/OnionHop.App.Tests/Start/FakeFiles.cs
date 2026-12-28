@@ -19,6 +19,9 @@ internal sealed class FakeFiles : ITextFiles
 
     public string? Written { get; private set; }
 
+    /// <summary>The path of the program that the user chooses. Null: they close the window of the system.</summary>
+    public string? Program { get; set; }
+
     public Task<string?> ReadAsync(string ending) => IsBroken ? Task.FromException<string?>(Broken()) : Task.FromResult(Text);
 
     public Task<bool> WriteAsync(string name, string text)
@@ -28,6 +31,8 @@ internal sealed class FakeFiles : ITextFiles
         (Name, Written) = (name, text);
         return Task.FromResult(true);
     }
+
+    public Task<string?> ChooseProgramAsync() => Task.FromResult(Program);
 
     private static IOException Broken() => new("The letter of Jane 192.0.2.7.txt cannot be used");
 }

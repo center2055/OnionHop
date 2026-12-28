@@ -11,13 +11,10 @@
         <c:Icon Data="{StaticResource AppFileSign}" Foreground="{DynamicResource SoftBrush}" IsVisible="{Binding !IsWebsite}" Line="1.5" />
         <c:Icon Data="{StaticResource WebsiteSign}" Foreground="{DynamicResource SoftBrush}" IsVisible="{Binding IsWebsite}" Line="1.5" />
       </Panel>
-      <StackPanel Grid.Column="1" Margin="0,0,8,0" VerticalAlignment="Center">
-        <WrapPanel ItemSpacing="12">
-          <TextBlock Classes="ruleName" FontWeight="Medium" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-          <TextBlock Classes="hint" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-        </WrapPanel>
-        <TextBlock Classes="hint" Foreground="{DynamicResource WarmTextBrush}" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Problem}" />
-      </StackPanel>
+      <WrapPanel Grid.Column="1" Margin="0,0,8,0" VerticalAlignment="Center" ItemSpacing="12">
+        <TextBlock FontWeight="Medium" MaxLines="2" Text="{Binding Name}" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+        <TextBlock Classes="hint" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" LineHeight="20" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+      </WrapPanel>
     </Grid>
   </DataTemplate>
 </ResourceDictionary>

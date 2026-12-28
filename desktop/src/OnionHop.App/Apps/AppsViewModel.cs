@@ -141,11 +141,7 @@ internal sealed partial class AppsViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public void OpenSites() => Sheet = new SitesBox(_look, _parts.Settings, _parts.Lists, () => _now.ListsLeftOut);
 
-    public void Dispose()
-    {
-        _end.Cancel();
-        _end.Dispose();
-    }
+    public void Dispose() => _end.Cancel();
 
     [RelayCommand]
     private void CloseSheet() => Sheet = null;
@@ -241,11 +237,7 @@ internal sealed partial class AppsViewModel : ObservableObject, IDisposable
 
     private void ShowRows() => RuleRows.Show(Rows, Rules, (row, rule) => RuleLists.IsSame(row.App, rule.App), RowOf, rule => RuleNames.Of(rule, _seen, _look.Texts));
 
-    private AppRow RowOf(AppRule rule, RuleUi ui) => new(rule.App, ui, way =>
-    {
-        Choose(rule.App);
-        _parts.Settings.Update(now => now.WithRule(rule with { Path = way }));
-    });
+    private AppRow RowOf(AppRule rule, RuleUi ui) => new(rule.App, ui, way => _parts.Settings.Update(now => now.WithRule(rule with { Path = way })));
 
     private void OnSettingsChanged()
     {

@@ -16,6 +16,8 @@ internal static class Changes
         RowId.UpstreamType => settings.With(SettingsRegistry.UpstreamAddress, new ProxyAddress("proxy.example", 1080)),
         RowId.UpstreamAddress or RowId.UpstreamUser or RowId.UpstreamPassword => settings.With(SettingsRegistry.UpstreamType, UpstreamProxyType.Socks5).With(SettingsRegistry.UpstreamAddress, new ProxyAddress("other.example", 1080)),
         RowId.Block or RowId.TunnelStack or RowId.TunnelMtu or RowId.TunnelIpv6 or RowId.OwnEndings => settings.With(SettingsRegistry.Coverage, CoverageMode.Computer),
+        RowId.AppRules or RowId.SiteRules => settings.With(SettingsRegistry.Coverage, CoverageMode.Computer),
+        RowId.MyCountryDirect => settings.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.BridgeCountry, "AT"),
         _ => settings,
     };
 
@@ -49,6 +51,8 @@ internal static class Changes
         RowId.TunnelStack => "mixed",
         RowId.TunnelMtu => "1400",
         RowId.OwnEndings => "corp.example",
+        RowId.AppRules => "direct name:game.exe",
+        RowId.SiteRules => "direct domain:example.org",
         _ => throw new ArgumentOutOfRangeException(nameof(row), row.Id, "Nobody has said what to type here."),
     };
 }

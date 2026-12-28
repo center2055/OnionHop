@@ -114,7 +114,7 @@ public sealed class SettingsFilesTests
         await OpenRowAsync(bench, RowId.LoadFile);
         Assert.Empty(Differences(before, bench.Data.Settings.Current));
         Assert.Equal(
-            ["Mode: Whole computer", "Websites of your country without Tor", "System proxy: Off", "Proxy before Tor: None", "Address of the proxy: None", "The login for your proxy is deleted, because the file has another proxy."],
+            ["Mode: Whole computer", "Websites of your country go direct: On", "System proxy: Off", "Proxy before Tor: None", "Address of the proxy: None", "The login for your proxy is deleted, because the file has another proxy."],
             Sheet(bench)!.Steps.Select(step => step.Text));
 
         await PressAsync(bench, HomeAction.UseFile);

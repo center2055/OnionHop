@@ -149,7 +149,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     /// Rules for apps and websites are no switches. Somebody has written them, as with bridges. And nobody can go on in a
     /// language that they cannot read.
     /// </summary>
-    private static AppSettings Restored(AppSettings now) => SettingsTable.Rows.Select(row => row.Setting).OfType<Setting>()
+    private static AppSettings Restored(AppSettings now) => SettingsTable.Rows.Where(row => row.Kind != RowKind.Link).Select(row => row.Setting).OfType<Setting>()
         .Where(setting => setting != SettingsRegistry.Language).Distinct()
         .Aggregate(now, (settings, setting) => settings.WithDefault(setting));
 

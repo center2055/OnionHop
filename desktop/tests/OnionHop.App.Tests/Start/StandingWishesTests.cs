@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using OnionHop.App.Start;
 using OnionHop.App.Tests.Bridges;
 using OnionHop.App.Tests.Home;
 using OnionHop.App.Tests.Shell;
@@ -279,6 +280,8 @@ public sealed class StandingWishesTests
     private static void Change(AppBench bench, Func<AppSettings, AppSettings> change)
     {
         bench.Data.Settings.Update(change);
+        bench.Settle();
+        bench.Time.Advance(RunningApp.UntilRulesCount);
         bench.Settle();
     }
 

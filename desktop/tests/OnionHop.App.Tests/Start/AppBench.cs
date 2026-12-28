@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Microsoft.Extensions.Time.Testing;
+using OnionHop.App.Apps;
 using OnionHop.App.Bridges;
 using OnionHop.App.Home;
 using OnionHop.App.Logs;
@@ -64,6 +65,8 @@ internal sealed class AppBench : IAsyncDisposable
     public BridgesViewModel Bridges => Window.Model.Bridges;
 
     public SettingsViewModel Settings => Window.Model.Settings;
+
+    public AppsViewModel Apps => Window.Model.Apps;
 
     /// <summary>The network adapters of this computer.</summary>
     public IReadOnlyList<NetworkCard> Cards { get; set; } = [];

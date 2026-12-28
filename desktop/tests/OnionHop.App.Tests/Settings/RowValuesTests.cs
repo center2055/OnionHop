@@ -157,7 +157,7 @@ public sealed class RowValuesTests
 
     [Fact]
     public void Everything_that_can_be_changed_can_be_set_back() => Assert.All(
-        SettingsTable.Rows.Where(row => row.Setting is not null && row.Id is not (RowId.UpstreamPassword or RowId.AllowedPorts)),
+        SettingsTable.Rows.Where(row => row is { Setting: not null, Kind: not RowKind.Link } && row.Id is not (RowId.UpstreamPassword or RowId.AllowedPorts)),
         row =>
         {
             Assert.False(RowValues.IsChanged(row, New), $"{row.Id}");
