@@ -63,7 +63,7 @@ the tunnel, the block or the connection, by hand or by a push to a branch such a
 GREEN or RED for each:
 
 - `tunnel` (`ci/tunnel-real.ps1`): the command line, then the whole computer and some apps through the parts that the app uses
-  (`RealTunnelTests.cs`, `RealBlockTests.cs`). It ends the tunnel program, Tor, the helper and the command line by force and
+  (`RealTunnelTests.cs`, `RealAppsTests.cs`, `RealBlockTests.cs`). It ends the tunnel program, Tor, the helper and the command line by force and
   takes parts of the block away.
 - `tor-only` (`ci/tor-only-real.ps1`): OnionHop 3.13 switches the Tor-only mode on and V4 off, and the other way round. It also
   tries what the uninstaller calls.
@@ -98,14 +98,15 @@ ONIONHOP_NEW_PICTURES=1 bash ci/build-and-test.sh It_looks_as
 What the page Home says is a pure function, `HomeText.From` in `src/OnionHop.App/Home`: from the state of the connection
 and the settings to every word, button and line of the page. The view only draws it. A new state or reason needs its texts
 in `Languages/en.json` and `de.json`, and the tests name what is missing. The page Bridges works the same way with
-`BridgesText.From` in `src/OnionHop.App/Bridges`.
+`BridgesText.From` in `src/OnionHop.App/Bridges`, and the page Apps with `AppsText.From` in `src/OnionHop.App/Apps`.
 
 `.github/workflows/desktop-app.yml` opens the real window on Windows and on a virtual desktop of Linux, connects with the
 real Tor and ends the app in every way, also with a crash (`ci/app-windows.ps1`, `ci/app-linux.sh`). Then it uses every page
 (`ci/app-pages.ps1`, `ci/app-pages.sh`). It reads the page as a screen reader does and compares it with what Tor and the
 network say. On a second Windows it chooses the whole computer in the window (`ci/app-tunnel.ps1`), kills the tunnel program,
 the helper and the window, lifts the block with the button that Home shows then, and compares the machine with what it was
-before. `ci/window-archive.sh` packs the window that was tried on Windows, with the helper and the program of the tunnel
+before. On a third one it makes the rules of the page Apps by clicking and lets programs show whether each of them holds
+(`ci/app-apps.ps1`). `ci/window-archive.sh` packs the window that was tried on Windows, with the helper and the program of the tunnel
 beside it, for people who test it. Start it by hand, or push to a branch `ci/v4-app-*`. The run is always green, so read its
 summary, also for red tests, and look at its pictures.
 
