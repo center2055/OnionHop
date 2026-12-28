@@ -21,6 +21,18 @@ public sealed class LinuxTunnelRulesTests
         Assert.Equal(before, _tools.RouteRules);
     }
 
+    /// <summary>The user goes from some apps to the whole computer while the tunnel stands.</summary>
+    [Fact]
+    public void The_rules_of_the_next_plan_replace_those_for_some_apps()
+    {
+        Rules().Add(onlySomeApps: true);
+
+        Rules().Add(onlySomeApps: false);
+
+        Assert.Equal([NftRules.NamesTable], _tools.Tables.Keys);
+        Assert.DoesNotContain(_tools.RouteRules, rule => rule.Contains("7710:", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void Names_are_closed_and_opened_again_although_the_routes_cannot_be_changed()
     {

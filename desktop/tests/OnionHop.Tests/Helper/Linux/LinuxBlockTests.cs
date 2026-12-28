@@ -36,6 +36,19 @@ public sealed class LinuxBlockTests : IDisposable
         Assert.Equal(4, _tools.Chains.Count);
     }
 
+    /// <summary>A helper can be ended by force right after the rules stand, and then only the note tells of them.</summary>
+    [Fact]
+    public void The_note_is_there_before_the_rules()
+    {
+        var wasThere = false;
+        _tools.BeforeRules = () => wasThere = File.Exists(Note);
+        using var block = Block();
+
+        block.Set(Asked);
+
+        Assert.True(wasThere);
+    }
+
     [Fact]
     public void Without_a_tool_the_program_says_that_nothing_can_be_blocked()
     {
@@ -82,19 +95,24 @@ public sealed class LinuxBlockTests : IDisposable
         Assert.Equal((BlockState.Damaged, Asked), (block.Read().State, block.Read().Request));
     }
 
-    [Fact]
-    public void A_rule_in_front_of_the_block_is_found_with_iptables()
+    [Theory]
+    [InlineData("iptables OUTPUT", "ONIONHOP_BLOCK")]
+    [InlineData("iptables FORWARD", "ONIONHOP_FWD")]
+    [InlineData("ip6tables OUTPUT", "ONIONHOP_BLOCK")]
+    [InlineData("ip6tables FORWARD", "ONIONHOP_FWD")]
+    public void A_rule_in_front_of_the_block_is_found_with_iptables(string chain, string ours)
     {
+        var name = chain.Split(' ')[1];
         _tools.Missing.Add("nft");
         using var block = Block();
         block.Set(Asked);
 
-        _tools.Chains["iptables OUTPUT"].Insert(0, "-A OUTPUT -j ACCEPT");
+        _tools.Chains[chain].Insert(0, $"-A {name} -j ACCEPT");
         Assert.Equal(BlockState.Damaged, block.Read().State);
 
         block.Set(Asked);
         Assert.Equal(BlockState.On, block.Read().State);
-        Assert.Equal(["-A OUTPUT -j ONIONHOP_BLOCK", "-A OUTPUT -j ACCEPT"], _tools.Chains["iptables OUTPUT"]);
+        Assert.Equal([$"-A {name} -j {ours}", $"-A {name} -j ACCEPT"], _tools.Chains[chain]);
     }
 
     /// <summary>The service of nftables empties all of it when it starts.</summary>

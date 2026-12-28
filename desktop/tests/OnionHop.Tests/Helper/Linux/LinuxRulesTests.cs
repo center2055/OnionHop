@@ -24,6 +24,34 @@ public sealed class LinuxRulesTests
         InOrder(IptablesRules.Block(ipv6: true, allowLocalNetwork: true, []).Split('\n'), "-A ONIONHOP_BLOCK -d fd6f:6e69:6f6e::/48 -j REJECT", "-A ONIONHOP_BLOCK -d fc00::/7 -j RETURN");
     }
 
+    /// <summary>iptables needs a file for each version. The order is that of nftables.</summary>
+    [Theory]
+    [InlineData(false, "198.19.255.0/30", "--sport 68 --dport 67", "--icmp-type port-unreachable", "-d 10.0.0.0/8")]
+    [InlineData(true, "fdfe:dcba:9876::/126", "--sport 546 --dport 547", "--icmpv6-type port-unreachable", "-d fc00::/7")]
+    public void Both_files_for_iptables_close_the_same_in_the_same_order(bool ipv6, string tunnel, string address, string error, string home)
+    {
+        var rules = IptablesRules.Block(ipv6, allowLocalNetwork: true, []).Split('\n');
+        var output = rules.Where(rule => rule.StartsWith("-A ONIONHOP_BLOCK ", StringComparison.Ordinal)).ToList();
+        var forward = rules.Where(rule => rule.StartsWith("-A ONIONHOP_FWD ", StringComparison.Ordinal)).ToList();
+
+        InOrder(output, "-o OnionHop -j RETURN", $"-s {tunnel} -j DROP", "-m owner --gid-owner 77110 -j RETURN", $"{address} -j RETURN", $"{error} -j DROP", "-p tcp -m multiport --dports 53,853 -j REJECT", "-p udp -m multiport --dports 53,853 -j REJECT", $"{home} -j RETURN");
+        InOrder(forward, "-i OnionHop -j RETURN", $"{error} -j DROP", "-p tcp -m multiport --dports 53,853 -j REJECT", "-p udp -m multiport --dports 53,853 -j REJECT", $"{home} -j RETURN");
+        Assert.DoesNotContain(forward, rule => rule.Contains("77110", StringComparison.Ordinal));
+        Assert.All((List<string>[])[output, forward], chain => Assert.Matches("^-A [A-Z_]+ -j REJECT --reject-with [a-z0-9-]+$", chain[^1]));
+    }
+
+    /// <summary>The kernel answers with a packet that holds the name that was asked for.</summary>
+    [Theory]
+    [InlineData("out")]
+    [InlineData("through")]
+    public void Error_messages_never_leave_and_neither_does_anything_else(string chain)
+    {
+        var rules = LinesOf(NftRules.Block(allowLocalNetwork: true), chain);
+
+        InOrder(rules, "icmp type destination-unreachable icmp code port-unreachable drop", "icmpv6 type destination-unreachable icmpv6 code port-unreachable drop", "th dport { 53, 853 } jump refuse", "ip daddr { 10.0.0.0/8");
+        Assert.Equal("jump refuse", rules[^1]);
+    }
+
     [Fact]
     public void Without_the_home_network_nothing_at_home_is_open()
     {

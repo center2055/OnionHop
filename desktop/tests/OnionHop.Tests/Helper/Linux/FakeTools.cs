@@ -17,6 +17,9 @@ internal sealed partial class FakeTools : ILinuxTools
     /// <summary>Those that are there and say no, as in a container without the right for it.</summary>
     public HashSet<string> Refusing { get; } = [];
 
+    /// <summary>Just before nftables loads some.</summary>
+    public Action BeforeRules { get; set; } = () => { };
+
     /// <summary>The tables of nftables, each with its rules.</summary>
     public Dictionary<string, string> Tables { get; } = [];
 
@@ -79,6 +82,7 @@ internal sealed partial class FakeTools : ILinuxTools
         if (arguments is ["list", "tables"]) return Good(string.Concat(Tables.Keys.Select(table => $"table inet {table}\n")));
         if (arguments is ["list", "table", "inet", var wanted]) return Tables.TryGetValue(wanted, out var rules) ? Good($"table inet {wanted} {{\n{rules}\n}}\n") : No("No such file or directory");
         Assert.Equal(["-f", "-"], arguments);
+        BeforeRules();
         foreach (Match command in NftCommand().Matches(input))
         {
             var table = command.Groups["table"].Value;
