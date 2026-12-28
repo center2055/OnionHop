@@ -75,8 +75,9 @@ GREEN or RED for each:
 
 The first three record what goes over the network adapter and look there for names, UDP and IPv6 of programs that belong to
 Tor. One program sends all the time (`ci/tunnel-sender.ps1`), so the result also says when and for how long something got past
-Tor between two states. Another one hangs up at once (`ci/tunnel-hasty.ps1`), so that the tunnel cannot find it any more. With the block that has to be never, from before Tor starts until the user lifts it. After each end
-routes, names, proxy, filters and every rule of the firewall have to be as before (`ci/tunnel-machine.ps1 state`).
+Tor between two states. Another one hangs up at once (`ci/tunnel-hasty.ps1`), so that the tunnel cannot find it any more.
+With the block that has to be never, from before Tor starts until the user lifts it. After each end routes, names, proxy,
+filters and every rule of the firewall have to be as before (`ci/tunnel-machine.ps1 state`).
 
 A new version of sing-box needs its own checksum in `versions.json`, for the archive and for the program inside. The
 helper starts nothing else. `OnionHop.Fetch` says which value it has found.
