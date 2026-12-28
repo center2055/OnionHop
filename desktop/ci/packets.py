@@ -1,7 +1,7 @@
 """Reads what went over the real network adapter: packets.py <capture.pcapng> <marks.txt> <times.txt> <result.txt>
 
-A line of the marks is "never", "must" or "known", then a name or an address, then what it stands for. "Known" is a gap that
-nobody has closed yet, so it is counted and not judged. The result says for each one how many packets had it. It never says
+A line of the marks is "never", "must" or "known", then a name or an address, then what it stands for. "Known" can be there
+or not, so it is counted and not judged. The result says for each one how many packets had it. It never says
 anything about other packets, because they belong to the machine.
 
 A line of the times is a time in milliseconds, "in" or "out", then what begins there. From "in" on no packet of

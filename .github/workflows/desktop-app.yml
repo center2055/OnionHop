@@ -5,8 +5,7 @@ name: Desktop app
 # screen reader does: relays, address, amounts, New Identity, another country, new bridges after a failure. The first step
 # also compares the stored pictures of the controls on both systems. Start it from the Actions tab after a change of the
 # app, or push the change to a ci/v4-app branch.
-# The second machine installs the helper, and there the window leads the whole computer through Tor. See
-# desktop/ci/app-tunnel.ps1.
+# The window with the whole computer in the tunnel is tried by desktop-tunnel-real.yml.
 #
 # It always ends green, because GitHub sends a mail for every failed run. Look at the summary and at the pictures.
 on:
@@ -93,62 +92,5 @@ jobs:
             desktop/artifacts/app-result.txt
             desktop/artifacts/app-pictures/
             desktop/artifacts/bin/OnionHop.App.Tests/release/pictures/
-          if-no-files-found: ignore
-          retention-days: 7
-
-  tunnel:
-    runs-on: windows-2025
-    continue-on-error: true
-    timeout-minutes: 60
-    env:
-      # The script changes the machine it runs on and refuses to start without this.
-      ONIONHOP_DISPOSABLE_MACHINE: 1
-    steps:
-      - name: Keep the name and the addresses of this machine out of the log
-        timeout-minutes: 2
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          $addresses = [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
-            ForEach-Object { $_.GetIPProperties().UnicastAddresses.Address } |
-            Where-Object { $_ -and -not [Net.IPAddress]::IsLoopback($_) } |
-            ForEach-Object { $_.ToString() -replace '%.*' }
-          @([Net.Dns]::GetHostName()) + @($addresses) | Sort-Object -Unique | ForEach-Object { "::add-mask::$_" }
-
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        continue-on-error: true
-        timeout-minutes: 5
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
-        continue-on-error: true
-        timeout-minutes: 5
-        with:
-          global-json-file: desktop/global.json
-
-      - name: Whole computer in the window
-        continue-on-error: true
-        shell: pwsh
-        timeout-minutes: 35
-        run: desktop/ci/app-tunnel.ps1
-
-      - name: Summary
-        if: always()
-        continue-on-error: true
-        shell: bash
-        timeout-minutes: 2
-        run: |
-          { echo "## The whole computer in the window, on Windows"; echo '```'; tail -c 30000 desktop/artifacts/app-result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
-        continue-on-error: true
-        timeout-minutes: 5
-        with:
-          name: app-tunnel
-          path: |
-            desktop/artifacts/app-result.txt
-            desktop/artifacts/app-pictures/
           if-no-files-found: ignore
           retention-days: 7
