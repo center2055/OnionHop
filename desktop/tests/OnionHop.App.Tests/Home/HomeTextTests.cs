@@ -202,6 +202,20 @@ public sealed class HomeTextTests
         Assert.Equal(["Only my browser this time"], home.Buttons.Select(button => button.Text));
     }
 
+    /// <summary>Whoever wanted the block has to know that there is none here, what that means and what to do about it.</summary>
+    [Fact]
+    public void A_Linux_that_can_block_nothing_says_what_that_means_and_shows_the_switch()
+    {
+        var settings = Homes.Settings(CoverageMode.Computer);
+        var facts = Homes.Facts with { System = SystemKind.Linux };
+        var home = Homes.Show(Homes.Failed(ReasonCode.NoFirewallTool), settings, facts: facts);
+        Assert.Equal(("Nothing can be blocked here", "Programs could get past Tor. Install nftables, or switch off “Block the internet if Tor drops” below."), (home.Headline, home.Sentence));
+        Assert.Equal((true, true), (home.Protection.IsBlock, home.Protection.CanChange));
+
+        var on = Homes.Show(Homes.Connected(), settings, facts: facts with { NotTaken = ReasonCode.NoFirewallTool });
+        Assert.Equal(("Nothing can be blocked here. The connection goes on as before.", true), (on.Sentence, on.Protection.IsBlock));
+    }
+
     /// <summary>The block also stands while connected. It must not make a good connection look like a broken one.</summary>
     [Fact]
     public void While_connected_nobody_hears_of_the_block()

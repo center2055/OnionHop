@@ -12,7 +12,7 @@ namespace OnionHop.Helper;
 /// <param name="core">Has the tunnel program, through which Tor's own connections leave.</param>
 /// <param name="time">For the record.</param>
 /// <param name="say">Gets what the app should hear.</param>
-internal sealed class TorOnlyKeeper(IFirewall? firewall, CoreFolder core, TimeProvider time, Action<HelperEvent> say)
+internal sealed class TorOnlyKeeper(ITorOnlyFirewall? firewall, CoreFolder core, TimeProvider time, Action<HelperEvent> say)
 {
     public TorOnlyState State => firewall?.TorOnly ?? TorOnlyState.Off;
 
@@ -78,7 +78,7 @@ internal sealed class TorOnlyKeeper(IFirewall? firewall, CoreFolder core, TimePr
         }
     }
 
-    private async Task SwitchOnAsync(IFirewall wall, IReadOnlyList<string> programs, FirewallRules rules)
+    private async Task SwitchOnAsync(ITorOnlyFirewall wall, IReadOnlyList<string> programs, FirewallRules rules)
     {
         var wasOn = wall.TorOnly == TorOnlyState.On;
 

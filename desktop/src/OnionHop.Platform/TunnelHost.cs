@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
+using OnionHop.Platform.Linux;
 using OnionHop.Platform.Windows;
 using OnionHop.Tunnel;
 
@@ -36,9 +37,10 @@ public sealed class TunnelHost : ITunnelHost
 
     public event Action<Reason>? Lost;
 
-    /// <summary>Linux follows in step 20 and macOS in step 21.</summary>
-    public static TunnelHost OfThisComputer(TimeProvider time) =>
-        new(OperatingSystem.IsWindows() ? WindowsHelperStarter.OfThisComputer(time) : new NoStarter(), time);
+    /// <summary>macOS follows in step 21.</summary>
+    public static TunnelHost OfThisComputer(TimeProvider time) => new(
+        OperatingSystem.IsWindows() ? WindowsHelperStarter.OfThisComputer(time) : OperatingSystem.IsLinux() ? LinuxHelperStarter.OfThisComputer(time) : new NoStarter(),
+        time);
 
     public async Task<Reason?> AskPermissionAsync(CancellationToken cancel)
     {

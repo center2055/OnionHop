@@ -11,6 +11,9 @@ internal interface IComputer
 {
     TunnelSystem System { get; }
 
+    /// <summary>What this computer forbids although the helper has all rights, so that a tunnel would start and carry nothing. Null: nothing.</summary>
+    string? WhyNoTunnel { get; }
+
     /// <summary>Makes the folder if it is missing. Only administrators can write there; others can read it if they may.</summary>
     void ProtectFolder(string path, bool othersMayRead);
 
@@ -31,14 +34,24 @@ internal interface IComputer
     /// <summary>Asks the system anew and not its memory. Empty: there is no answer.</summary>
     Task<IReadOnlyList<IPAddress>> LookUpAsync(string name, CancellationToken cancel);
 
+    /// <summary>
+    /// Whether the rules have to stand before the tunnel program starts. They are put up anew at every start then, because they
+    /// depend on the plan.
+    /// </summary>
+    bool HasRulesBeforeStart { get; }
+
     /// <summary>The rules of the firewall without which the tunnel is slow to refuse and names get out beside it.</summary>
-    Task AddRulesAsync(CancellationToken cancel);
+    Task AddRulesAsync(bool onlySomeApps, CancellationToken cancel);
+
+    /// <summary>Puts back what another program has taken away of the rules while the tunnel stands.</summary>
+    /// <returns>False: the routes into the tunnel are gone, and only a new start of the tunnel program brings them back.</returns>
+    bool KeepRules(bool onlySomeApps);
 
     /// <summary>Also when there are none.</summary>
     Task RemoveRulesAsync(CancellationToken cancel);
 
-    /// <summary>The ending that the system puts behind a name without a dot. Null: none.</summary>
-    void SetSearchDomain(string adapter, string? domain);
+    /// <summary>The endings that the system puts behind a name without a dot. Windows takes only the first.</summary>
+    void SetSearchDomains(string adapter, IReadOnlyList<string> domains);
 
     /// <summary>Sends a request to a program on this computer, past every proxy.</summary>
     Task<HttpStatusCode> SendAsync(HttpRequestMessage request, CancellationToken cancel);

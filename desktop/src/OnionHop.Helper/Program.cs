@@ -1,3 +1,4 @@
+using OnionHop.Helper.Linux;
 using OnionHop.Helper.Windows;
 using OnionHop.Tunnel;
 
@@ -12,15 +13,20 @@ internal static class Program
     /// <summary>Only the app starts the helper, and only for as long as it lives itself.</summary>
     public static async Task<int> Main(string[] arguments)
     {
-        if (HelperStart.Parse(arguments) is not { } start || !OperatingSystem.IsWindows()) return WrongStart;
         try
         {
-            await WindowsHelper.RunAsync(start).ConfigureAwait(false);
+            if (OperatingSystem.IsLinux() && SignedStart.IsMeant(arguments)) SignedStart.Become(arguments);
+            if (OperatingSystem.IsLinux() && LinuxWatcher.IsMeant(arguments)) await LinuxWatcher.RunAsync().ConfigureAwait(false);
+            else if (HelperStart.Parse(arguments) is not { } start) return WrongStart;
+            else if (OperatingSystem.IsWindows()) await WindowsHelper.RunAsync(start).ConfigureAwait(false);
+            else if (OperatingSystem.IsLinux()) await LinuxHelper.RunAsync(start).ConfigureAwait(false);
+            else return WrongStart;
             return Good;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or HelperException)
         {
-            // Nobody listens any more. The app sees the number.
+            // There is no app to talk to. It sees the number, and on Linux also this line.
+            await Console.Error.WriteLineAsync(error.Message).ConfigureAwait(false);
             return Failed;
         }
     }

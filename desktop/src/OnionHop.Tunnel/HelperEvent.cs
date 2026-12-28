@@ -113,7 +113,7 @@ public enum HelperProblem
     /// <summary>The plan is outside the limits of <see cref="PlanCheck"/>.</summary>
     PlanRefused,
 
-    /// <summary>The tunnel program is missing, or it is not the file that belongs to this version.</summary>
+    /// <summary>The tunnel program is missing, is not the file that belongs to this version, or lies where others can change it.</summary>
     CoreNotTrusted,
 
     TunnelDidNotStart,

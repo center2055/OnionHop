@@ -20,8 +20,7 @@ public sealed class CommandLineTunnelTests : IAsyncLifetime
     [Fact]
     public async Task A_tunnel_without_the_block_says_what_it_covers_and_what_goes_on_past_it_83()
     {
-        await SwitchBlockOffAsync();
-        Assert.Equal(ExitCodes.Success, await _bench.RunAsync("connect", "--mode", "tun", "--hold", "off"));
+        Assert.Equal(ExitCodes.Success, await _bench.RunAsync("connect", "--mode", "tun", "--block", "off", "--hold", "off"));
 
         Assert.Contains("The tunnel leads all programs into Tor. What Tor cannot carry, such as calls and some games, is stopped.\n", _bench.Output, StringComparison.Ordinal);
         Assert.Contains("Devices in your own network are reached directly.\n", _bench.Output, StringComparison.Ordinal);
@@ -104,7 +103,7 @@ public sealed class CommandLineTunnelTests : IAsyncLifetime
 
     [Theory]
     [InlineData(ReasonCode.AdminDeclined, "Say yes when the system asks, or use --mode proxy")]
-    [InlineData(ReasonCode.NoRightsHere, "Start this in a terminal that runs as administrator, or use --mode proxy")]
+    [InlineData(ReasonCode.NoRightsHere, "Start this with sudo, on Windows in a terminal that runs as administrator, or use --mode proxy")]
     public async Task Without_rights_one_sentence_says_what_to_do(ReasonCode code, string help)
     {
         _bench.Connection.Helper.AnswerToPermission = new Reason(code);
@@ -135,8 +134,6 @@ public sealed class CommandLineTunnelTests : IAsyncLifetime
         Assert.Equal(ExitCodes.Success, await run.InTimeAsync());
         Assert.DoesNotContain("`onionhop disconnect`", _bench.Errors, StringComparison.Ordinal);
     }
-
-    private Task SwitchBlockOffAsync() => File.WriteAllTextAsync(Path.Combine(_bench.Folder, SettingsFiles.Preferences), """{"protection.block":"off"}""");
 
     private static ConnectionRequest Request(Coverage coverage) =>
         RequestFrom.Settings(AskedSettingsTests.New, OwnBridges.Empty, () => []).Request with { Coverage = coverage };

@@ -29,7 +29,12 @@ internal sealed class FakeComputer : IComputer
 
     public TunnelSystem System => OperatingSystem.IsWindows() ? TunnelSystem.Windows : OperatingSystem.IsMacOS() ? TunnelSystem.MacOS : TunnelSystem.Linux;
 
+    public string? WhyNoTunnel { get; init; }
+
     public bool RefusesIpv6 { get; set; }
+
+    /// <summary>What the tunnel program says then.</summary>
+    public string WordsAboutIpv6 { get; set; } = "set ipv6 address: Element not found.";
 
     /// <summary>How many starts still meet the adapter of the last session.</summary>
     public int StartsWithOldAdapter { get; set; }
@@ -120,12 +125,29 @@ internal sealed class FakeComputer : IComputer
         return Task.FromResult<IReadOnlyList<IPAddress>>([NamesComeFromTunnel && Adapter ? IPNetwork.Parse(range).BaseAddress : IPAddress.Parse("192.0.2.1")]);
     }
 
-    public Task AddRulesAsync(CancellationToken cancel)
+    /// <summary>As on Linux.</summary>
+    public bool HasRulesBeforeStart { get; init; }
+
+    public Task AddRulesAsync(bool onlySomeApps, CancellationToken cancel)
     {
         Calls.Add($"add rules, journal: {ReadJournal()}");
         if (!FirewallWorks) throw new IOException("The firewall is off.");
         Rules = true;
         return Task.CompletedTask;
+    }
+
+    /// <summary>Another program has removed them.</summary>
+    public bool RoutesAreGone { get; set; }
+
+    public bool KeepRules(bool onlySomeApps)
+    {
+        if (!Rules && FirewallWorks)
+        {
+            Calls.Add("put the rules back");
+            Rules = true;
+        }
+
+        return !RoutesAreGone;
     }
 
     public Task RemoveRulesAsync(CancellationToken cancel)
@@ -136,7 +158,7 @@ internal sealed class FakeComputer : IComputer
         return Task.CompletedTask;
     }
 
-    public void SetSearchDomain(string adapter, string? domain) => SearchDomain = domain;
+    public void SetSearchDomains(string adapter, IReadOnlyList<string> domains) => SearchDomain = domains is [var first, ..] ? first : null;
 
     public async Task<HttpStatusCode> SendAsync(HttpRequestMessage request, CancellationToken cancel)
     {
@@ -173,7 +195,7 @@ internal sealed class FakeComputer : IComputer
         var core = new FakeCore(() => Adapter = AdapterStays);
         var problem = RefusesEveryStart ? RealReason
             : StartsWithOldAdapter-- > 0 ? Fatal + "Eine Datei kann nicht erstellt werden, wenn sie bereits vorhanden ist."
-            : RefusesIpv6 && config.GetProperty("inbounds")[0].GetProperty("address").GetArrayLength() == 2 ? Fatal + "set ipv6 address: Element not found."
+            : RefusesIpv6 && config.GetProperty("inbounds")[0].GetProperty("address").GetArrayLength() == 2 ? Fatal + WordsAboutIpv6
             : null;
         if (problem is not null)
         {
@@ -181,7 +203,7 @@ internal sealed class FakeComputer : IComputer
             return core;
         }
 
-        (Core, Adapter) = (core, true);
+        (Core, Adapter, RoutesAreGone) = (core, true, false);
         line("INFO[0000] network: updated default interface");
         WhenStarted();
         if (SaysThatItRuns) line("INFO[0000] sing-box started (0.27s)");

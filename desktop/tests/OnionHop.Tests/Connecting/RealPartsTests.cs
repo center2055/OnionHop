@@ -106,12 +106,12 @@ public sealed class RealPartsTests : IAsyncLifetime
         Assert.Same(detail, Of(Computer with { Detail = detail }).Tunnel.Detail);
     }
 
-    /// <summary>The tunnel comes on Linux and macOS in steps 20 and 21, and the block with it.</summary>
+    /// <summary>The tunnel on macOS comes in step 21, and the block with it.</summary>
     [Fact]
     public async Task What_the_tunnel_cannot_do_yet_is_refused_before_anything_starts()
     {
         await using var service = new ConnectionService(Of(Computer));
-        ReasonCode? expected = OperatingSystem.IsWindows() ? null : ReasonCode.NotInThisVersion;
+        ReasonCode? expected = OperatingSystem.IsMacOS() ? ReasonCode.NotInThisVersion : null;
         Assert.Equal((expected, expected), (service.WhyNot(ConnectionBench.Blocked)?.Code, service.WhyNot(ConnectionBench.Whole)?.Code));
         Assert.Null(service.WhyNot(ConnectionBench.Request));
     }

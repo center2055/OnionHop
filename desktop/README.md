@@ -19,7 +19,7 @@ finished. The program people use today is OnionHop 3 in the folder `OnionHop/`, 
 | `tools/OnionHop.Fetch` | Loads the bundled programs and checks them. |
 | `docs/lessons.md` | What OnionHop 3 taught us, with issue numbers. Read the part you work on before you start. |
 | `docs/old-bugs.md` | Known bugs of OnionHop 3 and what V4 does about them. |
-| `docs/volunteer-helper-windows.md` | What only a person at a real Windows can try: the question for administrator rights. |
+| `docs/volunteer-helper-windows.md`, `docs/volunteer-helper-linux.md` | What only a person at a real computer can try: the question for administrator rights. |
 
 Helper references only Tunnel. Core references Tunnel, Platform references Core, App and Cli reference both. Nobody
 references App, Cli or Helper, and nothing here references the old folder `OnionHop/`.
@@ -58,7 +58,7 @@ The workflow `desktop-helper.yml` starts the real helper with the real sing-box 
 ended by force, a changed sing-box, a second user (`ci/helper-lab.ps1`, `RealHelperTests.cs`). Start it after a change of
 the helper, by hand or by a push to a branch such as `ci/v4-helper-1`. It is always green too, so read its summary.
 
-`desktop-tunnel-real.yml` does all of it together with the real Tor on four machines with Windows. Start it after a change of
+`desktop-tunnel-real.yml` does all of it together with the real Tor on three machines with Windows. Start it after a change of
 the tunnel, the block or the connection, by hand or by a push to a branch such as `ci/v4-tunnel-real-1`. Its summary says
 GREEN or RED for each:
 
@@ -70,14 +70,16 @@ GREEN or RED for each:
 - `machines` (`ci/machines-real.ps1`): Linux inside Windows, with an open and a closed home network. Only here there is no IPv6.
   GitHub has lost the contact to three of the first nine of these machines, and then there is no result. It also lost one of
   three on which no part of OnionHop ran, while Linux was being installed. So start it again if this part is missing.
-- `window` (`ci/app-tunnel.ps1`): the whole computer in the window, with the button "Restore internet" and a start that finds the
-  block of a program that was killed.
 
-The first three record what goes over the network adapter and look there for names, UDP and IPv6 of programs that belong to
+They record what goes over the network adapter and look there for names, UDP and IPv6 of programs that belong to
 Tor. One program sends all the time (`ci/tunnel-sender.ps1`), so the result also says when and for how long something got past
 Tor between two states. Another one hangs up at once (`ci/tunnel-hasty.ps1`), so that the tunnel cannot find it any more.
 With the block that has to be never, from before Tor starts until the user lifts it. After each end routes, names, proxy,
 filters and every rule of the firewall have to be as before (`ci/tunnel-machine.ps1 state`).
+
+`desktop-tunnel-linux.yml` does the same on Linux: Debian, Ubuntu, Fedora and Arch in containers, and an Ubuntu with systemd
+and ufw (`ci/tunnel-linux.sh`, `ci/tunnel-linux-inside.sh`). It starts by a push to a branch such as
+`ci/v4-tunnel-linux-1`.
 
 A new version of sing-box needs its own checksum in `versions.json`, for the archive and for the program inside. The
 helper starts nothing else. `OnionHop.Fetch` says which value it has found.
@@ -136,8 +138,8 @@ It is made from four things: the computer (`ThisComputer` in Platform), the sett
 place that puts the rest together. The command line does it in `OpenConnection.cs`, the window in `Start/RealConnection.cs`.
 
 - Call `CleanUpAsync` once at the start of the program. It takes away what a crash has left.
-- `WhyNot(request)` says what this version cannot do yet, before anything starts. Today that is the tunnel on Linux and
-  macOS, and the block with it.
+- `WhyNot(request)` says what this version cannot do yet, before anything starts. Today that is the tunnel on macOS, and the
+  block with it. On Linux it also says so when the block is wished for and neither nftables nor iptables is there.
 - `Connecting/TryRunner.cs` tries one way after the other. A bridge that stands still is given up after a minute, and after
   half a minute as long as another kind that has answered the test waits for its first turn. Then it gets a second try with
   all its time. A time that the user has set is exact.
@@ -169,6 +171,14 @@ place that puts the rest together. The command line does it in `OpenConnection.c
   takes it away. It asks for the rights again.
 - `Settings/RequestFrom.cs` makes a request out of the settings, and it is the only place that knows both.
 - `Snapshot` says everything that is shown. Whoever shows it has no state of its own.
+- On Linux the helper comes through pkexec, or directly if OnionHop runs as root. A DEB or RPM package keeps it in
+  `/usr/lib/onionhop`. From everywhere else it copies itself and sing-box to `/var/lib/onionhop/core`, where only root can
+  write, and goes on from there. A second process waits for the end of the helper and takes the tunnel away if that was no
+  good end (`Linux/LinuxWatcher.cs`). Rules, routes and packets of ours have the numbers in `LinuxNumbers.cs`.
+- While a tunnel stands on Linux the helper looks every five seconds whether another program has emptied the firewall or
+  removed the rules for the routes, and mends it. In between, and only without the block, programs can be outside.
+- systemd stops a service by telling app and helper at the same time. The helper then gives the app ten seconds to say
+  whether the block stays. After that it ends by itself, and the block stays.
 - At the end close the service first, then the helper, the supply and the computer.
 
 What OnionHop asks by itself:
@@ -215,6 +225,25 @@ name and value of 3.13 is still in them. What V4 does not have any more is accep
 `OnionHopV3.exe --disable-tor-only-mode` switches the Tor-only mode off, and `OnionHopV3.exe --remove-leftovers` lifts a block
 and takes away what else is left of a tunnel. Both open no window, end with 0 if nothing is left and with 1 if something is.
 They must run before the files are deleted, else nothing is left that can lift the block.
+
+## What the tunnel on Linux cannot do
+
+- With "some apps" there is no block, because the firewall of Linux does not know from which program a connection comes.
+- With "some apps" a chosen program that ties itself to the network adapter (SO_BINDTODEVICE) gets past Tor. One that ties
+  itself to an address is caught, but only with nftables.
+- Containers go through Tor with the whole computer, and out directly with "some apps". A virtual machine that is bridged
+  to the network card is a computer of its own and goes out past Tor and past the block.
+- With "some apps" the ping of a chosen app goes out directly.
+- Names that end in .local are asked in the home network and not in Tor.
+- A network whose only server for names has an address that begins with fe80 gets no connection. OnionHop says that it failed.
+- Without nftables and iptables there is no block, and a program that asks a server for names past the tunnel is not stopped.
+- A service on this computer that asks for names in an encrypted way of its own gets no names from the tunnel. The tunnel does
+  not start then, and OnionHop says that names do not come from it.
+- If OnionHop runs as root in the home folder of a user and is killed there, the files that it has written stay with root.
+  The next run as root gives them back.
+- A container needs the rights `NET_ADMIN` and `SYS_PTRACE` and the device `/dev/net/tun`. OnionHop says when the second one is
+  missing. Docker's own server for names (127.0.0.11) can ask from outside of the container. Then the container needs an
+  ordinary one in `/etc/resolv.conf`.
 
 ## Rules
 

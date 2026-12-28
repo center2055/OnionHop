@@ -17,6 +17,8 @@ internal static class Inbounds
         AutoRoute = true,
         // Always: without it the system sends what the tunnel does not take past it.
         StrictRoute = true,
+        Iproute2TableIndex = environment.System == TunnelSystem.Linux ? LinuxNumbers.Ours : null,
+        Iproute2RuleIndex = environment.System == TunnelSystem.Linux ? LinuxNumbers.FirstRule : null,
         // In quarters: Windows takes a tunnel with one route for everything for dead when connections in it fail, and goes
         // past it. Halves are not enough, because the block has some of its own.
         RouteAddress = environment.System != TunnelSystem.Windows ? null

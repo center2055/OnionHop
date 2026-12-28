@@ -6,7 +6,7 @@ namespace OnionHop.Helper;
 /// The firewall of Windows as far as Tor-only mode needs it. A call that fails throws an <see cref="IOException"/> or
 /// <see cref="UnauthorizedAccessException"/>.
 /// </summary>
-internal interface IFirewall
+internal interface ITorOnlyFirewall
 {
     /// <summary>Asked again and again, so this takes only a moment.</summary>
     TorOnlyState TorOnly { get; }

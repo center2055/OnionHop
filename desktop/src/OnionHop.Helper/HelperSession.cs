@@ -15,6 +15,12 @@ internal sealed class HelperSession : IDisposable
     /// </summary>
     private const int MostLinesWaiting = 1000;
 
+    /// <summary>
+    /// A service is ended by telling all of its programs at once. So the app has heard it too, and only it knows that the user
+    /// wants the block gone as well.
+    /// </summary>
+    private static readonly TimeSpan TimeForApp = TimeSpan.FromSeconds(10);
+
     private readonly HelperConnection _app;
     private readonly string _code;
     private readonly HelperFolder _folder;
@@ -45,12 +51,13 @@ internal sealed class HelperSession : IDisposable
 
     /// <summary>Returns when the app is gone or has said Quit, and nothing of the tunnel is left. The block stays.</summary>
     /// <param name="appGone">Ends with the process of the app.</param>
-    public async Task RunAsync(Task appGone)
+    /// <param name="toldToEnd">Ends when the system asks this program to end.</param>
+    public async Task RunAsync(Task appGone, Task toldToEnd)
     {
         var gone = _gone.Token;
         var sending = SendAsync();
         var reading = ReadAsync();
-        var watching = WatchAsync(appGone);
+        var watching = WatchAsync(appGone, toldToEnd);
         try
         {
             await WorkAsync(gone).ConfigureAwait(false);
@@ -113,7 +120,7 @@ internal sealed class HelperSession : IDisposable
         }
     }
 
-    /// <summary>Looks at the block and at the firewall, which others can change, while there is nothing else to do.</summary>
+    /// <summary>Looks at what others can change while there is nothing else to do: the block, the tunnel and the firewall.</summary>
     private async Task<Work> NextAsync(CancellationToken gone)
     {
         var next = _work.Reader.ReadAsync(gone).AsTask();
@@ -122,6 +129,7 @@ internal sealed class HelperSession : IDisposable
             await ((Task)next).WaitAsync(BlockKeeper.TimeBetweenLooks, _time, CancellationToken.None).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             if (next.IsCompleted) return await next.ConfigureAwait(false);
             _blocks.Look();
+            _tunnel.Look();
             SayState();
         }
     }
@@ -292,10 +300,16 @@ internal sealed class HelperSession : IDisposable
         await _gone.CancelAsync().ConfigureAwait(false);
     }
 
-    private async Task WatchAsync(Task appGone)
+    private async Task WatchAsync(Task appGone, Task toldToEnd)
     {
-        await appGone.WaitAsync(_gone.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await Task.WhenAny(appGone, WaitForAppAsync()).ConfigureAwait(false);
         await _gone.CancelAsync().ConfigureAwait(false);
+
+        async Task WaitForAppAsync()
+        {
+            await toldToEnd.WaitAsync(_gone.Token).ConfigureAwait(false);
+            await Task.Delay(TimeForApp, _time, _gone.Token).ConfigureAwait(false);
+        }
     }
 
     private async Task SendAsync()

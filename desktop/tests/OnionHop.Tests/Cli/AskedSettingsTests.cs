@@ -61,13 +61,16 @@ public sealed class AskedSettingsTests
 
     /// <summary>The command line of 3.13 had no block. In V4 it is the same as in the app, where it is on unless the user has switched it off.</summary>
     [Theory]
-    [InlineData("", true)]
-    [InlineData("protection.block=off", false)]
-    public void A_tunnel_from_the_command_line_blocks_as_the_saved_setting_says(string saved, bool blocks)
+    [InlineData("--mode tun", "", true, "")]
+    [InlineData("--mode tun", "protection.block=off", false, "")]
+    [InlineData("--mode tun --block off", "", false, "")]
+    [InlineData("--mode tun --block on", "protection.block=off", true, "")]
+    [InlineData("--mode proxy --block on", "", false, "--block counts only with --mode tun.")]
+    public void The_block_is_the_one_of_the_settings_or_of_this_one_option(string words, string saved, bool blocks, string note)
     {
-        var asked = Ask("--mode tun", saved);
+        var asked = Ask(words, saved);
         Assert.Equal(blocks, Request(asked).Block);
-        Assert.Empty(asked.Notes);
+        Assert.Equal(note, string.Join('\n', asked.Notes));
     }
 
     /// <summary>A script must not suddenly need the rights of an administrator, but the user has to know that less goes through Tor.</summary>

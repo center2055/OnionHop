@@ -57,6 +57,7 @@ internal sealed class TunnelRunner(
     public async Task StartAsync(RoutingPlan plan, bool block, CancellationToken cancel)
     {
         if (PlanCheck.Check(plan) is { } wrong) throw new HelperException(HelperProblem.PlanRefused, $"The plan is refused: {wrong}.");
+        if (_computer.WhyNoTunnel is { } missing) throw new HelperException(HelperProblem.TunnelDidNotStart, missing);
         core.Prepare();
         PreparedTunnel prepared;
         try
@@ -126,6 +127,24 @@ internal sealed class TunnelRunner(
         foreach (var change in left) say(new HelperEvent.NotUndone(change));
         Enter(TunnelState.Off);
         return left;
+    }
+
+    /// <summary>Whether other programs have left the rules beside the running tunnel alone. Without them it would carry nothing and still look fine.</summary>
+    public void Look()
+    {
+        if (_running is not { } running || running.Process.Ended.IsCompleted) return;
+        try
+        {
+            if (_computer.KeepRules(onlySomeApps: _plan!.Plan.Default == TrafficPath.Direct)) return;
+
+            // Its end is heard like every other one: it starts anew, and the user learns that programs may have been outside.
+            say(new HelperEvent.LogLine("Another program has removed the routes into the tunnel."));
+            running.Process.Kill();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            SayMissing(error);
+        }
     }
 
     public async Task TellTorReadyAsync(bool ready, CancellationToken cancel)
@@ -245,6 +264,7 @@ internal sealed class TunnelRunner(
         var torReady = new TorReadySwitch(FreePort(), RandomNumberGenerator.GetHexString(32));
         var file = await _plan!.WriteConfigAsync(_computer.System, torReady, cancel).ConfigureAwait(false);
         var lines = new CoreLines(say);
+        if (_computer.HasRulesBeforeStart) await AddRulesAsync(cancel).ConfigureAwait(false);
         folder.Journal.Add(Change.TunnelProgram);
         var running = new RunningTunnel(_computer.Start(core.Program, ["run", "--disable-color", "-c", file, "-D", _plan.Folder], _plan.Folder, lines.Add), lines, torReady);
 
@@ -291,32 +311,37 @@ internal sealed class TunnelRunner(
         if (!await SwitchAsync(running, cancel).ConfigureAwait(false)) throw new HelperException(HelperProblem.TunnelDidNotStart, "The tunnel program did not take the word about Tor.");
     }
 
+    private async Task PrepareSystemAsync(CancellationToken cancel)
+    {
+        if (!folder.Journal.Changes.Contains(Change.FirewallRules)) await AddRulesAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            _computer.SetSearchDomains(CleanUp.AdapterName, _plan!.Plan.AllowLocalNetwork ? _plan.Plan.Names.HomeSuffixes : []);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            SayMissing(error);
+        }
+    }
+
     /// <summary>
     /// Not worth a failed start: with the firewall of Windows switched off its rules cannot be set, and the tunnel carries
     /// all the same.
     /// </summary>
-    private async Task PrepareSystemAsync(CancellationToken cancel)
+    private async Task AddRulesAsync(CancellationToken cancel)
     {
+        folder.Journal.Add(Change.FirewallRules);
         try
         {
-            if (folder.Journal.Add(Change.FirewallRules)) await _computer.AddRulesAsync(cancel).ConfigureAwait(false);
+            await _computer.AddRulesAsync(onlySomeApps: _plan!.Plan.Default == TrafficPath.Direct, cancel).ConfigureAwait(false);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             SayMissing(error);
         }
-
-        try
-        {
-            _computer.SetSearchDomain(CleanUp.AdapterName, _plan!.Plan.AllowLocalNetwork ? _plan.Plan.Names.HomeSuffixes.FirstOrDefault() : null);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            SayMissing(error);
-        }
-
-        void SayMissing(Exception error) => say(new HelperEvent.LogLine($"The tunnel runs without a part of its settings: {error.Message}"));
     }
+
+    private void SayMissing(Exception error) => say(new HelperEvent.LogLine($"The tunnel runs without a part of its settings: {error.Message}"));
 
     /// <summary>That the program runs proves nothing: names can still go past it. So one of them has to get a made-up address.</summary>
     private async Task WaitForNameAsync(CancellationToken cancel)

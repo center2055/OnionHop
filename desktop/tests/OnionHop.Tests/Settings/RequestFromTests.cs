@@ -88,11 +88,14 @@ public sealed class RequestFromTests
 
     /// <summary>The setting is on for everybody. "Only my browser" needs no rights, so it can block nothing (#84).</summary>
     [Theory]
-    [InlineData("", false)]
-    [InlineData("proxy.scope=local", false)]
-    [InlineData("coverage.mode=apps", true)]
-    [InlineData("coverage.mode=computer", true)]
-    public void Blocking_only_counts_with_a_tunnel_84(string settings, bool blocks) => Assert.Equal(blocks, Settle(With(settings)).Request.Block);
+    [InlineData("", SystemKind.Windows, false)]
+    [InlineData("proxy.scope=local", SystemKind.Linux, false)]
+    [InlineData("coverage.mode=apps", SystemKind.Windows, true)]
+    [InlineData("coverage.mode=apps", SystemKind.Linux, false)] // Linux cannot tell from which program a connection comes when it blocks.
+    [InlineData("coverage.mode=computer", SystemKind.Windows, true)]
+    [InlineData("coverage.mode=computer", SystemKind.Linux, true)]
+    public void Blocking_only_counts_with_a_tunnel_84(string settings, SystemKind system, bool blocks) =>
+        Assert.Equal(blocks, RequestFrom.Settings(With(settings), OwnBridges.Empty, () => Cards, system).Request.Block);
 
     [Theory]
     [InlineData("", BridgePolicy.Automatic, null)]

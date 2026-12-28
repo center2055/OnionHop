@@ -1,18 +1,24 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Runtime.Versioning;
 using System.Text;
 
-namespace OnionHop.Helper.Windows;
+namespace OnionHop.Helper;
 
 /// <summary>A program that the helper has started. Nothing that it says gets into a file.</summary>
-[SupportedOSPlatform("windows")]
 internal sealed class ChildProgram : ICoreProcess
 {
     private readonly Process _process;
 
+    /// <param name="program">Its full path.</param>
+    /// <param name="arguments">Each as one text.</param>
+    /// <param name="folder">Where it works.</param>
+    /// <param name="line">Gets every line that it says, on another thread.</param>
+    /// <param name="variables">
+    /// All that it gets. The user can set some that change what a program does, and this one has all rights. Null: the few
+    /// without which no program of Windows works.
+    /// </param>
     /// <exception cref="IOException">It cannot be started.</exception>
-    public ChildProgram(string program, IReadOnlyList<string> arguments, string folder, Action<string> line)
+    public ChildProgram(string program, IReadOnlyList<string> arguments, string folder, Action<string> line, IReadOnlyDictionary<string, string>? variables = null)
     {
         var start = new ProcessStartInfo(program, arguments)
         {
@@ -26,10 +32,8 @@ internal sealed class ChildProgram : ICoreProcess
             StandardErrorEncoding = Encoding.UTF8,
         };
 
-        // The user can set variables that change what a program does, and this one runs as administrator.
         start.Environment.Clear();
-        start.Environment["SystemRoot"] = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-        start.Environment["TEMP"] = start.Environment["TMP"] = folder;
+        foreach (var (name, value) in variables ?? OfWindows(folder)) start.Environment[name] = value;
         _process = new Process { StartInfo = start };
         try
         {
@@ -60,6 +64,9 @@ internal sealed class ChildProgram : ICoreProcess
     }
 
     public void Dispose() => _process.Dispose();
+
+    private static Dictionary<string, string> OfWindows(string folder) =>
+        new() { ["SystemRoot"] = Environment.GetFolderPath(Environment.SpecialFolder.Windows), ["TEMP"] = folder, ["TMP"] = folder };
 
     private async Task<int> EndAsync(Action<string> line)
     {

@@ -25,7 +25,6 @@ internal static class TunnelCases
             _ => "/Library/Application Support/OnionHop/lists",
         },
         ImmutableDictionary<string, string>.Empty,
-        Mark: system == TunnelSystem.Linux ? 9011 : null,
         new TorReadySwitch(19090, "secret-of-this-start"));
 
     /// <summary>Everything that has a meaning in a pattern or in the file, and letters outside ASCII.</summary>

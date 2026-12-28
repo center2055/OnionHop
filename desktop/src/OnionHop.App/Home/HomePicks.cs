@@ -64,7 +64,10 @@ internal static class HomePicks
     public static HomeSwitch Protection(HomeCase home, Texts texts)
     {
         var settings = home.Settings;
-        if (home.Mode == CoverageMode.Browser)
+
+        // The sentence above speaks of the block then, so its switch has to be here.
+        var mode = home.Facts.NotTaken == ReasonCode.NoFirewallTool ? settings.Get(SettingsRegistry.Coverage) : home.Mode;
+        if (mode == CoverageMode.Browser)
         {
             var place = HomeText.PlaceOfPort(settings.Get(SettingsRegistry.SocksPort));
             return home.Facts.HasSystemProxy
@@ -73,10 +76,10 @@ internal static class HomePicks
         }
 
         // Only Windows knows from which program a connection comes when it decides whether to block it.
-        if (home.Mode == CoverageMode.Apps && home.Facts.System != SystemKind.Windows) return new HomeSwitch(IsBlock: true, texts["protect.block"], texts["protect.blockNot"], IsOn: false, CanChange: false);
+        if (mode == CoverageMode.Apps && home.Facts.System != SystemKind.Windows) return new HomeSwitch(IsBlock: true, texts["protect.block"], texts["protect.blockNot"], IsOn: false, CanChange: false);
 
         var isOn = settings.Get(SettingsRegistry.Block);
-        return new HomeSwitch(IsBlock: true, texts["protect.block"], BlockHint(isOn, home.Mode, texts), isOn);
+        return new HomeSwitch(IsBlock: true, texts["protect.block"], BlockHint(isOn, mode, texts), isOn);
     }
 
     public static string BlockHint(bool isOn, CoverageMode mode, Texts texts) => texts[!isOn ? "protect.blockOff" : mode == CoverageMode.Apps ? "protect.blockApps" : "protect.blockHint"];

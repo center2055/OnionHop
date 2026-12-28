@@ -78,11 +78,14 @@ public sealed class TunnelRunnerTests
         Assert.DoesNotContain("NOTES~1", config, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public async Task A_refused_IPv6_address_is_left_out_at_the_next_try_issue_81()
+    /// <summary>First the words on Windows, then those on a Linux with IPv6 switched off (E1).</summary>
+    [Theory]
+    [InlineData("set ipv6 address: Element not found.")]
+    [InlineData("add address fdfe:dcba:9876::1/126: permission denied")]
+    public async Task A_refused_IPv6_address_is_left_out_at_the_next_try_issue_81(string words)
     {
         await using var lab = new HelperLab();
-        lab.Computer.RefusesIpv6 = true;
+        (lab.Computer.RefusesIpv6, lab.Computer.WordsAboutIpv6) = (true, words);
         await lab.WelcomeAsync();
 
         var heard = await lab.AskAsync(Start(HelperLab.Plan()));
@@ -122,6 +125,40 @@ public sealed class TunnelRunnerTests
 
         var stillThere = new HelperEvent.CoreExited(1, CoreProblem.AdapterStillThere);
         Assert.Equal([Starting, stillThere, stillThere, Running, Done], heard);
+    }
+
+    /// <summary>Everything went out past the tunnel then, and it still said "connected".</summary>
+    [Fact]
+    public async Task Routes_that_another_program_has_removed_come_back_with_a_new_tunnel_program()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        await lab.StartAsync();
+        lab.Computer.RoutesAreGone = true;
+
+        lab.TimeRuns = true;
+        var heard = await lab.HearUntilAsync(happened => happened.Equals(Running));
+
+        Assert.Equal([Exited(-1), Starting, Running], heard);
+        Assert.Equal(2, lab.Computer.Configs.Count);
+    }
+
+    /// <summary>The service of nftables empties all of it when it starts.</summary>
+    [Fact]
+    public async Task Rules_that_another_program_has_removed_are_put_back_without_a_new_start()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        await lab.StartAsync();
+        lab.Computer.Rules = false;
+
+        await Patience.UntilAsync(() =>
+        {
+            lab.PassTheTimeBetweenLooks();
+            return lab.Computer.Rules;
+        });
+
+        Assert.Single(lab.Computer.Configs);
     }
 
     [Fact]

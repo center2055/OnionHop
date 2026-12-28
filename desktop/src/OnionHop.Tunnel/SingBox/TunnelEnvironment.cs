@@ -9,8 +9,6 @@ public sealed record TunnelEnvironment(
     // Windows: the short 8.3 form of every chosen file and folder that has one. A program can also be started by that path,
     // and the tunnel program then sees nothing else.
     IReadOnlyDictionary<string, string> ShortPaths,
-    // Linux: the sign on the tunnel program's own packets, by which rules of the firewall know them. Null: no such rules.
-    int? Mark,
     TorReadySwitch TorReady)
 {
     /// <summary>The file in which the tunnel program looks for a site list.</summary>

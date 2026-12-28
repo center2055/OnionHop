@@ -21,15 +21,17 @@ public sealed class AutoStart
     internal AutoStart(SystemKind system, IAutoStartPlace place, string? program, string macLabel, Func<string, bool> exists) =>
         (_system, _place, _program, _macLabel, _exists) = (system, place, program, macLabel, exists);
 
+    /// <summary>What the user starts: of an AppImage the file itself. Null: the system does not tell it.</summary>
+    public static string? ProgramPath => AutoStartEntry.ProgramPath(
+        Environment.ProcessPath, Environment.GetEnvironmentVariable("APPIMAGE"), Environment.GetEnvironmentVariable("APPDIR"));
+
     /// <param name="preview">A preview has an entry of its own, so that an installed 3.x keeps its one.</param>
     public static AutoStart OfThisComputer(bool preview)
     {
         var suffix = preview ? "-preview" : "";
         var label = Contracts.AutoStart.MacLaunchAgent + suffix;
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var program = AutoStartEntry.ProgramPath(
-            Environment.ProcessPath, Environment.GetEnvironmentVariable("APPIMAGE"), Environment.GetEnvironmentVariable("APPDIR"));
-        return new AutoStart(Systems.Current, Place(), program, label, File.Exists);
+        return new AutoStart(Systems.Current, Place(), ProgramPath, label, File.Exists);
 
         IAutoStartPlace Place()
         {

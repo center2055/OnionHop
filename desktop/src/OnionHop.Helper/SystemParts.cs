@@ -6,4 +6,4 @@ namespace OnionHop.Helper;
 /// <param name="Programs">The programs of others.</param>
 /// <param name="Firewall">Null: this system has no Tor-only mode.</param>
 /// <param name="Time">For the time limits.</param>
-internal sealed record SystemParts(IComputer Computer, IBlock Block, IPrograms Programs, IFirewall? Firewall, TimeProvider Time);
+internal sealed record SystemParts(IComputer Computer, IBlock Block, IPrograms Programs, ITorOnlyFirewall? Firewall, TimeProvider Time);

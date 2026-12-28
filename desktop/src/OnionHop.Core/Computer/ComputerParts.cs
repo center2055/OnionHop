@@ -21,6 +21,8 @@ public sealed record ComputerParts(
     string OwnProgram,
     // The same file by its real path, without links and as the disk writes it.
     Func<string, string> RealPath,
+    // Whether the program that blocks the internet is here. Asked before each connect, because it can be installed meanwhile.
+    Func<bool> CanBlock,
     // Makes the system end a program together with OnionHop. Null where it cannot do that.
     Func<Process, IDisposable>? TieToUs,
     TimeProvider Time,

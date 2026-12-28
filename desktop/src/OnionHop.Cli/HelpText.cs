@@ -19,7 +19,7 @@ internal static class HelpText
         "",
         "Examples:",
         Row($"{Program} connect", "OnionHop finds a way by itself"),
-        Row($"{Program} connect --mode tun", "the whole computer through a tunnel, only on Windows until now"),
+        Row($"{Program} connect --mode tun", "the whole computer through a tunnel, on Windows and Linux"),
         Row($"{Program} connect --bridge-type snowflake", "Snowflake first"),
         Row($"{Program} connect --proxy-scope local --lan-interface wlan0", "a router that shares Tor in its own Wi-Fi"),
         "",

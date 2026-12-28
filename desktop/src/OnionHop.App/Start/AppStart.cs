@@ -10,6 +10,7 @@ using OnionHop.Core.Net;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Storage;
 using OnionHop.Platform;
+using OnionHop.Platform.Linux;
 using OnionHop.Platform.Start;
 
 namespace OnionHop.App.Start;
@@ -46,6 +47,9 @@ internal static class AppStart
 
         using var signals = new StopSignals(ending.RunAsync, () => LeaveFromOutside(Contracts.ExitCodes.Stopped), () => Environment.Exit(Contracts.ExitCodes.Stopped));
         if (!OperatingSystem.IsWindows()) signals.Listen();
+
+        // At every end but a kill, also when somebody presses Ctrl+C twice.
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => RunAsRoot.GiveBack(folder);
 
         return AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime([], desktop =>
         {
@@ -95,8 +99,8 @@ internal static class AppStart
             // Nothing finds an OnionHop 3 that is open yet, so nothing asks for this either.
             () => Task.CompletedTask,
 
-            // Without the helper nothing can miss its rights, so no button copies this yet.
-            "",
+            // Only Linux can have nobody who asks for the password.
+            $"sudo \"{AutoStart.ProgramPath}\"",
             AppContext.BaseDirectory,
             programs,
             Path.Combine(programs, Contracts.Folders.Transports, OperatingSystem.IsWindows() ? "lyrebird.exe" : "lyrebird"),

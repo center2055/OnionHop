@@ -20,6 +20,9 @@ internal sealed class WindowsComputer(SystemTool tools) : IComputer
 
     public TunnelSystem System => TunnelSystem.Windows;
 
+    /// <summary>An administrator of Windows can do everything that a tunnel needs.</summary>
+    public string? WhyNoTunnel => null;
+
     public void ProtectFolder(string path, bool othersMayRead)
     {
         const InheritanceFlags everythingInside = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
@@ -99,7 +102,9 @@ internal sealed class WindowsComputer(SystemTool tools) : IComputer
         }
     }
 
-    public async Task AddRulesAsync(CancellationToken cancel)
+    public bool HasRulesBeforeStart => false;
+
+    public async Task AddRulesAsync(bool onlySomeApps, CancellationToken cancel)
     {
         // Without the first two the firewall throws away the refusals of the tunnel, and a program waits instead of trying
         // another way. The third closes the ways past the tunnel for names without a dot.
@@ -107,6 +112,9 @@ internal sealed class WindowsComputer(SystemTool tools) : IComputer
         await AddRuleAsync(["dir=in", "action=allow", "protocol=icmpv6:1,any", $"localip={AddressOf(MadeUpAddresses.Tunnel6)}"], cancel).ConfigureAwait(false);
         await AddRuleAsync(["dir=out", "action=block", "protocol=udp", $"remoteport={NamePorts}"], cancel).ConfigureAwait(false);
     }
+
+    /// <summary>Here the routes belong to the adapter, and nobody empties the firewall in passing.</summary>
+    public bool KeepRules(bool onlySomeApps) => true;
 
     public async Task RemoveRulesAsync(CancellationToken cancel)
     {
@@ -116,12 +124,12 @@ internal sealed class WindowsComputer(SystemTool tools) : IComputer
         if (exitCode == 0) throw new IOException($"The firewall keeps the rules of the tunnel: {said}");
     }
 
-    public unsafe void SetSearchDomain(string adapter, string? domain)
+    public unsafe void SetSearchDomains(string adapter, IReadOnlyList<string> domains)
     {
         var id = Guid.Parse((Adapter(adapter) ?? throw new IOException("The adapter of the tunnel is gone.")).Id);
 
         // An adapter with the same name gets back what it had before, so "none" has to be said too.
-        fixed (char* text = domain ?? "")
+        fixed (char* text = domains is [var first, ..] ? first : "")
         {
             var settings = new Native.DnsSettings { Version = Native.DnsSettingsVersion1, Flags = Native.DnsSettingDomain, Domain = text };
             var error = Native.SetInterfaceDnsSettings(id, &settings);
@@ -129,19 +137,7 @@ internal sealed class WindowsComputer(SystemTool tools) : IComputer
         }
     }
 
-    public async Task<HttpStatusCode> SendAsync(HttpRequestMessage request, CancellationToken cancel)
-    {
-        using var client = new HttpClient(new SocketsHttpHandler { UseProxy = false }) { Timeout = EndLimit };
-        try
-        {
-            using var answer = await client.SendAsync(request, cancel).ConfigureAwait(false);
-            return answer.StatusCode;
-        }
-        catch (Exception error) when (error is HttpRequestException || (error is TaskCanceledException && !cancel.IsCancellationRequested))
-        {
-            throw new IOException($"The tunnel program does not listen: {error.Message}", error);
-        }
-    }
+    public Task<HttpStatusCode> SendAsync(HttpRequestMessage request, CancellationToken cancel) => LocalRequest.SendAsync(request, EndLimit, cancel);
 
     private static NetworkInterface? Adapter(string name) => OldAdapters.Present().FirstOrDefault(adapter => adapter.Name == name);
 

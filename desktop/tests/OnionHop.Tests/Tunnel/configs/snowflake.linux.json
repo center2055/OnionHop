@@ -40,7 +40,7 @@
     "final": "through-tor"
   },
   "inbounds": [
-    { "type": "tun", "tag": "tun-in", "interface_name": "OnionHop", "address": ["198.19.255.1/30", "fdfe:dcba:9876::1/126"], "auto_route": true, "strict_route": true, "stack": "gvisor" }
+    { "type": "tun", "tag": "tun-in", "interface_name": "OnionHop", "address": ["198.19.255.1/30", "fdfe:dcba:9876::1/126"], "auto_route": true, "strict_route": true, "iproute2_table_index": 77110, "iproute2_rule_index": 7711, "stack": "gvisor" }
   ],
   "outbounds": [
     { "type": "socks", "tag": "tor", "server": "127.0.0.1", "server_port": 9050, "version": "5" },
@@ -52,7 +52,6 @@
     "auto_detect_interface": true,
     "find_process": true,
     "default_domain_resolver": { "server": "network" },
-    "default_mark": 9011,
     "rules": [
       { "ip_cidr": ["198.19.255.0/30", "fdfe:dcba:9876::/126"], "port": [53], "action": "hijack-dns" },
       { "ip_cidr": ["198.18.0.0/15", "fd6f:6e69:6f6e::/48"], "action": "reject", "no_drop": true },

@@ -44,7 +44,7 @@ internal static class RealParts
                 plans.ProgramsIn,
                 plans.Next,
                 new TunnelProof(web.AskAsync, time, log).RunAsync,
-                request => TunnelPlanner.WhyNot(request, Systems.Current)) { Detail = computer.Detail },
+                request => TunnelPlanner.WhyNot(request, Systems.Current, computer.CanBlock())) { Detail = computer.Detail },
             Time = time,
             Random = Random.Shared,
             Log = log,

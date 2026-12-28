@@ -7,7 +7,7 @@ namespace OnionHop.Helper.Windows;
 
 /// <summary>Has only the commands of PowerShell to change the outbound default and to switch the rules of others.</summary>
 [SupportedOSPlatform("windows")]
-internal sealed class WindowsFirewall(SystemTool tools) : IFirewall
+internal sealed class WindowsFirewall(SystemTool tools) : ITorOnlyFirewall
 {
     /// <summary>The names of the rules stand in the script, and Windows takes only 32767 letters in one start line.</summary>
     private const int RulesPerScript = 100;

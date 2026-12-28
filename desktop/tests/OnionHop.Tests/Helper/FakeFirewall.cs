@@ -5,7 +5,7 @@ using OnionHop.Tunnel;
 namespace OnionHop.Tests.Helper;
 
 /// <summary>The firewall of a computer that has other programs with rules of their own.</summary>
-internal sealed class FakeFirewall(CallLog calls) : IFirewall
+internal sealed class FakeFirewall(CallLog calls) : ITorOnlyFirewall
 {
     private static readonly string[] Networks = ["Domain", "Private", "Public"];
 

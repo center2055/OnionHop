@@ -58,8 +58,12 @@ internal static class AskedSettings
         if (given.GetValueOrDefault("mode") == "tun")
         {
             if (scope is not null) notes.Add("--proxy-scope does not count with --mode tun: the tunnel carries all programs.");
-            return settings.With(SettingsRegistry.Coverage, CoverageMode.Computer);
+
+            settings = settings.With(SettingsRegistry.Coverage, CoverageMode.Computer);
+            return given.TryGetValue("block", out var blocks) ? settings.With(SettingsRegistry.Block, blocks == Option.On) : settings;
         }
+
+        if (given.GetValueOrDefault("block") == Option.On) notes.Add("--block counts only with --mode tun.");
 
         // Scripts rely on the proxy where nothing is said, and a tunnel needs rights that a script does not have.
         if (!given.ContainsKey("mode") && settings.Get(SettingsRegistry.Coverage) != CoverageMode.Browser)

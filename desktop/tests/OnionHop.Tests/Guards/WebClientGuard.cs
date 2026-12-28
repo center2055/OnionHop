@@ -9,7 +9,7 @@ namespace OnionHop.Tests.Guards;
 public sealed partial class WebClientGuard
 {
     /// <summary>The second one belongs to the helper, which has no part of the Core. It only talks to the tunnel program on this computer.</summary>
-    private const string Home = "src/OnionHop.Core/Net/RouteClient.cs", ToTheTunnelProgram = "src/OnionHop.Helper/Windows/WindowsComputer.cs";
+    private const string Home = "src/OnionHop.Core/Net/RouteClient.cs", ToTheTunnelProgram = "src/OnionHop.Helper/LocalRequest.cs";
 
     [Fact]
     public void Only_the_route_client_asks_websites() =>

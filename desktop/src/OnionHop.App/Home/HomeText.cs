@@ -193,6 +193,7 @@ internal static class HomeText
                     && settings.Get(SettingsRegistry.Bridges) is BridgeUse.Snowflake or BridgeUse.Own ? "explain.proxyAndSnowflake" : "explain.proxySettings"]),
             ReasonCode.UpstreamProxyFailed => Both(NameOf(code), $"{settings.Get(SettingsRegistry.UpstreamAddress)!.Host}:{settings.Get(SettingsRegistry.UpstreamAddress)!.Port}"),
             ReasonCode.PortBusy => Both(NameOf(code), settings.Get(SettingsRegistry.SocksPort)),
+            ReasonCode.NoFirewallTool => Both(NameOf(code), texts["protect.block"]),
             _ => Both(NameOf(code)),
         };
 
