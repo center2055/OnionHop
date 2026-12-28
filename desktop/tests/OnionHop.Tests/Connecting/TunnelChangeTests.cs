@@ -25,7 +25,7 @@ public sealed class TunnelChangeTests
         var first = ConnectionBench.Whole with { Block = block };
         await bench.ConnectedAsync(first);
         await bench.UntilAsync(shot => shot.Notices == (block ? ConnectionNotices.None : ConnectionNotices.OldConnections));
-        var before = bench.Calls.All.Length;
+        var (before, shown) = (bench.Calls.All.Length, bench.Shown.Length);
 
         Assert.Null(await bench.ApplyAsync(what switch
         {
@@ -35,13 +35,12 @@ public sealed class TunnelChangeTests
             _ => first with { AllowHomeNetwork = !first.AllowHomeNetwork },
         }));
 
-        await bench.RunUntilAsync(shot => bench.Calls.All.Skip(before).Contains("check tunnel") && shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes }, step: 0);
+        await bench.UntilTunnelIsBackAsync(shown);
         Assert.Equal(
             ["pause Tor", block ? "start tunnel with block" : "start tunnel", "let Tor go on", "check traffic", "Tor is ready", "check tunnel"],
             bench.Calls.All[before..].Take(6));
         Assert.Equal(!block, bench.Service.Current.Notices.HasFlag(ConnectionNotices.WereOutside));
         Assert.Single(bench.Engine.Starts);
-        Assert.Contains(bench.Shown[^10..], shot => shot.Tunnel == TunnelCarrying.No);
     }
 
     /// <summary>Between two plans programs can be outside. The page must not call that fine, also not while there is no Tor.</summary>

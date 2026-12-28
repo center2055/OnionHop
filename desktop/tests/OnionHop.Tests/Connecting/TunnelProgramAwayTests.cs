@@ -246,13 +246,14 @@ public sealed class TunnelProgramAwayTests
             if (++looks == 1) await ConnectionBench.HangAsync(cancel);
             return TunnelCarrying.Yes;
         };
+        var shown = bench.Shown.Length;
         bench.Helper.Say(Exited);
         bench.Helper.Say(IsBack);
         await bench.RunUntilAsync(_ => looks == 1, step: 0);
 
         bench.Network.MoveTo(new("office"));
 
-        await bench.RunUntilAsync(shot => shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes });
+        await bench.UntilTunnelIsBackAsync(shown, step: 1);
         Assert.Equal(2, looks);
     }
 
