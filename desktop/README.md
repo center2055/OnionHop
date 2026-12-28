@@ -63,8 +63,8 @@ the tunnel, the block or the connection, by hand or by a push to a branch such a
 GREEN or RED for each:
 
 - `tunnel` (`ci/tunnel-real.ps1`): the command line, then the whole computer and some apps through the parts that the app uses
-  (`RealTunnelTests.cs`, `RealAppsTests.cs`, `RealBlockTests.cs`). It ends the tunnel program, Tor, the helper and the command line by force and
-  takes parts of the block away.
+  (`RealTunnelTests.cs`, `RealAppsTests.cs`, `RealBlockTests.cs`). It ends the tunnel program, Tor, the helper and the command
+  line by force and takes parts of the block away.
 - `tor-only` (`ci/tor-only-real.ps1`): OnionHop 3.13 switches the Tor-only mode on and V4 off, and the other way round. It also
   tries what the uninstaller calls.
 - `machines` (`ci/machines-real.ps1`): Linux inside Windows, with an open and a closed home network. Only here there is no IPv6.
@@ -106,9 +106,9 @@ real Tor and ends the app in every way, also with a crash (`ci/app-windows.ps1`,
 network say. On a second Windows it chooses the whole computer in the window (`ci/app-tunnel.ps1`), kills the tunnel program,
 the helper and the window, lifts the block with the button that Home shows then, and compares the machine with what it was
 before. On a third one it makes the rules of the page Apps by clicking and lets programs show whether each of them holds
-(`ci/app-apps.ps1`). `ci/window-archive.sh` packs the window that was tried on Windows, with the helper and the program of the tunnel
-beside it, for people who test it. Start it by hand, or push to a branch `ci/v4-app-*`. The run is always green, so read its
-summary, also for red tests, and look at its pictures.
+(`ci/app-apps.ps1`). `ci/window-archive.sh` packs the window that was tried on Windows, with the helper and the program of the
+tunnel beside it, for people who test it. Start it by hand, or push to a branch `ci/v4-app-*`. The run is always green, so
+read its summary, also for red tests, and look at its pictures.
 
 The engines are tried with the real programs only on machines of GitHub: `.github/workflows/desktop-real-tor.yml` runs
 `ci/real-tor.sh` when it is started by hand, or for a push to a branch `ci/v4-tor-*`. In the same way `desktop-bridges.yml`
