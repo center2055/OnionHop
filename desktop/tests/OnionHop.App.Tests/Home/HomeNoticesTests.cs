@@ -155,15 +155,16 @@ public sealed class HomeNoticesTests
         var off = Homes.Show(Snapshots.Off with { TorOnly = TorOnlyState.On });
         Assert.Equal(("Only Tor can reach the internet", "Tor-only mode is on, so apps load nothing until you connect. Windows still looks up names of websites.", ""), (off.Headline, off.Sentence, off.Note));
 
-        Assert.Equal("The internet is blocked until then.", Homes.Show(Snapshots.Connecting with { TorOnly = TorOnlyState.On }).Note);
-        Assert.Equal("Nothing leaves without Tor.", Homes.Show(Homes.Connected() with { TorOnly = TorOnlyState.On }).Note);
+        // Names still leave without a tunnel.
+        const string Closed = "Without Tor, apps load nothing.";
+        Assert.All([Snapshots.Connecting, Homes.Connected()], now => Assert.Equal(Closed, Homes.Show(now with { TorOnly = TorOnlyState.On }).Note));
         var failed = Homes.Show(Snapshots.Failed with { TorOnly = TorOnlyState.On });
         Assert.EndsWith("so apps load nothing until you connect. Windows still looks up names of websites.", failed.Sentence, StringComparison.Ordinal);
-        Assert.Equal("Nothing leaves without Tor.", failed.Note);
+        Assert.Equal(Closed, failed.Note);
 
         // Also with a block that is switched off nothing gets out while the tunnel is away.
         var away = Homes.Show(Homes.In(new ConnectionState.Reconnecting(new Reason(ReasonCode.TunnelStopped), null, null)) with { Coverage = All, Tunnel = TunnelCarrying.No, TorOnly = TorOnlyState.On }, Homes.Settings(CoverageMode.Computer));
-        Assert.Equal(("Your computer is offline until Tor is back", "Nothing leaves without Tor."), (away.Headline, away.Note));
+        Assert.Equal(("Your computer is offline until Tor is back", Closed), (away.Headline, away.Note));
 
         // The rules of the user that lead something past Tor do not count then.
         var direct = Homes.Settings(CoverageMode.Computer).With(SettingsRegistry.Sites, [new SiteRule(SiteKind.Domain, "example.org", TrafficPath.Direct)]);

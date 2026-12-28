@@ -146,6 +146,24 @@ public sealed class HomeLayoutTests
         Assert.Empty(problems.Distinct());
     }
 
+    /// <summary>There is one line of it, and on a real desktop the first words for it were cut off.</summary>
+    [AvaloniaTheory]
+    [InlineData("en", 1000)]
+    [InlineData("de", 1000)]
+    [InlineData("en", 760)]
+    [InlineData("de", 760)]
+    public async Task What_a_chosen_country_does_can_be_read_before_the_connect(string language, double width)
+    {
+        await using var bench = await AppBench.OpenAsync(Stage.Settings(language).With(SettingsRegistry.ExitCountry, "AT"));
+        (bench.Window.MinWidth, bench.Window.Width) = (0, width);
+        bench.Window.Show();
+        bench.Settle();
+
+        var hint = Assert.Single(Visible<TextBlock>(bench), text => text.Text == Texts.Of(Language.All.First(known => known.Code == language))["exit.later"]);
+
+        Assert.False(IsCut(hint), $"'{hint.Text}' is cut off.");
+    }
+
     [AvaloniaTheory]
     [InlineData("192.0.2.144", 1000)]
     [InlineData("192.0.2.144", 760)]

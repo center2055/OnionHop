@@ -206,7 +206,9 @@ Check "with the block no app was outside" $false (SaysThat "Your apps were onlin
 Press "^6"
 WaitUntil 10 { SaysThat ".*OnionHop: .*" }
 $log = @(Says)
-Check "the log names no single connection, and calls nothing a hole in the block" "0 0" "$(@($log -match "inbound/|outbound/").Count) $(@($log -match "part of the block").Count)"
+# One that has failed is an error, and those are always there.
+Check "the log names no connection that went well, and calls nothing a hole in the block" "0 0" "$(@($log -match "inbound/|outbound/" -notmatch "sing-box: Error: ").Count) $(@($log -match "part of the block").Count)"
+Say "      it names $(@($log -match "inbound/|outbound/" -match "sing-box: Error: ").Count) connections that failed"
 Picture "t07-log"
 Press "^1"
 Start-Sleep 1
