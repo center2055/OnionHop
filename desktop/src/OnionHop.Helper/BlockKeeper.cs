@@ -41,7 +41,8 @@ internal sealed class BlockKeeper(IBlock block, IPrograms programs, CoreFolder c
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            // Whoever asks for a block next hears of it.
+            // It can be there all the same, and only the user lifts one.
+            State = BlockState.Damaged;
         }
     }
 
@@ -74,10 +75,13 @@ internal sealed class BlockKeeper(IBlock block, IPrograms programs, CoreFolder c
     /// <exception cref="HelperException">It does not stand as it should.</exception>
     public async Task RaiseAsync(PreparedTunnel tunnel, ProgramFinder? finder, CancellationToken cancel)
     {
-        _chosen = finder;
+        _chosen = null;
         if (programs.FilterNames(core.Program) is not [var program, ..]) throw new HelperException(HelperProblem.BlockNotConfirmed, "The tunnel program is not where it should be.");
         var allowsHome = tunnel.Plan.AllowLocalNetwork;
         Confirm(new BlockRequest(program, _wanted?.Adapter ?? 0, allowsHome, finder?.FindAll()));
+
+        // Only for the block that it was made for. One from before that has stayed does not get the programs of this one.
+        _chosen = finder;
         if (allowsHome || finder is not null) await OpenHomeOfMachinesAsync().ConfigureAwait(false);
         else if (!_isHomeOfMachinesSettled) await CloseHomeOfMachinesAsync(cancel).ConfigureAwait(false);
     }
@@ -89,24 +93,47 @@ internal sealed class BlockKeeper(IBlock block, IPrograms programs, CoreFolder c
         if (_wanted is null) return;
         var number = block.FindAdapter(adapter);
         if (number == 0) throw new HelperException(HelperProblem.BlockNotConfirmed, "The adapter of the tunnel cannot be found.");
-        Confirm(_wanted with { Adapter = number });
+        Confirm(WithNewPrograms(_wanted) with { Adapter = number });
     }
 
-    /// <summary>Tells and mends what is wrong with it, and adds chosen programs that have been started since.</summary>
+    /// <summary>
+    /// Tells and mends what is wrong with it, and adds chosen programs that have been started since. A block that is not ours
+    /// to mend, or that could not be lifted, is only read again.
+    /// </summary>
     public void Look()
     {
-        if (_wanted is not { } wanted) return;
+        if (State == BlockState.Off && _wanted is null) return;
         try
         {
             var report = block.Read();
-            if (report.State != BlockState.On || report.Request != wanted) Mend(report);
-            else Enter(report);
-            if (State == BlockState.On && _chosen?.FindRunning() is { } now && now != wanted.Only) Set(wanted with { Only = now });
+            if (_wanted is not { } before)
+            {
+                Enter(report);
+                return;
+            }
+
+            // Said before it is mended, because something may have got out until now.
+            if (!Stands(report, before))
+            {
+                SayTrouble(report.State == BlockState.Off ? "The block is gone." : $"The block is damaged: {string.Join(' ', report.Problems)}");
+                EnterDamaged();
+            }
+
+            var wanted = WithNewPrograms(before);
+            if (!Stands(report, wanted))
+            {
+                block.Set(wanted);
+                _wanted = wanted;
+                report = block.Read();
+            }
+
+            Enter(report);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            // The next look tries it again.
+            // The next look tries it again. Until then nobody knows whether it is whole.
             SayTrouble($"The block could not be mended: {error.Message}");
+            EnterDamaged();
         }
     }
 
@@ -132,38 +159,59 @@ internal sealed class BlockKeeper(IBlock block, IPrograms programs, CoreFolder c
     /// <summary>A block that stands as it should is not touched.</summary>
     private void Confirm(BlockRequest request)
     {
+        string why;
         try
         {
             if (!Stands(block.Read(), request)) block.Set(request);
-            var report = block.Read();
 
-            // Also when it does not stand as it should: what is there of it is looked after from here on.
-            _wanted = report.State == BlockState.Off ? null : request;
-            Enter(report);
-            if (!Stands(report, request)) throw new HelperException(HelperProblem.BlockNotConfirmed, $"The block does not stand: {string.Join(' ', report.Problems)}");
+            // Also if it does not stand as it should: what is there of it is looked after from here on.
+            _wanted = request;
+            var report = block.Read();
+            if (Stands(report, request))
+            {
+                Enter(report);
+                return;
+            }
+
+            why = string.Join(' ', report.Problems);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            throw new HelperException(HelperProblem.BlockNotConfirmed, $"The block could not be put up: {error.Message}");
+            why = error.Message;
+        }
+
+        KeepWhatStands();
+        throw new HelperException(HelperProblem.BlockNotConfirmed, $"The block does not stand: {why}");
+    }
+
+    /// <summary>
+    /// Most of a block can stand although it failed. The computer is offline then, so the app has to hear of it, or it would
+    /// offer no button that helps.
+    /// </summary>
+    private void KeepWhatStands()
+    {
+        try
+        {
+            var report = block.Read();
+            _wanted = report.State == BlockState.Off ? null : report.Request ?? _wanted;
+            Enter(report);
+
+            // Its sign is put up first, and the next start would take that for a block.
+            if (report.State == BlockState.Off) block.Remove();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // Nobody knows. What was there before, or was taken by Windows just now, still counts, but not as whole.
+            if (State != BlockState.Off || _wanted is not null) EnterDamaged();
         }
     }
 
-    /// <summary>Said before it is mended, because something may have got out until now.</summary>
-    private void Mend(BlockReport report)
-    {
-        SayTrouble(report.State == BlockState.Off ? "The block is gone." : $"The block is damaged: {string.Join(' ', report.Problems)}");
-        Enter(report with { State = BlockState.Damaged });
-        if (_wanted is { } wanted) Set(wanted);
-    }
-
-    private void Set(BlockRequest request)
-    {
-        block.Set(request);
-        _wanted = request;
-        Enter(block.Read());
-    }
+    /// <summary>With the chosen programs that have been started since.</summary>
+    private BlockRequest WithNewPrograms(BlockRequest request) => _chosen is null ? request : request with { Only = _chosen.FindRunning() };
 
     private static bool Stands(BlockReport report, BlockRequest request) => report.State == BlockState.On && report.Request == request;
+
+    private void EnterDamaged() => Enter(new BlockReport(BlockState.Damaged, _wanted, []));
 
     private void Enter(BlockReport report)
     {

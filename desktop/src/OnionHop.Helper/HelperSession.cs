@@ -128,6 +128,8 @@ internal sealed class HelperSession : IDisposable
 
     private async Task RestartAsync(Work work)
     {
+        // A chosen program that has been started since the last look would be outside until the tunnel is back.
+        _blocks.Look();
         try
         {
             await _tunnel.RestartAsync(work.Ended!, work.Replaced).ConfigureAwait(false);

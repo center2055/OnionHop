@@ -20,7 +20,7 @@ internal sealed class WindowsBlock(SystemTool tools) : IBlock
     public void Set(BlockRequest request)
     {
         // The sign first: a block without one would be found only by an administrator.
-        using (var sign = Registry.LocalMachine.CreateSubKey(BlockSign.Key, writable: true, RegistryOptions.Volatile)) sign.SetValue(BlockSign.OnlyApps, request.Only is null ? 0 : 1, RegistryValueKind.DWord);
+        using (var sign = Registry.LocalMachine.CreateSubKey(BlockSign.Key, writable: true, RegistryOptions.Volatile)) sign.SetValue(BlockSign.OnlyApps, SignFor(request), RegistryValueKind.DWord);
         using (var filters = new FilterEngine()) filters.Set(request);
 
         // Virtual machines are none of the chosen programs.
@@ -32,7 +32,7 @@ internal sealed class WindowsBlock(SystemTool tools) : IBlock
     {
         using var filters = new FilterEngine();
         var report = filters.Read();
-        string[] problems = [.. report.Problems, .. SpareRoutes.Problems(areWanted: report.Request is { Only: null })];
+        string[] problems = [.. report.Problems, .. SpareRoutes.Problems(areWanted: report.Request is { Only: null }), .. ProblemsOfSign(report.Request)];
         return problems.Length == 0 ? report : new(BlockState.Damaged, report.Request, problems);
     }
 
@@ -67,6 +67,16 @@ internal sealed class WindowsBlock(SystemTool tools) : IBlock
         if (-not (Get-Command Get-NetFirewallHyperVRule -ErrorAction SilentlyContinue)) {"{ exit 0 }"}
         {RemoveMachineRule}
         """, CancellationToken.None);
+
+    private static int SignFor(BlockRequest request) => request.Only is null ? 0 : 1;
+
+    /// <summary>A tool that tidies up the registry can take it away, and then no later start of the app would find the block.</summary>
+    private static IEnumerable<string> ProblemsOfSign(BlockRequest? request)
+    {
+        if (request is null) return [];
+        using var sign = Registry.LocalMachine.OpenSubKey(BlockSign.Key);
+        return sign?.GetValue(BlockSign.OnlyApps) is int value && value == SignFor(request) ? [] : ["The sign is missing."];
+    }
 
     private static bool HasMachines() => ServicesOfMachines.Any(service =>
     {

@@ -17,24 +17,45 @@ internal static class WindowsTraces
 {
     private const string Rules = @"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules";
 
-    public static HelperTraces Look()
+    public static HelperTraces Look() => Of(ReadSign, HasRulesLeft, TorOnlyMode.Read());
+
+    /// <summary>What cannot be read must not hide the rest: without the button for its block a computer stays offline.</summary>
+    /// <param name="sign">See <see cref="BlockSign.OnlyApps"/>. Null: there is none.</param>
+    /// <param name="hasRules">Whether rules of a tunnel are left that has no helper any more.</param>
+    /// <param name="torOnly">Is passed on.</param>
+    internal static HelperTraces Of(Func<int?> sign, Func<bool> hasRules, TorOnlyState torOnly)
     {
-        var none = HelperTraces.None with { TorOnly = TorOnlyMode.Read() };
+        var block = Try(sign);
+        return new(NeedsRepair: Try(hasRules), IsBlocked: block is not null, BlocksOnlyApps: block == 1, torOnly);
+    }
+
+    /// <summary>The helper of an app that was killed a moment ago can still be there, and its block stays when it has ended.</summary>
+    private static int? ReadSign()
+    {
+        using var block = Registry.LocalMachine.OpenSubKey(BlockSign.Key);
+        return block is null ? null : block.GetValue(BlockSign.OnlyApps) as int? ?? 0;
+    }
+
+    /// <summary>
+    /// With a helper the rules belong to a tunnel that stands, such as that of another user. The adapter does not tell: Windows
+    /// still shows it for a while after everything has ended.
+    /// </summary>
+    private static bool HasRulesLeft()
+    {
+        if (Process.GetProcessesByName(Path.GetFileNameWithoutExtension(ProtectedFolders.HelperName)).Length > 0) return false;
+        using var rules = Registry.LocalMachine.OpenSubKey(Rules);
+        return rules is not null && rules.GetValueNames().Any(name => IsOurs(rules.GetValue(name) as string));
+    }
+
+    private static T? Try<T>(Func<T> read)
+    {
         try
         {
-            // The helper of an app that was killed a moment ago can still be there, and its block stays when it has ended.
-            using var block = Registry.LocalMachine.OpenSubKey(BlockSign.Key);
-            var seen = none with { IsBlocked = block is not null, BlocksOnlyApps = block?.GetValue(BlockSign.OnlyApps) is 1 };
-
-            // Then the rules belong to a tunnel that stands, such as that of another user. The adapter does not tell: Windows
-            // still shows it for a while after everything has ended.
-            if (Process.GetProcessesByName(Path.GetFileNameWithoutExtension(ProtectedFolders.HelperName)).Length > 0) return seen;
-            using var rules = Registry.LocalMachine.OpenSubKey(Rules);
-            return seen with { NeedsRepair = rules is not null && rules.GetValueNames().Any(name => IsOurs(rules.GetValue(name) as string)) };
+            return read();
         }
         catch (Exception error) when (error is IOException or SecurityException or UnauthorizedAccessException)
         {
-            return none;
+            return default;
         }
     }
 

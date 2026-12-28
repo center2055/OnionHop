@@ -66,7 +66,7 @@ public sealed class RealBlockTests : RealTunnelBench
         Say(string.Join(", ", whole));
 
         // Virtual machines are none of the chosen programs, so there is no route for them then.
-        foreach (var part in onlySomeApps ? (string[])["everything else"] : ["everything else", "a route", "all filters"])
+        foreach (var part in onlySomeApps ? (string[])["everything else", "the sign"] : ["everything else", "a route", "the sign", "all filters"])
         {
             FromNow(isInTor: false, $"somebody takes a part of the block away: {part}");
             var (shown, began) = (Connection.Shown.Count(), Stopwatch.GetTimestamp());
