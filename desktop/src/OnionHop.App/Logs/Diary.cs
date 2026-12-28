@@ -89,7 +89,12 @@ internal static class Diary
         ConnectionNotices.NoDesktop => "There is no desktop here whose proxy could be set",
         ConnectionNotices.SystemProxyTakenAway => "Another program has changed the system proxy, so what uses it does not go through Tor",
         ConnectionNotices.OtherExit => "The chosen exit relay is gone, so another one is used",
-        _ => "A part of the block is missing, so something can get out past Tor",
+        ConnectionNotices.BlockDamaged => "A part of the block is missing, so something can get out past Tor",
+        ConnectionNotices.ForeignProxy => "The system is set to a proxy that is not from OnionHop, so what uses it may not go through Tor",
+        ConnectionNotices.NoIpv6InTunnel => "The system gives the tunnel no address for IPv6, so only IPv4 goes through it",
+        ConnectionNotices.WereOutside => "The tunnel was away for a moment, and what programs sent then can have gone out past Tor",
+        ConnectionNotices.OldConnections => "Programs that were online before the tunnel came can keep their old connections past Tor",
+        _ => $"{notice}",
     };
 
     public static string NameOf(Coverage? coverage) => coverage switch

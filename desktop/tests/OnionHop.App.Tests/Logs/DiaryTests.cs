@@ -60,6 +60,19 @@ public sealed class DiaryTests
         Assert.Equal(["Error: Could not connect: NothingAnswered"], Diary.News(before, before with { State = new ConnectionState.Failed(FailureReport.Of(new Reason(ReasonCode.NothingAnswered))) }));
     }
 
+    /// <summary>Those of the tunnel were once all called a hole in the block, and one of them comes with nearly every tunnel.</summary>
+    [Fact]
+    public void Every_notice_is_told_in_its_own_words()
+    {
+        var before = Homes.Connected(new Coverage.WholeComputer([]));
+        var told = Enum.GetValues<ConnectionNotices>().Except([ConnectionNotices.None])
+            .ToDictionary(notice => notice, notice => Assert.Single(Diary.News(before, before with { Notices = notice })));
+
+        Assert.Equal([ConnectionNotices.BlockDamaged], told.Where(line => line.Value.Contains("block", StringComparison.Ordinal)).Select(line => line.Key));
+        Assert.All(told, line => Assert.DoesNotContain($"{line.Key}", line.Value, StringComparison.Ordinal));
+        Assert.Distinct(told.Values);
+    }
+
     /// <summary>People post the log in public. Where somebody seems to be is known by nobody but them.</summary>
     [Fact]
     public void No_relay_no_address_and_no_country_is_named()
