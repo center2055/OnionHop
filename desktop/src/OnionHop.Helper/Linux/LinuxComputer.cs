@@ -64,6 +64,7 @@ internal sealed class LinuxComputer : IComputer
     /// <summary>Also those of the other kind of package: only one tunnel can stand on a computer.</summary>
     public void EndPrograms(string coreFolder, string name)
     {
+        LinuxTools.EndForgotten();
         string[] folders = [coreFolder, _places.Core, _places.Package];
         foreach (var process in Processes.OfFile(file => Path.GetFileName(file) == name && folders.Contains(Path.GetDirectoryName(Path.GetDirectoryName(file)))))
         {

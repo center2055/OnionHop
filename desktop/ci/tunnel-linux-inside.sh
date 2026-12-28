@@ -162,11 +162,12 @@ moment() { echo "$(now) $*" >> /shared/times.txt; }
 # Those that live. What has ended keeps its number here, because nobody in these containers takes it away.
 pids() { ps -eo pid=,stat=,comm= | awk -v name="$1" '$2 !~ /^Z/ && $3 == name { print $1 }'; }
 runs() { pids "$1" | wc -l; }
+living() { say "      programs that run: $(for name in OnionHopV3.Cli OnionHopHelper OnionHopWatch sing-box tor nft; do echo -n "$(runs "$name") $name, "; done)"; }
 within() { # within <seconds> <what> <command...>
   local limit=$1 what=$2 began; shift 2
   began=$(now)
   until "$@"; do
-    if [ $(($(now) - began)) -gt $((limit * 1000)) ]; then say "WRONG $what: not within $limit s"; told; return 1; fi
+    if [ $(($(now) - began)) -gt $((limit * 1000)) ]; then say "WRONG $what: not within $limit s"; living; told; return 1; fi
     sleep 0.05
   done
   say "ok    $what: after $(($(now) - began)) ms"
@@ -462,7 +463,7 @@ in_a_hurry() {
   check "the files belong to the user all the same" "" "$(find /home/tester ! -user tester | head -5)"
 }
 
-# It removes all rules for routes that it does not know when it starts, and an update of the system starts it anew.
+# It manages rules for routes itself, and an update of the system starts it anew. The log says how many of ours it has left.
 with_networkd() {
   say "== Where systemd-networkd starts anew"
   ip link add other0 type dummy

@@ -16,8 +16,8 @@ internal sealed class LinuxRoutes(ILinuxTools tools)
     public bool CanBeChanged => HasRules(Versions[0]);
 
     /// <summary>
-    /// Whether the rules are still there. systemd-networkd removes all that it does not know when it starts anew, and from then
-    /// on everything would go out past the tunnel.
+    /// Whether the rules are still there. Another program can remove them, and from then on everything would go out past the
+    /// tunnel.
     /// </summary>
     /// <exception cref="IOException">Nobody can say.</exception>
     public bool LeadIntoTunnel(bool onlySomeApps)

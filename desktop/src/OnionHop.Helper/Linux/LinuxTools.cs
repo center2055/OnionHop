@@ -67,6 +67,42 @@ internal sealed class LinuxTools : ILinuxTools
     public IDisposable? Follow(string tool, IReadOnlyList<string> arguments, Action<string> line) =>
         LinuxFolders.ToolNamed(tool) is { } program ? new Followed(new ChildProgram(program, arguments, "/", line, Variables)) : null;
 
+    /// <summary>
+    /// Those that a helper has followed until somebody killed it together with its watcher. They never notice that nobody reads
+    /// any more what they say. The ones in our own session belong to this helper.
+    /// </summary>
+    public static void EndForgotten()
+    {
+        using var self = Process.GetCurrentProcess();
+        foreach (var process in Process.GetProcesses())
+        {
+            using (process)
+            {
+                if (process.SessionId != self.SessionId && IsFollowed(TextOf(process.Id, "cmdline"), TextOf(process.Id, "environ"))) process.Kill();
+            }
+        }
+    }
+
+    /// <summary>Somebody else can follow the firewall too, but not with exactly our variables and no other.</summary>
+    /// <param name="line">Its program and arguments, with a zero after each.</param>
+    /// <param name="variables">In the same way.</param>
+    internal static bool IsFollowed(string line, string variables) =>
+        line.Split('\0', StringSplitOptions.RemoveEmptyEntries) is [var program, NftFirewall.Monitor] && Path.GetFileName(program) == NftFirewall.Tool
+        && variables.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet().SetEquals(Variables.Select(variable => $"{variable.Key}={variable.Value}"));
+
+    private static string TextOf(int process, string what)
+    {
+        try
+        {
+            return File.ReadAllText($"/proc/{process}/{what}");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // It has just ended.
+            return "";
+        }
+    }
+
     private sealed class Followed(ChildProgram program) : IDisposable
     {
         public void Dispose()

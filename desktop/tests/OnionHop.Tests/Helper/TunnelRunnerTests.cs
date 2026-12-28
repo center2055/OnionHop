@@ -127,7 +127,7 @@ public sealed class TunnelRunnerTests
         Assert.Equal([Starting, stillThere, stillThere, Running, Done], heard);
     }
 
-    /// <summary>systemd-networkd does that when it starts anew. Everything went out past the tunnel then, and it still said "connected".</summary>
+    /// <summary>Everything went out past the tunnel then, and it still said "connected".</summary>
     [Fact]
     public async Task Routes_that_another_program_has_removed_come_back_with_a_new_tunnel_program()
     {

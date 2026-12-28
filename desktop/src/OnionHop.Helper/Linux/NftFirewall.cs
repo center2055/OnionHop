@@ -5,7 +5,10 @@ namespace OnionHop.Helper.Linux;
 /// <summary>nftables, which every distribution of today has.</summary>
 internal sealed class NftFirewall(ILinuxTools tools) : IFirewall
 {
-    private const string Tool = "nft";
+    public const string Tool = "nft";
+
+    /// <summary>Lets it tell every change until it is ended.</summary>
+    public const string Monitor = "monitor";
 
     public string Name => "nftables";
 
@@ -44,7 +47,7 @@ internal sealed class NftFirewall(ILinuxTools tools) : IFirewall
     public void RemoveTunnelRules() => Load(NftRules.Without(NftRules.NamesTable) + NftRules.Without(NftRules.CatchTable));
 
     /// <summary>It took 9 milliseconds until the block was back after somebody had emptied all of nftables (E2).</summary>
-    public IDisposable? Watch(Action touched) => tools.Follow(Tool, ["monitor"], line =>
+    public IDisposable? Watch(Action touched) => tools.Follow(Tool, [Monitor], line =>
     {
         if (line.Contains(NftRules.BlockTable, StringComparison.Ordinal)) touched();
     });
