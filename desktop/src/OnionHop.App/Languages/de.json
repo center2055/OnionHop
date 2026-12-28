@@ -481,7 +481,7 @@
   "bridge.offerPublic": "Keine davon wird gespeichert, bevor du einen Knopf drückst.",
   "bridge.doubt": "Vielleicht blockiert dieses Netzwerk den Test. Eine Brücke ohne Antwort kann trotzdem gehen.",
   "bridge.scanThem": "Starte einen Scan, um die zu finden, die antworten.",
-  "bridge.notInTunnel": "Solange ein Tunnel oder VPN läuft, lassen sich Brücken hinter einer Website nicht testen. Beende das zuerst.",
+  "bridge.notInTunnel": "Manche Brücken hinter einer Website lassen sich nicht testen, solange ein Tunnel oder VPN läuft. Beende das und scanne dann neu.",
   "bridge.refused": "OnionHop verbindet gerade. Versuch es danach noch einmal.",
   "bridge.emptyFile": "In dieser Datei ist keine Brücke.",
   "bridge.fileProblem": "Die Datei ließ sich nicht lesen.",

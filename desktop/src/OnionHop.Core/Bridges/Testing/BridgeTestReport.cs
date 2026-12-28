@@ -45,8 +45,8 @@ public sealed record BridgeTestReport(ImmutableArray<TestedBridge> Bridges, Immu
     private const int Share = 5;
 
     /// <summary>
-    /// Whether bridges were not asked because a tunnel stands. That of OnionHop and those of some other programs give out
-    /// made-up addresses for names, so nothing behind a website can be asked past them.
+    /// Whether bridges were not asked because a tunnel has made up the address of their website. That of OnionHop knows the
+    /// real ones only of the bridges that it could try when it started, and that of another program may know none.
     /// </summary>
     public bool HasNamesInTunnel { get; init; }
 

@@ -189,7 +189,7 @@ public sealed class BridgeScanPageTests
         Assert.Equal([(answering.Raw, "60 ms"), (bench.Connection.Public[1].Raw, "not tested"), (silent.Raw, "no answer")], bench.Bridges.Rows.Select(row => (row.Bridge.Text, Plain(row.Ui.Ping))));
     }
 
-    /// <summary>A tunnel answers for every name, so a scan reaches only bridges with an address of their own.</summary>
+    /// <summary>Of a bridge that came after its start, the tunnel does not know the name, so it answers with a made-up address.</summary>
     [AvaloniaTheory]
     [InlineData(false, "")]
     [InlineData(true, "Home can use only the ones that answer. ")]
@@ -199,7 +199,7 @@ public sealed class BridgeScanPageTests
         bench.Bridges.ScanCommand.Execute(null);
         if (someAnswer) Answer(bench, scan => scan.Works(0, 60));
         Answer(bench, scan => scan.End(inTunnel: true));
-        Assert.Equal($"{before}While a tunnel or VPN runs, bridges behind a website cannot be tested. Stop it first.", bench.Bridges.Ui.Foot.Text);
+        Assert.Equal($"{before}Some bridges behind a website cannot be tested while a tunnel or VPN runs. Stop it, then scan again.", bench.Bridges.Ui.Foot.Text);
     }
 
     [AvaloniaFact]

@@ -105,7 +105,7 @@ internal static class TextReport
         foreach (var tested in answered.Take(MostRows)) yield return $"  {tested.Milliseconds,5} ms  {PlaceOf(tested.Bridge)}";
         if (answered.Count > MostRows) yield return $"  ... and {answered.Count - MostRows} more.";
         if (report.Asked < report.Bridges.Length) yield return $"Could not be tested: {report.Bridges.Length - report.Asked}.";
-        if (report.HasNamesInTunnel) yield return "While a tunnel or VPN runs, bridges behind a website cannot be tested. Stop it first.";
+        if (report.HasNamesInTunnel) yield return "Some bridges behind a website cannot be tested while a tunnel or VPN runs. Stop it, then scan again.";
     }
 
     /// <summary>What is different from what was asked for. A server without a desktop is connected all the same (#89).</summary>

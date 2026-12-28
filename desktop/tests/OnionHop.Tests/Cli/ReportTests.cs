@@ -186,7 +186,7 @@ public sealed class ReportTests
     {
         var report = new BridgeTestReport([new TestedBridge(Sample.Line(Sample.Obfs4(1)), TestAnswer.Works, 80), new TestedBridge(Sample.Line(Sample.WebTunnel(2)), TestAnswer.NotAsked)], [], null);
         Assert.Equal("Could not be tested: 1.", TextReport.Scan(report, "own bridges").Last());
-        Assert.Equal("While a tunnel or VPN runs, bridges behind a website cannot be tested. Stop it first.", TextReport.Scan(report with { HasNamesInTunnel = true }, "own bridges").Last());
+        Assert.Equal("Some bridges behind a website cannot be tested while a tunnel or VPN runs. Stop it, then scan again.", TextReport.Scan(report with { HasNamesInTunnel = true }, "own bridges").Last());
     }
 
     [Fact]

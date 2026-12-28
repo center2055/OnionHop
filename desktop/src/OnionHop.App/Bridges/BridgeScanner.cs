@@ -15,7 +15,7 @@ namespace OnionHop.App.Bridges;
 /// <param name="Answered">How many of them work.</param>
 /// <param name="IsOver">Nothing is asked any more.</param>
 /// <param name="IsDoubtful">So few answer that this network may block the test (#74).</param>
-/// <param name="HasNamesInTunnel">Bridges behind a website were left out, because a tunnel stands.</param>
+/// <param name="HasNamesInTunnel">Bridges were left out, because a tunnel has made up the addresses of their websites.</param>
 /// <param name="Problem">What is wrong here, so that the silence of a bridge says nothing. Null: nothing is known.</param>
 internal sealed record ScanState(bool IsPublic, int Total, int Tested = 0, int Answered = 0, bool IsOver = false, bool IsDoubtful = false, bool HasNamesInTunnel = false, ReasonCode? Problem = null);
 
