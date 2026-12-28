@@ -2,6 +2,9 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsTestProject>true</IsTestProject>
+    <!-- Each test that waits for its turn holds two threads, and the window itself needs one more to start. A busy computer
+         gives a new one only every half minute, and once nothing moved for seven minutes. -->
+    <ThreadPoolMinThreads>200</ThreadPoolMinThreads>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
