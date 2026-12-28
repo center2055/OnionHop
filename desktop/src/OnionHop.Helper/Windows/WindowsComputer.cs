@@ -89,6 +89,12 @@ internal sealed class WindowsComputer(SystemTool tools) : IComputer
         }
     }
 
+    public async Task RemoveOldRulesAsync(CancellationToken cancel)
+    {
+        var (exitCode, said) = await tools.RunScriptAsync(FirewallScripts.RemoveRulesOf3x, cancel).ConfigureAwait(false);
+        if (exitCode != 0) throw new IOException($"Windows does not remove a rule of OnionHop 3: {string.Join(" ", said)}");
+    }
+
     public async Task<IReadOnlyList<IPAddress>> LookUpAsync(string name, CancellationToken cancel)
     {
         Native.DnsFlushResolverCache();

@@ -172,7 +172,12 @@ internal static class HomeText
         return (headline, Joined(home.HasLeftovers ? WhatIsLeft(home, texts) : sentence, follows));
     }
 
-    private static string WhatIsLeft(HomeCase home, Texts texts) => texts[home.Now.RepairNeeded ? "explain.notUndone" : "home.cleanUpText"];
+    private static string WhatIsLeft(HomeCase home, Texts texts) => texts[home.Now switch
+    {
+        { HasOldVersionLeft: true } => "home.oldVersionLeft",
+        { RepairNeeded: true } => "explain.notUndone",
+        _ => "home.cleanUpText",
+    }];
 
     /// <summary>What was wrong, and what follows from it.</summary>
     public static (string Headline, string Sentence) ReasonIn(HomeCase home, ReasonCode code, Texts texts)

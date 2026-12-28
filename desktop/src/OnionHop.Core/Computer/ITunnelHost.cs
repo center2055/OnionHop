@@ -42,7 +42,9 @@ public interface ITunnelHost : IAsyncDisposable
     Task<Reason?> SetTorOnlyAsync(bool isOn, ImmutableArray<string> programs, CancellationToken cancel);
 
     /// <summary>Undoes everything that any earlier session has left behind. Asks the user if no helper runs.</summary>
-    Task<Reason?> RepairAsync(CancellationToken cancel);
+    /// <param name="ofOldVersion">Also what <see cref="HelperTraces.HasOldVersionLeft"/> is about.</param>
+    /// <param name="cancel">Ends the question for rights.</param>
+    Task<Reason?> RepairAsync(bool ofOldVersion, CancellationToken cancel);
 }
 
 /// <summary>What everybody can see of the work of a helper. That of this app says the first three itself, so while it runs they are false.</summary>
@@ -56,4 +58,7 @@ public sealed record HelperTraces(bool NeedsRepair, bool IsBlocked, bool BlocksO
 
     /// <summary>Another helper runs, so the block can belong to a connection that stands.</summary>
     public bool IsAtWork { get; init; }
+
+    /// <summary>An OnionHop 3 that is gone has left its block or its rules for names, so programs get no page or find no name.</summary>
+    public bool HasOldVersionLeft { get; init; }
 }

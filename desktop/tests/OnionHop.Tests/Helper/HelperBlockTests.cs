@@ -215,7 +215,7 @@ public sealed class HelperBlockTests
         {
             "stop" => new HelperCommand.StopTunnel(KeepBlock: false),
             "release" => new HelperCommand.ReleaseBlock(),
-            _ => new HelperCommand.Repair(),
+            _ => new HelperCommand.Repair(OfOldVersion: false),
         });
 
         Assert.Equal(Done, said[^1]);
@@ -266,7 +266,7 @@ public sealed class HelperBlockTests
         {
             "stop" => new HelperCommand.StopTunnel(KeepBlock: false),
             "release" => new HelperCommand.ReleaseBlock(),
-            _ => new HelperCommand.Repair(),
+            _ => new HelperCommand.Repair(OfOldVersion: false),
         });
 
         Assert.Equal(new HelperEvent.Failed(HelperProblem.BlockNotReleased, "The filters are held by another program."), said[^1]);
@@ -544,7 +544,7 @@ public sealed class HelperBlockTests
         var welcome = await lab.WelcomeAsync();
         await lab.AskAsync(new HelperCommand.TorReady(false));
 
-        Assert.Equal(new Leftovers(false, false, false, false), welcome.Found);
+        Assert.Equal(new Leftovers(false, false), welcome.Found);
         Assert.False(lab.Computer.Block.IsHomeOfMachinesClosed);
         Assert.Contains("remove the block", lab.Computer.Calls.All);
         lab.NothingIsLeft();

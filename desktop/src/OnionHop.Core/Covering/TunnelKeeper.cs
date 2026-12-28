@@ -353,10 +353,14 @@ internal sealed partial class TunnelKeeper : IAsyncDisposable
                 break;
 
             // A helper that has just started has put back what an earlier one had left. What it could not it says next.
-            // Its block it has left standing.
+            // Its block it has left standing, and what is from an OnionHop 3 waits for the user.
             case HelperEvent.Welcome(_, _, var state, _):
                 _hasFoundBlock = state.Blocking != BlockState.Off;
-                _tell(now => now.WithBlock(state.Blocking, state.BlocksOnlyApps) with { RepairNeeded = false, CleanUpNeeded = now.CleanUpNeeded && !now.RepairNeeded });
+                _tell(now => now.WithBlock(state.Blocking, state.BlocksOnlyApps) with
+                {
+                    RepairNeeded = now.HasOldVersionLeft,
+                    CleanUpNeeded = now.CleanUpNeeded && (now.HasOldVersionLeft || !now.RepairNeeded),
+                });
                 break;
 
             case HelperEvent.NotUndone(var what):

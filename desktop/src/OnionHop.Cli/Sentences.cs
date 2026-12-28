@@ -67,6 +67,7 @@ internal static class Sentences
     /// <summary>What an end has left behind.</summary>
     public static string OfLeftovers(Snapshot now) =>
         now.HasBlock ? $"The block could not be lifted. {OfBlock(now)}"
+        : now.HasOldVersionLeft ? "OnionHop 3 ended in the middle of a connection and has left its block or its DNS rule. To take them away OnionHop needs the rights of an administrator."
         : now.RepairNeeded ? "A part of the tunnel is still on this computer. To take it away OnionHop needs the rights of an administrator."
         : "The proxy of the system could not be put back, so your browser may have no connection.";
 

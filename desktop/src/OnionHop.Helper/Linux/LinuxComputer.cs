@@ -84,6 +84,9 @@ internal sealed class LinuxComputer : IComputer
     /// <summary>Linux removes an adapter together with its program.</summary>
     public Task RemoveOldAdaptersAsync(CancellationToken cancel) => Task.CompletedTask;
 
+    /// <summary>The app looks for them only on Windows.</summary>
+    public Task RemoveOldRulesAsync(CancellationToken cancel) => Task.CompletedTask;
+
     public async Task<IReadOnlyList<IPAddress>> LookUpAsync(string name, CancellationToken cancel)
     {
         _names.Forget();

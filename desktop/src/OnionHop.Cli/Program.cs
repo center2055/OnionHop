@@ -36,7 +36,7 @@ return await new CommandLine(new CommandLineParts(
     {
         using var computer = new ThisComputer(AppContext.BaseDirectory, isPreview, TimeProvider.System, _ => { });
         await using var helper = TunnelHost.OfThisComputer(TimeProvider.System);
-        return await EarlierSession.UndoAsync(computer.Parts.SystemProxy, helper, TimeProvider.System, sparesOthers: true, CancellationToken.None);
+        return await EarlierSession.UndoAsync(computer.Parts.SystemProxy, helper, TimeProvider.System, sparesOthers: true, sparesOldVersion: isPreview, CancellationToken.None);
     },
     () => OperatingSystem.IsWindows() ? TorOnlyMode.Read() : null,
     () => LanAddressFinder.ReadCards(),

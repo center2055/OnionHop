@@ -284,7 +284,7 @@ public sealed class RealHelperTests : IAsyncDisposable
         Assert.Contains("rules=3", left, StringComparison.Ordinal);
 
         await AdminSide.AskAsync("start another sing-box");
-        await TimeAsync("repaired by a new helper", () => WorksAsync(_host.RepairAsync(Cancel)));
+        await TimeAsync("repaired by a new helper", () => WorksAsync(_host.RepairAsync(ofOldVersion: false, Cancel)));
         Assert.Equal(Clean, await AdminSide.AskAsync("look"));
 
         // It could belong to another VPN.

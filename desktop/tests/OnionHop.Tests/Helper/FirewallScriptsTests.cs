@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using OnionHop.Core;
 using OnionHop.Helper.Windows;
 
 namespace OnionHop.Tests.Helper;
@@ -48,6 +49,34 @@ public sealed class FirewallScriptsTests
         var (exitCode, said) = await RunAsync(FirewallScripts.Switch(["gone", "last"], on: true));
 
         Assert.Equal(["on last"], said);
+        Assert.Equal(0, exitCode);
+    }
+
+    /// <summary>The commands stand in for a computer that has both of them and those of other programs with nearly the same name.</summary>
+    [Fact]
+    public async Task Of_a_crashed_3_x_only_its_own_rules_and_tasks_are_removed()
+    {
+        const string commands = """
+            function Get-NetFirewallRule { [CmdletBinding()] param($DisplayName) "rule $DisplayName" }
+            function Get-DnsClientNrptRule { [pscustomobject]@{ Namespace = '.'; Comment = 'OnionHopV3-OnionDnsProxy' }, [pscustomobject]@{ Namespace = '.company'; Comment = 'of the company' } }
+            function Remove-DnsClientNrptRule { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$Rule, [switch]$Force) process { "names $($Rule.Namespace) are removed, $Force" } }
+            function Get-ScheduledTask { [CmdletBinding()] param([string[]]$TaskName) $TaskName }
+            function Unregister-ScheduledTask { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$Task, [switch]$Confirm) process { "task $Task is removed, $Confirm" } }
+            function Clear-DnsClientCache { 'forgets names' }
+
+            """;
+
+        var (exitCode, said) = await RunAsync(commands + FirewallScripts.RemoveRulesOf3x);
+
+        Assert.Equal(
+            [
+                $"rule {Contracts.OldVersion.KillSwitchRule} is removed",
+                "names . are removed, True",
+                $"task {Contracts.OldVersion.KillSwitchTask} is removed, False",
+                $"task {Contracts.OldVersion.DnsTask} is removed, False",
+                "forgets names",
+            ],
+            said);
         Assert.Equal(0, exitCode);
     }
 

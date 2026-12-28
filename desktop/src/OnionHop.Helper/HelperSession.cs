@@ -100,8 +100,8 @@ internal sealed class HelperSession : IDisposable
 
         _blocks.TakeOver();
 
-        // The app believes nothing before the Welcome. The rules and tasks of 3.x belong to step 23.
-        var leftovers = new Leftovers(Tunnel: found, Block: _folder.IsMine && _blocks.State != BlockState.Off, Dns: false, OldVersion: false);
+        // The app believes nothing before the Welcome.
+        var leftovers = new Leftovers(Tunnel: found, Block: _folder.IsMine && _blocks.State != BlockState.Off);
         _said = State;
         Say(new HelperEvent.Welcome(HelperConnection.Protocol, _code, _said, leftovers));
         SayLeft(left);
@@ -193,10 +193,10 @@ internal sealed class HelperSession : IDisposable
             case HelperCommand.TorReady ready:
                 await _tunnel.TellTorReadyAsync(ready.Ready, replaced).ConfigureAwait(false);
                 break;
-            case HelperCommand.Repair:
+            case HelperCommand.Repair repair:
                 await TakeFolderAsync(HelperProblem.NotUndone, replaced).ConfigureAwait(false);
                 await _tunnel.StopAsync().ConfigureAwait(false);
-                await ReleaseAsync(await _cleanUp.RepairAsync().ConfigureAwait(false)).ConfigureAwait(false);
+                await ReleaseAsync(await _cleanUp.RepairAsync(repair.OfOldVersion).ConfigureAwait(false)).ConfigureAwait(false);
                 break;
             case HelperCommand.ReleaseBlock:
                 await TakeFolderAsync(HelperProblem.BlockNotReleased, replaced).ConfigureAwait(false);

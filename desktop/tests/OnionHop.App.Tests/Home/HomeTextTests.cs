@@ -41,6 +41,7 @@ public sealed class HomeTextTests
         { "The internet is blocked / It stays blocked until you connect or restore it.", Snapshot.Off with { TrafficBlocked = true }, CoverageMode.Computer },
         { "Old settings were left over / OnionHop could not put your network settings back.", Snapshot.Off with { CleanUpNeeded = true }, CoverageMode.Browser },
         { "Old settings were left over / A part of the tunnel is still on this computer. “Repair” takes it away and needs admin rights.", Snapshot.Off with { CleanUpNeeded = true, RepairNeeded = true }, CoverageMode.Computer },
+        { "Old settings were left over / OnionHop 3 ended in the middle of a connection and has left its block or its DNS rule. “Repair” removes them and needs admin rights.", Snapshot.Off with { CleanUpNeeded = true, RepairNeeded = true, HasOldVersionLeft = true }, CoverageMode.Browser },
     };
 
     [Theory]

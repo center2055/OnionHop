@@ -18,13 +18,13 @@ public sealed class HelperConnectionTests
         new HelperCommand.ReleaseBlock(),
         new HelperCommand.TorReady(true),
         new HelperCommand.SetTorOnly(true, ["/opt/tor"]),
-        new HelperCommand.Repair(),
+        new HelperCommand.Repair(OfOldVersion: true),
         new HelperCommand.Quit(),
     ];
 
     public static TheoryData<HelperEvent> Events =>
     [
-        new HelperEvent.Welcome(HelperConnection.Protocol, "one-time", State, new Leftovers(true, false, true, false)),
+        new HelperEvent.Welcome(HelperConnection.Protocol, "one-time", State, new Leftovers(true, false)),
         new HelperEvent.Done(),
         new HelperEvent.Failed(HelperProblem.BlockNotConfirmed, "Read back: nothing."),
         new HelperEvent.StateChanged(State),
@@ -217,7 +217,7 @@ public sealed class HelperConnectionTests
     [Fact]
     public void Codes_and_logins_stay_out_of_texts()
     {
-        Assert.DoesNotContain("one-time", new HelperEvent.Welcome(1, "one-time", State, new Leftovers(false, false, false, false)).ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("one-time", new HelperEvent.Welcome(1, "one-time", State, new Leftovers(false, false)).ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("a1B2", Plans.Full.Apps[0].ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("c4D5", Plans.Full.ToString(), StringComparison.Ordinal);
     }

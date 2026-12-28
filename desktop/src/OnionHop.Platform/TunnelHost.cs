@@ -97,8 +97,8 @@ public sealed class TunnelHost : ITunnelHost
 
     public Task<Reason?> TellTorReadyAsync(bool ready) => TellAsync(new HelperCommand.TorReady(ready));
 
-    public async Task<Reason?> RepairAsync(CancellationToken cancel) =>
-        await AskPermissionAsync(cancel).ConfigureAwait(false) ?? await TellAsync(new HelperCommand.Repair()).ConfigureAwait(false);
+    public async Task<Reason?> RepairAsync(bool ofOldVersion, CancellationToken cancel) =>
+        await AskPermissionAsync(cancel).ConfigureAwait(false) ?? await TellAsync(new HelperCommand.Repair(ofOldVersion)).ConfigureAwait(false);
 
     public async Task<Reason?> SetTorOnlyAsync(bool isOn, ImmutableArray<string> programs, CancellationToken cancel) =>
         await AskPermissionAsync(cancel).ConfigureAwait(false) ?? await TellAsync(_talk!, new HelperCommand.SetTorOnly(isOn, programs), FirewallLimit).ConfigureAwait(false);
@@ -106,7 +106,7 @@ public sealed class TunnelHost : ITunnelHost
     public HelperTraces Look()
     {
         var seen = _starter.Look();
-        return _talk is { IsOver: false } ? HelperTraces.None with { TorOnly = seen.TorOnly } : seen;
+        return _talk is { IsOver: false } ? HelperTraces.None with { TorOnly = seen.TorOnly, HasOldVersionLeft = seen.HasOldVersionLeft } : seen;
     }
 
     /// <summary>Tells the helper to undo everything and to end.</summary>

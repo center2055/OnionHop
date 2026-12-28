@@ -20,8 +20,9 @@ public static class EarlierSession
     /// <param name="helper">One of its own, which has not been asked for anything yet.</param>
     /// <param name="time">The clock.</param>
     /// <param name="sparesOthers">A connection in another window is no problem. Otherwise the answer says that it stands.</param>
+    /// <param name="sparesOldVersion">What an OnionHop 3 has left stays. A preview lives beside it and leaves everything of it alone.</param>
     /// <param name="cancel">Ends the question for rights.</param>
-    public static async Task<Reason?> UndoAsync(ISystemProxy proxy, ITunnelHost helper, TimeProvider time, bool sparesOthers, CancellationToken cancel)
+    public static async Task<Reason?> UndoAsync(ISystemProxy proxy, ITunnelHost helper, TimeProvider time, bool sparesOthers, bool sparesOldVersion, CancellationToken cancel)
     {
         Reason? problem = null;
         try
@@ -44,7 +45,8 @@ public static class EarlierSession
             seen = helper.Look();
         }
 
-        return seen is { NeedsRepair: true } or { IsBlocked: true } ? await helper.RepairAsync(cancel).ConfigureAwait(false) ?? problem : problem;
+        var ofOldVersion = seen.HasOldVersionLeft && !sparesOldVersion;
+        return seen.NeedsRepair || seen.IsBlocked || ofOldVersion ? await helper.RepairAsync(ofOldVersion, cancel).ConfigureAwait(false) ?? problem : problem;
     }
 
     /// <summary>Without OnionHop nobody could switch the mode off any more, and only its Tor would get out (#94).</summary>

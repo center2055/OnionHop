@@ -93,6 +93,7 @@
   "home.nothingMore": "Nichts läuft mehr über Tor.",
   "home.cleanUpHead": "Alte Einstellungen sind übrig",
   "home.cleanUpText": "OnionHop konnte deine Netzwerkeinstellungen nicht zurücksetzen.",
+  "home.oldVersionLeft": "OnionHop 3 endete mitten in einer Verbindung und hat seine Sperre oder seine DNS-Regel zurückgelassen. „Reparieren“ entfernt sie und braucht Adminrechte.",
   "reason.noNetwork": "Kein Netzwerk",
   "explain.noNetwork": "Prüfe WLAN oder Kabel.",
   "reason.nothingGetsOut": "Dieses Netzwerk lässt nichts hinaus",

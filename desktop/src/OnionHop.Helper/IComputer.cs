@@ -31,6 +31,12 @@ internal interface IComputer
     /// <summary>Removes adapters that 3.x has left behind and that nothing uses any more.</summary>
     Task RemoveOldAdaptersAsync(CancellationToken cancel);
 
+    /// <summary>
+    /// Removes the block and the rules for names of a 3.x that ended in the middle of a connection, with the two tasks that
+    /// would do it at the next start of the computer.
+    /// </summary>
+    Task RemoveOldRulesAsync(CancellationToken cancel);
+
     /// <summary>Asks the system anew and not its memory. Empty: there is no answer.</summary>
     Task<IReadOnlyList<IPAddress>> LookUpAsync(string name, CancellationToken cancel);
 

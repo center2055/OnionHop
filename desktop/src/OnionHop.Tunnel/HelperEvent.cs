@@ -82,13 +82,9 @@ public enum TunnelState
 }
 
 /// <summary>What the helper found at its start that no running OnionHop owns.</summary>
-public sealed record Leftovers(
-    // An adapter, a tunnel program or its routing rules.
-    bool Tunnel,
-    bool Block,
-    bool Dns,
-    // Firewall rules, tasks or DNS rules of OnionHop 3.
-    bool OldVersion);
+/// <param name="Tunnel">An adapter, a tunnel program or its routing rules.</param>
+/// <param name="Block">Stands until the user lifts it.</param>
+public sealed record Leftovers(bool Tunnel, bool Block);
 
 /// <summary>Why the tunnel program ended.</summary>
 public enum CoreProblem

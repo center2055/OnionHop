@@ -240,6 +240,7 @@ public sealed class HomeLayoutTests
         yield return ("two about the walls", Homes.Connected(whole) with { TrafficBlocked = true, TorOnly = TorOnlyState.Damaged, Notices = ConnectionNotices.BlockWasDamaged });
         yield return ("left over", Snapshot.Off with { CleanUpNeeded = true });
         yield return ("a tunnel left over", Snapshot.Off with { CleanUpNeeded = true, RepairNeeded = true });
+        yield return ("rules of 3.x left over", Snapshot.Off with { CleanUpNeeded = true, RepairNeeded = true, HasOldVersionLeft = true });
         foreach (var code in Enum.GetValues<ReasonCode>().Where(code => code != ReasonCode.Canceled))
         {
             var failed = Homes.Failed(code, Homes.Try(Homes.Snowflake, AttemptResult.Failed, 5, code));

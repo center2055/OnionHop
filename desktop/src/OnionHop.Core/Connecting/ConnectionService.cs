@@ -474,8 +474,9 @@ public sealed class ConnectionService : IAsyncDisposable
     /// <summary>What an earlier OnionHop has left. A block stays until the user lifts it, and Home has the button for that.</summary>
     private Snapshot With(HelperTraces seen) => (seen.IsBlocked && !Current.HasBlock ? Current.WithBlock(BlockState.On, seen.BlocksOnlyApps) : Current) with
     {
-        RepairNeeded = Current.RepairNeeded || seen.NeedsRepair,
-        CleanUpNeeded = Current.CleanUpNeeded || seen.NeedsRepair,
+        RepairNeeded = Current.RepairNeeded || seen.NeedsRepair || seen.HasOldVersionLeft,
+        CleanUpNeeded = Current.CleanUpNeeded || seen.NeedsRepair || seen.HasOldVersionLeft,
+        HasOldVersionLeft = seen.HasOldVersionLeft,
         TorOnly = seen.TorOnly,
     };
 
@@ -485,7 +486,7 @@ public sealed class ConnectionService : IAsyncDisposable
         Reason? problem;
         try
         {
-            problem = await _parts.Tunnel.Host.RepairAsync(stop).ConfigureAwait(false);
+            problem = await _parts.Tunnel.Host.RepairAsync(Current.HasOldVersionLeft, stop).ConfigureAwait(false);
         }
         catch (Exception error)
         {
@@ -495,6 +496,7 @@ public sealed class ConnectionService : IAsyncDisposable
         Tell(now => problem is not null ? now with { CleanUpNeeded = true } : now.WithBlock(BlockState.Off, onlyApps: false) with
         {
             RepairNeeded = false,
+            HasOldVersionLeft = false,
             CleanUpNeeded = now.SystemProxyOn,
         });
 
@@ -533,6 +535,7 @@ public sealed class ConnectionService : IAsyncDisposable
         TrafficBlocked = Current.TrafficBlocked,
         CleanUpNeeded = Current.CleanUpNeeded,
         RepairNeeded = Current.RepairNeeded,
+        HasOldVersionLeft = Current.HasOldVersionLeft,
         BlocksOnlyApps = Current.BlocksOnlyApps,
         TorOnly = Current.TorOnly,
         Notices = Current.Notices & (ConnectionNotices.BlockDamaged | ConnectionNotices.BlockWasDamaged),

@@ -220,7 +220,7 @@ public sealed class TunnelHostTests
         {
             var asking = talk.AskAsync(new HelperCommand.Hello(HelperConnection.Protocol));
             await stranger.ReadCommandAsync(Cancel);
-            await stranger.SendAsync(new HelperEvent.Welcome(HelperConnection.Protocol, "a guess", state, new Leftovers(false, false, false, false)), Cancel);
+            await stranger.SendAsync(new HelperEvent.Welcome(HelperConnection.Protocol, "a guess", state, new Leftovers(false, false)), Cancel);
             await asking.InTimeAsync();
         }
 
@@ -370,11 +370,12 @@ public sealed class TunnelHostTests
         Assert.Equal(ReasonCode.TunnelStopped, (await host.StartAsync(HelperLab.Plan(), block: false, Cancel))!.Code);
 
         await using var next = new HelperLab { Computer = lab.Computer };
-        lab.Computer.Rules = lab.Computer.Adapter = true;
+        lab.Computer.Rules = lab.Computer.Adapter = lab.Computer.RulesOf3x = true;
         starter.Lab = next;
-        Assert.Null(await host.RepairAsync(Cancel));
+        Assert.Null(await host.RepairAsync(ofOldVersion: true, Cancel));
         Assert.Equal(2, starter.Questions);
         next.NothingIsLeft();
+        Assert.False(next.Computer.RulesOf3x);
         await host.DisposeAsync();
     }
 

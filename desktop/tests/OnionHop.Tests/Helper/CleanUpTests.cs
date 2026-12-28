@@ -68,9 +68,27 @@ public sealed class CleanUpTests
         await lab.WelcomeAsync();
         lab.Computer.Rules = lab.Computer.Adapter = true;
 
-        Assert.Equal([new HelperEvent.Done()], await lab.AskAsync(new HelperCommand.Repair()));
+        Assert.Equal([new HelperEvent.Done()], await lab.AskAsync(new HelperCommand.Repair(OfOldVersion: false)));
 
         lab.NothingIsLeft();
+    }
+
+    /// <summary>They belong to another program, which may still want them. So no helper removes them by itself.</summary>
+    [Fact]
+    public async Task What_3_x_has_left_goes_only_if_the_user_wants_it()
+    {
+        await using var lab = new HelperLab { Computer = { Adapter = true, Rules = true, RulesOf3x = true } };
+        await lab.WelcomeAsync();
+        await lab.AskAsync(new HelperCommand.Repair(OfOldVersion: false));
+        Assert.True(lab.Computer.RulesOf3x);
+
+        lab.Computer.FirewallWorks = false;
+        var refused = await lab.AskAsync(new HelperCommand.Repair(OfOldVersion: true));
+        Assert.Contains("Rules of OnionHop 3: The firewall is off.", Assert.IsType<HelperEvent.Failed>(refused[^1]).Detail, StringComparison.Ordinal);
+
+        lab.Computer.FirewallWorks = true;
+        Assert.Equal([new HelperEvent.Done()], await lab.AskAsync(new HelperCommand.Repair(OfOldVersion: true)));
+        Assert.False(lab.Computer.RulesOf3x);
     }
 
     /// <summary>One change that Windows does not undo must not keep the others, and the next helper has to know of it.</summary>

@@ -29,6 +29,9 @@ public sealed record Snapshot(
     /// </summary>
     public bool RepairNeeded { get; init; }
 
+    /// <summary>A part of it is from an OnionHop 3. The two above are set then too.</summary>
+    public bool HasOldVersionLeft { get; init; }
+
     /// <summary>
     /// The block that stands closes only the chosen programs. The others go on, but no program can look up a name until the
     /// tunnel is back, because Windows does it for all of them.

@@ -47,6 +47,26 @@ public sealed class TunnelLeftoversTests
         Assert.DoesNotContain("repair", bench.Calls.All);
     }
 
+    /// <summary>A tunnel of ours has nothing to do with it, so its start does not take it away.</summary>
+    [Fact]
+    public async Task What_3_x_has_left_is_told_until_the_user_has_it_repaired()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Helper.HasOldVersionLeft = true;
+        await bench.Service.CleanUpAsync();
+        Assert.Equal((true, true, true), Left(bench.Service.Current));
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+        await bench.DisconnectAsync();
+        Assert.Equal((true, true, true), Left(bench.Service.Current));
+
+        Assert.Null(await bench.Service.RepairAsync());
+
+        Assert.Contains("repair, also OnionHop 3", bench.Calls.All);
+        Assert.Equal((false, false, false), Left(bench.Service.Current));
+
+        static (bool, bool, bool) Left(Snapshot now) => (now.CleanUpNeeded, now.RepairNeeded, now.HasOldVersionLeft);
+    }
+
     [Fact]
     public async Task What_the_helper_could_not_put_back_is_told_also_while_it_goes_on()
     {

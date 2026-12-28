@@ -110,7 +110,21 @@ public sealed class EarlierSessionTests
         Assert.Empty(_calls.All);
     }
 
-    private Task<Reason?> UndoAsync(bool sparesOthers = false) => EarlierSession.UndoAsync(_proxy, _helper, _time, sparesOthers, TestContext.Current.CancellationToken);
+    /// <summary>A preview lives beside an OnionHop 3. The other one takes its place, so nobody is left who could remove it.</summary>
+    [Theory]
+    [InlineData(true, "proxy is as before")]
+    [InlineData(false, "repair, also OnionHop 3")]
+    public async Task Only_what_takes_the_place_of_3_x_removes_what_that_has_left(bool isPreview, string last)
+    {
+        _helper.HasOldVersionLeft = true;
+
+        Assert.Null(await UndoAsync(sparesOldVersion: isPreview));
+
+        Assert.Equal(last, _calls.All[^1]);
+    }
+
+    private Task<Reason?> UndoAsync(bool sparesOthers = false, bool sparesOldVersion = false) =>
+        EarlierSession.UndoAsync(_proxy, _helper, _time, sparesOthers, sparesOldVersion, TestContext.Current.CancellationToken);
 
     private Task PassAsync(Task work, Action after) => Patience.UntilAsync(() =>
     {

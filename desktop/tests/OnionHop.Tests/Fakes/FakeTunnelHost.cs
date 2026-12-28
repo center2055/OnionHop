@@ -50,6 +50,9 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
     /// <summary>What an earlier helper has left of its tunnel on the computer.</summary>
     public bool HasLeft { get; set; }
 
+    /// <summary>The rules of an OnionHop 3 that has crashed.</summary>
+    public bool HasOldVersionLeft { get; set; }
+
     /// <summary>The helper of another OnionHop runs, and what is left can be its own.</summary>
     public bool HasOther { get; set; }
 
@@ -60,8 +63,8 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
     public ImmutableArray<string> TorOnlyPrograms { get; private set; } = [];
 
     public HelperTraces Look() => _isThere
-        ? HelperTraces.None with { TorOnly = _state.TorOnly }
-        : new(HasLeft, _state.Blocking != BlockState.Off, _state is { BlocksOnlyApps: true, Blocking: not BlockState.Off }, _state.TorOnly) { IsAtWork = HasOther };
+        ? HelperTraces.None with { TorOnly = _state.TorOnly, HasOldVersionLeft = HasOldVersionLeft }
+        : new(HasLeft, _state.Blocking != BlockState.Off, _state is { BlocksOnlyApps: true, Blocking: not BlockState.Off }, _state.TorOnly) { IsAtWork = HasOther, HasOldVersionLeft = HasOldVersionLeft };
 
     /// <summary>An OnionHop before this one was killed while its block stood.</summary>
     public void LeaveBlock(bool onlyApps = false) => _state = _state with { Blocking = BlockState.On, BlocksOnlyApps = onlyApps };
@@ -157,7 +160,12 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
         return _whyGone;
     }
 
-    public async Task<Reason?> RepairAsync(CancellationToken cancel) => await AskPermissionAsync(cancel) ?? await Answer("repair", AnswerToRepair, CancellationToken.None);
+    public async Task<Reason?> RepairAsync(bool ofOldVersion, CancellationToken cancel)
+    {
+        if (await AskPermissionAsync(cancel) is { } refused) return refused;
+        if (ofOldVersion && AnswerToRepair is null) HasOldVersionLeft = false;
+        return await Answer(ofOldVersion ? "repair, also OnionHop 3" : "repair", AnswerToRepair, CancellationToken.None);
+    }
 
     public ValueTask DisposeAsync()
     {
@@ -176,7 +184,7 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
     private void Greet()
     {
         (_whyGone, HasLeft, _isThere) = (null, false, true);
-        Happened?.Invoke(new HelperEvent.Welcome(HelperConnection.Protocol, "code", _state, new Leftovers(false, false, false, false)));
+        Happened?.Invoke(new HelperEvent.Welcome(HelperConnection.Protocol, "code", _state, new Leftovers(false, false)));
     }
 
     private void Enter(TunnelState tunnel, BlockState blocking)

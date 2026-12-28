@@ -119,6 +119,16 @@ internal sealed class FakeComputer : IComputer
         return Task.CompletedTask;
     }
 
+    /// <summary>What a 3.x that crashed has left, and nobody but the user has it removed.</summary>
+    public bool RulesOf3x { get; set; }
+
+    public Task RemoveOldRulesAsync(CancellationToken cancel)
+    {
+        if (!FirewallWorks) throw new IOException("The firewall is off.");
+        RulesOf3x = false;
+        return Task.CompletedTask;
+    }
+
     public Task<IReadOnlyList<IPAddress>> LookUpAsync(string name, CancellationToken cancel)
     {
         var range = Configs[^1].GetProperty("dns").GetProperty("servers")[0].GetProperty("inet4_range").GetString()!;

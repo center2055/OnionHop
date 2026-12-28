@@ -315,7 +315,7 @@ public sealed class TorOnlyTests
         await lab.StartAsync();
 
         await lab.AskAsync(new HelperCommand.StopTunnel(KeepBlock: false));
-        await lab.AskAsync(new HelperCommand.Repair());
+        await lab.AskAsync(new HelperCommand.Repair(OfOldVersion: false));
         await lab.AskAsync(new HelperCommand.Quit());
         await lab.WaitForEndAsync();
 

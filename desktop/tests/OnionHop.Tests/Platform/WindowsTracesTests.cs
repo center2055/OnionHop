@@ -20,6 +20,13 @@ public sealed class WindowsTracesTests
     [InlineData(null, false)]
     public void Only_our_own_rules_are_leftovers(string? rule, bool isOurs) => Assert.Equal(isOurs, WindowsTraces.IsOurs(rule));
 
+    /// <summary>As 3.13 writes it with netsh.</summary>
+    [Theory]
+    [InlineData("v2.33|Action=Block|Active=TRUE|Dir=Out|Name=OnionHop KillSwitch Emergency Block|", true)]
+    [InlineData("v2.33|Action=Block|Active=TRUE|Dir=Out|Protocol=17|RPort=5353|Name=OnionHop tunnel|", false)]
+    [InlineData("v2.33|Action=Allow|Active=TRUE|Dir=Out|Name=Another program|Desc=Not the OnionHop KillSwitch Emergency Block|", false)]
+    public void The_block_of_3_x_is_told_from_other_rules(string rule, bool isIts) => Assert.Equal(isIts, WindowsTraces.IsBlockOf3x(rule));
+
     /// <summary>The button that lifts a block must not depend on whether the firewall can be read (3.8.3).</summary>
     [Fact]
     public void What_cannot_be_read_does_not_hide_the_rest()

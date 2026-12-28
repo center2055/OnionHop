@@ -21,13 +21,15 @@ internal static class AppStart
     /// <summary>After everything is undone. A window that hangs must not keep the program.</summary>
     private static readonly TimeSpan PatienceWithWindow = TimeSpan.FromSeconds(3);
 
+    /// <summary>Everything below 4. It lives beside an OnionHop 3, with folders of its own.</summary>
+    public static bool IsPreview { get; } = typeof(AppStart).Assembly.GetName().Version!.Major < 4;
+
     /// <param name="instance">Hears of later starts.</param>
     /// <param name="isInTray">Starts without the window.</param>
     public static int Run(SingleInstance instance, bool isInTray)
     {
         var time = TimeProvider.System;
-        var isPreview = typeof(AppStart).Assembly.GetName().Version!.Major < 4;
-        var folder = SettingsFolder.Of(isPreview);
+        var folder = SettingsFolder.Of(IsPreview);
         var watch = new CrashWatch(folder, new Redactor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)), time);
         var lines = watch.Lines;
         AppDomain.CurrentDomain.UnhandledException += (_, crash) => watch.Take((Exception)crash.ExceptionObject);
@@ -40,7 +42,7 @@ internal static class AppStart
         var import = new V3Import(SettingsFolder.Of(preview: false), Systems.Current, new SecretProtection(), lines.Add);
         var taken = import.AtFirstStartAsync(data, installed: []).GetAwaiter().GetResult();
         using var detail = new LogDetail(time);
-        var connection = new RealConnection(isPreview, data, time, lines.Add, detail);
+        var connection = new RealConnection(IsPreview, data, time, lines.Add, detail);
         RunningApp? running = null;
         var ending = new Ending(connection.DisposeAsync, () => running?.SaveAsync() ?? data.DisposeAsync(), time, lines.Add);
         watch.Ending = ending;
@@ -60,7 +62,7 @@ internal static class AppStart
             async void OnStartup(object? sender, ControlledApplicationLifetimeStartupEventArgs e)
             {
                 var app = Application.Current!;
-                var autoStart = AutoStart.OfThisComputer(isPreview);
+                var autoStart = AutoStart.OfThisComputer(IsPreview);
                 running = new RunningApp(app, new AppParts(
                     data,
                     connection,

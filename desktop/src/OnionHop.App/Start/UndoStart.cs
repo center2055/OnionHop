@@ -27,6 +27,6 @@ internal static class UndoStart
         if (order == StartOrder.DisableTorOnlyMode) return await EarlierSession.EndTorOnlyAsync(helper, CancellationToken.None);
 
         using var computer = new ThisComputer(AppContext.BaseDirectory, preview: false, TimeProvider.System, _ => { });
-        return await EarlierSession.UndoAsync(computer.Parts.SystemProxy, helper, TimeProvider.System, sparesOthers: false, CancellationToken.None);
+        return await EarlierSession.UndoAsync(computer.Parts.SystemProxy, helper, TimeProvider.System, sparesOthers: false, sparesOldVersion: AppStart.IsPreview, CancellationToken.None);
     }
 }

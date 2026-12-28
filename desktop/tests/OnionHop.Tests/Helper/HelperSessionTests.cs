@@ -18,7 +18,7 @@ public sealed class HelperSessionTests
         Assert.Equal(HelperLab.Code, welcome.Code);
         Assert.Equal(HelperConnection.Protocol, welcome.Protocol);
         Assert.Equal(new HelperState(TunnelState.Off, BlockState.Off, BlocksOnlyApps: false, TorOnly: TorOnlyState.Off), welcome.State);
-        Assert.Equal(new Leftovers(Tunnel: false, Block: false, Dns: false, OldVersion: false), welcome.Found);
+        Assert.Equal(new Leftovers(Tunnel: false, Block: false), welcome.Found);
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class HelperSessionTests
         Assert.Equal([new HelperEvent.Done()], await lab.AskAsync(Stop));
         Assert.Equal([new HelperEvent.Done()], await lab.AskAsync(new HelperCommand.ReleaseBlock()));
         Assert.Equal([new HelperEvent.Done()], await lab.AskAsync(new HelperCommand.TorReady(true)));
-        Assert.Equal([new HelperEvent.Done()], await lab.AskAsync(new HelperCommand.Repair()));
+        Assert.Equal([new HelperEvent.Done()], await lab.AskAsync(new HelperCommand.Repair(OfOldVersion: false)));
         Assert.Equal([new HelperEvent.Done()], await lab.AskAsync(new HelperCommand.Quit()));
         await lab.WaitForEndAsync();
     }
@@ -145,7 +145,7 @@ public sealed class HelperSessionTests
 
         var welcome = await second.WelcomeAsync();
         var start = await second.AskAsync(new HelperCommand.StartTunnel(HelperLab.Plan(), Block: false));
-        var repair = await second.AskAsync(new HelperCommand.Repair());
+        var repair = await second.AskAsync(new HelperCommand.Repair(OfOldVersion: false));
         var stop = await second.AskAsync(Stop);
         await second.CloseAsync();
 

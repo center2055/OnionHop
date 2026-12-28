@@ -29,17 +29,18 @@ internal sealed class CleanUp(HelperFolder folder, CoreFolder core, IComputer co
         // An adapter that nobody has written down: the journal is gone.
         var found = Changes.Count > 0 || computer.HasAdapter(AdapterName);
         var left = found
-            ? await RepairAsync().ConfigureAwait(false)
+            ? await RepairAsync(ofOldVersion: false).ConfigureAwait(false)
             : await RemoveOldAdaptersAsync().ConfigureAwait(false);
         return (found, left);
     }
 
     /// <summary>Everything that OnionHop could ever have changed for a tunnel, whatever the journal says.</summary>
     /// <inheritdoc cref="AfterTunnelAsync"/>
-    public async Task<IReadOnlyList<string>> RepairAsync() =>
+    public async Task<IReadOnlyList<string>> RepairAsync(bool ofOldVersion) =>
     [
         .. await UndoAsync(OfTunnel).ConfigureAwait(false),
         .. await RemoveOldAdaptersAsync().ConfigureAwait(false),
+        .. ofOldVersion ? await TryAsync("Rules of OnionHop 3", () => computer.RemoveOldRulesAsync(CancellationToken.None)).ConfigureAwait(false) : [],
     ];
 
     /// <summary>What stands in the journal.</summary>

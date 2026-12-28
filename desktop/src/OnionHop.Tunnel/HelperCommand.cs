@@ -44,8 +44,8 @@ public abstract record HelperCommand
     /// </summary>
     public sealed record SetTorOnly(bool On, ImmutableArray<string> EnginePaths) : HelperCommand;
 
-    /// <summary>Undo what an earlier session has left behind.</summary>
-    public sealed record Repair : HelperCommand;
+    /// <summary>Undo what an earlier session has left behind, and what an OnionHop 3 has left if the user knows of it.</summary>
+    public sealed record Repair(bool OfOldVersion) : HelperCommand;
 
     public sealed record Quit : HelperCommand;
 }

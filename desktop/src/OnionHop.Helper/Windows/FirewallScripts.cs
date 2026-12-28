@@ -27,6 +27,17 @@ internal static class FirewallScripts
         """;
 
     /// <summary>
+    /// A 3.x that crashed leaves a rule that lets no program out, or sends every name to its Tor, which is gone. The tasks
+    /// would remove both at the next start of the computer.
+    /// </summary>
+    public const string RemoveRulesOf3x = """
+        Get-NetFirewallRule -DisplayName 'OnionHop KillSwitch Emergency Block' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+        Get-DnsClientNrptRule | Where-Object { $_.Comment -eq 'OnionHopV3-OnionDnsProxy' } | Remove-DnsClientNrptRule -Force
+        Get-ScheduledTask -TaskName 'OnionHop KillSwitch Cleanup', 'OnionHop DNS Cleanup' -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false
+        Clear-DnsClientCache
+        """;
+
+    /// <summary>
     /// Besides Tor: names, because the bridge programs look up their fronts, then the address of this computer and its
     /// neighbours. The own network stays open as in 3.13. This computer itself is never filtered, and a rule that names it is
     /// refused.
