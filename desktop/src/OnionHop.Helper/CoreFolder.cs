@@ -18,6 +18,9 @@ internal sealed class CoreFolder(
     string programName,
     IComputer computer)
 {
+    /// <summary>A setup leaves it in the folder of its version. Only a setup removes that folder again.</summary>
+    public const string SetupMark = "of-the-setup.txt";
+
     private const UnixFileMode ForEverybody =
         UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
 
@@ -53,12 +56,13 @@ internal sealed class CoreFolder(
     }
 
     /// <summary>
-    /// Of older versions that do not run. Newer ones stay, because an old portable version can be started beside them.
+    /// Of older versions that do not run and that no setup has installed. Newer ones stay, because an old portable version can be
+    /// started beside them.
     /// </summary>
     public void RemoveOlderVersions()
     {
         if (IsFromPackage || !Version.TryParse(Path.GetFileName(folder), out var version)) return;
-        foreach (var older in Directory.EnumerateDirectories(root).Where(older => Version.TryParse(Path.GetFileName(older), out var other) && other < version))
+        foreach (var older in Directory.EnumerateDirectories(root).Where(older => Version.TryParse(Path.GetFileName(older), out var other) && other < version && !File.Exists(Path.Combine(older, SetupMark))))
         {
             try
             {

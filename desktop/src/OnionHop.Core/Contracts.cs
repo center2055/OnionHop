@@ -75,6 +75,13 @@ public static class Contracts
         /// <summary>Both below %LOCALAPPDATA%.</summary>
         public const string AppFolder = @"Programs\OnionHop V3";
         public const string CommandLineFolder = @"Programs\OnionHop CLI";
+
+        /// <summary>
+        /// The preview is a program of its own beside an OnionHop 3: another id, another name in the list of programs and in the
+        /// start menu, and a folder below %ProgramFiles%, where only an administrator can change it.
+        /// </summary>
+        public const string PreviewId = "{70F32110-E37B-4D89-AE05-815C6C28AB06}";
+        public const string PreviewName = "OnionHop Preview";
     }
 
     /// <summary>macOS keeps permissions under this id. The Mac repository writes it into the app.</summary>
@@ -98,6 +105,10 @@ public static class Contracts
         public const string EnabledField = "EnabledUtc";
         public const string OutboundActionsField = "OutboundActions";
         public const string DisabledRulesField = "DisabledRules";
+
+        /// <summary>New in V4. 3.x never writes it, so the setup of the preview knows by it whose mode it is.</summary>
+        public const string EnabledByField = "EnabledBy";
+        public const string EnabledByUs = "OnionHop 4";
     }
 
     /// <summary>
@@ -112,6 +123,9 @@ public static class Contracts
         /// <summary>Both below %ProgramFiles%. The first one has the programs of each version, the other one a journal.</summary>
         public const string ProgramsFolder = @"OnionHop\core";
         public const string DataFolder = @"OnionHop\helper";
+
+        /// <summary>Lies in the folder of a version that a setup has put there. Then no other OnionHop removes that folder.</summary>
+        public const string SetupMark = "of-the-setup.txt";
     }
 
     /// <summary>

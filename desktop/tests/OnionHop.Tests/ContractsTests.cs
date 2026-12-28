@@ -42,12 +42,15 @@ public sealed class ContractsTests
         ["WindowsSetup.UninstallKeySuffix"] = "_is1",
         ["WindowsSetup.AppFolder"] = @"Programs\OnionHop V3",
         ["WindowsSetup.CommandLineFolder"] = @"Programs\OnionHop CLI",
+        ["WindowsSetup.PreviewId"] = "{70F32110-E37B-4D89-AE05-815C6C28AB06}",
+        ["WindowsSetup.PreviewName"] = "OnionHop Preview",
 
         ["MacApp.BundleId"] = "com.onionhop.v3",
 
         ["WindowsHelper.FirewallRule"] = "OnionHop tunnel",
         ["WindowsHelper.ProgramsFolder"] = @"OnionHop\core",
         ["WindowsHelper.DataFolder"] = @"OnionHop\helper",
+        ["WindowsHelper.SetupMark"] = "of-the-setup.txt",
 
         ["TorOnlyMode.RuleGroup"] = "OnionHop Tor-only mode",
         ["TorOnlyMode.RuleNamePrefix"] = "OnionHop Tor-only mode: ",
@@ -56,6 +59,8 @@ public sealed class ContractsTests
         ["TorOnlyMode.EnabledField"] = "EnabledUtc",
         ["TorOnlyMode.OutboundActionsField"] = "OutboundActions",
         ["TorOnlyMode.DisabledRulesField"] = "DisabledRules",
+        ["TorOnlyMode.EnabledByField"] = "EnabledBy",
+        ["TorOnlyMode.EnabledByUs"] = "OnionHop 4",
 
         ["Folders.Data"] = "OnionHop",
         ["Folders.PreviewData"] = "OnionHop-preview",
@@ -180,6 +185,7 @@ public sealed class ContractsTests
         Assert.Equal(CleanUp.FirewallRule, Contracts.WindowsHelper.FirewallRule);
         Assert.Equal(Below(Contracts.WindowsHelper.ProgramsFolder), folders.Core);
         Assert.Equal(Below(Contracts.WindowsHelper.DataFolder), folders.HelperData);
+        Assert.Equal(CoreFolder.SetupMark, Contracts.WindowsHelper.SetupMark);
 
         static string Below(string folder) => Path.Combine(["programs", .. folder.Split('\\')]);
     }
@@ -192,6 +198,7 @@ public sealed class ContractsTests
         Assert.Equal(Contracts.TorOnlyMode.RuleNamePrefix, TorOnlyMode.RuleNamePrefix);
         Assert.Equal(Contracts.TorOnlyMode.TunnelRuleName, FirewallScripts.TunnelRule);
         Assert.Equal(Contracts.TorOnlyMode.StateFile, TorOnlyMode.StateFile);
+        Assert.Equal(Contracts.TorOnlyMode.EnabledByUs, TorOnlyRecord.Us);
     }
 
     private static IEnumerable<KeyValuePair<string, object>> ConstantsOf(Type type, string prefix = "") => type

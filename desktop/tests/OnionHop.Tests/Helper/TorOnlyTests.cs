@@ -69,7 +69,7 @@ public sealed class TorOnlyTests
         await SwitchAsync(lab, On);
 
         var record = JsonDocument.Parse(lab.Computer.Firewall.Record!).RootElement;
-        Assert.Equal(["EnabledUtc", "OutboundActions", "DisabledRules"], record.EnumerateObject().Select(field => field.Name));
+        Assert.Equal(["EnabledUtc", "OutboundActions", "DisabledRules", "EnabledBy"], record.EnumerateObject().Select(field => field.Name));
         Assert.Equal(lab.Clock.GetUtcNow(), record.GetProperty("EnabledUtc").GetDateTimeOffset());
         Assert.Equal(["Domain NotConfigured", "Private Allow", "Public Block"], record.GetProperty("OutboundActions").EnumerateObject().Select(network => $"{network.Name} {network.Value.GetString()}"));
         Assert.Equal(["Browser", "Game's rule"], record.GetProperty("DisabledRules").EnumerateArray().Select(rule => rule.GetString()));
@@ -86,6 +86,24 @@ public sealed class TorOnlyTests
         await SwitchAsync(lab, Off);
 
         Assert.Equal(before, lab.Computer.Firewall.Lines);
+    }
+
+    /// <summary>
+    /// The setup of a preview reads this as text, to leave the mode of an OnionHop 3 as it is and to switch off its own. Who takes
+    /// other programs into a mode that is on does not take it over.
+    /// </summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task The_record_says_whether_V4_has_switched_it_on(bool byOldVersion, bool isOurs)
+    {
+        await using var lab = new HelperLab();
+        if (byOldVersion) SwitchOnAsOldVersion(lab);
+        await lab.WelcomeAsync();
+
+        await SwitchAsync(lab, On);
+
+        Assert.Equal(isOurs, lab.Computer.Firewall.Record!.Contains("\"EnabledBy\": \"OnionHop 4\"", StringComparison.Ordinal));
     }
 
     /// <summary>The second time everything is closed already, and that is not what was there before.</summary>

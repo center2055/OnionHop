@@ -85,6 +85,21 @@ public sealed class CoreFolderTests : IDisposable
         Assert.Equal(["3.100.0", "3.99.0", "4.0.0", "notes"], Directory.GetDirectories(Core).Select(Path.GetFileName).Order(StringComparer.Ordinal));
     }
 
+    /// <summary>A portable version is newer than the one that is installed. Without its helper that one would have no tunnel.</summary>
+    [Fact]
+    public void What_a_setup_has_installed_is_only_removed_by_a_setup()
+    {
+        var installed = Path.Combine(Core, "3.98.0");
+        foreach (var name in (string[])["box", CoreFolder.SetupMark]) Write(installed, name, Good);
+
+        Folder().RemoveOlderVersions();
+        Assert.Equal(2, Directory.GetFiles(installed).Length);
+
+        File.Delete(Path.Combine(installed, CoreFolder.SetupMark));
+        Folder().RemoveOlderVersions();
+        Assert.False(Directory.Exists(installed));
+    }
+
     /// <summary>Another copy of OnionHop, or the same one while it is updated. Windows even lets the folder be renamed then.</summary>
     [Fact]
     public void An_older_version_that_runs_keeps_all_its_files()

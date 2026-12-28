@@ -83,7 +83,7 @@ internal sealed class TorOnlyKeeper(ITorOnlyFirewall? firewall, CoreFolder core,
         var wasOn = wall.TorOnly == TorOnlyState.On;
 
         // Whoever switches it on twice still gets back what was there the first time.
-        var before = TorOnlyRecord.Read(wall.ReadRecord()) ?? new TorOnlyRecord(time.GetUtcNow(), rules.Outbound, []);
+        var before = TorOnlyRecord.Read(wall.ReadRecord()) ?? new TorOnlyRecord(time.GetUtcNow(), rules.Outbound, [], TorOnlyRecord.Us);
         wall.WriteRecord((before with { DisabledRules = [.. before.DisabledRules.Union(rules.LetOut)] }).ToText());
         try
         {
