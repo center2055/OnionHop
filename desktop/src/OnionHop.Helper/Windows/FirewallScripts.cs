@@ -69,9 +69,15 @@ internal static class FirewallScripts
         Allow @{ DisplayName = '{{TunnelRule}}'; InterfaceAlias = {{Quoted(adapter)}} }
         """;
 
-    /// <summary>One at a time: a rule that is gone by now must not stop the others.</summary>
-    public static string Switch(IReadOnlyList<string> rules, bool on) =>
-        $"foreach ($name in {List(rules)}) {"{"} {(on ? "Enable" : "Disable")}-NetFirewallRule -PolicyStore PersistentStore -Name $name -ErrorAction SilentlyContinue {"}"}";
+    /// <summary>One at a time: a rule that is gone by now does not matter, and one that does not follow stops no other and is told.</summary>
+    public static string Switch(IReadOnlyList<string> rules, bool on) => $$"""
+        $failed = @()
+        foreach ($name in {{List(rules)}}) {
+          try { {{(on ? "Enable" : "Disable")}}-NetFirewallRule -PolicyStore PersistentStore -Name $name -ErrorAction Stop }
+          catch { if ($_.CategoryInfo.Category -ne 'ObjectNotFound') { $failed += "${name}: $($_.Exception.Message)" } }
+        }
+        if ($failed) { throw ($failed -join ' ') }
+        """;
 
     /// <summary>Says where it is open all the same, because somebody else decides about this firewall.</summary>
     public static string Close() => $$"""

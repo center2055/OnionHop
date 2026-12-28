@@ -17,7 +17,7 @@ internal sealed class TorOnlyKeeper(IFirewall? firewall, CoreFolder core, TimePr
     public TorOnlyState State => firewall?.TorOnly ?? TorOnlyState.Off;
 
     /// <summary>Once begun it does not stop in the middle. Again while it is on: takes these programs instead.</summary>
-    /// <exception cref="HelperException">Nothing is changed.</exception>
+    /// <exception cref="HelperException">It is off if it was off, and on if it was on.</exception>
     public async Task SwitchOnAsync(ImmutableArray<string> programs, CancellationToken cancel)
     {
         if (firewall is null) throw Refused("Only the firewall of Windows can do this.");
@@ -46,8 +46,15 @@ internal sealed class TorOnlyKeeper(IFirewall? firewall, CoreFolder core, TimePr
             if (record is null) say(new HelperEvent.LogLine("What the Tor-only mode has changed is not known, so only its own rules are undone."));
 
             // Before the rest, because nothing depends on that once everybody gets out again.
-            await firewall.OpenAsync(record?.OutboundActions ?? ImmutableDictionary<string, string>.Empty).ConfigureAwait(false);
-            await firewall.SwitchAsync(record?.DisabledRules ?? [], on: true).ConfigureAwait(false);
+            try
+            {
+                await firewall.OpenAsync(record?.OutboundActions ?? ImmutableDictionary<string, string>.Empty).ConfigureAwait(false);
+            }
+            finally
+            {
+                await firewall.SwitchAsync(record?.DisabledRules ?? [], on: true).ConfigureAwait(false);
+            }
+
             firewall.WriteRecord(null);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -73,6 +80,8 @@ internal sealed class TorOnlyKeeper(IFirewall? firewall, CoreFolder core, TimePr
 
     private async Task SwitchOnAsync(IFirewall wall, IReadOnlyList<string> programs, FirewallRules rules)
     {
+        var wasOn = wall.TorOnly == TorOnlyState.On;
+
         // Whoever switches it on twice still gets back what was there the first time.
         var before = TorOnlyRecord.Read(wall.ReadRecord()) ?? new TorOnlyRecord(time.GetUtcNow(), rules.Outbound, []);
         wall.WriteRecord((before with { DisabledRules = [.. before.DisabledRules.Union(rules.LetOut)] }).ToText());
@@ -85,7 +94,7 @@ internal sealed class TorOnlyKeeper(IFirewall? firewall, CoreFolder core, TimePr
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            await SwitchOffAsync().ConfigureAwait(false);
+            if (!wasOn) await SwitchOffAsync().ConfigureAwait(false);
             throw Refused(error.Message);
         }
     }
