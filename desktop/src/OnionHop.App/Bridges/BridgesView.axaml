@@ -6,55 +6,8 @@
              x:DataType="b:BridgesViewModel"
              Focusable="False">
   <UserControl.Resources>
-    <ControlTheme x:Key="{x:Type b:BridgeTable}" TargetType="b:BridgeTable">
-      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
-      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
-      <Setter Property="ItemsPanel">
-        <ItemsPanelTemplate>
-          <VirtualizingStackPanel />
-        </ItemsPanelTemplate>
-      </Setter>
-      <Setter Property="ItemContainerTheme">
-        <ControlTheme x:DataType="b:BridgeRow" TargetType="ListBoxItem">
-          <Setter Property="AutomationProperties.Name" Value="{Binding Ui.Name}" />
-          <Setter Property="Background" Value="Transparent" />
-          <Setter Property="MinHeight" Value="42" />
-          <Setter Property="Template">
-            <ControlTemplate>
-              <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0">
-                <Panel>
-                  <Border Name="Mark" Width="3" HorizontalAlignment="Left" Background="{DynamicResource RunBrush}" IsVisible="False" />
-                  <ContentPresenter Name="PART_ContentPresenter" Padding="{DynamicResource StripPadding}" VerticalContentAlignment="Center" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
-                </Panel>
-              </Border>
-            </ControlTemplate>
-          </Setter>
-          <Style Selector="^:pointerover, ^:selected">
-            <Setter Property="Background" Value="{DynamicResource InsetBrush}" />
-          </Style>
-          <Style Selector="^:selected /template/ Border#Mark">
-            <Setter Property="IsVisible" Value="True" />
-          </Style>
-        </ControlTheme>
-      </Setter>
-      <Setter Property="Template">
-        <ControlTemplate>
-          <ScrollViewer Name="PART_ScrollViewer"
-                        HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
-                        VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
-            <!-- The bar stands in the padding of the lines, so that they reach from side to side. -->
-            <ScrollViewer.Template>
-              <ControlTemplate TargetType="ScrollViewer">
-                <Panel Background="Transparent">
-                  <ScrollContentPresenter Name="PART_ContentPresenter" />
-                  <ScrollBar Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Orientation="Vertical" />
-                </Panel>
-              </ControlTemplate>
-            </ScrollViewer.Template>
-            <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
-          </ScrollViewer>
-        </ControlTemplate>
-      </Setter>
+    <ControlTheme x:Key="BridgeLine" x:DataType="b:BridgeRow" BasedOn="{StaticResource TableLine}" TargetType="ListBoxItem">
+      <Setter Property="AutomationProperties.Name" Value="{Binding Ui.Name}" />
     </ControlTheme>
   </UserControl.Resources>
   <UserControl.Styles>
@@ -100,15 +53,6 @@
       <Setter Property="Opacity" Value="1" />
     </Style>
 
-    <Style Selector="b|BridgeTable">
-      <Setter Property="MaxHeight" Value="252" />
-    </Style>
-    <Style Selector="Window.wide b|BridgeTable">
-      <Setter Property="MaxHeight" Value="336" />
-    </Style>
-    <Style Selector="Window.huge b|BridgeTable">
-      <Setter Property="MaxHeight" Value="504" />
-    </Style>
     <Style Selector="c|PickField#WayField">
       <Setter Property="Width" Value="304" />
       <Setter Property="HorizontalAlignment" Value="Left" />
@@ -200,13 +144,13 @@
             <TextBlock Classes="ping" Text="{DynamicResource bridge.ping}" />
             <TextBlock Classes="tested" Text="{DynamicResource bridge.testedOn}" />
           </Grid>
-          <b:BridgeTable Name="Table" AutomationProperties.Name="{Binding Ui.Title}" IsScrolled="{Binding IsScrolled}" ItemsSource="{Binding Rows}" Selection="{Binding Chosen}" SelectionMode="Multiple">
-            <b:BridgeTable.KeyBindings>
+          <c:Table Name="Table" AutomationProperties.Name="{Binding Ui.Title}" IsScrolled="{Binding IsScrolled}" ItemContainerTheme="{StaticResource BridgeLine}" ItemsSource="{Binding Rows}" Selection="{Binding Chosen}" SelectionMode="Multiple">
+            <c:Table.KeyBindings>
               <KeyBinding Command="{Binding DeleteChosenCommand}" Gesture="Delete" />
               <KeyBinding Command="{Binding CopyChosenCommand}" Gesture="Ctrl+C" />
               <KeyBinding Command="{Binding LetGoCommand}" Gesture="Escape" />
-            </b:BridgeTable.KeyBindings>
-            <b:BridgeTable.ItemTemplate>
+            </c:Table.KeyBindings>
+            <c:Table.ItemTemplate>
               <DataTemplate x:DataType="b:BridgeRow">
                 <Grid Classes="row" Classes.unused="{Binding !Ui.IsUsable}" Classes.used="{Binding Ui.IsInUse}" ColumnDefinitions="Auto,*,Auto,Auto">
                   <TextBlock Classes="kind" Text="{Binding Ui.Kind}" />
@@ -226,8 +170,8 @@
                   <TextBlock Classes="tested" Text="{Binding Ui.Tested}" />
                 </Grid>
               </DataTemplate>
-            </b:BridgeTable.ItemTemplate>
-          </b:BridgeTable>
+            </c:Table.ItemTemplate>
+          </c:Table>
           <TextBlock Name="Empty" Classes="soft" IsVisible="{Binding !Rows.Count}" Margin="{DynamicResource CardPadding}" Text="{Binding Ui.Empty}" />
           <Border Name="Foot" MinHeight="52" Padding="{DynamicResource SwitchPadding}" BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0" IsVisible="{Binding Ui.Foot.IsThere}">
             <c:TextAndButtons Margin="0,3" VerticalAlignment="Center">

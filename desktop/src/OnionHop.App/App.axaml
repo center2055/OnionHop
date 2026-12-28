@@ -12,6 +12,7 @@
         <MergeResourceInclude Source="/Controls/Buttons.axaml" />
         <MergeResourceInclude Source="/Controls/Fields.axaml" />
         <MergeResourceInclude Source="/Controls/Lists.axaml" />
+        <MergeResourceInclude Source="/Controls/Tables.axaml" />
         <MergeResourceInclude Source="/Controls/Rows.axaml" />
         <MergeResourceInclude Source="/Controls/StartButton.axaml" />
         <MergeResourceInclude Source="/Controls/RelayBoxes.axaml" />

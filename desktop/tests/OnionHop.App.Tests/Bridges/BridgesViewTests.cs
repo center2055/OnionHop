@@ -81,7 +81,7 @@ public sealed class BridgesViewTests
         await using var bench = await OpenAsync();
         bench.Data.Bridges.Update(_ => OwnBridges.Empty.With([.. BridgeSamples.Many(12).Split('\n').Select(line => new OwnBridge(line))]));
         bench.Settle();
-        var table = Visible<BridgeTable>(bench).Single();
+        var table = Visible<Table>(bench).Single();
         table.ScrollIntoView(11);
         bench.Settle();
         var used = bench.Bridges.Rows[4];
@@ -226,7 +226,7 @@ public sealed class BridgesViewTests
         Assert.All(bench.Log, line => Assert.DoesNotMatch(@"Jane|192\.0\.2|198\.51\.100|example\.|cert=|0{20}", line));
     }
 
-    private static List<ListBoxItem> Lines(AppBench bench) => [.. Visible<ListBoxItem>(bench).Where(item => item.FindAncestorOfType<BridgeTable>() is not null).OrderBy(item => PlaceOf(item, bench).Y)];
+    private static List<ListBoxItem> Lines(AppBench bench) => [.. Visible<ListBoxItem>(bench).Where(item => item.FindAncestorOfType<Table>() is not null).OrderBy(item => PlaceOf(item, bench).Y)];
 
     private static IEnumerable<T> Visible<T>(AppBench bench)
         where T : Control => bench.Window.GetVisualDescendants().OfType<BridgesView>().Single().GetVisualDescendants().OfType<T>().Where(control => control.IsEffectivelyVisible);

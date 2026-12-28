@@ -56,6 +56,10 @@ internal static class Sizes
 
             // The rows of a card with settings have their own room above and below.
             ["GroupPadding"] = new Thickness(card, 12, card, 4),
+            ["TableHeight"] = size switch { { IsHuge: true } => 504.0, { IsWide: true } => 336.0, _ => 252.0 },
+
+            // The columns for the way of a program: through Tor, past it, or nowhere.
+            ["WayWidth"] = size switch { { IsPico: true } => 84.0, { IsSmall: true } => 92.0, _ => 108.0 },
             ["FieldWidth"] = size switch { { IsPico: true } => 176.0, { IsSmall: true } => 208.0, _ => 240.0 },
             ["StartSize"] = start,
             ["StartWordPlace"] = new Thickness(0, wordTop, 0, 0),

@@ -1,0 +1,91 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:OnionHop.App.Controls">
+  <!-- Each page adds the name of its lines. -->
+  <ControlTheme x:Key="TableLine" TargetType="ListBoxItem">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="MinHeight" Value="42" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0">
+          <Panel>
+            <Border Name="Mark" Width="3" HorizontalAlignment="Left" Background="{DynamicResource RunBrush}" IsVisible="False" />
+            <ContentPresenter Name="PART_ContentPresenter" Padding="{DynamicResource StripPadding}" VerticalContentAlignment="Center" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover, ^:selected">
+      <Setter Property="Background" Value="{DynamicResource InsetBrush}" />
+    </Style>
+    <Style Selector="^:selected /template/ Border#Mark">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type c:Table}" TargetType="c:Table">
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+    <Setter Property="ItemContainerTheme" Value="{StaticResource TableLine}" />
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <VirtualizingStackPanel />
+      </ItemsPanelTemplate>
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ScrollViewer Name="PART_ScrollViewer"
+                      HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                      VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
+          <!-- The bar stands in the padding of the lines, so that they reach from side to side. -->
+          <ScrollViewer.Template>
+            <ControlTemplate TargetType="ScrollViewer">
+              <Panel Background="Transparent">
+                <ScrollContentPresenter Name="PART_ContentPresenter" />
+                <ScrollBar Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Orientation="Vertical" />
+              </Panel>
+            </ControlTemplate>
+          </ScrollViewer.Template>
+          <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+        </ScrollViewer>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="MaxHeight" Value="{DynamicResource TableHeight}" />
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type c:WayButton}" TargetType="c:WayButton">
+    <Setter Property="Width" Value="{DynamicResource WayWidth}" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="IsTabStop" Value="False" />
+    <Setter Property="Foreground" Value="{DynamicResource DeadBrush}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Background="Transparent">
+          <Ellipse Name="Ring" Width="13" Height="13" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="{DynamicResource RestBrush}" StrokeThickness="2" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Ellipse Width="28" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="{DynamicResource TextBrush}" StrokeThickness="2" />
+      </FocusAdornerTemplate>
+    </Setter>
+    <Style Selector="^.tor">
+      <Setter Property="Foreground" Value="{DynamicResource VioletTextBrush}" />
+    </Style>
+    <!-- Green only says that something goes through Tor right now. -->
+    <Style Selector="^.tor.live">
+      <Setter Property="Foreground" Value="{DynamicResource GreenBrush}" />
+    </Style>
+    <Style Selector="^.direct">
+      <Setter Property="Foreground" Value="{DynamicResource WarmBrush}" />
+    </Style>
+    <Style Selector="^:pointerover:not(:disabled) /template/ Ellipse#Ring">
+      <Setter Property="Stroke" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="^:checked /template/ Ellipse#Ring">
+      <Setter Property="Width" Value="20" />
+      <Setter Property="Height" Value="20" />
+      <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}" />
+      <Setter Property="StrokeThickness" Value="6" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>
