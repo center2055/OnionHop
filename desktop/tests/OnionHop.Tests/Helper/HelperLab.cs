@@ -13,6 +13,7 @@ internal sealed class HelperLab : IAsyncDisposable
     public const string SingBox = "the real sing-box";
 
     private readonly TaskCompletionSource _appGone = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _toldToEnd = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly string _ownRoot = Directory.CreateTempSubdirectory("helper-").FullName;
     private HelperFolder? _folder;
 
@@ -128,6 +129,9 @@ internal sealed class HelperLab : IAsyncDisposable
         await WaitForEndAsync();
     }
 
+    /// <summary>As systemd does with all programs of a service that is stopped.</summary>
+    public void TellToEnd() => _toldToEnd.SetResult();
+
     public Task WaitForEndAsync() => TimeRuns ? Clock.RunUntilAsync(Helper, secondsPerStep: 1) : Helper.InTimeAsync();
 
     public void NothingIsLeft()
@@ -153,7 +157,7 @@ internal sealed class HelperLab : IAsyncDisposable
         var programs = new Dictionary<string, string> { ["box"] = CoreFolderTests.Sha256(SingBox) };
         _folder = new HelperFolder(Data, Computer, Clock);
         using var session = new HelperSession(app, code, _folder, new CoreFolder(Core, new Version(3, 99, 0), Beside, programs, "box", Computer), new SystemParts(Computer, Computer.Block, Computer.Programs, Clock));
-        await session.RunAsync(_appGone.Task);
+        await session.RunAsync(_appGone.Task, _toldToEnd.Task);
         _folder.Dispose();
     }
 }

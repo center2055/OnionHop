@@ -34,13 +34,15 @@ internal static class LinuxHelper
         using var folder = parts.Folder;
         using var block = parts.Block;
         using var session = new HelperSession(app, start.Code, folder, parts.Core, parts.System);
-        var wanted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var told = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var end = PosixSignalRegistration.Create(PosixSignal.SIGTERM, signal =>
         {
             signal.Cancel = true;
-            wanted.TrySetResult();
+            told.TrySetResult();
         });
-        await session.RunAsync(wanted.Task).ConfigureAwait(false);
+
+        // The kernel closes the socket together with the app, so nobody has to watch its process.
+        await session.RunAsync(appGone: Task.Delay(Timeout.Infinite), told.Task).ConfigureAwait(false);
     }
 
     /// <summary>The name of the socket is not a file, so nobody can put a link in its place and nothing is left of it.</summary>
