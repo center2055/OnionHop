@@ -1,0 +1,1 @@
+The setup of OnionHop has made this folder. It updates and removes it. An OnionHop without a setup leaves it alone.

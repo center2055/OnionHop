@@ -35,11 +35,17 @@ internal static class OldVersion
             {
                 using (process)
                 {
-                    if (process.Id != Environment.ProcessId && PathOf(process) is { } path) yield return path;
+                    if (process.Id != Environment.ProcessId && !IsHelper(process) && PathOf(process) is { } path) yield return path;
                 }
             }
         }
     }
+
+    /// <summary>
+    /// The helper of 3.x is the same program and can run since the logon, whether or not somebody uses OnionHop 3. It has no
+    /// window, not even a hidden one as the program in the tray has.
+    /// </summary>
+    private static bool IsHelper(Process process) => OperatingSystem.IsWindows() && process.ProcessName == Contracts.Programs.App && !WindowsProcess.HasWindow(process.Id);
 
     /// <summary>Null: it belongs to somebody else, or has just ended.</summary>
     private static string? PathOf(Process process)

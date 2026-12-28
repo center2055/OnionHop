@@ -1,5 +1,8 @@
+using System.Diagnostics;
+using System.Runtime.Versioning;
 using OnionHop.Core.Runtime;
 using OnionHop.Platform;
+using OnionHop.Platform.Windows;
 
 namespace OnionHop.Tests.Platform;
 
@@ -24,6 +27,17 @@ public sealed class OldVersionTests
         Assert.NotNull(version);
         Assert.False(OldVersion.IsOld(version));
         Assert.Null(OldVersion.VersionOf(Path.Combine(AppContext.BaseDirectory, "SomethingElse.exe")));
+    }
+
+    /// <summary>By this the helper of 3.x, which can run all day, is told from its window. The tests have none.</summary>
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public void A_program_without_a_window_is_told_from_one_that_has_one()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only there the helper of 3.x has the name of the program.");
+
+        Assert.False(WindowsProcess.HasWindow(Environment.ProcessId));
+        Assert.Contains(Process.GetProcesses(), process => WindowsProcess.HasWindow(process.Id));
     }
 
     /// <summary>The answer depends on the computer, so only that there is one is tested.</summary>
