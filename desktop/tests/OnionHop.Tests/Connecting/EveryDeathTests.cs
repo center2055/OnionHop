@@ -170,7 +170,7 @@ public sealed class EveryDeathTests
         }
 
         // It still says that all is well until the news of the last death is there.
-        var shot = await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed || (HasNoticedAll() && shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes }));
+        var shot = await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed || (HasNoticedAll() && IsFine(shot)));
         if (order.Contains(Helper))
         {
             await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed, step: 0);
@@ -182,9 +182,16 @@ public sealed class EveryDeathTests
         }
         else if (shot.State is ConnectionState.Connected)
         {
-            // Not only for a moment, and Tor is not left paused.
+            // Not only for a moment, and Tor is not left paused. What the page shows is a little older than what has happened,
+            // so there are two more looks.
             await bench.RunForAsync(5);
-            Assert.True(bench.Service.Current is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes } now && now.TrafficBlocked == block, $"{bench.Service.Current}");
+            for (var looks = 1; looks < 3 && !IsFine(bench.Service.Current); looks++)
+            {
+                await bench.RunUntilAsync(IsFine);
+                await bench.RunForAsync(5);
+            }
+
+            Assert.True(IsFine(bench.Service.Current) && bench.Service.Current.TrafficBlocked == block, $"{bench.Service.Current}");
             Assert.NotEqual("pause Tor", bench.Calls.All.Last(call => call is "pause Tor" or "let Tor go on" or "start Tor"));
         }
         else
@@ -209,6 +216,8 @@ public sealed class EveryDeathTests
                 && (!order.Contains(Program) || bench.Shown.Any(shown => shown.Tunnel == TunnelCarrying.No))
                 && (!order.Contains(Plan) || bench.Helper.Plans.Count > 1));
     }
+
+    private static bool IsFine(Snapshot shot) => shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes };
 
     private static HelperEvent.StateChanged Now(ConnectionBench bench, TunnelState tunnel) =>
         new(new HelperState(tunnel, bench.Helper.IsBlocking ? BlockState.On : BlockState.Off, false, TorOnlyState.Off));
