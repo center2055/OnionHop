@@ -1,11 +1,13 @@
 # Helper on Windows: checklist for a volunteer
 
-GitHub tries the helper with every other case (`.github/workflows/desktop-helper.yml`). It cannot click on the question
-of Windows for administrator rights. That needs a person with a real computer and about 20 minutes.
+GitHub tries the helper with every other case (`desktop-helper.yml` and `desktop-tunnel-real.yml`). It cannot click on the
+question of Windows for administrator rights, and it cannot restart a computer or shut it down. That needs a person with a
+real computer and about 40 minutes.
 
-Until the window has a button for the tunnel, use the command line. Start `OnionHopV3.Cli.exe` without anything behind it,
-in a normal window and not as an administrator. "Turn on the tunnel" is then `connect --mode tun`, "turn it off" is
-`disconnect`, and "close OnionHop" is `quit`.
+"Turn on the tunnel" means: choose "Whole computer" on the first page, leave "Block the internet if Tor drops" on, and
+connect. "Turn it off" is "Disconnect". On the command line it is `connect --mode tun` and `disconnect`, after a start of
+`OnionHopV3.Cli.exe` without anything behind it, in a normal window and not as an administrator. "Close OnionHop" is `quit`
+there.
 
 ## Before you start
 
@@ -14,8 +16,15 @@ in a normal window and not as an administrator. "Turn on the tunnel" is then `co
 - Write down the version of Windows (`winver`) and of OnionHop, and whether you used the setup or the portable version.
 - For part 3 you need a second account that is an administrator, while you are signed in with a normal one.
 
-If the internet does not work after one of the steps, close OnionHop and start it again. If that does not help, restart
-the computer. Please report it in both cases, because it must not happen.
+"Block the internet if Tor drops" does what it says: after a crash nothing gets out until you lift it. If the internet does
+not work after one of the steps:
+
+1. Start OnionHop again. If it says "The internet is blocked", press "Restore internet". On the command line it is
+   `OnionHopV3.Cli.exe disconnect`. Windows asks for the rights once.
+2. If "Tor-only mode" is on, switch it off: `OnionHopV3.Cli.exe tor-only off`.
+3. If that does not help, choose "Restart" in the start menu, not "Shut down".
+
+Please report it if a line of the lists below did not lead you to expect it, and always if step 1 or 2 did not help.
 
 ## 1. You say yes
 
@@ -44,16 +53,60 @@ Sign in with a normal account. Windows then asks for the password of the adminis
 | Do | Should happen |
 | --- | --- |
 | Turn on the tunnel and type the password | The tunnel is on, as in part 1. |
-| End OnionHop in the Task Manager | After five seconds the internet works as before, and both programs are gone. |
+| End OnionHop in the Task Manager | After five seconds `OnionHopHelper.exe` and `sing-box.exe` are gone. Pages do not load, because the block stays. |
+| Start OnionHop again | It says "The internet is blocked" and has the button "Restore internet". It has not asked for rights yet. |
+| Press the button and type the password | Pages load again as without OnionHop. |
 | Turn on the tunnel and close the question without a password | The same as in part 2. |
 
-## 4. The computer sleeps or is switched off
+## 4. The computer sleeps
 
 | Do | Should happen |
 | --- | --- |
 | Tunnel on, let the computer sleep for a minute, wake it up | Pages load again within half a minute, or OnionHop says what is wrong. |
-| Tunnel on, restart Windows without closing OnionHop | After the restart the internet works before OnionHop is started. |
-| Tunnel on, shut down and start again (Windows then uses its fast start) | The same. |
+| The same, and close the lid or choose "Sleep" for an hour | The same. |
+
+## 5. Restart and shut down
+
+Nobody has seen this part yet. Please do all of it once on Windows 10 and once on Windows 11, and write down for every line
+what you saw, also if it was right.
+
+First look whether the fast start is on: Control Panel, Power Options, "Choose what the power buttons do". The line is "Turn on
+fast startup". If the line is missing, the computer has no fast start: please write that down. "Shut down" in this list always
+means the command in the start menu with the fast start on. With it Windows keeps a part of its memory, so a block may still
+be there afterwards. That is no mistake if OnionHop finds it and lifts it.
+
+| Do | Should happen |
+| --- | --- |
+| Tunnel on, "Restart" without closing OnionHop. Do not start OnionHop yet | Pages load without OnionHop. |
+| Then start OnionHop | It does not say that the internet is blocked. Connect and disconnect work. |
+| Tunnel on, "Shut down" without closing OnionHop, switch on again. Do not start OnionHop yet | Write down whether pages load. |
+| Then start OnionHop | If pages did not load, it says "The internet is blocked", and "Restore internet" brings them back. If they did, it says nothing of a block. |
+| Tunnel on, end OnionHop in the Task Manager, so that only the block is left, then "Restart" | Pages load without OnionHop. |
+| The same with "Shut down" and switching on again | As three lines above. |
+| Tunnel on, hold the power button until the computer is off, switch on again | Pages load without OnionHop, or OnionHop finds the block. |
+| Tor-only mode on, "Restart". Do not start OnionHop yet | Pages do not load, because this mode stays on. |
+| Then start OnionHop and connect with "Only your browser" | The browser works through Tor. |
+| `OnionHopV3.Cli.exe tor-only off` | Pages load without OnionHop. |
+| Tor-only mode on, "Shut down", switch on again, `tor-only off` | The same. |
+
+To see what is left of a block, open PowerShell as an administrator and send us what these two lines say. They change nothing:
+
+```
+netsh wfp show filters file=- | Select-String OnionHop
+Get-NetRoute -InterfaceIndex 1 | Where-Object DestinationPrefix -like '*/1'
+```
+
+## 6. A computer without IPv6
+
+Only for somebody who has switched IPv6 off in Windows (the value `DisabledComponents`) or wants to do it for this test. It
+needs a restart, so GitHub cannot try it.
+
+| Do | Should happen |
+| --- | --- |
+| Turn on the tunnel | It is on. OnionHop may say that IPv6 is missing in the tunnel. |
+| Open a page | It loads. |
+| End `sing-box.exe` in the Task Manager | Pages come back after some seconds, and OnionHop is connected again. |
+| Turn off the tunnel | Pages load as before. |
 
 ## What to send
 

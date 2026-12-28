@@ -197,7 +197,9 @@ function Complete-Run {
         Check 'the capture was read' $false $_.Exception.Message
     }
 
+    # Whatever went wrong: a machine that stays cut off cannot even tell GitHub that it is done.
     $script:Clock | Stop-Process -Force -ErrorAction SilentlyContinue
+    Machine 'put back' | Out-Null
     $color = if ($script:Wrong) { "RED, $($script:Wrong) wrong" } else { 'GREEN' }
     Say $color
     if ($env:GITHUB_STEP_SUMMARY) { @("## $color, $Title", '```') + @(Get-Content $Result -Encoding UTF8) + '```' | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding UTF8 }

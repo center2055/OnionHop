@@ -93,6 +93,9 @@ public abstract class RealTunnelBench : IAsyncLifetime
         _computer.Dispose();
         GC.SuppressFinalize(this);
         if (TestContext.Current.TestState?.Result != TestResult.Failed) return;
+
+        // A block that stands after a mistake would cut off the machine, and the next test too.
+        await MachineAsync("take the block away");
         foreach (var line in _log.TakeLast(80)) RealBench.Say(line);
     }
 

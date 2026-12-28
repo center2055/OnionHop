@@ -73,6 +73,9 @@ def of_sender(times, sent):
         verdict = "     " if rule == "out" else "WRONG" if heard else "ok   "
         yield f"{verdict} sender {'in Tor' if rule == 'in' else 'outside'}, {what}: {', '.join(heard) or 'nothing'}\n"
 
+    if not times:
+        return
+
     # Else its silence would say nothing.
     first = next((begin for begin, rule, _ in times if rule == "in"), 0)
     missing = [kind for kind, moments in sent.items() if not any(moment < first for moment in moments)]

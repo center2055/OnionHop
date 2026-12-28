@@ -5,9 +5,12 @@
 #   other names       the network has another server for names from now on
 #   old names         it has the first one again
 #   damage <part>     somebody takes a part of the block away: the filters with this name, "all filters" or "a route"
+#   take the block away
+#                     all of it, without the helper
+#   put back          everything goes, without any program of OnionHop, whatever has happened before
 #   clock <minutes> <file>
-#                     if a test hangs, or the machine has lost its contact for five minutes, everything goes back all the
-#                     same, without any program of OnionHop, and the file says why. Whoever starts it ends it.
+#                     the same if a test hangs, or if the machine has lost its contact for five minutes. The file says why.
+#                     Whoever starts it ends it.
 param([Parameter(Mandatory)][string]$What, [string]$Program, [string]$File)
 if ($env:ONIONHOP_DISPOSABLE_MACHINE -ne '1' -or $env:GITHUB_ACTIONS -ne 'true') { Write-Host 'This is not a machine that is thrown away. Nothing was done.'; exit 0 }
 $ErrorActionPreference = 'Stop'
@@ -29,7 +32,8 @@ function Get-Filters {
     $list = New-Object Xml.XmlDocument
     $list.Load($file)
     Remove-Item $file
-    $list.SelectNodes("//item[providerKey='{$Provider}']") | ForEach-Object { [pscustomobject]@{ Name = $_.SelectSingleNode('displayData/name').InnerText; Key = [Guid]$_.SelectSingleNode('filterKey').InnerText } }
+    # Below other names there are the groups of the filters, with the same provider.
+    $list.SelectNodes("//filters/item[providerKey='{$Provider}']") | ForEach-Object { [pscustomobject]@{ Name = $_.SelectSingleNode('displayData/name').InnerText; Key = [Guid]$_.SelectSingleNode('filterKey').InnerText } }
 }
 function Remove-Filters($filters, [switch]$withTheRest) {
     Add-Type -Namespace Lab -Name Filters -MemberDefinition @'
@@ -94,11 +98,28 @@ function Get-State {
     Get-ChildItem "$env:ProgramFiles\OnionHop\helper" -Recurse -File -Exclude helper.lock -ErrorAction SilentlyContinue | ForEach-Object { "file of the helper $($_.Name)" }
 }
 
-# ---- the clock ---------------------------------------------------------------------------------------------------------
+# ---- the way back and the clock ---------------------------------------------------------------------------------------------------------
 # A program that is always set to direct. Only a machine that is cut off gets no answer there.
 function Test-Contact {
     & C:\lab\contact\Contact.exe --silent --head --noproxy '*' --max-time 15 --output NUL https://github.com
     return $LASTEXITCODE -eq 0
+}
+function Remove-Block {
+    $ErrorActionPreference = 'SilentlyContinue'
+    Remove-Filters @(Get-Filters) -withTheRest
+    Get-SpareRoutes | Remove-NetRoute -Confirm:$false
+    Remove-Item 'HKLM:\SOFTWARE\OnionHopBlock'
+    Get-NetFirewallHyperVRule -PolicyStore ActiveStore | Where-Object Name -like 'OnionHop*' | Remove-NetFirewallHyperVRule
+}
+function Restore-Machine {
+    $ErrorActionPreference = 'SilentlyContinue'
+    # First, because each of these would put up again what is taken away here.
+    Get-Process ($OfOnionHop + 'OnionHop.Tests') | Stop-Process -Force
+    Start-Sleep -Seconds 1
+    Remove-Block
+    & $Netsh advfirewall import C:\lab\firewall.wfw
+    Get-NetAdapter | Where-Object Name -ne 'OnionHop' | Set-DnsClientServerAddress -ResetServerAddresses
+    Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' ProxyEnable 0
 }
 function Wait-Clock([int]$minutes, [string]$file) {
     $ErrorActionPreference = 'SilentlyContinue'
@@ -111,15 +132,7 @@ function Wait-Clock([int]$minutes, [string]$file) {
         Start-Sleep -Seconds 10
     }
 
-    # First, because each of these would put up again what is taken away here.
-    Get-Process ($OfOnionHop + 'OnionHop.Tests') | Stop-Process -Force
-    Remove-Filters @(Get-Filters) -withTheRest
-    Get-SpareRoutes | Remove-NetRoute -Confirm:$false
-    Remove-Item 'HKLM:\SOFTWARE\OnionHopBlock'
-    Get-NetFirewallHyperVRule -PolicyStore ActiveStore | Where-Object Name -like 'OnionHop*' | Remove-NetFirewallHyperVRule
-    & $Netsh advfirewall import C:\lab\firewall.wfw
-    Get-NetAdapter | Where-Object Name -ne 'OnionHop' | Set-DnsClientServerAddress -ResetServerAddresses
-    Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' ProxyEnable 0
+    Restore-Machine
     Set-Content $file $why
 }
 
@@ -130,6 +143,8 @@ switch ($What) {
     'other names' { Set-DnsClientServerAddress -InterfaceIndex (Get-Card) -ServerAddresses '9.9.9.9', '149.112.112.112' }
     'old names' { Set-DnsClientServerAddress -InterfaceIndex (Get-Card) -ResetServerAddresses }
     'damage' { Break-Block $Program }
+    'take the block away' { Remove-Block }
+    'put back' { Restore-Machine }
     'clock' { Wait-Clock $Program $File }
     default { throw "Nobody knows what '$What' is." }
 }

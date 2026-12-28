@@ -97,7 +97,8 @@ jobs:
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/old.zip" https://github.com/center2055/OnionHop/releases/download/v3.13/OnionHopCLI-Portable-3.13-win-x64.zip
           echo "4d610ce5c609d38663700e7c0b0250aeb96edfc338a2fe9a3def5710fe628632 *$(cygpath -u "$RUNNER_TEMP")/old.zip" | sha256sum -c -
-          unzip -q "$RUNNER_TEMP/old.zip" -d "$RUNNER_TEMP/old"
+          mkdir -p "$RUNNER_TEMP/old"
+          7z x -bso0 -o"$RUNNER_TEMP/old" "$RUNNER_TEMP/old.zip"
           dotnet publish src/OnionHop.App -c Release -r win-x64 --self-contained -o "$RUNNER_TEMP/window" -v quiet -nologo
 
       - name: Tor-only mode of 3.13 and V4

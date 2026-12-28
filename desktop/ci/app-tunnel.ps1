@@ -75,7 +75,8 @@ function Closed($when, $sentence, $picture) {
   Check "${when}: the page says that the internet is blocked" $true (SaysThat $sentence)
   Check "${when}: it has the button that lifts the block" $true (SaysThat "Restore internet")
   Check "${when}: the filters stand" $true ([bool](HasBlock))
-  Check "${when}: no program gets a page" "28 28" "$(foreach ($program in $inTor, $direct) { & $program --silent --noproxy "*" --max-time 5 --output NUL http://192.0.2.1/; $LASTEXITCODE })"
+  # 7 says that Windows refused it at once. Without the block it would wait for an answer that never comes, which is 28.
+  Check "${when}: no program gets anything out" "7 7" "$(foreach ($program in $inTor, $direct) { & $program --silent --noproxy "*" --max-time 5 --output NUL http://192.0.2.1/; $LASTEXITCODE })"
   Picture $picture
 }
 function Restore($when) {
@@ -228,5 +229,6 @@ if (Test-Path "$saved/crash-report.txt") { Say (Get-Content -Raw "$saved/crash-r
 
 Check "the clock did not have to put anything back" $false (Test-Path "$lab/clock.txt")
 $clock | Stop-Process -Force -ErrorAction SilentlyContinue
+powershell.exe @machine "put back" | Out-Null
 if ($script:failed) { Say "RED" } else { Say "GREEN" }
 exit 0
