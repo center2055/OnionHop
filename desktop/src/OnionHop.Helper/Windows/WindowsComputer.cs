@@ -113,6 +113,9 @@ internal sealed class WindowsComputer(SystemTool tools) : IComputer
         await AddRuleAsync(["dir=out", "action=block", "protocol=udp", $"remoteport={NamePorts}"], cancel).ConfigureAwait(false);
     }
 
+    /// <summary>Here the routes belong to the adapter, and nobody empties the firewall in passing.</summary>
+    public bool KeepRules(bool onlySomeApps) => true;
+
     public async Task RemoveRulesAsync(CancellationToken cancel)
     {
         // It says the same for "removed" and "there was none", so the look afterwards counts.

@@ -52,6 +52,8 @@ internal sealed class IptablesFirewall(ILinuxTools tools, bool hasIpv6) : IFirew
         return !onlySomeApps;
     }
 
+    public bool HasTunnelRules(bool onlySomeApps) => _versions.All(ipv6 => Jumps(ipv6, IptablesRules.NamesChain).Count > 0);
+
     public void RemoveTunnelRules() => Remove(IptablesRules.NamesChain);
 
     public IDisposable? Watch(Action touched) => null;

@@ -36,10 +36,14 @@ internal sealed class CoreLines(Action<HelperEvent> say)
         var at = line.IndexOf(adapter, StringComparison.Ordinal);
         if (at < 0) return line.Contains("decode config", StringComparison.Ordinal) || line.Contains("initialize ", StringComparison.Ordinal) ? CoreProblem.ConfigRefused : CoreProblem.Unknown;
 
-        var step = line.AsSpan(at + adapter.Length);
-        return step.StartsWith("set ipv6 address", StringComparison.Ordinal) ? CoreProblem.Ipv6AddressRefused
-            // Without a step of its own the adapter itself could not be made: its name is still in use.
-            : step.StartsWith("set ", StringComparison.Ordinal) ? CoreProblem.Unknown
-            : CoreProblem.AdapterStillThere;
+        var step = line[(at + adapter.Length)..];
+        if (step.StartsWith("set ipv6 address", StringComparison.Ordinal)) return CoreProblem.Ipv6AddressRefused;
+
+        // Linux names the address instead, such as "add address fdfe:dcba:9876::1/126: permission denied".
+        const string add = "add address ";
+        if (step.StartsWith(add, StringComparison.Ordinal)) return step[add.Length..].Split('/')[0].Contains(':') ? CoreProblem.Ipv6AddressRefused : CoreProblem.Unknown;
+
+        // Without a step of its own the adapter itself could not be made: its name is still in use.
+        return step.StartsWith("set ", StringComparison.Ordinal) ? CoreProblem.Unknown : CoreProblem.AdapterStillThere;
     }
 }

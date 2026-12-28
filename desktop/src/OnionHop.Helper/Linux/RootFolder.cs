@@ -13,11 +13,13 @@ internal static class RootFolder
     private const UnixFileMode OfAnybody = UnixFileMode.OtherWrite;
 
     /// <summary>Null: only root.</summary>
-    public static string? ProblemOf(string path)
+    public static string? ProblemOf(string path) => ProblemOf(path, LinuxFileStatus.Of);
+
+    internal static string? ProblemOf(string path, Func<string, LinuxFileStatus> look)
     {
         foreach (var folder in WithParents(path))
         {
-            var (owner, group, mode) = LinuxFileStatus.Of(folder);
+            var (owner, group, mode) = look(folder);
             if (owner != 0) return $"{folder} does not belong to root.";
             if (mode.HasFlag(OfAnybody) || (group != 0 && mode.HasFlag(UnixFileMode.GroupWrite))) return $"Others than root can write into {folder}.";
         }

@@ -37,6 +37,21 @@ public sealed class LinuxHelperFilesTests : IDisposable
         Assert.False(Directory.Exists(Path.GetDirectoryName(chosen)));
     }
 
+    /// <summary>Another OnionHop can be asking right now, so a new one stays.</summary>
+    [Fact]
+    public void A_copy_that_a_killed_app_has_left_goes_after_a_day()
+    {
+        string old = Path.Combine(_root, "helper-1"), another = Path.Combine(_root, "helper-2");
+        Write(Path.Combine(old, "OnionHopHelper"), "copy");
+        Write(Path.Combine(another, "OnionHopHelper"), "copy");
+        Directory.SetLastWriteTimeUtc(old, DateTime.UtcNow - TimeSpan.FromHours(25));
+
+        LinuxHelperFiles.DeleteForgotten(_root);
+
+        Assert.Equal((false, true), (Directory.Exists(old), Directory.Exists(another)));
+        Assert.True(Directory.Exists(_app));
+    }
+
     [Fact]
     public void Whoever_is_root_already_needs_no_copy() => Assert.Equal(Path.Combine(_app, "OnionHopHelper"), new LinuxHelperFiles(_folders, _app).Choose(isRoot: true));
 

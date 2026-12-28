@@ -6,12 +6,8 @@ using OnionHop.Tunnel.SingBox;
 
 namespace OnionHop.Helper.Linux;
 
-/// <param name="self">The file of this helper. It gives the tunnel program its sign: <see cref="SignedStart"/>.</param>
-/// <param name="places">Where OnionHop puts its programs.</param>
-/// <param name="tools">Start the small programs of the system.</param>
-/// <param name="firewalls">The better one first.</param>
 [SupportedOSPlatform("linux")]
-internal sealed class LinuxComputer(string self, LinuxFolders places, ILinuxTools tools, IReadOnlyList<IFirewall> firewalls) : IComputer
+internal sealed class LinuxComputer : IComputer
 {
     private const UnixFileMode OnlyRoot = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 
@@ -22,14 +18,27 @@ internal sealed class LinuxComputer(string self, LinuxFolders places, ILinuxTool
 
     private static readonly TimeSpan EndLimit = TimeSpan.FromSeconds(2);
 
-    private readonly LinuxRoutes _routes = new(tools);
-    private readonly LinuxNames _names = new(tools, () => LinuxProcesses.HasOneNamed(LinuxNames.Resolved));
+    private readonly string _self;
+    private readonly LinuxFolders _places;
+    private readonly LinuxNames _names;
+    private readonly LinuxTunnelRules _rules;
+
+    /// <param name="self">The file of this helper. It gives the tunnel program its sign: <see cref="SignedStart"/>.</param>
+    /// <param name="places">Where OnionHop puts its programs.</param>
+    /// <param name="tools">Start the small programs of the system.</param>
+    /// <param name="firewalls">The better one first.</param>
+    public LinuxComputer(string self, LinuxFolders places, ILinuxTools tools, IReadOnlyList<IFirewall> firewalls)
+    {
+        (_self, _places) = (self, places);
+        _names = new LinuxNames(tools, () => LinuxProcesses.HasOneNamed(LinuxNames.Resolved));
+        _rules = new LinuxTunnelRules(tools, _names, firewalls);
+    }
 
     public TunnelSystem System => TunnelSystem.Linux;
 
     public bool HasRulesBeforeStart => true;
 
-    public string? WhyNoTunnel => LinuxRights.WhyNoTunnel(File.ReadAllText("/proc/self/status"));
+    public string? WhyNoTunnel => LinuxRights.WhyNoTunnel(File.ReadAllText("/proc/self/status")) ?? _rules.WhyNoTunnel;
 
     public void ProtectFolder(string path, bool othersMayRead)
     {
@@ -47,13 +56,15 @@ internal sealed class LinuxComputer(string self, LinuxFolders places, ILinuxTool
     /// <summary>Only Windows has two names for one file.</summary>
     public string? ShortPath(string path) => null;
 
-    public ICoreProcess Start(string program, IReadOnlyList<string> arguments, string folder, Action<string> line) =>
-        new ChildProgram(self, SignedStart.Line(program, arguments), folder, line, LinuxTools.Variables);
+    /// <summary>Its checksum was right a moment ago. In a folder of somebody else that says nothing about now.</summary>
+    public ICoreProcess Start(string program, IReadOnlyList<string> arguments, string folder, Action<string> line) => RootFolder.ProblemOf(program) is { } problem
+        ? throw new HelperException(HelperProblem.CoreNotTrusted, problem)
+        : new ChildProgram(_self, SignedStart.Line(program, arguments), folder, line, LinuxTools.Variables);
 
     /// <summary>Also those of the other kind of package: only one tunnel can stand on a computer.</summary>
     public void EndPrograms(string coreFolder, string name)
     {
-        string[] folders = [coreFolder, places.Core, places.Package];
+        string[] folders = [coreFolder, _places.Core, _places.Package];
         foreach (var process in Processes.OfFile(file => Path.GetFileName(file) == name && folders.Contains(Path.GetDirectoryName(Path.GetDirectoryName(file)))))
         {
             using (process)
@@ -87,20 +98,15 @@ internal sealed class LinuxComputer(string self, LinuxFolders places, ILinuxTool
 
     public Task AddRulesAsync(bool onlySomeApps, CancellationToken cancel)
     {
-        _routes.Remove();
-        if (onlySomeApps) _routes.LeadMarkedBack();
-        var firewall = firewalls.FirstOrDefault(firewall => firewall.Works())
-            ?? throw new IOException("Neither nftables nor iptables works here, so a program that asks a server for names past the tunnel is not stopped.");
-        return firewall.PutTunnelRules(onlySomeApps)
-            ? Task.CompletedTask
-            : throw new IOException($"{firewall.Name} cannot lead a program that is tied to an address of this computer back into the tunnel.");
+        _rules.Add(onlySomeApps);
+        return Task.CompletedTask;
     }
+
+    public bool KeepRules(bool onlySomeApps) => _rules.Keep(onlySomeApps);
 
     public Task RemoveRulesAsync(CancellationToken cancel)
     {
-        _routes.Remove();
-        foreach (var firewall in firewalls.Where(firewall => firewall.Works())) firewall.RemoveTunnelRules();
-        _names.Forget();
+        _rules.Remove();
         return Task.CompletedTask;
     }
 

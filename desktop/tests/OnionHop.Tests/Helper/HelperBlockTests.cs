@@ -150,6 +150,36 @@ public sealed class HelperBlockTests
         Assert.Null(lab.Computer.Block.Standing);
     }
 
+    /// <summary>systemd tells app and helper at the same time. The helper went at once, and the computer stayed offline.</summary>
+    [Fact]
+    public async Task The_user_lifts_it_too_by_stopping_the_service()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        await lab.StartBlockedAsync();
+
+        lab.TellToEnd();
+        var said = await lab.AskAsync(new HelperCommand.StopTunnel(KeepBlock: false));
+
+        Assert.Equal(Done, said[^1]);
+        Assert.Null(lab.Computer.Block.Standing);
+        lab.NothingIsLeft();
+    }
+
+    [Fact]
+    public async Task A_helper_that_is_told_to_end_does_not_wait_for_ever_for_its_app()
+    {
+        await using var lab = new HelperLab { TimeRuns = true };
+        await lab.WelcomeAsync();
+        await lab.StartBlockedAsync();
+
+        lab.TellToEnd();
+        await lab.WaitForEndAsync();
+
+        Assert.NotNull(lab.Computer.Block.Standing);
+        lab.NothingIsLeft();
+    }
+
     [Theory]
     [MemberData(nameof(Wishes))]
     public async Task A_block_that_stays_is_no_success(string wish)
