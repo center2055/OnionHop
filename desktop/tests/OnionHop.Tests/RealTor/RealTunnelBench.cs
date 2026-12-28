@@ -266,10 +266,13 @@ public abstract class RealTunnelBench : IAsyncLifetime
 
     private protected static async Task<string[]> StateAsync() => (await MachineAsync("state")).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    private protected static async Task<string> MachineAsync(params string[] what)
+    private protected static Task<string> MachineAsync(params string[] what) => ScriptAsync("tunnel-machine.ps1", what);
+
+    /// <summary>Of the folder ci, in a program that belongs into Tor.</summary>
+    private protected static async Task<string> ScriptAsync(string name, params string[] what)
     {
-        var (code, text) = await RunAsync(PowerShell, [.. OfScript("tunnel-machine.ps1"), .. what]);
-        return code == 0 ? text : throw new IOException($"{string.Join(' ', what)}: {Hidden(text)}");
+        var (code, text) = await RunAsync(PowerShell, [.. OfScript(name), .. what]);
+        return code == 0 ? text : throw new IOException($"{name} {string.Join(' ', what)}: {Hidden(text)}");
     }
 
     private protected static async Task<(int Code, string Text)> RunAsync(string program, params string[] arguments)

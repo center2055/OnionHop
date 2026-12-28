@@ -241,6 +241,7 @@ internal sealed class TunnelRunner(
     {
         // The start itself says what is wrong if the adapter does not go away.
         await cleanUp.WaitForAdapterAsync(cancel).ConfigureAwait(false);
+        blocks.ShutTunnel();
 
         var torReady = new TorReadySwitch(FreePort(), RandomNumberGenerator.GetHexString(32));
         var file = await _plan!.WriteConfigAsync(_computer.System, torReady, cancel).ConfigureAwait(false);

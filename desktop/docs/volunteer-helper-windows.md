@@ -99,7 +99,8 @@ Get-NetRoute -InterfaceIndex 1 | Where-Object DestinationPrefix -like '*/1'
 ## 6. Linux inside Windows
 
 Only for somebody who has WSL 2 already. On GitHub it worked in some runs, and in others the whole test machine went silent.
-Nobody knows yet whether OnionHop had to do with that, so please save your work first.
+It also happened once without any part of OnionHop, but nobody knows yet whether that was the reason each time. So please
+save your work first.
 
 | Do | Should happen |
 | --- | --- |

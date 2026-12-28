@@ -83,6 +83,35 @@ public sealed class RealBlockTests : RealTunnelBench
         await DisconnectAsync();
     }
 
+    /// <summary>
+    /// The tunnel looks up which program a connection belongs to. Of one that has hung up by then it finds nothing, and what
+    /// belongs to nobody goes out directly when only some apps use Tor.
+    /// </summary>
+    [Fact]
+    public async Task A_chosen_program_that_hangs_up_at_once_does_not_get_past_Tor()
+    {
+        await ConnectAsync(SomeApps);
+        foreach (var milliseconds in (int[])[0, 5, 50, 200]) await HangUpAsync("while the tunnel stands", milliseconds, seconds: 4);
+
+        for (var round = 1; round <= 3; round++)
+        {
+            var hasty = HangUpAsync($"while the tunnel program is killed, round {round}", milliseconds: 100, seconds: 10);
+            await Task.Delay(TimeSpan.FromSeconds(2), Cancel);
+            FromNow(isInTor: true, "the tunnel program is killed while a program hangs up");
+            Kill("sing-box");
+            var killed = Stopwatch.GetTimestamp();
+            await Connection.UntilAsync(shot => shot.Tunnel != TunnelCarrying.Yes, TimeToConnect);
+            await CarriesAsync($"killed while a program hangs up, round {round}", killed);
+            await hasty;
+
+            // The helper starts it only three times a minute.
+            await Task.Delay(TimeSpan.FromSeconds(20), Cancel);
+        }
+
+        await OpenPageAsync(TorCurl, isTor: true);
+        await DisconnectAsync();
+    }
+
     /// <summary>The addresses at home are on no list of others, so the packet leaves this machine and nobody answers.</summary>
     [Fact]
     public async Task The_home_network_is_open_but_not_for_names_and_closed_if_the_user_wants_that()
@@ -97,6 +126,12 @@ public sealed class RealBlockTests : RealTunnelBench
         await AskAtHomeAsync("closed");
         await OpenPageAsync(TorCurl, isTor: true);
         await DisconnectAsync();
+    }
+
+    private async Task HangUpAsync(string when, int milliseconds, int seconds)
+    {
+        var address = Mark(Never, $"a chosen program that hangs up after {milliseconds} ms, {when}", number => $"192.0.2.{number}");
+        Say($"{when}, after {milliseconds} ms: {(await ScriptAsync("tunnel-hasty.ps1", address, $"{milliseconds}", $"{seconds}")).Trim()}");
     }
 
     private static Task<(int Code, string Text)> OpenAddressAsync(string who, string program, bool isSeen, string address = "192.0.2.{0}") =>
