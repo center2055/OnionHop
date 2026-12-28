@@ -167,7 +167,7 @@ WaitUntil 100 {
   SaysThat ".*$left"
 }
 Say "      $(Says | Where-Object { $_ -match '^Tested: ' } | Select-Object -First 1) Seen on their way past Tor: $($reached.Count)"
-Say "      they need: $((Says | Where-Object { $_ -match ', \d+ ms, today$' } | ForEach-Object { $_ -replace '^.*, (\d+ ms), today$', '$1' }) -join ', ')"
+Say "      they need: $((Says | ForEach-Object { if ($_ -match '\D(\d+)\sms, ') { $Matches[1] } }) -join ', ') ms"
 Check "seven of them are asked, and some answer" $true (SaysThat "Tested: 7 of 8\. Answers: [1-7]\.")
 Check "they are asked past Tor" $true ($reached.Count -gt 0)
 Check "the page says why the eighth was left out" $true (SaysThat ".*$left")
@@ -212,7 +212,7 @@ Start-Sleep 1
 Press "{DOWN}{ENTER}"
 WaitUntil 5 { SaysThat "Mode: Only your browser" }
 Press "^{ENTER}"
-WaitUntil 180 { (Proxy) -eq 1 }
+WaitUntil 180 { (Proxy) -eq 1 -and (SaysThat "Only your browser goes through Tor") } # The proxy is set a moment before the page says so.
 Check "the browser is connected" "1 True" "$(Proxy) $(SaysThat "Only your browser goes through Tor")"
 ChooseComputer
 InTunnel "without a disconnect"
