@@ -60,8 +60,10 @@ function State {
       if ($item.PSIsContainer) { "folder $name" } else { "file $name $((Get-FileHash $item.FullName -ErrorAction SilentlyContinue).Hash)" }
     }
   }
-  Get-ScheduledTask | ForEach-Object { "task $($_.TaskPath)$($_.TaskName): $($_.Actions.Execute) $($_.Actions.Arguments), $($_.Principal.RunLevel)$(if ($_.TaskName -like "OnionHop*") { ", $($_.State)" })" }
-  Get-ChildItem HKLM:\SYSTEM\CurrentControlSet\Services | ForEach-Object { "service $($_.PSChildName): $($_.GetValue("ImagePath")), $($_.GetValue("Start"))" }
+  # Windows updates its virus scanner whenever it likes, and then the version in the paths is another one.
+  $scanner = "\d+\.\d+\.\d+\.\d+-\d+"
+  Get-ScheduledTask | ForEach-Object { "task $($_.TaskPath)$($_.TaskName): $($_.Actions.Execute) $($_.Actions.Arguments), $($_.Principal.RunLevel)$(if ($_.TaskName -like "OnionHop*") { ", $($_.State)" })" -replace $scanner }
+  Get-ChildItem HKLM:\SYSTEM\CurrentControlSet\Services | ForEach-Object { "service $($_.PSChildName): $($_.GetValue("ImagePath")), $($_.GetValue("Start"))" -replace $scanner }
   foreach ($key in "HKLM:\SOFTWARE\Microsoft", "HKLM:\SOFTWARE\WOW6432Node\Microsoft", "HKCU:\Software\Microsoft") {
     Get-ItemProperty "$key\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | ForEach-Object { "installed $($_.DisplayName) $($_.DisplayVersion) as $($_.PSChildName)" }
   }
@@ -78,10 +80,10 @@ function State {
 function Difference($before, $butFor) {
   @(Compare-Object $before @(State) | Where-Object InputObject -NotMatch $butFor | ForEach-Object { "$(if ($_.SideIndicator -eq "=>") { "new" } else { "gone" }) $($_.InputObject)" })
 }
-# Whatever is different and not meant by the last word is told, at most twelve lines of it.
+# Whatever is different and not meant by the last word is told, at most twenty lines of it.
 function AsBefore($when, $before, $butFor = "^$") {
   WaitUntil 30 { $script:difference = Difference $before $butFor; -not $script:difference }
-  Check "${when}: everything is as before" "" (($script:difference | Select-Object -First 12) -join ", ")
+  Check "${when}: everything is as before" "" (($script:difference | Select-Object -First 20) -join ", ")
 }
 function Listed($name) { @(State | Where-Object { $_ -match "^installed $name " }) -join ", " }
 # Whoever is no administrator and could put another program there.
@@ -106,6 +108,7 @@ function Quietly($what, $file, [string[]]$options, $code = 0) {
   $run = Start-Process $file (@("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", (LogOf $what)) + $options | Where-Object { $_ }) -PassThru
   [void]$run.Handle
   EndOf $run $what $code
+  if ($run.ExitCode -ne $code) { Select-String "Somebody holds|failed:" "$logs/$($what -replace "\W+", "-").log" | Select-Object -Last 3 | ForEach-Object { Say "      $($_.Line)" } }
 }
 function UninstallerOf($folder) { (Get-ChildItem "$folder/unins*.exe" -ErrorAction SilentlyContinue | Select-Object -Last 1).FullName }
 
@@ -116,7 +119,8 @@ function Walk($what, $file, [string[]]$options, $picture, $buttons = "^(Next|Ins
   $run = Start-Process $file (@("/NORESTART", (LogOf $what)) + $options | Where-Object { $_ }) -PassThru
   [void]$run.Handle
   $clock = [Diagnostics.Stopwatch]::StartNew()
-  while ($clock.Elapsed.TotalSeconds -lt 300 -and -not $run.HasExited) {
+  # An uninstaller goes on in a copy of itself.
+  while ($clock.Elapsed.TotalSeconds -lt 300 -and (-not $run.HasExited -or (Get-Process _unins* -ErrorAction SilentlyContinue))) {
     Start-Sleep -Milliseconds 300
     foreach ($window in [Windows.Automation.AutomationElement]::RootElement.FindAll("Children", [Windows.Automation.Condition]::TrueCondition)) {
       try {
@@ -129,15 +133,21 @@ function Walk($what, $file, [string[]]$options, $picture, $buttons = "^(Next|Ins
           $last = "$words"
           $script:said += $words
           Start-Sleep -Milliseconds 700
-          Picture "$picture-$((++$number))"
+          PictureOf $window "$picture-$((++$number))"
           Say "      [$($window.Current.Name)] $($words -join " | ")"
         }
         $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
       } catch { } # The window went just then.
     }
   }
-  if (-not $run.HasExited) { Picture "$picture-stuck" }
   EndOf $run $what $code 5
+}
+# Only this window, because an OnionHop 3 behind it shows the address of the machine.
+function PictureOf($window, $name) {
+  $area = $window.Current.BoundingRectangle
+  $picture = [Drawing.Bitmap]::new([int]$area.Width, [int]$area.Height)
+  [Drawing.Graphics]::FromImage($picture).CopyFromScreen([int]$area.X, [int]$area.Y, 0, 0, $picture.Size)
+  $picture.Save("$shots/windows-$name.png")
 }
 function SaidThat($pattern) { @($script:said | Where-Object { $_ -match $pattern }).Count -gt 0 }
 
@@ -198,7 +208,7 @@ function AddLogonTask {
 }
 
 # ---- the window of V4 --------------------------------------------------------------------------------------------------
-$on = "Your computer uses Tor, except for some apps"
+$on = "Your computer uses Tor, except for some apps|Your computer goes through Tor"
 $off = "Your traffic is not going through Tor"
 function IsTor($program) {
   foreach ($try in 1..5) {

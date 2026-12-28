@@ -56,21 +56,50 @@ begin
   Result := not IsInUse(ExpandConstant('{app}\{#Program}')) or AskOnionHop('--shutdown-existing');
 end;
 
-// Nobody may even read them, or they could not be deleted.
-function AreFree(Folder: String): Boolean;
+// The uninstaller of this setup and its list.
+function IsOfUninstaller(Name: String): Boolean;
+begin
+  Result := Pos('unins', Lowercase(Name)) = 1;
+end;
+
+// The first file that somebody has open, or nothing. Nobody may even read one, or it could not be deleted.
+function HeldFile(Folder: String): String;
 var
   Found: TFindRec;
+  Path: String;
 begin
-  Result := True;
+  Result := '';
   if not FindFirst(AddBackslash(Folder) + '*', Found) then exit;
   try
     repeat
-      if Found.Attributes and FILE_ATTRIBUTE_DIRECTORY = 0 then Result := not IsHeld(AddBackslash(Folder) + Found.Name, fmShareExclusive)
-      else if (Found.Name <> '.') and (Found.Name <> '..') then Result := AreFree(AddBackslash(Folder) + Found.Name);
-    until not Result or not FindNext(Found);
+      Path := AddBackslash(Folder) + Found.Name;
+      if Found.Attributes and FILE_ATTRIBUTE_DIRECTORY = 0 then
+      begin
+        if not IsOfUninstaller(Found.Name) and IsHeld(Path, fmShareExclusive) then Result := Path;
+      end
+      else if (Found.Name <> '.') and (Found.Name <> '..') then Result := HeldFile(Path);
+    until (Result <> '') or not FindNext(Found);
   finally
     FindClose(Found);
   end;
+end;
+
+// Windows itself or a scanner can read a file for a moment after OnionHop has ended.
+function WaitUntilAllFree(Folder: String; Seconds: Integer): Boolean;
+var
+  Held: String;
+  Looks: Integer;
+begin
+  Looks := Seconds * 2;
+  Held := HeldFile(Folder);
+  while (Held <> '') and (Looks > 0) do
+  begin
+    Log('Somebody holds ' + Held);
+    Sleep(500);
+    Looks := Looks - 1;
+    Held := HeldFile(Folder);
+  end;
+  Result := Held = '';
 end;
 
 // All or nothing, because half a program starts no more. The uninstaller stays: it is what removes OnionHop if this update is
@@ -81,14 +110,14 @@ var
   Found: TFindRec;
 begin
   Folder := ExpandConstant('{app}');
-  Result := AreFree(Folder);
+  Result := WaitUntilAllFree(Folder, 20);
 
   // Somebody can have chosen a folder with other things in it. There the new files only replace the old ones.
   if not Result or (CompareText(ExtractFileName(Folder), '{#ExtractFileName(Folder)}') <> 0) then exit;
   if not FindFirst(AddBackslash(Folder) + '*', Found) then exit;
   try
     repeat
-      if (Found.Name <> '.') and (Found.Name <> '..') and (Pos('unins', Lowercase(Found.Name)) <> 1) then
+      if (Found.Name <> '.') and (Found.Name <> '..') and not IsOfUninstaller(Found.Name) then
         if not DelTree(AddBackslash(Folder) + Found.Name, True, True, True) then Result := False;
     until not FindNext(Found);
   finally
@@ -104,7 +133,7 @@ var
 begin
   Folder := ExpandConstant('{commonpf}\OnionHop\core\') + Previous;
   if (Previous = '{#Version}') or not DeleteFile(Folder + '\{#Mark}') then exit;
-  if AreFree(Folder) then DelTree(Folder, True, True, True);
+  if HeldFile(Folder) = '' then DelTree(Folder, True, True, True);
 end;
 
 procedure Stop(Why: String);

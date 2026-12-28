@@ -16,8 +16,8 @@ $id = "{A7E27E1E-1598-41B3-B1C2-8A7F2F4F0D33}_is1"
 $bridges = "$env:APPDATA/OnionHop/saved-bridges.json"
 $services = "$env:APPDATA/OnionHop/onion-services.json"
 
-# Settings, bridges and the files of Tor stay after an uninstaller, of 3.13 and of V4.
-$userData = "^(file|folder) ~\\AppData\\(Roaming\\OnionHop|Local\\OnionHop( V3)?)(\\|\s|$)|^folder ~\\AppData\\Local\\Programs$"
+# Settings, bridges, the files of Tor and the driver of the tunnel stay after an uninstaller, of 3.13 and of V4.
+$userData = "^(file|folder) ~\\AppData\\(Roaming\\OnionHop|Local\\OnionHop( V3)?)(\\|\s|$)|^folder ~\\AppData\\Local\\Programs$|^folder C:\\ProgramData\\OnionHop$|^service wintun: "
 $rulesOnly = "^(?!firewall |file of the Tor-only mode)"
 
 function VersionOf { "$(Listed "OnionHop V3")" -replace "^installed OnionHop V3 " }
@@ -37,7 +37,7 @@ try {
   CloseOld
   SaveOldBridges
   ChooseOld @{
-    SelectedConnectionMode = "TUN/VPN Mode (Admin)"; UseHybridRouting = $true; HybridRouteAllWebTraffic = $true; AutoConnect = $true
+    SelectedConnectionMode = "TUN/VPN Mode (Admin)"; UseHybridRouting = $true; HybridRouteAllWebTraffic = $true; AutoConnect = $true; KillSwitchEnabled = $true
     HybridBypassApps = ($ofTheMachine -join "`n")
   }
   AddLogonTask
@@ -47,7 +47,6 @@ try {
   & $oldCli tor-only on | Out-Null
   AddContact
   Check "its Tor-only mode is on, and its tunnel still runs" "Block 1" "$(Outbound) $(@(Get-Process sing-box -ErrorAction SilentlyContinue).Count)"
-  Picture "r1-old-connected"
   $record = (Get-FileHash "$env:ProgramData/OnionHop/tor-only-mode.json").Hash
   $savedBridges = (Get-FileHash $bridges).Hash
 
@@ -68,7 +67,7 @@ try {
   OpenNew
   Picture "r2-first-start"
   Say "      its first page says: $((Says | Select-Object -Unique -First 30) -join " / ")"
-  Check "the bridges of 3.13 are in the list" $true (SaysThat "2 bridges are now in your list\.")
+  Check "the bridges of 3.13 are in the list" $true (SaysThat ".*2 bridges are now in your list\.")
   if (SaysThat "Continue") { Button "Continue"; Start-Sleep 1 }
   Check "the mode of 3.13 is taken over" $true (SaysThat "Mode: Some apps")
   ConnectComputer "after the update" "r3-connected"
@@ -87,7 +86,7 @@ try {
   SwitchTorOnlyOn "r4-tor-only-of-v4"
   ShutDown "before 3.13 comes back"
   Quietly "the setup of 3.13 over V4" $oldSetup
-  Check "3.13 stands once in the list of programs" "3.13 as $id" (VersionOf)
+  Check "3.13 stands once in the list of programs" "version 3.13 3.13 as $id" (VersionOf)
   & $oldCli tor-only off | Out-Null
   RemoveContact
   AsBefore "3.13 has switched off the mode of V4" $before $rulesOnly
@@ -95,7 +94,6 @@ try {
   Start-Process $old
   WaitUntil 300 { (Proxy) -eq 1 -and "$(ThroughTor https://check.torproject.org/api/ip)" -match '"IsTor":true' }
   Check "3.13 connects with obfs4" "1 1" "$(Proxy) $(@(Get-Process lyrebird -ErrorAction SilentlyContinue).Count)"
-  Picture "r5-old-again"
   CloseOld
 
   Say "== An onion service in the files of 3.13 stops the setup"

@@ -22,7 +22,8 @@ What Windows says about this file
 
 How to remove it
   Windows settings, Apps, Installed apps, "OnionHop Preview", Uninstall. It disconnects first, lifts the block of the internet
-  and switches off its Tor-only mode. Your settings and bridges stay, and it says where they are.
+  and switches off its Tor-only mode. Your settings and bridges stay, and it says where they are. The network driver Wintun
+  stays in Windows too, because other VPN programs can use it.
 
 If something goes wrong, tell us what you did and what you saw: https://github.com/center2055/OnionHop/issues
 Never send bridge lines that somebody gave only to you.
@@ -56,6 +57,7 @@ Was Windows zu dieser Datei sagt
 Wie du sie entfernst
   Windows-Einstellungen, Apps, Installierte Apps, "OnionHop Preview", Deinstallieren. Es trennt zuerst die Verbindung, hebt die
   Internetsperre auf und schaltet seinen Nur-Tor-Modus aus. Deine Einstellungen und Brücken bleiben, und es sagt, wo sie sind.
+  Auch der Netzwerktreiber Wintun bleibt in Windows, weil andere VPN-Programme ihn benutzen können.
 
 Wenn etwas schiefgeht, sag uns, was du getan und was du gesehen hast: https://github.com/center2055/OnionHop/issues
 Schick nie Brückenzeilen mit, die jemand nur dir gegeben hat.

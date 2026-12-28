@@ -15,8 +15,10 @@ $version, $nextVersion = "3.99.0", "3.99.1"
 $id = "{70F32110-E37B-4D89-AE05-815C6C28AB06}_is1"
 $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 
-# What the uninstaller leaves and tells: the settings and the files of Tor.
-$ownData = "^(file|folder) ~\\AppData\\(Roaming|Local)\\OnionHop-preview(\\|\s|$)"
+# What the uninstaller leaves and tells: the settings, the files of Tor and the driver of the tunnel.
+$ownData = "^(file|folder) ~\\AppData\\(Roaming|Local)\\OnionHop-preview(\\|\s|$)|^service wintun: "
+# Where 3.13 writes by itself as soon as somebody uses it.
+$ofOld = "^(file|folder) ~\\AppData\\(Roaming|Local)\\OnionHop( V3)?(\\|\s|$)|^folder C:\\ProgramData\\OnionHop$"
 # What the setup brings, and nothing else. The note about the proxy is empty while OnionHop is closed.
 $own = "$ownData|^(file|folder) C:\\Program Files\\OnionHop( Preview)?(\\|\s|$)|^file C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\OnionHop Preview\.lnk |^installed OnionHop Preview |^file ~\\AppData\\Local\\OnionHop\\system-proxy-before\.txt E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855$"
 
@@ -76,10 +78,10 @@ try {
   Start-Sleep 5
   Picture "p2-first-start"
   Say "      its first page says: $((Says | Select-Object -Unique -First 30) -join " / ")"
-  Check "the bridges of 3.13 are in the list" $true (SaysThat "2 bridges are now in your list\.")
+  Check "the bridges of 3.13 are in the list" $true (SaysThat ".*2 bridges are now in your list\.")
   ShutDown "after the first start"
   AsBefore "installed" $before $own
-  Check "the list of programs has both" "installed OnionHop Preview $version as $id, installed OnionHop V3 3.13 as {A7E27E1E-1598-41B3-B1C2-8A7F2F4F0D33}_is1" "$(Listed "OnionHop Preview"), $(Listed "OnionHop V3")"
+  Check "the list of programs has both" "installed OnionHop Preview $version as $id, installed OnionHop V3 version 3.13 3.13 as {A7E27E1E-1598-41B3-B1C2-8A7F2F4F0D33}_is1" "$(Listed "OnionHop Preview"), $(Listed "OnionHop V3")"
   Check "nobody but administrators can write what it has installed" "" ((@(Writers $folder) + @(Writers $programs) | Sort-Object -Unique) -join ", ")
   Check "that would be noticed, as in the folder of 3.13" $true (@(Writers $oldFolder).Count -gt 0)
   Check "the helper lies only in its own folder" "False False True True" "$(Test-Path "$folder/OnionHopHelper.exe") $(Test-Path "$folder/vpn") $(Test-Path "$programs/core/$version/OnionHopHelper.exe") $(Test-Path "$programs/core/$version/sing-box.exe")"
@@ -87,7 +89,7 @@ try {
   Check "the shortcut leads to it" $app $shortcut.TargetPath.Replace("\", "/")
 
   Say "== Connected, first the browser and then the whole computer with the block"
-  Choose @{ "answeredFirstQuestions" = $true; "apps.rules" = $rules }
+  Choose @{ "answeredFirstQuestions" = $true; "apps.rules" = $rules; "protection.block" = $true }
   OpenNew
   if (SaysThat "Continue") { Button "Continue"; Start-Sleep 1 }
   ConnectBrowser "installed" "p3-browser"
@@ -137,7 +139,7 @@ try {
   Check "the mode of 3.13 is still on" "Block $record" "$(Outbound) $((Get-FileHash "$env:ProgramData/OnionHop/tor-only-mode.json").Hash)"
   & $oldCli tor-only off | Out-Null
   RemoveContact
-  AsBefore "switched off by 3.13" $before $ownData
+  AsBefore "switched off by 3.13" $before "$ownData|$ofOld"
 
   Say "== In German, while the window of 3.13 is open"
   OpenOld
@@ -147,11 +149,11 @@ try {
   Check "the setup leaves 3.13 open" $open ((OldVersions | ForEach-Object Id | Sort-Object) -join " ")
   Check "the preview is there" $true (Test-Path $app)
   Walk "uninstaller in German" (UninstallerOf $folder) @() "p10-german-remove"
-  Check "it says where the settings are" $true (SaidThat " %APPDATA%,")
+  Check "it says where the settings are" $true (SaidThat "(?s) %APPDATA%,.* Wintun ")
   Check "the uninstaller leaves 3.13 open" $open ((OldVersions | ForEach-Object Id | Sort-Object) -join " ")
   Check "the preview is gone" "False False" "$(Test-Path $folder) $(Test-Path $programs)"
   CloseOld
-  AsBefore "at the end, but for what 3.13 has written itself" $before "$ownData|^file ~\\AppData\\(Roaming|Local)\\OnionHop\\"
+  AsBefore "at the end, but for what 3.13 has written itself" $before "$ownData|$ofOld"
 } catch { Check "the script reached its end" $true "$($_.Exception.Message) $($_.InvocationInfo.PositionMessage)" }
 Get-Process OnionHopV3 -ErrorAction SilentlyContinue | Stop-Process -Force
 EndClock

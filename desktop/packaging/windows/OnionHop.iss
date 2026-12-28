@@ -46,6 +46,7 @@ DisableDirPage=yes
 OutputBaseFilename={#SetupFile}
 SetupIconFile=..\..\src\OnionHop.App\Assets\OnionHop.ico
 UninstallDisplayIcon={app}\{#Program}
+UninstallDisplayName={#Name}
 WizardStyle=modern
 ShowLanguageDialog=auto
 Compression=lzma2/max

@@ -29,7 +29,7 @@ try {
   StartClock $Minutes
   $before = @(State)
   New-Item -ItemType Directory -Force $saved | Out-Null
-  Choose @{ "answeredFirstQuestions" = $true; "apps.rules" = $rules }
+  Choose @{ "answeredFirstQuestions" = $true; "apps.rules" = $rules; "protection.block" = $true }
   Quietly "install" (Get-Item "$setups/next/*.exe").FullName
   foreach ($turn in 1..3) {
     Say "== Turn $turn"
@@ -45,7 +45,7 @@ try {
   OpenNew
   ConnectComputer "the copy alone" "s4-copy-alone"
   ShutDown "of the copy alone"
-  AsBefore "at the end, but for the helper of the copy" $before "$ownData|^(file|folder) C:\\Program Files\\OnionHop(\\|\s|$)|^file of the helper "
+  AsBefore "at the end, but for the helper of the copy" $before "$ownData|^(file|folder) C:\\Program Files\\OnionHop(\\|\s|$)|^file of the helper |^service wintun: "
   Online "at the end"
 } catch { Check "the script reached its end" $true "$($_.Exception.Message) $($_.InvocationInfo.PositionMessage)" }
 Get-Process OnionHopV3 -ErrorAction SilentlyContinue | Stop-Process -Force

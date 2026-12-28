@@ -248,7 +248,8 @@ names it, and "Repair" removes it.
 `OnionHopV3.exe --disable-tor-only-mode` switches the Tor-only mode off, and `OnionHopV3.exe --remove-leftovers` lifts a block
 and takes away what else is left of a tunnel. Both open no window, end with 0 if nothing is left and with 1 if something is.
 They must run before the files are deleted, else nothing is left that can lift the block. The uninstaller of the setup asks
-before it goes on after a 1. It leaves the settings, the bridges and the files of Tor, and says where they are.
+before it goes on after a 1. It leaves the settings, the bridges and the files of Tor, and says where they are. The driver Wintun, which Windows keeps
+from the first tunnel on, stays too, because another VPN program can use it.
 
 ## Known limits
 
