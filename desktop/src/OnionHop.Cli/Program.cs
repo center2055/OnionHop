@@ -1,11 +1,13 @@
 using System.Reflection;
 using System.Text;
 using OnionHop.Cli;
+using OnionHop.Core.Covering;
 using OnionHop.Core.Log;
 using OnionHop.Core.Net;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Storage;
 using OnionHop.Platform;
+using OnionHop.Tunnel;
 
 try
 {
@@ -29,12 +31,10 @@ return await new CommandLine(new CommandLineParts(
     async () =>
     {
         using var computer = new ThisComputer(AppContext.BaseDirectory, isPreview, TimeProvider.System, _ => { });
-        await computer.Parts.SystemProxy.RestoreAsync();
-
-        // The system asks the user only if a tunnel or a block has been left.
         await using var helper = TunnelHost.OfThisComputer(TimeProvider.System);
-        return helper.Look() is { NeedsRepair: true } or { IsBlocked: true } ? await helper.RepairAsync(CancellationToken.None) : null;
+        return await EarlierSession.UndoAsync(computer.Parts.SystemProxy, helper, CancellationToken.None);
     },
+    () => OperatingSystem.IsWindows() ? TorOnlyMode.Read() : null,
     () => LanAddressFinder.ReadCards(),
     new Redactor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
     TimeProvider.System,

@@ -181,11 +181,18 @@ public sealed class ConnectionService : IAsyncDisposable
         return Current.CleanUpNeeded ? new Reason(ReasonCode.NotUndone, "The proxy of the system") : null;
     }
 
-    public async ValueTask DisposeAsync()
+    /// <summary>The user ends OnionHop, so this also lifts the block.</summary>
+    public ValueTask DisposeAsync() => EndAsync(leavesBlock: false);
+
+    /// <param name="leavesBlock">
+    /// A command line ends by itself when its connection has failed. Nobody has said then that programs may go out past Tor
+    /// (3.8.3), so the block of that connection stays.
+    /// </param>
+    public async ValueTask EndAsync(bool leavesBlock)
     {
         try
         {
-            await SendAsync(done => new Command.Disconnect(done, ForGood: true)).ConfigureAwait(false);
+            await SendAsync(done => new Command.Disconnect(done, ForGood: true, leavesBlock)).ConfigureAwait(false);
         }
         catch (ObjectDisposedException)
         {
@@ -294,7 +301,8 @@ public sealed class ConnectionService : IAsyncDisposable
                 _next = null;
                 _closing |= disconnect.ForGood;
                 _waitingForTheEnd.Add(disconnect.Gone);
-                Stop();
+                if (disconnect.LeavesBlock && _stop is null) Rest(new ConnectionState.Off());
+                else Stop();
                 break;
 
             case Command.News news:
@@ -548,7 +556,7 @@ public sealed class ConnectionService : IAsyncDisposable
 
         public sealed record LookAgain(TaskCompletionSource Heard) : Command;
 
-        public sealed record Disconnect(TaskCompletionSource Gone, bool ForGood) : Command;
+        public sealed record Disconnect(TaskCompletionSource Gone, bool ForGood, bool LeavesBlock = false) : Command;
 
         public sealed record CleanUp(TaskCompletionSource Done) : Command;
 

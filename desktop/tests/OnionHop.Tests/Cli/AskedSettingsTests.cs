@@ -48,9 +48,9 @@ public sealed class AskedSettingsTests
     }
 
     [Theory]
-    [InlineData("--mode tun", "protection.block=off", "")]
-    [InlineData("--mode tun", "protection.block=off;coverage.mode=apps", "")]
-    [InlineData("--mode tun --proxy-scope local", "protection.block=off", "--proxy-scope does not count with --mode tun: the tunnel carries all programs.")]
+    [InlineData("--mode tun", "", "")]
+    [InlineData("--mode tun", "coverage.mode=apps", "")]
+    [InlineData("--mode tun --proxy-scope local", "", "--proxy-scope does not count with --mode tun: the tunnel carries all programs.")]
     [InlineData("--mode proxy", "coverage.mode=computer", "")]
     public void With_a_tunnel_there_is_no_proxy_to_choose(string words, string saved, string note)
     {
@@ -59,13 +59,15 @@ public sealed class AskedSettingsTests
         Assert.Equal(note, string.Join('\n', asked.Notes));
     }
 
-    /// <summary>The command line of 3.13 had no block. Whoever expects one from the app has to know.</summary>
-    [Fact]
-    public void A_tunnel_from_the_command_line_blocks_nothing_and_says_so()
+    /// <summary>The command line of 3.13 had no block. In V4 it is the same as in the app, where it is on unless the user has switched it off.</summary>
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("protection.block=off", false)]
+    public void A_tunnel_from_the_command_line_blocks_as_the_saved_setting_says(string saved, bool blocks)
     {
-        var asked = Ask("--mode tun", "");
-        Assert.False(Request(asked).Block);
-        Assert.StartsWith("Nothing is blocked here", Assert.Single(asked.Notes), StringComparison.Ordinal);
+        var asked = Ask("--mode tun", saved);
+        Assert.Equal(blocks, Request(asked).Block);
+        Assert.Empty(asked.Notes);
     }
 
     /// <summary>A script must not suddenly need the rights of an administrator, but the user has to know that less goes through Tor.</summary>
@@ -233,7 +235,7 @@ public sealed class AskedSettingsTests
 
     [Theory]
     [InlineData("--tun-stack mixed", "--tun-stack counts only with --mode tun.")]
-    [InlineData("--tun-stack mixed --mode tun", "Nothing is blocked here while Tor or the tunnel is away. Programs can get out past Tor then.")]
+    [InlineData("--tun-stack mixed --mode tun", "")]
     [InlineData("--strict-exit-fingerprint off", "--strict-exit-fingerprint counts only with a relay (--exit-fingerprint).")]
     [InlineData("--strict-exit-fingerprint on", "")]
     [InlineData("--strict-exit-fingerprint off --exit-fingerprint " + Print, "")]

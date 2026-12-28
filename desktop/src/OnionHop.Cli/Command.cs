@@ -24,6 +24,7 @@ internal sealed record Command(string Name, ImmutableArray<string> OtherNames, s
         new("proxy", [], "<on|off>", "set or clear the proxy of the system while you are connected"),
         new("update-bridges", ["refresh-bridges"], "", "load new lists of public bridges, through Tor if you are connected"),
         new("scan", [], "<kind|custom> [count] [--use] [--json]", "test which bridges answer in this network, for example scan obfs4 50. custom: your own. --use: connect with those that answer"),
+        new("tor-only", ["toronly"], "<on|off|status>", "Windows: let only Tor reach the internet, also while disconnected (needs the rights of an administrator)"),
         new("json", [], "[on|off]", "one JSON object in each line instead of text"),
         new("logs", [], "[on|off]", "show what Tor and OnionHop say, without bridges and addresses"),
         new("version", ["-v", "--version"], "", "the version"),
@@ -37,7 +38,6 @@ internal sealed record Command(string Name, ImmutableArray<string> OtherNames, s
         Later("plan"),
         Later("config"),
         Later("deps", "dependencies"),
-        Later("tor-only", "toronly"),
         Later("clear", "cls"),
     ];
 

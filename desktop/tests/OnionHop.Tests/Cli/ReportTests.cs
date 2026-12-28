@@ -62,7 +62,6 @@ public sealed class ReportTests
             Connected via direct.  IP 192.0.2.7   SOCKS 127.0.0.1:9050   HTTP 127.0.0.1:9080
             ! Another program has changed the proxy of the system. Programs that use it do not go through Tor any more. Tor is at SOCKS 127.0.0.1:9050   HTTP 127.0.0.1:9080
             ! The chosen exit relay is gone, so another one is used until it is back.
-            ! A part of the block is missing, so something may get out past Tor.
             ! It is not certain that everything goes through the tunnel.
             ! Nothing goes through the tunnel.
             Programs go through the tunnel again.
@@ -77,13 +76,39 @@ public sealed class ReportTests
                 stands with { SystemProxyOn = false, Notices = ConnectionNotices.SystemProxyTakenAway },
                 stands with { SystemProxyOn = false, Notices = ConnectionNotices.SystemProxyTakenAway, Traffic = new TrafficCount(1, 1) },
                 stands with { Notices = ConnectionNotices.OtherExit },
-                stands with { Notices = ConnectionNotices.OtherExit | ConnectionNotices.BlockDamaged },
                 stands with { Tunnel = TunnelCarrying.NotSure },
                 stands with { Tunnel = TunnelCarrying.No },
                 stands with { Tunnel = TunnelCarrying.No, Traffic = new TrafficCount(1, 1) },
                 stands with { Tunnel = TunnelCarrying.Yes },
                 stands with { Tunnel = TunnelCarrying.Yes, Traffic = new TrafficCount(1, 1) },
                 Of(new ConnectionState.Failed(FailureReport.Of(new Reason(ReasonCode.TunnelStopped))))).Split('\n').Skip(1).Aggregate((a, b) => $"{a}\n{b}"));
+    }
+
+    /// <summary>The block is not said to stand before all of it does, and what follows from it is said each time.</summary>
+    [Fact]
+    public void The_block_is_told_from_the_first_moment_until_the_user_lifts_it()
+    {
+        var waits = Of(new ConnectionState.Preparing(PrepareStep.Files)) with { TrafficBlocked = true };
+        var hole = waits with { TrafficBlocked = false, Notices = ConnectionNotices.BlockDamaged | ConnectionNotices.BlockWasDamaged };
+        var failed = Of(new ConnectionState.Failed(FailureReport.Of(new Reason(ReasonCode.TunnelStopped)))) with { TrafficBlocked = true };
+        Assert.Equal(
+            """
+            The block stands: nothing reaches the internet past the tunnel.
+            Preparing Tor...
+            ! A part of the block is missing, so something may get out past Tor.
+            ! A part of the block was missing. It is whole again, but something may have got out past Tor until then.
+            ! Not connected. The tunnel ended by itself.
+            ! The block stays, so that nothing gets out past Tor by surprise. This computer has no internet. The command disconnect lifts it.
+            The block is lifted.
+            The connection is over.
+            """.ReplaceLineEndings("\n"),
+            Told(waits, hole, waits with { Notices = ConnectionNotices.BlockWasDamaged }, failed, Of(new ConnectionState.Off())));
+
+        var some = failed with { BlocksOnlyApps = true };
+        Assert.Contains("! The block stays, so that nothing gets out past Tor by surprise. The chosen programs have no internet, and no program can look up websites. The command disconnect lifts it.", Told(some), StringComparison.Ordinal);
+        Assert.StartsWith("The block stands: the chosen programs get out only through the tunnel.\n", Told(some), StringComparison.Ordinal);
+        Assert.Contains("  Block       : on, for the chosen programs", TextReport.Dashboard(some, Noon));
+        Assert.DoesNotContain(TextReport.Dashboard(hole, Noon), line => line.StartsWith("  Block", StringComparison.Ordinal));
     }
 
     /// <summary>It is known before the first data comes. A connection that is made again says nothing new.</summary>

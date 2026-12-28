@@ -25,7 +25,8 @@ internal static class HelpText
         "",
         "It ends with 0 after a connection that you ended, 1 if something did not work, also if the proxy of the system could",
         "not be put back, 2 after a typing mistake and 130 if you stopped it before it was connected. A service should not",
-        "start it again after 2.",
+        "start it again after 2. After 1 the block of a tunnel can still stand, so that nothing gets out past Tor by surprise:",
+        $"`{Program} disconnect` lifts it.",
     ];
 
     /// <summary>Null: there is no such command.</summary>

@@ -18,16 +18,39 @@ public sealed class CommandLineTunnelTests : IAsyncLifetime
     public ValueTask DisposeAsync() => _bench.DisposeAsync();
 
     [Fact]
-    public async Task A_tunnel_says_what_it_covers_and_what_goes_on_past_it()
+    public async Task A_tunnel_without_the_block_says_what_it_covers_and_what_goes_on_past_it_83()
     {
+        await SwitchBlockOffAsync();
         Assert.Equal(ExitCodes.Success, await _bench.RunAsync("connect", "--mode", "tun", "--hold", "off"));
 
         Assert.Contains("The tunnel leads all programs into Tor. What Tor cannot carry, such as calls and some games, is stopped.\n", _bench.Output, StringComparison.Ordinal);
         Assert.Contains("Devices in your own network are reached directly.\n", _bench.Output, StringComparison.Ordinal);
-        Assert.Contains("Nothing is blocked here while Tor or the tunnel is away.", _bench.Errors, StringComparison.Ordinal);
+        Assert.Contains("can still get past the tunnel.\n", _bench.Output, StringComparison.Ordinal);
         Assert.Contains("Programs that were online before can keep their old connections past Tor.", _bench.Errors, StringComparison.Ordinal);
         Assert.Contains("start tunnel", _bench.Calls.All);
         Assert.DoesNotContain(_bench.Calls.All, call => call.Contains("block", StringComparison.Ordinal) || call.StartsWith("set proxy", StringComparison.Ordinal));
+    }
+
+    /// <summary>The block cuts them, so nobody has to close a program.</summary>
+    [Fact]
+    public async Task With_the_block_no_old_connection_goes_on_past_Tor_83()
+    {
+        Assert.Equal(ExitCodes.Success, await _bench.RunAsync("connect", "--mode", "tun", "--hold", "off"));
+
+        Assert.Contains("start tunnel with block", _bench.Calls.All);
+        Assert.DoesNotContain("get past the tunnel", _bench.Output, StringComparison.Ordinal);
+        Assert.Empty(_bench.Errors);
+    }
+
+    [Fact]
+    public void With_the_Tor_only_mode_no_rule_leads_past_Tor_94()
+    {
+        var request = Request(new Coverage.WholeComputer([new(new AppMatcher(MatchKind.Name, "steam.exe"), TrafficPath.Direct)])) with { Block = true };
+
+        var said = string.Join('\n', TunnelSentences.Of(request, isTorOnly: true));
+
+        Assert.DoesNotContain("steam.exe", said, StringComparison.Ordinal);
+        Assert.Contains("Tor-only mode is on, so nothing goes past Tor, whatever your settings say.", said, StringComparison.Ordinal);
     }
 
     /// <summary>Two lines below each other must not say that it is not certain and that it is.</summary>
@@ -112,6 +135,8 @@ public sealed class CommandLineTunnelTests : IAsyncLifetime
         Assert.Equal(ExitCodes.Success, await run.InTimeAsync());
         Assert.DoesNotContain("`onionhop disconnect`", _bench.Errors, StringComparison.Ordinal);
     }
+
+    private Task SwitchBlockOffAsync() => File.WriteAllTextAsync(Path.Combine(_bench.Folder, SettingsFiles.Preferences), """{"protection.block":"off"}""");
 
     private static ConnectionRequest Request(Coverage coverage) =>
         RequestFrom.Settings(AskedSettingsTests.New, OwnBridges.Empty, () => []).Request with { Coverage = coverage };
