@@ -64,6 +64,7 @@ public sealed class ReportTests
             Connected via direct.  IP 192.0.2.7   SOCKS 127.0.0.1:9050   HTTP 127.0.0.1:9080
             ! Another program has changed the proxy of the system. Programs that use it do not go through Tor any more. Tor is at SOCKS 127.0.0.1:9050   HTTP 127.0.0.1:9080
             ! The chosen exit relay is gone, so another one is used until it is back.
+            ! Some rules for sites do nothing now, because their lists are missing or broken: geoip-de. OnionHop loads them through Tor. They count from the next connect on.
             ! It is not certain that everything goes through the tunnel.
             ! Nothing goes through the tunnel.
             Programs go through the tunnel again.
@@ -78,6 +79,7 @@ public sealed class ReportTests
                 stands with { SystemProxyOn = false, Notices = ConnectionNotices.SystemProxyTakenAway },
                 stands with { SystemProxyOn = false, Notices = ConnectionNotices.SystemProxyTakenAway, Traffic = new TrafficCount(1, 1) },
                 stands with { Notices = ConnectionNotices.OtherExit },
+                stands with { ListsLeftOut = ["geoip-de"] },
                 stands with { Tunnel = TunnelCarrying.NotSure },
                 stands with { Tunnel = TunnelCarrying.No },
                 stands with { Tunnel = TunnelCarrying.No, Traffic = new TrafficCount(1, 1) },

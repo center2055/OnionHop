@@ -53,9 +53,6 @@ internal static class Sentences
             WhyUnused.AmpCacheHasItsFront => $"{name} count only for meek: the AMP cache works only with a front of its own.",
             WhyUnused.NoSnowflakeThroughHttpsProxy => "Snowflake is not tried, because it cannot go through an HTTPS proxy.",
             WhyUnused.ArtiHopDecides => $"{name} does not count with ArtiHop, which decides that by itself.",
-            WhyUnused.ListsComeLater => unused.Setting == SettingsRegistry.Sites
-                ? "Your rules for whole countries and kinds of sites do nothing yet: this preview has no lists for them."
-                : $"{name} does nothing yet: this preview has no lists of the sites of a country.",
             WhyUnused.NeedsTunnel => $"{name} would need a tunnel. Here only programs that use the proxy go through Tor.",
             _ => $"{name} does not count until your country is set.",
         };

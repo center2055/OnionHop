@@ -37,6 +37,9 @@ public abstract record WebWay
         /// <summary>For the lists of bridges, by whoever asks for them.</summary>
         public static ThroughTor ForLists(int socksPort) => new(socksPort, "onionhop", "lists");
 
+        /// <summary>For the lists of the sites of a country or a kind.</summary>
+        public static ThroughTor ForSiteLists(int socksPort) => new(socksPort, "onionhop", "sites");
+
         /// <summary>For the question whether there is a newer OnionHop.</summary>
         public static ThroughTor ForUpdates(int socksPort) => new(socksPort, "onionhop", "updates");
 

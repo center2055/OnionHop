@@ -132,6 +132,8 @@ internal sealed partial class TunnelKeeper : IAsyncDisposable
             _isTorReady = false;
         }
 
+        // The helper adds those that cannot be read before it says that the tunnel stands.
+        _tell(now => now with { ListsLeftOut = [.. plan.Sites.Where(site => site.Lists.IsEmpty).Select(site => SiteList.NameFor(site.Kind, site.Value)).OfType<string>()] });
         if (await _parts.Host.StartAsync(plan, request.Block, cancel).ConfigureAwait(false) is { } problem) return problem;
         if (before is { Request.Block: true } && !request.Block && await ReleaseAsync().ConfigureAwait(false) is { } closed) return closed;
 
@@ -235,7 +237,7 @@ internal sealed partial class TunnelKeeper : IAsyncDisposable
             throw new ReasonException(problem);
         }
 
-        _tell(now => (keeps ? now : now.WithBlock(BlockState.Off, onlyApps: false)) with { Tunnel = TunnelCarrying.NotApplicable });
+        _tell(now => (keeps ? now : now.WithBlock(BlockState.Off, onlyApps: false)) with { Tunnel = TunnelCarrying.NotApplicable, ListsLeftOut = [] });
     }
 
     public async ValueTask DisposeAsync()
@@ -350,6 +352,7 @@ internal sealed partial class TunnelKeeper : IAsyncDisposable
 
             case HelperEvent.ListLeftOut(var name):
                 _log($"The tunnel runs without the list {name}, because it could not be read");
+                _tell(now => now with { ListsLeftOut = [.. now.ListsLeftOut.Union([name])] });
                 break;
 
             // A helper that has just started has put back what an earlier one had left. What it could not it says next.

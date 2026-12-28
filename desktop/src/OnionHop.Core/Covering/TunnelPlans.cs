@@ -12,7 +12,8 @@ namespace OnionHop.Core.Covering;
 /// <param name="ownProgram">OnionHop itself, as it was started.</param>
 /// <param name="realPath">Without links and as the disk writes it.</param>
 /// <param name="system">Decides about the names of the engines.</param>
-internal sealed class TunnelPlans(string ownProgram, Func<string, string> realPath, SystemKind system)
+/// <param name="listOf">See <see cref="PlanFacts"/>.</param>
+internal sealed class TunnelPlans(string ownProgram, Func<string, string> realPath, SystemKind system, Func<SiteRule, SiteList?> listOf)
 {
     /// <summary>
     /// A site that every Tor reaches and that shows nobody their address: every program that opens it goes through Tor, also
@@ -40,7 +41,7 @@ internal sealed class TunnelPlans(string ownProgram, Func<string, string> realPa
         lock (_lock)
         {
             _epoch = NextEpoch(Path.Combine(needs.Folders.Root, EpochFile));
-            return TunnelPlanner.Plan(needs, new PlanFacts(ProgramsIn(needs.Folders), LoginOf, _check, (byte)_epoch.Value));
+            return TunnelPlanner.Plan(needs, new PlanFacts(ProgramsIn(needs.Folders), LoginOf, _check, (byte)_epoch.Value, listOf));
         }
     }
 

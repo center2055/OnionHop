@@ -21,6 +21,7 @@ public sealed class StoredFilesTests : IDisposable
         Put(Settings, "preferences.json", "preferences.json.last-good", "bridges.json.broken", "secrets.json", "secrets.json.new", "secrets.json.last-good", "write.lock", "crash-report.txt");
         Put(Path.Combine(Programs, "tor-data-4", "keys"), "state");
         Put(Path.Combine(Programs, "tor-data-4-2"), "state");
+        Put(Path.Combine(Settings, "site-lists"), "geoip-de.srs");
         Put(Settings, "settings.json", "saved-bridges.json", "onion-services.json", "system-proxy-before.txt");
         Put(Path.Combine(Programs, "tor-data"), "state");
         Put(Path.Combine(Programs, "tor-data-40"), "of somebody else");
@@ -29,6 +30,7 @@ public sealed class StoredFilesTests : IDisposable
         Assert.Empty(StoredFiles.Delete(Settings, Programs));
 
         Assert.Equal(["onion-services.json", "saved-bridges.json", "settings.json", "system-proxy-before.txt"], Names(Directory.GetFiles(Settings)));
+        Assert.Empty(Directory.GetDirectories(Settings));
         Assert.Equal(["tor", "tor-data", "tor-data-40"], Names(Directory.GetDirectories(Programs)));
     }
 

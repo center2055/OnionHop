@@ -93,7 +93,9 @@ internal sealed class Watcher : IAsyncDisposable
 
         // What has happened until now comes first. The tunnel can be gone again already.
         if (await HearAllAsync().ConfigureAwait(false) is { } early) return early;
-        _renewal = _run.Parts.Bridges.KeepFresh(_request.Expert.SocksPort, _run.Ways.Country, _over.Token);
+        _renewal = Task.WhenAll(
+            _run.Parts.Bridges.KeepFresh(_request.Expert.SocksPort, _run.Ways.Country, _over.Token),
+            _run.Parts.Tunnel.KeepLists(_request.Expert.SocksPort, _request.Sites, _over.Token));
         ShowLink();
         if (_look is null && _nextLook == default && !_isTunnelAway) BeginLook(cancel => _check.RunAsync(_link, _request.Expert.SocksPort, _link.Seen?.Check, _link.Seen?.Route, cancel));
         var tick = clock.WaitForNextTickAsync(_over.Token).AsTask();

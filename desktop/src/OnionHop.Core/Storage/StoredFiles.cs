@@ -23,7 +23,7 @@ public static class StoredFiles
     {
         var left = ImmutableArray.CreateBuilder<string>();
         foreach (var file in Names.SelectMany(SafeFile.AllOf).Append(FolderLock.Name)) Try(Path.Combine(settingsFolder, file), File.Delete);
-        foreach (var folder in TorDataIn(programsFolder)) Try(folder, path => Directory.Delete(path, recursive: true));
+        foreach (var folder in TorDataIn(programsFolder).Append(Path.Combine(settingsFolder, Contracts.Folders.SiteLists))) Try(folder, path => Directory.Delete(path, recursive: true));
         return left.ToImmutable();
 
         void Try(string path, Action<string> delete)

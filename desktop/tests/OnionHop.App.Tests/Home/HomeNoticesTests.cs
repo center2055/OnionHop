@@ -183,23 +183,20 @@ public sealed class HomeNoticesTests
         Assert.Equal((Open, "Other apps connect without Tor."), (on.Sentence, on.Note));
     }
 
-    /// <summary>The lists come with step 22. Until then such a site goes through Tor like all others, so nothing may say that it goes past it.</summary>
+    /// <summary>Without its list such a site goes through Tor like all others, so nothing may say that it goes past it (#68).</summary>
     [Fact]
-    public void Rules_that_need_a_list_are_said_to_do_nothing_yet()
+    public void Rules_whose_list_is_missing_are_said_to_do_nothing_68()
     {
-        const string Later = "Your rules for whole countries and kinds of websites do nothing yet.";
+        const string Later = "Some rules for websites do nothing now, because a list is missing. The page Apps says which.";
         var settings = Homes.Settings(CoverageMode.Computer).With(SettingsRegistry.Sites, [new SiteRule(SiteKind.Country, "ir", TrafficPath.Direct)]).With(SettingsRegistry.MyCountryDirect, true).With(SettingsRegistry.BridgeCountry, "IR");
-        var facts = Homes.Facts with { Unused = [new UnusedSetting(SettingsRegistry.Sites, WhyUnused.ListsComeLater)] };
+        var without = Homes.Connected(All) with { ListsLeftOut = ["geoip-ir"] };
 
-        var home = Homes.Show(Homes.Connected(All), settings, facts: facts);
+        var home = Homes.Show(without, settings);
         Assert.Equal(("Your computer goes through Tor", Later, ""), (home.Headline, home.Sentence, home.Note));
 
         // A single website needs no list.
-        var one = Homes.Show(Homes.Connected(All), settings.With(SettingsRegistry.Sites, [new SiteRule(SiteKind.Domain, "example.org", TrafficPath.Direct)]), facts: facts);
+        var one = Homes.Show(without, settings.With(SettingsRegistry.Sites, [new SiteRule(SiteKind.Domain, "example.org", TrafficPath.Direct)]));
         Assert.Equal(("Your computer uses Tor, except for some websites", Later), (one.Headline, one.Sentence));
-
-        // With the browser alone another sentence says that they do not count.
-        Assert.DoesNotContain(Later, Homes.Show(Homes.Connected(), facts: facts).Sentence, StringComparison.Ordinal);
     }
 
     /// <summary>The engine keeps the promise of the block only as long as it stands in one piece.</summary>

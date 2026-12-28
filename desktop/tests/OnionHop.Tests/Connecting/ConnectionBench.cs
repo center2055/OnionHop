@@ -133,6 +133,8 @@ internal sealed class ConnectionBench : IAsyncDisposable
 
     public ImmutableArray<AppRoute> TunnelApps { get; set; } = [];
 
+    public ImmutableArray<SiteRoute> TunnelSites { get; set; } = [];
+
     /// <summary>Why there can be no plan.</summary>
     public Reason? TunnelProblem { get; set; }
 
@@ -328,7 +330,7 @@ internal sealed class ConnectionBench : IAsyncDisposable
         if (TunnelProblem is not null) throw new ReasonException(TunnelProblem);
         var tor = new IPEndPoint(IPAddress.Loopback, needs.Request.Expert.SocksPort);
         return new RoutingPlan(
-            needs.Request.Coverage is Coverage.WholeComputer ? TrafficPath.Tor : TrafficPath.Direct, tor, null, TunnelApps, [], [], needs.WithSnowflake, [],
+            needs.Request.Coverage is Coverage.WholeComputer ? TrafficPath.Tor : TrafficPath.Direct, tor, null, TunnelApps, TunnelSites, [], needs.WithSnowflake, [],
             new NamePlan(tor, needs.EndingsAtHome, needs.EngineNames), new TunnelCheck("check.example", 443, "check"), needs.Request.AllowHomeNetwork, 0, needs.Request.Expert.Tunnel);
     }
 

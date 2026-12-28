@@ -35,6 +35,12 @@ public sealed record Snapshot(
     /// </summary>
     public bool BlocksOnlyApps { get; init; }
 
+    /// <summary>
+    /// The lists of websites that the tunnel goes without, because they are missing or broken, by <see cref="SiteList.NameFor"/>.
+    /// Their rules do nothing, so these websites go the way of the program that asks (#68).
+    /// </summary>
+    public ImmutableArray<string> ListsLeftOut { get; init; } = [];
+
     /// <summary>The Windows firewall lets only Tor out, connected or not (#94). Then nothing is led past Tor, whatever the rules say.</summary>
     public TorOnlyState TorOnly { get; init; }
 

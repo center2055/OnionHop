@@ -141,7 +141,7 @@ public static class PlanCheck
         SiteKind.Domain => IsDomain(value),
         SiteKind.AddressRange => IsAddressRange(value),
         SiteKind.Country => value.Length == 2 && value.All(char.IsAsciiLetter),
-        SiteKind.Category => value is { Length: > 0 and <= MaxListNameLength } && value.All(IsListLetter),
+        SiteKind.Category => value is { Length: > 0 } && IsListName(SiteList.NameFor(kind, value)!, kind),
         _ => false,
     };
 
@@ -191,7 +191,7 @@ public static class PlanCheck
 
     /// <summary>The beginning says what is in the list. It also keeps away names such as "con", which Windows takes for a device.</summary>
     private static bool IsListName(string name, SiteKind kind) =>
-        name is { Length: <= MaxListNameLength } && name.StartsWith(kind == SiteKind.Country ? "geoip-" : "geosite-", StringComparison.Ordinal) && name.All(IsListLetter);
+        name is { Length: <= MaxListNameLength } && name.StartsWith(SiteList.NameFor(kind, "")!, StringComparison.Ordinal) && name.All(IsListLetter);
 
     private static bool IsListLetter(char letter) => char.IsAsciiLetterLower(letter) || char.IsAsciiDigit(letter) || letter == '-';
 

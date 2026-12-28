@@ -60,7 +60,7 @@ public sealed class TunnelPlansTests : IDisposable
     {
         var folders = new EngineFolders(_root);
         var own = Path.Combine(_root, "OnionHop.exe");
-        var plan = new TunnelPlans(own, path => path.Contains("artihop", StringComparison.Ordinal) ? throw new FileNotFoundException() : path.Replace("tor.exe", "TOR.exe", StringComparison.Ordinal), SystemKind.Windows).Next(Needs());
+        var plan = new TunnelPlans(own, path => path.Contains("artihop", StringComparison.Ordinal) ? throw new FileNotFoundException() : path.Replace("tor.exe", "TOR.exe", StringComparison.Ordinal), SystemKind.Windows, _ => null).Next(Needs());
 
         Assert.Equal(
             [
@@ -70,7 +70,7 @@ public sealed class TunnelPlansTests : IDisposable
             plan.EnginePaths);
     }
 
-    private static TunnelPlans Plans() => new(Path.GetFullPath("OnionHop"), path => path, SystemKind.Windows);
+    private static TunnelPlans Plans() => new(Path.GetFullPath("OnionHop"), path => path, SystemKind.Windows, _ => null);
 
     private TunnelNeeds Needs(params ImmutableArray<string> apps) => new(
         ConnectionBench.Whole with { Coverage = new Coverage.WholeComputer([.. apps.Select(name => new AppRule(new AppMatcher(MatchKind.Name, name), TrafficPath.Tor))]) },

@@ -29,4 +29,12 @@ public sealed record SiteList(string Name, ReadOnlyMemory<byte> Content)
 {
     /// <summary>The largest list in December 2026 has 0.17 MB.</summary>
     public const int MaxBytes = 1024 * 1024;
+
+    /// <summary>The list that belongs to a country or a category, as the public collection calls it. Null: this kind needs none.</summary>
+    public static string? NameFor(SiteKind kind, string value) => kind switch
+    {
+        SiteKind.Country => $"geoip-{value.ToLowerInvariant()}",
+        SiteKind.Category => $"geosite-{value}",
+        _ => null,
+    };
 }

@@ -6,6 +6,7 @@ using OnionHop.Core.Planning;
 using OnionHop.Core.Relays;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
+using OnionHop.Core.Sites;
 
 namespace OnionHop.Core.Storage;
 
@@ -18,8 +19,9 @@ public sealed class UserData : IAsyncDisposable
     private readonly SafeFile _window;
     private readonly SecretsFile _secrets;
 
-    private UserData(ImmutableArray<SafeFile> files, SafeFile window, SecretsFile secrets, NetworkMemoryFile networks, Store<SavedLists> publicBridges, Store<RelayList> relays, Store<AppSettings> settings, Store<OwnBridges> bridges, Store<OnionAddresses> onions)
+    private UserData(ImmutableArray<SafeFile> files, SafeFile window, SecretsFile secrets, NetworkMemoryFile networks, SiteLists siteLists, Store<SavedLists> publicBridges, Store<RelayList> relays, Store<AppSettings> settings, Store<OwnBridges> bridges, Store<OnionAddresses> onions)
     {
+        SiteLists = siteLists;
         _files = files;
         ClosedFiles = [.. files.Where(file => file.IsClosed).Select(file => file.Name)];
         _window = window;
@@ -40,6 +42,9 @@ public sealed class UserData : IAsyncDisposable
 
     /// <summary>The last list that a Tor has told. Only a copy too, like <see cref="PublicBridges"/>.</summary>
     public Store<RelayList> Relays { get; }
+
+    /// <summary>For the rules for a country or a kind of websites. Copies as well.</summary>
+    public SiteLists SiteLists { get; }
 
     /// <summary>Names of files that were damaged. Their last good content is used if there was one.</summary>
     public ImmutableArray<string> DamagedFiles => [.. _files.Where(file => file.WasDamaged).Select(file => file.Name)];
@@ -107,7 +112,7 @@ public sealed class UserData : IAsyncDisposable
         var publicBridges = new Store<SavedLists>(turns, SavedLists.Empty, () => publicFile.Read(SavedLists.FromJson), value => publicFile.Write(value.ToJson()), log);
         var relaysFile = File(Contracts.SettingsFiles.Relays);
         var relays = new Store<RelayList>(turns, RelayList.None, () => relaysFile.Read(RelayList.Parse), value => relaysFile.Write(value.ToText()), log);
-        return new UserData(files, window, secrets, networks, publicBridges, relays, settings, bridges, onions);
+        return new UserData(files, window, secrets, networks, new SiteLists(Path.Combine(folder, Contracts.Folders.SiteLists), time, log), publicBridges, relays, settings, bridges, onions);
     }
 
     /// <summary>Settings and ids of onion addresses whose secret is there but cannot be opened, so the user has to enter it again.</summary>

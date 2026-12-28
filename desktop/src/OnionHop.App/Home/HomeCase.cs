@@ -98,14 +98,14 @@ internal sealed record HomeCase(Snapshot Now, AppSettings Settings, HomeFacts Fa
 
     /// <summary>With Tor-only mode nothing is led past Tor, whatever the rules say.</summary>
     public bool HasDirectSites => IsInTunnel && Now.TorOnly == TorOnlyState.Off
-        && (Settings.Get(SettingsRegistry.Sites).Any(rule => rule.Path == TrafficPath.Direct && (!LacksLists || rule.Kind is SiteKind.Domain or SiteKind.AddressRange))
-            || (Settings.Get(SettingsRegistry.MyCountryDirect) && Settings.Get(SettingsRegistry.BridgeCountry) is not null && !LacksLists));
+        && (Settings.Get(SettingsRegistry.Sites).Any(rule => rule.Path == TrafficPath.Direct && HasList(rule.Kind, rule.Value))
+            || (Settings.Get(SettingsRegistry.MyCountryDirect) && Settings.Get(SettingsRegistry.BridgeCountry) is { } country && HasList(SiteKind.Country, country)));
 
     /// <summary>The rules for websites are left out, because only a tunnel sees where a program goes.</summary>
     public bool HasUnusedSites => Facts.Unused.Any(unused => unused.Why == WhyUnused.NeedsTunnel);
 
-    /// <summary>The rules for whole countries and kinds of websites do nothing yet, so nothing goes past Tor because of them either.</summary>
-    public bool LacksLists => Facts.Unused.Any(unused => unused.Why == WhyUnused.ListsComeLater);
+    /// <summary>Some rules for whole countries and kinds of websites do nothing, so nothing goes past Tor because of them either (#68).</summary>
+    public bool LacksLists => !Now.ListsLeftOut.IsEmpty;
 
     /// <summary>The block also stands while connected, but as long as the tunnel does too it stops nothing that anybody wants.</summary>
     public bool IsBlocked => Now.TrafficBlocked && (!IsOn || IsTunnelAway);
@@ -153,6 +153,8 @@ internal sealed record HomeCase(Snapshot Now, AppSettings Settings, HomeFacts Fa
     public bool WasOnlyDirect => Now.Attempts.IsEmpty
         ? Settings.Get(SettingsRegistry.Bridges) == BridgeUse.Never
         : Now.Attempts.All(attempt => attempt.Way.Transport == Transport.Direct);
+
+    private bool HasList(SiteKind kind, string value) => SiteList.NameFor(kind, value) is not { } name || !Now.ListsLeftOut.Contains(name);
 
     private IEnumerable<AppRule> Rules => Now.Coverage switch
     {

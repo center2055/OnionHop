@@ -11,7 +11,8 @@ namespace OnionHop.Core.Covering;
 /// <param name="LoginOf">The login of one program at Tor's port. The same for the whole connection.</param>
 /// <param name="Check">The site that OnionHop asks for.</param>
 /// <param name="FakeAddressEpoch">Another one at every start.</param>
-internal sealed record PlanFacts(ImmutableArray<string> EnginePaths, Func<AppMatcher, string> LoginOf, TunnelCheck Check, byte FakeAddressEpoch);
+/// <param name="ListOf">The list that a rule for a country or a kind of websites needs. Null: it needs none, or it is not here.</param>
+internal sealed record PlanFacts(ImmutableArray<string> EnginePaths, Func<AppMatcher, string> LoginOf, TunnelCheck Check, byte FakeAddressEpoch, Func<SiteRule, SiteList?> ListOf);
 
 /// <summary>Turns what the user wants and what the network says into the plan of the tunnel. Asks nobody and changes nothing.</summary>
 internal static class TunnelPlanner
@@ -42,9 +43,7 @@ internal static class TunnelPlanner
             TorSocks: new IPEndPoint(IPAddress.Loopback, request.Expert.SocksPort),
             OnionProxyPort: null,
             Apps: [.. AppsOf(request.Coverage).Select(rule => new AppRoute(rule.App, rule.Path, rule.Path == TrafficPath.Tor ? facts.LoginOf(rule.App) : null))],
-
-            // The lists of the addresses of a country and of the sites of a kind come with step 22. Until then such a rule does nothing.
-            Sites: [.. request.Sites.Select(rule => new SiteRoute(rule.Kind, rule.Value, rule.Path, []))],
+            Sites: WithLists(request.Sites, facts.ListOf),
             facts.EnginePaths,
             EngineUdp: needs.WithSnowflake,
             AlwaysDirect: proxyAddress is null ? [] : [proxyAddress],
@@ -54,6 +53,22 @@ internal static class TunnelPlanner
             facts.FakeAddressEpoch,
             request.Expert.Tunnel);
         return PlanCheck.Check(plan) is { } wrong ? throw new ReasonException(new Reason(ReasonCode.TunnelStartFailed, $"The plan is refused: {wrong}")) : plan;
+    }
+
+    /// <summary>A list that is missing, or that is too much with the others, is left out. Its rule then does nothing (#68).</summary>
+    private static ImmutableArray<SiteRoute> WithLists(ImmutableArray<SiteRule> rules, Func<SiteRule, SiteList?> listOf)
+    {
+        var room = PlanCheck.MaxBytesOfAllLists;
+        var sites = ImmutableArray.CreateBuilder<SiteRoute>(rules.Length);
+        foreach (var rule in rules)
+        {
+            var list = listOf(rule);
+            if (list?.Content.Length > room) list = null;
+            room -= list?.Content.Length ?? 0;
+            sites.Add(new SiteRoute(rule.Kind, rule.Value, rule.Path, list is null ? [] : [list]));
+        }
+
+        return sites.MoveToImmutable();
     }
 
     private static ImmutableArray<AppRule> AppsOf(Coverage coverage) => coverage switch

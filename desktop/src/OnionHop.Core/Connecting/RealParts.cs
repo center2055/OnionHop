@@ -7,6 +7,7 @@ using OnionHop.Core.Net;
 using OnionHop.Core.Planning;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Storage;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Core.Connecting;
 
@@ -21,7 +22,11 @@ internal static class RealParts
     public static ConnectionParts Of(ComputerParts computer, UserData data, BridgeSupply supply, ITunnelHost helper, RouteClient web)
     {
         var (time, log) = (computer.Time, computer.Log);
-        var plans = new TunnelPlans(computer.OwnProgram, computer.RealPath, Systems.Current);
+        var plans = new TunnelPlans(computer.OwnProgram, computer.RealPath, Systems.Current, data.SiteLists.ListOf);
+        helper.Happened += said =>
+        {
+            if (said is HelperEvent.ListLeftOut(var name)) data.SiteLists.Doubt(name);
+        };
         return new ConnectionParts
         {
             IsOldVersionOpen = computer.IsOldVersionOpen,
@@ -44,7 +49,11 @@ internal static class RealParts
                 plans.ProgramsIn,
                 plans.Next,
                 new TunnelProof(web.AskAsync, time, log).RunAsync,
-                request => TunnelPlanner.WhyNot(request, Systems.Current, computer.CanBlock())) { Detail = computer.Detail },
+                request => TunnelPlanner.WhyNot(request, Systems.Current, computer.CanBlock()))
+            {
+                Detail = computer.Detail,
+                KeepLists = (port, rules, end) => data.SiteLists.KeepFreshAsync(web.AskAsync, WebWay.ThroughTor.ForSiteLists(port), rules, end),
+            },
             Time = time,
             Random = Random.Shared,
             Log = log,

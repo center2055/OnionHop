@@ -378,7 +378,7 @@
   "home.wereOutside": "Deine Apps waren kurz ohne Tor online. Starte sie neu, damit nichts ohne Tor bleibt.",
   "home.foreignProxy": "Ein anderer Proxy im System kann Apps an Tor vorbeiführen. Schalte ihn besser aus.",
   "home.onlyOldIp": "Dein System lässt den Tunnel nur IPv4 nutzen. Die meisten Websites laden trotzdem.",
-  "home.listsLater": "Deine Regeln für ganze Länder und Arten von Websites wirken noch nicht.",
+  "home.listsLeftOut": "Einige Regeln für Websites wirken gerade nicht, weil eine Liste fehlt. Welche, steht auf der Seite Apps.",
   "home.notTaken": "{0}. Die Verbindung läuft weiter wie bisher.",
   "home.later": "„{0}“ kommt erst in einer späteren Version",
   "home.hole": "Ein Teil der Sperre fehlt. Es kann etwas an Tor vorbeigehen.",

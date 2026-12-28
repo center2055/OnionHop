@@ -219,5 +219,28 @@ public sealed class ConnectionTunnelTests
         Assert.DoesNotContain("too late", bench.Log);
     }
 
+    /// <summary>Whoever shows the rules has to know which of them do nothing (#68).</summary>
+    [Fact]
+    public async Task A_missing_and_a_broken_list_stop_no_connect_and_stand_in_the_state_68()
+    {
+        await using var bench = new ConnectionBench();
+        bench.TunnelSites =
+        [
+            new(SiteKind.Domain, "bank.example", TrafficPath.Direct, []),
+            new(SiteKind.Country, "de", TrafficPath.Direct, []),
+            new(SiteKind.Country, "at", TrafficPath.Direct, [new("geoip-at", new byte[] { 1 })]),
+            new(SiteKind.Category, "ads", TrafficPath.Blocked, [new("geosite-ads", new byte[] { 1 })]),
+        ];
+        bench.Helper.OnCall = (call, _) =>
+        {
+            if (call == "start tunnel") bench.Helper.Say(new HelperEvent.ListLeftOut("geosite-ads"));
+            return Task.CompletedTask;
+        };
+
+        Assert.Equal(["geoip-de", "geosite-ads"], (await bench.ConnectedAsync(ConnectionBench.Whole)).ListsLeftOut);
+        await bench.DisconnectAsync();
+        Assert.Empty(bench.Service.Current.ListsLeftOut);
+    }
+
     private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.On, false, TorOnlyState.Off));
 }

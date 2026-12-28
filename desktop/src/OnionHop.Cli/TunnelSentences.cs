@@ -13,7 +13,8 @@ internal static class TunnelSentences
     /// <param name="request">What the tunnel was made for.</param>
     /// <param name="isCertain">Else somebody else has said that it is not, and nothing here may sound as if all were well.</param>
     /// <param name="isTorOnly">Then the tunnel leads nothing past Tor, whatever was asked for.</param>
-    public static IEnumerable<string> Of(ConnectionRequest request, bool isCertain = true, bool isTorOnly = false)
+    /// <param name="listsLeftOut">The rules that need them do nothing. Whoever tells the state says so.</param>
+    public static IEnumerable<string> Of(ConnectionRequest request, bool isCertain = true, bool isTorOnly = false, IReadOnlyCollection<string>? listsLeftOut = null)
     {
         if (isTorOnly) request = request.WithoutDirect();
         var apps = request.Coverage switch
@@ -35,8 +36,7 @@ internal static class TunnelSentences
                 yield break;
         }
 
-        // A list that is not here yet has been said before the connect.
-        var sites = request.Sites.Where(rule => rule.Kind is SiteKind.Domain or SiteKind.AddressRange).ToList();
+        var sites = request.Sites.Where(rule => SiteList.NameFor(rule.Kind, rule.Value) is not { } list || listsLeftOut?.Contains(list) != true).ToList();
         string[] direct = [.. request.Coverage is Coverage.WholeComputer ? Apps(TrafficPath.Direct) : [], .. Sites(TrafficPath.Direct)];
         string[] blocked = [.. Apps(TrafficPath.Blocked), .. Sites(TrafficPath.Blocked)];
         if (direct.Length > 0) yield return $"Past Tor, as your settings say: {Names(direct)}.";
@@ -53,7 +53,7 @@ internal static class TunnelSentences
         yield return request.AllowHomeNetwork ? "Devices in your own network are reached directly." : "Devices in your own network cannot be reached, as your settings say.";
 
         IEnumerable<string> Apps(TrafficPath path) => apps.Where(rule => rule.Path == path).Select(rule => NameOf(rule.App));
-        IEnumerable<string> Sites(TrafficPath path) => sites.Where(rule => rule.Path == path).Select(rule => rule.Value);
+        IEnumerable<string> Sites(TrafficPath path) => sites.Where(rule => rule.Path == path).Select(rule => rule.Kind == SiteKind.Country ? $"sites in {rule.Value.ToUpperInvariant()}" : rule.Value);
     }
 
     /// <summary>The path of a program says a lot about the user, and its last part is enough to know it.</summary>

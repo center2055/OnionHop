@@ -98,6 +98,12 @@ internal sealed record TunnelParts(
 {
     /// <summary>While it is on, the log has also what the tunnel program says about each connection.</summary>
     public LogDetail? Detail { get; init; }
+
+    /// <summary>
+    /// Loads through Tor what the rules for websites need. Runs while a connection stands, gets its SOCKS port and all these
+    /// rules, and never fails. What comes counts in the next tunnel.
+    /// </summary>
+    public Func<int, ImmutableArray<SiteRule>, CancellationToken, Task> KeepLists { get; init; } = (_, _, _) => Task.CompletedTask;
 }
 
 /// <summary>What the plan of the tunnel is made from.</summary>

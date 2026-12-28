@@ -6,6 +6,7 @@ using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
 using OnionHop.Core.Runtime;
+using OnionHop.Core.Sites;
 using OnionHop.Core.Storage;
 using OnionHop.Tests.Engines;
 using OnionHop.Tests.Fakes;
@@ -37,6 +38,8 @@ internal sealed class WholeConnection : IAsyncDisposable
 
     public BridgeSupply Supply { get; }
 
+    public SiteLists Lists => _data.SiteLists;
+
     /// <param name="computer">Where it runs.</param>
     /// <param name="web">Knows the websites of the test. Null: the real ones.</param>
     /// <param name="change">Puts something else in the place of a part.</param>
@@ -44,7 +47,7 @@ internal sealed class WholeConnection : IAsyncDisposable
     public static async Task<WholeConnection> OpenAsync(ComputerParts computer, RouteClient? web, Func<ConnectionParts, ConnectionParts> change, ITunnelHost? helper = null)
     {
         var settings = Directory.CreateTempSubdirectory("settings-").FullName;
-        return new WholeConnection(computer, settings, await UserData.OpenAsync(settings, Systems.Current, new FakeSecretProtection(), TimeProvider.System, computer.Log), web, change, helper ?? new FakeTunnelHost(new CallLog()));
+        return new WholeConnection(computer, settings, await UserData.OpenAsync(settings, Systems.Current, new FakeSecretProtection(), computer.Time, computer.Log), web, change, helper ?? new FakeTunnelHost(new CallLog()));
     }
 
     /// <summary>"Only my browser", the direct way, and ports that nobody else has.</summary>

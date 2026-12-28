@@ -29,9 +29,18 @@ public sealed record WebQuestion(Uri Address)
 
 public sealed record WebBody(string Type, string Text);
 
-/// <param name="Text">Read as UTF-8.</param>
+/// <param name="Content">As the server has sent it.</param>
 /// <param name="AsOf">When the server wrote it, by its own clock. Null: it did not say.</param>
-public sealed record WebAnswer(string Text, DateTimeOffset? AsOf);
+public sealed record WebAnswer(ReadOnlyMemory<byte> Content, DateTimeOffset? AsOf)
+{
+    public WebAnswer(string text, DateTimeOffset? asOf)
+        : this(Encoding.UTF8.GetBytes(text), asOf)
+    {
+    }
+
+    /// <summary>Read as UTF-8.</summary>
+    public string Text => Encoding.UTF8.GetString(Content.Span);
+}
 
 /// <summary>There is no usable answer. The message names no site, no address and no person, so it can stand in the log.</summary>
 #pragma warning disable CA1710 // "Failure" says it already.
@@ -40,6 +49,9 @@ public sealed class WebFailure(string message) : Exception(message)
 {
     /// <summary>The certificate is that of the site and good, but not today. Most likely the clock of this computer is wrong.</summary>
     public bool IsDateWrong { get; init; }
+
+    /// <summary>The site was reached and does not have what was asked for.</summary>
+    public bool IsNotThere { get; init; }
 }
 
 /// <summary>Sends one question on a named way. A <see cref="RouteClient"/>, or a test that answers by itself.</summary>
@@ -120,7 +132,7 @@ public sealed class RouteClient
             if (answer.StatusCode == HttpStatusCode.OK && !question.WantsOnlyThePlace) return new WebAnswer(await ReadAsync(answer.Content, question.MostBytes, cancel).ConfigureAwait(false), AsOf(answer.Headers));
 
             // What was sent must not go to an address that nobody has asked for.
-            if (question.Body is not null || (int)answer.StatusCode is < 300 or > 399 || !Uri.TryCreate(address, answer.Headers.Location, out var next)) throw new WebFailure($"The answer has the status {(int)answer.StatusCode}");
+            if (question.Body is not null || (int)answer.StatusCode is < 300 or > 399 || !Uri.TryCreate(address, answer.Headers.Location, out var next)) throw new WebFailure($"The answer has the status {(int)answer.StatusCode}") { IsNotThere = answer.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone };
             if (question.WantsOnlyThePlace) return new WebAnswer(next.AbsoluteUri, AsOf(answer.Headers));
             if (next.Authority != address.Authority && !question.MayGoElsewhere) throw new WebFailure("The site sends us to another one");
             address = next;
@@ -140,12 +152,12 @@ public sealed class RouteClient
         return request;
     }
 
-    private static async Task<string> ReadAsync(HttpContent content, int mostBytes, CancellationToken cancel)
+    private static async Task<ReadOnlyMemory<byte>> ReadAsync(HttpContent content, int mostBytes, CancellationToken cancel)
     {
         var stream = await content.ReadAsStreamAsync(cancel).ConfigureAwait(false);
         var bytes = new byte[mostBytes + 1];
         var count = await stream.ReadAtLeastAsync(bytes, bytes.Length, throwOnEndOfStream: false, cancel).ConfigureAwait(false);
-        return count <= mostBytes ? Encoding.UTF8.GetString(bytes, 0, count) : throw new WebFailure("The answer is too long");
+        return count <= mostBytes ? bytes.AsMemory(0, count) : throw new WebFailure("The answer is too long");
     }
 
     /// <summary>A cache on the way keeps the old date and says how long ago that was.</summary>

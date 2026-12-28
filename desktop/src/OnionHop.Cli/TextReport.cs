@@ -132,6 +132,7 @@ internal static class TextReport
         if (now.Notices.HasFlag(ConnectionNotices.NoIpv6InTunnel)) yield return "IPv6 is switched off in parts of this system, so the tunnel has only IPv4. Most websites open all the same.";
         if (now.Notices.HasFlag(ConnectionNotices.WereOutside)) yield return "The tunnel was away for a moment. What programs sent in that time may have gone out past Tor, and connections that they opened then can stay there. Close those programs and open them again.";
         if (now.Notices.HasFlag(ConnectionNotices.OldConnections)) yield return "Programs that were online before can keep their old connections past Tor. Close them and open them again.";
+        if (!now.ListsLeftOut.IsEmpty) yield return $"Some rules for sites do nothing now, because their lists are missing or broken: {string.Join(", ", now.ListsLeftOut)}. OnionHop loads them through Tor. They count from the next connect on.";
     }
 
     /// <summary>

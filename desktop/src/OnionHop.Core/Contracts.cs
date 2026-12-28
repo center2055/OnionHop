@@ -131,6 +131,9 @@ public static class Contracts
 
         /// <summary>Tor data of V4. The folder of 3.x stays as it is, so that going back works.</summary>
         public const string TorData = "tor-data-4";
+
+        /// <summary>Beside the settings: the public lists of the sites of a country or a kind, for the rules that need them.</summary>
+        public const string SiteLists = "site-lists";
     }
 
     /// <summary>The files of V4 in the settings folder. 3.x uses none of these names, because people can go back to it.</summary>

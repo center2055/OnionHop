@@ -109,7 +109,7 @@ internal static class HomeText
             (home.Now.TorOnly == TorOnlyState.Damaged, "home.torOnlyOpen"),
             (home.Now.Notices.HasFlag(ConnectionNotices.ForeignProxy), "home.foreignProxy"),
             (home.Now.Notices.HasFlag(ConnectionNotices.OtherExit), "home.otherExit"),
-            (home.IsInTunnel && home.LacksLists, "home.listsLater"),
+            (home.IsInTunnel && home.LacksLists, "home.listsLeftOut"),
             (home.Now.Notices.HasFlag(ConnectionNotices.NoIpv6InTunnel), "home.onlyOldIp"),
             (home.IsInTunnel && home.IsTorOnly, "home.torOnlyAll"),
         ];

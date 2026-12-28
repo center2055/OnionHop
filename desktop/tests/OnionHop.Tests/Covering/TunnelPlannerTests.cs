@@ -17,7 +17,7 @@ public sealed class TunnelPlannerTests
     private const string TorProgram = @"C:\Users\Jane Doe\AppData\Local\OnionHop\tor\tor.exe", OwnProgram = @"C:\Program Files\OnionHop\OnionHop.exe";
     private const string Mail = @"C:\Program Files\Mail\mail.exe", Game = @"D:\Games\Shooter\bin\game.exe", Spy = @"C:\Tools\spy.exe", Other = @"C:\Windows\System32\curl.exe";
 
-    private static readonly PlanFacts Facts = new([TorProgram, OwnProgram], app => $"login{app.Value.Length}", new TunnelCheck("check.example", 443, "c4D5"), FakeAddressEpoch: 3);
+    private static readonly PlanFacts Facts = new([TorProgram, OwnProgram], app => $"login{app.Value.Length}", new TunnelCheck("check.example", 443, "c4D5"), FakeAddressEpoch: 3, _ => null);
 
     private static readonly Outside World = new(
         new Dictionary<string, string>
@@ -109,6 +109,20 @@ public sealed class TunnelPlannerTests
         Assert.Empty(plan.Names.HomeSuffixes);
         Assert.Equal("refused", Walk(plan).Connect(Other, "192.168.1.9", "tcp", 631));
         Assert.Equal(["corp.example", "fritz.box"], Plan(Request(isWhole: true), ["fritz.box"]).Names.HomeSuffixes);
+    }
+
+    /// <summary>With more than the helper takes there would be no tunnel at all. What does not fit any more is left out (#68).</summary>
+    [Fact]
+    public void Lists_stand_in_the_plan_as_far_as_there_is_room_and_a_missing_one_stops_nothing_68()
+    {
+        ImmutableArray<SiteRule> rules = [new(SiteKind.Domain, "bank.example", TrafficPath.Direct), .. Enumerable.Range(0, 10).Select(number => new SiteRule(SiteKind.Category, $"kind-{number}", TrafficPath.Blocked))];
+        var needs = new TunnelNeeds(Request(isWhole: true) with { Sites = rules }, new EngineFolders("engines"), [], false, []);
+        var plan = TunnelPlanner.Plan(needs, Facts with { ListOf = rule => rule.Value is "bank.example" or "kind-1" ? null : new SiteList(SiteList.NameFor(rule.Kind, rule.Value)!, new byte[SiteList.MaxBytes]) });
+
+        Assert.Equal(
+            ["geosite-kind-0", "geosite-kind-2", "geosite-kind-3", "geosite-kind-4", "geosite-kind-5", "geosite-kind-6", "geosite-kind-7", "geosite-kind-8"],
+            plan.Sites.SelectMany(site => site.Lists).Select(list => list.Name));
+        Assert.Equal(rules.Length, plan.Sites.Length);
     }
 
     /// <summary>Snowflake is made of UDP. Without it no packet of an engine may go out: a stranger's can be taken for one (E1).</summary>

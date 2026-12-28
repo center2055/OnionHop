@@ -36,9 +36,6 @@ public enum WhyUnused
 
     /// <summary>A rule for a site needs somebody who sees all connections. The proxy of the system is only used by programs that want to.</summary>
     NeedsTunnel,
-
-    /// <summary>Which sites belong to a country or a kind stands in lists, and they come with step 22.</summary>
-    ListsComeLater,
 }
 
 /// <summary>A choice of the user that this connection cannot follow. Whoever connects says it: nothing is dropped in silence.</summary>
@@ -212,7 +209,6 @@ public static class RequestFrom
     {
         var sites = settings.Get(SettingsRegistry.Sites);
         if (!hasTunnel && !sites.IsEmpty) unused.Add(new(SettingsRegistry.Sites, WhyUnused.NeedsTunnel));
-        if (hasTunnel && sites.Any(rule => rule.Kind is SiteKind.Country or SiteKind.Category)) unused.Add(new(SettingsRegistry.Sites, WhyUnused.ListsComeLater));
         if (!settings.Get(SettingsRegistry.MyCountryDirect)) return sites;
         if (!hasTunnel) unused.Add(new(SettingsRegistry.MyCountryDirect, WhyUnused.NeedsTunnel));
         if (settings.Get(SettingsRegistry.BridgeCountry) is not { } country)
@@ -220,8 +216,6 @@ public static class RequestFrom
             if (hasTunnel) unused.Add(new(SettingsRegistry.MyCountryDirect, WhyUnused.CountryIsMissing));
             return sites;
         }
-
-        if (hasTunnel) unused.Add(new(SettingsRegistry.MyCountryDirect, WhyUnused.ListsComeLater));
 
         // A rule that the user has written for this country counts more.
         var mine = new SiteRule(SiteKind.Country, country.ToLowerInvariant(), TrafficPath.Direct);
