@@ -253,5 +253,5 @@ public sealed class TunnelProgramAwayTests
         await bench.UntilAsync<ConnectionState.Connected>();
     }
 
-    private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.On, false));
+    private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.On, false, false));
 }

@@ -184,7 +184,7 @@ public sealed class EveryDeathTests
     }
 
     private static HelperEvent.StateChanged Now(ConnectionBench bench, TunnelState tunnel) =>
-        new(new HelperState(tunnel, bench.Helper.IsBlocking ? BlockState.On : BlockState.Off, false));
+        new(new HelperState(tunnel, bench.Helper.IsBlocking ? BlockState.On : BlockState.Off, false, false));
 
     private static IEnumerable<string> OrdersOf(string before, char[] left)
     {

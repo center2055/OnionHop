@@ -117,5 +117,5 @@ public sealed class TunnelBrokenOffTests
         bench.Engine.Session.Exit(ReasonCode.EngineStopped);
     }
 
-    private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.Off, false));
+    private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.Off, false, false));
 }

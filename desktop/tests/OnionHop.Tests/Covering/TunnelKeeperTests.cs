@@ -140,7 +140,7 @@ public sealed class TunnelKeeperTests : IAsyncDisposable
         Assert.False(_keeper.HasPermission);
     }
 
-    private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.Off, false));
+    private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.Off, false, false));
 
     private static RoutingPlan Plan(TunnelNeeds needs)
     {

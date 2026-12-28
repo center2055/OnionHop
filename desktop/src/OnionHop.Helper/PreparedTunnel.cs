@@ -42,6 +42,9 @@ internal sealed record PreparedTunnel(RoutingPlan Plan, string Folder, IReadOnly
         foreach (var list in Plan.Sites.SelectMany(site => site.Lists)) await File.WriteAllBytesAsync(environment.ListFile(list.Name), list.Content, cancel).ConfigureAwait(false);
     }
 
+    /// <summary>By these the tunnel program finds the chosen programs.</summary>
+    public AppRules AppRules(TunnelSystem system) => new(Plan.Apps, Environment(system, NoSwitch));
+
     /// <summary>The configuration for one start. The switch is new at each of them.</summary>
     /// <returns>The file.</returns>
     public async Task<string> WriteConfigAsync(TunnelSystem system, TorReadySwitch? torReady, CancellationToken cancel)

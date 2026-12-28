@@ -7,7 +7,7 @@ namespace OnionHop.Helper;
 /// The talk with one app, from its Hello to its end. Commands are carried out one after the other, and in the same row
 /// stands the end of a tunnel program, so that nothing ever happens at the same time.
 /// </summary>
-internal sealed class HelperSession(HelperConnection app, string code, HelperFolder folder, CoreFolder core, IComputer computer, TimeProvider time) : IDisposable
+internal sealed class HelperSession : IDisposable
 {
     /// <summary>
     /// A tunnel program under load says a lot. If the app does not listen for a while, its lines are left out and never an
@@ -15,16 +15,30 @@ internal sealed class HelperSession(HelperConnection app, string code, HelperFol
     /// </summary>
     private const int MostLinesWaiting = 1000;
 
+    private readonly HelperConnection _app;
+    private readonly string _code;
+    private readonly HelperFolder _folder;
+    private readonly TimeProvider _time;
+    private readonly CleanUp _cleanUp;
+    private readonly BlockKeeper _blocks;
+    private readonly TunnelRunner _tunnel;
     private readonly Channel<HelperEvent> _toApp = Channel.CreateUnbounded<HelperEvent>();
     private readonly Channel<Work> _work = Channel.CreateUnbounded<Work>();
-    private readonly CleanUp _cleanUp = new(folder, core, computer, time);
     private readonly Lock _oneAtATime = new();
     private readonly CancellationTokenSource _gone = new();
     private CancellationTokenSource _replaced = new();
 
-    public static HelperState StateOf(TunnelState tunnel) => new(tunnel, BlockState.Off, TorOnly: false);
+    public HelperSession(HelperConnection app, string code, HelperFolder folder, CoreFolder core, SystemParts system)
+    {
+        (_app, _code, _folder, _time) = (app, code, folder, system.Time);
+        _cleanUp = new CleanUp(folder, core, system.Computer, system.Time);
+        _blocks = new BlockKeeper(system.Block, system.Programs, core, folder, Say, SayState);
+        _tunnel = new TunnelRunner(system, folder, core, _cleanUp, _blocks, Say, SayState, ended => Add(null, ended));
+    }
 
-    /// <summary>Returns when the app is gone or has said Quit, and nothing of the tunnel is left.</summary>
+    private HelperState State => new(_tunnel.State, _blocks.State, _blocks.OnlyApps, TorOnly: false);
+
+    /// <summary>Returns when the app is gone or has said Quit, and nothing of the tunnel is left. The block stays.</summary>
     /// <param name="appGone">Ends with the process of the app.</param>
     public async Task RunAsync(Task appGone)
     {
@@ -32,10 +46,9 @@ internal sealed class HelperSession(HelperConnection app, string code, HelperFol
         var sending = SendAsync();
         var reading = ReadAsync();
         var watching = WatchAsync(appGone);
-        var tunnel = new TunnelRunner(computer, folder, core, _cleanUp, time, Say, ended => Add(null, ended));
         try
         {
-            await WorkAsync(tunnel, gone).ConfigureAwait(false);
+            await WorkAsync(gone).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (gone.IsCancellationRequested)
         {
@@ -43,16 +56,16 @@ internal sealed class HelperSession(HelperConnection app, string code, HelperFol
         }
         finally
         {
-            if (folder.IsMine) await tunnel.StopAsync().ConfigureAwait(false);
+            if (_folder.IsMine) await _tunnel.StopAsync().ConfigureAwait(false);
             _toApp.Writer.Complete();
             await sending.ConfigureAwait(false);
             await _gone.CancelAsync().ConfigureAwait(false);
-            app.Dispose();
+            _app.Dispose();
             await Task.WhenAll(reading, watching).ConfigureAwait(false);
         }
     }
 
-    private async Task WorkAsync(TunnelRunner tunnel, CancellationToken gone)
+    private async Task WorkAsync(CancellationToken gone)
     {
         // Whoever does not know the first word is no app of ours.
         if ((await _work.Reader.ReadAsync(gone).ConfigureAwait(false)).Command is not HelperCommand.Hello hello) return;
@@ -62,11 +75,10 @@ internal sealed class HelperSession(HelperConnection app, string code, HelperFol
             return;
         }
 
-        var found = new Leftovers(Tunnel: false, Block: false, Dns: false, OldVersion: false);
-        IReadOnlyList<string> left = [];
+        var (found, left) = (false, (IReadOnlyList<string>)[]);
         try
         {
-            if (await folder.TakeAsync(gone).ConfigureAwait(false)) (found, left) = await _cleanUp.AfterEarlierHelperAsync().ConfigureAwait(false);
+            if (await _folder.TakeAsync(gone).ConfigureAwait(false)) (found, left) = await _cleanUp.AfterEarlierHelperAsync().ConfigureAwait(false);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -74,27 +86,44 @@ internal sealed class HelperSession(HelperConnection app, string code, HelperFol
             return;
         }
 
-        // The app believes nothing before the Welcome.
-        Say(new HelperEvent.Welcome(HelperConnection.Protocol, code, StateOf(tunnel.State), found));
+        _blocks.TakeOver();
+
+        // The app believes nothing before the Welcome. The rules and tasks of 3.x belong to step 23.
+        var leftovers = new Leftovers(Tunnel: found, Block: _folder.IsMine && _blocks.State != BlockState.Off, Dns: false, OldVersion: false);
+        Say(new HelperEvent.Welcome(HelperConnection.Protocol, _code, State, leftovers));
         SayLeft(left);
-        await foreach (var work in _work.Reader.ReadAllAsync(gone).ConfigureAwait(false))
+        if (_folder.IsMine) await _blocks.SettleAsync().ConfigureAwait(false);
+        while (true)
         {
+            var work = await NextAsync(gone).ConfigureAwait(false);
             if (work.Ended is not null)
             {
-                await RestartAsync(tunnel, work).ConfigureAwait(false);
+                await RestartAsync(work).ConfigureAwait(false);
                 continue;
             }
 
-            Say(await AnswerAsync(tunnel, work, gone).ConfigureAwait(false));
+            Say(await AnswerAsync(work, gone).ConfigureAwait(false));
             if (work.Command is HelperCommand.Quit) return;
         }
     }
 
-    private static async Task RestartAsync(TunnelRunner tunnel, Work work)
+    /// <summary>Looks at the block while there is nothing else to do.</summary>
+    private async Task<Work> NextAsync(CancellationToken gone)
+    {
+        var next = _work.Reader.ReadAsync(gone).AsTask();
+        while (true)
+        {
+            await ((Task)next).WaitAsync(BlockKeeper.TimeBetweenLooks, _time, CancellationToken.None).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            if (next.IsCompleted) return await next.ConfigureAwait(false);
+            _blocks.Look();
+        }
+    }
+
+    private async Task RestartAsync(Work work)
     {
         try
         {
-            await tunnel.RestartAsync(work.Ended!, work.Replaced).ConfigureAwait(false);
+            await _tunnel.RestartAsync(work.Ended!, work.Replaced).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -102,11 +131,11 @@ internal sealed class HelperSession(HelperConnection app, string code, HelperFol
         }
     }
 
-    private async Task<HelperEvent> AnswerAsync(TunnelRunner tunnel, Work work, CancellationToken gone)
+    private async Task<HelperEvent> AnswerAsync(Work work, CancellationToken gone)
     {
         try
         {
-            await CarryOutAsync(work.Command!, tunnel, work.Replaced).ConfigureAwait(false);
+            await CarryOutAsync(work.Command!, work.Replaced).ConfigureAwait(false);
             return new HelperEvent.Done();
         }
         catch (HelperException error)
@@ -123,45 +152,67 @@ internal sealed class HelperSession(HelperConnection app, string code, HelperFol
         }
     }
 
-    private async Task CarryOutAsync(HelperCommand command, TunnelRunner tunnel, CancellationToken replaced)
+    private async Task CarryOutAsync(HelperCommand command, CancellationToken replaced)
     {
         switch (command)
         {
-            // The block is part of step 19. A tunnel without the block that was asked for would be a wrong promise.
-            case HelperCommand.StartTunnel { Block: true }:
-                throw new HelperException(HelperProblem.BlockNotConfirmed, "This version cannot block yet.");
             case HelperCommand.SetTorOnly:
                 throw new HelperException(HelperProblem.TorOnlyRefused, "This version has no Tor-only mode yet.");
             case HelperCommand.StartTunnel start:
-                await TakeFolderAsync(replaced).ConfigureAwait(false);
-                await tunnel.StartAsync(start.Plan, replaced).ConfigureAwait(false);
+                await TakeFolderAsync(HelperProblem.TunnelDidNotStart, replaced).ConfigureAwait(false);
+                await _tunnel.StartAsync(start.Plan, start.Block, replaced).ConfigureAwait(false);
                 break;
-            case HelperCommand.StopTunnel or HelperCommand.Quit:
-                if (folder.IsMine) AllUndone(await tunnel.StopAsync().ConfigureAwait(false));
+            case HelperCommand.StopTunnel stop:
+                if (_folder.IsMine) await StopAsync(stop.KeepBlock).ConfigureAwait(false);
+                break;
+
+            // The block was lifted before if the user has said so. Otherwise it stays.
+            case HelperCommand.Quit:
+                if (_folder.IsMine) await StopAsync(keepBlock: true).ConfigureAwait(false);
                 break;
             case HelperCommand.TorReady ready:
-                await tunnel.TellTorReadyAsync(ready.Ready, replaced).ConfigureAwait(false);
+                await _tunnel.TellTorReadyAsync(ready.Ready, replaced).ConfigureAwait(false);
                 break;
             case HelperCommand.Repair:
-                await TakeFolderAsync(replaced).ConfigureAwait(false);
-                await tunnel.StopAsync().ConfigureAwait(false);
-                AllUndone(await _cleanUp.RepairAsync().ConfigureAwait(false));
+                await TakeFolderAsync(HelperProblem.TunnelDidNotStart, replaced).ConfigureAwait(false);
+                await _tunnel.StopAsync().ConfigureAwait(false);
+                await ReleaseAsync(await _cleanUp.RepairAsync().ConfigureAwait(false)).ConfigureAwait(false);
                 break;
             case HelperCommand.ReleaseBlock:
+                await TakeFolderAsync(HelperProblem.BlockNotReleased, replaced).ConfigureAwait(false);
+                await _blocks.ReleaseAsync().ConfigureAwait(false);
                 break;
             default:
                 throw new HelperException(HelperProblem.Internal, "This command does not belong here.");
         }
     }
 
-    /// <summary>The tunnel of another user is not touched, and two of them cannot stand at the same time.</summary>
-    private async Task TakeFolderAsync(CancellationToken cancel)
+    private async Task StopAsync(bool keepBlock)
     {
-        if (folder.IsMine) return;
-        if (!await folder.TakeAsync(cancel).ConfigureAwait(false)) throw new HelperException(HelperProblem.TunnelDidNotStart, "Another OnionHop on this computer has a tunnel.");
+        var left = await _tunnel.StopAsync().ConfigureAwait(false);
+        if (keepBlock) AllUndone(left);
+        else await ReleaseAsync(left).ConfigureAwait(false);
+    }
+
+    /// <summary>A block that stays is the worse news, so it is said first.</summary>
+    /// <param name="left">What could not be undone of the tunnel.</param>
+    private async Task ReleaseAsync(IReadOnlyList<string> left)
+    {
+        await _blocks.ReleaseAsync().ConfigureAwait(false);
+        AllUndone(left);
+    }
+
+    /// <summary>The tunnel of another user is not touched, and two of them cannot stand at the same time.</summary>
+    private async Task TakeFolderAsync(HelperProblem otherwise, CancellationToken cancel)
+    {
+        if (_folder.IsMine) return;
+        if (!await _folder.TakeAsync(cancel).ConfigureAwait(false)) throw new HelperException(otherwise, "Another OnionHop on this computer has a tunnel.");
 
         // Since the Hello the other helper can have been ended by force.
         SayLeft((await _cleanUp.AfterEarlierHelperAsync().ConfigureAwait(false)).Left);
+        _blocks.TakeOver();
+        SayState();
+        await _blocks.SettleAsync().ConfigureAwait(false);
     }
 
     private void SayLeft(IReadOnlyList<string> left)
@@ -179,6 +230,8 @@ internal sealed class HelperSession(HelperConnection app, string code, HelperFol
         _gone.Dispose();
         _replaced.Dispose();
     }
+
+    private void SayState() => Say(new HelperEvent.StateChanged(State));
 
     private void Say(HelperEvent happened)
     {
@@ -211,7 +264,7 @@ internal sealed class HelperSession(HelperConnection app, string code, HelperFol
     {
         try
         {
-            while (await app.ReadCommandAsync(_gone.Token).ConfigureAwait(false) is { } command) Add(command, null);
+            while (await _app.ReadCommandAsync(_gone.Token).ConfigureAwait(false) is { } command) Add(command, null);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or OperationCanceledException or ObjectDisposedException)
         {
@@ -231,7 +284,7 @@ internal sealed class HelperSession(HelperConnection app, string code, HelperFol
     {
         try
         {
-            await foreach (var happened in _toApp.Reader.ReadAllAsync(CancellationToken.None).ConfigureAwait(false)) await app.SendAsync(happened, _gone.Token).ConfigureAwait(false);
+            await foreach (var happened in _toApp.Reader.ReadAllAsync(CancellationToken.None).ConfigureAwait(false)) await _app.SendAsync(happened, _gone.Token).ConfigureAwait(false);
         }
         catch (Exception error) when (error is IOException or OperationCanceledException or ObjectDisposedException)
         {

@@ -17,7 +17,13 @@ internal sealed class FakeComputer : IComputer
 
     private const string Fatal = "FATAL[0000] start service: start inbound/tun[tun-in]: configure tun interface: ";
 
+    public FakeComputer() => (Block, Programs) = (new FakeBlock(this), new FakePrograms());
+
     public CallLog Calls { get; } = new();
+
+    public FakeBlock Block { get; }
+
+    public FakePrograms Programs { get; }
 
     public TunnelSystem System => OperatingSystem.IsWindows() ? TunnelSystem.Windows : OperatingSystem.IsMacOS() ? TunnelSystem.MacOS : TunnelSystem.Linux;
 
@@ -35,6 +41,9 @@ internal sealed class FakeComputer : IComputer
     public Predicate<IReadOnlySet<string>> RefusesLists { get; set; } = _ => false;
 
     public bool SaysThatItRuns { get; set; } = true;
+
+    /// <summary>Just before the tunnel program says that it runs.</summary>
+    public Action WhenStarted { get; set; } = () => { };
 
     public bool NamesComeFromTunnel { get; set; } = true;
 
@@ -172,6 +181,7 @@ internal sealed class FakeComputer : IComputer
 
         (Core, Adapter) = (core, true);
         line("INFO[0000] network: updated default interface");
+        WhenStarted();
         if (SaysThatItRuns) line("INFO[0000] sing-box started (0.27s)");
         return core;
     }

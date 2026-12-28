@@ -108,6 +108,12 @@ internal sealed class HelperLab : IAsyncDisposable
     /// <summary>Starts a tunnel that works.</summary>
     public async Task StartAsync(params string[] lists) => Assert.IsType<HelperEvent.Done>((await AskAsync(new HelperCommand.StartTunnel(Plan(lists), Block: false)))[^1]);
 
+    /// <summary>The same with the block.</summary>
+    public async Task StartBlockedAsync(RoutingPlan? plan = null) => Assert.IsType<HelperEvent.Done>((await AskAsync(new HelperCommand.StartTunnel(plan ?? Plan(), Block: true)))[^1]);
+
+    /// <summary>The time comes at which the helper looks at the block by itself.</summary>
+    public void PassTheTimeBetweenLooks() => Clock.Advance(BlockKeeper.TimeBetweenLooks);
+
     /// <summary>The app was ended, and its pipe with it.</summary>
     public async Task CloseAsync()
     {
@@ -146,7 +152,7 @@ internal sealed class HelperLab : IAsyncDisposable
     {
         var programs = new Dictionary<string, string> { ["box"] = CoreFolderTests.Sha256(SingBox) };
         _folder = new HelperFolder(Data, Computer, Clock);
-        using var session = new HelperSession(app, code, _folder, new CoreFolder(Core, new Version(3, 99, 0), Beside, programs, "box", Computer), Computer, Clock);
+        using var session = new HelperSession(app, code, _folder, new CoreFolder(Core, new Version(3, 99, 0), Beside, programs, "box", Computer), new SystemParts(Computer, Computer.Block, Computer.Programs, Clock));
         await session.RunAsync(_appGone.Task);
         _folder.Dispose();
     }
