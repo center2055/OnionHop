@@ -28,24 +28,21 @@ internal sealed class CopiedText : IDisposable
         _timer = time.CreateTimer(_ => post(() => _ = ClearNowAsync()), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
-    public async Task CopyAsync(string text)
+    /// <summary>False: it is not on the clipboard, so nobody may say so.</summary>
+    public Task<bool> CopyAsync(string text) => TryAsync(async clipboard =>
     {
-        if (_clipboard() is not { } clipboard) return;
-        await TryAsync(async () =>
-        {
-            await clipboard.SetTextAsync(text);
-            _last = text;
-            _timer.Change(Stay, Timeout.InfiniteTimeSpan);
-        });
-    }
+        await clipboard.SetTextAsync(text);
+        _last = text;
+        _timer.Change(Stay, Timeout.InfiniteTimeSpan);
+    });
 
     /// <summary>After the minute, and when OnionHop ends before it is over.</summary>
     public async Task ClearNowAsync()
     {
         var text = _last;
         _last = null;
-        if (text is null || !_clears() || _clipboard() is not { } clipboard) return;
-        await TryAsync(async () =>
+        if (text is null || !_clears()) return;
+        await TryAsync(async clipboard =>
         {
             if (await clipboard.TryGetTextAsync() == text) await clipboard.ClearAsync();
         });
@@ -53,15 +50,18 @@ internal sealed class CopiedText : IDisposable
 
     public void Dispose() => _timer.Dispose();
 
-    private async Task TryAsync(Func<Task> work)
+    private async Task<bool> TryAsync(Func<IClipboard, Task> work)
     {
         try
         {
-            await work();
+            if (_clipboard() is not { } clipboard) return false;
+            await work(clipboard);
+            return true;
         }
-        catch (COMException error)
+        catch (Exception error) when (error is COMException or TimeoutException)
         {
             _log($"Another program holds the clipboard: {error.Message}");
+            return false;
         }
     }
 }

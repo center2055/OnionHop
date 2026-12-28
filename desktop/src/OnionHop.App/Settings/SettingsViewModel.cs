@@ -104,6 +104,9 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     public string RestoreText => _look.Texts[_done is null ? "settings.restore" : "common.undo"];
 
+    /// <summary>What to know before that.</summary>
+    public string RestoreHint { get; private set => SetProperty(ref field, value); } = "";
+
     /// <summary>The row to which somebody was sent. The view shows it and gives it the keyboard.</summary>
     public RowModel? Wanted { get; private set => SetProperty(ref field, value); }
 
@@ -128,18 +131,18 @@ internal sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void RestoreOrUndo()
     {
-        if (_done is null) Restore();
+        if (_done is null) ChangeAll(Restored, "settings.restored");
         else TakeBack();
         Refresh();
     }
 
-    private void Restore()
-    {
-        // Rules for apps and websites are no switches. Somebody has written them, as with bridges. And nobody can go on in a
-        // language that they cannot read.
-        var mine = SettingsTable.Rows.Select(row => row.Setting).OfType<Setting>().Where(setting => setting != SettingsRegistry.Language).Distinct().ToList();
-        ChangeAll(now => mine.Aggregate(now, (settings, setting) => settings.WithDefault(setting)), "settings.restored");
-    }
+    /// <summary>
+    /// Rules for apps and websites are no switches. Somebody has written them, as with bridges. And nobody can go on in a
+    /// language that they cannot read.
+    /// </summary>
+    private static AppSettings Restored(AppSettings now) => SettingsTable.Rows.Select(row => row.Setting).OfType<Setting>()
+        .Where(setting => setting != SettingsRegistry.Language).Distinct()
+        .Aggregate(now, (settings, setting) => settings.WithDefault(setting));
 
     private void Write(RowModel row, string typed)
     {
@@ -255,6 +258,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
         ImmutableArray<Choice> tabs = [new(SettingsTab.General, texts["settings.general"]), new(SettingsTab.Network, texts["settings.network"]), new(SettingsTab.Advanced, texts["settings.advanced"])];
         if (!Tabs.SequenceEqual(tabs)) Tabs = tabs;
         foreach (var group in Groups) group.Title = texts[SettingsTable.TitleOf(group.Group)];
+        RestoreHint = SettingsText.AboutRestoring(settings, Restored(settings), _facts, texts);
         ShowRows();
     }
 

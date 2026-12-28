@@ -179,7 +179,7 @@
       <Border Padding="0" Classes="card" ClipToBounds="True">
         <StackPanel>
           <Border Padding="{DynamicResource StripPadding}">
-            <b:TextAndButtons Margin="0,12,0,4" Least="Infinity">
+            <c:TextAndButtons Margin="0,12,0,4" Least="Infinity">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Name="Back" AutomationProperties.Name="{DynamicResource way.yours}" Classes="icon" Command="{Binding ShowOwnCommand}" IsVisible="{Binding Ui.IsPublic}" ToolTip.Tip="{DynamicResource way.yours}">
                   <c:Icon Data="{StaticResource BackSign}" Points="True" />
@@ -192,7 +192,7 @@
                 <Button Name="Import" Command="{Binding ImportCommand}" Content="{DynamicResource bridge.import}" IsVisible="{Binding !Ui.IsPublic}" />
                 <Button Name="Export" Command="{Binding ExportCommand}" Content="{DynamicResource bridge.export}" IsEnabled="{Binding !!Rows.Count}" />
               </WrapPanel>
-            </b:TextAndButtons>
+            </c:TextAndButtons>
           </Border>
           <Grid MinHeight="38" Margin="{DynamicResource StripPadding}" Classes="row head" ColumnDefinitions="Auto,*,Auto,Auto">
             <TextBlock Classes="kind" Text="{DynamicResource bridge.type}" />
@@ -230,7 +230,7 @@
           </b:BridgeTable>
           <TextBlock Name="Empty" Classes="soft" IsVisible="{Binding !Rows.Count}" Margin="{DynamicResource CardPadding}" Text="{Binding Ui.Empty}" />
           <Border Name="Foot" MinHeight="52" Padding="{DynamicResource SwitchPadding}" BorderBrush="{DynamicResource HairBrush}" BorderThickness="0,1,0,0" IsVisible="{Binding Ui.Foot.IsThere}">
-            <b:TextAndButtons Margin="0,3" VerticalAlignment="Center">
+            <c:TextAndButtons Margin="0,3" VerticalAlignment="Center">
               <Panel VerticalAlignment="Center">
                 <TextBlock Name="FootAddress" HorizontalAlignment="Left" VerticalAlignment="Center" FlowDirection="LeftToRight" FontWeight="SemiBold" IsVisible="{Binding Ui.Foot.IsAddress}" Text="{Binding Ui.Foot.Text}" TextTrimming="CharacterEllipsis" />
                 <TextBlock Name="FootText" AutomationProperties.LiveSetting="Polite" Classes="soft" IsVisible="{Binding !Ui.Foot.IsAddress}" Text="{Binding Ui.Foot.Text}" />
@@ -247,7 +247,7 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-            </b:TextAndButtons>
+            </c:TextAndButtons>
           </Border>
         </StackPanel>
       </Border>
@@ -256,7 +256,7 @@
         <c:LinkRow Title="{DynamicResource settings.fronts}" MinHeight="48" Classes="first" Command="{Binding OpenFrontsCommand}" Hint="{DynamicResource bridge.frontsHint}" Value="{Binding Ui.Fronts}" />
       </Border>
       <StackPanel Spacing="4">
-        <c:Notice Name="Reconnects" IsVisible="{Binding Ui.Reconnects}" Text="{DynamicResource bridge.reconnects}" />
+        <c:Notice Name="Reconnects" IsVisible="{Binding Ui.Reconnects, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Ui.Reconnects}" />
         <c:Notice Text="{DynamicResource bridge.scanSeen}" />
       </StackPanel>
     </StackPanel>

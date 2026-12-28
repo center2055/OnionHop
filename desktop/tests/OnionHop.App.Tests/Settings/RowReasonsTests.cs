@@ -20,6 +20,8 @@ public sealed class RowReasonsTests
 
     private static readonly bool[] OffAndOn = [false, true];
 
+    private static readonly SettingsFacts Facts = new(SystemKind.Windows, UpdateChannel.Stable);
+
     private static AppSettings New { get; } = AppSettings.New(SystemKind.Windows);
 
     /// <summary>Every row that the connection has heard of, so all but those that are only about the app.</summary>
@@ -44,7 +46,20 @@ public sealed class RowReasonsTests
 
         Assert.Equal(row.Counts == Counts.ReconnectsTor, change.Engine);
         Assert.Equal(row.Counts == Counts.AtOnce, !change.Engine && (change.Exit || change.Cover || change.Tunnel));
+        Assert.Equal(change.Engine, SettingsText.Reconnects(before, Changes.With(row, before), Facts with { Connection = new ConnectionFacts(IsOn: true, null, null) }, Texts.Of(Language.English)));
         Assert.NotEqual(old, now);
+    }
+
+    /// <summary>The login for a proxy that is off is stored and does nothing, so nobody has to be warned.</summary>
+    [Fact]
+    public void What_counts_neither_before_nor_after_reconnects_nothing()
+    {
+        var facts = Facts with { Connection = new ConnectionFacts(IsOn: true, null, null) };
+        var before = New.With(SettingsRegistry.UpstreamAddress, new ProxyAddress("proxy.example", 1080)).With(SettingsRegistry.UpstreamLogin, new ProxyLogin("jane", "secret"));
+
+        Assert.False(RequestChange.Between(RequestOf(before), RequestOf(New)).Engine);
+        Assert.False(SettingsText.Reconnects(before, New, facts, Texts.Of(Language.English)));
+        Assert.False(SettingsText.Reconnects(before.With(SettingsRegistry.SocksPort, 9150), New, Facts, Texts.Of(Language.English)));
     }
 
     /// <summary>Whatever the connection leaves aside, its row gives a reason or says it in its hint.</summary>
@@ -79,14 +94,14 @@ public sealed class RowReasonsTests
     }
 
     [Theory]
-    [InlineData(RowId.Block, CoverageMode.Browser, "Only with \"Some apps\" or \"Whole computer\".")]
+    [InlineData(RowId.Block, CoverageMode.Browser, "Only with “Some apps” or “Whole computer”.")]
     [InlineData(RowId.Block, CoverageMode.Computer, null)]
-    [InlineData(RowId.TunnelMtu, CoverageMode.Browser, "Only with \"Some apps\" or \"Whole computer\".")]
+    [InlineData(RowId.TunnelMtu, CoverageMode.Browser, "Only with “Some apps” or “Whole computer”.")]
     [InlineData(RowId.TunnelMtu, CoverageMode.Apps, null)]
-    [InlineData(RowId.SystemProxy, CoverageMode.Computer, "Only with \"Only your browser\".")]
+    [InlineData(RowId.SystemProxy, CoverageMode.Computer, "Only with “Only your browser”.")]
     [InlineData(RowId.SystemProxy, CoverageMode.Browser, null)]
     [InlineData(RowId.HomeNetwork, CoverageMode.Browser, null)]
-    [InlineData(RowId.ShareInterface, CoverageMode.Browser, "Only with \"LAN sharing\".")]
+    [InlineData(RowId.ShareInterface, CoverageMode.Browser, "Only with “LAN sharing”.")]
     [InlineData(RowId.ExitMayChange, CoverageMode.Browser, "Only if you have chosen an exit.")]
     internal void What_needs_something_else_names_it(RowId row, CoverageMode mode, string? why) =>
         Assert.Equal(why, WhyNot(row, New.With(SettingsRegistry.Coverage, mode)));
@@ -115,7 +130,7 @@ public sealed class RowReasonsTests
         var row = SettingsTable.Rows.First(row => row.Id == id);
         var settings = New.With(SettingsRegistry.Engine, TorEngineKind.ArtiHop);
 
-        Assert.Equal("Only with \"Classic Tor\".", WhyNot(id, id == RowId.ShareInterface ? settings.With(SettingsRegistry.ShareLan, true) : settings));
+        Assert.Equal("Only with “Classic Tor”.", WhyNot(id, id == RowId.ShareInterface ? settings.With(SettingsRegistry.ShareLan, true) : settings));
         Assert.Equal("ArtiHop cannot do this. OnionHop does not connect until you set it back.", WhyNot(id, Changes.With(row, Changes.Ready(row, settings))));
     }
 

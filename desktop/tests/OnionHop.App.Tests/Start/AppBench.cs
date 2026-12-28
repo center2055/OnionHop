@@ -30,7 +30,7 @@ internal sealed class AppBench : IAsyncDisposable
         Ending = new Ending(Connection.DisposeAsync, () => App!.SaveAsync(), Time, Log.Add);
         App = new RunningApp(
             Application.Current!,
-            new AppParts(Data, Connection, () => Cards, SetAutoStart, RepairAutoStart, () => Task.FromResult(HasTray), Ending.RunAsync, () => HasLeft = true, Outside.Parts, _ => Files, Book, Detail, Time, Write));
+            new AppParts(Data, Connection, () => Cards, SetAutoStart, RepairAutoStart, () => Task.FromResult(HasTray), Ending.RunAsync, () => HasLeft = true, Outside.Parts, _ => Files, window => IsClipboardHeld ? throw new TimeoutException("Timeout opening clipboard.") : window.Clipboard, Book, Detail, Time, Write));
     }
 
     public UserData Data { get; }
@@ -40,6 +40,9 @@ internal sealed class AppBench : IAsyncDisposable
     public FakeOutside Outside { get; }
 
     public FakeFiles Files { get; } = new();
+
+    /// <summary>By another program that does not let go. Windows waits a second and gives up.</summary>
+    public bool IsClipboardHeld { get; set; }
 
     public FakeTimeProvider Time { get; } = new(Homes.Noon);
 

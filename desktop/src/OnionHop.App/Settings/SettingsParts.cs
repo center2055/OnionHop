@@ -17,7 +17,7 @@ namespace OnionHop.App.Settings;
 /// <param name="DeleteStored">Ends everything and deletes what is stored. Gives the files that are still there.</param>
 /// <param name="Leave">Ends the program after that.</param>
 /// <param name="Open">Opens a page.</param>
-/// <param name="Copy">Puts a text on the clipboard.</param>
+/// <param name="Copy">Puts a text on the clipboard. False: another program holds it.</param>
 /// <param name="Post">Runs something on the thread of the window, later.</param>
 /// <param name="Log">Gets what went wrong.</param>
 internal sealed record SettingsParts(
@@ -29,7 +29,7 @@ internal sealed record SettingsParts(
     Func<Task<ImmutableArray<string>>> DeleteStored,
     Action Leave,
     Action<PageKind> Open,
-    Func<string, Task> Copy,
+    Func<string, Task<bool>> Copy,
     Action<Action> Post,
     Action<string> Log)
 {

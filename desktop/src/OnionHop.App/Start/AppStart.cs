@@ -68,6 +68,7 @@ internal static class AppStart
                     () => desktop.Shutdown(Contracts.ExitCodes.Success),
                     ToOutside(folder, time, FirstOpening.Of(data, taken), () => import.AgainAsync(data, installed: [])),
                     window => new WindowFiles(window),
+                    window => window.Clipboard,
                     lines,
                     detail,
                     time,

@@ -5,6 +5,7 @@ using OnionHop.App.Shell;
 using OnionHop.App.Tests.Home;
 using OnionHop.App.Tests.Look;
 using OnionHop.App.Tests.Start;
+using OnionHop.Core.Connecting;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
 
@@ -78,6 +79,28 @@ public sealed class SettingsFilesTests
         await PressAsync(bench, HomeAction.SaveSettings);
         Assert.Equal("The file could not be written.", Sheet(bench)!.Text);
         Assert.DoesNotContain(bench.Log, line => line.Contains("Jane", StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
+    public async Task What_reconnects_Tor_says_so_before_the_answer()
+    {
+        await using var bench = await OpenAsync();
+        bench.Tell(Homes.Connected());
+        await OpenRowAsync(bench, RowId.ImportAgain);
+        Assert.Equal("A change reconnects Tor for a moment.", Sheet(bench)!.After);
+
+        Assert.Equal("This reconnects Tor for a moment.", await AfterAsync(Settings.With(SettingsRegistry.SocksPort, 9150)));
+        Assert.Equal("", await AfterAsync(Settings.With(SettingsRegistry.Theme, Core.Settings.Theme.Light)));
+        bench.Tell(Snapshot.Off);
+        Assert.Equal("", await AfterAsync(Settings.With(SettingsRegistry.SocksPort, 9150)));
+
+        async Task<string> AfterAsync(AppSettings file)
+        {
+            bench.Settings.Files.CloseSheet();
+            bench.Files.Text = SettingsCopy.Write(file, SystemKind.Windows);
+            await OpenRowAsync(bench, RowId.LoadFile);
+            return Sheet(bench)!.After;
+        }
     }
 
     /// <summary>A file from somebody else can hold anything. So it is shown first, in the words of the page.</summary>

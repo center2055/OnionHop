@@ -103,7 +103,7 @@ internal static class RowValues
         return wrong.Count > 0 ? new Refusal("settings.badEntries", string.Join(", ", wrong)) : settings.WithText(setting, string.Join('\n', entries.Distinct(StringComparer.OrdinalIgnoreCase)))!;
     }
 
-    /// <summary>Those that the user has switched off stand on the page Bridges and stay as they are.</summary>
+    /// <summary>Some were switched off in OnionHop 3. They stay off until somebody types them again.</summary>
     private static RowAnswer Fronts(AppSettings settings, string typed)
     {
         // Out of a whole web address only the name counts.

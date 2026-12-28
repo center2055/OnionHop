@@ -153,6 +153,10 @@ public sealed class HomeViewModelTests
         bench.Time.Advance(HomeViewModel.Moment);
         bench.Settle();
         Assert.Contains(button, bench.Home.Ui.Buttons);
+
+        bench.IsClipboardHeld = true;
+        await bench.Home.DoCommand.ExecuteAsync(button);
+        Assert.Contains(button, bench.Home.Ui.Buttons);
     }
 
     /// <summary>With the switch the proxy of the system goes on and off, and the connection stays.</summary>

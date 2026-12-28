@@ -175,7 +175,7 @@ internal sealed partial class HomeViewModel : ObservableObject, ISheetPage, IDis
     }
 
     [RelayCommand]
-    private Task CopyAsync(string text) => _parts.Copy(text);
+    private Task<bool> CopyAsync(string text) => _parts.Copy(text);
 
     /// <summary>The buttons beside the round one, and those of a sheet.</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -302,8 +302,7 @@ internal sealed partial class HomeViewModel : ObservableObject, ISheetPage, IDis
 
     private async Task CopyForAsync(HomeAction button, string text)
     {
-        await _parts.Copy(text);
-        SayForAMoment(facts => facts with { Copied = button });
+        if (await _parts.Copy(text)) SayForAMoment(facts => facts with { Copied = button });
     }
 
     private async Task LookUpAddressAsync()

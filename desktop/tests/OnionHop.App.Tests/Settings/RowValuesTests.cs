@@ -59,7 +59,7 @@ public sealed class RowValuesTests
     [InlineData(RowId.TunnelMtu, "100", "A whole number from 576 to 9000.")]
     [InlineData(RowId.AllowedPorts, "80, 99999, web", "This cannot be used here: 99999, web")]
     [InlineData(RowId.OwnEndings, "corp.example, 192.0.2.1", "This cannot be used here: 192.0.2.1")]
-    [InlineData(RowId.EntryRelay, "bear", "A fingerprint has 40 signs, from 0 to 9 and from A to F.")]
+    [InlineData(RowId.EntryRelay, "bear", "A fingerprint has 40 characters, from 0 to 9 and from A to F.")]
     [InlineData(RowId.UpstreamAddress, "proxy.example", "Write it like this: proxy.example:1080")]
     [InlineData(RowId.UpstreamUser, "jane:secret", "A user name has no colon.")]
     [InlineData(RowId.UpstreamPassword, "secret", "Type the user name first.")]

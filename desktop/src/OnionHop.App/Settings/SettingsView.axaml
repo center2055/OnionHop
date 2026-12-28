@@ -113,7 +113,7 @@
       <DockPanel HorizontalSpacing="10" IsVisible="{Binding CanRestore}">
         <Button Name="Restore" Command="{Binding RestoreOrUndoCommand}" Content="{Binding RestoreText}" DockPanel.Dock="Left" />
         <Panel VerticalAlignment="Center">
-          <TextBlock Classes="hint" IsVisible="{Binding DoneText, Converter={x:Static ObjectConverters.IsNull}}" Text="{DynamicResource settings.restoreHint}" />
+          <TextBlock Name="RestoreHint" Classes="hint" IsVisible="{Binding DoneText, Converter={x:Static ObjectConverters.IsNull}}" Text="{Binding RestoreHint}" />
           <TextBlock Name="Done" AutomationProperties.LiveSetting="Polite" Text="{Binding DoneText}" TextWrapping="Wrap" />
         </Panel>
       </DockPanel>

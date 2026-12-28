@@ -46,16 +46,25 @@ internal static class BridgesText
         ScanLineOf(page, texts),
         texts[page.IsPublic ? "bridge.public" : "way.yours"],
         page.IsPublic,
-        Reconnects: page.HasConnection && !page.IsPublic && page.Settings.Get(SettingsRegistry.Bridges) == BridgeUse.Own,
+        Reconnects: WhatReconnects(page, texts),
         Empty: texts[page.Listed == 0 && !page.IsPublic ? "bridge.empty" : "bridge.noneOfType"],
         Foot: FootOf(page, texts),
-        Fronts: page.Settings.Get(SettingsRegistry.Fronts).Length is var fronts and > 0 ? texts.Language.Number(fronts) : texts["bridge.frontsNone"]);
+        Fronts: page.Settings.Get(SettingsRegistry.Fronts).Count(front => front.IsOn) is var fronts and > 0 ? texts.Language.Number(fronts) : texts["bridge.frontsNone"]);
 
     /// <summary>What was wrong with the computer or the network, so that no bridge could be asked.</summary>
     public static string WhyNot(BridgesCase page, ReasonCode why, Texts texts)
     {
         var (headline, sentence) = HomeText.ReasonIn(page.Home, why, texts);
         return $"{headline}. {sentence}";
+    }
+
+    /// <summary>Every change of a list that is in use, and otherwise only the button that makes Home use it.</summary>
+    private static string WhatReconnects(BridgesCase page, Texts texts)
+    {
+        if (!page.HasConnection) return "";
+        if (page.Settings.Get(SettingsRegistry.Bridges) == BridgeUse.Own) return texts["bridge.reconnects"];
+        var use = FootOf(page, texts).Buttons.FirstOrDefault(button => button.Action is BridgesAction.UseOnlyChosen or BridgesAction.UseOnlyAnswering);
+        return use is null ? "" : texts.Say("bridge.useReconnects", use.Text);
     }
 
     private static HomePick WayOf(BridgesCase page, Texts texts)

@@ -46,7 +46,7 @@ internal sealed partial class ChangeBox : ObservableObject
         Problem = lines switch
         {
             [] => _look.Texts.Say("bridge.badLine", 1),
-            [_, _, ..] => _look.Texts["bridge.onlyOne"],
+            [_, _, ..] => _look.Texts.Say("bridge.onlyOne", _look.Texts["button.add"]),
             [var line] when line.Problem is not null || RowText.UsableLine(line.Bridge) is null => BridgeProblems.Of(line, _look.Texts),
             [var line] when line.Bridge.Identity != _bridge.Identity && _own().All.Any(other => other.Identity == line.Bridge.Identity) => _look.Texts["bridge.twice"],
             _ => "",

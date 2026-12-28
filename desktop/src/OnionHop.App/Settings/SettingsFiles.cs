@@ -40,7 +40,7 @@ internal sealed partial class SettingsFiles : ObservableObject, ISheetPage
         switch (row)
         {
             case RowId.OwnBridges: _parts.Open(PageKind.Bridges); break;
-            case RowId.ImportAgain: Show(SettingsSheets.TakeOver); break;
+            case RowId.ImportAgain: Show(texts => SettingsSheets.TakeOver(_facts(), texts)); break;
             case RowId.SaveFile: Show(SettingsSheets.Save); break;
             case RowId.LoadFile: return LoadAsync();
             case RowId.DeleteAll: Show(SettingsSheets.Delete); break;
@@ -61,7 +61,7 @@ internal sealed partial class SettingsFiles : ObservableObject, ISheetPage
     }
 
     [RelayCommand]
-    private Task CopyAsync(string text) => _parts.Copy(text);
+    private Task<bool> CopyAsync(string text) => _parts.Copy(text);
 
     [RelayCommand]
     private Task DoAsync(HomeButton button) => button.Action switch

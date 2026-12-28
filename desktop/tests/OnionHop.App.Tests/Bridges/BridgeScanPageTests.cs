@@ -182,6 +182,8 @@ public sealed class BridgeScanPageTests
         await using var bench = await OpenPublicAsync(OwnBridges.Empty.With(OwnBridges.Read("obfs4 192.0.2.77")));
         Answer(bench, scan => scan.Works(1, 60));
         Answer(bench, scan => scan.End());
+        bench.Tell(Home.Homes.Connected());
+        Assert.Equal("“Use only these” reconnects Tor for a moment.", bench.Bridges.Ui.Reconnects);
 
         Press(bench, BridgesAction.UseOnlyAnswering);
 

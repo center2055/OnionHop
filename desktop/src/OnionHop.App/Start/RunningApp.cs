@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using OnionHop.App.About;
@@ -32,6 +33,7 @@ namespace OnionHop.App.Start;
 /// <param name="Leave">Ends the program after that.</param>
 /// <param name="Outside">What Home asks of this computer and of the internet.</param>
 /// <param name="FilesOf">Files that the user chooses above this window.</param>
+/// <param name="ClipboardOf">What this window copies to.</param>
 /// <param name="Book">The log, for the page and the report.</param>
 /// <param name="Detail">Makes Tor say more.</param>
 /// <param name="Time">For pauses.</param>
@@ -47,6 +49,7 @@ internal sealed record AppParts(
     Action Leave,
     Outside Outside,
     Func<TopLevel, ITextFiles> FilesOf,
+    Func<TopLevel, IClipboard?> ClipboardOf,
     LogBook Book,
     LogDetail Detail,
     TimeProvider Time,
@@ -86,7 +89,7 @@ internal sealed class RunningApp : IDisposable
         _told = parts.Connection.Current;
         parts.Connection.Changed += WriteDown;
         _startStop = new StartStop(() => _source.Current, RequestOnce, parts.Connection.ConnectAsync, parts.Connection.DisconnectAsync, _source.Take, AsksBeforeConnecting);
-        _copied = new CopiedText(() => Window?.Clipboard, () => Settings.Get(SettingsRegistry.ClearClipboard), parts.Time, Later, parts.Log);
+        _copied = new CopiedText(() => Window is null ? null : parts.ClipboardOf(Window), () => Settings.Get(SettingsRegistry.ClearClipboard), parts.Time, Later, parts.Log);
         _home = new HomeViewModel(_look, _source, new HomeParts(parts.Data.Settings, parts.Data.Relays, _startStop, parts.Connection, parts.Outside, Open, OpenSetting, OpenReport, _copied.CopyAsync, parts.Time, Later, parts.Log));
         _home.Choices.ModeTaken += OnModeTaken;
         Updates = new UpdateWatch(new UpdateNotice(parts.Outside.Ask, parts.Outside.DataFolder, parts.Outside.Version, parts.Time, parts.Log), parts.Data.Settings, _source, Later);

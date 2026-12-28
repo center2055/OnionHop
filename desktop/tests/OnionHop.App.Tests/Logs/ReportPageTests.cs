@@ -72,6 +72,10 @@ public sealed class ReportPageTests
         var page = LogsPageTests.Page(bench);
         page.OpenReportCommand.Execute(null);
         bench.Settle();
+        bench.IsClipboardHeld = true;
+        await page.CopyCommand.ExecuteAsync(null);
+        Assert.Equal("Copy", page.CopyText);
+        bench.IsClipboardHeld = false;
         var shown = bench.Window.GetVisualDescendants().OfType<SelectableTextBlock>().Single(text => text.Name == "ReportText").Text;
 
         // What happens while somebody reads it is not in it.

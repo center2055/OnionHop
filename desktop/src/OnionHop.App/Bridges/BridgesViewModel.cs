@@ -349,8 +349,7 @@ internal sealed partial class BridgesViewModel : ObservableObject, IDisposable
 
     private async Task CopyAsync(ImmutableArray<OwnBridge> bridges)
     {
-        if (bridges.IsEmpty) return;
-        await _parts.Copy(string.Join('\n', bridges.Select(bridge => bridge.Text)));
+        if (bridges.IsEmpty || !await _parts.Copy(string.Join('\n', bridges.Select(bridge => bridge.Text)))) return;
         SetCopied(bridges[0].Identity);
         _moment.Change(Moment, Timeout.InfiniteTimeSpan);
     }

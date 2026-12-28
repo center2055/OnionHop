@@ -1,9 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 
-namespace OnionHop.App.Bridges;
+namespace OnionHop.App.Controls;
 
-/// <summary>A text with its buttons at the end of the line. Where there is no room for both, the buttons stand below it.</summary>
+/// <summary>A text or a choice, with its buttons at the end of the line. Where there is no room for both, the buttons stand below it.</summary>
 internal sealed class TextAndButtons : Panel
 {
     private const double Beside = 16;

@@ -21,7 +21,7 @@ namespace OnionHop.App.Logs;
 /// <param name="Detail">Makes Tor say more.</param>
 /// <param name="Settings">For the engine, because only Tor can say more.</param>
 /// <param name="Report">For somebody who asks for help. Cleaned already.</param>
-/// <param name="CopyAsync">Into the clipboard.</param>
+/// <param name="CopyAsync">Into the clipboard. False: another program holds it.</param>
 /// <param name="Files">That the user chooses.</param>
 /// <param name="Time">For pauses.</param>
 /// <param name="Post">Runs something on the thread of the window, later.</param>
@@ -31,7 +31,7 @@ internal sealed record LogsParts(
     LogDetail Detail,
     Store<AppSettings> Settings,
     Func<string> Report,
-    Func<string, Task> CopyAsync,
+    Func<string, Task<bool>> CopyAsync,
     Func<ITextFiles> Files,
     TimeProvider Time,
     Action<Action> Post,
@@ -140,8 +140,7 @@ internal sealed partial class LogsViewModel : ObservableObject, IDisposable
     private async Task CopyAsync()
     {
         if (Report is not { } report) return;
-        await _parts.CopyAsync(report);
-        Say("button.copied");
+        if (await _parts.CopyAsync(report)) Say("button.copied");
     }
 
     [RelayCommand]

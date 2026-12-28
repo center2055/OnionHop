@@ -16,7 +16,7 @@ namespace OnionHop.App.Home;
 /// <param name="Open">Opens a page.</param>
 /// <param name="OpenSetting">Opens the page with the settings at one of them.</param>
 /// <param name="OpenReport">Shows what somebody can send who asks for help.</param>
-/// <param name="Copy">Puts a text on the clipboard.</param>
+/// <param name="Copy">Puts a text on the clipboard. False: another program holds it.</param>
 /// <param name="Time">For the clock and for pauses.</param>
 /// <param name="Post">Runs something on the thread of the window, later.</param>
 /// <param name="Log">Gets what went wrong.</param>
@@ -29,7 +29,7 @@ internal sealed record HomeParts(
     Action<PageKind> Open,
     Action<RowId> OpenSetting,
     Action OpenReport,
-    Func<string, Task> Copy,
+    Func<string, Task<bool>> Copy,
     TimeProvider Time,
     Action<Action> Post,
     Action<string> Log);

@@ -39,6 +39,26 @@ internal static class SettingsText
         };
     }
 
+    /// <summary>What stands beside the button that sets everything back: what stays, and what the user would feel.</summary>
+    public static string AboutRestoring(AppSettings now, AppSettings restored, SettingsFacts facts, Texts texts)
+    {
+        // Whoever has chosen these can have a reason not to be seen with Tor.
+        var avoidsTor = now.Get(SettingsRegistry.Bridges) is not (BridgeUse.Automatic or BridgeUse.Never) || now.Get(SettingsRegistry.UpstreamType) != UpstreamProxyType.None;
+        return Sentences(
+            texts["settings.restoreHint"],
+            avoidsTor ? texts.Say("settings.restoreDirect", texts["way.title"], texts["settings.upstream"]) : null,
+            Reconnects(now, restored, facts, texts) ? texts["settings.reconnects"] : null)!;
+    }
+
+    /// <summary>For many changes at once. One that counts neither before nor after them does not matter.</summary>
+    public static bool Reconnects(AppSettings before, AppSettings after, SettingsFacts facts, Texts texts)
+    {
+        return facts.Connection.IsOn && SettingsTable.Rows.Any(row =>
+            row is { Counts: Counts.ReconnectsTor, Setting: { } setting } && before.TextOf(setting) != after.TextOf(setting) && (Has(row.Id, before) || Has(row.Id, after)));
+
+        bool Has(RowId row, AppSettings settings) => IsThere(row, settings, facts) && RowReasons.WhyNot(row, settings, facts, texts) is null;
+    }
+
     private static string ValueOf(SettingsRow row, AppSettings settings, SettingsFacts facts, Texts texts) => row.Id switch
     {
         RowId.OwnBridges => facts.OwnBridges == 0 ? texts["settings.none"] : texts.Language.Number(facts.OwnBridges),

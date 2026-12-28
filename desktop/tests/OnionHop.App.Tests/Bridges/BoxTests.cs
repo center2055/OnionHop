@@ -4,6 +4,7 @@ using OnionHop.App.Bridges;
 using OnionHop.App.Look;
 using OnionHop.App.Tests.Look;
 using OnionHop.Core.Bridges;
+using OnionHop.Core.Settings;
 
 namespace OnionHop.App.Tests.Bridges;
 
@@ -41,7 +42,7 @@ public sealed class BoxTests
     {
         var (box, added) = Paste(line);
 
-        Assert.Equal([$"{problem} It stays here, so that you can mend it."], box.Problems);
+        Assert.Equal([$"{problem} This line stays here, so that you can fix it."], box.Problems);
         Assert.False(box.AddCommand.CanExecute(null));
         Assert.Equal((line, 0), (box.Text, added.Count));
     }
@@ -51,7 +52,7 @@ public sealed class BoxTests
     {
         var (box, _) = Paste($"Hello Jane\nhow are you?\n{Good}\nThis one works\nfor me\nBye");
 
-        Assert.Equal(["Line 1 is not a bridge.", "Line 2 is not a bridge.", "Line 4 is not a bridge.", "2 more lines cannot be used. They stay here, so that you can mend them."], box.Problems);
+        Assert.Equal(["Line 1 is not a bridge.", "Line 2 is not a bridge.", "Line 4 is not a bridge.", "2 more lines cannot be used. These lines stay here, so that you can fix them."], box.Problems);
         box.AddCommand.Execute(null);
         Assert.Equal(("Hello Jane\nhow are you?\nThis one works\nfor me\nBye", "1 bridge is now in your list."), (box.Text, box.Found));
     }
@@ -77,6 +78,10 @@ public sealed class BoxTests
 
         box.Line = $"{Good}\n{BridgeSamples.Obfs4("198.51.100.62:443", 8)}";
         Assert.Equal((false, "Only one bridge fits here. “Add bridges” takes the others."), (box.CanSave, box.Problem));
+
+        // The button is named as it is in the language of the page.
+        box = new ChangeBox(new AppLook(Application.Current!, Stage.Settings().With(SettingsRegistry.Language, "de")), broken, () => BridgeSamples.Five, saved.Add) { Line = $"{Good}\n{BridgeSamples.Obfs4("198.51.100.62:443", 8)}" };
+        Assert.EndsWith("„Brücken eingeben“ nimmt die anderen.", box.Problem, StringComparison.Ordinal);
 
         box.Line = Good;
         box.SaveCommand.Execute(null);

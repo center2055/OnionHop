@@ -10,7 +10,7 @@ namespace OnionHop.App.Settings;
 /// <param name="Undo">Takes back that it was set back.</param>
 /// <param name="Open">What a row without a value leads to.</param>
 /// <param name="Copy">Puts a text on the clipboard.</param>
-internal sealed record RowWork(Action<RowModel, string> Write, Action<RowModel> Reset, Action<RowModel> Undo, Func<RowId, Task> Open, Func<string, Task> Copy);
+internal sealed record RowWork(Action<RowModel, string> Write, Action<RowModel> Reset, Action<RowModel> Undo, Func<RowId, Task> Open, Func<string, Task<bool>> Copy);
 
 /// <summary>
 /// A row on the screen. It stays the same object as long as the app runs, so nobody loses the place of the keyboard or a text
@@ -131,7 +131,7 @@ internal sealed partial class LinkRowModel(SettingsRow row, RowUi ui, RowWork wo
 internal sealed partial class AddressesRow(SettingsRow row, RowUi ui, RowWork work) : RowModel(row, ui, work)
 {
     [RelayCommand]
-    private Task CopyAsync(string text) => Work.Copy(text);
+    private Task<bool> CopyAsync(string text) => Work.Copy(text);
 }
 
 /// <summary>A card with its heading.</summary>

@@ -140,6 +140,19 @@ public sealed class BridgesViewModelTests
         Assert.DoesNotContain(bench.Bridges.Rows, row => row.Ui.IsCopied);
     }
 
+    /// <summary>Whoever reads "Copied" goes away and pastes something else to a friend.</summary>
+    [AvaloniaFact]
+    public async Task Nothing_says_copied_while_another_program_holds_the_clipboard()
+    {
+        await using var bench = await OpenAsync();
+        bench.IsClipboardHeld = true;
+
+        await bench.Bridges.CopyRowCommand.ExecuteAsync(bench.Bridges.Rows[1]);
+
+        Assert.DoesNotContain(bench.Bridges.Rows, row => row.Ui.IsCopied);
+        Assert.Contains("Another program holds the clipboard: Timeout opening clipboard.", bench.Log);
+    }
+
     /// <summary>#56, #69: somebody looks for the bridge that works in order to give it to a friend.</summary>
     [AvaloniaFact]
     public async Task The_bridge_in_use_stands_on_top()
@@ -333,7 +346,7 @@ public sealed class BridgesViewModelTests
         bench.Data.Bridges.Update(own => own.Add(OwnBridges.Read(New)));
         bench.Settle();
         Assert.Empty(bench.Connection.Calls);
-        Assert.False(bench.Bridges.Ui.Reconnects);
+        Assert.Equal("", bench.Bridges.Ui.Reconnects);
 
         bench.Data.Settings.Update(now => now.With(SettingsRegistry.Bridges, BridgeUse.Own));
         bench.Settle();
@@ -342,8 +355,37 @@ public sealed class BridgesViewModelTests
         bench.Settle();
 
         Assert.Equal(["apply"], bench.Connection.Calls);
-        Assert.True(bench.Bridges.Ui.Reconnects);
+        Assert.Equal("The connection uses your bridges. A change to them reconnects Tor for a moment.", bench.Bridges.Ui.Reconnects);
         Assert.Equal(5, bench.Connection.Request!.Bridges.Own.Length);
+    }
+
+    /// <summary>With another way in use only one button here reaches the connection, and it says so while it can be pressed.</summary>
+    [AvaloniaFact]
+    public async Task The_button_that_makes_Home_use_the_list_says_that_it_reconnects_Tor()
+    {
+        await using var bench = await OpenAsync();
+        bench.Bridges.Chosen.Select(1);
+        Assert.Equal("", bench.Bridges.Ui.Reconnects);
+
+        bench.Tell(Home.Homes.Connected());
+        Assert.Equal("“Use only this one” reconnects Tor for a moment.", bench.Bridges.Ui.Reconnects);
+        bench.Bridges.Chosen.Clear();
+        Assert.Equal("", bench.Bridges.Ui.Reconnects);
+
+        bench.Bridges.Chosen.Select(1);
+        await PressAsync(bench, BridgesAction.UseOnlyChosen);
+
+        Assert.Equal(BridgePolicy.Own, bench.Connection.Request!.Bridges.Policy);
+        Assert.StartsWith("The connection uses your bridges.", bench.Bridges.Ui.Reconnects, StringComparison.Ordinal);
+    }
+
+    /// <summary>#71: a front that is switched off is not used, so it does not count.</summary>
+    [AvaloniaFact]
+    public async Task Only_front_addresses_in_use_are_counted()
+    {
+        await using var bench = await OpenAsync(settings => settings.With(SettingsRegistry.Fronts, [new OwnFront("one.example", IsOn: true), new OwnFront("two.example", IsOn: false)]));
+
+        Assert.Equal("1", bench.Bridges.Ui.Fronts);
     }
 
     private static OwnBridges Own(AppBench bench) => bench.Data.Bridges.Current;

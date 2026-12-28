@@ -8,8 +8,8 @@ namespace OnionHop.App.Settings;
 /// <summary>The questions before something happens to the files, and what became of it.</summary>
 internal static class SettingsSheets
 {
-    public static HomeSheet TakeOver(Texts texts) =>
-        Ask(texts["settings.importAgain"], texts["settings.importText"], "", [], "", [Next(HomeAction.TakeOverAgain, texts["settings.importDo"]), Cancel(texts)]);
+    public static HomeSheet TakeOver(SettingsFacts facts, Texts texts) =>
+        Ask(texts["settings.importAgain"], texts["settings.importText"], "", [], facts.Connection.IsOn ? texts["choice.reconnects"] : "", [Next(HomeAction.TakeOverAgain, texts["settings.importDo"]), Cancel(texts)]);
 
     public static HomeSheet Save(Texts texts) =>
         Ask(texts["settings.saveFile"], texts["settings.saveText"], "", [], "", [Next(HomeAction.SaveSettings, texts["settings.saveDo"]), Cancel(texts)]);
@@ -35,7 +35,7 @@ internal static class SettingsSheets
             texts["settings.loadText"],
             texts["settings.loadChanges"],
             [.. changes.Where(setting => !setting.IsSecret).SelectMany(setting => WordsOf(setting, ours, taken, facts, texts)), .. losesLogin ? [texts["settings.loadLogin"]] : Array.Empty<string>()],
-            unread,
+            string.Join(' ', new[] { unread, SettingsText.Reconnects(ours, taken, facts, texts) ? texts["settings.reconnects"] : "" }.Where(part => part.Length > 0)),
             [Next(HomeAction.UseFile, texts["settings.loadDo"]), Cancel(texts)]);
     }
 

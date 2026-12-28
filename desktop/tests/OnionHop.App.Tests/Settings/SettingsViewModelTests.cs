@@ -99,6 +99,26 @@ public sealed class SettingsViewModelTests
         Assert.Null(bench.Settings.DoneText);
     }
 
+    /// <summary>A single row says it. The button that changes all of them at once did it without a word.</summary>
+    [AvaloniaFact]
+    public async Task Before_everything_is_set_back_the_page_says_what_that_does_to_the_connection()
+    {
+        const string stays = "Your language, your own bridges, apps and websites stay.";
+        const string direct = " “Bridges” and “Proxy before Tor” go back too, so OnionHop can contact Tor directly.";
+        await using var bench = await OpenAsync(Settings.With(SettingsRegistry.Theme, Core.Settings.Theme.Light));
+        bench.Tell(Homes.Connected());
+        Assert.Equal(stays, Hint());
+
+        bench.Data.Settings.Update(now => now.With(SettingsRegistry.Bridges, BridgeUse.Always));
+        bench.Settle();
+        Assert.Equal($"{stays}{direct} This reconnects Tor for a moment.", Hint());
+
+        bench.Tell(Snapshot.Off);
+        Assert.Equal(stays + direct, Hint());
+
+        string? Hint() => bench.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "RestoreHint").Text;
+    }
+
     [AvaloniaFact]
     public async Task A_wrong_value_stays_in_its_field_with_the_reason_and_is_not_saved()
     {
@@ -186,7 +206,7 @@ public sealed class SettingsViewModelTests
         await using var bench = await OpenAsync(Settings.With(SettingsRegistry.ShareLan, true));
         var row = Rows.Get(bench, RowId.Addresses);
         Assert.False(row.IsShown);
-        Assert.Contains("The addresses for them stand here", Rows.Get(bench, RowId.ShareLan).Ui.Hint, StringComparison.Ordinal);
+        Assert.Contains("The addresses for them are shown here", Rows.Get(bench, RowId.ShareLan).Ui.Hint, StringComparison.Ordinal);
 
         bench.Tell(Homes.Connected() with { Ports = new LocalPorts(9050, 9080, [new IPEndPoint(IPAddress.Parse("192.0.2.7"), 9050)]) });
 
