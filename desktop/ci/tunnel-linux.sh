@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tries helper, tunnel and block on a Linux of its own, a container with its own network:
-#   bash ci/tunnel-linux.sh <image, such as debian:13> <folder of ci/build-command-line.sh>
+#   bash ci/tunnel-linux.sh <image, such as debian:13> <folder of ci/build-command-line.sh> <folder with OnionHop.Tests>
 # What happens in there is in tunnel-linux-inside.sh. From out here all packets of the container are recorded, and packets.py
 # says whether something got past Tor. The result is in artifacts/tunnel-linux.txt. It never fails, because every failed run
 # sends a mail.
@@ -12,7 +12,7 @@ if [ -z "${CI:-}" ] || [ -z "${ONIONHOP_DISPOSABLE_MACHINE:-}" ]; then
   exit 0
 fi
 
-image=$1 folder=$(cd "$2" && pwd) shared=$(mktemp -d)
+image=$1 folder=$(cd "$2" && pwd) tests=$(cd "$3" && pwd) shared=$(mktemp -d)
 mkdir -p artifacts
 result="$PWD/artifacts/tunnel-linux.txt"
 : > "$result"
@@ -25,13 +25,14 @@ say "== $image"
 awk '/^nameserver/ {print $2; exit}' /run/systemd/resolve/resolv.conf > "$shared/upstream.txt"
 docker network create --ipv6 --subnet fd77:77::/64 lab > /dev/null
 network=$(docker network inspect lab --format '{{.Id}}')
-start=(docker run -d --name lab --network lab -v "$folder:/unpacked:ro" -v "$PWD/ci:/ci:ro" -v "$shared:/shared" --device /dev/net/tun)
+dotnet=$(dirname "$(readlink -f "$(command -v dotnet)")")
+start=(docker run -d --name lab --network lab -v "$folder:/unpacked:ro" -v "$tests:/tests:ro" -v "$dotnet:/dotnet:ro" -v "$PWD/ci:/ci:ro" -v "$shared:/shared" --device /dev/net/tun)
 case "$image" in
   # The way of a real computer: systemd starts everything and answers all questions for names.
   *+systemd)
     docker build -q -t with-systemd - > /dev/null <<BUILD
 FROM ${image%+systemd}
-RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends systemd systemd-resolved ufw > /dev/null
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends systemd-sysv systemd-resolved ufw > /dev/null
 CMD ["/sbin/init"]
 BUILD
     "${start[@]}" --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /tmp with-systemd > /dev/null

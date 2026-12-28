@@ -145,7 +145,7 @@ public sealed class OptionTests
         Assert.All(Command.All, command => Assert.Equal(command.ComesLater, HelpText.Of(command.Name)!.First().Contains("is not in this preview", StringComparison.Ordinal)));
         Assert.Null(HelpText.Of("nonsense"));
         Assert.Contains("connect --mode tun", text, StringComparison.Ordinal);
-        Assert.Contains("only on Windows until now", text, StringComparison.Ordinal);
+        Assert.Contains("on Windows and Linux", text, StringComparison.Ordinal);
     }
 
     [Theory]

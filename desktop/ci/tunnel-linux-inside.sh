@@ -28,7 +28,7 @@ has() { command -v "$1" > /dev/null; }
 install_packages() {
   case "$ID" in
     debian | ubuntu) apt-get install -y -qq --no-install-recommends "$@" > /dev/null ;;
-    fedora) dnf install -y -q "$@" > /dev/null ;;
+    fedora) dnf install -y -q "$@" > /dev/null 2>&1 ;;
     arch) pacman -S --noconfirm --needed "$@" > /dev/null ;;
   esac
 }
@@ -41,7 +41,7 @@ prepare() {
       install_packages ca-certificates curl iproute2 procps python3 dbus
       install_packages polkitd pkexec || install_packages policykit-1
       ;;
-    fedora) install_packages polkit dbus-daemon iproute procps-ng python3 curl diffutils ;;
+    fedora) install_packages util-linux polkit dbus-daemon iproute procps-ng python3 curl diffutils ;;
     arch)
       pacman -Sy --noconfirm > /dev/null
       install_packages polkit dbus iproute2 procps-ng python curl diffutils
@@ -119,7 +119,7 @@ rules_and_routes() {
   if has_systemd; then resolvectl dns; resolvectl domain; fi
 }
 firewall() {
-  if has nft; then nft list ruleset | sed -E 's/ counter packets [0-9]+ bytes [0-9]+/ counter/'; fi
+  if has nft; then nft list ruleset 2> /dev/null | sed -E 's/ counter packets [0-9]+ bytes [0-9]+/ counter/'; fi
   if has iptables; then { iptables-save; ip6tables-save; } | sed -E '/^#/d; s/\[[0-9]+:[0-9]+\]//'; fi
 }
 state() { rules_and_routes; firewall; }
@@ -305,6 +305,8 @@ MARKS
   disconnect "without the block"
   close_app
 
+  if has nft; then some_apps; fi
+
   say "== As root"
   for home in /root /home/tester; do
     HOME=$home timeout 240 "$place/OnionHopV3.Cli" connect --mode tun --smart off --hold off > "$out" 2> "$err" < /dev/null
@@ -316,6 +318,24 @@ MARKS
 
   touch /shared/stop
   wait
+}
+
+# The command line has no option for it, so a test connects here with the parts of the app.
+some_apps() {
+  say "== Some apps"
+  moment out "some apps"
+  mkdir -p /shared/tests
+  cp -R /tests/. /shared/tests/
+  cp -R /unpacked/OnionHopHelper /unpacked/vpn /shared/tests/
+  cp "$(command -v curl)" /shared/TorCurl
+  cp "$(command -v curl)" /shared/DirectCurl
+  chmod -R a+rwX /shared/tests /shared/marks.txt
+  su tester -c "cd && GITHUB_ACTIONS=true ONIONHOP_DISPOSABLE_MACHINE=1 ONIONHOP_REAL_TOR=/unpacked ONIONHOP_TUNNEL_LAB=/shared DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 \
+    timeout 400 /dotnet/dotnet /shared/tests/OnionHop.Tests.dll -noLogo -noColor -showLiveOutput -method '*RealLinuxTunnelTests*'" > "$out" 2> "$err" < /dev/null
+  check "a chosen program is in Tor and the others are not" "Total: 1, Errors: 0, Failed: 0, Skipped: 0" "$(grep -o 'Total: .*Skipped: [0-9]*' "$out" | tail -1)"
+  if ! grep -q 'Failed: 0' "$out"; then say "$(grep -v '^ *$' "$out" | tail -70 | cut -c1-300)"; fi
+  within 5 "the helper has ended" no_tunnel
+  as_before "afterwards"
 }
 
 tunnel_is_back() { [ "$(runs sing-box)" = 1 ] && ip link show OnionHop > /dev/null 2>&1; }

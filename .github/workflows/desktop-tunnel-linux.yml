@@ -47,7 +47,9 @@ jobs:
         run: |
           bash desktop/ci/build-command-line.sh linux-x64 "$RUNNER_TEMP/onionhop" without-artihop 2>&1 | tail -40
           ls -l "$RUNNER_TEMP/onionhop" "$RUNNER_TEMP/onionhop/vpn" | grep -v "\.dll$"
-          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/onionhop.tar.gz" onionhop
+          (cd desktop && dotnet build tests/OnionHop.Tests -c Release -v quiet -nologo)
+          cp -R desktop/artifacts/bin/OnionHop.Tests/release "$RUNNER_TEMP/tests"
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/onionhop.tar.gz" onionhop tests
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         continue-on-error: true
@@ -56,6 +58,23 @@ jobs:
           name: onionhop
           path: ${{ runner.temp }}/onionhop.tar.gz
           retention-days: 1
+
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          global-json-file: desktop/global.json
 
       - name: Build and test
         continue-on-error: true
@@ -80,6 +99,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          global-json-file: desktop/global.json
+
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         continue-on-error: true
         timeout-minutes: 5
@@ -99,7 +124,7 @@ jobs:
       - name: Tunnel and block
         continue-on-error: true
         timeout-minutes: 40
-        run: bash desktop/ci/tunnel-linux.sh "${{ matrix.image }}" "$RUNNER_TEMP/onionhop"
+        run: bash desktop/ci/tunnel-linux.sh "${{ matrix.image }}" "$RUNNER_TEMP/onionhop" "$RUNNER_TEMP/tests"
 
       # On its own, so that it is there even if the step before ran out of time.
       - name: Summary

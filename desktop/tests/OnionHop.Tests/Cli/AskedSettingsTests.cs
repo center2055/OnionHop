@@ -246,7 +246,7 @@ public sealed class AskedSettingsTests
 
     [Theory]
     [InlineData("--tun-stack mixed", "--tun-stack counts only with --mode tun.")]
-    [InlineData("--tun-stack mixed --mode tun", "Nothing is blocked here while Tor or the tunnel is away. Programs can get out past Tor then.")]
+    [InlineData("--tun-stack mixed --mode tun --block off", "")]
     [InlineData("--strict-exit-fingerprint off", "--strict-exit-fingerprint counts only with a relay (--exit-fingerprint).")]
     [InlineData("--strict-exit-fingerprint on", "")]
     [InlineData("--strict-exit-fingerprint off --exit-fingerprint " + Print, "")]

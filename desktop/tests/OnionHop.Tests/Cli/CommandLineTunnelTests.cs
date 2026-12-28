@@ -20,11 +20,11 @@ public sealed class CommandLineTunnelTests : IAsyncLifetime
     [Fact]
     public async Task A_tunnel_says_what_it_covers_and_what_goes_on_past_it()
     {
-        Assert.Equal(ExitCodes.Success, await _bench.RunAsync("connect", "--mode", "tun", "--hold", "off"));
+        Assert.Equal(ExitCodes.Success, await _bench.RunAsync("connect", "--mode", "tun", "--block", "off", "--hold", "off"));
 
         Assert.Contains("The tunnel leads all programs into Tor. What Tor cannot carry, such as calls and some games, is stopped.\n", _bench.Output, StringComparison.Ordinal);
         Assert.Contains("Devices in your own network are reached directly.\n", _bench.Output, StringComparison.Ordinal);
-        Assert.Contains("Nothing is blocked here while Tor or the tunnel is away.", _bench.Errors, StringComparison.Ordinal);
+        Assert.Contains("A program that ties itself to your network adapter", _bench.Output, StringComparison.Ordinal);
         Assert.Contains("Programs that were online before can keep their old connections past Tor.", _bench.Errors, StringComparison.Ordinal);
         Assert.Contains("start tunnel", _bench.Calls.All);
         Assert.DoesNotContain(_bench.Calls.All, call => call.Contains("block", StringComparison.Ordinal) || call.StartsWith("set proxy", StringComparison.Ordinal));
