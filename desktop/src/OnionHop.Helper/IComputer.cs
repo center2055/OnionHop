@@ -11,6 +11,9 @@ internal interface IComputer
 {
     TunnelSystem System { get; }
 
+    /// <summary>What this computer forbids although the helper has all rights, so that a tunnel would start and carry nothing. Null: nothing.</summary>
+    string? WhyNoTunnel { get; }
+
     /// <summary>Makes the folder if it is missing. Only administrators can write there; others can read it if they may.</summary>
     void ProtectFolder(string path, bool othersMayRead);
 

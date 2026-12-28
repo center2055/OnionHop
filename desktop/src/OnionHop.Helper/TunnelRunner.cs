@@ -56,6 +56,7 @@ internal sealed class TunnelRunner(
     public async Task StartAsync(RoutingPlan plan, bool block, CancellationToken cancel)
     {
         if (PlanCheck.Check(plan) is { } wrong) throw new HelperException(HelperProblem.PlanRefused, $"The plan is refused: {wrong}.");
+        if (_computer.WhyNoTunnel is { } missing) throw new HelperException(HelperProblem.TunnelDidNotStart, missing);
         core.Prepare();
         PreparedTunnel prepared;
         try

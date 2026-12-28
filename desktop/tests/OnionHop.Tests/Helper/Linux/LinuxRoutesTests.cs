@@ -33,17 +33,26 @@ public sealed class LinuxRoutesTests
     }
 
     [Fact]
-    public void Home_domains_are_given_to_the_tunnel_only_where_the_service_for_names_runs()
+    public void Only_a_service_for_names_that_runs_is_told_to_ask_the_tunnel()
     {
         var isRunning = false;
         var names = new LinuxNames(_tools, () => isRunning);
 
-        names.SetDomains("OnionHop", ["corp.example", "lan"]);
+        names.AskTunnel("OnionHop", ["corp.example", "lan"]);
         names.Forget();
         Assert.Empty(_tools.Calls.All);
 
         isRunning = true;
-        names.SetDomains("OnionHop", ["corp.example", "lan"]);
-        Assert.Equal(["resolvectl domain OnionHop ~. corp.example lan"], _tools.Calls.All);
+        names.AskTunnel("OnionHop", ["corp.example", "lan"]);
+        Assert.Equal(["resolvectl dnssec OnionHop no", "resolvectl domain OnionHop ~. corp.example lan"], _tools.Calls.All);
+    }
+
+    /// <summary>The tunnel program has given it all names already.</summary>
+    [Fact]
+    public void Without_home_domains_the_adapter_only_needs_no_signatures()
+    {
+        new LinuxNames(_tools, () => true).AskTunnel("OnionHop", []);
+
+        Assert.Equal(["resolvectl dnssec OnionHop no"], _tools.Calls.All);
     }
 }

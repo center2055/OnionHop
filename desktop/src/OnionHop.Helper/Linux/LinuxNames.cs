@@ -15,12 +15,17 @@ internal sealed class LinuxNames(ILinuxTools tools, Func<bool> isResolvedRunning
     private const string Tool = "resolvectl";
 
     /// <summary>
-    /// The network adapter keeps its domains, so nothing has to be put back later. A name in one of them is asked on both ways
-    /// then: the one past the tunnel is closed, and the answer comes from the other (E1).
+    /// All of it belongs to the adapter of the tunnel and goes with it, so nothing has to be put back later. The network adapter
+    /// keeps its domains. A name in one of them is asked on both ways then: the one past the tunnel is closed, and the answer
+    /// comes from the other (E1).
     /// </summary>
-    public void SetDomains(string adapter, IReadOnlyList<string> domains)
+    public void AskTunnel(string adapter, IReadOnlyList<string> domains)
     {
-        if (domains.Count > 0 && isResolvedRunning()) tools.Do(Tool, ["domain", adapter, "~.", .. domains]);
+        if (!isResolvedRunning()) return;
+
+        // Nobody has signed the addresses that the tunnel makes up. Where the user wants signatures, no name would get one.
+        tools.Do(Tool, ["dnssec", adapter, "no"]);
+        if (domains.Count > 0) tools.Do(Tool, ["domain", adapter, "~.", .. domains]);
     }
 
     /// <summary>Addresses of the tunnel mean nothing after it, and those from before it lead past it.</summary>

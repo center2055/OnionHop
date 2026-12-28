@@ -194,6 +194,11 @@ name and value of 3.13 is still in them. What V4 does not have any more is accep
 - Names that end in .local are asked in the home network and not in Tor.
 - A network whose only server for names has an address that begins with fe80 gets no connection. OnionHop says that it failed.
 - Without nftables and iptables there is no block, and a program that asks a server for names past the tunnel is not stopped.
+- A service on this computer that asks for names in an encrypted way of its own gets no names from the tunnel. The tunnel does
+  not start then, and OnionHop says that names do not come from it.
+- A container needs the rights `NET_ADMIN` and `SYS_PTRACE` and the device `/dev/net/tun`. OnionHop says when the second one is
+  missing. Docker's own server for names (127.0.0.11) can ask from outside of the container. Then the container needs an
+  ordinary one in `/etc/resolv.conf`.
 
 ## Rules
 

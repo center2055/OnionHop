@@ -29,6 +29,8 @@ internal sealed class LinuxComputer(string self, LinuxFolders places, ILinuxTool
 
     public bool HasRulesBeforeStart => true;
 
+    public string? WhyNoTunnel => LinuxRights.WhyNoTunnel(File.ReadAllText("/proc/self/status"));
+
     public void ProtectFolder(string path, bool othersMayRead)
     {
         // Each folder above with the ordinary rights, whatever this process gives to new files.
@@ -57,7 +59,10 @@ internal sealed class LinuxComputer(string self, LinuxFolders places, ILinuxTool
             using (process)
             {
                 process.Kill();
-                if (!process.WaitForExit(EndLimit)) throw new IOException($"{name} does not end.");
+
+                // It has no file any more when it has ended. Its number can stay for ever in a container.
+                var id = process.Id;
+                if (!SpinWait.SpinUntil(() => Processes.FileOf(id) is null, EndLimit)) throw new IOException($"{name} does not end.");
             }
         }
     }
@@ -99,7 +104,7 @@ internal sealed class LinuxComputer(string self, LinuxFolders places, ILinuxTool
         return Task.CompletedTask;
     }
 
-    public void SetSearchDomains(string adapter, IReadOnlyList<string> domains) => _names.SetDomains(adapter, domains);
+    public void SetSearchDomains(string adapter, IReadOnlyList<string> domains) => _names.AskTunnel(adapter, domains);
 
     public Task<HttpStatusCode> SendAsync(HttpRequestMessage request, CancellationToken cancel) => LocalRequest.SendAsync(request, EndLimit, cancel);
 }

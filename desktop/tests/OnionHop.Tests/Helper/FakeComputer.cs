@@ -27,6 +27,8 @@ internal sealed class FakeComputer : IComputer
 
     public TunnelSystem System => OperatingSystem.IsWindows() ? TunnelSystem.Windows : OperatingSystem.IsMacOS() ? TunnelSystem.MacOS : TunnelSystem.Linux;
 
+    public string? WhyNoTunnel { get; init; }
+
     public bool RefusesIpv6 { get; set; }
 
     /// <summary>How many starts still meet the adapter of the last session.</summary>

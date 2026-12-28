@@ -20,6 +20,9 @@ internal sealed class WindowsComputer(SystemTool tools) : IComputer
 
     public TunnelSystem System => TunnelSystem.Windows;
 
+    /// <summary>An administrator of Windows can do everything that a tunnel needs.</summary>
+    public string? WhyNoTunnel => null;
+
     public void ProtectFolder(string path, bool othersMayRead)
     {
         const InheritanceFlags everythingInside = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
