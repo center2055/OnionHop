@@ -68,6 +68,7 @@ GREEN or RED for each:
 - `tor-only` (`ci/tor-only-real.ps1`): OnionHop 3.13 switches the Tor-only mode on and V4 off, and the other way round. It also
   tries what the uninstaller calls.
 - `machines` (`ci/machines-real.ps1`): Linux inside Windows, with an open and a closed home network. Only here there is no IPv6.
+  In three of the first six runs GitHub lost the contact to this machine and there was no result. Why is not known yet.
 - `window` (`ci/app-tunnel.ps1`): the whole computer in the window, with the button "Restore internet" and a start that finds the
   block of a program that was killed.
 
