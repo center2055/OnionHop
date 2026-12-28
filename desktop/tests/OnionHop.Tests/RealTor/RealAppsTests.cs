@@ -18,7 +18,7 @@ public sealed class RealAppsTests : RealTunnelBench
     public async Task Two_apps_have_relays_of_their_own_and_a_new_route_ends_only_the_connections_of_one()
     {
         var other = Copy("OtherCurl.exe");
-        await ConnectAsync(With(Rule(TorCurl, TrafficPath.Tor), Rule(other, TrafficPath.Tor)));
+        await ConnectAsync(With(Rule(other, TrafficPath.Tor)));
         var (exit, exitOfOther) = (await OpenPageAsync(TorCurl, isTor: true), await OpenPageAsync(other, isTor: true));
         Say($"the two come out {(exit.Equals(exitOfOther) ? "at the same exit" : "at two exits")}");
 
@@ -48,7 +48,7 @@ public sealed class RealAppsTests : RealTunnelBench
     {
         var (blocked, later) = (Copy("BlockedCurl.exe"), Path.Combine(Path.GetDirectoryName(TorCurl)!, "LaterCurl.exe"));
         File.Delete(later);
-        AppRule[] rules = [Rule(TorCurl, TrafficPath.Tor), Rule(DirectCurl, TrafficPath.Direct), new(new AppMatcher(MatchKind.Name, "LaterCurl.exe"), TrafficPath.Tor)];
+        AppRule[] rules = [Rule(DirectCurl, TrafficPath.Direct), new(new AppMatcher(MatchKind.Name, "LaterCurl.exe"), TrafficPath.Tor)];
         var request = With([.. rules, Rule(blocked, TrafficPath.Blocked)]) with { Sites = [new SiteRule(SiteKind.Category, "no-such-list-anywhere", TrafficPath.Direct)] };
         await ConnectAsync(request);
         Assert.Equal(["geosite-no-such-list-anywhere"], Service.Current.ListsLeftOut);
@@ -65,7 +65,7 @@ public sealed class RealAppsTests : RealTunnelBench
         await Connection.UntilAsync(_ => Connection.Lists.StateOf("geosite-no-such-list-anywhere") == SiteListState.DoesNotExist, TimeToConnect);
         Say("Tor has asked for the list, and nobody has it");
 
-        await ChangeAsync(request with { Coverage = new Coverage.SomeApps([.. rules, Rule(blocked, TrafficPath.Tor)]) }, "what was blocked goes through Tor");
+        await ChangeAsync(request with { Coverage = With([.. rules, Rule(blocked, TrafficPath.Tor)]).Coverage }, "what was blocked goes through Tor");
         await OpenPageAsync(blocked, isTor: true);
         await ChangeAsync(request, "and is blocked again");
         await GetsNothingAsync(blocked);
@@ -80,7 +80,8 @@ public sealed class RealAppsTests : RealTunnelBench
 
     private static AppRule Rule(string program, TrafficPath path) => new(At(program), path);
 
-    private ConnectionRequest With(params ImmutableArray<AppRule> rules) => SomeApps with { Coverage = new Coverage.SomeApps(rules) };
+    /// <summary>TorCurl and the program that sends all the time have their rules already.</summary>
+    private ConnectionRequest With(params ImmutableArray<AppRule> rules) => SomeApps with { Coverage = new Coverage.SomeApps([.. ((Coverage.SomeApps)SomeApps.Coverage).Apps, .. rules]) };
 
     private static string Copy(string name)
     {
