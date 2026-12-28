@@ -27,6 +27,8 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
 
     public bool IsBlocking => _state.Blocking == BlockState.On;
 
+    public bool IsRunning => _state.Tunnel == TunnelState.Running;
+
     public Reason? AnswerToPermission { get; set; }
 
     public Reason? AnswerToStart { get; set; }

@@ -44,6 +44,38 @@ public sealed class TunnelChangeTests
         Assert.Contains(bench.Shown[^10..], shot => shot.Tunnel == TunnelCarrying.No);
     }
 
+    /// <summary>Between two plans programs can be outside. The page must not call that fine, also not while there is no Tor.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task While_the_tunnel_gets_a_new_plan_nobody_calls_it_fine(bool isTorGone)
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+        await bench.RunUntilAsync(shot => shot.Tunnel == TunnelCarrying.Yes, step: 0);
+        if (isTorGone)
+        {
+            bench.Engine.Script = _ => { };
+            bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+            await bench.RunUntilAsync(shot => shot.State is ConnectionState.Reconnecting, step: 0);
+        }
+
+        var isStarting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var mayGoOn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bench.Helper.OnCall = (call, _) =>
+        {
+            if (call != "start tunnel") return Task.CompletedTask;
+            isStarting.TrySetResult();
+            return mayGoOn.Task;
+        };
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.Whole with { Coverage = new Coverage.WholeComputer([Mail]) }));
+
+        await isStarting.Task.InTimeAsync();
+        await bench.UntilAsync(shot => shot.Tunnel == TunnelCarrying.No);
+        mayGoOn.SetResult();
+        await bench.UntilAsync(shot => shot.Tunnel == (isTorGone ? TunnelCarrying.NotSure : TunnelCarrying.Yes));
+    }
+
     /// <summary>The helper has started another program, which has not heard yet that Tor is there. Without that word it asks nobody for names.</summary>
     [Fact]
     public async Task Whoever_goes_back_to_the_browser_and_then_to_the_computer_gets_a_tunnel_that_knows_of_Tor()

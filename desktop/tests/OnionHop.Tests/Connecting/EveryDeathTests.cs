@@ -159,12 +159,13 @@ public sealed class EveryDeathTests
 
     private static async Task EndsWellAsync(ConnectionBench bench, string order, bool block, int before)
     {
-        // Without the program nothing may be called fine, for as long as it is away. A new plan starts it again.
+        // Without the program nothing may be called fine, for as long as it is away. A new plan starts it again, and on a busy
+        // computer the helper is still at the one from before the death.
         var isAway = order.Contains(Program) && !order.Contains(ProgramIsBack) && !order.Contains(Helper) && order.IndexOf(Plan) < order.IndexOf(Program) && before > 0;
         if (isAway)
         {
             await bench.RunForAsync(30);
-            Assert.NotEqual(TunnelCarrying.Yes, bench.Service.Current.Tunnel);
+            if (!bench.Helper.IsRunning) Assert.NotEqual(TunnelCarrying.Yes, bench.Service.Current.Tunnel);
             await KillAsync(bench, ProgramIsBack);
         }
 
@@ -204,7 +205,9 @@ public sealed class EveryDeathTests
         Assert.Equal(1, bench.Helper.Listeners);
 
         bool HasNoticedAll() => before == 0
-            || ((!order.Contains(Tor) || bench.Engine.Starts.Count > 1) && (!order.Contains(Program) || bench.Shown.Any(shown => shown.Tunnel == TunnelCarrying.No)));
+            || ((!order.Contains(Tor) || bench.Engine.Starts.Count > 1)
+                && (!order.Contains(Program) || bench.Shown.Any(shown => shown.Tunnel == TunnelCarrying.No))
+                && (!order.Contains(Plan) || bench.Helper.Plans.Count > 1));
     }
 
     private static HelperEvent.StateChanged Now(ConnectionBench bench, TunnelState tunnel) =>

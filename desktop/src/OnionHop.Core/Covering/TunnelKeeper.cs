@@ -112,12 +112,21 @@ internal sealed class TunnelKeeper : IAsyncDisposable
         var plan = _parts.Plan(needs);
         await BeforeOwnChangeAsync().ConfigureAwait(false);
         var standing = _standing = new Standing(plan, request, IsUp: false, HasStood: before is { HasStood: true });
-        if (_isComingBack = before is { IsUp: true } && _isTorReady)
+        _isComingBack = before is { IsUp: true } && _isTorReady;
+        if (before is { IsUp: true })
+        {
+            // In one step, or a look that is just ending would call the old tunnel fine once more.
+            await InTurnAsync(() =>
+            {
+                if (_isComingBack) NoteThatItIsAway();
+                _tell(now => now with { Tunnel = TunnelCarrying.No });
+            }).ConfigureAwait(false);
+        }
+
+        if (_isComingBack)
         {
             // The helper starts its program again for this, which is the same for Tor as an end of that program. What it
             // says next, that the tunnel runs, lets Tor go on.
-            _tell(now => now with { Tunnel = TunnelCarrying.No });
-            await InTurnAsync(NoteThatItIsAway).ConfigureAwait(false);
             await _engine.PauseAsync().ConfigureAwait(false);
             _isTorReady = false;
         }
@@ -127,7 +136,12 @@ internal sealed class TunnelKeeper : IAsyncDisposable
 
         _standing = standing with { IsUp = true, HasStood = true };
         var isNews = request.Block ? ConnectionNotices.None : WhatGotOut(before);
-        _tell(now => now.WithBlock(request.Block ? BlockState.On : BlockState.Off, request.Coverage is Coverage.SomeApps));
+
+        // It runs again, and nobody has seen yet that it carries.
+        _tell(now => now.WithBlock(request.Block ? BlockState.On : BlockState.Off, request.Coverage is Coverage.SomeApps) with
+        {
+            Tunnel = now.Tunnel == TunnelCarrying.No ? TunnelCarrying.NotSure : now.Tunnel,
+        });
         if (isNews != ConnectionNotices.None) Notice(isNews);
 
         // A helper that has just started its program knows of no Tor.
