@@ -65,7 +65,7 @@ game    | 192.0.2.1                    | udp 443  | refused               | refu
 other   | site.example                 | tcp 443  | Tor [LW]              | direct [LW]
 other   | site.example                 | udp 443  | refused [LW]          | direct [LW]
 other   | 192.0.2.1                    | tcp 443  | Tor                   | direct
-nobody  | 192.0.2.1                    | tcp 443  | Tor                   | direct
+nobody  | 192.0.2.1                    | tcp 443  | Tor                   | Tor
 nobody  | 192.0.2.1                    | udp 443  | refused               | refused [LW]
 nobody  | 192.0.2.1                    | icmp     | refused [LW]          | direct [LW]
 nobody  | 192.168.1.9                  | icmp     | direct                | direct

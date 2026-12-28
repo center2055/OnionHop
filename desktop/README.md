@@ -75,7 +75,7 @@ GREEN or RED for each:
 
 The first three record what goes over the network adapter and look there for names, UDP and IPv6 of programs that belong to
 Tor. One program sends all the time (`ci/tunnel-sender.ps1`), so the result also says when and for how long something got past
-Tor between two states. With the block that has to be never, from before Tor starts until the user lifts it. After each end
+Tor between two states. Another one hangs up at once (`ci/tunnel-hasty.ps1`), so that the tunnel cannot find it any more. With the block that has to be never, from before Tor starts until the user lifts it. After each end
 routes, names, proxy, filters and every rule of the firewall have to be as before (`ci/tunnel-machine.ps1 state`).
 
 A new version of sing-box needs its own checksum in `versions.json`, for the archive and for the program inside. The
@@ -151,6 +151,9 @@ place that puts the rest together. The command line does it in `OpenConnection.c
   is chosen by its name alone gets its filter when it runs. The helper looks for new ones every five seconds and before each
   start of the tunnel program, so one that is started while there is no tunnel is outside for up to five seconds, and after
   the end of the helper until the next connect. A path or a folder has no such gap.
+- With "Some apps" TCP without a known program goes through Tor, because it can come from a chosen program that has hung up at
+  once. Linux inside Windows, virtual machines and containers have no program either, so their TCP goes through Tor too and
+  their UDP is refused. A ping never has a program and goes out directly, also one of a chosen program.
 - Windows looks up names for all programs. With "Some apps" it may do that only through the tunnel, on the ports 53 and 853.
   If somebody has switched on DNS over HTTPS in Windows itself, those questions use the port of all websites and are not held.
   Nobody has tried yet what Windows does then. With "Whole computer" they are held like everything else.

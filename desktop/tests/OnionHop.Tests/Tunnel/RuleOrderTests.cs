@@ -192,6 +192,16 @@ public sealed class RuleOrderTests
     public void Packets_of_the_linux_kernel_go_out_when_only_some_apps_use_tor(TunnelSystem system, TrafficPath rest, string expected) =>
         Assert.Equal(expected, Walk(Everything(system, rest), system).Connect(null, "192.0.2.1", "udp", 51820, user: 0));
 
+    /// <summary>Windows gives a connection whose program has closed it to the process 0, and sing-box has this name for that one.</summary>
+    [Theory]
+    [InlineData(null, "tcp", "Tor")]
+    [InlineData(":System Idle Process", "tcp", "Tor")]
+    [InlineData(":System Idle Process", "udp", "refused")]
+    [InlineData(":System", "tcp", "direct")]
+    [InlineData(":System", "udp", "direct")]
+    public void What_no_longer_has_a_program_on_Windows_does_not_go_out_directly(string? program, string protocol, string expected) =>
+        Assert.Equal(expected, Walk(Everything(TunnelSystem.Windows, TrafficPath.Direct), TunnelSystem.Windows).Connect(program, "192.0.2.1", protocol, 443));
+
     /// <summary>Names were once asked through Tor even for direct sites, so nothing loaded while Tor was stuck (#92).</summary>
     [Fact]
     public void Nobody_waits_for_tor_before_it_can_answer()
