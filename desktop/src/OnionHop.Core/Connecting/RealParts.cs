@@ -53,7 +53,7 @@ internal static class RealParts
         // The page offers the countries of both lists, and the one in this program gets old.
         bool HasExit(string country) => BundledData.HasExit(country) || data.Relays.Current.HasExit(country);
 
-        EngineParts PartsIn(EngineFolders folders) => new(folders, computer.TieToUs, time, log) { Detail = computer.Detail };
+        EngineParts PartsIn(EngineFolders folders) => new(folders, computer.TieToUs, time, log) { Detail = computer.Detail, HasTunnel = () => helper.IsRunning };
 
         async Task<BridgeTestResult> TestAsync(BridgeTestOrder order, CancellationToken cancel)
         {

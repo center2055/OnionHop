@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Net;
+using FakeTor.Scripts;
 using Microsoft.Extensions.Time.Testing;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Computer;
@@ -12,6 +14,7 @@ using OnionHop.Core.Storage;
 using OnionHop.Tests.Engines;
 using OnionHop.Tests.Fakes;
 using OnionHop.Tests.FakeTorTests;
+using OnionHop.Tests.Helper;
 using OnionHop.Tests.Net;
 using OnionHop.Tests.Planning;
 
@@ -87,11 +90,7 @@ public sealed class RealPartsTests : IAsyncLifetime
     [Fact]
     public async Task A_country_that_got_its_first_exit_after_the_build_can_be_chosen()
     {
-        var folders = new EngineFolders(Computer.Programs);
-        Directory.CreateDirectory(folders.Data);
-        EngineBench.CopyFakeTor(folders.Tor, "tor");
-        await File.WriteAllTextAsync(Path.Combine(folders.Tor, "geoip"), "", Cancel);
-        await File.WriteAllTextAsync(Path.Combine(folders.Tor, "geoip6"), "", Cancel);
+        var folders = await FakeTorAsync();
         _data.Relays.Update(_ => new RelayList(_time.GetUtcNow(), [new Relay(new string('A', 40), "one", "AQ", 1000, CanBeExit: true, CanBeFirst: false)]));
 
         await using var session = await Of(Computer).CreateEngine(TorEngineKind.Classic, folders)
@@ -104,6 +103,28 @@ public sealed class RealPartsTests : IAsyncLifetime
     {
         using var detail = new LogDetail(_time);
         Assert.Same(detail, Of(Computer with { Detail = detail }).Tunnel.Detail);
+    }
+
+    /// <summary>Only the helper knows of the tunnel, and only the engine hears what Tor says.</summary>
+    [Fact]
+    public async Task Tor_warns_of_programs_that_only_know_an_address_unless_there_is_a_tunnel()
+    {
+        const string warning = "Your application (using socks5 to port 443) is giving Tor only an IP address.";
+        var log = new ConcurrentQueue<string>();
+        await using var helper = new FakeTunnelHost(new CallLog());
+        var folders = await FakeTorAsync(new LogLine(LogLevel.Warn, warning), new LogLine(LogLevel.Warn, "the end"));
+
+        Assert.True(await IsWarnedAsync());
+        await helper.StartAsync(HelperLab.Plan(), block: false, Cancel);
+        Assert.False(await IsWarnedAsync());
+
+        async Task<bool> IsWarnedAsync()
+        {
+            log.Clear();
+            await using var session = await Of(Computer with { Log = log.Enqueue }, helper).CreateEngine(TorEngineKind.Classic, folders).StartAsync(Starts.Direct(FakeTorLab.FreePort()), Cancel);
+            await Patience.UntilAsync(() => log.Any(line => line.Contains("the end", StringComparison.Ordinal)));
+            return log.Any(line => line.Contains(warning, StringComparison.Ordinal));
+        }
     }
 
     /// <summary>The tunnel on macOS comes in step 21, and the block with it.</summary>
@@ -131,6 +152,17 @@ public sealed class RealPartsTests : IAsyncLifetime
         Assert.All(proxy.Questions, question => Assert.EndsWith(".example", question.Host, StringComparison.Ordinal));
     }
 
-    private ConnectionParts Of(ComputerParts computer) =>
-        RealParts.Of(computer, _data, new BridgeSupply(computer, _data), new FakeTunnelHost(new CallLog()), new RouteClient(_time));
+    private async Task<EngineFolders> FakeTorAsync(params ScriptStep[] steps)
+    {
+        var folders = new EngineFolders(Computer.Programs);
+        Directory.CreateDirectory(folders.Data);
+        EngineBench.CopyFakeTor(folders.Tor, "tor");
+        await File.WriteAllTextAsync(Path.Combine(folders.Tor, "geoip"), "", Cancel);
+        await File.WriteAllTextAsync(Path.Combine(folders.Tor, "geoip6"), "", Cancel);
+        await File.WriteAllTextAsync(Path.Combine(folders.Data, "faketor.json"), new TorScript().Then(steps).ToJson(), Cancel);
+        return folders;
+    }
+
+    private ConnectionParts Of(ComputerParts computer, FakeTunnelHost? helper = null) =>
+        RealParts.Of(computer, _data, new BridgeSupply(computer, _data), helper ?? new FakeTunnelHost(new CallLog()), new RouteClient(_time));
 }

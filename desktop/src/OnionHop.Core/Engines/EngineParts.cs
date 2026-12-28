@@ -15,4 +15,7 @@ public sealed record EngineParts(
 {
     /// <summary>Null: nobody ever wants more lines than usual.</summary>
     public LogDetail? Detail { get; init; }
+
+    /// <summary>Whether a tunnel stands that asks Tor for the names. Null: there never is one.</summary>
+    public Func<bool>? HasTunnel { get; init; }
 }

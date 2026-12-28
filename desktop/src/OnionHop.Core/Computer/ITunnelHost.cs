@@ -16,6 +16,9 @@ public interface ITunnelHost : IAsyncDisposable
     /// </summary>
     event Action<Reason>? Lost;
 
+    /// <summary>Whether the tunnel stands. Names are asked through Tor then.</summary>
+    bool IsRunning { get; }
+
     /// <summary>Asks the user and starts the helper, unless it runs already.</summary>
     Task<Reason?> AskPermissionAsync(CancellationToken cancel);
 

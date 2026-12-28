@@ -30,12 +30,15 @@ public sealed class TunnelHost : ITunnelHost
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _oneQuestion = new(1, 1);
     private HelperTalk? _talk;
+    private volatile bool _hasTunnel;
 
     internal TunnelHost(IHelperStarter starter, TimeProvider time) => (_starter, _question, _time) = (starter, new HelperQuestion(starter), time);
 
     public event Action<HelperEvent>? Happened;
 
     public event Action<Reason>? Lost;
+
+    public bool IsRunning => _hasTunnel && _talk is { IsOver: false };
 
     /// <summary>macOS follows in step 21.</summary>
     public static TunnelHost OfThisComputer(TimeProvider time) => new(
@@ -49,7 +52,7 @@ public sealed class TunnelHost : ITunnelHost
         {
             if (_talk is { IsOver: false }) return null;
             var (code, helper) = await _question.AskAsync(cancel).ConfigureAwait(false);
-            var talk = new HelperTalk(new HelperConnection(helper), code, happened => Happened?.Invoke(happened), Over);
+            var talk = new HelperTalk(new HelperConnection(helper), code, Hear, Over);
             talk.Begin();
             var refusal = await WelcomeAsync(talk, code, cancel).ConfigureAwait(false);
             if (refusal is null) _talk = talk;
@@ -116,6 +119,12 @@ public sealed class TunnelHost : ITunnelHost
         _talk = null;
         await TellAsync(talk, new HelperCommand.Quit(), CommandLimit).ConfigureAwait(false);
         await talk.DisposeAsync().ConfigureAwait(false);
+    }
+
+    private void Hear(HelperEvent said)
+    {
+        if (said is HelperEvent.StateChanged(var state)) _hasTunnel = state.Tunnel == TunnelState.Running;
+        Happened?.Invoke(said);
     }
 
     /// <summary>Null: whoever has connected is the helper that was started for this app.</summary>

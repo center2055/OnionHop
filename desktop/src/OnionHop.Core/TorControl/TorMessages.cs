@@ -63,6 +63,12 @@ internal static partial class TorMessages
     /// </summary>
     public static bool SaysNothing(string line) => EmptyLine().IsMatch(line);
 
+    /// <summary>
+    /// A program has asked for an address and not for a name, so it may have looked up the name past Tor. Every connection out
+    /// of the tunnel looks like that to Tor, although the name was asked through it.
+    /// </summary>
+    public static bool WarnsOfAddress(string line) => line.Contains("is giving Tor only an IP address", StringComparison.Ordinal);
+
     public static bool SaysThatBridgeProgramIsGone(string line) => BridgeProgramIsGone.Any(words => line.Contains(words, StringComparison.Ordinal));
 
     /// <summary>What a line of the log complains about. Null: nothing that would end a connection.</summary>

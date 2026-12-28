@@ -31,7 +31,7 @@ public sealed class ClassicTorEngine(EngineParts parts, Func<string, bool> hasEx
         var password = new TorPassword();
         var torrc = TorrcWriter.Write(start, new TorPlace(System, parts.Folders, Environment.ProcessId, password.Hash()));
         var filter = new LineFilter(parts.Folders, start.UpstreamProxy, start.Bridges);
-        var output = new EngineOutput("Tor", "Opened Control listener connection (ready) on 127.0.0.1:", filter, parts.Log, parts.Detail);
+        var output = new EngineOutput("Tor", "Opened Control listener connection (ready) on 127.0.0.1:", filter, parts.Log, parts.Detail, parts.HasTunnel);
         var process = Run(torrc, output);
         ControlConnection? control = null;
         try

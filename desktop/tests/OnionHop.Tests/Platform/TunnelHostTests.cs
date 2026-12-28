@@ -25,10 +25,13 @@ public sealed class TunnelHostTests
         };
 
         Assert.Null(await host.AskPermissionAsync(Cancel));
+        Assert.False(host.IsRunning);
         Assert.Null(await host.StartAsync(HelperLab.Plan("geoip-xx"), block: false, Cancel));
+        Assert.True(host.IsRunning);
         Assert.Null(await host.TellTorReadyAsync(true));
         Assert.Null(await host.ReleaseBlockAsync());
         Assert.Null(await host.StopAsync(keepBlock: false));
+        Assert.False(host.IsRunning);
 
         Assert.Equal([TunnelState.Starting, TunnelState.Running, TunnelState.Off], heard);
         Assert.Equal(["waiting", "ready"], lab.Computer.ToldAboutTor);

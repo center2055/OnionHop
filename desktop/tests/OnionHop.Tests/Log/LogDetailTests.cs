@@ -99,6 +99,27 @@ public sealed class LogDetailTests : SessionTests
         Assert.Empty(output.LastLines);
     }
 
+    /// <summary>The tunnel sends addresses because it has asked Tor for the names itself, and the warning only made people afraid.</summary>
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, true)]
+    public void The_warning_about_programs_that_only_know_an_address_is_not_for_the_tunnel(bool hasTunnel, bool isDetailed, bool isInTheLog)
+    {
+        const string warning = "Oct 03 14:03:02.000 [warn] Your application (using socks5 to port 443) is giving Tor only an IP address. Applications that do DNS resolves themselves may leak information.";
+        using var detail = new LogDetail(new FakeTimeProvider());
+        detail.Set(isDetailed);
+        var log = new List<string>();
+        var output = new EngineOutput("Tor", "listens on ", new LineFilter(new EngineFolders("engines"), null, []), log.Add, detail, () => hasTunnel);
+
+        output.Take(warning);
+
+        Assert.Equal(isInTheLog, log.Count == 1);
+
+        // It is not why Tor has ended either.
+        Assert.Equal(!hasTunnel, output.LastLines.Count == 1);
+    }
+
     /// <summary>Somebody who opens one page makes dozens of the first kind, and then nobody finds the others.</summary>
     [Theory]
     [InlineData("+0100 2026-12-28 17:00:00 INFO [1234 0ms] inbound/tun[tun-in]: inbound connection to example.org:443", false)]

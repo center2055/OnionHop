@@ -14,7 +14,8 @@ namespace OnionHop.Core.Engines;
 /// <param name="filter">Cleans every line.</param>
 /// <param name="log">Gets the cleaned lines.</param>
 /// <param name="detail">While it is on, the log has also the lines that say nothing to anybody.</param>
-internal sealed class EngineOutput(string name, string controlPortIsOpen, LineFilter filter, Action<string> log, LogDetail? detail = null)
+/// <param name="hasTunnel">While there is one, a program that knows only an address has asked Tor for it before.</param>
+internal sealed class EngineOutput(string name, string controlPortIsOpen, LineFilter filter, Action<string> log, LogDetail? detail = null, Func<bool>? hasTunnel = null)
 {
     private const int LinesKept = 30;
 
@@ -41,7 +42,7 @@ internal sealed class EngineOutput(string name, string controlPortIsOpen, LineFi
         if (line.Split(controlPortIsOpen) is [_, var port] && int.TryParse(port, NumberStyles.None, CultureInfo.InvariantCulture, out var number)) _controlPort.TrySetResult(number);
 
         line = filter.Clean(line);
-        var saysNothing = TorMessages.SaysNothing(line);
+        var saysNothing = TorMessages.SaysNothing(line) || (TorMessages.WarnsOfAddress(line) && hasTunnel?.Invoke() == true);
         if (!saysNothing || detail?.Until is not null) log($"{name}: {line}");
 
         // Of these there can be hundreds, and then the reason for an end would no longer be among the last ones.
