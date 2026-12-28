@@ -55,6 +55,21 @@ public sealed class CommandLineBlockTests : IAsyncDisposable
         Assert.False(_bench.Connection.Helper.IsBlocking);
     }
 
+    /// <summary>He has pressed Ctrl+C in the same moment, so he is there, and nothing may be left behind.</summary>
+    [Fact]
+    public async Task A_signal_while_it_fails_lifts_the_block_too()
+    {
+        _bench.Engine.OnStart = _ => throw new ReasonException(new Reason(ReasonCode.EngineMissing));
+        _bench.Connection.Service.Changed += shot =>
+        {
+            if (shot.State is ConnectionState.Failed) _bench.Stop();
+        };
+
+        await _bench.RunAsync("connect", "--mode", "tun");
+
+        Assert.False(_bench.Connection.Helper.IsBlocking);
+    }
+
     [Theory]
     [InlineData("disconnect")]
     [InlineData("quit")]
