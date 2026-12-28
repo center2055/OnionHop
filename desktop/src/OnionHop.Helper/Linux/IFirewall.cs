@@ -25,6 +25,9 @@ internal interface IFirewall
     /// <returns>False: it cannot lead them back, but the rest stands.</returns>
     bool PutTunnelRules(bool onlySomeApps);
 
+    /// <summary>False: another program has emptied the firewall.</summary>
+    bool HasTunnelRules(bool onlySomeApps);
+
     /// <summary>Also when there are none.</summary>
     void RemoveTunnelRules();
 

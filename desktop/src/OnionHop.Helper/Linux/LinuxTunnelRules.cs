@@ -20,6 +20,15 @@ internal sealed class LinuxTunnelRules(ILinuxTools tools, LinuxNames names, IRea
         if (onlySomeApps) _routes.LeadMarkedBack();
     });
 
+    /// <inheritdoc cref="IComputer.KeepRules"/>
+    /// <exception cref="IOException">They cannot be put back.</exception>
+    public bool Keep(bool onlySomeApps)
+    {
+        if (!_routes.LeadIntoTunnel(onlySomeApps)) return false;
+        if (firewalls.FirstOrDefault(firewall => firewall.Works()) is { } firewall && !firewall.HasTunnelRules(onlySomeApps)) PutToFirewall(onlySomeApps);
+        return true;
+    }
+
     /// <summary>Also when there are none.</summary>
     /// <exception cref="IOException">What of it is still there.</exception>
     public void Remove() => TryAll([.. firewalls.Select(firewall => (Action)(() => RemoveFrom(firewall))), _routes.Remove, names.Forget]);

@@ -195,6 +195,13 @@ has_block() {
   [ -e "$block" ] || return 1
   if has nft; then nft list table inet onionhop_block; else iptables -S ONIONHOP_BLOCK && ip6tables -S ONIONHOP_BLOCK; fi > /dev/null 2>&1
 }
+has_closed_names() { if has nft; then nft list table inet onionhop_names; else iptables -S OUTPUT | grep ONIONHOP_NAMES; fi > /dev/null 2>&1; }
+lose_rules_for_routes() {
+  local number version
+  for number in $(seq 7710 7730); do
+    for version in -4 -6; do while ip "$version" rule del pref "$number" 2> /dev/null; do :; done; done
+  done
+}
 no_tunnel() { [ "$(runs OnionHopHelper)$(runs OnionHopWatch)$(runs sing-box)$(runs nft)" = 0000 ] && ! ip link show OnionHop > /dev/null 2>&1; }
 no_rules() { no_tunnel && rules_and_routes 2> /dev/null | diff -q /tmp/routes-before.txt - > /dev/null; }
 in_tor() { curl -s --max-time 40 --retry 3 --retry-all-errors https://check.torproject.org/api/ip | grep -o '"IsTor":[a-z]*'; }
@@ -331,6 +338,10 @@ MARKS
   pkill -9 -x sing-box
   within 60 "the tunnel program is killed: the tunnel comes back" tunnel_is_back
   check "and is still in Tor" '"IsTor":true' "$(in_tor)"
+  core=$(pids sing-box)
+  lose_rules_for_routes
+  within 60 "another program removes the rules for the routes: the tunnel comes back" tunnel_is_back
+  check "and is still in Tor" '"IsTor":true' "$(in_tor)"
   from=$(wc -l < "$out")
   pkill -9 -x tor
   within 120 "Tor is killed: it connects again" is_connected
@@ -366,6 +377,8 @@ MARKS
   open_app tester
   connect_without_block "the first time"
   check "there is no block" no "$(has_block && echo yes || echo no)"
+  if has nft; then nft delete table inet onionhop_names; else iptables -D OUTPUT -j ONIONHOP_NAMES; fi
+  within 15 "another program empties the firewall: names are closed again" has_closed_names
   tied 192.0.2.53 53
   tied 192.0.2.55 9
   disconnect "without the block"
@@ -392,7 +405,7 @@ MARKS
   done
   check "the files belong to the user again" "" "$(find /home/tester ! -user tester | head -5)"
   in_a_hurry
-  if has_systemd; then without_ipv6; fi
+  if has_systemd; then with_networkd; without_ipv6; fi
 
   touch /shared/stop
   wait "$sender"
@@ -447,6 +460,29 @@ in_a_hurry() {
   within 5 "and the helper has ended" no_tunnel
   as_before "afterwards"
   check "the files belong to the user all the same" "" "$(find /home/tester ! -user tester | head -5)"
+}
+
+# It removes all rules for routes that it does not know when it starts, and an update of the system starts it anew.
+with_networkd() {
+  say "== Where systemd-networkd starts anew"
+  ip link add other0 type dummy
+  mkdir -p /etc/systemd/network
+  printf '[Match]\nName=other0\n[Network]\nLinkLocalAddressing=no\n' > /etc/systemd/network/10-other.network
+  systemctl restart systemd-networkd
+  sleep 2
+  state > /tmp/before.txt
+  open_app tester
+  connect "with systemd-networkd"
+  systemctl restart systemd-networkd
+  sleep 1
+  say "      rules for the routes that it has left: $(ip -4 rule | grep -c '^77')"
+  sleep 14
+  check "a while later the rules are there" yes "$(ip -4 rule | grep -q '^7711' && echo yes || echo no)"
+  check "and a program is in Tor" '"IsTor":true' "$(in_tor)"
+  disconnect "with systemd-networkd"
+  close_app
+  systemctl stop systemd-networkd.socket systemd-networkd
+  ip link delete other0
 }
 
 # As the last one, because the adapter does not get its address back.

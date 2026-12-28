@@ -134,6 +134,20 @@ internal sealed class FakeComputer : IComputer
         return Task.CompletedTask;
     }
 
+    /// <summary>Another program has removed them.</summary>
+    public bool RoutesAreGone { get; set; }
+
+    public bool KeepRules(bool onlySomeApps)
+    {
+        if (!Rules && FirewallWorks)
+        {
+            Calls.Add("put the rules back");
+            Rules = true;
+        }
+
+        return !RoutesAreGone;
+    }
+
     public Task RemoveRulesAsync(CancellationToken cancel)
     {
         Calls.Add("remove rules");
@@ -187,7 +201,7 @@ internal sealed class FakeComputer : IComputer
             return core;
         }
 
-        (Core, Adapter) = (core, true);
+        (Core, Adapter, RoutesAreGone) = (core, true, false);
         line("INFO[0000] network: updated default interface");
         WhenStarted();
         if (SaysThatItRuns) line("INFO[0000] sing-box started (0.27s)");

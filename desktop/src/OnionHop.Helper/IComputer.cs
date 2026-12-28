@@ -43,6 +43,10 @@ internal interface IComputer
     /// <summary>The rules of the firewall without which the tunnel is slow to refuse and names get out beside it.</summary>
     Task AddRulesAsync(bool onlySomeApps, CancellationToken cancel);
 
+    /// <summary>Puts back what another program has taken away of the rules while the tunnel stands.</summary>
+    /// <returns>False: the routes into the tunnel are gone, and only a new start of the tunnel program brings them back.</returns>
+    bool KeepRules(bool onlySomeApps);
+
     /// <summary>Also when there are none.</summary>
     Task RemoveRulesAsync(CancellationToken cancel);
 

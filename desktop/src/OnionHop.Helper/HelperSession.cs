@@ -114,7 +114,7 @@ internal sealed class HelperSession : IDisposable
         }
     }
 
-    /// <summary>Looks at the block while there is nothing else to do.</summary>
+    /// <summary>Looks at the block and the tunnel while there is nothing else to do.</summary>
     private async Task<Work> NextAsync(CancellationToken gone)
     {
         var next = _work.Reader.ReadAsync(gone).AsTask();
@@ -123,6 +123,7 @@ internal sealed class HelperSession : IDisposable
             await ((Task)next).WaitAsync(BlockKeeper.TimeBetweenLooks, _time, CancellationToken.None).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             if (next.IsCompleted) return await next.ConfigureAwait(false);
             _blocks.Look();
+            _tunnel.Look();
         }
     }
 

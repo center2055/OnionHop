@@ -102,6 +102,8 @@ internal sealed class LinuxComputer : IComputer
         return Task.CompletedTask;
     }
 
+    public bool KeepRules(bool onlySomeApps) => _rules.Keep(onlySomeApps);
+
     public Task RemoveRulesAsync(CancellationToken cancel)
     {
         _rules.Remove();

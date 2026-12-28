@@ -35,6 +35,12 @@ internal sealed class NftFirewall(ILinuxTools tools) : IFirewall
         return true;
     }
 
+    public bool HasTunnelRules(bool onlySomeApps)
+    {
+        var tables = tools.Do(Tool, ["list", "tables"]);
+        return tables.Contains(NftRules.NamesTable, StringComparison.Ordinal) && (!onlySomeApps || tables.Contains(NftRules.CatchTable, StringComparison.Ordinal));
+    }
+
     public void RemoveTunnelRules() => Load(NftRules.Without(NftRules.NamesTable) + NftRules.Without(NftRules.CatchTable));
 
     /// <summary>It took 9 milliseconds until the block was back after somebody had emptied all of nftables (E2).</summary>

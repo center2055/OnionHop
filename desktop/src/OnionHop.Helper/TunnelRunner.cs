@@ -128,6 +128,24 @@ internal sealed class TunnelRunner(
         return left;
     }
 
+    /// <summary>Whether other programs have left the rules beside the running tunnel alone. Without them it would carry nothing and still look fine.</summary>
+    public void Look()
+    {
+        if (_running is not { } running || running.Process.Ended.IsCompleted) return;
+        try
+        {
+            if (_computer.KeepRules(onlySomeApps: _plan!.Plan.Default == TrafficPath.Direct)) return;
+
+            // Its end is heard like every other one: it starts anew, and the user learns that programs may have been outside.
+            say(new HelperEvent.LogLine("Another program has removed the routes into the tunnel."));
+            running.Process.Kill();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            SayMissing(error);
+        }
+    }
+
     public async Task TellTorReadyAsync(bool ready, CancellationToken cancel)
     {
         _torReady = ready;

@@ -127,6 +127,40 @@ public sealed class TunnelRunnerTests
         Assert.Equal([Starting, stillThere, stillThere, Running, Done], heard);
     }
 
+    /// <summary>systemd-networkd does that when it starts anew. Everything went out past the tunnel then, and it still said "connected".</summary>
+    [Fact]
+    public async Task Routes_that_another_program_has_removed_come_back_with_a_new_tunnel_program()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        await lab.StartAsync();
+        lab.Computer.RoutesAreGone = true;
+
+        lab.TimeRuns = true;
+        var heard = await lab.HearUntilAsync(happened => happened.Equals(Running));
+
+        Assert.Equal([Exited(-1), Starting, Running], heard);
+        Assert.Equal(2, lab.Computer.Configs.Count);
+    }
+
+    /// <summary>The service of nftables empties all of it when it starts.</summary>
+    [Fact]
+    public async Task Rules_that_another_program_has_removed_are_put_back_without_a_new_start()
+    {
+        await using var lab = new HelperLab();
+        await lab.WelcomeAsync();
+        await lab.StartAsync();
+        lab.Computer.Rules = false;
+
+        await Patience.UntilAsync(() =>
+        {
+            lab.PassTheTimeBetweenLooks();
+            return lab.Computer.Rules;
+        });
+
+        Assert.Single(lab.Computer.Configs);
+    }
+
     [Fact]
     public async Task An_adapter_that_never_goes_ends_the_start_with_the_real_reason()
     {

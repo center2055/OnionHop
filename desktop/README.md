@@ -145,6 +145,8 @@ place that puts the rest together. The command line does it in `OpenConnection.c
   `/usr/lib/onionhop`. From everywhere else it copies itself and sing-box to `/var/lib/onionhop/core`, where only root can
   write, and goes on from there. A second process waits for the end of the helper and takes the tunnel away if that was no
   good end (`Linux/LinuxWatcher.cs`). Rules, routes and packets of ours have the numbers in `LinuxNumbers.cs`.
+- While a tunnel stands on Linux the helper looks every five seconds whether another program has emptied the firewall or
+  removed the rules for the routes, and mends it. In between, and only without the block, programs can be outside.
 - systemd stops a service by telling app and helper at the same time. The helper then gives the app ten seconds to say
   whether the block stays. After that it ends by itself, and the block stays.
 - At the end close the service first, then the helper, the supply and the computer.

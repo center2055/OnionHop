@@ -33,6 +33,42 @@ public sealed class LinuxTunnelRulesTests
         Assert.DoesNotContain(_tools.RouteRules, rule => rule.Contains("7710:", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public void Rules_that_the_firewall_has_lost_are_put_back(bool onlySomeApps, bool isIptables)
+    {
+        if (isIptables) _tools.Missing.Add("nft");
+        Rules().Add(onlySomeApps);
+        _tools.RouteRules.Add("-4 7711: from all goto 7720");
+        var tables = _tools.Tables.Keys.ToList();
+        Assert.True(Rules().Keep(onlySomeApps));
+
+        _tools.EmptyNftables();
+        _tools.Chains["ip6tables OUTPUT"].Clear();
+        Assert.True(Rules().Keep(onlySomeApps));
+
+        Assert.Equal(tables, _tools.Tables.Keys);
+        if (isIptables) Assert.Equal("-A OUTPUT -j ONIONHOP_NAMES", Assert.Single(_tools.Chains["ip6tables OUTPUT"]));
+        Assert.Contains("-4 7711: from all goto 7720", _tools.RouteRules);
+    }
+
+    /// <summary>With "some apps" also the one that leads marked packets back counts.</summary>
+    [Theory]
+    [InlineData(false, 7711)]
+    [InlineData(true, 7711)]
+    [InlineData(true, 7710)]
+    public void Lost_rules_for_the_routes_are_noticed(bool onlySomeApps, int gone)
+    {
+        Rules().Add(onlySomeApps);
+        _tools.RouteRules.Add("-4 7711: from all goto 7720");
+
+        _tools.RouteRules.RemoveAll(rule => rule.Contains($" {gone}:", StringComparison.Ordinal));
+
+        Assert.False(Rules().Keep(onlySomeApps));
+    }
+
     [Fact]
     public void Names_are_closed_and_opened_again_although_the_routes_cannot_be_changed()
     {
