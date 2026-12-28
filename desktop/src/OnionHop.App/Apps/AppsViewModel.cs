@@ -47,6 +47,9 @@ internal sealed partial class AppsViewModel : ObservableObject, IDisposable
         {
             var before = _now.ListsLeftOut;
             _now = now;
+
+            // A new route ends with its tunnel, and nobody needs to hear of it any longer.
+            if (_undo is null && now.Tunnel != TunnelCarrying.Yes) _news = null;
             if (Sheet is SitesBox sites && !before.SequenceEqual(now.ListsLeftOut)) sites.Refresh();
             Refresh();
         };

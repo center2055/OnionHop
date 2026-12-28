@@ -19,8 +19,8 @@ public sealed class AppsTextTests
     private static readonly AppSettings Some = Stage.Settings().In(CoverageMode.Apps, AppSamples.Five);
 
     [Theory]
-    [InlineData("en", "Everything else connects directly", "see your own address")]
-    [InlineData("de", "Alles andere verbindet sich direkt", "sehen deine eigene Adresse")]
+    [InlineData("en", "Apps with Direct and all other apps connect directly", "see your own address")]
+    [InlineData("de", "Apps mit Direkt und alle anderen verbinden sich direkt", "sehen deine eigene Adresse")]
     public void The_sentence_about_some_apps_names_both_sides_3_8(string language, string rest, string address)
     {
         var sides = Show(Some, language: language).Sides;

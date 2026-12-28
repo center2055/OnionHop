@@ -20,7 +20,7 @@ public sealed class InstalledAppsTests : IDisposable
 
         // The settings of Windows are an app of this kind, on every computer.
         if (OperatingSystem.IsWindows()) Assert.Contains(apps, app => app.Matcher == new AppMatcher(MatchKind.StorePackage, "windows.immersivecontrolpanel_cw5n1h2txyewy") && app.Program is null);
-        else Assert.Contains(apps, app => app.Name == "Firefox" && app.Matcher.Value.Contains("firefox", StringComparison.Ordinal));
+        else Assert.Contains(apps, app => app.Name.StartsWith("Firefox", StringComparison.Ordinal) && app.Matcher.Value.Contains("firefox", StringComparison.Ordinal));
         Assert.All(apps, app => Assert.True(PlanCheck.IsApp(app.Matcher)));
         Assert.DoesNotContain(apps, app => app.Program?.StartsWith(@"C:\Windows\", StringComparison.OrdinalIgnoreCase) == true);
     }

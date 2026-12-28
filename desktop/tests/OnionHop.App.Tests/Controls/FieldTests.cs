@@ -165,6 +165,21 @@ public sealed class FieldTests
         (string?, string?, bool) Spoken() => (AutomationProperties.GetName(toggle), AutomationProperties.GetHelpText(toggle), toggle.IsEffectivelyEnabled);
     }
 
+    [AvaloniaFact]
+    public void What_is_wrong_in_a_row_is_warm_and_not_soft_like_a_hint()
+    {
+        var row = new SettingRow { Title = "Websites of your country go direct", Hint = "Germany.", Content = new Switch() };
+        Stage.Show(() => row);
+        Assert.Equal(Colour("SoftBrush"), ColourOfHint());
+
+        row.Problem = "This list is missing.";
+        Stage.Settle();
+        Assert.Equal(Colour("WarmTextBrush"), ColourOfHint());
+
+        Color ColourOfHint() => ((ISolidColorBrush)row.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Hint").Foreground!).Color;
+        Color Colour(string name) => ((ISolidColorBrush)row.FindResource(row.ActualThemeVariant, name)!).Color;
+    }
+
     /// <summary>3.8.4 and 3.8.5: long words pushed the button out of the window.</summary>
     [AvaloniaTheory]
     [InlineData(100)]

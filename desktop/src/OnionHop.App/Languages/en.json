@@ -527,7 +527,7 @@
   "apps.ownTor": "It brings its own Tor, so Direct is right for it.",
   "apps.ownRoute": "It has a route of its own, so its exit can differ from the one on Home.",
   "apps.wholeFolder": "This counts for all programs in its folder.",
-  "apps.sidesApps": "Apps with Tor hide your address. Everything else connects directly, and websites see your own address.",
+  "apps.sidesApps": "Apps with Tor hide your address. Apps with Direct and all other apps connect directly, and websites see your own address.",
   "apps.sidesComputer": "Everything goes through Tor, except for what you set to Direct. There, websites see your own address.",
   "apps.sidesBrowser": "The rules for apps and websites have no effect in this mode.",
   "apps.torOnly": "Tor-only mode is on: everything goes through Tor, and Direct does not count.",

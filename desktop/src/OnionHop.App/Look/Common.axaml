@@ -70,6 +70,10 @@
     <Setter Property="Foreground" Value="{DynamicResource SoftBrush}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
+  <!-- Not in the theme of the row, because the colour of every hint would win against it there. -->
+  <Style Selector="c|SettingRow:wrong /template/ TextBlock#Hint">
+    <Setter Property="Foreground" Value="{DynamicResource WarmTextBrush}" />
+  </Style>
   <!-- Stands where a list or a page has nothing to show. -->
   <Style Selector="TextBlock.empty">
     <Setter Property="Foreground" Value="{DynamicResource SoftBrush}" />

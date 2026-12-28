@@ -100,14 +100,14 @@ function Button($name) {
   try { $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); $pressed = $true } catch { $pressed = $false }
   Check "the button '$name' can be pressed" $true $pressed
 }
-# A button is pressed, a line of a list is chosen, and a field gets the keyboard.
+# A button is pressed, a line of a list is chosen, and a field gets the keyboard, also one with a list to choose from.
 function Use($name) {
   $isUsed = $false
   $named = @(Parts | Where-Object { try { $_.Current.Name -eq $name } catch { $false } })
   [array]::Reverse($named) # The last one first, because a sheet lies over the page.
   foreach ($part in $named) {
     foreach ($way in { $part.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select() }, { $part.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() },
-      { if ($part.Current.ControlType -ne [Windows.Automation.ControlType]::Edit) { throw }; $part.SetFocus() }) {
+      { if ($part.Current.ControlType -notin [Windows.Automation.ControlType]::Edit, [Windows.Automation.ControlType]::ComboBox) { throw }; $part.SetFocus() }) {
       try { if (-not $isUsed) { & $way; $isUsed = $true } } catch { }
     }
   }

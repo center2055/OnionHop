@@ -527,7 +527,7 @@
   "apps.ownTor": "Bringt ein eigenes Tor mit, also ist Direkt hier richtig.",
   "apps.ownRoute": "Hat eine eigene Route, also kann der Ausgang anders sein als auf der Seite Start.",
   "apps.wholeFolder": "Das gilt für alle Programme in diesem Ordner.",
-  "apps.sidesApps": "Apps mit Tor verbergen deine Adresse. Alles andere verbindet sich direkt, und Websites sehen deine eigene Adresse.",
+  "apps.sidesApps": "Apps mit Tor verbergen deine Adresse. Apps mit Direkt und alle anderen verbinden sich direkt, und Websites sehen deine eigene Adresse.",
   "apps.sidesComputer": "Alles läuft über Tor, außer dem, was du auf Direkt stellst. Dort sehen Websites deine eigene Adresse.",
   "apps.sidesBrowser": "Die Regeln für Apps und Websites wirken in diesem Modus nicht.",
   "apps.torOnly": "Der Nur-Tor-Modus ist an: Alles läuft über Tor, und Direkt zählt nicht.",

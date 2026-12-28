@@ -223,6 +223,25 @@ public sealed class AppsPageTests
         Assert.DoesNotContain("New route for", page.Ui.Foot.Text, StringComparison.Ordinal);
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_new_route_is_not_talked_about_any_more_when_its_tunnel_has_ended(bool isStillConnected)
+    {
+        await using var bench = await AppSamples.OpenAsync();
+        var page = bench.Page();
+        bench.Tell(AppSamples.Connected(bench.Data.Settings.Current));
+        page.Chosen = page.Rows[0];
+        Do(bench, AppsAction.NewRoute);
+
+        var connected = AppSamples.Connected(bench.Data.Settings.Current);
+        bench.Tell(connected with { Notices = ConnectionNotices.NoIpv6InTunnel });
+        Assert.StartsWith("New route for Firefox.", page.Ui.Foot.Text, StringComparison.Ordinal);
+
+        bench.Tell(isStillConnected ? connected with { Tunnel = TunnelCarrying.No } : Snapshot.Off);
+        Assert.DoesNotContain("New route for", page.Ui.Foot.Text, StringComparison.Ordinal);
+    }
+
     [AvaloniaFact]
     public async Task A_program_with_its_own_Tor_is_set_to_direct_by_the_button_beside_the_notice()
     {

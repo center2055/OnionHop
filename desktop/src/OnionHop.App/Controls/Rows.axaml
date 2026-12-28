@@ -28,7 +28,6 @@
     </Setter>
     <Style Selector="^:wrong /template/ TextBlock#Hint">
       <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
-      <Setter Property="Foreground" Value="{DynamicResource WarmTextBrush}" />
     </Style>
     <!-- Belongs to the row above it. -->
     <Style Selector="^.sub">

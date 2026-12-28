@@ -69,7 +69,7 @@ Check "with only the browser it says that rules have no effect" $true (SaysThat 
 Picture "a01-browser"
 Use "Some apps"
 WaitUntil 5 { SaysThat "No app has a rule yet\." }
-Check "with some apps it says that there is none yet, and what the mode means for both sides" "True True" "$(SaysThat "No app has a rule yet\.") $(SaysThat "Apps with Tor hide your address\. Everything else connects directly, and websites see your own address\.")"
+Check "with some apps it says that there is none yet, and what the mode means for both sides" "True True" "$(SaysThat "No app has a rule yet\.") $(SaysThat "Apps with Tor hide your address\. Apps with Direct and all other apps connect directly, and websites see your own address\.")"
 Check "and that a ping goes out directly" $true (SaysThat "Programs in WSL, virtual machines and containers .* A ping always goes out directly, also from an app with Tor\.")
 Picture "a02-none"
 Button "Add an app"
@@ -130,10 +130,10 @@ Use "Add a website"
 Press "^acheck.torproject.org"
 Button "Add as Blocked"
 Start-Sleep 1
-Button "What the rule is for: Website or address"
-Start-Sleep 1
-Press "{DOWN}{DOWN}{ENTER}"
-WaitUntil 5 { SaysThat "What the rule is for: Category" }
+Use "What the rule is for"
+Press "{DOWN}{DOWN}"
+WaitUntil 5 { SaysThat "The name of a public list, .*" }
+Check "a category can be chosen" $true (SaysThat "The name of a public list, .*")
 Use "Add a website"
 Press "^ano-such-list-anywhere"
 Button "Add as Direct"
@@ -169,18 +169,19 @@ Say "== Websites of the own country, and a list that is damaged"
 Say "      the page about Tor lies in $there ($own)"
 $list = "$saved/site-lists/geoip-$($own.ToLowerInvariant()).srs"
 Turn "Websites of your country go direct" "On"
-WaitUntil 5 { SaysThat "This list is missing, .*" }
+$leftOut = "Left out: this list was missing or broken. The rule counts from the next connect on."
+Check "the page says that the list is not here yet" $true ((HelpOf "Websites of your country go direct").StartsWith("This list is missing, "))
 CountsNow "the own country goes direct"
 WaitUntil 120 { Test-Path $list }
 Check "its list has come, and until the next connect the website is seen through Tor" "True true" "$(Test-Path $list) $(IsTor $inTor)"
-Check "the page says from when on the rule counts" $true (SaysThat "Left out: this list was missing or broken\. The rule counts from the next connect on\.")
+Check "the page says from when on the rule counts" $leftOut (HelpOf "Websites of your country go direct")
 Picture "a09-country"
 Press "^{ENTER}"
 WaitUntil 40 { SaysThat "These rules count from the next connect on\." }
 AsBefore "after the disconnect" "^program OnionHop(Helper|V3)$"
 Press "^{ENTER}"
 CountsNow "connected with the list"
-Check "nothing is left out any more" $false (SaysThat ".*(list is missing|list was missing).*")
+Check "nothing is left out any more" "$there. They then see your own address." (HelpOf "Websites of your country go direct")
 Check "a website there sees the address also of a program in Tor, and a blocked one still gets nothing" "false no page" "$(IsTor $inTor) $(IsTor $blocked 2)"
 Picture "a10-country-counts"
 Press "^{ENTER}"
@@ -188,8 +189,8 @@ WaitUntil 40 { SaysThat "These rules count from the next connect on\." }
 [IO.File]::WriteAllBytes($list, [Text.Encoding]::ASCII.GetBytes("SRS" + "damaged " * 100))
 Press "^{ENTER}"
 CountsNow "connected with a damaged list"
-Check "the page says that it was left out" $true (SaysThat "Left out: this list was missing or broken\. The rule counts from the next connect on\.")
-Check "and the programs go their ways" "true false no page" "$(IsTor $inTor) $(IsTor $direct) $(IsTor $blocked 2)"
+Check "the page says that it was left out" $leftOut (HelpOf "Websites of your country go direct")
+Check "without the list its rule does nothing, and the others count" "true false no page" "$(IsTor $inTor) $(IsTor $direct) $(IsTor $blocked 2)"
 Picture "a11-damaged"
 Turn "Websites of your country go direct" "Off"
 CountsNow "without the own country"
