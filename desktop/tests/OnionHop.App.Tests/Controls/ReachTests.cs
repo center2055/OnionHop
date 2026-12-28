@@ -119,13 +119,15 @@ public sealed class ReachTests
     [MemberData(nameof(Pages))]
     public void Every_control_shows_that_it_has_the_focus(string page, string language)
     {
-        var stage = Stage.Show(() => Gallery.Page(page, language), language, language == "fa" ? Theme.Light : Theme.Dark, height: 1400);
+        // It shows nothing. When nothing at all has the focus, a sheet takes it.
+        var elsewhere = new Border { Focusable = true, IsTabStop = false };
+        var stage = Stage.Show(() => new Panel { Children = { Gallery.Page(page, language), elsewhere } }, language, language == "fa" ? Theme.Light : Theme.Dark, height: 1400);
         var stops = Walk(stage);
         Assert.NotEmpty(stops);
 
         foreach (var stop in stops)
         {
-            stage.FocusManager!.Focus(null);
+            elsewhere.Focus();
             var before = Pictures.Bytes(stage.Picture());
             stop.Focus(NavigationMethod.Tab);
             var after = Pictures.Bytes(stage.Picture());
