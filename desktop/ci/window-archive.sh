@@ -16,7 +16,8 @@ cp -R artifacts/app "$work/$name"
 rm -f "$work/$name"/*.pdb "$work/$name"/*.xml
 sed 's/\r*$/\r/' ci/README-window.txt > "$work/$name/README.txt"
 cp ../LICENSE "$work/$name/licences/onionhop.txt"
-for file in OnionHopV3.exe tor/tor.exe tor/pluggable_transports/lyrebird.exe tor/geoip licences/tor.txt licences/lyrebird.txt; do
+for file in OnionHopV3.exe OnionHopHelper.exe vpn/sing-box.exe tor/tor.exe tor/pluggable_transports/lyrebird.exe tor/geoip \
+  licences/tor.txt licences/lyrebird.txt licences/sing-box.txt licences/wintun.txt; do
   [ -s "$work/$name/$file" ] || { echo "$file is missing."; exit 1; }
 done
 

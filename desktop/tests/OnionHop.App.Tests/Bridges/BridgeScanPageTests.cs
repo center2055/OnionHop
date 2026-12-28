@@ -189,6 +189,19 @@ public sealed class BridgeScanPageTests
         Assert.Equal([(answering.Raw, "60 ms"), (bench.Connection.Public[1].Raw, "not tested"), (silent.Raw, "no answer")], bench.Bridges.Rows.Select(row => (row.Bridge.Text, Plain(row.Ui.Ping))));
     }
 
+    [AvaloniaFact]
+    public async Task After_a_search_only_the_public_bridges_that_answer_are_exported()
+    {
+        await using var bench = await OpenPublicAsync();
+        Answer(bench, scan => scan.IsSilent(0));
+        Answer(bench, scan => scan.Works(1, 60));
+        Answer(bench, scan => scan.End());
+
+        await bench.Bridges.ExportCommand.ExecuteAsync(null);
+
+        Assert.Equal($"{bench.Connection.Scan!.Asked[1].Raw}\n", bench.Files.Written);
+    }
+
     /// <summary>#70: the search must not replace what the user has.</summary>
     [AvaloniaFact]
     public async Task Public_bridges_that_answer_are_put_beside_the_own_ones()

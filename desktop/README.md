@@ -90,8 +90,8 @@ real Tor and ends the app in every way, also with a crash (`ci/app-windows.ps1`,
 (`ci/app-pages.ps1`, `ci/app-pages.sh`). It reads the page as a screen reader does and compares it with what Tor and the
 network say. On a second Windows it chooses the whole computer in the window (`ci/app-tunnel.ps1`), kills the tunnel program
 and the helper, and compares the machine with what it was before. `ci/window-archive.sh` packs the window that was tried on
-Windows, for people who test it. Start it by hand, or push to a branch `ci/v4-app-*`. The run is always green, so read its summary, also for red
-tests, and look at its pictures.
+Windows, with the helper and the program of the tunnel beside it, for people who test it. Start it by hand, or push to a
+branch `ci/v4-app-*`. The run is always green, so read its summary, also for red tests, and look at its pictures.
 
 The engines are tried with the real programs only on machines of GitHub: `.github/workflows/desktop-real-tor.yml` runs
 `ci/real-tor.sh` when it is started by hand, or for a push to a branch `ci/v4-tor-*`. In the same way `desktop-bridges.yml`

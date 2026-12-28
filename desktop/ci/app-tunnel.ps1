@@ -1,5 +1,6 @@
 # The window with the whole computer in the tunnel, on a real desktop of Windows: pwsh ci/app-tunnel.ps1
-# It installs the helper as the setup will do it, uses the window as people do, and ends the programs of the tunnel by force.
+# It takes the program as the archive for testers has it, uses the window as people do, and ends the programs of the tunnel by
+# force.
 # So it runs only on machines of GitHub that are thrown away afterwards. The machine keeps its contact because its own
 # programs are set to direct, and a clock takes everything away when the time is up. It runs as administrator, so Windows
 # asks nothing.
@@ -19,14 +20,7 @@ Set-Content $result ""
 
 . "$PSScriptRoot/app-window.ps1"
 
-dotnet publish src/OnionHop.App -c Release -r win-x64 --self-contained -v quiet --nologo -o $folder
-if ($LASTEXITCODE -eq 0) { dotnet publish src/OnionHop.Helper -c Release -r win-x64 -v quiet --nologo -o "$env:RUNNER_TEMP/helper" }
-if ($LASTEXITCODE -eq 0) { dotnet run --project tools/OnionHop.Fetch -c Release -- fetch win-x64 "$env:RUNNER_TEMP/package" }
-if ($LASTEXITCODE -ne 0) { Say "RED: the build failed."; exit 0 }
-Copy-Item -Recurse "$env:RUNNER_TEMP/package/tor" $folder
-$core = "$env:ProgramFiles/OnionHop/core/$([Reflection.AssemblyName]::GetAssemblyName("$folder/OnionHop.Tunnel.dll").Version.ToString(3))"
-New-Item -ItemType Directory -Force $core | Out-Null
-Copy-Item "$env:RUNNER_TEMP/helper/OnionHopHelper.exe", "$env:RUNNER_TEMP/package/vpn/sing-box.exe" $core
+Build
 
 # Two programs that know no proxy. One belongs into the tunnel, and the other one is set to direct.
 $inTor, $direct = "$lab/tor/TorCurl.exe", "$lab/direct/DirectCurl.exe"
@@ -142,9 +136,37 @@ Button "Hide"
 InTunnel "with the new route"
 Picture "t05-new-identity"
 
+Say "== Bridges are tested beside the tunnel"
+# In the tunnel every address would seem to answer, also one that nobody has. No line of the public list is ever printed.
+$lines = @(Get-Content data/bridges/obfs4.txt | Where-Object { $_ -match '^obfs4 ' })
+$pasted = @(0..5 | ForEach-Object { $lines[$_ * 6] }) + ($lines[40] -replace '^obfs4 \S+', 'obfs4 192.0.2.1:443')
+Press "^4"
+Button "Add bridges"
+WaitUntil 5 { SaysThat "Paste your bridge lines" }
+Set-Clipboard ($pasted -join "`r`n")
+Press "^v"
+WaitUntil 5 { SaysThat "7 bridges found\." }
+Button "Add"
+WaitUntil 5 { SaysThat "7 bridges chosen" }
+Check "seven bridges are in the list" $true (SaysThat "7 bridges chosen")
+Button "Test"
+$inside, $time = @{}, [Diagnostics.Stopwatch]::StartNew()
+while ($time.Elapsed.TotalSeconds -lt 150 -and -not (SaysThat "Tested: 7 of 7\. Answers: \d+\.")) {
+  foreach ($one in Get-NetTCPConnection -LocalAddress 198.19.255.* -ErrorAction SilentlyContinue) { $inside["$((Get-Process -Id $one.OwningProcess -ErrorAction SilentlyContinue).ProcessName)"] = 1 }
+  Start-Sleep -Milliseconds 100
+}
+Say "      $(Says | Where-Object { $_ -match '^Tested: ' } | Select-Object -First 1)"
+Check "some of them answer, and not all" $true (SaysThat "Tested: 7 of 7\. Answers: [1-6]\.")
+Check "the one that nobody has does not" $true (SaysThat ".*192\.0\.2\.1.*, no answer, today")
+Check "no program of Tor was in the tunnel meanwhile" "" (($inside.Keys | Where-Object { $_ -match '^(tor|lyrebird)$' }) -join " ")
+Picture "t06-bridges-tested"
+Press "^1"
+Start-Sleep 1
+InTunnel "after the test"
+
 Say "== The program of the tunnel is killed"
 Get-Process sing-box | Stop-Process -Force
-Watch 25 "t06-killed"
+Watch 25 "t07-killed"
 InTunnel "after that"
 Check "the page says that the apps were outside" $true (SaysThat "Your apps were online without Tor for a moment\..*")
 
@@ -156,7 +178,7 @@ Check "no tunnel and no Tor are left" "0 0" "$(@(Get-Process sing-box -ErrorActi
 Say "      still there: $(OfTheTunnel)"
 AsBefore "after the disconnect" "^program OnionHop(Helper|V3)$"
 Check "the same program is not in Tor any more" "false" (IsTor $inTor)
-Picture "t07-disconnected"
+Picture "t08-disconnected"
 
 Say "== The helper is killed"
 Press "^{ENTER}"
@@ -164,13 +186,13 @@ InTunnel "connected again"
 Get-Process OnionHopHelper | Stop-Process -Force
 WaitUntil 60 { SaysThat "Repair" }
 Start-Sleep 1
-Picture "t08-helper-gone"
+Picture "t09-helper-gone"
 Say "      it says: $((Says | Where-Object { $_ -match 'admin helper|part of the tunnel|helper|tunnel' }) -join ' / ')"
 Button "Repair"
 WaitUntil 40 { -not (SaysThat "Repair") }
 Check "after it there is nothing to repair" $false (SaysThat "Repair")
 AsBefore "after Repair" "^program OnionHop(Helper|V3)$"
-Picture "t09-repaired"
+Picture "t10-repaired"
 
 Say "== The whole computer, chosen while the browser is connected"
 Button "Mode: Whole computer"
@@ -182,13 +204,13 @@ WaitUntil 180 { (Proxy) -eq 1 }
 Check "the browser is connected" "1 True" "$(Proxy) $(SaysThat "Only your browser goes through Tor")"
 ChooseComputer
 InTunnel "without a disconnect"
-Picture "t10-from-the-browser"
+Picture "t11-from-the-browser"
 Turn $block "On"
 WaitUntil 20 { SaysThat ".*$block.* comes in a later version, so switch it off for now\. The connection goes on as before\." }
 Check "the block is not taken, and the page says so" $true (SaysThat ".*$block.* comes in a later version, so switch it off for now\. The connection goes on as before\.")
 Check "nor does its switch promise one" $true ((HelpOf $block) -match "does not have it yet, so nothing is blocked")
 Check "the tunnel goes on" "OnionHopHelper sing-box true" "$(OfTheTunnel) $(IsTor $inTor)"
-Picture "t11-block-not-taken"
+Picture "t12-block-not-taken"
 ShutDown "while the tunnel stands"
 AsBefore "after the end of the program"
 Check "nothing has crashed" $false (Test-Path "$saved/crash-report.txt")

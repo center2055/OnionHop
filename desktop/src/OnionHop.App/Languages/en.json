@@ -486,7 +486,7 @@
   "bridge.fileProblem": "The file could not be read.",
   "bridge.frontsHint": "SNI. OnionHop tests them by itself.",
   "bridge.frontsNone": "None",
-  "bridge.reconnects": "New bridges count from the next connect. Deleting or switching off the one in use reconnects Tor.",
+  "bridge.reconnects": "New bridges count from the next connect. Deleting, changing or switching off the one in use reconnects Tor.",
   "bridge.useReconnects": "“{0}” reconnects Tor for a moment.",
   "bridge.scanSeen": "The scan contacts the bridges without Tor. Your provider can see that.",
   "bridge.pasteTitle": "Paste your bridge lines",

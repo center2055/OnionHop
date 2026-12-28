@@ -355,7 +355,7 @@ public sealed class BridgesViewModelTests
         bench.Settle();
 
         Assert.Equal(["apply"], bench.Connection.Calls);
-        Assert.Equal("New bridges count from the next connect. Deleting or switching off the one in use reconnects Tor.", bench.Bridges.Ui.Reconnects);
+        Assert.Equal("New bridges count from the next connect. Deleting, changing or switching off the one in use reconnects Tor.", bench.Bridges.Ui.Reconnects);
         Assert.Equal(5, bench.Connection.Request!.Bridges.Own.Length);
     }
 
@@ -377,6 +377,24 @@ public sealed class BridgesViewModelTests
 
         Assert.Equal(BridgePolicy.Own, bench.Connection.Request!.Bridges.Policy);
         Assert.StartsWith("New bridges count from the next connect.", bench.Bridges.Ui.Reconnects, StringComparison.Ordinal);
+    }
+
+    /// <summary>With the own list only somebody who chooses another one leaves the bridge in use. With another way everybody does.</summary>
+    [AvaloniaFact]
+    public async Task The_button_says_that_it_reconnects_only_if_it_does()
+    {
+        await using var bench = await OpenAsync();
+        bench.Tell(BridgeSamples.Through(BridgeSamples.Five.All[0].Text));
+        bench.Bridges.Chosen.Select(0);
+        Assert.Equal("“Use only this one” reconnects Tor for a moment.", bench.Bridges.Ui.Reconnects);
+
+        bench.Data.Settings.Update(now => now.With(SettingsRegistry.Bridges, BridgeUse.Own));
+        bench.Settle();
+        Assert.StartsWith("New bridges count from the next connect.", bench.Bridges.Ui.Reconnects, StringComparison.Ordinal);
+
+        bench.Bridges.Chosen.Clear();
+        bench.Bridges.Chosen.Select(1);
+        Assert.Equal("“Use only this one” reconnects Tor for a moment.", bench.Bridges.Ui.Reconnects);
     }
 
     /// <summary>#71: a front that is switched off is not used, so it does not count.</summary>

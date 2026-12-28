@@ -77,6 +77,10 @@ public sealed class RelaysPageTests
 
         Click(bench, "CountryList", Kestrel);
         Assert.Equal((Kestrel, null), Exit(bench));
+
+        // A list that is filled again can say it by itself.
+        Page(bench).Country = Kestrel;
+        Assert.Equal((Kestrel, null), Exit(bench));
     }
 
     [AvaloniaFact]

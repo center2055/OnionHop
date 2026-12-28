@@ -60,13 +60,15 @@ internal static class BridgesText
         return $"{headline}. {sentence}";
     }
 
-    /// <summary>With the own list in use the bridge that goes away, and otherwise only the button that makes Home use the list.</summary>
+    /// <summary>The button that uses only some bridges, if the one in use is not among them. Otherwise what takes that one away.</summary>
     private static string WhatReconnects(BridgesCase page, Texts texts)
     {
         if (!page.HasConnection) return "";
-        if (page.Settings.Get(SettingsRegistry.Bridges) == BridgeUse.Own) return texts["bridge.reconnects"];
+        var isOwnUsed = page.Settings.Get(SettingsRegistry.Bridges) == BridgeUse.Own;
         var use = FootOf(page, texts).Buttons.FirstOrDefault(button => button.Action is BridgesAction.UseOnlyChosen or BridgesAction.UseOnlyAnswering);
-        return use is null ? "" : texts.Say("bridge.useReconnects", use.Text);
+        var used = use?.Action == BridgesAction.UseOnlyChosen ? page.Chosen : page.Own.All.Where(bridge => bridge.Test is { Worked: true });
+        var isKept = isOwnUsed && used.Any(bridge => bridge.Line is { } line && page.Now.Route.IsThrough(line));
+        return use is not null && !isKept ? texts.Say("bridge.useReconnects", use.Text) : isOwnUsed ? texts["bridge.reconnects"] : "";
     }
 
     private static HomePick WayOf(BridgesCase page, Texts texts)

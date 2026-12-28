@@ -14,11 +14,8 @@ Set-Content $result ""
 
 . "$PSScriptRoot/app-window.ps1"
 
-dotnet publish src/OnionHop.App -c Release -r win-x64 --self-contained -v quiet --nologo -o $folder
-if ($LASTEXITCODE -eq 0) { dotnet build ci/crash-on-request.cs -c Release -v quiet --nologo -o artifacts/crash }
-if ($LASTEXITCODE -eq 0) { dotnet run --project tools/OnionHop.Fetch -c Release -- fetch win-x64 "$env:RUNNER_TEMP/package" }
-if ($LASTEXITCODE -ne 0) { Say "RED: the build failed."; exit 0 }
-Copy-Item -Recurse "$env:RUNNER_TEMP/package/tor", "$env:RUNNER_TEMP/package/licences" $folder
+Build
+dotnet build ci/crash-on-request.cs -c Release -v quiet --nologo -o artifacts/crash
 
 function SecondStart {
   $clock = [Diagnostics.Stopwatch]::StartNew()

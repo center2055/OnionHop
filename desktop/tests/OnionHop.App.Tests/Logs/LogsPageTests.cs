@@ -56,6 +56,18 @@ public sealed class LogsPageTests
     }
 
     [AvaloniaFact]
+    public async Task The_page_forgets_the_oldest_lines_together_with_the_log()
+    {
+        await using var bench = await ShowAsync();
+        Write(bench, 1, LogBook.Most);
+        Wait(bench);
+        Write(bench, LogBook.Most + 1, LogBook.Most + 1);
+        Wait(bench);
+        Assert.Equal((bench.Book.After(0).Length, bench.Book.Oldest), (Page(bench).Lines.Count, Page(bench).Lines[0].Number));
+        Assert.True(Page(bench).Lines.Count < LogBook.Most);
+    }
+
+    [AvaloniaFact]
     public async Task The_page_follows_the_newest_line_only_as_long_as_the_user_stands_at_the_end()
     {
         await using var bench = await ShowAsync();
@@ -175,6 +187,9 @@ public sealed class LogsPageTests
         bench.Time.Advance(TimeSpan.FromSeconds(5));
         bench.Settle();
         Assert.Equal("Export", Page(bench).ExportText);
+
+        // The error of the system has the name of the file in it.
+        Assert.DoesNotContain(bench.Log, line => line.Contains("Jane", StringComparison.Ordinal));
     }
 
     [AvaloniaFact]

@@ -20,6 +20,7 @@ public sealed class RelaysPicturesTests
         { "relay", "de", Colours.Dark, 150, 1500, 1020 },
         { "relay", "en", Colours.Light, 100, 760, 560 },
         { "relay", "fa", Colours.Light, 150, 760, 1300 },
+        { "relay", "de", Colours.Light, 100, 520, 900 },
         { "empty", "en", Colours.Dark, 100, 1000, 680 },
         { "empty", "de", Colours.Light, 150, 1000, 680 },
         { "first", "en", Colours.Light, 100, 1000, 680 },

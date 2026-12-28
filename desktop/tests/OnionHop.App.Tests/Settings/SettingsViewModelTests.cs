@@ -140,6 +140,18 @@ public sealed class SettingsViewModelTests
     }
 
     [AvaloniaFact]
+    public async Task A_wrong_value_goes_when_the_setting_is_changed_somewhere_else()
+    {
+        await using var bench = await OpenAsync(part: SettingsTab.Network);
+        var field = Rows.Type(bench, RowId.SocksPort, "99999");
+
+        bench.Data.Settings.Update(now => now.With(SettingsRegistry.SocksPort, 9150));
+        bench.Settle();
+
+        Assert.Equal(("9150", null), (field.Text, Rows.Get(bench, RowId.SocksPort).Ui.Problem));
+    }
+
+    [AvaloniaFact]
     public async Task A_wrong_value_goes_when_everything_is_set_back()
     {
         await using var bench = await OpenAsync(part: SettingsTab.Network);
