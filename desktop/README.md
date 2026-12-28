@@ -155,16 +155,9 @@ place that puts the rest together. The command line does it in `OpenConnection.c
   disconnect or `ReleaseTrafficAsync`. `ITunnelHost.Look` finds one that was left, without asking for rights, and the next
   start of the program offers to lift it. `BlockKeeper.cs` in the helper looks every five seconds whether a part is gone, says
   so and puts it back.
-- With "Some apps" the block keeps only the chosen programs in, by their path, on every adapter but the tunnel. A program that
-  is chosen by its name alone gets its filter when it runs. The helper looks for new ones every five seconds and before each
-  start of the tunnel program, so one that is started while there is no tunnel is outside for up to five seconds, and after
-  the end of the helper until the next connect. A path or a folder has no such gap.
-- With "Some apps" TCP without a known program goes through Tor, because it can come from a chosen program that has hung up at
-  once. Linux inside Windows, virtual machines and containers have no program either, so their TCP goes through Tor too and
-  their UDP is refused. A ping never has a program and goes out directly, also one of a chosen program.
-- Windows looks up names for all programs. With "Some apps" it may do that only through the tunnel, on the ports 53 and 853.
-  If somebody has switched on DNS over HTTPS in Windows itself, those questions use the port of all websites and are not held.
-  Nobody has tried yet what Windows does then. With "Whole computer" they are held like everything else.
+- With "Some apps" the block keeps only the chosen programs in, by their path, on every adapter but the tunnel. Windows looks
+  up names for all programs, and then it may do that only through the tunnel, on the ports 53 and 853.
+- What the tunnel and the block do not hold stands below under "Known limits".
 - The Tor-only mode is a switch of the firewall and works without a connection too. Its rules and its record are those of
   3.13, so that each version can undo the other. V4 reads the record only if an administrator or the system owns it.
 - If the helper dies, something of the tunnel can stay in Windows. The snapshot then says `RepairNeeded`, and `RepairAsync`
@@ -176,7 +169,7 @@ place that puts the rest together. The command line does it in `OpenConnection.c
   write, and goes on from there. A second process waits for the end of the helper and takes the tunnel away if that was no
   good end (`Linux/LinuxWatcher.cs`). Rules, routes and packets of ours have the numbers in `LinuxNumbers.cs`.
 - While a tunnel stands on Linux the helper looks every five seconds whether another program has emptied the firewall or
-  removed the rules for the routes, and mends it. In between, and only without the block, programs can be outside.
+  removed the rules for the routes, and mends it.
 - systemd stops a service by telling app and helper at the same time. The helper then gives the app ten seconds to say
   whether the block stays. After that it ends by itself, and the block stays.
 - At the end close the service first, then the helper, the supply and the computer.
@@ -226,19 +219,39 @@ name and value of 3.13 is still in them. What V4 does not have any more is accep
 and takes away what else is left of a tunnel. Both open no window, end with 0 if nothing is left and with 1 if something is.
 They must run before the files are deleted, else nothing is left that can lift the block.
 
-## What the tunnel on Linux cannot do
+## Known limits
 
-- With "some apps" there is no block, because the firewall of Linux does not know from which program a connection comes.
-- With "some apps" a chosen program that ties itself to the network adapter (SO_BINDTODEVICE) gets past Tor. One that ties
+With "Some apps", on every system:
+
+- A ping goes out directly, also one of a chosen program, because no ping has a program and Tor cannot carry it.
+- TCP without a known program goes through Tor, because it can come from a chosen program that has hung up at once. Linux
+  inside Windows, virtual machines and containers have no program either. So in this mode they use Tor for TCP, and their UDP
+  is refused.
+
+On Windows:
+
+- With "Some apps" a program that is chosen by its name alone gets its filter when it runs. The helper looks for new ones every
+  five seconds and before each start of the tunnel program. So one that is started while there is no tunnel can be outside for
+  up to five seconds, and after the end of the helper until the next connect. A path or a folder has no such gap.
+- With "Some apps", if somebody has switched on DNS over HTTPS in Windows itself, those questions use the port of all websites
+  and the block does not hold them. Nobody has tried yet what Windows does then.
+- In Tor-only mode Windows still looks up names past Tor, except through the tunnel. The bridge programs need this way too, and
+  Windows asks for all programs in one place.
+
+On Linux:
+
+- With "Some apps" there is no block, because the firewall of Linux does not know from which program a connection comes.
+- Without the block, programs can be outside for up to five seconds after another program has removed the rules of the tunnel.
+- Whoever saves the rules of the firewall while a block stands, for example with iptables-save, saves the block with them. Then
+  it is back after each restart, also if it was lifted meanwhile. Save them only while no block stands.
+- With "Some apps" a chosen program that ties itself to the network adapter (SO_BINDTODEVICE) gets past Tor. One that ties
   itself to an address is caught, but only with nftables.
-- Containers go through Tor with the whole computer, and out directly with "some apps". A virtual machine that is bridged
-  to the network card is a computer of its own and goes out past Tor and past the block.
-- With "some apps" the ping of a chosen app goes out directly.
+- A virtual machine that is bridged to the network card is a computer of its own and goes out past Tor and past the block.
 - Names that end in .local are asked in the home network and not in Tor.
 - A network whose only server for names has an address that begins with fe80 gets no connection. OnionHop says that it failed.
 - Without nftables and iptables there is no block, and a program that asks a server for names past the tunnel is not stopped.
-- A service on this computer that asks for names in an encrypted way of its own gets no names from the tunnel. The tunnel does
-  not start then, and OnionHop says that names do not come from it.
+- A service on this computer that asks for names in an encrypted way of its own, such as dnscrypt-proxy or unbound with DNS over
+  TLS, gets no names from the tunnel. The tunnel does not start then, and OnionHop says that names do not come from it.
 - If OnionHop runs as root in the home folder of a user and is killed there, the files that it has written stay with root.
   The next run as root gives them back.
 - A container needs the rights `NET_ADMIN` and `SYS_PTRACE` and the device `/dev/net/tun`. OnionHop says when the second one is

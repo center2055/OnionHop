@@ -202,6 +202,18 @@ public sealed class RuleOrderTests
     public void What_no_longer_has_a_program_on_Windows_does_not_go_out_directly(string? program, string protocol, string expected) =>
         Assert.Equal(expected, Walk(Everything(TunnelSystem.Windows, TrafficPath.Direct), TunnelSystem.Windows).Connect(program, "192.0.2.1", protocol, 443));
 
+    /// <summary>
+    /// A container, a virtual machine, or a chosen program that has hung up at once: nobody can tell them apart. A ping has no
+    /// program either, and Tor cannot carry it.
+    /// </summary>
+    [Theory]
+    [InlineData(TunnelSystem.Linux, "tcp", "Tor")]
+    [InlineData(TunnelSystem.Linux, "udp", "refused")]
+    [InlineData(TunnelSystem.Linux, "icmp", "direct")]
+    [InlineData(TunnelSystem.Windows, "icmp", "direct")]
+    public void Without_a_program_only_a_ping_goes_out_directly(TunnelSystem system, string protocol, string expected) =>
+        Assert.Equal(expected, Walk(Everything(system, TrafficPath.Direct), system).Connect(null, "192.0.2.1", protocol, 443));
+
     /// <summary>Names were once asked through Tor even for direct sites, so nothing loaded while Tor was stuck (#92).</summary>
     [Fact]
     public void Nobody_waits_for_tor_before_it_can_answer()
