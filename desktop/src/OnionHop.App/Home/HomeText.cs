@@ -3,6 +3,7 @@ using OnionHop.App.Shell;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
+using OnionHop.Tunnel;
 
 namespace OnionHop.App.Home;
 
@@ -63,10 +64,12 @@ internal static class HomeText
         ConnectionState.NoInternet => (texts["home.noInternetHead"], Joined(texts["home.noInternetText"], home.HasBlock ? texts["home.signIn"] : home.HasTunnel || home.Now.SystemProxyOn ? texts["home.signInOff"] : "")),
         ConnectionState.Disconnecting => (texts["home.undoing"], ""),
         ConnectionState.Failed failed => WhyItFailed(home, failed.Report, texts),
-        _ when home.IsBlocked => (texts["home.blockedHead"], texts["home.blockedText"]),
+        _ when home.IsAllBlocked => (texts["home.blockedHead"], Joined(texts["home.blockedText"], WhatWasOpen(home, texts))),
+        _ when home.IsBlocked => (texts["home.appsBlockedHead"], Joined(texts["home.appsBlockedText"], WhatWasOpen(home, texts))),
         _ when home.HasHole => (texts["home.offHead"], texts["home.hole"]),
         _ when home.Now.CleanUpNeeded => (texts["home.cleanUpHead"], WhatIsLeft(home, texts)),
-        _ => (texts["home.offHead"], texts["home.offText"]),
+        _ when home.IsTorOnly => (texts["home.torOnlyHead"], texts["home.torOnlyText"]),
+        _ => (texts["home.offHead"], texts[home.Now.TorOnly == TorOnlyState.Damaged ? "home.torOnlyOpen" : "home.offText"]),
     };
 
     private static string WhatIsProtected(HomeCase home, Texts texts) => home.Covered switch
@@ -102,18 +105,23 @@ internal static class HomeText
         (bool IsSo, string Key)[] all =
         [
             (home.Now.Notices.HasFlag(ConnectionNotices.WereOutside), "home.wereOutside"),
+            (home.Now.Notices.HasFlag(ConnectionNotices.BlockWasDamaged), "home.wasOpen"),
+            (home.Now.TorOnly == TorOnlyState.Damaged, "home.torOnlyOpen"),
             (home.Now.Notices.HasFlag(ConnectionNotices.ForeignProxy), "home.foreignProxy"),
             (home.Now.Notices.HasFlag(ConnectionNotices.OtherExit), "home.otherExit"),
             (home.IsInTunnel && home.LacksLists, "home.listsLater"),
             (home.Now.Notices.HasFlag(ConnectionNotices.NoIpv6InTunnel), "home.onlyOldIp"),
+            (home.IsInTunnel && home.IsTorOnly, "home.torOnlyAll"),
         ];
         return string.Join(' ', all.Where(one => one.IsSo).Take(most).Select(one => texts[one.Key]));
     }
 
+    /// <summary>The helper has mended the block at once, but until then nobody knows what got out.</summary>
+    private static string WhatWasOpen(HomeCase home, Texts texts) => home.Now.Notices.HasFlag(ConnectionNotices.BlockWasDamaged) ? texts["home.wasOpen"] : "";
+
     /// <summary>Another setting can have been changed since, so what this version cannot do is called by its name.</summary>
     private static string WhyNotTaken(HomeCase home, ReasonCode why, Texts texts) => why switch
     {
-        ReasonCode.NotInThisVersion when home.LacksOnlyBlock => texts.Say("home.blockLater", texts["protect.block"]),
         ReasonCode.NotInThisVersion => texts.Say("home.later", HomePicks.NameOf(home.Settings.Get(SettingsRegistry.Coverage), texts)),
         _ => ReasonIn(home, why, texts).Headline,
     };
@@ -157,7 +165,8 @@ internal static class HomeText
     {
         var (headline, sentence) = ReasonIn(home, report.Main.Code, texts);
         var follows = home.HasHole ? texts["home.hole"]
-            : home.IsBlocked ? texts[home.IsAllBlocked ? "home.allBlocked" : "home.appsOffline"]
+            : home.IsBlocked ? Joined(texts[home.IsAllBlocked ? "home.allBlocked" : "home.appsOffline"], WhatWasOpen(home, texts))
+            : home.IsTorOnly ? texts["home.torOnlyText"]
             : home.HasNoInternet ? texts[StateWord.HadBeenConnected(home.Now, report) ? "home.nothingMore" : "home.nothing"]
             : "";
         return (headline, Joined(home.HasLeftovers ? WhatIsLeft(home, texts) : sentence, follows));
@@ -184,7 +193,6 @@ internal static class HomeText
                     && settings.Get(SettingsRegistry.Bridges) is BridgeUse.Snowflake or BridgeUse.Own ? "explain.proxyAndSnowflake" : "explain.proxySettings"]),
             ReasonCode.UpstreamProxyFailed => Both(NameOf(code), $"{settings.Get(SettingsRegistry.UpstreamAddress)!.Host}:{settings.Get(SettingsRegistry.UpstreamAddress)!.Port}"),
             ReasonCode.PortBusy => Both(NameOf(code), settings.Get(SettingsRegistry.SocksPort)),
-            ReasonCode.NotInThisVersion when home.LacksOnlyBlock => Both($"{NameOf(code)}Block", texts["protect.block"]),
             _ => Both(NameOf(code)),
         };
 

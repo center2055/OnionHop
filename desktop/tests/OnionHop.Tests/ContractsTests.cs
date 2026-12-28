@@ -1,6 +1,7 @@
 using System.Reflection;
 using OnionHop.Core;
 using OnionHop.Helper;
+using OnionHop.Helper.Windows;
 using OnionHop.Tunnel;
 
 namespace OnionHop.Tests;
@@ -180,6 +181,16 @@ public sealed class ContractsTests
         Assert.Equal(Below(Contracts.WindowsHelper.DataFolder), folders.HelperData);
 
         static string Below(string folder) => Path.Combine(["programs", .. folder.Split('\\')]);
+    }
+
+    /// <summary>The app, the helper and 3.13 mean the same rules and the same file.</summary>
+    [Fact]
+    public void The_helper_switches_the_Tor_only_mode_of_3_x() // (#94)
+    {
+        Assert.Equal(Contracts.TorOnlyMode.RuleGroup, TorOnlyMode.RuleGroup);
+        Assert.Equal(Contracts.TorOnlyMode.RuleNamePrefix, TorOnlyMode.RuleNamePrefix);
+        Assert.Equal(Contracts.TorOnlyMode.TunnelRuleName, FirewallScripts.TunnelRule);
+        Assert.Equal(Contracts.TorOnlyMode.StateFile, TorOnlyMode.StateFile);
     }
 
     private static IEnumerable<KeyValuePair<string, object>> ConstantsOf(Type type, string prefix = "") => type

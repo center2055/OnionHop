@@ -42,9 +42,9 @@ public interface ITunnelHost : IAsyncDisposable
     Task<Reason?> RepairAsync(CancellationToken cancel);
 }
 
-/// <summary>What everybody can see of the work of a helper. A helper that runs says the first three itself, so then they are false.</summary>
+/// <summary>What everybody can see of the work of a helper. That of this app says the first three itself, so while it runs they are false.</summary>
 /// <param name="NeedsRepair">One that is gone has left a part of its tunnel, after a crash or a power cut.</param>
-/// <param name="IsBlocked">Its block still stands.</param>
+/// <param name="IsBlocked">There is a block of OnionHop. It outlives its helper.</param>
 /// <param name="BlocksOnlyApps">That block closes only the chosen programs, and the looking up of names for all.</param>
 /// <param name="TorOnly">Belongs to no helper: it stays on until somebody switches it off.</param>
 public sealed record HelperTraces(bool NeedsRepair, bool IsBlocked, bool BlocksOnlyApps, TorOnlyState TorOnly)

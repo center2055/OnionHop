@@ -30,6 +30,12 @@ internal interface IConnection : IAsyncDisposable
     /// <summary>Lets everything out again, past Tor, and disconnects for that. Null: nothing is blocked any more.</summary>
     Task<Reason?> ReleaseTrafficAsync();
 
+    /// <summary>
+    /// Lets nothing but Tor reach the internet, connected or not and also after a restart, until it is switched off again
+    /// (#94). Only on Windows, and it asks the user. The state says whether it is on. Null: it is done.
+    /// </summary>
+    Task<Reason?> SetTorOnlyAsync(bool isOn, CancellationToken cancel);
+
     /// <summary>Where the user seems to be, by two letters. Null: nobody knows.</summary>
     /// <param name="chosen">The country in the settings, or null.</param>
     string? CountryOf(string? chosen);
@@ -50,7 +56,7 @@ internal interface IConnection : IAsyncDisposable
 
     /// <summary>
     /// Once at the start: takes away a system proxy that an OnionHop has left behind that could not end properly, and looks
-    /// whether a tunnel has left something. Asks for no rights.
+    /// whether a tunnel or a block has been left. Asks for no rights.
     /// </summary>
     /// <exception cref="IOException">The system does not let us.</exception>
     Task CleanUpAsync();

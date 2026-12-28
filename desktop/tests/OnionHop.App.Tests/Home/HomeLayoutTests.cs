@@ -215,6 +215,11 @@ public sealed class HomeLayoutTests
         yield return ("no internet", Snapshots.NoInternet with { Coverage = whole, TrafficBlocked = true });
         yield return ("disconnecting", Snapshots.Disconnecting);
         yield return ("blocked", Snapshot.Off with { TrafficBlocked = true });
+        yield return ("blocked, once with a hole", Snapshot.Off with { TrafficBlocked = true, Notices = ConnectionNotices.BlockWasDamaged });
+        yield return ("some apps blocked", Snapshot.Off with { TrafficBlocked = true, BlocksOnlyApps = true });
+        yield return ("Tor-only", Snapshots.Off with { TorOnly = TorOnlyState.On });
+        yield return ("Tor-only, and it does not hold", Snapshots.Off with { TorOnly = TorOnlyState.Damaged });
+        yield return ("two about the walls", Homes.Connected(whole) with { TrafficBlocked = true, TorOnly = TorOnlyState.Damaged, Notices = ConnectionNotices.BlockWasDamaged });
         yield return ("left over", Snapshot.Off with { CleanUpNeeded = true });
         yield return ("a tunnel left over", Snapshot.Off with { CleanUpNeeded = true, RepairNeeded = true });
         foreach (var code in Enum.GetValues<ReasonCode>().Where(code => code != ReasonCode.Canceled))
@@ -222,6 +227,7 @@ public sealed class HomeLayoutTests
             var failed = Homes.Failed(code, Homes.Try(Homes.Snowflake, AttemptResult.Failed, 5, code));
             yield return ($"{code}", failed);
             yield return ($"{code} and blocked", failed with { TrafficBlocked = true });
+            yield return ($"{code} and some apps blocked", failed with { TrafficBlocked = true, BlocksOnlyApps = true, Coverage = some });
         }
     }
 

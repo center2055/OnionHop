@@ -86,9 +86,9 @@ public sealed class TunnelHost : ITunnelHost
     public Task<Reason?> StopAsync(bool keepBlock) => TellAsync(new HelperCommand.StopTunnel(keepBlock));
 
     /// <summary>Only an administrator can lift a block, so without a helper it stays.</summary>
-    public Task<Reason?> ReleaseBlockAsync() => Look().IsBlocked
-        ? Task.FromResult<Reason?>(new Reason(ReasonCode.BlockNotReleased, "There is no helper."))
-        : TellAsync(new HelperCommand.ReleaseBlock());
+    public Task<Reason?> ReleaseBlockAsync() => _talk is { IsOver: false }
+        ? TellAsync(new HelperCommand.ReleaseBlock())
+        : Task.FromResult(_starter.Look().IsBlocked ? new Reason(ReasonCode.BlockNotReleased, "There is no helper.") : null);
 
     public Task<Reason?> TellTorReadyAsync(bool ready) => TellAsync(new HelperCommand.TorReady(ready));
 

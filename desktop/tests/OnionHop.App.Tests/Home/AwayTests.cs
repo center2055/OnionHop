@@ -15,7 +15,8 @@ public sealed class AwayTests
         Open = "Nothing goes through Tor right now", Undoing = "Putting your network settings back", NoInternet = "There is no internet right now", Stopped = "The tunnel stopped",
         Lost = "The connection was lost. OnionHop tries again by itself.";
 
-    private const string All = "Everything connects without Tor.", Others = "Other apps connect without Tor.", Some = "Some apps connect without Tor.", Nothing = "Nothing leaves without Tor.", Silent = "";
+    private const string All = "Everything connects without Tor.", Others = "Other apps connect without Tor.", Some = "Some apps connect without Tor.", Nothing = "Nothing leaves without Tor.", Silent = "",
+        NoNames = "Other apps connect without Tor, but cannot look up websites now.";
 
     private static readonly IReadOnlyList<string> States = ["reconnecting", "no internet", "failed", "disconnecting"], Modes = ["apps", "computer", "most of it"];
 
@@ -25,7 +26,7 @@ public sealed class AwayTests
         { "reconnecting", "apps", "stands", "on, off", Offline, Lost, Others },
         { "reconnecting", "apps", "unsure", "on", Offline, Lost, Others },
         { "reconnecting", "apps", "unsure", "off", Unsure, Lost, Others },
-        { "reconnecting", "apps", "gone", "on", Offline, Lost, Others },
+        { "reconnecting", "apps", "gone", "on", Offline, Lost, NoNames },
         { "reconnecting", "computer", "stands", "off", "Your computer is offline until Tor is back", Lost, Silent },
         { "reconnecting", "computer", "unsure", "off", Unsure, Lost, Silent },
         { "reconnecting", "computer", "stands, unsure, gone", "on", Blocked, Lost, Nothing },
@@ -40,11 +41,11 @@ public sealed class AwayTests
         { "no internet", "apps, computer, most of it", "stands, unsure, gone", "on", NoInternet, "If this Wi-Fi asks you to sign in, restore the internet first.", Silent },
 
         { "failed", "apps, computer, most of it", "gone", "off", Stopped, "Another VPN may be in the way.", All },
-        { "failed", "apps", "gone", "on", Stopped, "Your Tor apps stay offline.", Others },
+        { "failed", "apps", "gone", "on", Stopped, "Your Tor apps stay offline.", NoNames },
         { "failed", "computer, most of it", "gone", "on", Stopped, "The internet stays blocked.", Nothing },
 
         { "disconnecting", "apps", "stands, unsure", "on, off", Undoing, "", Others },
-        { "disconnecting", "apps", "gone", "on", Undoing, "", Others },
+        { "disconnecting", "apps", "gone", "on", Undoing, "", NoNames },
         { "disconnecting", "computer", "stands, unsure", "off", Undoing, "", Silent },
         { "disconnecting", "computer", "stands, unsure, gone", "on", Undoing, "", Nothing },
         { "disconnecting", "most of it", "stands, unsure", "on, off", Undoing, "", Some },
@@ -130,7 +131,7 @@ public sealed class AwayTests
         var settings = Homes.Settings(CoverageMode.Apps).With(SettingsRegistry.Sites, [new SiteRule(SiteKind.Domain, "example.org", TrafficPath.Direct)]);
 
         Assert.Equal("Other apps and some websites connect without Tor.", Homes.Show(In("reconnecting", "apps", TunnelCarrying.Yes, isBlocked: true), settings).Note);
-        Assert.Equal(Others, Homes.Show(In("reconnecting", "apps", TunnelCarrying.No, isBlocked: true), settings).Note);
+        Assert.Equal(NoNames, Homes.Show(In("reconnecting", "apps", TunnelCarrying.No, isBlocked: true), settings).Note);
         Assert.Equal("Some websites open without Tor.", Homes.Show(In("reconnecting", "computer", TunnelCarrying.Yes, isBlocked: false), settings.With(SettingsRegistry.Coverage, CoverageMode.Computer)).Note);
     }
 
@@ -160,5 +161,6 @@ public sealed class AwayTests
         },
         Tunnel = tunnel,
         TrafficBlocked = isBlocked,
+        BlocksOnlyApps = isBlocked && mode == "apps",
     };
 }

@@ -131,6 +131,46 @@ public sealed class TunnelHostTests
         Assert.True(starter.Last!.IsCanceled);
     }
 
+    /// <summary>Only an administrator can lift it, so nobody may say that it is gone.</summary>
+    [Fact]
+    public async Task Without_a_helper_a_block_stays()
+    {
+        await using var lab = new HelperLab();
+        var starter = new Starter(lab) { Seen = HelperTraces.None with { IsBlocked = true } };
+        await using var host = new TunnelHost(starter, lab.Clock);
+        Assert.Equal(ReasonCode.BlockNotReleased, (await host.ReleaseBlockAsync())?.Code);
+        starter.Seen = HelperTraces.None;
+        Assert.Null(await host.ReleaseBlockAsync());
+
+        await host.AskPermissionAsync(Cancel);
+        await host.StartAsync(HelperLab.Plan(), block: true, Cancel);
+        Assert.Null(await host.ReleaseBlockAsync());
+        Assert.Null(lab.Computer.Block.Standing);
+
+        var lost = new TaskCompletionSource();
+        host.Lost += _ => lost.TrySetResult();
+        await lab.EndAppAsync();
+        await lost.Task.InTimeAsync();
+        starter.Seen = HelperTraces.None with { IsBlocked = true };
+        Assert.Equal(ReasonCode.BlockNotReleased, (await host.ReleaseBlockAsync())?.Code);
+    }
+
+    [Fact]
+    public async Task Tor_only_mode_is_switched_by_a_helper_and_the_user_is_asked_for_it() // (#94)
+    {
+        await using var lab = new HelperLab();
+        var starter = new Starter(lab) { Refusal = new Reason(ReasonCode.AdminDeclined) };
+        await using var host = new TunnelHost(starter, lab.Clock);
+        var tor = Path.GetFullPath("/OnionHop/tor.exe");
+        Assert.Equal(ReasonCode.AdminDeclined, (await host.SetTorOnlyAsync(true, [tor], Cancel))?.Code);
+
+        starter.Refusal = null;
+        Assert.Null(await host.SetTorOnlyAsync(true, [tor], Cancel));
+        Assert.Contains(tor, lab.Computer.Firewall.OfMode);
+        lab.Computer.Firewall.Fails = "open";
+        Assert.Equal(ReasonCode.NotUndone, (await host.SetTorOnlyAsync(false, [], Cancel))?.Code);
+    }
+
     /// <summary>The rules of a tunnel that stands are no leftovers. What is there after its helper has ended is.</summary>
     [Fact]
     public async Task While_a_helper_is_there_nothing_is_called_left_behind()
@@ -402,7 +442,7 @@ public sealed class TunnelHostTests
         /// <summary>The answer to the last question.</summary>
         public Task<Stream>? Last { get; private set; }
 
-        public HelperTraces Seen { get; init; } = HelperTraces.None;
+        public HelperTraces Seen { get; set; } = HelperTraces.None;
 
         public HelperTraces Look() => Seen;
 

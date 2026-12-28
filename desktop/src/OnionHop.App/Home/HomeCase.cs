@@ -1,7 +1,6 @@
 using OnionHop.App.Shell;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Connecting;
-using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
 using OnionHop.Tunnel;
 
@@ -97,7 +96,8 @@ internal sealed record HomeCase(Snapshot Now, AppSettings Settings, HomeFacts Fa
 
     public bool HasDirectApps => Covered == Covered.Computer && Rules.Any(rule => rule.Path == TrafficPath.Direct);
 
-    public bool HasDirectSites => IsInTunnel
+    /// <summary>With Tor-only mode nothing is led past Tor, whatever the rules say.</summary>
+    public bool HasDirectSites => IsInTunnel && Now.TorOnly == TorOnlyState.Off
         && (Settings.Get(SettingsRegistry.Sites).Any(rule => rule.Path == TrafficPath.Direct && (!LacksLists || rule.Kind is SiteKind.Domain or SiteKind.AddressRange))
             || (Settings.Get(SettingsRegistry.MyCountryDirect) && Settings.Get(SettingsRegistry.BridgeCountry) is not null && !LacksLists));
 
@@ -106,9 +106,6 @@ internal sealed record HomeCase(Snapshot Now, AppSettings Settings, HomeFacts Fa
 
     /// <summary>The rules for whole countries and kinds of websites do nothing yet, so nothing goes past Tor because of them either.</summary>
     public bool LacksLists => Facts.Unused.Any(unused => unused.Why == WhyUnused.ListsComeLater);
-
-    /// <summary>What this version cannot do yet: on Windows only the block, elsewhere the whole tunnel.</summary>
-    public bool LacksOnlyBlock => Facts.System == SystemKind.Windows;
 
     /// <summary>The block also stands while connected, but as long as the tunnel does too it stops nothing that anybody wants.</summary>
     public bool IsBlocked => Now.TrafficBlocked && (!IsOn || IsTunnelAway);
@@ -119,13 +116,20 @@ internal sealed record HomeCase(Snapshot Now, AppSettings Settings, HomeFacts Fa
     /// <summary>There is something that the user can take away to have the internet back, also one with a hole.</summary>
     public bool HasBlock => Now.HasBlock && !IsOn;
 
-    /// <summary>Not only the programs that use Tor. A block without a connection can only be left over, and that stops everything.</summary>
-    public bool IsAllBlocked => IsBlocked && (Covered != Covered.Apps || State is ConnectionState.Off);
+    /// <summary>Not only the programs that use Tor.</summary>
+    public bool IsAllBlocked => IsBlocked && !Now.BlocksOnlyApps;
+
+    /// <summary>Windows looks up the names of websites for all programs, so while no tunnel stands this block closes that for the others too.</summary>
+    public bool LacksNames => IsBlocked && Now.BlocksOnlyApps && !HasTunnel;
+
+    /// <summary>The Windows firewall lets out only Tor, connected or not (#94).</summary>
+    public bool IsTorOnly => Now.TorOnly == TorOnlyState.On;
 
     /// <summary>What was left out goes through the program of the tunnel as well. Without that the block stops it too.</summary>
     public PastTor PastTor => Covered switch
     {
-        _ when IsAllBlocked && !HasTunnel => PastTor.Nothing,
+        _ when IsTorOnly || (IsAllBlocked && !HasTunnel) => PastTor.Nothing,
+        _ when LacksNames => PastTor.Others,
         Covered.Computer when HasTunnel || (IsOn && !IsTunnelAway) => HasDirectApps || HasDirectSites ? PastTor.LeftOut : PastTor.Nothing,
         Covered.Apps when AppsThroughTor > 0 && (HasTunnel || IsBlocked || (IsOn && !IsTunnelAway)) => PastTor.Others,
         Covered.Browser or Covered.Ports when IsOn || IsAway => PastTor.Others,

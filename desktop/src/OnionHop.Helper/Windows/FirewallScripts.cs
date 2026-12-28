@@ -10,7 +10,7 @@ internal static class FirewallScripts
 {
     public const string Profile = "PROFILE ", LetOut = "RULE ", Open = "OPEN ", Count = "COUNT ";
 
-    private const string TunnelRule = TorOnlyMode.RuleNamePrefix + "TUN adapter";
+    public const string TunnelRule = TorOnlyMode.RuleNamePrefix + "TUN adapter";
 
     /// <summary>The kinds of networks, in the words of the record.</summary>
     private static readonly IReadOnlyList<string> Networks = ["Domain", "Private", "Public"];
