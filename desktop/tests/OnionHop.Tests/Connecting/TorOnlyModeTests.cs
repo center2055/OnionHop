@@ -109,6 +109,33 @@ public sealed class TorOnlyModeTests
         Assert.Equal(TorOnlyState.Off, bench.Service.Current.TorOnly);
     }
 
+    /// <summary>Then nobody has said that the firewall is closed, and the user would look in vain for the reason why he is offline.</summary>
+    [Fact]
+    public async Task A_helper_that_ends_after_the_firewall_has_changed_does_not_hide_the_mode()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Helper.AnswerToTorOnly = new Reason(ReasonCode.TunnelStopped);
+        bench.Helper.Switch(TorOnlyState.On);
+
+        Assert.Equal(ReasonCode.TunnelStopped, (await bench.Service.SetTorOnlyAsync(true, TestContext.Current.CancellationToken))?.Code);
+
+        await bench.UntilAsync(shot => shot.TorOnly == TorOnlyState.On);
+    }
+
+    /// <summary>A full disk must not keep a computer offline.</summary>
+    [Fact]
+    public async Task To_switch_it_off_the_programs_of_Tor_do_not_have_to_be_in_their_place()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Helper.Switch(TorOnlyState.On);
+        await bench.Service.CleanUpAsync();
+        bench.OnFiles = _ => throw new ReasonException(new Reason(ReasonCode.EngineMissing));
+
+        Assert.Null(await bench.Service.SetTorOnlyAsync(false, TestContext.Current.CancellationToken));
+
+        await bench.UntilAsync(shot => shot.TorOnly == TorOnlyState.Off);
+    }
+
     /// <summary>It is no part of a connection, so no end of one switches it off, and neither does "Repair".</summary>
     [Fact]
     public async Task It_is_shown_since_the_start_of_the_program_and_stays()
