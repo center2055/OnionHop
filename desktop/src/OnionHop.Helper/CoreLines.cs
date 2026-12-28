@@ -19,7 +19,7 @@ internal sealed class CoreLines(Action<HelperEvent> say)
 
     public void Add(string line)
     {
-        say(new HelperEvent.LogLine(line));
+        say(new HelperEvent.LogLine(HelperEvent.LogLine.OfTheProgram + line));
         if (line.Contains("sing-box started", StringComparison.Ordinal)) _started.TrySetResult();
 
         var isError = line.Contains("FATAL", StringComparison.Ordinal) || line.Contains("ERROR", StringComparison.Ordinal);

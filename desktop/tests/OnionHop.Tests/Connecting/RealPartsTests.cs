@@ -3,6 +3,7 @@ using Microsoft.Extensions.Time.Testing;
 using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
+using OnionHop.Core.Log;
 using OnionHop.Core.Net;
 using OnionHop.Core.Planning;
 using OnionHop.Core.Relays;
@@ -96,6 +97,13 @@ public sealed class RealPartsTests : IAsyncLifetime
         await using var session = await Of(Computer).CreateEngine(TorEngineKind.Classic, folders)
             .StartAsync(Starts.Direct(FakeTorLab.FreePort()) with { Route = new RouteChoice(null, new RelayPin.Country("aq")) }, Cancel);
         Assert.False(session.Exited.IsCompleted);
+    }
+
+    [Fact]
+    public void The_tunnel_knows_whether_somebody_wants_to_see_everything()
+    {
+        using var detail = new LogDetail(_time);
+        Assert.Same(detail, Of(Computer with { Detail = detail }).Tunnel.Detail);
     }
 
     /// <summary>The block comes in step 19, and the tunnel on Linux and macOS in steps 20 and 21.</summary>

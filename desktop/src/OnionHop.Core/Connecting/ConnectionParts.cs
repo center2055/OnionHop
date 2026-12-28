@@ -4,6 +4,7 @@ using OnionHop.Core.Bridges;
 using OnionHop.Core.Computer;
 using OnionHop.Core.Covering;
 using OnionHop.Core.Engines;
+using OnionHop.Core.Log;
 using OnionHop.Core.Net;
 using OnionHop.Core.Planning;
 using OnionHop.Core.Runtime;
@@ -91,7 +92,11 @@ internal sealed record TunnelParts(
     Func<RoutingPlan, ITorSession?, CancellationToken, Task<TunnelCarrying>> Check,
     // What the tunnel of this version cannot do. It is said before anything starts, also before the question for admin
     // rights. Null: it can be tried.
-    Func<ConnectionRequest, Reason?> WhyNot);
+    Func<ConnectionRequest, Reason?> WhyNot)
+{
+    /// <summary>While it is on, the log has also what the tunnel program says about each connection.</summary>
+    public LogDetail? Detail { get; init; }
+}
 
 /// <summary>What the plan of the tunnel is made from.</summary>
 internal sealed record TunnelNeeds(

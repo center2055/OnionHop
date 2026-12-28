@@ -1,8 +1,8 @@
 namespace OnionHop.Core.Log;
 
 /// <summary>
-/// Whether Tor says much more than usual, to find out why something does not work. It ends by itself, because nobody
-/// thinks of it later and such a log is hundreds of lines a minute.
+/// Whether Tor and the tunnel program say much more than usual, to find out why something does not work. It ends by itself,
+/// because nobody thinks of it later and such a log is hundreds of lines a minute.
 /// </summary>
 public sealed class LogDetail : IDisposable
 {

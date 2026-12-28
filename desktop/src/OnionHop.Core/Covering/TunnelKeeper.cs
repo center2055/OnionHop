@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Threading.Channels;
 using OnionHop.Core.Connecting;
 using OnionHop.Tunnel;
@@ -9,7 +10,7 @@ namespace OnionHop.Core.Covering;
 /// ends, Tor is paused at once and goes on when the program is back: a Tor that is left alone meanwhile loses all its
 /// connections, blames its relays and can need minutes.
 /// </summary>
-internal sealed class TunnelKeeper : IAsyncDisposable
+internal sealed partial class TunnelKeeper : IAsyncDisposable
 {
     private readonly TunnelParts _parts;
     private readonly EngineSlot _engine;
@@ -337,7 +338,7 @@ internal sealed class TunnelKeeper : IAsyncDisposable
                 break;
 
             case HelperEvent.LogLine(var text):
-                _log(text);
+                if (_parts.Detail?.Until is not null || !Detail().IsMatch(text)) _log(text);
                 break;
         }
     }
@@ -354,4 +355,8 @@ internal sealed class TunnelKeeper : IAsyncDisposable
     {
         if (await _parts.Host.TellTorReadyAsync(_isTorReady).ConfigureAwait(false) is { } problem) _log($"The tunnel did not take whether Tor is ready: {problem}");
     }
+
+    /// <summary>It says several of these about each connection, and between them nobody finds what helps.</summary>
+    [GeneratedRegex("^" + HelperEvent.LogLine.OfTheProgram + @"(?:[+-]\d{4} [\d-]+ [\d:]+ )?(?:TRACE|DEBUG|INFO)\b")]
+    private static partial Regex Detail();
 }

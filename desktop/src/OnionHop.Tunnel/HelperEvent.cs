@@ -44,8 +44,12 @@ public abstract record HelperEvent
     /// </summary>
     public sealed record NotUndone(string What) : HelperEvent;
 
-    /// <summary>A line of the tunnel program, not cleaned: it can hold addresses and sites.</summary>
-    public sealed record LogLine(string Text) : HelperEvent;
+    /// <summary>For the log and not cleaned: a line of the tunnel program can hold addresses and sites.</summary>
+    public sealed record LogLine(string Text) : HelperEvent
+    {
+        /// <summary>Stands before what the tunnel program says, so that nobody takes it for the words of the helper.</summary>
+        public const string OfTheProgram = "Tunnel program: ";
+    }
 }
 
 public sealed record HelperState(

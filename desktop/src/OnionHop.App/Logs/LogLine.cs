@@ -22,7 +22,7 @@ internal sealed partial record LogLine(long Number, DateTimeOffset At, string So
     private const string WarningWord = "Warning: ", ErrorWord = "Error: ";
 
     /// <summary>What Core writes in front of the lines of the other programs.</summary>
-    private static readonly IReadOnlyList<(string Start, string Source)> Others = [("Tor: ", "Tor"), ("ArtiHop: ", "ArtiHop"), ("Bridge program: ", "lyrebird")];
+    private static readonly IReadOnlyList<(string Start, string Source)> Others = [("Tor: ", "Tor"), ("ArtiHop: ", "ArtiHop"), ("Bridge program: ", "lyrebird"), ("Tunnel program: ", "sing-box")];
 
     /// <summary>For the page, where the day is seldom of interest.</summary>
     public string Clock => At.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
@@ -44,7 +44,7 @@ internal sealed partial record LogLine(long Number, DateTimeOffset At, string So
         var level = head.Groups["level"].Value switch
         {
             "warn" or "WARN" => LogLevel.Warning,
-            "err" or "ERROR" => LogLevel.Error,
+            "err" or "ERROR" or "FATAL" => LogLevel.Error,
 
             // The bridge program is only heard when it complains.
             "" when source == "lyrebird" => LogLevel.Warning,
@@ -66,8 +66,11 @@ internal sealed partial record LogLine(long Number, DateTimeOffset At, string So
         _ => new LogLine(number, at, Us, Surprise().IsMatch(text) ? LogLevel.Error : Trouble().IsMatch(text) ? LogLevel.Warning : LogLevel.Normal, text),
     };
 
-    /// <summary>Tor writes its own time, which is that of our line, and the level. ArtiHop writes the level and the part of the program.</summary>
-    [GeneratedRegex(@"^(?:[A-Z][a-z]{2} \d\d [\d:.]+ )?\[(?<level>debug|info|notice|warn|err)\] |^\s*(?<level>TRACE|DEBUG|INFO|WARN|ERROR) (?:[\w:]+: )?")]
+    /// <summary>
+    /// Tor and sing-box write their own time, which is that of our line, and the level. As long as sing-box has not read its
+    /// settings it counts the seconds instead. ArtiHop writes the level and the part of the program.
+    /// </summary>
+    [GeneratedRegex(@"^(?:[+-]\d{4} [\d-]+ [\d:]+ (?<level>[A-Z]+)|(?<level>[A-Z]+)\[\d+\]) |^(?:[A-Z][a-z]{2} \d\d [\d:.]+ )?\[(?<level>debug|info|notice|warn|err)\] |^\s*(?<level>TRACE|DEBUG|INFO|WARN|ERROR) (?:[\w:]+: )?")]
     private static partial Regex Head();
 
     /// <summary>What must never happen.</summary>
@@ -75,6 +78,6 @@ internal sealed partial record LogLine(long Number, DateTimeOffset At, string So
     private static partial Regex Surprise();
 
     /// <summary>The words that our own lines use when something goes on without what was wanted.</summary>
-    [GeneratedRegex(@"\b(?:could not|cannot|failed|damaged|too long|not reached|no answer|goes on without|runs without|worse than|in use|did not|does not count|There is no|ended with)\b")]
+    [GeneratedRegex(@"\b(?:could not|cannot|failed|damaged|too long|not reached|no answer|goes on without|runs without|worse than|in use|did not|does not count|There is no|ended with|Not undone|check of the tunnel)\b")]
     private static partial Regex Trouble();
 }

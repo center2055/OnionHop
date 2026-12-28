@@ -1,10 +1,15 @@
+using System.Collections.Concurrent;
 using FakeTor.Scripts;
 using Microsoft.Extensions.Time.Testing;
+using OnionHop.Core.Connecting;
+using OnionHop.Core.Covering;
 using OnionHop.Core.Engines;
 using OnionHop.Core.Log;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.TorControl;
 using OnionHop.Tests.Engines;
+using OnionHop.Tests.Fakes;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Tests.Log;
 
@@ -92,6 +97,32 @@ public sealed class LogDetailTests : SessionTests
 
         // Or it would be given as the reason why Tor has ended.
         Assert.Empty(output.LastLines);
+    }
+
+    /// <summary>Somebody who opens one page makes dozens of the first kind, and then nobody finds the others.</summary>
+    [Theory]
+    [InlineData("+0100 2026-12-28 17:00:00 INFO [1234 0ms] inbound/tun[tun-in]: inbound connection to example.org:443", false)]
+    [InlineData("INFO[0000] sing-box started (0.27s)", false)]
+    [InlineData("+0100 2026-12-28 17:00:00 WARN network: no interface", true)]
+    [InlineData("+0100 2026-12-28 17:00:00 ERROR [1234 5.0s] connection: open connection to example.org:443: INFO is missing", true)]
+    [InlineData("FATAL[0000] start service: no adapter", true)]
+    public async Task What_the_tunnel_program_says_about_each_connection_is_only_among_the_details(string line, bool isAlwaysThere)
+    {
+        Assert.Equal(isAlwaysThere ? [$"Tunnel program: {line}"] : [], await HeardAsync(isDetailed: false));
+        Assert.Equal([$"Tunnel program: {line}"], await HeardAsync(isDetailed: true));
+
+        async Task<string[]> HeardAsync(bool isDetailed)
+        {
+            using var detail = new LogDetail(new FakeTimeProvider());
+            detail.Set(isDetailed);
+            await using var host = new FakeTunnelHost(new CallLog());
+            var parts = new TunnelParts(host, _ => throw new InvalidOperationException(), (_, _, _) => Task.FromResult(TunnelCarrying.Yes), _ => null) { Detail = detail };
+            var log = new ConcurrentQueue<string>();
+            var keeper = new TunnelKeeper(parts, new EngineSlot(), _ => { }, _ => { }, log.Enqueue);
+            host.Say(new HelperEvent.LogLine(HelperEvent.LogLine.OfTheProgram + line));
+            await keeper.DisposeAsync();
+            return [.. log];
+        }
     }
 
     [Theory]

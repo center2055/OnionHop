@@ -181,6 +181,13 @@ Get-Process sing-box | Stop-Process -Force
 Watch 25 "t07-killed"
 InTunnel "after that"
 Check "the page says that the apps were outside" $true (SaysThat "Your apps were online without Tor for a moment\..*")
+Press "^6"
+WaitUntil 10 { SaysThat ".*OnionHop: .*" }
+$log = @(Says)
+Check "the log names no single connection, and calls nothing a hole in the block" "0 0" "$(@($log -match "inbound/|outbound/").Count) $(@($log -match "part of the block").Count)"
+Picture "t07-log"
+Press "^1"
+Start-Sleep 1
 
 Say "== Disconnect"
 Press "^{ENTER}"

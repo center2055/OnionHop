@@ -507,7 +507,7 @@ public sealed class TunnelRunnerTests
         }
         while (!heard.Equals(Done));
 
-        Assert.Contains("INFO[0000] sing-box started (0.27s)", lines);
+        Assert.Contains("Tunnel program: INFO[0000] sing-box started (0.27s)", lines);
         Assert.DoesNotContain(Directory.EnumerateFiles(lab.Data, "*", SearchOption.AllDirectories).Where(file => !file.EndsWith("lock", StringComparison.Ordinal)), file => File.ReadAllText(file).Contains("INFO", StringComparison.Ordinal));
     }
 
