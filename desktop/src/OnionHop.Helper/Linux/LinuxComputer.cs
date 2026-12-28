@@ -56,8 +56,10 @@ internal sealed class LinuxComputer : IComputer
     /// <summary>Only Windows has two names for one file.</summary>
     public string? ShortPath(string path) => null;
 
-    public ICoreProcess Start(string program, IReadOnlyList<string> arguments, string folder, Action<string> line) =>
-        new ChildProgram(_self, SignedStart.Line(program, arguments), folder, line, LinuxTools.Variables);
+    /// <summary>Its checksum was right a moment ago. In a folder of somebody else that says nothing about now.</summary>
+    public ICoreProcess Start(string program, IReadOnlyList<string> arguments, string folder, Action<string> line) => RootFolder.ProblemOf(program) is { } problem
+        ? throw new IOException(problem)
+        : new ChildProgram(_self, SignedStart.Line(program, arguments), folder, line, LinuxTools.Variables);
 
     /// <summary>Also those of the other kind of package: only one tunnel can stand on a computer.</summary>
     public void EndPrograms(string coreFolder, string name)
