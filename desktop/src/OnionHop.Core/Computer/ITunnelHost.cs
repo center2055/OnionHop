@@ -53,4 +53,7 @@ public interface ITunnelHost : IAsyncDisposable
 public sealed record HelperTraces(bool NeedsRepair, bool IsBlocked, bool BlocksOnlyApps, TorOnlyState TorOnly)
 {
     public static HelperTraces None { get; } = new(false, false, false, TorOnlyState.Off);
+
+    /// <summary>Another helper runs, so the block can belong to a connection that stands.</summary>
+    public bool IsAtWork { get; init; }
 }

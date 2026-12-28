@@ -9,10 +9,14 @@ internal static class LinuxTraces
     public static HelperTraces Look(LinuxFolders folders) => Look(folders, () => LinuxProcesses.HasOneNamed(LinuxFolders.HelperName, LinuxFolders.WatcherName));
 
     /// <param name="folders">Where the notes lie.</param>
-    /// <param name="isAtWork">
+    /// <param name="hasHelper">
     /// Then the journal belongs to a tunnel that stands, such as that of another user. A block is there all the same: the
     /// helper of an app that was killed a moment ago is still cleaning up, and its block stays.
     /// </param>
-    internal static HelperTraces Look(LinuxFolders folders, Func<bool> isAtWork) =>
-        new(NeedsRepair: File.Exists(folders.Journal) && !isAtWork(), IsBlocked: File.Exists(folders.BlockNote), BlocksOnlyApps: false, TorOnlyState.Off);
+    internal static HelperTraces Look(LinuxFolders folders, Func<bool> hasHelper)
+    {
+        var (hasJournal, hasBlock) = (File.Exists(folders.Journal), File.Exists(folders.BlockNote));
+        var isAtWork = (hasJournal || hasBlock) && hasHelper();
+        return new(NeedsRepair: hasJournal && !isAtWork, IsBlocked: hasBlock, BlocksOnlyApps: false, TorOnlyState.Off) { IsAtWork = isAtWork };
+    }
 }

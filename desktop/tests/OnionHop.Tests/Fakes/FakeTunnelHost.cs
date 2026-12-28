@@ -50,6 +50,9 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
     /// <summary>What an earlier helper has left of its tunnel on the computer.</summary>
     public bool HasLeft { get; set; }
 
+    /// <summary>The helper of another OnionHop runs, and what is left can be its own.</summary>
+    public bool HasOther { get; set; }
+
     /// <summary>Whether the block has ever been away since the last time a tunnel was started with it.</summary>
     public bool WasOpen { get; private set; }
 
@@ -58,7 +61,7 @@ internal sealed class FakeTunnelHost(CallLog calls) : ITunnelHost
 
     public HelperTraces Look() => _isThere
         ? HelperTraces.None with { TorOnly = _state.TorOnly }
-        : new(HasLeft, _state.Blocking != BlockState.Off, _state is { BlocksOnlyApps: true, Blocking: not BlockState.Off }, _state.TorOnly);
+        : new(HasLeft, _state.Blocking != BlockState.Off, _state is { BlocksOnlyApps: true, Blocking: not BlockState.Off }, _state.TorOnly) { IsAtWork = HasOther };
 
     /// <summary>An OnionHop before this one was killed while its block stood.</summary>
     public void LeaveBlock(bool onlyApps = false) => _state = _state with { Blocking = BlockState.On, BlocksOnlyApps = onlyApps };

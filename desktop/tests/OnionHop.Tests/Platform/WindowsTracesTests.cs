@@ -24,9 +24,14 @@ public sealed class WindowsTracesTests
     [Fact]
     public void What_cannot_be_read_does_not_hide_the_rest()
     {
-        Assert.Equal(new HelperTraces(false, true, false, TorOnlyState.On), WindowsTraces.Of(() => 0, () => throw new SecurityException("The rules are closed."), TorOnlyState.On));
-        Assert.Equal(new HelperTraces(false, true, true, TorOnlyState.Off), WindowsTraces.Of(() => 1, () => false, TorOnlyState.Off));
-        Assert.Equal(new HelperTraces(true, false, false, TorOnlyState.Off), WindowsTraces.Of(() => throw new IOException("The sign is closed."), () => true, TorOnlyState.Off));
-        Assert.Equal(HelperTraces.None, WindowsTraces.Of(() => null, () => false, TorOnlyState.Off));
+        Assert.Equal(new HelperTraces(false, true, false, TorOnlyState.On), WindowsTraces.Of(() => 0, () => throw new SecurityException("The rules are closed."), false, TorOnlyState.On));
+        Assert.Equal(new HelperTraces(false, true, true, TorOnlyState.Off), WindowsTraces.Of(() => 1, () => false, false, TorOnlyState.Off));
+        Assert.Equal(new HelperTraces(true, false, false, TorOnlyState.Off), WindowsTraces.Of(() => throw new IOException("The sign is closed."), () => true, false, TorOnlyState.Off));
+        Assert.Equal(HelperTraces.None, WindowsTraces.Of(() => null, () => false, false, TorOnlyState.Off));
     }
+
+    /// <summary>The helper of an app that was killed a moment ago can still be there, and its block stays when it has ended.</summary>
+    [Fact]
+    public void While_a_helper_is_at_work_only_its_block_is_seen() =>
+        Assert.Equal(new HelperTraces(false, true, false, TorOnlyState.Off) { IsAtWork = true }, WindowsTraces.Of(() => 0, () => true, true, TorOnlyState.Off));
 }

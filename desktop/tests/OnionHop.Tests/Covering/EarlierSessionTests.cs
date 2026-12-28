@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Covering;
 using OnionHop.Tests.Fakes;
@@ -9,6 +10,7 @@ namespace OnionHop.Tests.Covering;
 public sealed class EarlierSessionTests
 {
     private readonly CallLog _calls = new();
+    private readonly FakeTimeProvider _time = new();
     private readonly FakeSystemProxy _proxy;
     private readonly FakeTunnelHost _helper;
 
@@ -55,6 +57,37 @@ public sealed class EarlierSessionTests
         Assert.Equal(ReasonCode.BlockNotReleased, (await UndoAsync())?.Code);
     }
 
+    /// <summary>A second helper may not touch that connection, so a question for a password would lead to nothing. The uninstaller has to know of it.</summary>
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(false, ReasonCode.NotUndone)]
+    public async Task The_block_of_a_connection_in_another_window_stays_and_nobody_is_asked_for_rights(bool sparesOthers, ReasonCode? answer)
+    {
+        _helper.LeaveBlock();
+        _helper.HasOther = true;
+
+        var undo = UndoAsync(sparesOthers);
+        await PassAsync(undo, () => { });
+
+        Assert.Equal(answer, (await undo)?.Code);
+        Assert.DoesNotContain("ask for rights", _calls.All);
+    }
+
+    /// <summary>Its helper still puts back the tunnel then, and at its end the block is left.</summary>
+    [Fact]
+    public async Task The_block_of_an_app_that_was_killed_a_moment_ago_is_taken_away_when_its_helper_has_ended()
+    {
+        _helper.LeaveBlock();
+        _helper.HasOther = true;
+        var began = _time.GetUtcNow();
+
+        var undo = UndoAsync();
+        await PassAsync(undo, () => _helper.HasOther = _time.GetUtcNow() - began < TimeSpan.FromSeconds(6));
+
+        Assert.Null(await undo);
+        Assert.Equal("repair", _calls.All[^1]);
+    }
+
     /// <summary>The uninstaller calls this. Afterwards nobody could switch it off (#94, 3.13).</summary>
     [Theory]
     [InlineData(TorOnlyState.On)]
@@ -77,5 +110,13 @@ public sealed class EarlierSessionTests
         Assert.Empty(_calls.All);
     }
 
-    private Task<Reason?> UndoAsync() => EarlierSession.UndoAsync(_proxy, _helper, TestContext.Current.CancellationToken);
+    private Task<Reason?> UndoAsync(bool sparesOthers = false) => EarlierSession.UndoAsync(_proxy, _helper, _time, sparesOthers, TestContext.Current.CancellationToken);
+
+    private Task PassAsync(Task work, Action after) => Patience.UntilAsync(() =>
+    {
+        if (work.IsCompleted) return true;
+        _time.Advance(TimeSpan.FromSeconds(0.5));
+        after();
+        return false;
+    });
 }

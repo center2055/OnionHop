@@ -10,8 +10,18 @@ namespace OnionHop.Core.Covering;
 /// </summary>
 public static class EarlierSession
 {
+    /// <summary>Longer than a helper needs to end after its app was killed.</summary>
+    internal static readonly TimeSpan EndOfHelper = TimeSpan.FromSeconds(10);
+
+    private static readonly TimeSpan TimeBetweenLooks = TimeSpan.FromMilliseconds(200);
+
     /// <summary>The proxy of the system, a tunnel and a block. The system asks the user only if one of the last two is there.</summary>
-    public static async Task<Reason?> UndoAsync(ISystemProxy proxy, ITunnelHost helper, CancellationToken cancel)
+    /// <param name="proxy">The proxy of the system.</param>
+    /// <param name="helper">One of its own, which has not been asked for anything yet.</param>
+    /// <param name="time">The clock.</param>
+    /// <param name="sparesOthers">A connection in another window is no problem. Otherwise the answer says that it stands.</param>
+    /// <param name="cancel">Ends the question for rights.</param>
+    public static async Task<Reason?> UndoAsync(ISystemProxy proxy, ITunnelHost helper, TimeProvider time, bool sparesOthers, CancellationToken cancel)
     {
         Reason? problem = null;
         try
@@ -24,7 +34,17 @@ public static class EarlierSession
             problem = new Reason(ReasonCode.NotUndone, "The proxy of the system");
         }
 
-        return helper.Look() is { NeedsRepair: true } or { IsBlocked: true } ? await helper.RepairAsync(cancel).ConfigureAwait(false) ?? problem : problem;
+        // The helper of an app that was killed a moment ago goes by itself and leaves its block. One that stays has a connection,
+        // and for that one nobody has to type a password: a second helper may not touch it.
+        var (began, seen) = (time.GetTimestamp(), helper.Look());
+        while (seen is { IsBlocked: true, IsAtWork: true })
+        {
+            if (time.GetElapsedTime(began) > EndOfHelper) return problem ?? (sparesOthers ? null : new Reason(ReasonCode.NotUndone, "Another OnionHop on this computer has a tunnel."));
+            await Task.Delay(TimeBetweenLooks, time, cancel).ConfigureAwait(false);
+            seen = helper.Look();
+        }
+
+        return seen is { NeedsRepair: true } or { IsBlocked: true } ? await helper.RepairAsync(cancel).ConfigureAwait(false) ?? problem : problem;
     }
 
     /// <summary>Without OnionHop nobody could switch the mode off any more, and only its Tor would get out (#94).</summary>

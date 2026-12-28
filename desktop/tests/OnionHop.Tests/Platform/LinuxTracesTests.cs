@@ -26,6 +26,6 @@ public sealed class LinuxTracesTests : IDisposable
         if (hasJournal) File.WriteAllText(folders.Journal, "");
         if (hasBlock) File.WriteAllText(folders.BlockNote, "");
 
-        Assert.Equal(new HelperTraces(needsRepair, isBlocked, BlocksOnlyApps: false, TorOnlyState.Off), LinuxTraces.Look(folders, () => isAtWork));
+        Assert.Equal(new HelperTraces(needsRepair, isBlocked, BlocksOnlyApps: false, TorOnlyState.Off) { IsAtWork = isAtWork }, LinuxTraces.Look(folders, () => isAtWork));
     }
 }
