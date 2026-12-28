@@ -208,7 +208,7 @@ Start-Sleep 1
 Press "{DOWN}{ENTER}"
 WaitUntil 5 { SaysThat "Mode: Only your browser" }
 Press "^{ENTER}"
-WaitUntil 180 { (Proxy) -eq 1 }
+WaitUntil 180 { (Proxy) -eq 1 -and (SaysThat "Only your browser goes through Tor") }
 Check "the browser is connected" "1 True" "$(Proxy) $(SaysThat "Only your browser goes through Tor")"
 ChooseComputer
 InTunnel "without a disconnect"
