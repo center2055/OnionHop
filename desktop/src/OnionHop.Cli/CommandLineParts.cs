@@ -2,6 +2,7 @@ using OnionHop.Core.Connecting;
 using OnionHop.Core.Log;
 using OnionHop.Core.Net;
 using OnionHop.Core.Storage;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Cli;
 
@@ -12,8 +13,10 @@ internal sealed record CommandLineParts(
     Func<Task<UserData>> OpenData,
     // Gets a listener for the log, whose lines are cleaned already.
     Func<UserData, Action<string>, OpenConnection> Open,
-    // Takes away what a crashed OnionHop has left on the computer. Null: nothing is left.
+    // Takes away what an OnionHop that is gone has left on the computer. Null: nothing is left.
     Func<Task<Reason?>> CleanUp,
+    // Whether Windows lets only Tor out. Null: this system has no such mode.
+    Func<TorOnlyState?> TorOnly,
     Func<IEnumerable<NetworkCard>> Cards,
     // For the errors that nobody has expected.
     Redactor Redactor,

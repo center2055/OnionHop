@@ -98,6 +98,12 @@ internal sealed class FakeConnection : IConnection
         return Task.FromResult(NewRoute);
     }
 
+    public Task<Reason?> SetTorOnlyAsync(bool isOn, CancellationToken cancel)
+    {
+        Calls.Add(isOn ? "Tor-only on" : "Tor-only off");
+        return Task.FromResult<Reason?>(null);
+    }
+
     public Task<Reason?> ReleaseTrafficAsync()
     {
         Calls.Add("release");

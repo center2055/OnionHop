@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using OnionHop.Core.Connecting;
 using OnionHop.Tunnel;
 
@@ -28,9 +29,25 @@ public interface ITunnelHost : IAsyncDisposable
     /// <summary>Whether Tor can answer right now. Decides if the tunnel may ask it for addresses.</summary>
     Task<Reason?> TellTorReadyAsync(bool ready);
 
-    /// <summary>Whether a helper that is gone has left something on this computer, after a crash or a power cut. Only a look.</summary>
-    bool HasLeftovers();
+    /// <summary>Asks nobody and changes nothing, so it needs no rights.</summary>
+    HelperTraces Look();
+
+    /// <summary>
+    /// Lets nothing out of this computer but these programs, connected or not, until it is switched off again (#94). Only on
+    /// Windows. Asks the user if no helper runs.
+    /// </summary>
+    Task<Reason?> SetTorOnlyAsync(bool isOn, ImmutableArray<string> programs, CancellationToken cancel);
 
     /// <summary>Undoes everything that any earlier session has left behind. Asks the user if no helper runs.</summary>
     Task<Reason?> RepairAsync(CancellationToken cancel);
+}
+
+/// <summary>What everybody can see of the work of a helper. That of this app says the first three itself, so while it runs they are false.</summary>
+/// <param name="NeedsRepair">One that is gone has left a part of its tunnel, after a crash or a power cut.</param>
+/// <param name="IsBlocked">There is a block of OnionHop. It outlives its helper.</param>
+/// <param name="BlocksOnlyApps">That block closes only the chosen programs, and the looking up of names for all.</param>
+/// <param name="TorOnly">Belongs to no helper: it stays on until somebody switches it off.</param>
+public sealed record HelperTraces(bool NeedsRepair, bool IsBlocked, bool BlocksOnlyApps, TorOnlyState TorOnly)
+{
+    public static HelperTraces None { get; } = new(false, false, false, TorOnlyState.Off);
 }

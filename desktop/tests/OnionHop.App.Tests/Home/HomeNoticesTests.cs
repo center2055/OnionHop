@@ -89,36 +89,97 @@ public sealed class HomeNoticesTests
         Assert.Equal("Your computer goes through Tor", Homes.Show(Homes.Connected(All), Homes.Settings(CoverageMode.Computer).With(SettingsRegistry.Block, false)).Headline);
     }
 
-    /// <summary>The switch is on for everybody from the start, but the block comes with step 19. Only one that stands may be promised.</summary>
+    /// <summary>It says for whom it counts. The programs that are not chosen go past Tor on purpose.</summary>
     [Theory]
-    [InlineData(CoverageMode.Computer, SystemKind.Windows)]
-    [InlineData(CoverageMode.Apps, SystemKind.Windows)]
-    [InlineData(CoverageMode.Computer, SystemKind.Linux)]
-    public void A_switch_that_is_on_does_not_promise_a_block_that_this_version_does_not_have(CoverageMode mode, SystemKind system)
-    {
-        const string Nothing = "Kill switch. This preview does not have it yet, so nothing is blocked.";
-        var (settings, facts) = (Homes.Settings(mode).With(SettingsRegistry.Block, true), Homes.Facts with { System = system });
-        var on = Homes.Connected(mode == CoverageMode.Apps ? new Coverage.SomeApps(Homes.Apps) : All);
+    [InlineData(CoverageMode.Computer, "Kill switch. Nothing leaves without Tor by accident.")]
+    [InlineData(CoverageMode.Apps, "Kill switch. Your Tor apps never go out without Tor by accident.")]
+    public void The_switch_of_the_block_says_what_it_keeps(CoverageMode mode, string hint) =>
+        Assert.Equal((hint, true, true), Homes.Show(Snapshots.Off, Homes.Settings(mode).With(SettingsRegistry.Block, true)).Protection is var it ? (it.Hint, it.IsOn, it.CanChange) : default);
 
-        Assert.Equal(Nothing, Homes.Show(Snapshots.Off, settings, facts: facts).Protection.Hint);
-        Assert.Equal(Nothing, Homes.Show(on, settings, facts: facts with { NotTaken = ReasonCode.NotInThisVersion }).Protection.Hint);
-        Assert.Equal(Nothing, Homes.Show(Homes.Connected(), settings, facts: Homes.Facts with { NotTaken = ReasonCode.NotInThisVersion }).Protection.Hint);
-        Assert.Equal("Kill switch. Nothing leaves without Tor by accident.", Homes.Show(on with { TrafficBlocked = true }, settings, facts: facts).Protection.Hint);
-    }
-
-    /// <summary>The block is still switched on, and that is why the change was not taken.</summary>
-    [Theory]
-    [InlineData(SystemKind.Windows, "“Block the internet if Tor drops” comes in a later version, so switch it off for now. The connection goes on as before.", true)]
-    [InlineData(SystemKind.Linux, "“Whole computer” comes in a later version. The connection goes on as before.", false)]
-    public void A_wish_for_a_tunnel_that_cannot_be_had_yet_says_what_is_missing(SystemKind system, string sentence, bool hasBlock)
+    [Fact]
+    public void A_wish_for_a_tunnel_that_cannot_be_had_yet_says_what_is_missing()
     {
-        var facts = Homes.Facts with { System = system, NotTaken = ReasonCode.NotInThisVersion };
+        var facts = Homes.Facts with { System = SystemKind.Linux, NotTaken = ReasonCode.NotInThisVersion };
 
         var home = Homes.Show(Homes.Connected(), Homes.Settings(CoverageMode.Computer), facts: facts);
 
-        // What the sentence asks for can be done on the same page. Otherwise the switch belongs to what goes on.
-        Assert.Equal((sentence, hasBlock, true), (home.Sentence, home.Protection.IsBlock, home.Protection.CanChange));
-        Assert.False(Homes.Show(Homes.Connected(), Homes.Settings(CoverageMode.Computer)).Protection.IsBlock);
+        // The switch belongs to what goes on.
+        Assert.Equal(("“Whole computer” comes in a later version. The connection goes on as before.", false), (home.Sentence, home.Protection.IsBlock));
+    }
+
+    /// <summary>The helper has put the missing part back at once. Something can have got out all the same, and the user has to know.</summary>
+    [Fact]
+    public void A_hole_that_is_closed_again_is_told_as_long_as_the_block_stands()
+    {
+        const string WasOpen = "A part of the block was missing for a moment, so something may have got past Tor.";
+        var on = Homes.Connected(All) with { TrafficBlocked = true, Notices = ConnectionNotices.BlockWasDamaged };
+        var settings = Homes.Settings(CoverageMode.Computer);
+
+        Assert.Equal(("Your whole computer goes through Tor", WasOpen), Homes.Show(on, settings) is var now ? (now.Headline, now.Sentence) : default);
+        Assert.Equal(Hole, Homes.Show(on with { TrafficBlocked = false, Notices = on.Notices | ConnectionNotices.BlockDamaged }, settings).Sentence);
+        foreach (var state in new[] { Snapshots.Off.State, Homes.Failed(ReasonCode.EngineStopped).State })
+        {
+            Assert.EndsWith(WasOpen, Homes.Show(on with { State = state, Tunnel = TunnelCarrying.NotApplicable }, settings).Sentence, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// Such a block closes the looking up of names for all programs, because Windows does it for them. Whoever sees his other
+    /// programs load nothing has to find out why.
+    /// </summary>
+    [Fact]
+    public void A_block_for_some_apps_that_stands_alone_says_that_the_others_find_no_websites()
+    {
+        const string NoNames = "Other apps connect without Tor, but cannot look up websites now.";
+        var left = Snapshot.Off with { TrafficBlocked = true, BlocksOnlyApps = true };
+
+        // What is chosen by now says nothing about a block from before.
+        foreach (var mode in Enum.GetValues<CoverageMode>())
+        {
+            var home = Homes.Show(left, Homes.Settings(mode));
+            Assert.Equal(("Your Tor apps are blocked", "They stay blocked until you connect or restore the internet.", NoNames), (home.Headline, home.Sentence, home.Note));
+            Assert.Equal(["Restore internet"], home.Buttons.Select(button => button.Text));
+        }
+
+        var failed = Homes.Failed(ReasonCode.TunnelStopped) with { Coverage = new Coverage.SomeApps(Homes.Apps), TrafficBlocked = true, BlocksOnlyApps = true };
+        Assert.Equal(NoNames, Homes.Show(failed, Homes.Settings(CoverageMode.Apps)).Note);
+
+        // The tunnel looks them up for everybody.
+        Assert.DoesNotContain(NoNames, Homes.Show(Homes.Connected(new Coverage.SomeApps(Homes.Apps)) with { TrafficBlocked = true, BlocksOnlyApps = true }, Homes.Settings(CoverageMode.Apps)).Note, StringComparison.Ordinal);
+    }
+
+    /// <summary>Connected or not, nothing but Tor gets out then (#94).</summary>
+    [Fact]
+    public void With_Tor_only_mode_nothing_is_said_to_go_past_Tor()
+    {
+        var off = Homes.Show(Snapshots.Off with { TorOnly = TorOnlyState.On });
+        Assert.Equal(("Only Tor can reach the internet", "Tor-only mode is on, so apps load nothing until you connect. Windows still looks up names of websites.", ""), (off.Headline, off.Sentence, off.Note));
+
+        Assert.Equal("The internet is blocked until then.", Homes.Show(Snapshots.Connecting with { TorOnly = TorOnlyState.On }).Note);
+        Assert.Equal("Nothing leaves without Tor.", Homes.Show(Homes.Connected() with { TorOnly = TorOnlyState.On }).Note);
+        var failed = Homes.Show(Snapshots.Failed with { TorOnly = TorOnlyState.On });
+        Assert.EndsWith("so apps load nothing until you connect. Windows still looks up names of websites.", failed.Sentence, StringComparison.Ordinal);
+        Assert.Equal("Nothing leaves without Tor.", failed.Note);
+
+        // Also with a block that is switched off nothing gets out while the tunnel is away.
+        var away = Homes.Show(Homes.In(new ConnectionState.Reconnecting(new Reason(ReasonCode.TunnelStopped), null, null)) with { Coverage = All, Tunnel = TunnelCarrying.No, TorOnly = TorOnlyState.On }, Homes.Settings(CoverageMode.Computer));
+        Assert.Equal(("Your computer is offline until Tor is back", "Nothing leaves without Tor."), (away.Headline, away.Note));
+
+        // The rules of the user that lead something past Tor do not count then.
+        var direct = Homes.Settings(CoverageMode.Computer).With(SettingsRegistry.Sites, [new SiteRule(SiteKind.Domain, "example.org", TrafficPath.Direct)]);
+        var all = Homes.Show(Homes.Connected(All) with { TrafficBlocked = true, TorOnly = TorOnlyState.On }, direct);
+        Assert.Equal(("Your whole computer goes through Tor", "Tor-only mode is on, so nothing is left out.", "Nothing leaves without Tor."), (all.Headline, all.Sentence, all.Note));
+    }
+
+    /// <summary>It was switched on, and by now somebody has changed the firewall. Nobody may rely on it any more.</summary>
+    [Fact]
+    public void A_Tor_only_mode_that_does_not_hold_is_told()
+    {
+        const string Open = "Tor-only mode is on, but by now the Windows firewall lets other apps out.";
+
+        Assert.Equal(("Your traffic is not going through Tor", Open), Homes.Show(Snapshots.Off with { TorOnly = TorOnlyState.Damaged }) is var off ? (off.Headline, off.Sentence) : default);
+        var on = Homes.Show(Homes.Connected() with { TorOnly = TorOnlyState.Damaged });
+        Assert.Equal((Open, "Other apps connect without Tor."), (on.Sentence, on.Note));
     }
 
     /// <summary>The lists come with step 22. Until then such a site goes through Tor like all others, so nothing may say that it goes past it.</summary>
@@ -163,11 +224,11 @@ public sealed class HomeNoticesTests
     [Theory]
     [InlineData(CoverageMode.Computer, true, "Nothing leaves without Tor.")]
     [InlineData(CoverageMode.Computer, false, "Everything connects without Tor.")]
-    [InlineData(CoverageMode.Apps, true, "Other apps connect without Tor.")]
+    [InlineData(CoverageMode.Apps, true, "Other apps connect without Tor, but cannot look up websites now.")]
     [InlineData(CoverageMode.Apps, false, "Everything connects without Tor.")]
     public void Without_its_tunnel_a_connection_is_not_called_unsure(CoverageMode mode, bool isBlocked, string note)
     {
-        var now = Homes.Connected(mode == CoverageMode.Apps ? new Coverage.SomeApps(Homes.Apps) : All) with { Tunnel = TunnelCarrying.No, TrafficBlocked = isBlocked };
+        var now = Homes.Connected(mode == CoverageMode.Apps ? new Coverage.SomeApps(Homes.Apps) : All) with { Tunnel = TunnelCarrying.No, TrafficBlocked = isBlocked, BlocksOnlyApps = isBlocked && mode == CoverageMode.Apps };
 
         var home = Homes.Show(now, Homes.Settings(mode));
 

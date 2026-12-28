@@ -49,9 +49,10 @@ internal static class HomeRoute
         // The sentence says that nobody knows it.
         { HasHole: true, IsOn: false } => "",
         { State: ConnectionState.Off, IsBlocked: false } or { HasNoInternet: true } => "",
-        { PastTor: PastTor.Nothing, IsAllBlocked: true } => texts[home.IsWorking ? "note.blockedUntil" : "note.blocked"],
+        { PastTor: PastTor.Nothing, IsAllBlocked: true } or { IsTorOnly: true } => texts[home.IsWorking ? "note.blockedUntil" : "note.blocked"],
         { PastTor: PastTor.Nothing } => home is { IsWorking: true, Now.Tunnel: TunnelCarrying.Yes } ? texts["note.blocked"] : "",
         { PastTor: PastTor.LeftOut } => texts[!home.HasDirectApps ? "note.someSites" : home.HasDirectSites ? "note.someAndSites" : "note.some"],
+        { LacksNames: true } => texts["note.noNames"],
         { PastTor: PastTor.Others, Covered: Covered.Ports } => texts["note.rest"],
         { PastTor: PastTor.Others } => texts[home.HasDirectSites && (home.IsOn || home.HasTunnel) ? "note.othersAndSites" : "note.others"],
         _ => texts[home.IsWorking ? "note.until" : "note.all"],

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Net;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Core.Connecting;
 
@@ -28,11 +29,33 @@ public sealed record Snapshot(
     /// </summary>
     public bool RepairNeeded { get; init; }
 
+    /// <summary>
+    /// The block that stands closes only the chosen programs. The others go on, but no program can look up a name until the
+    /// tunnel is back, because Windows does it for all of them.
+    /// </summary>
+    public bool BlocksOnlyApps { get; init; }
+
+    /// <summary>The Windows firewall lets only Tor out, connected or not (#94). Then nothing is led past Tor, whatever the rules say.</summary>
+    public TorOnlyState TorOnly { get; init; }
+
     public static Snapshot Off { get; } = new(
         0, new ConnectionState.Off(), [], null, RouteInfo.Unknown, null, TunnelCarrying.NotApplicable, false, null, false, false, ConnectionNotices.None);
 
     /// <summary>Also one with a hole. That still closes most of the network, so it has to be taken away like a whole one.</summary>
     public bool HasBlock => TrafficBlocked || Notices.HasFlag(ConnectionNotices.BlockDamaged);
+
+    /// <summary>What the helper has said of the block.</summary>
+    internal Snapshot WithBlock(BlockState block, bool onlyApps) => this with
+    {
+        TrafficBlocked = block == BlockState.On,
+        BlocksOnlyApps = onlyApps && block != BlockState.Off,
+        Notices = block switch
+        {
+            BlockState.Damaged => Notices | ConnectionNotices.BlockDamaged | ConnectionNotices.BlockWasDamaged,
+            BlockState.On => Notices & ~ConnectionNotices.BlockDamaged,
+            _ => Notices & ~(ConnectionNotices.BlockDamaged | ConnectionNotices.BlockWasDamaged),
+        },
+    };
 }
 
 /// <summary>What is different from what was asked for although the connection stands. Never silent: Home has a sentence for each.</summary>
@@ -73,6 +96,12 @@ public enum ConnectionNotices
 
     /// <summary>Programs that were online before the tunnel came can go on past it until they are started again (#83).</summary>
     OldConnections = 128,
+
+    /// <summary>
+    /// Somebody had taken away a part of the block. The helper has put it back, but a program can have got out until then. Stays
+    /// for as long as there is a block.
+    /// </summary>
+    BlockWasDamaged = 256,
 }
 
 /// <summary>Bytes since the engine started, as it counts them. Whoever shows a speed works it out.</summary>

@@ -62,7 +62,8 @@
       { "ip_is_private": true, "action": "route", "outbound": "direct" },
       { "process_path_regex": ["(?i)^/Applications/Some Browser\\.app/"], "network": ["udp", "icmp"], "action": "reject", "no_drop": true },
       { "process_path_regex": ["(?i)^/Applications/Some Browser\\.app/"], "action": "route", "outbound": "tor-app1" },
-      { "type": "logical", "mode": "and", "rules": [{ "network": ["udp"] }, { "invert": true, "process_path_regex": ["."] }], "action": "reject", "no_drop": true }
+      { "type": "logical", "mode": "and", "rules": [{ "network": ["udp"] }, { "invert": true, "process_path_regex": ["^[^:]", "^:System$"] }], "action": "reject", "no_drop": true },
+      { "type": "logical", "mode": "and", "rules": [{ "network": ["tcp"] }, { "invert": true, "process_path_regex": ["^[^:]", "^:System$"] }], "action": "route", "outbound": "tor" }
     ],
     "final": "direct"
   }

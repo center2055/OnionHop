@@ -113,9 +113,12 @@ public sealed class TunnelBrokenOffTests
         bench.Helper.OnCall = (call, cancel) => call == "start tunnel" && (hangs.TrySetResult() || next is not null) ? ConnectionBench.HangAsync(cancel) : Task.CompletedTask;
         Assert.Null(await bench.ApplyAsync(wanted));
         await hangs.Task.InTimeAsync();
+
+        // What is shown comes a moment behind the helper, and until then the old tunnel would be taken for the next one.
+        await bench.UntilAsync(shot => shot.Tunnel != TunnelCarrying.Yes);
         if (next is not null) await bench.ConnectAsync(next);
         bench.Engine.Session.Exit(ReasonCode.EngineStopped);
     }
 
-    private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.Off, false));
+    private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.Off, false, TorOnlyState.Off));
 }

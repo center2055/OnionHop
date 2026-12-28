@@ -234,6 +234,29 @@ public sealed class TunnelProgramAwayTests
         Assert.Equal(["Tor is ready", "check tunnel", "stop search for a proxy"], bench.Calls.All[^3..]);
     }
 
+    /// <summary>Otherwise nobody would ever know whether it carries: the looks after that one asked only Tor.</summary>
+    [Fact]
+    public async Task A_first_look_that_another_network_breaks_off_is_made_again()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+        var looks = 0;
+        bench.OnTunnelCheck = async cancel =>
+        {
+            if (++looks == 1) await ConnectionBench.HangAsync(cancel);
+            return TunnelCarrying.Yes;
+        };
+        var shown = bench.Shown.Length;
+        bench.Helper.Say(Exited);
+        bench.Helper.Say(IsBack);
+        await bench.RunUntilAsync(_ => looks == 1, step: 0);
+
+        bench.Network.MoveTo(new("office"));
+
+        await bench.UntilTunnelIsBackAsync(shown, step: 1);
+        Assert.Equal(2, looks);
+    }
+
     [Fact]
     public async Task An_engine_that_starts_while_the_tunnel_is_away_waits_for_it()
     {
@@ -253,5 +276,5 @@ public sealed class TunnelProgramAwayTests
         await bench.UntilAsync<ConnectionState.Connected>();
     }
 
-    private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.On, false));
+    private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.On, false, TorOnlyState.Off));
 }

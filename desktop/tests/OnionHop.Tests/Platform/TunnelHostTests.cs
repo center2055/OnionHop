@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
 using OnionHop.Helper;
 using OnionHop.Platform;
@@ -130,22 +131,62 @@ public sealed class TunnelHostTests
         Assert.True(starter.Last!.IsCanceled);
     }
 
+    /// <summary>Only an administrator can lift it, so nobody may say that it is gone.</summary>
+    [Fact]
+    public async Task Without_a_helper_a_block_stays()
+    {
+        await using var lab = new HelperLab();
+        var starter = new Starter(lab) { Seen = HelperTraces.None with { IsBlocked = true } };
+        await using var host = new TunnelHost(starter, lab.Clock);
+        Assert.Equal(ReasonCode.BlockNotReleased, (await host.ReleaseBlockAsync())?.Code);
+        starter.Seen = HelperTraces.None;
+        Assert.Null(await host.ReleaseBlockAsync());
+
+        await host.AskPermissionAsync(Cancel);
+        await host.StartAsync(HelperLab.Plan(), block: true, Cancel);
+        Assert.Null(await host.ReleaseBlockAsync());
+        Assert.Null(lab.Computer.Block.Standing);
+
+        var lost = new TaskCompletionSource();
+        host.Lost += _ => lost.TrySetResult();
+        await lab.EndAppAsync();
+        await lost.Task.InTimeAsync();
+        starter.Seen = HelperTraces.None with { IsBlocked = true };
+        Assert.Equal(ReasonCode.BlockNotReleased, (await host.ReleaseBlockAsync())?.Code);
+    }
+
+    [Fact]
+    public async Task Tor_only_mode_is_switched_by_a_helper_and_the_user_is_asked_for_it() // (#94)
+    {
+        await using var lab = new HelperLab();
+        var starter = new Starter(lab) { Refusal = new Reason(ReasonCode.AdminDeclined) };
+        await using var host = new TunnelHost(starter, lab.Clock);
+        var tor = Path.GetFullPath("/OnionHop/tor.exe");
+        Assert.Equal(ReasonCode.AdminDeclined, (await host.SetTorOnlyAsync(true, [tor], Cancel))?.Code);
+
+        starter.Refusal = null;
+        Assert.Null(await host.SetTorOnlyAsync(true, [tor], Cancel));
+        Assert.Contains(tor, lab.Computer.Firewall.OfMode);
+        lab.Computer.Firewall.Fails = "open";
+        Assert.Equal(ReasonCode.NotUndone, (await host.SetTorOnlyAsync(false, [], Cancel))?.Code);
+    }
+
     /// <summary>The rules of a tunnel that stands are no leftovers. What is there after its helper has ended is.</summary>
     [Fact]
     public async Task While_a_helper_is_there_nothing_is_called_left_behind()
     {
         await using var lab = new HelperLab();
-        await using var host = new TunnelHost(new Starter(lab) { HasLeft = true }, lab.Clock);
+        await using var host = new TunnelHost(new Starter(lab) { Seen = new HelperTraces(true, true, false, TorOnlyState.On) }, lab.Clock);
         var lost = new TaskCompletionSource();
         host.Lost += _ => lost.TrySetResult();
-        Assert.True(host.HasLeftovers());
+        Assert.Equal(new HelperTraces(true, true, false, TorOnlyState.On), host.Look());
 
         await host.AskPermissionAsync(Cancel);
-        Assert.False(host.HasLeftovers());
+        Assert.Equal(new HelperTraces(false, false, false, TorOnlyState.On), host.Look());
 
         await lab.EndAppAsync();
         await lost.Task.InTimeAsync();
-        Assert.True(host.HasLeftovers());
+        Assert.True(host.Look().NeedsRepair);
     }
 
     /// <summary>Another program of the user could connect to the pipe first.</summary>
@@ -171,7 +212,7 @@ public sealed class TunnelHostTests
         var end = new TaskCompletionSource<string>();
         await using var talk = new HelperTalk(new HelperConnection(ours), "c3D4", _ => end.TrySetResult("believed"), _ => end.TrySetResult("over"));
         talk.Begin();
-        var state = new HelperState(TunnelState.Running, BlockState.Off, TorOnly: false);
+        var state = new HelperState(TunnelState.Running, BlockState.Off, BlocksOnlyApps: false, TorOnly: TorOnlyState.Off);
         if (greetsFirst)
         {
             var asking = talk.AskAsync(new HelperCommand.Hello(HelperConnection.Protocol));
@@ -265,9 +306,11 @@ public sealed class TunnelHostTests
         Assert.InRange(TunnelHost.CommandLimit, TunnelRunner.RestartLimit + TimeSpan.FromSeconds(30), TunnelHost.StartLimit);
     }
 
-    /// <summary>3.13 heard "stop" too late, and the tunnel of a canceled connect stayed.</summary>
-    [Fact]
-    public async Task A_canceled_start_leaves_no_tunnel()
+    /// <summary>3.13 heard "stop" too late, and the tunnel of a canceled connect stayed. Whether the block goes too is for the caller to say.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_canceled_start_leaves_no_tunnel_and_lifts_no_block(bool block)
     {
         await using var lab = new HelperLab();
         await using var host = new TunnelHost(new Starter(lab), lab.Clock);
@@ -279,9 +322,10 @@ public sealed class TunnelHostTests
             if (happened is HelperEvent.LogLine) cancel.Cancel();
         };
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => host.StartAsync(HelperLab.Plan(), block: false, cancel.Token).InTimeAsync());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => host.StartAsync(HelperLab.Plan(), block, cancel.Token).InTimeAsync());
 
         lab.NothingIsLeft();
+        Assert.Equal(block, lab.Computer.Block.Standing is not null);
         lab.Computer.NamesComeFromTunnel = true;
         Assert.Null(await host.StartAsync(HelperLab.Plan(), block: false, Cancel));
     }
@@ -401,9 +445,9 @@ public sealed class TunnelHostTests
         /// <summary>The answer to the last question.</summary>
         public Task<Stream>? Last { get; private set; }
 
-        public bool HasLeft { get; init; }
+        public HelperTraces Seen { get; set; } = HelperTraces.None;
 
-        public bool HasLeftovers() => HasLeft;
+        public HelperTraces Look() => Seen;
 
         public Task<Stream> StartAsync(string code, CancellationToken cancel)
         {

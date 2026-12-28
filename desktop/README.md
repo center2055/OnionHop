@@ -58,13 +58,26 @@ The workflow `desktop-helper.yml` starts the real helper with the real sing-box 
 ended by force, a changed sing-box, a second user (`ci/helper-lab.ps1`, `RealHelperTests.cs`). Start it after a change of
 the helper, by hand or by a push to a branch such as `ci/v4-helper-1`. It is always green too, so read its summary.
 
-`desktop-tunnel-real.yml` does all of it together with the real Tor: the command line with `connect --mode tun`, then the
-whole computer and some apps through the parts that the app uses (`ci/tunnel-real.ps1`, `RealTunnelTests.cs`). It ends the
-tunnel program, Tor, the helper and the command line by force, records what goes over the network adapter and looks there
-for names, UDP and IPv6 of programs that belong to Tor. One program sends all the time (`ci/tunnel-sender.ps1`), so the
-result also says when and for how long something got past Tor between two states. After each end routes, names, proxy and
-firewall have to be as before. Start it after a change of the tunnel or of the connection, by hand or by a push to a
-branch such as `ci/v4-tunnel-real-1`. Its summary says GREEN or RED.
+`desktop-tunnel-real.yml` does all of it together with the real Tor on four machines with Windows. Start it after a change of
+the tunnel, the block or the connection, by hand or by a push to a branch such as `ci/v4-tunnel-real-1`. Its summary says
+GREEN or RED for each:
+
+- `tunnel` (`ci/tunnel-real.ps1`): the command line, then the whole computer and some apps through the parts that the app uses
+  (`RealTunnelTests.cs`, `RealBlockTests.cs`). It ends the tunnel program, Tor, the helper and the command line by force and
+  takes parts of the block away.
+- `tor-only` (`ci/tor-only-real.ps1`): OnionHop 3.13 switches the Tor-only mode on and V4 off, and the other way round. It also
+  tries what the uninstaller calls.
+- `machines` (`ci/machines-real.ps1`): Linux inside Windows, with an open and a closed home network. Only here there is no IPv6.
+  GitHub has lost the contact to three of the first nine of these machines, and then there is no result. It also lost one of
+  three on which no part of OnionHop ran, while Linux was being installed. So start it again if this part is missing.
+- `window` (`ci/app-tunnel.ps1`): the whole computer in the window, with the button "Restore internet" and a start that finds the
+  block of a program that was killed.
+
+The first three record what goes over the network adapter and look there for names, UDP and IPv6 of programs that belong to
+Tor. One program sends all the time (`ci/tunnel-sender.ps1`), so the result also says when and for how long something got past
+Tor between two states. Another one hangs up at once (`ci/tunnel-hasty.ps1`), so that the tunnel cannot find it any more.
+With the block that has to be never, from before Tor starts until the user lifts it. After each end routes, names, proxy,
+filters and every rule of the firewall have to be as before (`ci/tunnel-machine.ps1 state`).
 
 A new version of sing-box needs its own checksum in `versions.json`, for the archive and for the program inside. The
 helper starts nothing else. `OnionHop.Fetch` says which value it has found.
@@ -88,10 +101,11 @@ in `Languages/en.json` and `de.json`, and the tests name what is missing. The pa
 `.github/workflows/desktop-app.yml` opens the real window on Windows and on a virtual desktop of Linux, connects with the
 real Tor and ends the app in every way, also with a crash (`ci/app-windows.ps1`, `ci/app-linux.sh`). Then it uses every page
 (`ci/app-pages.ps1`, `ci/app-pages.sh`). It reads the page as a screen reader does and compares it with what Tor and the
-network say. On a second Windows it chooses the whole computer in the window (`ci/app-tunnel.ps1`), kills the tunnel program
-and the helper, and compares the machine with what it was before. `ci/window-archive.sh` packs the window that was tried on
-Windows, with the helper and the program of the tunnel beside it, for people who test it. Start it by hand, or push to a
-branch `ci/v4-app-*`. The run is always green, so read its summary, also for red tests, and look at its pictures.
+network say. On a second Windows it chooses the whole computer in the window (`ci/app-tunnel.ps1`), kills the tunnel program,
+the helper and the window, lifts the block with the button that Home shows then, and compares the machine with what it was
+before. `ci/window-archive.sh` packs the window that was tried on Windows, with the helper and the program of the tunnel
+beside it, for people who test it. Start it by hand, or push to a branch `ci/v4-app-*`. The run is always green, so read its
+summary, also for red tests, and look at its pictures.
 
 The engines are tried with the real programs only on machines of GitHub: `.github/workflows/desktop-real-tor.yml` runs
 `ci/real-tor.sh` when it is started by hand, or for a push to a branch `ci/v4-tor-*`. In the same way `desktop-bridges.yml`
@@ -123,7 +137,7 @@ place that puts the rest together. The command line does it in `OpenConnection.c
 
 - Call `CleanUpAsync` once at the start of the program. It takes away what a crash has left.
 - `WhyNot(request)` says what this version cannot do yet, before anything starts. Today that is the tunnel on Linux and
-  macOS, and the block.
+  macOS, and the block with it.
 - `Connecting/TryRunner.cs` tries one way after the other. A bridge that stands still is given up after a minute, and after
   half a minute as long as another kind that has answered the test waits for its first turn. Then it gets a second try with
   all its time. A time that the user has set is exact.
@@ -132,10 +146,25 @@ place that puts the rest together. The command line does it in `OpenConnection.c
 - "Connected" with a tunnel means that a page came through the tunnel itself. When its program ends, Tor is paused at once,
   so that nothing hangs that could go out elsewhere, and goes on when the tunnel is back.
 - What the tunnel alone does not hold: programs that were online before the connect, all programs in the moment its own
-  program starts again, and a program that ties itself to the network adapter. The first two are notices in the snapshot.
-  The third is for the block, and until then the real run counts what gets out that way.
-- With only some apps in Tor, a TCP connection whose program cannot be named goes out directly, UDP is refused. A connection
-  that is closed at once can be such a one, also if its program belongs to Tor. The real run is red now and then for it.
+  program starts again, and a program that ties itself to the network adapter. The block closes all three. Without it the
+  first two are notices in the snapshot, and the switch of the block says the third.
+- The block stands before Tor starts and is called on only after the helper has read it back. It is in the filters of
+  Windows and not in a program, so it stays whatever dies, also after a connection that failed. Only the user lifts it, with a
+  disconnect or `ReleaseTrafficAsync`. `ITunnelHost.Look` finds one that was left, without asking for rights, and the next
+  start of the program offers to lift it. `BlockKeeper.cs` in the helper looks every five seconds whether a part is gone, says
+  so and puts it back.
+- With "Some apps" the block keeps only the chosen programs in, by their path, on every adapter but the tunnel. A program that
+  is chosen by its name alone gets its filter when it runs. The helper looks for new ones every five seconds and before each
+  start of the tunnel program, so one that is started while there is no tunnel is outside for up to five seconds, and after
+  the end of the helper until the next connect. A path or a folder has no such gap.
+- With "Some apps" TCP without a known program goes through Tor, because it can come from a chosen program that has hung up at
+  once. Linux inside Windows, virtual machines and containers have no program either, so their TCP goes through Tor too and
+  their UDP is refused. A ping never has a program and goes out directly, also one of a chosen program.
+- Windows looks up names for all programs. With "Some apps" it may do that only through the tunnel, on the ports 53 and 853.
+  If somebody has switched on DNS over HTTPS in Windows itself, those questions use the port of all websites and are not held.
+  Nobody has tried yet what Windows does then. With "Whole computer" they are held like everything else.
+- The Tor-only mode is a switch of the firewall and works without a connection too. Its rules and its record are those of
+  3.13, so that each version can undo the other. V4 reads the record only if an administrator or the system owns it.
 - If the helper dies, something of the tunnel can stay in Windows. The snapshot then says `RepairNeeded`, and `RepairAsync`
   takes it away. It asks for the rights again.
 - `Settings/RequestFrom.cs` makes a request out of the settings, and it is the only place that knows both.
@@ -175,8 +204,17 @@ name and value of 3.13 is still in them. What V4 does not have any more is accep
   seconds for the result, so that the next line of a script sees it.
 - The options are laid over the saved settings, and `Settings/RequestFrom.cs` in Core makes the connection out of them, as
   in the app. A choice that cannot count is said.
-- `--mode tun` is always the whole computer. Rules for programs and sites come from the saved settings.
+- `--mode tun` is always the whole computer. Rules for programs and sites come from the saved settings, and so does the block.
+  If the connection fails by itself or the program is killed, the block stays, and the line that says so names `disconnect`,
+  which lifts it.
+- `tor-only on`, `off` and `status` have the words and the results of 3.13.
 - A computer without a desktop has no proxy setting. The connection stands all the same, and one line says so.
+
+## The uninstaller
+
+`OnionHopV3.exe --disable-tor-only-mode` switches the Tor-only mode off, and `OnionHopV3.exe --remove-leftovers` lifts a block
+and takes away what else is left of a tunnel. Both open no window, end with 0 if nothing is left and with 1 if something is.
+They must run before the files are deleted, else nothing is left that can lift the block.
 
 ## Rules
 

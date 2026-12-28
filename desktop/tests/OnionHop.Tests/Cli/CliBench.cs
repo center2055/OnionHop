@@ -60,6 +60,9 @@ internal sealed class CliBench : IAsyncDisposable
 
     public bool HasNetwork { get; set; } = true;
 
+    /// <summary>Only Windows has the Tor-only mode.</summary>
+    public bool HasWindowsFirewall { get; set; } = true;
+
     /// <summary>Gets the log as the parts of the connection write it.</summary>
     public Action<string> Log { get; private set; } = _ => { };
 
@@ -90,6 +93,7 @@ internal sealed class CliBench : IAsyncDisposable
                 Calls.Add("clean up");
                 return await OnCleanUp();
             },
+            () => HasWindowsFirewall ? _connection.Helper.Look().TorOnly : null,
             () => [new NetworkCard("wlan0", "", NetworkInterfaceType.Wireless80211, HasNetwork, false, [IPAddress.Parse("192.168.4.1")])],
             new Redactor("/home/jane"),
             Time,

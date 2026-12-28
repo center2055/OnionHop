@@ -116,7 +116,7 @@ public sealed class LogDetailTests : SessionTests
             using var detail = new LogDetail(new FakeTimeProvider());
             detail.Set(isDetailed);
             await using var host = new FakeTunnelHost(new CallLog());
-            var parts = new TunnelParts(host, _ => throw new InvalidOperationException(), (_, _, _) => Task.FromResult(TunnelCarrying.Yes), _ => null) { Detail = detail };
+            var parts = new TunnelParts(host, _ => [], _ => throw new InvalidOperationException(), (_, _, _) => Task.FromResult(TunnelCarrying.Yes), _ => null) { Detail = detail };
             var log = new ConcurrentQueue<string>();
             var keeper = new TunnelKeeper(parts, new EngineSlot(), _ => { }, _ => { }, log.Enqueue);
             host.Say(new HelperEvent.LogLine(HelperEvent.LogLine.OfTheProgram + line));

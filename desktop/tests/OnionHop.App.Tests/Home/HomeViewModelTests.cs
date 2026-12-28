@@ -283,7 +283,9 @@ public sealed class HomeViewModelTests
         bench.Settle();
         Assert.EndsWith("Your website rules do not count in this mode.", bench.Home.Ui.Note, StringComparison.Ordinal);
 
-        bench.Home.IsProtected = false;
+        bench.Home.Choices.Mode = CoverageMode.Browser;
+        bench.Settle();
+        bench.Home.Choices.Mode = CoverageMode.Computer;
         bench.Settle();
         Assert.IsType<Coverage.WholeComputer>(bench.Connection.Request!.Coverage);
         Assert.DoesNotContain("do not count", bench.Home.Ui.Note, StringComparison.Ordinal);

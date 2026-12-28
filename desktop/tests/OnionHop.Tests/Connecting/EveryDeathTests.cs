@@ -9,7 +9,7 @@ namespace OnionHop.Tests.Connecting;
 /// </summary>
 public sealed class EveryDeathTests
 {
-    private const char Tor = 'T', Program = 'P', ProgramIsBack = 'B', Helper = 'H';
+    private const char Tor = 'T', Program = 'P', ProgramIsBack = 'B', Helper = 'H', Network = 'N', Standby = 'S', Plan = 'W';
 
     private static readonly Reason HasEnded = new(ReasonCode.TunnelStopped, "The helper has ended.");
 
@@ -19,7 +19,16 @@ public sealed class EveryDeathTests
         get
         {
             var all = new TheoryData<string, bool>();
-            foreach (var order in OrdersOf("", [Tor, Program, ProgramIsBack, Helper]))
+            string[] orders =
+            [
+                .. OrdersOf("", [Tor, Program, ProgramIsBack, Helper]),
+
+                // A computer that wakes up in another network, whatever dies meanwhile, and a wish that needs a new plan.
+                .. OrdersOf("", [Tor, Program, ProgramIsBack, Network, Standby]).Where(order => order.Contains(Network) && order.Contains(Standby)),
+                .. OrdersOf("", [Tor, Program, ProgramIsBack, Plan]).Where(order => order.Contains(Plan)),
+                .. OrdersOf("", [Standby, Plan, Helper]).Where(order => order.EndsWith(Helper)),
+            ];
+            foreach (var order in orders.Distinct())
             {
                 all.Add(order, false);
                 all.Add(order, true);
@@ -55,7 +64,7 @@ public sealed class EveryDeathTests
         await bench.ConnectedAsync(block ? ConnectionBench.Blocked : ConnectionBench.Whole);
         var before = bench.Calls.All.Length;
 
-        foreach (var who in order) await KillAsync(bench, who);
+        foreach (var who in order) await KillAsync(bench, who, block);
 
         await EndsWellAsync(bench, order, block, before);
     }
@@ -112,7 +121,7 @@ public sealed class EveryDeathTests
         CheckOfTunnel,
     }
 
-    private static async Task KillAsync(ConnectionBench bench, char who)
+    private static async Task KillAsync(ConnectionBench bench, char who, bool block = false)
     {
         switch (who)
         {
@@ -129,6 +138,19 @@ public sealed class EveryDeathTests
             case Helper:
                 bench.Helper.Lose(HasEnded);
                 break;
+            case Network:
+                bench.Network.SearchDomains = ["office.example"];
+                bench.Network.MoveTo(new("office"));
+                break;
+            case Standby:
+                bench.Time.Advance(TimeSpan.FromHours(8));
+                break;
+            case Plan:
+                var whole = ConnectionBench.Whole with { Block = block, Sites = [new(SiteKind.Domain, "example.com", TrafficPath.Blocked)] };
+
+                // It is taken when the program is back, and nobody waits for that here.
+                _ = bench.Service.ApplyAsync(whole);
+                break;
         }
 
         // Sometimes the next one dies before anybody has noticed, sometimes not.
@@ -137,17 +159,18 @@ public sealed class EveryDeathTests
 
     private static async Task EndsWellAsync(ConnectionBench bench, string order, bool block, int before)
     {
-        // Without the program nothing may be called fine, for as long as it is away.
+        // Without the program nothing may be called fine, for as long as it is away. A new plan starts it again, unless the
+        // connection already waits for the program. The real helper brings it back by itself then.
         var isAway = order.Contains(Program) && !order.Contains(ProgramIsBack) && !order.Contains(Helper) && before > 0;
-        if (isAway)
+        if (isAway) await bench.RunForAsync(30);
+        if (isAway && !bench.Helper.IsRunning)
         {
-            await bench.RunForAsync(30);
             Assert.NotEqual(TunnelCarrying.Yes, bench.Service.Current.Tunnel);
             await KillAsync(bench, ProgramIsBack);
         }
 
         // It still says that all is well until the news of the last death is there. So the state is read after that news, not before.
-        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed || (HasNoticedAll() && IsWell()));
+        await bench.RunUntilAsync(shot => shot.State is ConnectionState.Failed || (HasNoticedAll() && IsFine(bench.Service.Current)));
         var shot = bench.Service.Current;
         if (order.Contains(Helper))
         {
@@ -160,9 +183,16 @@ public sealed class EveryDeathTests
         }
         else if (shot.State is ConnectionState.Connected)
         {
-            // Not only for a moment, and Tor is not left paused.
+            // Not only for a moment, and Tor is not left paused. What the page shows is a little older than what has happened,
+            // so there are two more looks.
             await bench.RunForAsync(5);
-            Assert.True(bench.Service.Current is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes } now && now.TrafficBlocked == block, $"{bench.Service.Current}");
+            for (var looks = 1; looks < 3 && !IsFine(bench.Service.Current); looks++)
+            {
+                await bench.RunUntilAsync(IsFine);
+                await bench.RunForAsync(5);
+            }
+
+            Assert.True(IsFine(bench.Service.Current) && bench.Service.Current.TrafficBlocked == block, $"{bench.Service.Current}");
             Assert.NotEqual("pause Tor", bench.Calls.All.Last(call => call is "pause Tor" or "let Tor go on" or "start Tor"));
         }
         else
@@ -170,6 +200,8 @@ public sealed class EveryDeathTests
             Assert.Equal(0, before);
         }
 
+        // Whatever has ended: nothing gets out until the user says so.
+        if (block && bench.Helper.Plans.Count > 0) Assert.False(bench.Helper.WasOpen);
         await bench.DisconnectAsync();
         await bench.Service.RepairAsync();
 
@@ -178,15 +210,18 @@ public sealed class EveryDeathTests
         Assert.NotEqual("start Tor", bench.Calls.All.LastOrDefault(call => call is "start Tor" or "Tor is gone"));
         Assert.True(bench.Proxy.Searches);
         Assert.False(bench.AreFilesInUse);
-        Assert.False(bench.Helper.HasListeners);
+        Assert.Equal(1, bench.Helper.Listeners);
 
-        bool IsWell() => bench.Service.Current is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes };
         bool HasNoticedAll() => before == 0
-            || ((!order.Contains(Tor) || bench.Engine.Starts.Count > 1) && (!order.Contains(Program) || bench.Shown.Any(shown => shown.Tunnel == TunnelCarrying.No)));
+            || ((!order.Contains(Tor) || bench.Engine.Starts.Count > 1)
+                && (!order.Contains(Program) || bench.Shown.Any(shown => shown.Tunnel == TunnelCarrying.No))
+                && (!order.Contains(Plan) || bench.Helper.Plans.Count > 1));
     }
 
+    private static bool IsFine(Snapshot shot) => shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes };
+
     private static HelperEvent.StateChanged Now(ConnectionBench bench, TunnelState tunnel) =>
-        new(new HelperState(tunnel, bench.Helper.IsBlocking ? BlockState.On : BlockState.Off, false));
+        new(new HelperState(tunnel, bench.Helper.IsBlocking ? BlockState.On : BlockState.Off, false, TorOnlyState.Off));
 
     private static IEnumerable<string> OrdersOf(string before, char[] left)
     {

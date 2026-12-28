@@ -25,7 +25,7 @@ public sealed class TunnelChangeTests
         var first = ConnectionBench.Whole with { Block = block };
         await bench.ConnectedAsync(first);
         await bench.UntilAsync(shot => shot.Notices == (block ? ConnectionNotices.None : ConnectionNotices.OldConnections));
-        var before = bench.Calls.All.Length;
+        var (before, shown) = (bench.Calls.All.Length, bench.Shown.Length);
 
         Assert.Null(await bench.ApplyAsync(what switch
         {
@@ -35,13 +35,62 @@ public sealed class TunnelChangeTests
             _ => first with { AllowHomeNetwork = !first.AllowHomeNetwork },
         }));
 
-        await bench.RunUntilAsync(shot => bench.Calls.All.Skip(before).Contains("check tunnel") && shot is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes }, step: 0);
+        await bench.UntilTunnelIsBackAsync(shown);
         Assert.Equal(
             ["pause Tor", block ? "start tunnel with block" : "start tunnel", "let Tor go on", "check traffic", "Tor is ready", "check tunnel"],
             bench.Calls.All[before..].Take(6));
         Assert.Equal(!block, bench.Service.Current.Notices.HasFlag(ConnectionNotices.WereOutside));
         Assert.Single(bench.Engine.Starts);
-        Assert.Contains(bench.Shown[^10..], shot => shot.Tunnel == TunnelCarrying.No);
+    }
+
+    /// <summary>It goes only when the new tunnel stands, so nothing was outside and nothing of that kind is said.</summary>
+    [Fact]
+    public async Task A_block_that_is_switched_off_while_connected_goes_after_the_new_tunnel_stands()
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Blocked);
+        await bench.RunUntilAsync(shot => shot.Tunnel == TunnelCarrying.Yes, step: 0);
+        var (before, shown) = (bench.Calls.All.Length, bench.Shown.Length);
+
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.Whole));
+
+        Assert.False((await bench.UntilTunnelIsBackAsync(shown)).TrafficBlocked);
+        Assert.False(bench.Helper.IsBlocking);
+        string[] steps = ["start tunnel", "release block"];
+        Assert.Equal(steps, bench.Calls.All[before..].Where(steps.Contains));
+        Assert.Equal(ConnectionNotices.None, bench.Service.Current.Notices);
+    }
+
+    /// <summary>Between two plans programs can be outside. The page must not call that fine, also not while there is no Tor.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task While_the_tunnel_gets_a_new_plan_nobody_calls_it_fine(bool isTorGone)
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+        await bench.RunUntilAsync(shot => shot.Tunnel == TunnelCarrying.Yes, step: 0);
+        if (isTorGone)
+        {
+            bench.Engine.Script = _ => { };
+            bench.Engine.Session.Exit(ReasonCode.EngineStopped);
+            await bench.RunUntilAsync(shot => shot.State is ConnectionState.Reconnecting, step: 0);
+        }
+
+        var isStarting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var mayGoOn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bench.Helper.OnCall = (call, _) =>
+        {
+            if (call != "start tunnel") return Task.CompletedTask;
+            isStarting.TrySetResult();
+            return mayGoOn.Task;
+        };
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.Whole with { Coverage = new Coverage.WholeComputer([Mail]) }));
+
+        await isStarting.Task.InTimeAsync();
+        await bench.UntilAsync(shot => shot.Tunnel == TunnelCarrying.No);
+        mayGoOn.SetResult();
+        await bench.UntilAsync(shot => shot.Tunnel == (isTorGone ? TunnelCarrying.NotSure : TunnelCarrying.Yes));
     }
 
     /// <summary>The helper has started another program, which has not heard yet that Tor is there. Without that word it asks nobody for names.</summary>

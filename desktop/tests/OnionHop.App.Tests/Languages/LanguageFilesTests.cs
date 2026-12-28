@@ -14,8 +14,8 @@ public sealed partial class LanguageFilesTests
     /// <summary>The drawing has no Persian words for these. Until somebody writes them they are English.</summary>
     private static readonly IReadOnlyList<string> NotInPersianYet =
         ["nav.pages", "page.later", "tray.open", "window.minimize", "window.maximize", "window.restore", "search.clear",
-        "home.awayOffline", "home.onMostSites", "home.tooSoon", "home.oldRoute", "home.proxyIsNotSet", "home.proxyTaken", "home.noDesktop", "home.otherExit", "home.notTaken", "home.later", "home.hole", "home.noTunnelHead", "home.noTunnelText", "home.tunnelBack", "home.wereOutside", "home.foreignProxy", "home.onlyOldIp", "home.listsLater", "home.blockLater", "home.signInOff", "home.chooseApps", "note.sitesUnused", "note.oldApps", "note.someSites", "note.someAndSites", "note.othersAndSites", "reason.notInThisVersion", "explain.notInThisVersion", "reason.notInThisVersionBlock", "explain.notInThisVersionBlock", "reason.notUndone", "explain.notUndone", "reason.proxySettings", "explain.proxySettings", "explain.proxyAndSnowflake",
-        "exit.oneRelay", "protect.proxyMissing", "protect.blockOff", "protect.blockLater", "choice.reconnects", "button.command",
+        "home.awayOffline", "home.onMostSites", "home.tooSoon", "home.oldRoute", "home.proxyIsNotSet", "home.proxyTaken", "home.noDesktop", "home.otherExit", "home.notTaken", "home.later", "home.hole", "home.wasOpen", "home.appsBlockedHead", "home.appsBlockedText", "note.noNames", "home.torOnlyHead", "home.torOnlyText", "home.torOnlyOpen", "home.torOnlyAll", "home.noTunnelHead", "home.noTunnelText", "home.tunnelBack", "home.wereOutside", "home.foreignProxy", "home.onlyOldIp", "home.listsLater", "home.signInOff", "home.chooseApps", "note.sitesUnused", "note.oldApps", "note.someSites", "note.someAndSites", "note.othersAndSites", "reason.notInThisVersion", "explain.notInThisVersion", "reason.notUndone", "explain.notUndone", "reason.proxySettings", "explain.proxySettings", "explain.proxyAndSnowflake",
+        "exit.oneRelay", "protect.proxyMissing", "protect.blockOff", "protect.blockApps", "choice.reconnects", "button.command",
         "home.closedHead", "home.closedText", "button.anyway", "address.copyShared",
         "address.artiHop", "address.askProxy", "address.ofProxy", "common.notSaved", "button.load",
         "bridges.title", "bridges.text", "bridges.ask", "bridges.load", "bridges.asking", "bridges.loading", "bridges.got", "bridges.none", "bridges.noAnswer", "bridges.clock", "bridges.loaded", "bridges.upToDate", "bridges.noList", "bridges.wayChanges",
@@ -133,7 +133,6 @@ public sealed partial class LanguageFilesTests
         {
             ReasonCode.NothingAnswered or ReasonCode.NoConnectionToBridge or ReasonCode.HandshakeNotFinished => ",Direct",
             ReasonCode.PinnedFirstRelayUnavailable => ",Country",
-            ReasonCode.NotInThisVersion => ",Block",
             _ => "",
         }).Split(',')
         from part in "reason,explain".Split(',')

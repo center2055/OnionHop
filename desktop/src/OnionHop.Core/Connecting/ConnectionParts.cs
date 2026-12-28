@@ -86,6 +86,8 @@ internal sealed record NetworkParts(
 /// <summary>What leads programs into Tor that do not ask the system for a proxy.</summary>
 internal sealed record TunnelParts(
     ITunnelHost Host,
+    // All of OnionHop that has to reach the internet itself, for Tor-only mode.
+    Func<EngineFolders, ImmutableArray<string>> Programs,
     // A new one each time, because an address that a program still has must not mean another site.
     Func<TunnelNeeds, RoutingPlan> Plan,
     // Whether a page really comes through the tunnel. The engine can say whether the request arrived.

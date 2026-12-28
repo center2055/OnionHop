@@ -527,7 +527,7 @@ public sealed class TunnelRunnerTests
 
     private static HelperCommand.StartTunnel Start(RoutingPlan plan) => new HelperCommand.StartTunnel(plan, Block: false);
 
-    private static HelperEvent.StateChanged State(TunnelState tunnel) => new HelperEvent.StateChanged(new HelperState(tunnel, BlockState.Off, TorOnly: false));
+    private static HelperEvent.StateChanged State(TunnelState tunnel) => new HelperEvent.StateChanged(new HelperState(tunnel, BlockState.Off, BlocksOnlyApps: false, TorOnly: TorOnlyState.Off));
 
     private static HelperEvent.CoreExited Exited(int code) => new HelperEvent.CoreExited(code, CoreProblem.Unknown);
 

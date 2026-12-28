@@ -50,6 +50,8 @@ internal sealed class RealConnection : IConnection
 
     public Task<Reason?> ReleaseTrafficAsync() => _service.ReleaseTrafficAsync();
 
+    public Task<Reason?> SetTorOnlyAsync(bool isOn, CancellationToken cancel) => _service.SetTorOnlyAsync(isOn, cancel);
+
     public string? CountryOf(string? chosen) => _service.CountryOf(chosen);
 
     public async Task<TorsAnswer?> AskTorForBridgesAsync(UpstreamProxy? proxy, string? country, CancellationToken cancel) =>

@@ -54,7 +54,6 @@ public sealed class DiaryTests
     {
         var before = Homes.Connected(new Coverage.WholeComputer([]));
         Assert.Equal(["Warning: Nothing goes through the tunnel"], Diary.News(before, before with { Tunnel = TunnelCarrying.No }));
-        Assert.Equal(["The block is on: nothing leaves past Tor"], Diary.News(before, before with { TrafficBlocked = true }));
         Assert.Equal(["Warning: Another program has changed the system proxy, so what uses it does not go through Tor"], Diary.News(before, before with { Notices = ConnectionNotices.SystemProxyTakenAway }));
         Assert.Equal(["Warning: The connection was lost: EngineStopped"], Diary.News(before, before with { State = new ConnectionState.Reconnecting(new Reason(ReasonCode.EngineStopped), Homes.Try(Way.Direct, AttemptResult.Running, 0), null) }));
         Assert.Equal(["Error: Could not connect: NothingAnswered"], Diary.News(before, before with { State = new ConnectionState.Failed(FailureReport.Of(new Reason(ReasonCode.NothingAnswered))) }));
@@ -65,12 +64,32 @@ public sealed class DiaryTests
     public void Every_notice_is_told_in_its_own_words()
     {
         var before = Homes.Connected(new Coverage.WholeComputer([]));
-        var told = Enum.GetValues<ConnectionNotices>().Except([ConnectionNotices.None])
+        var told = Enum.GetValues<ConnectionNotices>().Except([ConnectionNotices.None, ConnectionNotices.BlockWasDamaged])
             .ToDictionary(notice => notice, notice => Assert.Single(Diary.News(before, before with { Notices = notice })));
 
         Assert.Equal([ConnectionNotices.BlockDamaged], told.Where(line => line.Value.Contains("block", StringComparison.Ordinal)).Select(line => line.Key));
         Assert.All(told, line => Assert.DoesNotContain($"{line.Key}", line.Value, StringComparison.Ordinal));
         Assert.Distinct(told.Values);
+    }
+
+    /// <summary>Whoever reads it later sees when there was a hole, and that the block was not off meanwhile.</summary>
+    [Fact]
+    public void The_block_is_told_from_its_start_over_a_hole_to_its_end()
+    {
+        var open = Homes.Connected(new Coverage.WholeComputer([]));
+        var hole = open with { Notices = ConnectionNotices.BlockDamaged | ConnectionNotices.BlockWasDamaged };
+        var mended = open with { TrafficBlocked = true, Notices = ConnectionNotices.BlockWasDamaged };
+        Snapshot[] states = [open, open with { TrafficBlocked = true }, hole, mended, open, open with { TrafficBlocked = true, BlocksOnlyApps = true }];
+
+        Assert.Equal(
+            [
+                "The block is on: nothing gets past the tunnel",
+                "Warning: A part of the block is missing, so something can get out past Tor",
+                "The block is on: nothing gets past the tunnel",
+                "The block is off",
+                "The block is on: the chosen apps do not get past the tunnel",
+            ],
+            states.Zip(states.Skip(1), Diary.News).SelectMany(lines => lines));
     }
 
     /// <summary>People post the log in public. Where somebody seems to be is known by nobody but them.</summary>

@@ -12,8 +12,10 @@ internal static class TunnelSentences
     /// <summary>Nothing for a connection without a tunnel.</summary>
     /// <param name="request">What the tunnel was made for.</param>
     /// <param name="isCertain">Else somebody else has said that it is not, and nothing here may sound as if all were well.</param>
-    public static IEnumerable<string> Of(ConnectionRequest request, bool isCertain = true)
+    /// <param name="isTorOnly">Then the tunnel leads nothing past Tor, whatever was asked for.</param>
+    public static IEnumerable<string> Of(ConnectionRequest request, bool isCertain = true, bool isTorOnly = false)
     {
+        if (isTorOnly) request = request.WithoutDirect();
         var apps = request.Coverage switch
         {
             Coverage.WholeComputer whole => whole.Apps,
@@ -40,8 +42,14 @@ internal static class TunnelSentences
         if (direct.Length > 0) yield return $"Past Tor, as your settings say: {Names(direct)}.";
         if (blocked.Length > 0) yield return $"Blocked, as your settings say: {Names(blocked)}.";
 
-        // Measured (E2, E5), and only the block closes it.
-        if (!request.Block) yield return "A program that ties itself to your network adapter, as some torrent programs and calls in a browser do, can still get past the tunnel.";
+        if (isTorOnly) yield return "Tor-only mode is on, so nothing goes past Tor, whatever your settings say.";
+        yield return request switch
+        {
+            // Measured (E2, E5), and only the block closes it.
+            { Block: false } => "A program that ties itself to your network adapter, as some torrent programs and calls in a browser do, can still get past the tunnel.",
+            { Coverage: Coverage.SomeApps } => "They get out only through the tunnel, also while it is away or after a failure. Other programs cannot look up websites meanwhile. This block ends when you disconnect.",
+            _ => "Nothing reaches the internet past the tunnel, also while it is away or after a failure. This block ends when you disconnect.",
+        };
         yield return request.AllowHomeNetwork ? "Devices in your own network are reached directly." : "Devices in your own network cannot be reached, as your settings say.";
 
         IEnumerable<string> Apps(TrafficPath path) => apps.Where(rule => rule.Path == path).Select(rule => NameOf(rule.App));

@@ -40,7 +40,7 @@ internal sealed class TunnelPlans(string ownProgram, Func<string, string> realPa
         lock (_lock)
         {
             _epoch = NextEpoch(Path.Combine(needs.Folders.Root, EpochFile));
-            return TunnelPlanner.Plan(needs, new PlanFacts(PathsOf(needs.Folders), LoginOf, _check, (byte)_epoch.Value));
+            return TunnelPlanner.Plan(needs, new PlanFacts(ProgramsIn(needs.Folders), LoginOf, _check, (byte)_epoch.Value));
         }
     }
 
@@ -79,7 +79,7 @@ internal sealed class TunnelPlans(string ownProgram, Func<string, string> realPa
     /// All engines, because another one can be chosen while the tunnel stands. Each by two paths: Windows names a program by
     /// its real one, but keeps a short name with which it was started.
     /// </summary>
-    private ImmutableArray<string> PathsOf(EngineFolders folders)
+    public ImmutableArray<string> ProgramsIn(EngineFolders folders)
     {
         string[] programs = [ClassicTorEngine.ProgramIn(folders, system), TransportPrograms.FullPath(folders, system), ArtiHopEngine.ProgramIn(folders, system), ownProgram];
         return [.. programs.Where(path => path.Length > 0).SelectMany(path => (string[])[path, Real(path)]).Distinct()];

@@ -1,5 +1,5 @@
-# A program that belongs into Tor and never stops sending, for RealTunnelTests.cs. The other marks are sent while everything
-# stands still. This one also shows what gets past Tor in between: while the tunnel starts or ends, gets a new plan or
+# A program that belongs into Tor and never stops sending, for the real runs of the tunnel. The other marks are sent while
+# everything stands still. This one also shows what gets past Tor in between: while the tunnel starts or ends, gets a new plan or
 # another network, and while Tor is away. Each packet is of a new connection, as if a program had just begun with it.
 #   tunnel-sender.ps1 <file>     ends when the file is there
 param([Parameter(Mandatory)][string]$UntilFile)

@@ -58,10 +58,7 @@ internal static class AskedSettings
         if (given.GetValueOrDefault("mode") == "tun")
         {
             if (scope is not null) notes.Add("--proxy-scope does not count with --mode tun: the tunnel carries all programs.");
-
-            // As in 3.13, where the command line never blocked anything.
-            if (settings.Get(SettingsRegistry.Block)) notes.Add("Nothing is blocked here while Tor or the tunnel is away. Programs can get out past Tor then.");
-            return settings.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.Block, false);
+            return settings.With(SettingsRegistry.Coverage, CoverageMode.Computer);
         }
 
         // Scripts rely on the proxy where nothing is said, and a tunnel needs rights that a script does not have.

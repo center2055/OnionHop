@@ -65,9 +65,32 @@ internal static class Sentences
     public const string TryAgainHere = "Type disconnect to try it again.";
 
     /// <summary>What an end has left behind.</summary>
-    public static string OfLeftovers(Snapshot now) => now.RepairNeeded
-        ? "A part of the tunnel is still on this computer. To take it away OnionHop needs the rights of an administrator."
+    public static string OfLeftovers(Snapshot now) =>
+        now.HasBlock ? $"The block could not be lifted. {OfBlock(now)}"
+        : now.RepairNeeded ? "A part of the tunnel is still on this computer. To take it away OnionHop needs the rights of an administrator."
         : "The proxy of the system could not be put back, so your browser may have no connection.";
+
+    /// <summary>What it means that a block stands while there is no connection.</summary>
+    public static string OfBlock(Snapshot now) => now.BlocksOnlyApps
+        ? "The chosen programs have no internet, and no program can look up websites."
+        : "This computer has no internet.";
+
+    /// <summary>The bridge programs need this way too, and Windows asks for all programs in one place. As in 3.13.</summary>
+    public const string NamesInTorOnly =
+        "Windows still looks up the names of websites past Tor. With `connect --mode tun` it does that through Tor too.";
+
+    public const string TorOnlyDamaged =
+        "Tor-only mode is switched on, but a part of it is missing, so programs may get out past Tor. Switch it on again with `tor-only on`, or off with `tor-only off`.";
+
+    /// <summary>What is changed without a connection does not need the words about the tunnel.</summary>
+    public static string OfCleanUp(Reason reason) => reason.Code is ReasonCode.AdminDeclined or ReasonCode.NoRightsHere
+        ? "A block or a part of a tunnel is still on this computer. To take it away, start this in a terminal that runs as administrator, or say yes when the system asks."
+        : Of(reason);
+
+    /// <summary>In the words of 3.13.</summary>
+    public static string OfTorOnly(Reason reason) => reason.Code is ReasonCode.AdminDeclined or ReasonCode.NoRightsHere
+        ? "Changing Windows Firewall needs an Administrator terminal. Start it as Administrator and run this again."
+        : Of(reason);
 
     private static string NameOf(Setting setting)
     {

@@ -6,6 +6,7 @@ using OnionHop.Core.Connecting;
 using OnionHop.Core.Net;
 using OnionHop.Core.Settings;
 using OnionHop.Core.Storage;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Cli;
 
@@ -42,11 +43,14 @@ internal sealed class CommandLine(CommandLineParts parts)
     /// <summary>Gives the exit code.</summary>
     public async Task<int> RunAsync(IReadOnlyList<string> arguments, CancellationToken stop)
     {
-        var code = Success;
+        var (code, leavesBlock) = (Success, false);
         try
         {
             if (arguments.Count > 0) code = await ExecuteAsync([.. arguments], isPrompt: false, stop);
             else await PromptAsync(stop);
+
+            // Whoever stops this or leaves the prompt wants the internet back. Here the connection has ended by itself.
+            leavesBlock = arguments.Count > 0 && Now is { State: ConnectionState.Failed, HasBlock: true } && !stop.IsCancellationRequested;
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
@@ -54,7 +58,7 @@ internal sealed class CommandLine(CommandLineParts parts)
         }
         finally
         {
-            await CloseAsync();
+            await CloseAsync(leavesBlock);
         }
 
         // A script or a service has to hear that programs may still be sent to a Tor that is gone.
@@ -108,6 +112,7 @@ internal sealed class CommandLine(CommandLineParts parts)
                 "proxy" => await SetProxyAsync(command, arguments, isPrompt, stop),
                 "update-bridges" => await UpdateBridgesAsync(stop),
                 "scan" => await ScanAsync(command, arguments, stop),
+                "tor-only" => await SwitchTorOnlyAsync(command, arguments, stop),
                 "json" => Switch(command, arguments, _isJson, on => _isJson = on),
                 "logs" => Switch(command, arguments, _showsLog, on => _showsLog = on),
                 "version" => Version(),
@@ -169,7 +174,7 @@ internal sealed class CommandLine(CommandLineParts parts)
         }
 
         if (IsOver(result)) return Failure;
-        foreach (var line in TunnelSentences.Of(request, result.Tunnel == TunnelCarrying.Yes)) Tell(line);
+        foreach (var line in TunnelSentences.Of(request, result.Tunnel == TunnelCarrying.Yes, result.TorOnly != TorOnlyState.Off)) Tell(line);
         if (!holds || isPrompt)
         {
             await SeeAddressAsync(stop);
@@ -213,15 +218,18 @@ internal sealed class CommandLine(CommandLineParts parts)
     /// <summary>Null: what the user has chosen cannot be read, and that has been said.</summary>
     private async Task<UserData?> OpenDataAsync()
     {
-        if (_data is null)
-        {
-            _data = await parts.OpenData();
-            if (!_data.DamagedFiles.IsEmpty) _terminal.Warn($"Damaged, so an older copy or the default is used: {string.Join(", ", _data.DamagedFiles)}");
-        }
-
-        if (_data.ClosedFiles.IsEmpty) return _data;
-        _terminal.Warn($"Your settings cannot be read right now ({string.Join(", ", _data.ClosedFiles)}), so OnionHop does not know what you have chosen.");
+        var data = await OpenFilesAsync();
+        if (data.ClosedFiles.IsEmpty) return data;
+        _terminal.Warn($"Your settings cannot be read right now ({string.Join(", ", data.ClosedFiles)}), so OnionHop does not know what you have chosen.");
         return null;
+    }
+
+    private async Task<UserData> OpenFilesAsync()
+    {
+        if (_data is not null) return _data;
+        _data = await parts.OpenData();
+        if (!_data.DamagedFiles.IsEmpty) _terminal.Warn($"Damaged, so an older copy or the default is used: {string.Join(", ", _data.DamagedFiles)}");
+        return _data;
     }
 
     private OpenConnection Open(UserData data) => _open ??= parts.Open(data, Log);
@@ -287,8 +295,8 @@ internal sealed class CommandLine(CommandLineParts parts)
     {
         if (_narrator is null)
         {
-            if (await parts.CleanUp() is { } problem) return Refuse(Sentences.Of(problem));
-            Tell("What a crashed OnionHop may have left in the settings of the system is gone. A connection in another window or in a service has to be ended there.");
+            if (await parts.CleanUp() is { } problem) return Refuse(Sentences.OfCleanUp(problem));
+            Tell("What an earlier OnionHop may have left in the settings of the system is gone, also its block. A connection in another window or in a service has to be ended there.");
             return Success;
         }
 
@@ -388,6 +396,40 @@ internal sealed class CommandLine(CommandLineParts parts)
         return problem;
     }
 
+    /// <summary>With the words and the codes of 3.13, only that V4 asks for the rights by itself (#94).</summary>
+    private async Task<int> SwitchTorOnlyAsync(Command command, ImmutableArray<string> arguments, CancellationToken stop)
+    {
+        if (parts.TorOnly() is not { } now) return Refuse("Tor-only mode works through Windows Firewall, so it is only available on Windows.");
+        const string IsOff = "Tor-only mode is OFF.";
+        switch (arguments.IsEmpty ? "status" : arguments[0].ToLowerInvariant())
+        {
+            case "status":
+                Tell(now switch
+                {
+                    TorOnlyState.On => "Tor-only mode is ON: Windows Firewall lets only Tor's programs reach the internet, connected or not.",
+                    TorOnlyState.Damaged => Sentences.TorOnlyDamaged,
+                    _ => IsOff,
+                });
+                return Success;
+            case Option.On:
+                Tell("Turning Tor-only mode on (Windows Firewall)...");
+                if (await SetAsync(isOn: true) is { } refused) return Refuse(Sentences.OfTorOnly(refused));
+                Tell("Tor-only mode is ON: only Tor's programs can reach the internet, also while disconnected. Turn it off with `tor-only off`.");
+                Tell(Sentences.NamesInTorOnly);
+                return Success;
+            case Option.Off:
+                Tell("Turning Tor-only mode off...");
+                if (now != TorOnlyState.Off && await SetAsync(isOn: false) is { } stays) return Refuse(Sentences.OfTorOnly(stays));
+                Tell(IsOff);
+                return Success;
+            default:
+                return WrongUse(command);
+        }
+
+        // It needs nothing of what the user has chosen, so files that cannot be read do not keep the mode on.
+        async Task<Reason?> SetAsync(bool isOn) => await Open(await OpenFilesAsync()).Service.SetTorOnlyAsync(isOn, stop);
+    }
+
     private int Switch(Command command, ImmutableArray<string> arguments, bool isOn, Action<bool> set)
     {
         if ((arguments.IsEmpty ? isOn ? Option.Off : Option.On : Option.ReadSwitch(arguments[0])) is not { } word) return WrongUse(command);
@@ -441,17 +483,17 @@ internal sealed class CommandLine(CommandLineParts parts)
         else _narrator.Log(line);
     }
 
-    private async Task CloseAsync()
+    private async Task CloseAsync(bool leavesBlock)
     {
         // The connection comes first and the console last, because the console can stand still.
         if (_open is not null)
         {
-            await _open.Service.DisposeAsync();
+            await _open.Service.EndAsync(leavesBlock);
             await _open.CloseAsync();
         }
 
         if (_narrator is not null) await _narrator.DisposeAsync();
         if (_data is not null) await _data.DisposeAsync();
-        if (Now.CleanUpNeeded) _terminal.Warn($"{Sentences.OfLeftovers(Now)} To try it again, start OnionHop once more and type disconnect.");
+        if (Now.CleanUpNeeded && !leavesBlock) _terminal.Warn($"{Sentences.OfLeftovers(Now)} To try it again, start OnionHop once more and type disconnect.");
     }
 }

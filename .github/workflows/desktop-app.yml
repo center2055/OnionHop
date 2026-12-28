@@ -6,8 +6,7 @@ name: Desktop app
 # every page: pasted bridges, a setting changed while connected, a chosen relay, the log and the report. The first step also
 # compares the stored pictures of the controls on both systems. Start it from the Actions tab after a change of the app, or
 # push the change to a ci/v4-app branch.
-# One more machine installs the helper, and there the window leads the whole computer through Tor. See
-# desktop/ci/app-tunnel.ps1.
+# On one more machine the window leads the whole computer through Tor, with the block. See desktop/ci/app-tunnel.ps1.
 #
 # It always ends green, because GitHub sends a mail for every failed run. Look at the summary and at the pictures.
 on:
@@ -133,7 +132,7 @@ jobs:
   tunnel:
     runs-on: windows-2025
     continue-on-error: true
-    timeout-minutes: 60
+    timeout-minutes: 75
     env:
       # The script changes the machine it runs on and refuses to start without this.
       ONIONHOP_DISPOSABLE_MACHINE: 1
@@ -164,7 +163,7 @@ jobs:
       - name: Whole computer in the window
         continue-on-error: true
         shell: pwsh
-        timeout-minutes: 35
+        timeout-minutes: 45
         run: desktop/ci/app-tunnel.ps1
 
       - name: Summary

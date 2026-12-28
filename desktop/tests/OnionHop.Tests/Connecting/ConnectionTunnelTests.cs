@@ -19,7 +19,7 @@ public sealed class ConnectionTunnelTests
         await using var bench = new ConnectionBench();
         await bench.ConnectedAsync(block ? ConnectionBench.Blocked : ConnectionBench.Whole);
         bench.Helper.Say(Exited);
-        bench.Helper.Say(new HelperEvent.StateChanged(new HelperState(TunnelState.Off, block ? BlockState.On : BlockState.Off, false)));
+        bench.Helper.Say(new HelperEvent.StateChanged(new HelperState(TunnelState.Off, block ? BlockState.On : BlockState.Off, false, TorOnlyState.Off)));
 
         Assert.Equal(ReasonCode.TunnelStopped, (await bench.FailureAsync()).Code);
         Assert.Equal((block, TunnelCarrying.NotApplicable), (bench.Service.Current.TrafficBlocked, bench.Service.Current.Tunnel));
@@ -219,5 +219,5 @@ public sealed class ConnectionTunnelTests
         Assert.DoesNotContain("too late", bench.Log);
     }
 
-    private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.On, false));
+    private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.On, false, TorOnlyState.Off));
 }

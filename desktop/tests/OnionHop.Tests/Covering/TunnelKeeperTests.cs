@@ -22,7 +22,7 @@ public sealed class TunnelKeeperTests : IAsyncDisposable
     private readonly TunnelKeeper _keeper;
 
     public TunnelKeeperTests() => _keeper = new TunnelKeeper(
-        new TunnelParts(_host, Plan, (_, _, _) => Task.FromResult(TunnelCarrying.Yes), _ => null),
+        new TunnelParts(_host, _ => [], Plan, (_, _, _) => Task.FromResult(TunnelCarrying.Yes), _ => null),
         new EngineSlot(),
         _ => { },
         _posted.Enqueue,
@@ -140,7 +140,7 @@ public sealed class TunnelKeeperTests : IAsyncDisposable
         Assert.False(_keeper.HasPermission);
     }
 
-    private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.Off, false));
+    private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.Off, false, TorOnlyState.Off));
 
     private static RoutingPlan Plan(TunnelNeeds needs)
     {

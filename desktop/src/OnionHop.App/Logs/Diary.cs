@@ -27,10 +27,10 @@ internal static class Diary
         if (now.Ports is { } ports && ports != before.Ports) yield return PortsOf(ports);
         if (now.SystemProxyOn != before.SystemProxyOn) yield return now.SystemProxyOn ? "The system proxy is on" : "The system proxy is off";
         if (now.Tunnel != before.Tunnel && NameOf(now.Tunnel) is { } tunnel) yield return tunnel;
-        if (now.TrafficBlocked != before.TrafficBlocked) yield return now.TrafficBlocked ? "The block is on: nothing leaves past Tor" : "The block is off";
+        if (BlockOf(now) is var block && block != BlockOf(before)) yield return block;
         foreach (var notice in Enum.GetValues<ConnectionNotices>())
         {
-            if (now.Notices.HasFlag(notice) && !before.Notices.HasFlag(notice)) yield return $"Warning: {NameOf(notice)}";
+            if (now.Notices.HasFlag(notice) && !before.Notices.HasFlag(notice) && NameOf(notice) is { } name) yield return $"Warning: {name}";
         }
 
         if (now.CleanUpNeeded && !before.CleanUpNeeded) yield return "Warning: Something on this computer could not be put back";
@@ -84,12 +84,21 @@ internal static class Diary
         _ => null,
     };
 
-    private static string NameOf(ConnectionNotices notice) => notice switch
+    /// <summary>One with a hole is not off, because it still closes most of the network.</summary>
+    private static string BlockOf(Snapshot now) => now switch
+    {
+        { HasBlock: false } => "The block is off",
+        { TrafficBlocked: false } => "Warning: A part of the block is missing, so something can get out past Tor",
+        { BlocksOnlyApps: true } => "The block is on: the chosen apps do not get past the tunnel",
+        _ => "The block is on: nothing gets past the tunnel",
+    };
+
+    private static string? NameOf(ConnectionNotices notice) => notice switch
     {
         ConnectionNotices.NoDesktop => "There is no desktop here whose proxy could be set",
         ConnectionNotices.SystemProxyTakenAway => "Another program has changed the system proxy, so what uses it does not go through Tor",
         ConnectionNotices.OtherExit => "The chosen exit relay is gone, so another one is used",
-        ConnectionNotices.BlockDamaged => "A part of the block is missing, so something can get out past Tor",
+        ConnectionNotices.BlockDamaged or ConnectionNotices.BlockWasDamaged => null, // The lines about the block say it.
         ConnectionNotices.ForeignProxy => "The system is set to a proxy that is not from OnionHop, so what uses it may not go through Tor",
         ConnectionNotices.NoIpv6InTunnel => "The system gives the tunnel no address for IPv6, so only IPv4 goes through it",
         ConnectionNotices.WereOutside => "The tunnel was away for a moment, and what programs sent then can have gone out past Tor",

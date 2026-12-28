@@ -27,6 +27,7 @@ internal sealed partial class TunnelKeeper : IAsyncDisposable
     private volatile bool _hasPermission;
     private volatile bool _isComingBack;
     private volatile bool _isUncertain;
+    private volatile bool _hasFoundBlock;
 
     /// <summary>
     /// Whether the helper has said that the tunnel runs. Only then its end is news. Like the next two it changes only when it
@@ -65,6 +66,9 @@ internal sealed partial class TunnelKeeper : IAsyncDisposable
     /// <summary>Whether there is a helper with rights. Without one the user has to be asked.</summary>
     public bool HasPermission => _hasPermission;
 
+    /// <summary>Whether the helper has found a block when it started, that of an earlier one.</summary>
+    public bool HasFoundBlock => _hasFoundBlock;
+
     /// <summary>
     /// Whether it stands and stays as it is, also in this network. An ending too many does no harm: only the user's own and
     /// those of common routers are ever taken. So a network that is away for a moment is no reason for a new plan.
@@ -80,7 +84,10 @@ internal sealed partial class TunnelKeeper : IAsyncDisposable
     /// </summary>
     public bool IsComingBack => _isComingBack;
 
-    /// <summary>The last look saw no page, but the request arrived in Tor. A site that is down looks the same.</summary>
+    /// <summary>
+    /// The last look saw no page, but the request arrived in Tor. A site that is down looks the same. Or the program has just
+    /// come back, and the look at it was broken off, by a change of the network or a standby.
+    /// </summary>
     public bool IsUncertain => _isUncertain;
 
     /// <summary>Asks the user. Not if the tunnel has just been lost: that ends the connection, and the question would be for nothing.</summary>
@@ -88,6 +95,9 @@ internal sealed partial class TunnelKeeper : IAsyncDisposable
     {
         if (await WhyLostAsync(cancel).ConfigureAwait(false) is { } lost) return lost;
         var refusal = await _parts.Host.AskPermissionAsync(cancel).ConfigureAwait(false);
+
+        // What it has found counts from here on.
+        await InTurnAsync(() => { }).WaitAsync(cancel).ConfigureAwait(false);
         _hasPermission = refusal is null;
         return refusal;
     }
@@ -103,12 +113,21 @@ internal sealed partial class TunnelKeeper : IAsyncDisposable
         var plan = _parts.Plan(needs);
         await BeforeOwnChangeAsync().ConfigureAwait(false);
         var standing = _standing = new Standing(plan, request, IsUp: false, HasStood: before is { HasStood: true });
-        if (_isComingBack = before is { IsUp: true } && _isTorReady)
+        _isComingBack = before is { IsUp: true } && _isTorReady;
+        if (before is { IsUp: true })
+        {
+            // In one step, or a look that is just ending would call the old tunnel fine once more.
+            await InTurnAsync(() =>
+            {
+                if (_isComingBack) NoteThatItIsAway();
+                _tell(now => now with { Tunnel = TunnelCarrying.No });
+            }).ConfigureAwait(false);
+        }
+
+        if (_isComingBack)
         {
             // The helper starts its program again for this, which is the same for Tor as an end of that program. What it
             // says next, that the tunnel runs, lets Tor go on.
-            _tell(now => now with { Tunnel = TunnelCarrying.No });
-            await InTurnAsync(NoteThatItIsAway).ConfigureAwait(false);
             await _engine.PauseAsync().ConfigureAwait(false);
             _isTorReady = false;
         }
@@ -118,7 +137,13 @@ internal sealed partial class TunnelKeeper : IAsyncDisposable
 
         _standing = standing with { IsUp = true, HasStood = true };
         var isNews = request.Block ? ConnectionNotices.None : WhatGotOut(before);
-        _tell(now => now with { TrafficBlocked = request.Block, Notices = now.Notices & ~ConnectionNotices.BlockDamaged | isNews });
+
+        // It runs again, and nobody has seen yet that it carries.
+        _tell(now => now.WithBlock(request.Block ? BlockState.On : BlockState.Off, request.Coverage is Coverage.SomeApps) with
+        {
+            Tunnel = now.Tunnel == TunnelCarrying.No ? TunnelCarrying.NotSure : now.Tunnel,
+        });
+        if (isNews != ConnectionNotices.None) Notice(isNews);
 
         // A helper that has just started its program knows of no Tor.
         if (_isTorReady) await SendTorReadyAsync().WaitAsync(cancel).ConfigureAwait(false);
@@ -139,7 +164,7 @@ internal sealed partial class TunnelKeeper : IAsyncDisposable
     public async Task<Reason?> ReleaseAsync()
     {
         if (await _parts.Host.ReleaseBlockAsync().ConfigureAwait(false) is { } problem) return problem;
-        _tell(now => now with { TrafficBlocked = false, Notices = now.Notices & ~ConnectionNotices.BlockDamaged });
+        _tell(now => now.WithBlock(BlockState.Off, onlyApps: false));
         return null;
     }
 
@@ -167,8 +192,12 @@ internal sealed partial class TunnelKeeper : IAsyncDisposable
     public async Task<Reason?> CheckAsync(CancellationToken cancel)
     {
         _isComingBack = false;
-        _isUncertain = false;
-        if (_standing is not { } standing) return null;
+        if (_standing is not { } standing)
+        {
+            _isUncertain = false;
+            return null;
+        }
+
         while (true)
         {
             var isThere = _isBack;
@@ -206,12 +235,7 @@ internal sealed partial class TunnelKeeper : IAsyncDisposable
             throw new ReasonException(problem);
         }
 
-        _tell(now => now with
-        {
-            Tunnel = TunnelCarrying.NotApplicable,
-            TrafficBlocked = keeps && now.TrafficBlocked,
-            Notices = keeps ? now.Notices : now.Notices & ~ConnectionNotices.BlockDamaged,
-        });
+        _tell(now => (keeps ? now : now.WithBlock(BlockState.Off, onlyApps: false)) with { Tunnel = TunnelCarrying.NotApplicable });
     }
 
     public async ValueTask DisposeAsync()
@@ -305,13 +329,14 @@ internal sealed partial class TunnelKeeper : IAsyncDisposable
                 break;
 
             case HelperEvent.StateChanged(var state):
-                ShowBlock(state.Blocking);
+                _tell(now => now.WithBlock(state.Blocking, state.BlocksOnlyApps));
                 if (state.Tunnel == TunnelState.Running)
                 {
                     _isUp = true;
                     if (!_isBack.TrySetResult()) break;
 
                     // It runs, and nobody has seen yet that it carries.
+                    _isUncertain = true;
                     _tell(now => now with { Tunnel = TunnelCarrying.NotSure });
                     await _engine.GoOnAsync().ConfigureAwait(false);
                     _post(new RunEvent.TunnelBack());
@@ -328,8 +353,10 @@ internal sealed partial class TunnelKeeper : IAsyncDisposable
                 break;
 
             // A helper that has just started has put back what an earlier one had left. What it could not it says next.
-            case HelperEvent.Welcome:
-                _tell(now => now with { RepairNeeded = false, CleanUpNeeded = now.CleanUpNeeded && !now.RepairNeeded });
+            // Its block it has left standing.
+            case HelperEvent.Welcome(_, _, var state, _):
+                _hasFoundBlock = state.Blocking != BlockState.Off;
+                _tell(now => now.WithBlock(state.Blocking, state.BlocksOnlyApps) with { RepairNeeded = false, CleanUpNeeded = now.CleanUpNeeded && !now.RepairNeeded });
                 break;
 
             case HelperEvent.NotUndone(var what):
@@ -344,12 +371,6 @@ internal sealed partial class TunnelKeeper : IAsyncDisposable
     }
 
     private void Notice(ConnectionNotices notice) => _tell(now => now with { Notices = now.Notices | notice });
-
-    private void ShowBlock(BlockState block) => _tell(now => now with
-    {
-        TrafficBlocked = block == BlockState.On,
-        Notices = block == BlockState.Damaged ? now.Notices | ConnectionNotices.BlockDamaged : now.Notices & ~ConnectionNotices.BlockDamaged,
-    });
 
     private async Task SendTorReadyAsync()
     {

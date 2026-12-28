@@ -46,7 +46,7 @@ internal sealed class ConnectionBench : IAsyncDisposable
             CheckTraffic = CheckTrafficAsync,
             SystemProxy = systemProxy ?? Proxy,
             IsListening = port => ListeningPorts.Contains(port),
-            Tunnel = new TunnelParts(Helper, PlanTunnel, CheckTunnelAsync, _ => NoTunnel),
+            Tunnel = new TunnelParts(Helper, folders => [Path.Combine(folders.Tor, "tor")], PlanTunnel, CheckTunnelAsync, _ => NoTunnel),
             Time = Time,
             Random = new Random(1),
             Log = line =>
@@ -213,6 +213,22 @@ internal sealed class ConnectionBench : IAsyncDisposable
     /// </summary>
     public Task<Snapshot> UntilConnectedAsync(int times) =>
         UntilAsync(shot => shot.State is ConnectionState.Connected && States.Count(state => state == nameof(ConnectionState.Connected)) == times);
+
+    /// <summary>
+    /// Until the tunnel carries again after it was away. What is shown comes a moment behind the helper, so without the count
+    /// the tunnel from before would be taken for the next one.
+    /// </summary>
+    /// <param name="shown">How much was shown before the tunnel was touched.</param>
+    /// <param name="step">How many seconds of the fake time go by each time.</param>
+    public async Task<Snapshot> UntilTunnelIsBackAsync(int shown, double step = 0)
+    {
+        // Only out of one list. What is current now can be the tunnel from before, and a moment later the list says that it is away.
+        Snapshot[] news = [];
+        await RunUntilAsync(
+            _ => (news = Shown[shown..]).Any(old => old.Tunnel == TunnelCarrying.No) && news[^1] is { State: ConnectionState.Connected, Tunnel: TunnelCarrying.Yes },
+            step);
+        return news[^1];
+    }
 
     /// <summary>Lets the fake time run until something is so. For what needs many timers one after the other.</summary>
     public async Task<Snapshot> RunUntilAsync(Func<Snapshot, bool> isIt, double step = 1, int most = 300)

@@ -163,7 +163,7 @@ public sealed class HomeTextTests
     {
         var failed = Homes.Failed(ReasonCode.NothingAnswered, Tried(Homes.Snowflake)) with { TrafficBlocked = true };
 
-        var (computer, apps) = (Homes.Show(failed, Homes.Settings(CoverageMode.Computer)), Homes.Show(failed, Homes.Settings(CoverageMode.Apps)));
+        var (computer, apps) = (Homes.Show(failed, Homes.Settings(CoverageMode.Computer)), Homes.Show(failed with { BlocksOnlyApps = true }, Homes.Settings(CoverageMode.Apps)));
 
         Assert.EndsWith("The internet stays blocked.", computer.Sentence, StringComparison.Ordinal);
         Assert.EndsWith("Your Tor apps stay offline.", apps.Sentence, StringComparison.Ordinal);
@@ -193,15 +193,12 @@ public sealed class HomeTextTests
         }
     }
 
-    /// <summary>The block is on from the start, so on Windows the first connect with a tunnel ends here until it is switched off.</summary>
-    [Theory]
-    [InlineData(SystemKind.Windows, "This preview cannot block the internet yet", "Switch off “Block the internet if Tor drops” below, then connect again.")]
-    [InlineData(SystemKind.Linux, "This preview cannot do that yet", "Apps and the whole computer need the tunnel, which comes later. Your browser can use Tor now.")]
-    public void What_this_version_cannot_do_is_called_by_its_name(SystemKind system, string headline, string sentence)
+    [Fact]
+    public void What_this_version_cannot_do_is_called_by_its_name()
     {
-        var home = Homes.Show(Homes.Failed(ReasonCode.NotInThisVersion), Homes.Settings(CoverageMode.Computer), facts: Homes.Facts with { System = system });
+        var home = Homes.Show(Homes.Failed(ReasonCode.NotInThisVersion), Homes.Settings(CoverageMode.Computer), facts: Homes.Facts with { System = SystemKind.Linux });
 
-        Assert.Equal((headline, sentence), (home.Headline, home.Sentence));
+        Assert.Equal(("This preview cannot do that yet", "Apps and the whole computer need the tunnel, which comes later. Your browser can use Tor now."), (home.Headline, home.Sentence));
         Assert.Equal(["Only my browser this time"], home.Buttons.Select(button => button.Text));
     }
 

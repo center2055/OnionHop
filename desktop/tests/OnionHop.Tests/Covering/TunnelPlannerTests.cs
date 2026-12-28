@@ -152,7 +152,8 @@ public sealed class TunnelPlannerTests
     [InlineData("whole", SystemKind.Windows, null)]
     [InlineData("whole", SystemKind.Linux, ReasonCode.NotInThisVersion)]
     [InlineData("whole", SystemKind.MacOS, ReasonCode.NotInThisVersion)]
-    [InlineData("block", SystemKind.Windows, ReasonCode.NotInThisVersion)]
+    [InlineData("block", SystemKind.Windows, null)]
+    [InlineData("block", SystemKind.Linux, ReasonCode.NotInThisVersion)]
     [InlineData("many rules", SystemKind.Windows, ReasonCode.TunnelStartFailed)]
     [InlineData("proxy here", SystemKind.Windows, ReasonCode.UpstreamProxyInsideTunnel)] // (#80)
     [InlineData("proxy by name", SystemKind.Windows, ReasonCode.UpstreamProxyInsideTunnel)]

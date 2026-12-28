@@ -19,7 +19,22 @@ public sealed record ConnectionRequest(
     ImmutableArray<SiteRule> Sites,
     ExpertOptions Expert,
     // Whether programs may reach devices at home without Tor, such as a printer.
-    bool AllowHomeNetwork = true);
+    bool AllowHomeNetwork = true)
+{
+    /// <summary>The same with a tunnel that leads nothing past Tor.</summary>
+    public ConnectionRequest WithoutDirect() => this with
+    {
+        Coverage = Coverage switch
+        {
+            Coverage.SomeApps some => new Coverage.WholeComputer(NotDirect(some.Apps)),
+            Coverage.WholeComputer whole => new Coverage.WholeComputer(NotDirect(whole.Apps)),
+            _ => Coverage,
+        },
+        Sites = Sites.RemoveAll(rule => rule.Path == TrafficPath.Direct),
+    };
+
+    private static ImmutableArray<AppRule> NotDirect(ImmutableArray<AppRule> apps) => apps.RemoveAll(rule => rule.Path == TrafficPath.Direct);
+}
 
 /// <summary>What goes through Tor.</summary>
 public abstract record Coverage

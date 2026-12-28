@@ -2,6 +2,7 @@ using System.Globalization;
 using OnionHop.Core.Bridges;
 using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Cli;
 
@@ -22,7 +23,15 @@ internal static class TextReport
             yield return new($"{Sentences.Of(attempt.Way)} did not work after {Seconds(attempt.Elapsed)}: {(attempt.Reason is { } why ? Sentences.Of(why) : "")}");
         }
 
+        // One with a hole is said below, among the notices.
+        if (now.TrafficBlocked && !before.HasBlock) yield return new(now.BlocksOnlyApps ? "The block stands: the chosen programs get out only through the tunnel." : "The block stands: nothing reaches the internet past the tunnel.");
+        if (before.HasBlock && !now.HasBlock) yield return new("The block is lifted.");
         if (OfState(before, now) is { } line) yield return line;
+        if (now.HasBlock && now.State is ConnectionState.Failed && before.State is not ConnectionState.Failed)
+        {
+            yield return new($"The block stays, so that nothing gets out past Tor by surprise. {Sentences.OfBlock(now)} The command disconnect lifts it.", IsProblem: true);
+        }
+
         foreach (var notice in Notices(now).Except(Notices(before))) yield return new(notice, IsProblem: true);
         if (now.State is not ConnectionState.Connected connected) yield break;
 
@@ -77,6 +86,8 @@ internal static class TextReport
             });
         }
 
+        if (now.TrafficBlocked) yield return Row("Block", now.BlocksOnlyApps ? "on, for the chosen programs" : "on");
+        if (now.TorOnly == TorOnlyState.On) yield return Row("Tor-only", "on");
         if (now.State is ConnectionState.Connected { Since: var since }) yield return Row("Uptime", Duration(time - since));
         if (now.Traffic is { } traffic) yield return Row("Traffic", $"down {Bytes(traffic.Down)}   up {Bytes(traffic.Up)}");
         foreach (var notice in Notices(now)) yield return Row("Attention", notice);
@@ -115,6 +126,8 @@ internal static class TextReport
         if (now.Notices.HasFlag(ConnectionNotices.SystemProxyTakenAway)) yield return $"Another program has changed the proxy of the system. Programs that use it do not go through Tor any more. Tor is at {Ports(now)}";
         if (now.Notices.HasFlag(ConnectionNotices.OtherExit)) yield return "The chosen exit relay is gone, so another one is used until it is back.";
         if (now.Notices.HasFlag(ConnectionNotices.BlockDamaged)) yield return "A part of the block is missing, so something may get out past Tor.";
+        else if (now.Notices.HasFlag(ConnectionNotices.BlockWasDamaged)) yield return "A part of the block was missing. It is whole again, but something may have got out past Tor until then.";
+        if (now.TorOnly == TorOnlyState.Damaged) yield return Sentences.TorOnlyDamaged;
         if (now.Notices.HasFlag(ConnectionNotices.ForeignProxy)) yield return "The system is set to a proxy that is not from OnionHop. Programs that use it may not go through Tor. If websites do not open, switch that proxy off.";
         if (now.Notices.HasFlag(ConnectionNotices.NoIpv6InTunnel)) yield return "IPv6 is switched off in parts of this system, so the tunnel has only IPv4. Most websites open all the same.";
         if (now.Notices.HasFlag(ConnectionNotices.WereOutside)) yield return "The tunnel was away for a moment. What programs sent in that time may have gone out past Tor, and connections that they opened then can stay there. Close those programs and open them again.";

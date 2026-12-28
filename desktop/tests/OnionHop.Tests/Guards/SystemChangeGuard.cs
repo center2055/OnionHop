@@ -14,6 +14,9 @@ public sealed partial class SystemChangeGuard
     {
         ["src/OnionHop.Helper/"] = "The one program that runs as administrator or root.",
         ["ci/tunnel-machine.ps1"] = "Reads the rules of the firewall, changes the server for names and puts back what a run has left when its time is up, on a machine that is thrown away afterwards.",
+        ["ci/tunnel-common.ps1"] = "Saves the rules of the firewall for the end, on a machine that is thrown away afterwards.",
+        ["ci/app-tunnel.ps1"] = "Saves the rules of the firewall for the end, on a machine that is thrown away afterwards.",
+        ["ci/tor-only-real.ps1"] = "Lets the service of the machine out while the Tor-only mode is tried, on a machine that is thrown away afterwards.",
         ["ci/helper-lab.ps1"] = "Looks at the rules that the helper has left, on a machine that is thrown away afterwards.",
         ["src/OnionHop.Platform/Windows/WindowsHelperStarter.cs"] = "Asks the user for the helper, the only place that does.",
         ["src/OnionHop.Platform/Windows/WinInet.cs"] = "The proxy belongs to the user, and Windows changes it without an administrator.",
@@ -27,6 +30,7 @@ public sealed partial class SystemChangeGuard
         ["ci/censored.sh"] = "Blocks Tor like a censor, only on machines of GitHub that are thrown away afterwards.",
         ["ci/try-testers-archive.sh"] = "Gives the unpacked archive to the user of a service, only on machines of GitHub that are thrown away afterwards.",
         ["ci/command-line.sh"] = "Installs the service of the README, only on machines of GitHub that are thrown away afterwards.",
+        ["tests/OnionHop.Tests/Helper/FirewallScriptsTests.cs"] = "Puts functions of its own in the place of these commands, and the real ones cannot be found there.",
         ["tests/OnionHop.Tests/Guards/"] = "Holds the words themselves and never runs them.",
     };
 
