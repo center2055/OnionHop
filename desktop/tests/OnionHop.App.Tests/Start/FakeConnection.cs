@@ -6,6 +6,7 @@ using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Relays;
+using OnionHop.Tunnel;
 
 namespace OnionHop.App.Tests.Start;
 
@@ -95,9 +96,9 @@ internal sealed class FakeConnection : IConnection
         return Task.FromResult(WhyNot(request));
     }
 
-    public Task<RouteNews> TakeNewRouteAsync()
+    public Task<RouteNews> TakeNewRouteAsync(AppMatcher? app = null)
     {
-        Calls.Add("new route");
+        Calls.Add(app is null ? "new route" : $"new route for {app.Value}");
         return Task.FromResult(NewRoute);
     }
 

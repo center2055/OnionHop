@@ -1,9 +1,11 @@
+using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using OnionHop.App.Settings;
 using OnionHop.Core;
+using OnionHop.Core.Computer;
 using OnionHop.Core.Import;
 using OnionHop.Core.Log;
 using OnionHop.Core.Net;
@@ -36,9 +38,9 @@ internal static class AppStart
         // There is no window yet that this could freeze, and it has to know its language and its place.
         var data = UserData.OpenAsync(folder, Systems.Current, new SecretProtection(), time, lines.Add).GetAwaiter().GetResult();
 
-        // The names of the installed programs come with the list of apps. Without them no other browser gets a line.
+        var apps = new InstalledApps([AppContext.BaseDirectory, ProgramsFolder.Of(isPreview)]);
         var import = new V3Import(SettingsFolder.Of(preview: false), Systems.Current, new SecretProtection(), lines.Add);
-        var taken = import.AtFirstStartAsync(data, installed: []).GetAwaiter().GetResult();
+        var taken = import.AtFirstStartAsync(data, ListFilesAsync).GetAwaiter().GetResult();
         using var detail = new LogDetail(time);
         var connection = new RealConnection(isPreview, data, time, lines.Add, detail);
         RunningApp? running = null;
@@ -50,6 +52,8 @@ internal static class AppStart
 
         // At every end but a kill, also when somebody presses Ctrl+C twice.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => RunAsRoot.GiveBack(folder);
+
+        async Task<ImmutableArray<string>> ListFilesAsync() => AppChoices.FilesOf(await apps.ListAsync(CancellationToken.None).ConfigureAwait(false));
 
         return AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime([], desktop =>
         {
@@ -70,7 +74,7 @@ internal static class AppStart
                     () => SystemTray.IsThereAsync(time, CancellationToken.None),
                     ending.RunAsync,
                     () => desktop.Shutdown(Contracts.ExitCodes.Success),
-                    ToOutside(folder, time, FirstOpening.Of(data, taken), () => import.AgainAsync(data, installed: [])),
+                    ToOutside(folder, time, FirstOpening.Of(data, taken), () => import.AgainAsync(data, ListFilesAsync), apps),
                     window => new WindowFiles(window),
                     window => window.Clipboard,
                     lines,
@@ -86,7 +90,7 @@ internal static class AppStart
         });
     }
 
-    private static Outside ToOutside(string folder, TimeProvider time, FirstOpening first, Func<Task<ImportReport?>> importAgain)
+    private static Outside ToOutside(string folder, TimeProvider time, FirstOpening first, Func<Task<ImportReport?>> importAgain, IInstalledApps apps)
     {
         // The engines run there for previews too, see RealConnection.
         var programs = ProgramsFolder.Of(typeof(AppStart).Assembly.GetName().Version!.Major < 4);
@@ -107,7 +111,8 @@ internal static class AppStart
             folder,
             $"{Contracts.Releases.TagPrefix}{typeof(AppStart).Assembly.GetName().Version!.ToString(3)}",
             first,
-            new SettingsOutside(importAgain, () => StoredFiles.Delete(folder, programs)));
+            new SettingsOutside(importAgain, () => StoredFiles.Delete(folder, programs)),
+            apps);
     }
 
     /// <summary>Not on the thread of the window.</summary>

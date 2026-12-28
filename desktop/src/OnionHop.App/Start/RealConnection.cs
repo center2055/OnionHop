@@ -9,6 +9,7 @@ using OnionHop.Core.Net;
 using OnionHop.Core.Relays;
 using OnionHop.Core.Storage;
 using OnionHop.Platform;
+using OnionHop.Tunnel;
 
 namespace OnionHop.App.Start;
 
@@ -40,7 +41,7 @@ internal sealed class RealConnection : IConnection
 
     public Task<Reason?> ApplyAsync(ConnectionRequest request) => _service.ApplyAsync(request);
 
-    public async Task<RouteNews> TakeNewRouteAsync() => NewsOf(await _service.NewRouteAsync());
+    public async Task<RouteNews> TakeNewRouteAsync(AppMatcher? app = null) => NewsOf(await _service.NewRouteAsync(app));
 
     public Task LookAgainAsync() => _service.LookAgainAsync();
 

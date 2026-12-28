@@ -1,4 +1,5 @@
 using OnionHop.App.Settings;
+using OnionHop.Core.Computer;
 using OnionHop.Core.Import;
 using OnionHop.Core.Net;
 using OnionHop.Core.Runtime;
@@ -21,6 +22,7 @@ namespace OnionHop.App.Start;
 /// <param name="Version">Of this OnionHop, as in the tag of its release.</param>
 /// <param name="First">What this start is.</param>
 /// <param name="Settings">What the settings need.</param>
+/// <param name="Apps">The programs that can get a way of their own.</param>
 internal sealed record Outside(
     SystemKind System,
     AskWeb Ask,
@@ -34,7 +36,8 @@ internal sealed record Outside(
     string DataFolder,
     string Version,
     FirstOpening First,
-    SettingsOutside Settings);
+    SettingsOutside Settings,
+    IInstalledApps Apps);
 
 /// <param name="IsNew">The first questions were never answered here, and nobody comes from 3.x.</param>
 /// <param name="Taken">What came from 3.x just now.</param>

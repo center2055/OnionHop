@@ -50,7 +50,9 @@ internal static class RuleForms
         AsInPlan(SiteKind.Domain, text.TrimStart('*').Trim('.')) is { } ending && PlanCheck.IsSite(SiteKind.Domain, ending) ? ending : null);
 
     /// <summary>The same program or the same site, whatever its way is.</summary>
-    public static string IdentityOf(AppRule rule) => $"{rule.App.Kind}:{rule.App.Value.ToUpperInvariant()}";
+    public static string IdentityOf(AppRule rule) => IdentityOf(rule.App);
+
+    public static string IdentityOf(AppMatcher app) => $"{app.Kind}:{app.Value.ToUpperInvariant()}";
 
     public static string IdentityOf(SiteRule rule) => $"{rule.Kind}:{rule.Value}";
 

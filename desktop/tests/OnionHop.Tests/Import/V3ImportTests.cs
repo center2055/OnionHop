@@ -126,8 +126,8 @@ public sealed class V3ImportTests
         var before = Snapshot(lab.OldFolder);
 
         await using var data = await lab.OpenAsync();
-        await lab.Import().AtFirstStartAsync(data, []);
-        await lab.Import().AgainAsync(data, []);
+        await lab.Import().AtFirstStartAsync(data, lab.ListAsync);
+        await lab.Import().AgainAsync(data, lab.ListAsync);
         await data.SavedAsync();
 
         Assert.Equal(7, before.Count);
@@ -142,11 +142,11 @@ public sealed class V3ImportTests
     {
         using var lab = FullLab(version);
         await using var data = await lab.OpenAsync();
-        Assert.NotNull(await lab.Import().AtFirstStartAsync(data, []));
+        Assert.NotNull(await lab.Import().AtFirstStartAsync(data, lab.ListAsync));
         var (settings, bridges, onions, networks) = (data.Settings.Current, data.Bridges.Current, data.Onions.Current, data.Networks.Load().ToJson());
 
-        Assert.Null(await lab.Import().AtFirstStartAsync(data, []));
-        var report = await lab.Import().AgainAsync(data, []);
+        Assert.Null(await lab.Import().AtFirstStartAsync(data, lab.ListAsync));
+        var report = await lab.Import().AgainAsync(data, lab.ListAsync);
 
         Assert.Equal((0, 0), (report!.NewBridges, report.NewOnionAddresses));
         Assert.DoesNotContain(report.Rows, row => row.Outcome is ImportOutcome.Taken or ImportOutcome.Kept);
@@ -170,7 +170,7 @@ public sealed class V3ImportTests
             .With(SettingsRegistry.UpstreamAddress, new ProxyAddress("other.example", 1080))
             .WithText(SettingsRegistry.Sites, "direct domain:ads.example\ndirect domain:mine.example")!);
 
-        var report = await lab.Import().AtFirstStartAsync(data, []);
+        var report = await lab.Import().AtFirstStartAsync(data, lab.ListAsync);
 
         var settings = data.Settings.Current;
         Assert.Equal(9250, settings.Get(SettingsRegistry.SocksPort));
@@ -192,7 +192,7 @@ public sealed class V3ImportTests
         using var lab = FullLab("3.0");
         await using var data = await lab.OpenAsync();
 
-        var report = await lab.Import().AtFirstStartAsync(data, []);
+        var report = await lab.Import().AtFirstStartAsync(data, lab.ListAsync);
 
         var bridges = data.Bridges.Current.All;
         Assert.Equal(
@@ -226,7 +226,7 @@ public sealed class V3ImportTests
         using var lab = FullLab("3.9");
         await using var data = await lab.OpenAsync();
 
-        var report = await lab.Import().AtFirstStartAsync(data, []);
+        var report = await lab.Import().AtFirstStartAsync(data, lab.ListAsync);
 
         Assert.Equal(
             [("a", "Blog", 80, 8080, "abc", true, "ED25519-V3:key a"), ("b", "Old", 22, 22, "def", false, "ED25519-V3:key b"), ("c", "Lost", 81, 81, "ghi", true, null)],
@@ -241,7 +241,7 @@ public sealed class V3ImportTests
         using var lab = FullLab("3.9");
         await using var data = await lab.OpenAsync();
 
-        await lab.Import().AtFirstStartAsync(data, []);
+        await lab.Import().AtFirstStartAsync(data, lab.ListAsync);
 
         Assert.Equal(new WindowPlace(-8, 20, 1100.5, 760, Maximized: true), data.WindowPlace());
         Assert.Contains("DE/gw:192.0.2.1", data.Networks.Load().ToJson(), StringComparison.Ordinal);
@@ -345,14 +345,14 @@ public sealed class V3ImportTests
         lab.WithSettings("3.13");
         await using (var data = await lab.OpenAsync())
         {
-            await lab.Import().AtFirstStartAsync(data, []);
+            await lab.Import().AtFirstStartAsync(data, lab.ListAsync);
             data.Settings.Update(settings => settings.With(SettingsRegistry.ConnectAtStart, false));
         }
 
         using (new FileStream(Path.Combine(lab.OldFolder, "preferences.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
             await using var data = await lab.OpenAsync();
-            Assert.Null(await lab.Import().AtFirstStartAsync(data, []));
+            Assert.Null(await lab.Import().AtFirstStartAsync(data, lab.ListAsync));
         }
 
         await using var again = await lab.OpenAsync();
@@ -380,15 +380,16 @@ public sealed class V3ImportTests
     {
         using var lab = new ImportLab();
         await using var data = await lab.OpenAsync();
-        Assert.Null(await lab.Import().AtFirstStartAsync(data, []));
-        Assert.Null(await lab.Import().AgainAsync(data, []));
+        Assert.Null(await lab.Import().AtFirstStartAsync(data, lab.ListAsync));
+        Assert.Null(await lab.Import().AgainAsync(data, lab.ListAsync));
         Assert.Equal((true, false), (data.Settings.Current.HasV3Import, data.Settings.Current.HasAnswered));
+        Assert.False(lab.WasAskedForPrograms);
 
         // Whoever tries 3.x later has to ask for its settings.
         lab.WithSettings("3.13");
-        Assert.Null(await lab.Import().AtFirstStartAsync(data, []));
+        Assert.Null(await lab.Import().AtFirstStartAsync(data, lab.ListAsync));
         Assert.Empty(SettingsRegistry.All.Where(data.Settings.Current.IsChanged));
-        Assert.NotNull(await lab.Import().AgainAsync(data, []));
+        Assert.NotNull(await lab.Import().AgainAsync(data, lab.ListAsync));
         Assert.True(data.Settings.Current.Get(SettingsRegistry.ConnectAtStart));
     }
 
@@ -435,7 +436,7 @@ public sealed class V3ImportTests
         using var lab = FullLab(version);
         await using var data = await lab.OpenAsync();
 
-        var report = await lab.Import().AtFirstStartAsync(data, []);
+        var report = await lab.Import().AtFirstStartAsync(data, lab.ListAsync);
 
         Assert.StartsWith("3.x: ", Assert.Single(lab.Log), StringComparison.Ordinal);
 

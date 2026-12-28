@@ -5,6 +5,7 @@ using OnionHop.Core.Bridges.Supply;
 using OnionHop.Core.Bridges.Testing;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Relays;
+using OnionHop.Tunnel;
 
 namespace OnionHop.App.Start;
 
@@ -24,7 +25,8 @@ internal interface IConnection : IAsyncDisposable
     Task<Reason?> ApplyAsync(ConnectionRequest request);
 
     /// <summary>New relays for new connections. <see cref="RouteNews.None"/>: there is no connection that could have any.</summary>
-    Task<RouteNews> TakeNewRouteAsync();
+    /// <param name="app">Only for this program, which has a rule for Tor. All others keep their route and their open downloads. Null: for everything.</param>
+    Task<RouteNews> TakeNewRouteAsync(AppMatcher? app = null);
 
     /// <summary>Asks at once which address websites see. The answer comes with the next state.</summary>
     Task LookAgainAsync();

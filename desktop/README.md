@@ -184,6 +184,8 @@ What OnionHop asks by itself:
   test of the bridges this goes through the upstream proxy, if the user has set one.
 - While it is connected: the same websites every five minutes and after a new route. If the exit changes during such a look,
   a second one follows. Half a minute after the connect, and once a day, new lists of bridges.
+- Only if there is a rule for a country or a kind of websites: its list, ten seconds after the connect and once a week. It
+  comes from the public collection of sing-box at GitHub, through Tor and with a login of its own (`Sites/SiteLists.cs`).
 - With a tunnel: the front page of `www.torproject.org` through the tunnel, after the connect and after each new start of
   the tunnel program. It takes up to three tries.
 - The websites of the look are asked without a login, because a browser comes out where such a request does. Everything else

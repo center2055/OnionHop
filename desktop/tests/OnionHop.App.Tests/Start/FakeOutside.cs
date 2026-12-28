@@ -38,6 +38,8 @@ internal sealed class FakeOutside(string folder, FirstOpening first, string vers
     /// <summary>The files that another program holds.</summary>
     public ImmutableArray<string> Held { get; set; } = [];
 
+    public FakeApps Apps { get; } = new();
+
     public Outside Parts => field ??= new Outside(
         SystemKind.Windows,
         AskAsync,
@@ -62,7 +64,8 @@ internal sealed class FakeOutside(string folder, FirstOpening first, string vers
                 OnDelete();
                 Opened.Add("delete everything");
                 return Held;
-            }));
+            }),
+        Apps);
 
     private async Task<WebAnswer> AskAsync(WebWay way, WebQuestion question, CancellationToken cancel)
     {

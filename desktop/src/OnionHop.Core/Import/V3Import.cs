@@ -20,8 +20,8 @@ public sealed class V3Import(string folder, SystemKind system, ISecretProtection
 {
     /// <summary>Null: there is nothing of 3.x, or this was not the first start.</summary>
     /// <param name="data">Where it goes.</param>
-    /// <param name="installed">File names of the programs on this computer, for the browsers among them.</param>
-    public async Task<ImportReport?> AtFirstStartAsync(UserData data, IReadOnlyCollection<string> installed)
+    /// <param name="installed">See <see cref="AgainAsync"/>.</param>
+    public async Task<ImportReport?> AtFirstStartAsync(UserData data, Func<Task<ImmutableArray<string>>> installed)
     {
         // While our own files cannot be read, nobody knows whether this is the first start and what is new.
         if (data.Settings.Current.HasV3Import || !data.ClosedFiles.IsEmpty) return null;
@@ -34,15 +34,19 @@ public sealed class V3Import(string folder, SystemKind system, ISecretProtection
 
     /// <summary>For the button "Import from 3.x again". Null: there is nothing of 3.x.</summary>
     /// <param name="data">Where it goes.</param>
-    /// <param name="installed">File names of the programs on this computer, for the browsers among them.</param>
-    public async Task<ImportReport?> AgainAsync(UserData data, IReadOnlyCollection<string> installed)
+    /// <param name="installed">
+    /// File names of the programs on this computer, for the browsers among them. That takes a moment, so nobody is asked
+    /// where 3.x has never been.
+    /// </param>
+    public async Task<ImportReport?> AgainAsync(UserData data, Func<Task<ImmutableArray<string>>> installed)
     {
         var files = new OldFiles(folder);
         var values = files.Read(Contracts.OldVersion.SettingsFile, OldSettings.Parse);
         var (saved, services) = (files.SavedBridges(), files.OnionServices());
         if (values is null && saved.IsEmpty && services.IsEmpty && files.Damaged.Count == 0) return null;
 
-        var old = new OldSettings(values ?? ImmutableDictionary<string, JsonElement>.Empty, system, protection, installed);
+        var names = values is null ? [] : await installed().ConfigureAwait(false);
+        var old = new OldSettings(values ?? ImmutableDictionary<string, JsonElement>.Empty, system, protection, names);
         var rows = ImmutableArray.CreateBuilder<ImportRow>();
         var (newBridges, unusable) = TakeBridges(data.Bridges, old, saved);
         var newOnions = TakeOnions(data.Onions, services, rows);

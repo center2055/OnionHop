@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using OnionHop.Core.Import;
 using OnionHop.Core.Runtime;
@@ -25,7 +26,16 @@ internal sealed class ImportLab(SystemKind system = SystemKind.Windows) : IDispo
 
     public List<string> Log { get; } = [];
 
-    public string[] Installed { get; set; } = [];
+    public ImmutableArray<string> Installed { get; set; } = [];
+
+    /// <summary>Somebody wanted to know what is installed.</summary>
+    public bool WasAskedForPrograms { get; private set; }
+
+    public Task<ImmutableArray<string>> ListAsync()
+    {
+        WasAskedForPrograms = true;
+        return Task.FromResult(Installed);
+    }
 
     public static string Sample(string version) => File.ReadAllText(Path.Combine(SourceTree.Desktop, "tests", "OnionHop.Tests", "Import", "Samples", $"settings-{version}.json"));
 
@@ -52,7 +62,7 @@ internal sealed class ImportLab(SystemKind system = SystemKind.Windows) : IDispo
     public async Task<(ImportReport Report, AppSettings Settings)> RunAsync()
     {
         ImportReport? report;
-        await using (var data = await OpenAsync()) report = await Import().AtFirstStartAsync(data, Installed);
+        await using (var data = await OpenAsync()) report = await Import().AtFirstStartAsync(data, ListAsync);
         await using var saved = await OpenAsync();
         return (Assert.IsType<ImportReport>(report), saved.Settings.Current);
     }
