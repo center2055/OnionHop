@@ -175,7 +175,9 @@ public sealed class TunnelHost : ITunnelHost
     /// <summary>Before its Welcome a talk is not the current one, and whoever has asked for the rights gets the reason.</summary>
     private void Over(HelperTalk talk)
     {
-        if (talk == _talk) Lost?.Invoke(new Reason(ReasonCode.TunnelStopped, "The helper has ended."));
+        if (talk != _talk) return;
+        _hasTunnel = false;
+        Lost?.Invoke(new Reason(ReasonCode.TunnelStopped, "The helper has ended."));
     }
 
     private static Reason? ReasonOf(HelperEvent? answer) => answer switch

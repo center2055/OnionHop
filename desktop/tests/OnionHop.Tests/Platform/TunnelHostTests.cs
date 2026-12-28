@@ -378,6 +378,29 @@ public sealed class TunnelHostTests
         await host.DisposeAsync();
     }
 
+    /// <summary>Nobody has said that the tunnel is gone. What believes that it runs would keep a warning of Tor out of the log.</summary>
+    [Fact]
+    public async Task The_tunnel_of_a_helper_that_is_gone_does_not_run_with_the_next_one()
+    {
+        await using var lab = new HelperLab();
+        await using var next = new HelperLab();
+        var starter = new Starter(lab);
+        await using var host = new TunnelHost(starter, lab.Clock);
+        var lost = new TaskCompletionSource();
+        host.Lost += _ => lost.TrySetResult();
+        await host.AskPermissionAsync(Cancel);
+        await host.StartAsync(HelperLab.Plan(), block: false, Cancel);
+
+        // Its pipe breaks without a last word.
+        await (await starter.Last!).DisposeAsync();
+        await lost.Task.InTimeAsync();
+
+        starter.Lab = next;
+        Assert.Null(await host.AskPermissionAsync(Cancel));
+
+        Assert.False(host.IsRunning);
+    }
+
     [Fact]
     public async Task The_end_of_the_app_is_the_end_of_the_helper_and_no_loss()
     {
