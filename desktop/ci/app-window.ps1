@@ -1,4 +1,4 @@
-# Reads and presses the window on a real desktop of Windows, for app-windows.ps1, app-pages.ps1 and app-tunnel.ps1:
+# Reads and presses the window on a real desktop of Windows, for app-windows.ps1, app-pages.ps1 and app-lab.ps1:
 #   . "$PSScriptRoot/app-window.ps1"
 # Whoever takes it has set $shots, $result, $folder and $app before.
 $script:failed = $false
@@ -99,6 +99,20 @@ function Button($name) {
   $button = Parts | Where-Object { try { $_.Current.Name -eq $name -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } catch { $false } } | Select-Object -Last 1
   try { $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); $pressed = $true } catch { $pressed = $false }
   Check "the button '$name' can be pressed" $true $pressed
+}
+# A button is pressed, a line of a list is chosen, and a field gets the keyboard.
+function Use($name) {
+  $isUsed = $false
+  $named = @(Parts | Where-Object { try { $_.Current.Name -eq $name } catch { $false } })
+  [array]::Reverse($named) # The last one first, because a sheet lies over the page.
+  foreach ($part in $named) {
+    foreach ($way in { $part.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select() }, { $part.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() },
+      { if ($part.Current.ControlType -ne [Windows.Automation.ControlType]::Edit) { throw }; $part.SetFocus() }) {
+      try { if (-not $isUsed) { & $way; $isUsed = $true } } catch { }
+    }
+  }
+  Check "'$name' can be used" $true $isUsed
+  Start-Sleep -Milliseconds 500
 }
 function HelpOf($name) { "$(Parts | ForEach-Object { try { if ($_.Current.Name -eq $name) { $_.Current.HelpText } } catch { } } | Where-Object { $_ } | Select-Object -First 1)" } # What stands below a switch.
 function Relay($label) { "$(Says | Where-Object { $_.StartsWith("${label}: ") } | Select-Object -First 1)" -replace "^${label}: " } # The label is the word in front of it in its box.

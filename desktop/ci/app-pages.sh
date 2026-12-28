@@ -49,7 +49,7 @@ rm -rf ~/.config/OnionHop-preview
 open
 until_is 40 yes visible
 sleep 3
-words=("Your traffic is not going through Tor" "Search all settings" "Country, relay or fingerprint" "Start scan" "This page is not ready yet\." "Search the log" "Where the bridges come from")
+words=("Your traffic is not going through Tor" "Search all settings" "Country, relay or fingerprint" "Start scan" "Split tunneling: every app goes through Tor, past it, or nowhere\." "Search the log" "Where the bridges come from")
 for page in 1 2 3 4 5 6 7; do
   press "ctrl+$page"
   has "${words[page - 1]}"
@@ -70,6 +70,34 @@ has '.*the license for Tor,'
 check "a licence can be read without the internet" yes "$(says_that '.*the license for Tor,')"
 press Escape
 press Escape
+
+say "== A rule for an app and one for a website"
+press ctrl+5
+use "Some apps"
+has 'No app has a rule yet\.'
+check "with some apps the page says that there is none yet" yes "$(says_that 'No app has a rule yet\.')"
+use "Add an app"
+has 'Choose a program file'
+sleep 1
+picture apps-add
+write "firefox-ci"
+use "Add firefox-ci by its name"
+has 'firefox-ci: Blocked'
+use "firefox-ci: Blocked"
+use "Websites: No rules"
+has 'No website has a rule yet\.'
+use "Add a website"
+write "example.org"
+use "Add as Direct"
+has 'example\.org: Direct'
+picture apps-websites
+press Escape
+has 'Websites: 1 rule'
+check "both are saved" "1 1" "$(grep -c '"blocked name:firefox-ci"' "$choices") $(grep -c '"direct domain:example.org"' "$choices")"
+picture apps-rules
+use "Only your browser"
+has 'The rules for apps and websites have no effect in this mode\.'
+check "with only the browser the page says that they have no effect" yes "$(says_that 'The rules for apps and websites have no effect in this mode\.')"
 
 say "== A pasted public bridge is tested and used"
 # From the public list in the repository. No line of it is ever printed.

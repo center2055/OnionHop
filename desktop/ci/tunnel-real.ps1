@@ -1,7 +1,7 @@
 # The whole computer and some apps through the real Tor on a real Windows, with the block:
 #   powershell -File ci/tunnel-real.ps1 <folder with the helper> <folder with the programs> <folder with the command line>
-# It installs the helper as the setup will do it, uses the command line as people do, runs RealTunnelTests and
-# RealBlockTests, and records what goes over the network adapter. So it runs only on machines of GitHub that are thrown away
+# It installs the helper as the setup will do it, uses the command line as people do, runs RealTunnelTests,
+# RealAppsTests and RealBlockTests, and records what goes over the network adapter. So it runs only on machines of GitHub that are thrown away
 # afterwards. The machine keeps its contact because its own programs are set to direct. While the tunnel program is away the block closes them too, so a
 # clock takes everything away when the time is up, or when the machine is cut off for too long.
 # Never fails, because every failed run sends a mail: the result stands in artifacts/tunnel-real.txt and in the summary.
@@ -117,7 +117,7 @@ try {
     Say '== The tests'
     $env:ONIONHOP_REAL_TOR = $Programs
     $env:ONIONHOP_TUNNEL_LAB = $Lab
-    foreach ($tests in '*RealTorTests.What_the_tunnel_asks_for*', '*RealTunnelTests*', '*RealBlockTests*') {
+    foreach ($tests in '*RealTorTests.What_the_tunnel_asks_for*', '*RealTunnelTests*', '*RealAppsTests*', '*RealBlockTests*') {
         & "$Desktop\artifacts\bin\OnionHop.Tests\release\OnionHop.Tests.exe" -noLogo -noColor -showLiveOutput -method $tests | Where-Object { $_.Trim() } | ForEach-Object { Say $_ }
         Check "$tests is green" ($LASTEXITCODE -eq 0)
     }

@@ -6,7 +6,8 @@ name: Desktop app
 # every page: pasted bridges, a setting changed while connected, a chosen relay, the log and the report. The first step also
 # compares the stored pictures of the controls on both systems. Start it from the Actions tab after a change of the app, or
 # push the change to a ci/v4-app branch.
-# On one more machine the window leads the whole computer through Tor, with the block. See desktop/ci/app-tunnel.ps1.
+# On one more machine the window leads the whole computer through Tor, with the block, and on another one only some apps with
+# the rules of the page Apps. See desktop/ci/app-tunnel.ps1 and desktop/ci/app-apps.ps1.
 #
 # It always ends green, because GitHub sends a mail for every failed run. Look at the summary and at the pictures.
 on:
@@ -130,6 +131,11 @@ jobs:
           retention-days: 7
 
   tunnel:
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [app-tunnel, app-apps]
+    name: ${{ matrix.script }}
     runs-on: windows-2025
     continue-on-error: true
     timeout-minutes: 75
@@ -160,11 +166,11 @@ jobs:
         with:
           global-json-file: desktop/global.json
 
-      - name: Whole computer in the window
+      - name: The window with a tunnel
         continue-on-error: true
         shell: pwsh
         timeout-minutes: 45
-        run: desktop/ci/app-tunnel.ps1
+        run: desktop/ci/${{ matrix.script }}.ps1
 
       - name: Summary
         if: always()
@@ -172,14 +178,14 @@ jobs:
         shell: bash
         timeout-minutes: 2
         run: |
-          { echo "## The whole computer in the window, on Windows"; echo '```'; tail -c 30000 desktop/artifacts/app-result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## The window with a tunnel on Windows, ${{ matrix.script }}"; echo '```'; tail -c 30000 desktop/artifacts/app-result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         continue-on-error: true
         timeout-minutes: 5
         with:
-          name: app-tunnel
+          name: ${{ matrix.script }}
           path: |
             desktop/artifacts/app-result.txt
             desktop/artifacts/app-pictures/

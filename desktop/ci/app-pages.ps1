@@ -10,20 +10,6 @@ $folder = "$PWD/artifacts/app"
 $app = "$folder/OnionHopV3.exe"
 . "$PSScriptRoot/app-window.ps1"
 
-# A button is pressed, a line of a list is chosen, and a field gets the keyboard.
-function Use($name) {
-  $isUsed = $false
-  $named = @(Parts | Where-Object { try { $_.Current.Name -eq $name } catch { $false } })
-  [array]::Reverse($named) # The last one first, because a sheet lies over the page.
-  foreach ($part in $named) {
-    foreach ($way in { $part.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select() }, { $part.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() },
-      { if ($part.Current.ControlType -ne [Windows.Automation.ControlType]::Edit) { throw }; $part.SetFocus() }) {
-      try { if (-not $isUsed) { & $way; $isUsed = $true } } catch { }
-    }
-  }
-  Check "'$name' can be used" $true $isUsed
-  Start-Sleep -Milliseconds 500
-}
 function Tip($pattern) { "$(Parts | ForEach-Object { try { if ($_.Current.Name -match "^($pattern)$") { $_.Current.HelpText } } catch { } } | Select-Object -Last 1)" }
 function ListensAt($port) { @(Get-NetTCPConnection -State Listen -LocalAddress 127.0.0.1 -LocalPort $port -ErrorAction SilentlyContinue).Count }
 function ProxyServer { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings').ProxyServer }
@@ -47,7 +33,7 @@ Remove-Item -Recurse -Force $saved -ErrorAction SilentlyContinue
 Open
 WaitUntil 40 { Visible }
 Start-Sleep 3
-$words = "Your traffic is not going through Tor", "Search all settings", "Country, relay or fingerprint", "Start scan", "This page is not ready yet.", "Search the log", "Where the bridges come from"
+$words = "Your traffic is not going through Tor", "Search all settings", "Country, relay or fingerprint", "Start scan", "Split tunneling: every app goes through Tor, past it, or nowhere.", "Search the log", "Where the bridges come from"
 foreach ($page in 1..7) {
   Press "^$page"
   WaitUntil 10 { SaysThat ([regex]::Escape($words[$page - 1])) }
