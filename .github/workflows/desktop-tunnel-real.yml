@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [tunnel, tor-only, machines, window]
+        part: [tunnel, tor-only, window, machines-1, machines-2, machines-3, plain-1, plain-2, plain-3]
     name: ${{ matrix.part }}
     runs-on: windows-2025
     timeout-minutes: 110
@@ -109,19 +109,117 @@ jobs:
         run: ./ci/tor-only-real.ps1 "$env:RUNNER_TEMP\helper" "$env:RUNNER_TEMP\programs" "$env:RUNNER_TEMP\cli" "$env:RUNNER_TEMP\window" "$env:RUNNER_TEMP\old"
 
       - name: Get a small Linux
-        if: matrix.part == 'machines'
+        if: startsWith(matrix.part, 'machines') || startsWith(matrix.part, 'plain')
         timeout-minutes: 5
         continue-on-error: true
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/linux.tar.gz" https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86_64/alpine-minirootfs-3.21.10-x86_64.tar.gz
           echo "d225c786541b5ae5ba006ef541701d9ecc7e732bd16317c08adfb93212345efa *$(cygpath -u "$RUNNER_TEMP")/linux.tar.gz" | sha256sum -c -
 
-      - name: Linux inside Windows
-        if: matrix.part == 'machines'
-        timeout-minutes: 35
+      - name: Start Linux inside Windows, and do not wait for it
+        if: startsWith(matrix.part, 'machines') || startsWith(matrix.part, 'plain')
+        timeout-minutes: 3
         continue-on-error: true
         shell: powershell
-        run: ./ci/machines-real.ps1 "$env:RUNNER_TEMP\helper" "$env:RUNNER_TEMP\programs" "$env:RUNNER_TEMP\cli" "$env:RUNNER_TEMP\linux.tar.gz"
+        run: |
+          $env:GITHUB_STEP_SUMMARY = ''
+          $script = if ('${{ matrix.part }}' -like 'plain*') { 'machines-plain.ps1' } else { 'machines-real.ps1' }
+          Start-Process powershell.exe "-NoProfile -ExecutionPolicy Bypass -File `"$PWD\ci\$script`" $env:RUNNER_TEMP\helper $env:RUNNER_TEMP\programs $env:RUNNER_TEMP\cli $env:RUNNER_TEMP\linux.tar.gz" -WindowStyle Hidden
+
+      - name: "Seen, Linux is installed"
+        if: startsWith(matrix.part, 'machines') || startsWith(matrix.part, 'plain')
+        timeout-minutes: 7
+        continue-on-error: true
+        run: |
+          for i in $(seq 1 360); do
+            if grep -qE 'Linux is installed' artifacts/tunnel-real.txt 2>/dev/null || grep -qE '(GREEN|RED, )' artifacts/tunnel-real.txt 2>/dev/null; then break; fi
+            sleep 1
+          done
+          tail -n 12 artifacts/tunnel-real.txt
+
+      - name: "Seen, the capture runs"
+        if: startsWith(matrix.part, 'machines') || startsWith(matrix.part, 'plain')
+        timeout-minutes: 7
+        continue-on-error: true
+        run: |
+          for i in $(seq 1 360); do
+            if grep -qE 'the capture runs' artifacts/tunnel-real.txt 2>/dev/null || grep -qE '(GREEN|RED, )' artifacts/tunnel-real.txt 2>/dev/null; then break; fi
+            sleep 1
+          done
+          tail -n 12 artifacts/tunnel-real.txt
+
+      - name: "Seen, the first tunnel is asked for"
+        if: startsWith(matrix.part, 'machines') || startsWith(matrix.part, 'plain')
+        timeout-minutes: 7
+        continue-on-error: true
+        run: |
+          for i in $(seq 1 360); do
+            if grep -qE '== The home network is open' artifacts/tunnel-real.txt 2>/dev/null || grep -qE '(GREEN|RED, )' artifacts/tunnel-real.txt 2>/dev/null; then break; fi
+            sleep 1
+          done
+          tail -n 12 artifacts/tunnel-real.txt
+
+      - name: "Seen, it connects"
+        if: startsWith(matrix.part, 'machines') || startsWith(matrix.part, 'plain')
+        timeout-minutes: 7
+        continue-on-error: true
+        run: |
+          for i in $(seq 1 360); do
+            if grep -qE 'it connects' artifacts/tunnel-real.txt 2>/dev/null || grep -qE '(GREEN|RED, )' artifacts/tunnel-real.txt 2>/dev/null; then break; fi
+            sleep 1
+          done
+          tail -n 12 artifacts/tunnel-real.txt
+
+      - name: "Seen, the second tunnel is asked for"
+        if: startsWith(matrix.part, 'machines') || startsWith(matrix.part, 'plain')
+        timeout-minutes: 7
+        continue-on-error: true
+        run: |
+          for i in $(seq 1 360); do
+            if grep -qE '== The home network is closed' artifacts/tunnel-real.txt 2>/dev/null || grep -qE '(GREEN|RED, )' artifacts/tunnel-real.txt 2>/dev/null; then break; fi
+            sleep 1
+          done
+          tail -n 12 artifacts/tunnel-real.txt
+
+      - name: "Seen, the helper is killed"
+        if: startsWith(matrix.part, 'machines') || startsWith(matrix.part, 'plain')
+        timeout-minutes: 7
+        continue-on-error: true
+        run: |
+          for i in $(seq 1 360); do
+            if grep -qE '== The helper is killed' artifacts/tunnel-real.txt 2>/dev/null || grep -qE '(GREEN|RED, )' artifacts/tunnel-real.txt 2>/dev/null; then break; fi
+            sleep 1
+          done
+          tail -n 12 artifacts/tunnel-real.txt
+
+      - name: "Seen, the capture is read"
+        if: startsWith(matrix.part, 'machines') || startsWith(matrix.part, 'plain')
+        timeout-minutes: 7
+        continue-on-error: true
+        run: |
+          for i in $(seq 1 360); do
+            if grep -qE '== What went over' artifacts/tunnel-real.txt 2>/dev/null || grep -qE '(GREEN|RED, )' artifacts/tunnel-real.txt 2>/dev/null; then break; fi
+            sleep 1
+          done
+          tail -n 12 artifacts/tunnel-real.txt
+
+      - name: "Seen, the end"
+        if: startsWith(matrix.part, 'machines') || startsWith(matrix.part, 'plain')
+        timeout-minutes: 7
+        continue-on-error: true
+        run: |
+          for i in $(seq 1 360); do
+            if grep -qE '(GREEN|RED, )' artifacts/tunnel-real.txt 2>/dev/null || grep -qE '(GREEN|RED, )' artifacts/tunnel-real.txt 2>/dev/null; then break; fi
+            sleep 1
+          done
+          tail -n 12 artifacts/tunnel-real.txt
+
+      - name: Summary of Linux inside Windows
+        if: startsWith(matrix.part, 'machines') || startsWith(matrix.part, 'plain')
+        timeout-minutes: 2
+        continue-on-error: true
+        run: |
+          { echo "## ${{ matrix.part }}"; echo '```'; tail -c 30000 artifacts/tunnel-real.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Whole computer in the window
         if: matrix.part == 'window'
