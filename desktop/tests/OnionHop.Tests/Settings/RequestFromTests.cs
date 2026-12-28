@@ -7,6 +7,7 @@ using OnionHop.Core.Net;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
 using OnionHop.Tests.Bridges;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Tests.Settings;
 
