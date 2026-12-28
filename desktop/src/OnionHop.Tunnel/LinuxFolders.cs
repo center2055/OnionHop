@@ -33,6 +33,9 @@ public sealed record LinuxFolders(string Root)
 
     public string CoreOfThisVersion => Path.Combine(Core, ProtectedFolders.ThisVersion.ToString());
 
+    /// <summary>Where Tor works if root has started OnionHop in the home folder of somebody else.</summary>
+    public string DataOfRoot => Path.Combine(Root, "var/lib/onionhop/root");
+
     /// <summary>Gone after a restart of the computer, like everything that the helper changes in the system.</summary>
     private string Data => Path.Combine(Root, "run/onionhop");
 

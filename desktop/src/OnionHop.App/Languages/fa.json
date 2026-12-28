@@ -123,7 +123,7 @@
   "reason.adminDeclined": "بدون دسترسی مدیر",
   "explain.adminDeclined": "بدون آن، فقط مرورگر شما می‌تواند از Tor استفاده کند.",
   "reason.noRightsHere": "OnionHop اجازه تغییر شبکه را ندارد",
-  "explain.noRightsHere": "آن را با sudo onionhop اجرا کنید یا فقط برای مرورگر از Tor استفاده کنید.",
+  "explain.noRightsHere": "آن را در ترمینال با sudo اجرا کنید یا فقط برای مرورگر از Tor استفاده کنید.",
   "reason.oldVersionRunning": "OnionHop 3 هنوز باز است",
   "explain.oldVersionRunning": "هر دو نسخه همان تنظیمات را تغییر می‌دهند. اول آن را ببندید.",
   "reason.helperDidNotStart": "برنامه کمکی اجرا نشد",

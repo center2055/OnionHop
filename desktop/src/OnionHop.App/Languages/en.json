@@ -137,7 +137,7 @@
   "reason.adminDeclined": "No admin rights",
   "explain.adminDeclined": "Without them, only your browser can use Tor.",
   "reason.noRightsHere": "OnionHop may not change the network",
-  "explain.noRightsHere": "Start it with sudo onionhop, or use Tor only for the browser.",
+  "explain.noRightsHere": "Start it in a terminal with sudo, or use Tor only for the browser.",
   "reason.oldVersionRunning": "OnionHop 3 is still open",
   "explain.oldVersionRunning": "Both would change the same settings. Close it first.",
   "reason.helperDidNotStart": "The admin helper did not start",

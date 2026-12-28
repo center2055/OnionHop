@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Helper.Linux;
 
@@ -16,7 +17,7 @@ internal static class RootFolder
     {
         foreach (var folder in WithParents(path))
         {
-            var (owner, group, mode) = LinuxNative.StatusOf(folder);
+            var (owner, group, mode) = LinuxFileStatus.Of(folder);
             if (owner != 0) return $"{folder} does not belong to root.";
             if (mode.HasFlag(OfAnybody) || (group != 0 && mode.HasFlag(UnixFileMode.GroupWrite))) return $"Others than root can write into {folder}.";
         }

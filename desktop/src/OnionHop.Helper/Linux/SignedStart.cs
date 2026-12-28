@@ -22,7 +22,7 @@ internal static class SignedStart
     {
         // Whoever may start the helper as root may not start any program in this way.
         var parent = LinuxNative.Parent();
-        if (Processes.FileOf(parent) is not { } file || file != Processes.FileOf(Environment.ProcessId) || LinuxNative.StatusOf($"/proc/{parent}").Owner != 0) throw new IOException("Only the helper gives this sign.");
+        if (Processes.FileOf(parent) is not { } file || file != Processes.FileOf(Environment.ProcessId) || LinuxFileStatus.Of($"/proc/{parent}").Owner != 0) throw new IOException("Only the helper gives this sign.");
         LinuxNative.EnterGroup(LinuxNumbers.Ours);
         LinuxNative.Become(arguments[1], [.. arguments.Skip(2)]);
     }

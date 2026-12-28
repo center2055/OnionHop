@@ -6,6 +6,7 @@ using OnionHop.Core.Net;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Storage;
 using OnionHop.Platform;
+using OnionHop.Platform.Linux;
 
 try
 {
@@ -22,7 +23,7 @@ var terminal = Terminal.OfThisProcess();
 using var signals = new StopSignals(terminal.Warn, Environment.Exit);
 signals.Listen();
 
-return await new CommandLine(new CommandLineParts(
+var code = await new CommandLine(new CommandLineParts(
     terminal,
     () => UserData.OpenAsync(SettingsFolder.Of(isPreview), Systems.Current, new SecretProtection(), TimeProvider.System, _ => { }),
     (data, log) => OpenConnection.OfThisComputer(isPreview, data, log),
@@ -39,3 +40,5 @@ return await new CommandLine(new CommandLineParts(
     new Redactor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
     TimeProvider.System,
     assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion)).RunAsync(args, signals.Token);
+RunAsRoot.GiveBack(SettingsFolder.Of(isPreview));
+return code;

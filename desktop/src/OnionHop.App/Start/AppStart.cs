@@ -9,6 +9,7 @@ using OnionHop.Core.Net;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Storage;
 using OnionHop.Platform;
+using OnionHop.Platform.Linux;
 using OnionHop.Platform.Start;
 
 namespace OnionHop.App.Start;
@@ -38,11 +39,17 @@ internal static class AppStart
         var taken = new V3Import(SettingsFolder.Of(preview: false), Systems.Current, new SecretProtection(), lines.Add).AtFirstStartAsync(data, installed: []).GetAwaiter().GetResult();
         var connection = new RealConnection(isPreview, data, time, lines.Add);
         RunningApp? running = null;
-        var ending = new Ending(connection.DisposeAsync, () => running?.SaveAsync() ?? data.DisposeAsync(), time, lines.Add);
+        var ending = new Ending(connection.DisposeAsync, SaveAsync, time, lines.Add);
         watch.Ending = ending;
 
         using var signals = new StopSignals(ending.RunAsync, () => LeaveFromOutside(Contracts.ExitCodes.Stopped), () => Environment.Exit(Contracts.ExitCodes.Stopped));
         if (!OperatingSystem.IsWindows()) signals.Listen();
+
+        async ValueTask SaveAsync()
+        {
+            await (running?.SaveAsync() ?? data.DisposeAsync());
+            RunAsRoot.GiveBack(folder);
+        }
 
         return AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime([], desktop =>
         {
@@ -89,8 +96,8 @@ internal static class AppStart
             () => Task.CompletedTask,
             now => StateReport.Of(now, time.GetUtcNow(), lines.All()),
 
-            // Without the helper nothing can miss its rights, so no button copies this yet.
-            "",
+            // Only Linux can have nobody who asks for the password.
+            $"sudo \"{AutoStart.ProgramPath}\"",
             programs,
             Path.Combine(programs, Contracts.Folders.Transports, OperatingSystem.IsWindows() ? "lyrebird.exe" : "lyrebird"),
             folder,
