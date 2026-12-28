@@ -56,4 +56,7 @@ public sealed record HelperTraces(bool NeedsRepair, bool IsBlocked, bool BlocksO
 
     /// <summary>Another helper runs, so the block can belong to a connection that stands.</summary>
     public bool IsAtWork { get; init; }
+
+    /// <summary>The block stops nobody then, and only the OnionHop that has the connection can lift it.</summary>
+    public bool IsOfAnother => IsBlocked && IsAtWork;
 }

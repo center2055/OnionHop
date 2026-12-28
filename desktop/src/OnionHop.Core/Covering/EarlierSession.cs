@@ -34,17 +34,31 @@ public static class EarlierSession
             problem = new Reason(ReasonCode.NotUndone, "The proxy of the system");
         }
 
-        // The helper of an app that was killed a moment ago goes by itself and leaves its block. One that stays has a connection,
-        // and for that one nobody has to type a password: a second helper may not touch it.
+        var seen = await LookAsync(helper, time, cancel).ConfigureAwait(false);
+        cancel.ThrowIfCancellationRequested();
+
+        // For the connection of somebody else nobody has to type a password: a second helper may not touch it.
+        if (seen.IsOfAnother) return problem ?? (sparesOthers ? null : new Reason(ReasonCode.NotUndone, "Another OnionHop on this computer has a tunnel."));
+        return seen is { NeedsRepair: true } or { IsBlocked: true } ? await helper.RepairAsync(cancel).ConfigureAwait(false) ?? problem : problem;
+    }
+
+    /// <summary>
+    /// What is left, as soon as it is known whose it is. The helper of an app that was killed a moment ago goes by itself and
+    /// leaves its block. One that stays has a connection.
+    /// </summary>
+    /// <param name="helper">Is only asked what everybody can see.</param>
+    /// <param name="time">The clock.</param>
+    /// <param name="cancel">Ends the wait. Then the answer is what there is by now.</param>
+    public static async Task<HelperTraces> LookAsync(ITunnelHost helper, TimeProvider time, CancellationToken cancel)
+    {
         var (began, seen) = (time.GetTimestamp(), helper.Look());
-        while (seen is { IsBlocked: true, IsAtWork: true })
+        while (seen.IsOfAnother && time.GetElapsedTime(began) <= EndOfHelper && !cancel.IsCancellationRequested)
         {
-            if (time.GetElapsedTime(began) > EndOfHelper) return problem ?? (sparesOthers ? null : new Reason(ReasonCode.NotUndone, "Another OnionHop on this computer has a tunnel."));
-            await Task.Delay(TimeBetweenLooks, time, cancel).ConfigureAwait(false);
+            await Task.Delay(TimeBetweenLooks, time, cancel).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             seen = helper.Look();
         }
 
-        return seen is { NeedsRepair: true } or { IsBlocked: true } ? await helper.RepairAsync(cancel).ConfigureAwait(false) ?? problem : problem;
+        return seen;
     }
 
     /// <summary>Without OnionHop nobody could switch the mode off any more, and only its Tor would get out (#94).</summary>

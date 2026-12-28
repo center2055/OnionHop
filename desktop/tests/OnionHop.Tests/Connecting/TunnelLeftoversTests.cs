@@ -144,15 +144,19 @@ public sealed class TunnelLeftoversTests
     }
 
     /// <summary>The computer is offline then, although nobody has ever told this program of a block (3.8.3).</summary>
-    [Fact]
-    public async Task The_block_of_a_helper_that_is_killed_before_it_can_say_so_is_found_all_the_same()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_block_of_a_helper_that_is_killed_before_it_can_say_so_is_found_all_the_same(bool isItsProcessStillListed)
     {
         await using var bench = new ConnectionBench();
         bench.Helper.DiesBeforeItSpeaks = true;
+        bench.Helper.HasOther = isItsProcessStillListed;
 
         Assert.Equal(HasEnded, await bench.FailedAsync(ConnectionBench.Blocked));
         Assert.True(bench.Service.Current.TrafficBlocked);
 
+        bench.Helper.HasOther = false;
         Assert.Null(await bench.Service.ReleaseTrafficAsync());
         Assert.Equal(Snapshot.Off with { Version = bench.Service.Current.Version }, bench.Service.Current);
     }

@@ -299,7 +299,7 @@ public sealed class ConnectionService : IAsyncDisposable
                 // A connection has cleaned up by itself, or does so at its end.
                 if (_run is not null || _closing) cleanUp.Done.SetResult();
                 else _waitingForCleanUp.Add(cleanUp.Done);
-                if (_stop is null && !_closing) Begin(_ => TidyAsync("system proxy", RestoreSystemProxyAsync));
+                if (_stop is null && !_closing) Begin(stop => TidyAsync("system proxy", () => RestoreSystemProxyAsync(stop)));
                 break;
 
             case Command.Repair repair when _stop is not null || _closing:
@@ -420,7 +420,7 @@ public sealed class ConnectionService : IAsyncDisposable
         }
 
         // A helper that was ended by force may not have come to say that its block stands.
-        if (run is not null) Show(With(_parts.Tunnel.Host.Look()));
+        if (run is not null) Show(With(_parts.Tunnel.Host.Look(), isOurs: Current.Coverage is Coverage.SomeApps or Coverage.WholeComputer));
         Rest(byUser ? new ConnectionState.Off() : new ConnectionState.Failed(FailureReport.Of(end.Reason)));
 
         // Last, or whoever connects now takes the end of the clean up for the end of the new connection.
@@ -463,16 +463,24 @@ public sealed class ConnectionService : IAsyncDisposable
         return new RunEnd(new Reason(ReasonCode.Canceled), await steps.RunAsync().ConfigureAwait(false));
     }
 
-    private async Task RestoreSystemProxyAsync()
+    private async Task RestoreSystemProxyAsync(CancellationToken stop)
     {
-        var seen = _parts.Tunnel.Host.Look();
-        Tell(_ => With(seen));
-        await _parts.SystemProxy.RestoreAsync().ConfigureAwait(false);
-        Tell(now => now with { SystemProxyOn = false, CleanUpNeeded = now.RepairNeeded });
+        try
+        {
+            await _parts.SystemProxy.RestoreAsync().ConfigureAwait(false);
+            Tell(now => now with { SystemProxyOn = false, CleanUpNeeded = now.RepairNeeded });
+        }
+        finally
+        {
+            var seen = await EarlierSession.LookAsync(_parts.Tunnel.Host, _parts.Time, stop).ConfigureAwait(false);
+            Tell(_ => With(seen));
+        }
     }
 
     /// <summary>What an earlier OnionHop has left. A block stays until the user lifts it, and Home has the button for that.</summary>
-    private Snapshot With(HelperTraces seen) => (seen.IsBlocked && !Current.HasBlock ? Current.WithBlock(BlockState.On, seen.BlocksOnlyApps) : Current) with
+    /// <param name="seen">What everybody can see.</param>
+    /// <param name="isOurs">There was a helper of our own, whose process can still be listed.</param>
+    private Snapshot With(HelperTraces seen, bool isOurs = false) => (seen.IsBlocked && (isOurs || !seen.IsAtWork) && !Current.HasBlock ? Current.WithBlock(BlockState.On, seen.BlocksOnlyApps) : Current) with
     {
         RepairNeeded = Current.RepairNeeded || seen.NeedsRepair,
         CleanUpNeeded = Current.CleanUpNeeded || seen.NeedsRepair,

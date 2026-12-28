@@ -210,6 +210,54 @@ public sealed class ConnectionBlockTests
         Assert.Equal(Snapshot.Off with { Version = bench.Service.Current.Version }, bench.Service.Current);
     }
 
+    /// <summary>
+    /// The command line or another user is connected, and that block stops nobody then. Its helper would let no other one lift
+    /// it, so a button for that would ask for a password in vain.
+    /// </summary>
+    [Fact]
+    public async Task The_block_of_a_connection_in_another_OnionHop_is_not_shown_as_ours()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Helper.LeaveBlock();
+        bench.Helper.HasOther = true;
+
+        await PassAsync(bench, bench.Service.CleanUpAsync());
+        Assert.False(bench.Service.Current.HasBlock);
+
+        Assert.False((await bench.ConnectedAsync()).HasBlock);
+        await bench.DisconnectAsync();
+        Assert.Equal(Snapshot.Off with { Version = bench.Service.Current.Version }, bench.Service.Current);
+        Assert.DoesNotContain("ask for rights", bench.Calls.All);
+    }
+
+    /// <summary>Its helper is still putting the tunnel back at the next start, and at its end the block is left.</summary>
+    [Fact]
+    public async Task The_block_of_an_OnionHop_that_was_killed_a_moment_ago_is_found_when_its_helper_has_ended()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Helper.LeaveBlock();
+        bench.Helper.HasOther = true;
+        var began = bench.Time.GetUtcNow();
+
+        await PassAsync(bench, bench.Service.CleanUpAsync(), () => bench.Helper.HasOther = bench.Time.GetUtcNow() - began < TimeSpan.FromSeconds(6));
+
+        Assert.True(bench.Service.Current.TrafficBlocked);
+    }
+
+    /// <summary>The click counts more than knowing whose block it is.</summary>
+    [Fact]
+    public async Task A_connect_does_not_wait_until_it_is_known_whose_block_it_is()
+    {
+        await using var bench = new ConnectionBench();
+        bench.Helper.LeaveBlock();
+        bench.Helper.HasOther = true;
+        var look = bench.Service.CleanUpAsync();
+
+        await bench.ConnectedAsync();
+
+        await look.InTimeAsync();
+    }
+
     [Fact]
     public async Task If_the_user_says_no_the_block_stays_and_the_button_too()
     {
@@ -347,6 +395,19 @@ public sealed class ConnectionBlockTests
     }
 
     private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.On, false, TorOnlyState.Off));
+
+    /// <summary>Lets time pass until it is done.</summary>
+    private static async Task PassAsync(ConnectionBench bench, Task work, Action? after = null)
+    {
+        await Patience.UntilAsync(() =>
+        {
+            if (work.IsCompleted) return true;
+            bench.Time.Advance(TimeSpan.FromSeconds(0.5));
+            after?.Invoke();
+            return false;
+        });
+        await work;
+    }
 
     private static async Task FailWithBlockAsync(ConnectionBench bench)
     {
