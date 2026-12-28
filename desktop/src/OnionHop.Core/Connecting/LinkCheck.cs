@@ -23,8 +23,8 @@ internal sealed class LinkCheck(ConnectionParts parts, EngineSlot engine, Cover 
     private const int MostPushes = 3, MostChecks = 2;
 
     /// <summary>
-    /// The address comes from a website and the relays from Tor. If Tor changes the exit between the two, they do not belong
-    /// together. Then it is checked once more, because a wrong address is worse than one more request.
+    /// The address comes from a website and the relays from Tor. If Tor changes the exit between the two, or if nobody knew it
+    /// before, they may not belong together. Then it is checked once more, because a wrong address is worse than one more request.
     /// </summary>
     /// <param name="link">The connection.</param>
     /// <param name="socksPort">The port of its engine.</param>
@@ -40,7 +40,7 @@ internal sealed class LinkCheck(ConnectionParts parts, EngineSlot engine, Cover 
             if (seen.Problem is not null) return new Look(seen.Problem, null, RouteInfo.Unknown, await parts.Network.AnybodyAnswers(proxy, cancel).ConfigureAwait(false));
 
             var route = await link.Session.ReadRouteAsync(cancel).ConfigureAwait(false);
-            var isSameExit = before.Exit is null || before.Exit == route.Exit;
+            var isSameExit = before.Exit == route.Exit;
             if (isSameExit || checks == MostChecks) return Of(seen, route, isSameExit);
             (before, seen) = (route, await CheckAsync(socksPort, cancel).ConfigureAwait(false));
         }

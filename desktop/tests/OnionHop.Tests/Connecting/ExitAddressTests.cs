@@ -75,9 +75,28 @@ public sealed class ExitAddressTests
         Assert.Equal(before + 3, Checks(bench));
     }
 
-    /// <summary>After "New route" everybody knows that the exit is another one.</summary>
+    /// <summary>Seen with the real Tor: the address of a Swedish exit beside a box that named a German one.</summary>
     [Fact]
-    public async Task A_new_route_that_the_user_wants_needs_only_one_check()
+    public async Task After_a_new_route_the_address_is_only_shown_if_it_belongs_to_the_exit_that_is_named()
+    {
+        await using var bench = await InSwedenAsync();
+        var (before, shown, ofFrance) = (Checks(bench), bench.Shown.Length, IPAddress.Parse("192.0.2.9"));
+        bench.OnCheck = _ =>
+        {
+            // Tor has several new ways ready. The page of the check takes one, and a page of the browser right after it another.
+            (bench.Engine.Session.Route, bench.AddressSeen) = (RouteTo("two", "NL"), Checks(bench) == before + 1 ? ofFrance : OfHolland);
+            return Task.FromResult<Reason?>(null);
+        };
+
+        Assert.IsType<NewRouteResult.Taken>(await bench.Service.NewRouteAsync());
+
+        await bench.UntilAsync(shot => shot.State is ConnectionState.Connected { Exit.Country: "NL" });
+        Assert.DoesNotContain(bench.Shown[shown..], shot => shot.State is ConnectionState.Connected { Exit: { } exit } && exit.Address.Equals(ofFrance));
+    }
+
+    /// <summary>One for the address, and one that shows whether it belongs to the relays.</summary>
+    [Fact]
+    public async Task A_new_route_that_the_user_wants_needs_two_checks()
     {
         await using var bench = await InSwedenAsync();
         var before = Checks(bench);
@@ -90,7 +109,7 @@ public sealed class ExitAddressTests
         Assert.IsType<NewRouteResult.Taken>(await bench.Service.NewRouteAsync());
 
         await bench.UntilAsync(shot => shot.State is ConnectionState.Connected { Exit.Country: "NL" });
-        Assert.Equal(before + 1, Checks(bench));
+        Assert.Equal(before + 2, Checks(bench));
     }
 
     /// <summary>The relays stay in sight meanwhile. Only the address is what nobody knows until the websites have answered.</summary>
