@@ -2,7 +2,7 @@
 
 GitHub tries the helper with every other case (`desktop-helper.yml` and `desktop-tunnel-real.yml`). It cannot click on the
 question of Windows for administrator rights, and it cannot restart a computer or shut it down. That needs a person with a
-real computer and about 40 minutes.
+real computer and about 40 minutes, and 20 more for the setup.
 
 "Turn on the tunnel" means: choose "Whole computer" on the first page, leave "Block the internet if Tor drops" on, and
 connect. "Turn it off" is "Disconnect". On the command line it is `connect --mode tun` and `disconnect`, after a start of
@@ -121,6 +121,27 @@ needs a restart, so GitHub cannot try it.
 | Open a page | It loads. |
 | End `sing-box.exe` in the Task Manager | Pages come back after some seconds, and OnionHop is connected again. |
 | Turn off the tunnel | Pages load as before. |
+
+## 8. The setup
+
+GitHub tries the setup without anybody at the computer and without a browser. So these lines need a person.
+
+| Do | Should happen |
+| --- | --- |
+| Download the setup with a browser and start it | Windows says that it protected your PC. "More info" shows "Unknown publisher" and "Run anyway". Please write down when it says something else, or if the browser removes the file. |
+| Look whether Smart App Control is on: Windows Security, "App & browser control". If it is on, start the setup | Windows blocks it, and there is no button to go on. Please leave Smart App Control on. |
+| Go on. Windows asks for administrator rights | The question says "Unknown publisher". |
+| Install the preview while your own OnionHop 3 is there, then use OnionHop 3 again | It starts with your settings and bridges, as before. |
+| Quit OnionHop 3 and start the preview | It has your bridges, and it connects. |
+| Remove the preview in the settings of Windows, also while it is connected | It asks for the rights, then nothing of it is in the list of programs. Pages load. |
+
+Only for the setup of version 4, with an OnionHop 3.13 that you really use:
+
+| Do | Should happen |
+| --- | --- |
+| Start the setup while OnionHop 3 is connected | OnionHop 3 closes, and OnionHop 4 is there once, with your settings and bridges. |
+| Restart the computer | Windows starts no old OnionHop, and no question for rights comes by itself. |
+| Sign in with a normal account, start the setup and type the password of an administrator | It stops with a sentence that names both accounts, and nothing is installed. |
 
 ## What to send
 

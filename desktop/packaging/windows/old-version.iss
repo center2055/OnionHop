@@ -47,22 +47,22 @@ end;
 // Without an answer, as in a silent update, the old version stays: nobody loses an onion service without a word.
 function MayReplaceOldVersion: Boolean;
 var
-  Uses: String;
+  InUse: String;
 begin
   Result := True;
   if not IsOldVersion then exit;
-  if OldFileSays('onion-services.json', '"Enabled": true') then Uses := Uses + CustomMessage('OnionServices') + #13#10;
-  if OldFileSays('settings.json', '"SnowflakeProxyAutoStart": true') then Uses := Uses + CustomMessage('Volunteering') + #13#10;
-  if OldFileSays('settings.json', '"SelectedBridgeType": "dnstt"') then Uses := Uses + CustomMessage('Dnstt') + #13#10;
-  if Uses = '' then exit;
-  Log('In use: ' + Uses);
-  Result := SuppressibleMsgBox(FmtMessage(CustomMessage('NotYet'), [Uses]), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES;
+  if OldFileSays('onion-services.json', '"Enabled": true') then InUse := InUse + CustomMessage('OnionServices') + #13#10;
+  if OldFileSays('settings.json', '"SnowflakeProxyAutoStart": true') then InUse := InUse + CustomMessage('Volunteering') + #13#10;
+  if OldFileSays('settings.json', '"SelectedBridgeType": "dnstt"') then InUse := InUse + CustomMessage('Dnstt') + #13#10;
+  if InUse = '' then exit;
+  Log('In use: ' + InUse);
+  Result := SuppressibleMsgBox(FmtMessage(CustomMessage('NotYet'), [InUse]), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES;
 end;
 
 // They start OnionHop with administrator rights at every logon, one for each user, and they are hidden.
 function LogonTasks(Root: Variant): TArrayOfString;
 var
-  Tasks: Variant;
+  Tasks, Task: Variant;
   Name: String;
   Count, I: Integer;
 begin
@@ -71,7 +71,8 @@ begin
   Count := Tasks.Count;
   for I := 1 to Count do
   begin
-    Name := Tasks.Item(I).Name;
+    Task := Tasks.Item(I);
+    Name := Task.Name;
     if Pos('OnionHop Persistent Admin Helper ', Name) <> 1 then continue;
     SetArrayLength(Result, GetArrayLength(Result) + 1);
     Result[GetArrayLength(Result) - 1] := Name;
@@ -81,7 +82,7 @@ end;
 // Whether they are gone is looked up again, because OnionHop 3 took a refusal for "there is none".
 function RemoveLogonTasks: Boolean;
 var
-  Service, Root: Variant;
+  Service, Root, Task: Variant;
   Names: TArrayOfString;
   I: Integer;
 begin
@@ -93,7 +94,8 @@ begin
     Names := LogonTasks(Root);
     for I := 0 to GetArrayLength(Names) - 1 do
     begin
-      Root.GetTask(Names[I]).Stop(0);
+      Task := Root.GetTask(Names[I]);
+      Task.Stop(0);
       Root.DeleteTask(Names[I], 0);
     end;
     Result := GetArrayLength(LogonTasks(Root)) = 0;

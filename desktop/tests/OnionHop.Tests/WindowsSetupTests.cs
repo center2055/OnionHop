@@ -8,7 +8,7 @@ namespace OnionHop.Tests;
 
 /// <summary>
 /// The setup is written in a language of its own and cannot take its names from <see cref="Contracts"/>. What it does is
-/// tried on GitHub, see ci/setup-preview.ps1.
+/// tried on GitHub, see ci/setup-preview.ps1, ci/setup-real.ps1 and ci/setup-turns.ps1.
 /// </summary>
 public sealed partial class WindowsSetupTests
 {
@@ -86,6 +86,14 @@ public sealed partial class WindowsSetupTests
         Assert.Equal([@"{app}", @"{app}\licences"], files.Select(file => file.Groups["target"].Value).Where(target => !target.StartsWith("{commonpf}", StringComparison.Ordinal)));
         Assert.Contains(@"\{#Helper},\vpn""", files[0].Value);
     }
+
+    /// <summary>
+    /// Whoever ends OnionHop by force while it is connected leaves its block. The setup of 3.x did so when it was asked in vain,
+    /// and it ended an older OnionHop with all programs that this one had started (3.13).
+    /// </summary>
+    [Fact]
+    public void It_ends_no_program_by_force() =>
+        Assert.DoesNotMatch(new Regex("taskkill|Stop-Process|TerminateProcess|wmic", RegexOptions.IgnoreCase), Script + Code);
 
     [Fact]
     public void Everything_is_said_in_English_and_German()

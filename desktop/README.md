@@ -17,6 +17,7 @@ finished. The program people use today is OnionHop 3 in the folder `OnionHop/`, 
 | `tests/OnionHop.App.Tests` | Tests of the window, without showing one. |
 | `tests/FakeTor` | A small stand-in for Tor, for tests from end to end. |
 | `tools/OnionHop.Fetch` | Loads the bundled programs and checks them. |
+| `packaging/windows` | The setup for Windows, in two forms, and the text for the page of its download. |
 | `docs/lessons.md` | What OnionHop 3 taught us, with issue numbers. Read the part you work on before you start. |
 | `docs/old-bugs.md` | Known bugs of OnionHop 3 and what V4 does about them. |
 | `docs/volunteer-helper-windows.md`, `docs/volunteer-helper-linux.md` | What only a person at a real computer can try: the question for administrator rights. |
@@ -213,11 +214,41 @@ name and value of 3.13 is still in them. What V4 does not have any more is accep
 - `tor-only on`, `off` and `status` have the words and the results of 3.13.
 - A computer without a desktop has no proxy setting. The connection stands all the same, and one line says so.
 
+## The setup for Windows
+
+`packaging/windows/OnionHop.iss` is one script with two forms. `build.ps1 preview|real <folder of the window> <target>` builds
+one of them, only on GitHub, with an Inno Setup whose checksum it knows. A form has to fit the version: everything below 4 is a
+preview, also for the program itself, which then keeps its settings in a folder of its own.
+
+- The preview is a program of its own with the name "OnionHop Preview", in `Program Files`. It changes no file, task, rule or
+  setting of an OnionHop 3 and does not close it. Both have the same single window, so only one of them can be open.
+- The real one has the id, the folder and the names of 3.x (`Contracts.WindowsSetup`). It asks a running 3.x to end, removes
+  its logon tasks and all old files, looks whether they are gone, and only then copies. If 3.x uses something that V4 cannot
+  do yet, it asks, and without an answer 3.x stays. If the administrator is another person than the signed-in user, it stops.
+- The helper and sing-box lie in `Program Files/OnionHop/core/<version>` for both, with the file `of-the-setup.txt`. A copy without
+  a setup puts its own version beside it and removes older ones, but never a folder with that file.
+- Neither ends a program by force. What does not close stops the setup with one sentence, before anything was changed.
+- The files are not signed. `README-setup.txt` says what Windows shows then. A signature has its place in the script
+  (`SignToolName`).
+
+`.github/workflows/desktop-setup.yml` builds all of them and tries them with the released 3.13 and the real Tor. Start it after a
+change of the setup, by hand or by a push to a branch such as `ci/v4-setup-1`. It is always green, so read its summary. Each part
+compares files, tasks, services, rules, routes, names and proxy before and after:
+
+- `preview` (`ci/setup-preview.ps1`): beside a 3.13, updated over itself, removed while connected and after a crash.
+- `real` (`ci/setup-real.ps1`): over a connected 3.13 and back to it, everything that stops the setup, and what a crashed 3.13
+  has left.
+- `turns` (`ci/setup-turns.ps1`): an installed OnionHop and a copy without a setup, one after the other.
+
+What a crashed 3.x has left, its block and its rule for names, is no matter of the setup. The program finds it at each start, Home
+names it, and "Repair" removes it.
+
 ## The uninstaller
 
 `OnionHopV3.exe --disable-tor-only-mode` switches the Tor-only mode off, and `OnionHopV3.exe --remove-leftovers` lifts a block
 and takes away what else is left of a tunnel. Both open no window, end with 0 if nothing is left and with 1 if something is.
-They must run before the files are deleted, else nothing is left that can lift the block.
+They must run before the files are deleted, else nothing is left that can lift the block. The uninstaller of the setup asks
+before it goes on after a 1. It leaves the settings, the bridges and the files of Tor, and says where they are.
 
 ## Known limits
 

@@ -226,11 +226,11 @@ function OpenNew {
   Start-Sleep 3
 }
 function ChooseMode($name) {
-  $now = "$(Says | Where-Object { $_ -match "^Mode: " } | Select-Object -First 1)"
-  if ($now -ne "Mode: $name") {
-    Button $now
+  # The list opens at the mode of now, and from its first line a step up leads to the last.
+  foreach ($step in 1..2) {
+    if (SaysThat "Mode: $name") { break }
+    Button "$(Says | Where-Object { $_ -match "^Mode: " } | Select-Object -First 1)"
     Start-Sleep 1
-    # From the first line of the list a step up leads to the last.
     Press $(if ($name -eq "Whole computer") { "{UP}{ENTER}" } else { "{DOWN}{ENTER}" })
     WaitUntil 5 { SaysThat "Mode: $name" }
   }

@@ -182,8 +182,8 @@ the end of this page. A test makes sure that every issue the old program mention
 - [11] Missing folders are created, a path is never empty, and a package that root unpacked works for everybody. (#89, #90)
 - [15, 23] A package without its main program is never published.
 - [15, 23] Every program carries full publisher data, and the Windows version is built without ReadyToRun. Virus scanners took it for malware otherwise.
-- [23] The setup closes the app and its helpers before it copies files. It asks first, and forces only then. (3.13)
-- [23] The setup never ends a whole tree of processes, only programs by their name.
+- [23] The setup closes the app and its helpers before it copies files. It asks and waits. If something stays open, it stops with one sentence and has changed nothing. (3.13)
+- [23] The setup never ends a whole tree of processes. That of V4 ends no program by force at all. (3.13)
 - [26] The AppImage starts without libfuse2 and exists for ARM. (#95)
 - [26] The Arch packages are made automatically or not at all, so that none is outdated. (#75)
 - [28] The README says which systems work and which do not, for example old versions of macOS. (#62)
