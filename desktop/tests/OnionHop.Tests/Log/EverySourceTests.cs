@@ -20,7 +20,7 @@ public sealed class EverySourceTests
     private const string Address6 = "2001:db8::7";
 
     /// <summary>A bridge that this start has never heard of, as Tor and the system print it.</summary>
-    private static readonly string Poison = $"refused {Sample.Obfs4(77)} at [{Address6}]:443, front.example";
+    private static readonly string Poison = $"refused {Sample.Obfs4(77)} at [{Address6}]:28443, front.example:28443 or 192.0.2.78 (port 28443)";
 
     private static readonly Reason Refused = new(ReasonCode.ConfigRefused, Poison);
 
@@ -49,7 +49,7 @@ public sealed class EverySourceTests
         var lines = await Sources.Single(one => one.Name == source).Read();
 
         Assert.NotEmpty(lines);
-        foreach (var secret in new[] { Sample.Fingerprint, Sample.Cert, "192.0.2.77", Address6, "front.example" })
+        foreach (var secret in new[] { Sample.Fingerprint, Sample.Cert, "192.0.2.77", Address6, "front.example", "28443" })
         {
             Assert.DoesNotContain(lines, line => line.Contains(secret, StringComparison.OrdinalIgnoreCase));
         }

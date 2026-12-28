@@ -18,8 +18,8 @@ public sealed class TorMessagesTests
     [InlineData("Failed to parse/validate config: You cannot set both UseBridges and EntryNodes.", ReasonCode.ConfigRefused)]
     // Both are there every time the network is switched off and on again.
     [InlineData("Managed proxy \"N/A\" having PID 12 terminated with status code 0", null)]
-    [InlineData("We were supposed to connect to bridge '[hidden]:443' using pluggable transport 'obfs4', but we can't find a pluggable transport proxy supporting 'obfs4'.", null)]
-    [InlineData("Tried for 120 seconds to get a connection to [scrubbed]:443. Giving up.", null)]
+    [InlineData("We were supposed to connect to bridge '[hidden]' using pluggable transport 'obfs4', but we can't find a pluggable transport proxy supporting 'obfs4'.", null)]
+    [InlineData("Tried for 120 seconds to get a connection to [scrubbed]. Giving up.", null)]
     [InlineData("Problem bootstrapping. Stuck at 2% (conn_done_pt): Connected to pluggable transport. (DONE; DONE; count 1)", null)]
     public void Words_of_Tor_have_a_meaning(string line, ReasonCode? code) => Assert.Equal(code, TorMessages.ProblemIn(line, withBridges: true));
 

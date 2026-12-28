@@ -10,6 +10,9 @@ public sealed record RouteInfo(RouteKnowledge Knowledge, RelayHop? First, bool F
     /// <summary>Its fingerprint. Private, so that it gets into no log and onto no screenshot.</summary>
     private string? Bridge { get; init; }
 
+    /// <summary>Whether somebody knows which bridge is at its start.</summary>
+    public bool KnowsBridge => Bridge is not null;
+
     /// <summary>The same with the bridge at its start.</summary>
     public RouteInfo Through(string fingerprint) => this with { Bridge = fingerprint };
 

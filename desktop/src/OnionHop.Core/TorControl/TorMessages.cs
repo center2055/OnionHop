@@ -57,6 +57,12 @@ internal static partial class TorMessages
     /// <summary>A line that Tor only writes when more is wanted than usual, see <see cref="LogDetail"/>.</summary>
     public static bool IsDetail(string line) => DetailLine().IsMatch(line);
 
+    /// <summary>
+    /// Said about every bridge, again and again, or at every start about files that we gave Tor ourselves. It helps nobody
+    /// and hides the lines that do.
+    /// </summary>
+    public static bool SaysNothing(string line) => EmptyLine().IsMatch(line);
+
     public static bool SaysThatBridgeProgramIsGone(string line) => BridgeProgramIsGone.Any(words => line.Contains(words, StringComparison.Ordinal));
 
     /// <summary>What a line of the log complains about. Null: nothing that would end a connection.</summary>
@@ -108,4 +114,7 @@ internal static partial class TorMessages
     /// <summary>In front of it stands only the time.</summary>
     [GeneratedRegex(@"^(?:[A-Z][a-z]{2} \d\d [\d:.]+ )?\[(?:info|debug)\] ")]
     private static partial Regex DetailLine();
+
+    [GeneratedRegex(@"\[notice\] (?:Bridge '.*' has both an IPv4 and an IPv6 address\.|new bridge descriptor ')|\[warn\] Path for \w+ \(.*\) is relative and will resolve to ")]
+    private static partial Regex EmptyLine();
 }

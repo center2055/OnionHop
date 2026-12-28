@@ -71,13 +71,13 @@ public sealed class RedactorTests
     public void The_words_of_the_engines_stay_readable(string line, string clean) => Assert.Equal(clean, Clean(line));
 
     [Theory]
-    [InlineData("connecting to www.bbc.co.uk:443", "connecting to [host]:443")]
+    [InlineData("connecting to www.bbc.co.uk:443", "connecting to [host]")]
     [InlineData("connecting to xn--e1afmkfd.xn--p1ai", "connecting to [host]")]
     [InlineData("connecting to \u043f\u0440\u0438\u043c\u0435\u0440.\u0440\u0444 now.", "connecting to [host] now.")]
-    [InlineData("failed to connect to example.com/192.0.2.44 (port 443)", "failed to connect to [host]/[ip] (port 443)")]
+    [InlineData("failed to connect to example.com/192.0.2.44 (port 443)", "failed to connect to [host]/[ip]")]
     [InlineData("Visit example.com.", "Visit [host].")]
     [InlineData("the site web.app and files.zip", "the site [host] and [host]")]
-    [InlineData($"open www.{OnionName}.onion:80", "open [onion]:80")]
+    [InlineData($"open www.{OnionName}.onion:80", "open [onion]")]
     [InlineData($"REND_QUERY={OnionName} X", "REND_QUERY=[onion] X")]
     [InlineData($"http://{OnionName}.onion/page", "http://[host]")]
     [InlineData("socks5://jane:swordfish@proxy.example:1080 refused", "socks5://[host] refused")]
@@ -87,7 +87,7 @@ public sealed class RedactorTests
     [InlineData("rule .example.com matched, and *.secret.example.co.uk", "rule .[host] matched, and *.[host]")]
     [InlineData("connecting to -secret.example.com", "connecting to -[host]")]
     [InlineData("connecting to nottorproject.org", "connecting to [host]")]
-    [InlineData("connecting to \u0909\u0926\u093e\u0939\u0930\u0923.\u092a\u0930\u0940\u0915\u094d\u0937\u093e:443", "connecting to [host]:443")]
+    [InlineData("connecting to \u0909\u0926\u093e\u0939\u0930\u0923.\u092a\u0930\u0940\u0915\u094d\u0937\u093e:443", "connecting to [host]")]
     [InlineData("connecting to \u0646\u0627\u0645\u0647\u200c\u0627\u06cc.example now", "connecting to [host] now")]
     public void Sites_that_people_visit_are_hidden(string line, string clean) => Assert.Equal(clean, Clean(line));
 

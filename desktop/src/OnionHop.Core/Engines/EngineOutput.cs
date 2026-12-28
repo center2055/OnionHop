@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Threading.Channels;
+using OnionHop.Core.Log;
 using OnionHop.Core.TorControl;
 
 namespace OnionHop.Core.Engines;
@@ -12,7 +13,8 @@ namespace OnionHop.Core.Engines;
 /// <param name="controlPortIsOpen">What the engine prints in front of the port where it listens to us.</param>
 /// <param name="filter">Cleans every line.</param>
 /// <param name="log">Gets the cleaned lines.</param>
-internal sealed class EngineOutput(string name, string controlPortIsOpen, LineFilter filter, Action<string> log)
+/// <param name="detail">While it is on, the log has also the lines that say nothing to anybody.</param>
+internal sealed class EngineOutput(string name, string controlPortIsOpen, LineFilter filter, Action<string> log, LogDetail? detail = null)
 {
     private const int LinesKept = 30;
 
@@ -39,10 +41,11 @@ internal sealed class EngineOutput(string name, string controlPortIsOpen, LineFi
         if (line.Split(controlPortIsOpen) is [_, var port] && int.TryParse(port, NumberStyles.None, CultureInfo.InvariantCulture, out var number)) _controlPort.TrySetResult(number);
 
         line = filter.Clean(line);
-        log($"{name}: {line}");
+        var saysNothing = TorMessages.SaysNothing(line);
+        if (!saysNothing || detail?.Until is not null) log($"{name}: {line}");
 
         // Of these there can be hundreds, and then the reason for an end would no longer be among the last ones.
-        if (TorMessages.IsDetail(line)) return;
+        if (saysNothing || TorMessages.IsDetail(line)) return;
         lock (_last)
         {
             if (_last.Count == LinesKept) _last.Dequeue();

@@ -77,9 +77,9 @@ public sealed class BridgeScanPageTests
         Assert.Equal(("No network", "Check Wi-Fi or the cable."), (bench.Bridges.Ui.ScanLine, bench.Bridges.Ui.Foot.Text));
     }
 
-    /// <summary>Through Tor every bridge answers, also one that this network blocks.</summary>
+    /// <summary>The tunnel lets OnionHop itself out, so the answers come from this network also then.</summary>
     [AvaloniaFact]
-    public async Task While_the_whole_computer_uses_Tor_no_bridge_is_tested()
+    public async Task While_the_whole_computer_uses_Tor_bridges_are_tested_as_always()
     {
         await using var bench = await OpenAsync();
         bench.Tell(Home.Homes.Connected(new Coverage.WholeComputer([])));
@@ -87,11 +87,8 @@ public sealed class BridgeScanPageTests
 
         Press(bench, BridgesAction.Test);
 
-        Assert.DoesNotContain("test", bench.Connection.Calls);
-        Assert.Contains("Disconnect first", bench.Bridges.Ui.Foot.Text, StringComparison.Ordinal);
-        bench.Tell(Home.Homes.Connected(new Coverage.SomeApps([])));
-        bench.Bridges.ScanCommand.Execute(null);
         Assert.Contains("test", bench.Connection.Calls);
+        Assert.True(bench.Bridges.Ui.IsScanning);
     }
 
     /// <summary>#74: a silence says nothing after a stop, when nobody has looked whether anything of this kind answers here.</summary>

@@ -38,8 +38,8 @@ internal sealed class FakeConnection : IConnection
     /// <summary>Why it does not even begin to connect. Null: it does.</summary>
     public Reason? Refusal { get; set; }
 
-    /// <summary>Why it goes on without a changed setting. Null: it takes it.</summary>
-    public Reason? NotTaken { get; set; }
+    /// <summary>Why it goes on without a change of the settings. Null: it takes it.</summary>
+    public Func<ConnectionRequest, Reason?> WhyNot { get; set; } = _ => null;
 
     /// <summary>How long it takes until everything is undone.</summary>
     public Task Undoing { get; set; } = Task.CompletedTask;
@@ -89,7 +89,7 @@ internal sealed class FakeConnection : IConnection
     {
         Calls.Add("apply");
         Request = request;
-        return Task.FromResult(NotTaken);
+        return Task.FromResult(WhyNot(request));
     }
 
     public Task<RouteNews> TakeNewRouteAsync()

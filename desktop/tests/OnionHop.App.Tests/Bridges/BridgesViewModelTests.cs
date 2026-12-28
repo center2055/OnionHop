@@ -355,7 +355,7 @@ public sealed class BridgesViewModelTests
         bench.Settle();
 
         Assert.Equal(["apply"], bench.Connection.Calls);
-        Assert.Equal("The connection uses your bridges. A change to them reconnects Tor for a moment.", bench.Bridges.Ui.Reconnects);
+        Assert.Equal("New bridges count from the next connect. Deleting or switching off the one in use reconnects Tor.", bench.Bridges.Ui.Reconnects);
         Assert.Equal(5, bench.Connection.Request!.Bridges.Own.Length);
     }
 
@@ -376,7 +376,7 @@ public sealed class BridgesViewModelTests
         await PressAsync(bench, BridgesAction.UseOnlyChosen);
 
         Assert.Equal(BridgePolicy.Own, bench.Connection.Request!.Bridges.Policy);
-        Assert.StartsWith("The connection uses your bridges.", bench.Bridges.Ui.Reconnects, StringComparison.Ordinal);
+        Assert.StartsWith("New bridges count from the next connect.", bench.Bridges.Ui.Reconnects, StringComparison.Ordinal);
     }
 
     /// <summary>#71: a front that is switched off is not used, so it does not count.</summary>

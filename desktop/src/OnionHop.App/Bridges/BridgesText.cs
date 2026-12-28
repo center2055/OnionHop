@@ -60,7 +60,7 @@ internal static class BridgesText
         return $"{headline}. {sentence}";
     }
 
-    /// <summary>Every change of a list that is in use, and otherwise only the button that makes Home use it.</summary>
+    /// <summary>With the own list in use the bridge that goes away, and otherwise only the button that makes Home use the list.</summary>
     private static string WhatReconnects(BridgesCase page, Texts texts)
     {
         if (!page.HasConnection) return "";

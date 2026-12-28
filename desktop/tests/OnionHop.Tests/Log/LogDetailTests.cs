@@ -72,6 +72,40 @@ public sealed class LogDetailTests : SessionTests
         Assert.False(output.Lines.TryRead(out _));
     }
 
+    /// <summary>Tor's own words, from a start with bridges on a real computer.</summary>
+    [Theory]
+    [InlineData("[notice] Bridge 'x' has both an IPv4 and an IPv6 address.  Will prefer using its IPv6 address ([2001:db8::7]:443) based on the configured Bridge address.")]
+    [InlineData("[notice] new bridge descriptor 'x' (cached): $0123456789ABCDEF0123456789ABCDEF01234567~x at 192.0.2.7 and [2001:db8::7]")]
+    [InlineData(@"[warn] Path for GeoIPv6File (..\tor\geoip6) is relative and will resolve to C:\Users\Jane Doe\OnionHop\tor\geoip6. Is this what you wanted?")]
+    [InlineData(@"[warn] Path for DataDirectory (.) is relative and will resolve to C:\Users\Jane Doe\OnionHop\tor-data-4. Is this what you wanted?")]
+    public void Lines_that_say_nothing_to_anybody_are_only_among_the_details(string line)
+    {
+        using var detail = new LogDetail(new FakeTimeProvider());
+        var log = new List<string>();
+        var output = new EngineOutput("Tor", "listens on ", new LineFilter(new EngineFolders("engines"), null, []), log.Add, detail);
+        output.Take($"Oct 03 14:03:02.000 {line}");
+        Assert.Empty(log);
+
+        detail.Set(true);
+        output.Take($"Oct 03 14:03:02.000 {line}");
+        Assert.Single(log);
+
+        // Or it would be given as the reason why Tor has ended.
+        Assert.Empty(output.LastLines);
+    }
+
+    [Theory]
+    [InlineData("[warn] Path for DataDirectory is not a folder")]
+    [InlineData("[warn] Our clock is 3 hours behind the time published in the consensus network status document")]
+    [InlineData("[notice] Bootstrapped 14% (handshake): Handshaking with a relay")]
+    [InlineData("[warn] Proxy Client: unable to connect OR connection (handshaking (proxy)) with 192.0.2.7:443 (\"general SOCKS server failure\")")]
+    public void Every_other_line_is_in_the_log(string line)
+    {
+        var log = new List<string>();
+        new EngineOutput("Tor", "listens on ", new LineFilter(new EngineFolders("engines"), null, []), log.Add).Take(line);
+        Assert.Single(log);
+    }
+
     /// <summary>It answers and says with an event what it has heard.</summary>
     private static ScriptedAnswer Hears(string level) => new(
         $"SETCONF Log=\"{level} stdout\"", $"250 OK\r\n650 STATUS_CLIENT WARN BOOTSTRAP PROGRESS=100 TAG=done SUMMARY=\"x\" WARNING=\"heard {level}\" REASON=CLOCK_SKEW\r\n");

@@ -169,7 +169,7 @@ public sealed class RelaysPageTests
     {
         await using var bench = await ShowAsync();
         bench.Tell(Homes.Connected(isDirect: true));
-        bench.Connection.NotTaken = new Reason(ReasonCode.PinnedExitUnavailable);
+        bench.Connection.WhyNot = _ => new Reason(ReasonCode.PinnedExitUnavailable);
         Click(bench, "CountryList", "AZ");
         bench.Settle();
         Assert.EndsWith("The connection goes on as before.", Page(bench).Notice, StringComparison.Ordinal);

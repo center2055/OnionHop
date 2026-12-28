@@ -245,7 +245,7 @@ public sealed class HomeViewModelTests
     {
         await using var bench = await OpenAsync();
         bench.Tell(Homes.Connected());
-        bench.Connection.NotTaken = new Reason(ReasonCode.NotInThisVersion);
+        bench.Connection.WhyNot = _ => new Reason(ReasonCode.NotInThisVersion);
 
         bench.Home.Choices.Mode = CoverageMode.Computer;
         bench.Settle();
@@ -253,12 +253,12 @@ public sealed class HomeViewModelTests
         Assert.EndsWith("The connection goes on as before.", bench.Home.Ui.Sentence, StringComparison.Ordinal);
 
         // Only newer choices count, so this says nothing about the connection.
-        bench.Connection.NotTaken = new Reason(ReasonCode.Canceled);
+        bench.Connection.WhyNot = _ => new Reason(ReasonCode.Canceled);
         bench.Home.Choices.Exit = "SE";
         bench.Settle();
         Assert.EndsWith("The connection goes on as before.", bench.Home.Ui.Sentence, StringComparison.Ordinal);
 
-        bench.Connection.NotTaken = null;
+        bench.Connection.WhyNot = _ => null;
         bench.Home.Choices.Mode = CoverageMode.Browser;
         bench.Settle();
         Assert.Equal("Websites see the address of the exit, not yours.", bench.Home.Ui.Sentence);
@@ -272,14 +272,20 @@ public sealed class HomeViewModelTests
         bench.Tell(Homes.Connected());
         Assert.EndsWith("Your website rules do not count in this mode.", bench.Home.Ui.Note, StringComparison.Ordinal);
 
-        bench.Connection.NotTaken = new Reason(ReasonCode.NotInThisVersion);
+        bench.Connection.WhyNot = _ => new Reason(ReasonCode.NotInThisVersion);
         bench.Home.Choices.Mode = CoverageMode.Computer;
         bench.Settle();
         Assert.EndsWith("Your website rules do not count in this mode.", bench.Home.Ui.Note, StringComparison.Ordinal);
 
-        bench.Connection.NotTaken = null;
+        // Another choice goes to the connection without the one that it has refused.
+        bench.Connection.WhyNot = _ => null;
         bench.Home.Choices.Exit = "SE";
         bench.Settle();
+        Assert.EndsWith("Your website rules do not count in this mode.", bench.Home.Ui.Note, StringComparison.Ordinal);
+
+        bench.Home.IsProtected = false;
+        bench.Settle();
+        Assert.IsType<Coverage.WholeComputer>(bench.Connection.Request!.Coverage);
         Assert.DoesNotContain("do not count", bench.Home.Ui.Note, StringComparison.Ordinal);
     }
 
@@ -288,7 +294,7 @@ public sealed class HomeViewModelTests
     {
         await using var bench = await OpenAsync();
         bench.Tell(Homes.Connected());
-        bench.Connection.NotTaken = new Reason(ReasonCode.CountryHasNoExit);
+        bench.Connection.WhyNot = _ => new Reason(ReasonCode.CountryHasNoExit);
         bench.Home.Choices.Exit = "SE";
         bench.Settle();
         Assert.Equal("No exit in this country right now. The connection goes on as before.", bench.Home.Ui.Sentence);

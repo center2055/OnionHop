@@ -73,8 +73,10 @@ internal sealed class RunningApp : IDisposable
     private StartWithComputer _autoStart;
     private Task _autoStartWritten = Task.CompletedTask;
     private CoverageMode _coverage;
+    private StandingWishes _wishes;
     private bool _isOnlyBrowser;
     private bool _wasOff = true;
+    private RouteInfo _route = RouteInfo.Unknown;
     private Task? _end;
     private Snapshot _told;
 
@@ -83,6 +85,7 @@ internal sealed class RunningApp : IDisposable
         _parts = parts;
         var settings = Settings;
         (_autoStart, _coverage) = (settings.Get(SettingsRegistry.StartWithComputer), settings.Get(SettingsRegistry.Coverage));
+        _wishes = new StandingWishes(Wanted, []);
         _look = new AppLook(app, settings);
         _source = SnapshotSource.Of(parts.Connection, parts.Time, Later);
         _told = parts.Connection.Current;
@@ -127,6 +130,8 @@ internal sealed class RunningApp : IDisposable
     public UpdateWatch Updates { get; }
 
     private AppSettings Settings => _parts.Data.Settings.Current;
+
+    private Wish Wanted => new(_isOnlyBrowser ? Settings.With(SettingsRegistry.Coverage, CoverageMode.Browser) : Settings, _parts.Data.Bridges.Current);
 
     /// <summary>Shows itself first and connects then, so that nobody waits for a window.</summary>
     /// <param name="isInTray">Nobody has asked for the window. Without a tray it is at least in the bar with the other windows.</param>
@@ -220,7 +225,7 @@ internal sealed class RunningApp : IDisposable
     {
         try
         {
-            return Diary.Of(Settle().Request);
+            return Diary.Of(Settle(Wanted).Request);
         }
         catch (ReasonException error)
         {
@@ -295,18 +300,15 @@ internal sealed class RunningApp : IDisposable
     private ConnectionRequest RequestOnce(bool onlyBrowser)
     {
         _isOnlyBrowser = onlyBrowser;
+        _wishes = new StandingWishes(Wanted, []);
         TellNotTaken(null);
-        var settled = Settle();
+        var settled = Settle(Wanted);
         _parts.Log(Diary.Of(settled.Request));
         TellUnused(settled);
         return settled.Request;
     }
 
-    private SettledRequest Settle()
-    {
-        var settings = _isOnlyBrowser ? Settings.With(SettingsRegistry.Coverage, CoverageMode.Browser) : Settings;
-        return RequestFrom.Settings(settings, _parts.Data.Bridges.Current, _parts.Cards);
-    }
+    private SettledRequest Settle(Wish wish) => RequestFrom.Settings(wish.Settings, wish.Own, _parts.Cards);
 
     private void TellUnused(SettledRequest settled)
     {
@@ -330,12 +332,16 @@ internal sealed class RunningApp : IDisposable
         else Window.WindowState = WindowState.Minimized;
     }
 
-    /// <summary>Only after a wish to disconnect. Whoever sees a failure needs what happened before it.</summary>
     private void OnStateChanged(Snapshot now)
     {
+        // Only after a wish to disconnect. Whoever sees a failure needs what happened before it.
         var isOff = now.State is ConnectionState.Off;
         if (isOff && !_wasOff && Settings.Get(SettingsRegistry.ClearOnDisconnect)) _logs.Forget();
         _wasOff = isOff;
+
+        if (now.Route == _route) return;
+        _route = now.Route;
+        if (Settings.Get(SettingsRegistry.Bridges) == BridgeUse.Own && _wishes.IsThroughGone(_parts.Data.Bridges.Current, now.Route)) ApplyToConnection(Settings);
     }
 
     private void OnSettingsChanged() => Dispatcher.UIThread.Post(() =>
@@ -362,12 +368,16 @@ internal sealed class RunningApp : IDisposable
         _autoStartWritten = Task.Run(() => WriteAutoStartAsync(before, choice));
     }
 
-    /// <summary>With "only my browser this time" the list marks another line. Whoever takes that one changes no setting, but means it.</summary>
+    /// <summary>
+    /// The list can mark a line that the connection does not follow: with "only my browser this time", and after a no to the
+    /// question for admin rights. Whoever takes that line again changes no setting, but means it.
+    /// </summary>
     private void OnModeTaken()
     {
         var settings = Settings;
-        if (!_isOnlyBrowser || _coverage != settings.Get(SettingsRegistry.Coverage)) return;
+        if (_coverage != settings.Get(SettingsRegistry.Coverage) || !(_isOnlyBrowser || _wishes.Why is not null)) return;
         _isOnlyBrowser = false;
+        _wishes = _wishes with { Refused = [] };
         ApplyToConnection(settings);
     }
 
@@ -380,25 +390,40 @@ internal sealed class RunningApp : IDisposable
         if (_source.Current.State is not (ConnectionState.Off or ConnectionState.Failed or ConnectionState.Disconnecting)) _ = ApplyAsync();
     }
 
+    /// <summary>What the connection refuses is left out, and then it is asked for the rest. So a refused mode does not keep back another exit.</summary>
     private async Task ApplyAsync()
     {
-        Reason? refusal;
-        try
+        Wish? last = null;
+        while (true)
         {
-            var settled = Settle();
-            refusal = await _parts.Connection.ApplyAsync(settled.Request);
-            if (refusal is null) TellUnused(settled);
-        }
-        catch (ReasonException error)
-        {
-            // The new settings do not fit together, so the connection has never heard of them.
-            refusal = error.Reason;
+            var wanted = Wanted;
+            var wish = _wishes.Next(wanted, _source.Current);
+            if (last is not null && (wish == last || wish == _wishes.Taken)) break;
+            last = wish;
+
+            Reason? refusal;
+            try
+            {
+                var settled = Settle(wish);
+                refusal = await _parts.Connection.ApplyAsync(settled.Request);
+                if (refusal is null) TellUnused(settled);
+            }
+            catch (ReasonException error)
+            {
+                // The new settings do not fit together, so the connection has never heard of them.
+                _parts.Log($"The connection goes on without the new settings: {error.Reason}");
+                TellNotTaken(error.Reason);
+                return;
+            }
+
+            // A newer change has taken its place, and that one is answered too.
+            if (refusal?.Code == ReasonCode.Canceled) return;
+            _wishes = _wishes.Answered(wanted, wish, refusal);
+            if (refusal is null) break;
+            _parts.Log($"The connection goes on without the new settings: {refusal}");
         }
 
-        // A newer change has taken its place, and that one is answered too.
-        if (refusal?.Code == ReasonCode.Canceled) return;
-        if (refusal is not null) _parts.Log($"The connection goes on without the new settings: {refusal}");
-        TellNotTaken(refusal);
+        TellNotTaken(_wishes.Why);
     }
 
     /// <summary>On both pages, because on both of them it can have been changed.</summary>

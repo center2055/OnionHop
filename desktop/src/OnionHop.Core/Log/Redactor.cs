@@ -81,7 +81,8 @@ public sealed partial class Redactor
         text = HardwareAddress().Replace(text, Hidden);
         text = Address6().Replace(text, found => IsAddress6(found.Groups[1].Value) ? Address : found.Value);
         text = Address4().Replace(text, found => IsHarmless(found.Groups[1].Value) ? found.Value : Address);
-        return HostName().Replace(text, found => IsPublic(found.Value) || IsName(found.Value, found.Groups[1].Value) ? found.Value : Host);
+        text = HostName().Replace(text, found => IsPublic(found.Value) || IsName(found.Value, found.Groups[1].Value) ? found.Value : Host);
+        return PortBehind().Replace(text, "$1");
     }
 
     /// <summary>Tells an address from a time of day, which has colons too.</summary>
@@ -187,6 +188,10 @@ public sealed partial class Redactor
         @"(\p{L}[\p{L}\p{M}\p{N}\u200C\u200D-]*[\p{L}\p{M}\p{N}])(?![\p{L}\p{M}\p{N}_-])",
         Plain, Patience)]
     private static partial Regex HostName();
+
+    /// <summary>The port of a bridge is often a strange number, and together with the country enough to find it.</summary>
+    [GeneratedRegex(@"(?:\[(?=\[\w+\]\]))?(\[(?:ip|host|onion|relay|hidden)\])\]?(?::\d{1,5}(?!\w)| \(port \d{1,5}\))", Plain, Patience)]
+    private static partial Regex PortBehind();
 
     [GeneratedRegex("^(?:exe|dll|json|toml|txt|log|tmp|lock|yml|cs|conf|dylib|plist|desktop|service|cmd|v4-new|appimage)$", AnyCase, Patience)]
     private static partial Regex FileEnding();

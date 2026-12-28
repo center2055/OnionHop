@@ -273,13 +273,6 @@ internal sealed partial class BridgesViewModel : ObservableObject, IDisposable
     private async Task TestAsync(ImmutableArray<OwnBridge> bridges, TestLimits limits)
     {
         if (bridges.IsEmpty || _scanner.IsRunning) return;
-        if (_now is { Coverage: Coverage.WholeComputer, Tunnel: not TunnelCarrying.NotApplicable })
-        {
-            // Everything but obfs4 is asked by OnionHop itself, which the tunnel sends through Tor. There every bridge answers.
-            Say(texts => new Foot(texts["bridge.scanInTunnel"], []));
-            return;
-        }
-
         var isPublic = _isPublic;
         _news = null;
         var scan = _scanner.RunAsync([.. bridges.Select(bridge => bridge.Line!)], limits, isPublic);
