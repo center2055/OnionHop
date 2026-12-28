@@ -21,6 +21,9 @@ internal sealed class FakeScan(ImmutableArray<BridgeLine> asked, TestLimits limi
 
     public void IsSilent(int place) => Tell(new TestedBridge(Asked[place], TestAnswer.Silent));
 
+    /// <summary>Nobody could ask it, for example because the tunnel has made up the address of its website.</summary>
+    public void IsLeftOut(int place) => Tell(new TestedBridge(Asked[place], TestAnswer.NotAsked));
+
     /// <summary>Those that have said nothing were not asked any more.</summary>
     /// <param name="problem">What is wrong here.</param>
     /// <param name="inTunnel">Because the tunnel stands.</param>

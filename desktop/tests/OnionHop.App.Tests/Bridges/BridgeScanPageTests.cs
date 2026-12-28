@@ -110,6 +110,42 @@ public sealed class BridgeScanPageTests
         Assert.Equal(BridgeSamples.Five.All[3], own[3]);
     }
 
+    /// <summary>The page hears of it, so that nobody waits for it, but it is no result.</summary>
+    [AvaloniaFact]
+    public async Task A_stopped_scan_takes_no_result_from_a_bridge_that_it_could_not_ask()
+    {
+        await using var bench = await OpenAsync();
+        bench.Bridges.ScanCommand.Execute(null);
+        Answer(bench, scan => scan.Works(0, 30));
+        Answer(bench, scan => scan.IsLeftOut(2));
+        Assert.Equal("Tested: 1 of 5. Answers: 1.", bench.Bridges.Ui.ScanLine);
+
+        bench.Bridges.ScanCommand.Execute(null);
+        bench.Settle();
+
+        Assert.Equal((BridgeSamples.Five.All[0], 30), (bench.Data.Bridges.Current.All[0], bench.Data.Bridges.Current.All[4].Test!.Milliseconds));
+    }
+
+    /// <summary>"Use only these" means the ones that have answered this scan, and not those that did on another day.</summary>
+    [AvaloniaTheory]
+    [InlineData(true, "New bridges count from the next connect. Deleting, changing or switching off the one in use reconnects Tor.")]
+    [InlineData(false, "“Use only these” reconnects Tor for a moment.")]
+    public async Task The_button_after_a_scan_says_that_it_reconnects_if_the_bridge_in_use_gave_no_answer(bool hasAnswered, string words)
+    {
+        await using var bench = await OpenAsync();
+        bench.Data.Settings.Update(now => now.With(SettingsRegistry.Bridges, BridgeUse.Own));
+        bench.Home.PressCommand.Execute(null);
+        bench.Tell(BridgeSamples.Through(BridgeSamples.Five.All[0].Text));
+        bench.Bridges.ScanCommand.Execute(null);
+        Answer(bench, scan => scan.Works(0, 30));
+        if (hasAnswered) Answer(bench, scan => scan.Works(2, 40));
+        Answer(bench, scan => scan.End());
+
+        Assert.Equal(words, bench.Bridges.Ui.Reconnects);
+        Press(bench, BridgesAction.UseOnlyAnswering);
+        Assert.Equal(hasAnswered, bench.Connection.Request!.Bridges.Own.Contains(BridgeSamples.Five.All[0].Line!));
+    }
+
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]

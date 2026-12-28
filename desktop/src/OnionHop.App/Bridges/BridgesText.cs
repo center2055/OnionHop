@@ -17,11 +17,13 @@ namespace OnionHop.App.Bridges;
 /// <param name="Listed">How many bridges it has, also without the filter.</param>
 /// <param name="Scan">The one that runs, or the last one. Null: there was none.</param>
 /// <param name="News">What has just happened to the list. Null: nothing.</param>
-/// <param name="WayBefore">What Home used before that, if that has changed it.</param>
+/// <param name="Undo">Takes that back.</param>
+/// <param name="Answering">Those of the list that have answered the last scan.</param>
 /// <param name="Chosen">In the list.</param>
 /// <param name="IsCopied">Just now.</param>
 internal sealed record BridgesCase(
-    SystemKind System, Snapshot Now, AppSettings Settings, OwnBridges Own, bool IsPublic, int Listed, ScanState? Scan, Foot? News, BridgeUse? WayBefore, ImmutableArray<OwnBridge> Chosen, bool IsCopied)
+    SystemKind System, Snapshot Now, AppSettings Settings, OwnBridges Own, bool IsPublic, int Listed, ScanState? Scan, Foot? News, Undo? Undo,
+    ImmutableArray<OwnBridge> Answering, ImmutableArray<OwnBridge> Chosen, bool IsCopied)
 {
     public HomeCase Home => new(Now, Settings, new HomeFacts { System = System });
 
@@ -74,12 +76,13 @@ internal static class BridgesText
         bool TakesAway(BridgesAction action) => action switch
         {
             BridgesAction.UseOnlyChosen => !isOwnUsed || !page.Chosen.Any(IsInUse),
-            BridgesAction.UseOnlyAnswering => !isOwnUsed || !page.Own.All.Any(bridge => bridge.Test is { Worked: true } && IsInUse(bridge)),
-            BridgesAction.Undo => isOwnUsed && page.WayBefore is { } before && before != BridgeUse.Own,
+            BridgesAction.UseOnlyAnswering => !isOwnUsed || !page.Answering.Any(IsInUse),
+            BridgesAction.Undo => isOwnUsed && page.Undo is { } undo && (undo.Way is not (null or BridgeUse.Own) || TakesBridgeAway(undo.In(page.Own))),
             _ => false,
         };
 
         bool IsInUse(OwnBridge bridge) => bridge.Line is { } line && page.Now.Route.IsThrough(line);
+        bool TakesBridgeAway(OwnBridges next) => page.Own.Usable.Any(page.Now.Route.IsThrough) && !next.Usable.Any(page.Now.Route.IsThrough);
     }
 
     private static HomePick WayOf(BridgesCase page, Texts texts)

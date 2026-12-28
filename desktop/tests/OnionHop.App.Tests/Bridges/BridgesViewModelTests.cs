@@ -417,6 +417,25 @@ public sealed class BridgesViewModelTests
         Assert.Equal("“Use only this one” reconnects Tor for a moment.", bench.Bridges.Ui.Reconnects);
     }
 
+    [AvaloniaTheory]
+    [InlineData(true, "New bridges count from the next connect. Deleting, changing or switching off the one in use reconnects Tor.")]
+    [InlineData(false, "“Undo” reconnects Tor for a moment.")]
+    public async Task Undo_says_that_it_reconnects_if_it_takes_the_bridge_in_use_away(bool wasOnBefore, string words)
+    {
+        await using var bench = await OpenAsync(now => now.With(SettingsRegistry.Bridges, BridgeUse.Own));
+        var (first, second) = (BridgeSamples.Five.All[0], BridgeSamples.Five.All[2]);
+        if (!wasOnBefore) bench.Data.Bridges.Update(own => own.Only(new[] { first }.Identities()));
+        bench.Home.PressCommand.Execute(null);
+        bench.Tell(BridgeSamples.Through(first.Text));
+        bench.Bridges.Chosen.Select(1);
+        await PressAsync(bench, BridgesAction.UseOnlyChosen);
+        bench.Tell(BridgeSamples.Through(second.Text));
+
+        Assert.Equal(words, bench.Bridges.Ui.Reconnects);
+        await PressAsync(bench, BridgesAction.Undo);
+        Assert.Equal(wasOnBefore, bench.Connection.Request!.Bridges.Own.Contains(second.Line!));
+    }
+
     /// <summary>#71: a front that is switched off is not used, so it does not count.</summary>
     [AvaloniaFact]
     public async Task Only_front_addresses_in_use_are_counted()

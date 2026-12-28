@@ -83,18 +83,18 @@ internal sealed class BridgeScanner(IConnection connection, Store<AppSettings> s
     {
         if (!IsRunning) return;
         _results[tested.Bridge.Identity] = tested;
-        State = State! with { Tested = State.Tested + 1, Answered = State.Answered + (tested.Answer == TestAnswer.Works ? 1 : 0) };
+        State = State! with { Tested = State.Tested + (tested.Answer == TestAnswer.NotAsked ? 0 : 1), Answered = State.Answered + (tested.Answer == TestAnswer.Works ? 1 : 0) };
         told(tested.Bridge.Identity);
     }
 
     /// <summary>
     /// After a stop nobody has looked whether there is a network at all, or whether a firewall holds back the bridge program.
-    /// So a silent bridge only counts beside one of its kind that answers.
+    /// So a silent bridge only counts beside one of its kind that answers. Who was not asked keeps the last result.
     /// </summary>
     private Dictionary<string, LastTest> CertainOnes()
     {
         var found = _results.Values.OfType<TestedBridge>().ToList();
         var alive = found.Where(tested => tested.Answer == TestAnswer.Works).Select(tested => tested.Bridge.Transport).ToHashSet();
-        return found.Where(tested => alive.Contains(tested.Bridge.Transport)).ToDictionary(tested => tested.Bridge.Identity, tested => tested.ToKeep(time.GetUtcNow())!);
+        return found.Where(tested => tested.Answer != TestAnswer.NotAsked && alive.Contains(tested.Bridge.Transport)).ToDictionary(tested => tested.Bridge.Identity, tested => tested.ToKeep(time.GetUtcNow())!);
     }
 }
