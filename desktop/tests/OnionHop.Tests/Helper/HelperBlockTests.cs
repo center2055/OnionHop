@@ -486,6 +486,10 @@ public sealed class HelperBlockTests
         await lab.StartBlockedAsync(closed);
         await lab.StartBlockedAsync();
         Assert.False(lab.Computer.Block.IsHomeOfMachinesClosed);
+
+        // A machine is no chosen program, so it goes on like all the others.
+        await lab.StartBlockedAsync(SomeApps() with { AllowLocalNetwork = false });
+        Assert.False(lab.Computer.Block.IsHomeOfMachinesClosed);
     }
 
     [Fact]
