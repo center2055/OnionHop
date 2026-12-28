@@ -88,6 +88,24 @@ jobs:
         timeout-minutes: 15
         run: desktop/ci/app-pages.ps1
 
+      # The same files that the steps before have used, for people who try the window.
+      - name: Pack the window
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: bash
+        timeout-minutes: 5
+        run: bash desktop/ci/window-archive.sh
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          name: window-win-x64
+          path: desktop/artifacts/window
+          if-no-files-found: ignore
+          retention-days: 14
+
       # On its own, so that it is there even if the step before ran out of time.
       - name: Summary
         if: always()

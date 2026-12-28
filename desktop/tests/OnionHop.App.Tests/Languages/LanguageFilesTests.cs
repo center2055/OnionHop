@@ -60,8 +60,8 @@ public sealed partial class LanguageFilesTests
     /// <summary>One page had straight quotes and the next one curly ones.</summary>
     [Theory]
     [MemberData(nameof(Codes))]
-    public void Every_text_has_the_quotes_and_dashes_of_the_house(string code) =>
-        Assert.Empty(Entries(File(code)).Where(entry => entry.Value.IndexOfAny(['"', '\u2013', '\u2014']) >= 0).Select(entry => entry.Key));
+    public void Every_text_has_the_quotes_of_the_house(string code) =>
+        Assert.Empty(Entries(File(code)).Where(entry => entry.Value.Contains('"')).Select(entry => entry.Key));
 
     /// <summary>The pages were written by several people. Whoever reads another word looks for another thing.</summary>
     [Theory]

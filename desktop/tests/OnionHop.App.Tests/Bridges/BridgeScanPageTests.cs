@@ -159,6 +159,23 @@ public sealed class BridgeScanPageTests
         Assert.False(bench.Bridges.Ui.IsPublic);
     }
 
+    /// <summary>The key for it works in every list. In the public one the same line can stand that somebody has at home.</summary>
+    [AvaloniaFact]
+    public async Task Among_public_bridges_nothing_of_the_own_ones_can_be_deleted()
+    {
+        await using var bench = await OpenPublicAsync();
+        Answer(bench, scan => scan.Works(0, 60));
+        Answer(bench, scan => scan.End());
+        bench.Data.Bridges.Update(own => own.Add([bench.Bridges.Rows[0].Bridge]));
+        bench.Settle();
+        bench.Bridges.Chosen.Select(0);
+
+        bench.Bridges.DeleteChosenCommand.Execute(null);
+
+        Assert.True(bench.Bridges.Ui.IsPublic);
+        Assert.Single(bench.Data.Bridges.Current.All);
+    }
+
     [AvaloniaFact]
     public async Task Newly_loaded_lists_keep_what_the_search_has_found()
     {
