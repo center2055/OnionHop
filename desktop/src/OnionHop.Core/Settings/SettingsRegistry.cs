@@ -17,7 +17,6 @@ public static class SettingsRegistry
 
     public static Setting<CoverageMode> Coverage { get; } = new("coverage.mode", Forms.Word<CoverageMode>(), CoverageMode.Browser)
     {
-        IsSimple = true,
         FromV3 = OldRules.Coverage,
     };
 
@@ -43,19 +42,16 @@ public static class SettingsRegistry
 
     public static Setting<bool> ConnectAtStart { get; } = new("start.connect", Forms.Switch, false)
     {
-        IsSimple = true,
         FromV3 = old => old.Switch("AutoConnect"),
     };
 
     public static Setting<StartWithComputer> StartWithComputer { get; } = new("start.withComputer", Forms.Word<StartWithComputer>(), Settings.StartWithComputer.Off)
     {
-        IsSimple = true,
         FromV3 = OldWords.StartWithComputer,
     };
 
     public static Setting<bool> CloseToTray { get; } = new("window.closeToTray", Forms.Switch, true)
     {
-        IsSimple = true,
         FromV3 = old => old.Switch("MinimizeToTray"),
     };
 
@@ -67,20 +63,17 @@ public static class SettingsRegistry
     public static Setting<string?> Language { get; } =
         new("look.language", Forms.OrAutoText(Forms.Language), (string?)null)
         {
-            IsSimple = true,
             FromV3 = OldWords.Language,
         };
 
     public static Setting<Theme> Theme { get; } = new("look.theme", Forms.Word<Theme>(), Settings.Theme.System)
     {
-        IsSimple = true,
         FromV3 = OldWords.Theme,
     };
 
     /// <summary>In percent.</summary>
     public static Setting<int> TextSize { get; } = new("look.textSize", Forms.OneOf(100, 125, 150), 100)
     {
-        IsSimple = true,
         FromV3 = OldWords.TextSize,
     };
 
@@ -93,7 +86,6 @@ public static class SettingsRegistry
     /// <summary>On for new users. It only counts for apps and the whole computer.</summary>
     public static Setting<bool> Block { get; } = new("protection.block", Forms.Switch, true)
     {
-        IsSimple = true,
         FromV3 = old => old.Switch("KillSwitchEnabled"),
     };
 
@@ -111,7 +103,6 @@ public static class SettingsRegistry
 
     public static Setting<BridgeUse> Bridges { get; } = new("bridges.use", Forms.Word<BridgeUse>(), BridgeUse.Automatic)
     {
-        IsSimple = true,
         FromV3 = OldBridgeChoice.Use,
     };
 
@@ -155,7 +146,6 @@ public static class SettingsRegistry
 
     public static Setting<string?> ExitCountry { get; } = new("route.exitCountry", Forms.OrAutoText(Forms.Country), (string?)null)
     {
-        IsSimple = true,
         FromV3 = old => OldWords.Country(old, "SelectedLocation"),
     };
 
@@ -201,7 +191,6 @@ public static class SettingsRegistry
 
     public static Setting<bool> ShareLan { get; } = new("sharing.lan", Forms.Switch, false)
     {
-        IsSimple = true,
         FromV3 = old => old.Switch("AllowLanProxyAccess"),
     };
 
@@ -284,7 +273,6 @@ public static class SettingsRegistry
 
     public static Setting<bool> UpdateNotice { get; } = new("updates.notify", Forms.Switch, true)
     {
-        IsSimple = true,
         FromV3 = OldWords.UpdateNotice,
     };
 

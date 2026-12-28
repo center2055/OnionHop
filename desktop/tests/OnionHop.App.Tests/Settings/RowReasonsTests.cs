@@ -145,6 +145,20 @@ public sealed class RowReasonsTests
         Assert.Null(WhyNot(RowId.Fronts, New.With(SettingsRegistry.Bridges, BridgeUse.Snowflake)));
     }
 
+    /// <summary>It is on for everybody from the start, and until step 19 nothing blocks.</summary>
+    [Theory]
+    [InlineData(true, false, "nothing is blocked")]
+    [InlineData(true, true, "Nothing leaves without Tor")]
+    [InlineData(false, false, "can get past Tor")]
+    public void The_row_of_the_block_promises_only_a_block_that_stands(bool isOn, bool stands, string words)
+    {
+        var settings = New.With(SettingsRegistry.Coverage, CoverageMode.Computer).With(SettingsRegistry.Block, isOn);
+        var facts = Facts with { Connection = ConnectionFacts.Of(Snapshot.Off with { TrafficBlocked = stands }, 9050) };
+
+        var row = SettingsTable.Rows.Single(row => row.Id == RowId.Block);
+        Assert.Contains(words, SettingsText.Of(row, settings, facts, Texts.Of(Language.English)).Hint, StringComparison.Ordinal);
+    }
+
     private static ConnectionRequest RequestOf(AppSettings settings) => RequestFrom.Settings(settings, OwnBridges.Empty, () => [Card]).Request;
 
     private static string? WhyNot(RowId row, AppSettings settings, SystemKind system = SystemKind.Windows) =>

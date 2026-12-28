@@ -12,9 +12,6 @@ public abstract class Setting(string key)
 {
     public string Key { get; } = key;
 
-    /// <summary>Stands on the first settings page. All others are only in "All settings".</summary>
-    public bool IsSimple { get; init; }
-
     /// <summary>Is kept in a file of its own and never shown in a report, an export or a log.</summary>
     public bool IsSecret { get; init; }
 

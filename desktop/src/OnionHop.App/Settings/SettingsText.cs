@@ -75,6 +75,7 @@ internal static class SettingsText
             RowId.Bridges => HomePicks.HintOf(settings.Get(SettingsRegistry.Bridges), texts),
             RowId.ExitCountry => texts[settings.Get(SettingsRegistry.ExitCountry) is null && settings.Get(SettingsRegistry.ExitRelay) is null ? "exit.autoHint" : "exit.hint"],
             RowId.SystemProxy => texts.Say(row.Hint!, place),
+            RowId.Block => HomePicks.BlockHint(settings.Get(SettingsRegistry.Block), facts.Connection.IsBlocked, texts),
             RowId.ShareLan when settings.Get(SettingsRegistry.ShareLan) && facts.Connection.Ports is null => Sentences(texts[row.Hint!], texts["settings.shareLater"]),
             RowId.Engine => texts[settings.Get(SettingsRegistry.Engine) == TorEngineKind.Classic ? "settings.classicTorHint" : "settings.artiHopHint"],
             RowId.Fronts when settings.Get(SettingsRegistry.AmpCache) => Sentences(texts[row.Hint!], texts["settings.ampFront"]),

@@ -85,19 +85,8 @@ public sealed class SettingsRegistryTests
         Assert.Equal(expected.ReplaceLineEndings("\n"), string.Join('\n', actual));
     }
 
-    /// <summary>Tor-only and the language with the text size complete the first page.</summary>
     [Fact]
-    public void The_first_page_stays_short()
-    {
-        string[] first =
-        [
-            "coverage.mode", "start.connect", "start.withComputer", "window.closeToTray", "look.language", "look.theme", "look.textSize",
-            "protection.block", "bridges.use", "route.exitCountry", "sharing.lan", "updates.notify",
-        ];
-
-        Assert.Equal(first, SettingsRegistry.All.Where(setting => setting.IsSimple).Select(setting => setting.Key));
-        Assert.Equal([SettingsRegistry.UpstreamLogin], SettingsRegistry.All.Where(setting => setting.IsSecret));
-    }
+    public void Only_the_login_of_the_proxy_is_kept_apart() => Assert.Equal([SettingsRegistry.UpstreamLogin], SettingsRegistry.All.Where(setting => setting.IsSecret));
 
     [Theory]
     [MemberData(nameof(EverySystem))]

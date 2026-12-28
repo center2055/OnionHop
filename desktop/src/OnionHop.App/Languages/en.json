@@ -580,7 +580,7 @@
   "settings.ownBridges": "Your own bridges",
   "settings.ownBridgesHint": "Paste bridge lines, one per line.",
   "settings.bridgeType": "Bridge type",
-  "settings.bridgeTypeHint": "This kind is tried first.",
+  "settings.bridgeTypeHint": "This type is tried first.",
   "settings.fronts": "Your own front addresses",
   "settings.frontsHint": "SNI. For bridges that hide behind a known website.",
   "settings.ampCache": "Snowflake through the AMP cache",

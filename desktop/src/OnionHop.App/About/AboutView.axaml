@@ -32,7 +32,8 @@
     <StackPanel IsVisible="{Binding Sheet, Converter={x:Static ObjectConverters.IsNull}}" Spacing="{DynamicResource PageGap}">
       <Border Classes="card">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20">
-          <Viewbox Width="88">
+          <!-- A sign that everybody knows is not turned round in Persian. -->
+          <Viewbox Width="88" FlowDirection="LeftToRight">
             <Canvas Name="Logo" Width="320" Height="300">
               <Path Classes="layer" Data="M156 24C156 56 186 68 212 86C250 110 274 140 274 176C274 236 222 282 160 282C98 282 46 236 46 176C46 140 70 110 108 86C134 68 156 56 156 24" />
               <Path Classes="layer" Data="M77 176A83 83 0 1 1 243 176A83 83 0 1 1 77 176" />

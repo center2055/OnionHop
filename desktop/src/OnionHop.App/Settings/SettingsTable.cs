@@ -64,7 +64,7 @@ internal static class SettingsTable
         new(RowId.TorIpv6, SettingsGroup.Tor, RowKind.List, "settings.relayIpv6", null, All.TorIpv6) { Counts = Counts.ReconnectsTor },
         new(RowId.TorPadding, SettingsGroup.Tor, RowKind.List, "settings.padding", null, All.TorPadding) { Counts = Counts.ReconnectsTor },
 
-        new(RowId.Block, SettingsGroup.Tunnel, RowKind.Switch, "protect.block", "protect.blockHint", All.Block),
+        new(RowId.Block, SettingsGroup.Tunnel, RowKind.Switch, "protect.block", null, All.Block),
         new(RowId.HomeNetwork, SettingsGroup.Tunnel, RowKind.Switch, "settings.homeNetwork", "settings.homeNetworkHint", All.HomeNetwork),
         new(RowId.TunnelStack, SettingsGroup.Tunnel, RowKind.List, "settings.stack", null, All.TunnelStack),
         new(RowId.TunnelMtu, SettingsGroup.Tunnel, RowKind.Field, "settings.packetSize", null, All.TunnelMtu),

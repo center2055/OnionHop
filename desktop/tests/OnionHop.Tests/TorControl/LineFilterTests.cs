@@ -63,5 +63,5 @@ public sealed class LineFilterTests
     }
 
     private static LineFilter Filter() => new(
-        new EngineFolders(Root), Proxy, [Starts.Obfs4, Starts.WebTunnel, Starts.Snowflake, Sample.Line($"obfs4 [2001:db8::44]:8443 {Starts.Print} cert=OTHER iat-mode=0")]);
+        new EngineFolders(Root), Proxy, [Starts.Obfs4, Starts.WebTunnel, Starts.Snowflake, Sample.Line($"[2001:db8::44]:8443 {Starts.Print}")]);
 }

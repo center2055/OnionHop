@@ -34,10 +34,13 @@ internal sealed record SettingsFacts(SystemKind System, UpdateChannel Usual)
 /// <param name="Ports">Where Tor can be reached now.</param>
 internal sealed record ConnectionFacts(bool IsOn, int? TakenPort, LocalPorts? Ports)
 {
+    /// <summary>The block stands, so nothing leaves past Tor.</summary>
+    public bool IsBlocked { get; init; }
+
     public static ConnectionFacts Of(Snapshot now, int socksPort) => new(
         now.State is not (ConnectionState.Off or ConnectionState.Failed or ConnectionState.Disconnecting),
 
         // Only Tor needs its port, and it has the one of the settings. The HTTP port takes another one by itself (#28).
         now.State is ConnectionState.Failed { Report.Main.Code: ReasonCode.PortBusy } ? socksPort : null,
-        now.Ports);
+        now.Ports) { IsBlocked = now.TrafficBlocked };
 }

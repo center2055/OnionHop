@@ -23,6 +23,7 @@ internal class AppWindow : Window
         Content = _layers;
         Follow();
         look.PropertyChanged += OnLookChanged;
+        _ = new KeyboardReturn(this);
         PropertyChanged += (_, change) =>
         {
             if (change.Property == ClientSizeProperty) Fit(ClientSize);
