@@ -27,7 +27,7 @@ internal static class WindowsHelper
         using var folder = new HelperFolder(places.HelperData, computer, TimeProvider.System);
         var core = new CoreFolder(
             places.Core, ProtectedFolders.ThisVersion, Path.Combine(AppContext.BaseDirectory, TrustedPrograms.Folder), TrustedPrograms.Of(SystemInVersions), ProtectedFolders.TunnelProgramName, computer);
-        using var session = new HelperSession(app, start.Code, folder, core, new SystemParts(computer, new WindowsBlock(tools), new WindowsPrograms(), TimeProvider.System));
+        using var session = new HelperSession(app, start.Code, folder, core, new SystemParts(computer, new WindowsBlock(tools), new WindowsPrograms(), new WindowsFirewall(tools), TimeProvider.System));
         await session.RunAsync(AppEndsAsync(start.App)).ConfigureAwait(false);
     }
 

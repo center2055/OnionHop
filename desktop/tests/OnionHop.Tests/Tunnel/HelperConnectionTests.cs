@@ -6,7 +6,7 @@ namespace OnionHop.Tests.Tunnel;
 
 public sealed class HelperConnectionTests
 {
-    private static readonly HelperState State = new(TunnelState.Running, BlockState.Damaged, BlocksOnlyApps: true, TorOnly: false);
+    private static readonly HelperState State = new(TunnelState.Running, BlockState.Damaged, BlocksOnlyApps: true, TorOnly: TorOnlyState.Off);
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 

@@ -38,7 +38,10 @@ public abstract record HelperCommand
     /// </summary>
     public sealed record TorReady(bool Ready) : HelperCommand;
 
-    /// <summary>Windows only: the firewall lets no program out but these.</summary>
+    /// <summary>
+    /// Windows only: the firewall lets no program out but these, also without a connection and after a restart. Again while it
+    /// is on: takes these programs instead of the ones before.
+    /// </summary>
     public sealed record SetTorOnly(bool On, ImmutableArray<string> EnginePaths) : HelperCommand;
 
     /// <summary>Undo what an earlier session has left behind.</summary>

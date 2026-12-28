@@ -17,13 +17,15 @@ internal sealed class FakeComputer : IComputer
 
     private const string Fatal = "FATAL[0000] start service: start inbound/tun[tun-in]: configure tun interface: ";
 
-    public FakeComputer() => (Block, Programs) = (new FakeBlock(this), new FakePrograms());
+    public FakeComputer() => (Block, Programs, Firewall) = (new FakeBlock(this), new FakePrograms(), new FakeFirewall(Calls));
 
     public CallLog Calls { get; } = new();
 
     public FakeBlock Block { get; }
 
     public FakePrograms Programs { get; }
+
+    public FakeFirewall Firewall { get; }
 
     public TunnelSystem System => OperatingSystem.IsWindows() ? TunnelSystem.Windows : OperatingSystem.IsMacOS() ? TunnelSystem.MacOS : TunnelSystem.Linux;
 

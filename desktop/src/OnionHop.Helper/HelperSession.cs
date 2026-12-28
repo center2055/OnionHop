@@ -21,6 +21,7 @@ internal sealed class HelperSession : IDisposable
     private readonly TimeProvider _time;
     private readonly CleanUp _cleanUp;
     private readonly BlockKeeper _blocks;
+    private readonly TorOnlyKeeper _torOnly;
     private readonly TunnelRunner _tunnel;
     private readonly Channel<HelperEvent> _toApp = Channel.CreateUnbounded<HelperEvent>();
     private readonly Channel<Work> _work = Channel.CreateUnbounded<Work>();
@@ -28,15 +29,19 @@ internal sealed class HelperSession : IDisposable
     private readonly CancellationTokenSource _gone = new();
     private CancellationTokenSource _replaced = new();
 
+    /// <summary>What the app has heard last.</summary>
+    private HelperState? _said;
+
     public HelperSession(HelperConnection app, string code, HelperFolder folder, CoreFolder core, SystemParts system)
     {
         (_app, _code, _folder, _time) = (app, code, folder, system.Time);
         _cleanUp = new CleanUp(folder, core, system.Computer, system.Time);
         _blocks = new BlockKeeper(system.Block, system.Programs, core, folder, Say, SayState);
-        _tunnel = new TunnelRunner(system, folder, core, _cleanUp, _blocks, Say, SayState, ended => Add(null, ended));
+        _torOnly = new TorOnlyKeeper(system.Firewall, core, system.Time, Say);
+        _tunnel = new TunnelRunner(system, folder, core, _cleanUp, _blocks, _torOnly, Say, SayState, ended => Add(null, ended));
     }
 
-    private HelperState State => new(_tunnel.State, _blocks.State, _blocks.OnlyApps, TorOnly: false);
+    private HelperState State => new(_tunnel.State, _blocks.State, _blocks.OnlyApps, _torOnly.State);
 
     /// <summary>Returns when the app is gone or has said Quit, and nothing of the tunnel is left. The block stays.</summary>
     /// <param name="appGone">Ends with the process of the app.</param>
@@ -90,7 +95,8 @@ internal sealed class HelperSession : IDisposable
 
         // The app believes nothing before the Welcome. The rules and tasks of 3.x belong to step 23.
         var leftovers = new Leftovers(Tunnel: found, Block: _folder.IsMine && _blocks.State != BlockState.Off, Dns: false, OldVersion: false);
-        Say(new HelperEvent.Welcome(HelperConnection.Protocol, _code, State, leftovers));
+        _said = State;
+        Say(new HelperEvent.Welcome(HelperConnection.Protocol, _code, _said, leftovers));
         SayLeft(left);
         if (_folder.IsMine) await _blocks.SettleAsync().ConfigureAwait(false);
         while (true)
@@ -107,7 +113,7 @@ internal sealed class HelperSession : IDisposable
         }
     }
 
-    /// <summary>Looks at the block while there is nothing else to do.</summary>
+    /// <summary>Looks at the block and at the firewall, which others can change, while there is nothing else to do.</summary>
     private async Task<Work> NextAsync(CancellationToken gone)
     {
         var next = _work.Reader.ReadAsync(gone).AsTask();
@@ -116,6 +122,7 @@ internal sealed class HelperSession : IDisposable
             await ((Task)next).WaitAsync(BlockKeeper.TimeBetweenLooks, _time, CancellationToken.None).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             if (next.IsCompleted) return await next.ConfigureAwait(false);
             _blocks.Look();
+            SayState();
         }
     }
 
@@ -156,8 +163,11 @@ internal sealed class HelperSession : IDisposable
     {
         switch (command)
         {
-            case HelperCommand.SetTorOnly:
-                throw new HelperException(HelperProblem.TorOnlyRefused, "This version has no Tor-only mode yet.");
+            case HelperCommand.SetTorOnly mode:
+                if (mode.On) await _torOnly.SwitchOnAsync(mode.EnginePaths, replaced).ConfigureAwait(false);
+                else await _torOnly.SwitchOffAsync().ConfigureAwait(false);
+                SayState();
+                break;
             case HelperCommand.StartTunnel start:
                 await TakeFolderAsync(HelperProblem.TunnelDidNotStart, replaced).ConfigureAwait(false);
                 await _tunnel.StartAsync(start.Plan, start.Block, replaced).ConfigureAwait(false);
@@ -231,7 +241,13 @@ internal sealed class HelperSession : IDisposable
         _replaced.Dispose();
     }
 
-    private void SayState() => Say(new HelperEvent.StateChanged(State));
+    private void SayState()
+    {
+        var now = State;
+        if (now == _said) return;
+        _said = now;
+        Say(new HelperEvent.StateChanged(now));
+    }
 
     private void Say(HelperEvent happened)
     {

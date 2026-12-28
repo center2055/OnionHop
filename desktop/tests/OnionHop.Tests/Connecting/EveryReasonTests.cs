@@ -76,7 +76,7 @@ public sealed class EveryReasonTests
             case ReasonCode.TunnelStopped:
                 bench.OnTunnelCheck = _ =>
                 {
-                    bench.Helper.Say(new HelperEvent.StateChanged(new HelperState(TunnelState.Off, BlockState.Off, false, false)));
+                    bench.Helper.Say(new HelperEvent.StateChanged(new HelperState(TunnelState.Off, BlockState.Off, false, TorOnlyState.Off)));
                     return Task.FromResult(TunnelCarrying.Yes);
                 };
                 return ConnectionBench.Whole;

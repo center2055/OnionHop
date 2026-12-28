@@ -152,7 +152,7 @@ internal sealed class HelperLab : IAsyncDisposable
     {
         var programs = new Dictionary<string, string> { ["box"] = CoreFolderTests.Sha256(SingBox) };
         _folder = new HelperFolder(Data, Computer, Clock);
-        using var session = new HelperSession(app, code, _folder, new CoreFolder(Core, new Version(3, 99, 0), Beside, programs, "box", Computer), new SystemParts(Computer, Computer.Block, Computer.Programs, Clock));
+        using var session = new HelperSession(app, code, _folder, new CoreFolder(Core, new Version(3, 99, 0), Beside, programs, "box", Computer), new SystemParts(Computer, Computer.Block, Computer.Programs, Computer.Firewall, Clock));
         await session.RunAsync(_appGone.Task);
         _folder.Dispose();
     }

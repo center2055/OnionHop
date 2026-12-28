@@ -16,6 +16,7 @@ internal sealed class TunnelRunner(
     CoreFolder core,
     CleanUp cleanUp,
     BlockKeeper blocks,
+    TorOnlyKeeper torOnly,
     // Is called from several threads.
     Action<HelperEvent> say,
     // The state is another one.
@@ -284,6 +285,7 @@ internal sealed class TunnelRunner(
     {
         await running.Lines.Started.WaitAsync(cancel).ConfigureAwait(false);
         blocks.LetTunnelOut(CleanUp.AdapterName);
+        await torOnly.LetTunnelOutAsync(_plan!.Plan, CleanUp.AdapterName, cancel).ConfigureAwait(false);
         await PrepareSystemAsync(cancel).ConfigureAwait(false);
         await WaitForNameAsync(cancel).ConfigureAwait(false);
         if (!await SwitchAsync(running, cancel).ConfigureAwait(false)) throw new HelperException(HelperProblem.TunnelDidNotStart, "The tunnel program did not take the word about Tor.");

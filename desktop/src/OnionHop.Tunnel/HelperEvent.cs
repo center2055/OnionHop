@@ -53,8 +53,7 @@ public sealed record HelperState(
     BlockState Blocking,
     // The block closes only the chosen programs, and the looking up of names for all.
     bool BlocksOnlyApps,
-    // Read from the Windows firewall, never remembered.
-    bool TorOnly);
+    TorOnlyState TorOnly);
 
 public enum BlockState
 {

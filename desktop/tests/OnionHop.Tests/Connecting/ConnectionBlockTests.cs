@@ -114,7 +114,7 @@ public sealed class ConnectionBlockTests
     {
         await using var bench = new ConnectionBench();
         await bench.ConnectedAsync(ConnectionBench.Blocked);
-        bench.Helper.Say(new HelperEvent.StateChanged(new HelperState(TunnelState.Running, BlockState.Damaged, false, false)));
+        bench.Helper.Say(new HelperEvent.StateChanged(new HelperState(TunnelState.Running, BlockState.Damaged, false, TorOnlyState.Off)));
         await bench.UntilAsync(shot => shot is { TrafficBlocked: false, Notices: ConnectionNotices.BlockDamaged });
 
         bench.Helper.Say(IsBack);
@@ -130,8 +130,8 @@ public sealed class ConnectionBlockTests
     {
         await using var bench = new ConnectionBench();
         await bench.ConnectedAsync(ConnectionBench.Blocked);
-        bench.Helper.Say(new HelperEvent.StateChanged(new HelperState(TunnelState.Running, BlockState.Damaged, false, false)));
-        bench.Helper.Say(new HelperEvent.StateChanged(new HelperState(TunnelState.Off, BlockState.Damaged, false, false)));
+        bench.Helper.Say(new HelperEvent.StateChanged(new HelperState(TunnelState.Running, BlockState.Damaged, false, TorOnlyState.Off)));
+        bench.Helper.Say(new HelperEvent.StateChanged(new HelperState(TunnelState.Off, BlockState.Damaged, false, TorOnlyState.Off)));
         await bench.FailureAsync();
         Assert.Equal((false, ConnectionNotices.BlockDamaged), (bench.Service.Current.TrafficBlocked, bench.Service.Current.Notices));
         var before = bench.Calls.All.Length;
@@ -173,7 +173,7 @@ public sealed class ConnectionBlockTests
         Assert.Equal(["Disconnecting", "Off"], bench.States[^2..]);
     }
 
-    private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.On, false, false));
+    private static HelperEvent.StateChanged Says(TunnelState tunnel) => new(new HelperState(tunnel, BlockState.On, false, TorOnlyState.Off));
 
     private static async Task FailWithBlockAsync(ConnectionBench bench)
     {

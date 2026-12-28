@@ -17,7 +17,7 @@ public sealed class HelperSessionTests
 
         Assert.Equal(HelperLab.Code, welcome.Code);
         Assert.Equal(HelperConnection.Protocol, welcome.Protocol);
-        Assert.Equal(new HelperState(TunnelState.Off, BlockState.Off, BlocksOnlyApps: false, TorOnly: false), welcome.State);
+        Assert.Equal(new HelperState(TunnelState.Off, BlockState.Off, BlocksOnlyApps: false, TorOnly: TorOnlyState.Off), welcome.State);
         Assert.Equal(new Leftovers(Tunnel: false, Block: false, Dns: false, OldVersion: false), welcome.Found);
     }
 
@@ -57,18 +57,6 @@ public sealed class HelperSessionTests
         Assert.Equal([new HelperEvent.Done()], await lab.AskAsync(new HelperCommand.Repair()));
         Assert.Equal([new HelperEvent.Done()], await lab.AskAsync(new HelperCommand.Quit()));
         await lab.WaitForEndAsync();
-    }
-
-    [Fact]
-    public async Task Tor_only_mode_is_refused_for_now()
-    {
-        await using var lab = new HelperLab();
-        await lab.WelcomeAsync();
-
-        var torOnly = await lab.AskAsync(new HelperCommand.SetTorOnly(true, [@"C:\Tor\tor.exe"]));
-
-        Assert.Equal(HelperProblem.TorOnlyRefused, Assert.IsType<HelperEvent.Failed>(Assert.Single(torOnly)).Problem);
-        Assert.Null(lab.Computer.Core);
     }
 
     [Fact]

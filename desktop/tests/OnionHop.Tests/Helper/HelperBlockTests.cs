@@ -182,7 +182,7 @@ public sealed class HelperBlockTests
         await using var next = new HelperLab { Root = lab.Root, Computer = lab.Computer };
         var welcome = await next.WelcomeAsync();
 
-        Assert.Equal(new HelperState(TunnelState.Off, BlockState.On, BlocksOnlyApps: false, TorOnly: false), welcome.State);
+        Assert.Equal(new HelperState(TunnelState.Off, BlockState.On, BlocksOnlyApps: false, TorOnly: TorOnlyState.Off), welcome.State);
         Assert.True(welcome.Found.Block);
         Assert.NotNull(lab.Computer.Block.Standing);
 
@@ -357,7 +357,7 @@ public sealed class HelperBlockTests
 
     private static RoutingPlan SomeApps(params AppRoute[] apps) => TunnelCases.SomeApps(new FakeComputer().System) with { Apps = [.. apps] };
 
-    private static HelperEvent.StateChanged State(TunnelState tunnel, BlockState blocking = BlockState.On) => new(new HelperState(tunnel, blocking, BlocksOnlyApps: false, TorOnly: false));
+    private static HelperEvent.StateChanged State(TunnelState tunnel, BlockState blocking = BlockState.On) => new(new HelperState(tunnel, blocking, BlocksOnlyApps: false, TorOnly: TorOnlyState.Off));
 
     private static async Task<IReadOnlyList<HelperEvent>> LookAsync(HelperLab lab, Predicate<HelperEvent> last)
     {
