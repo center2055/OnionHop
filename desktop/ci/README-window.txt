@@ -29,8 +29,8 @@ How to remove it
   An OnionHop 3 on this computer and its settings are not touched.
 
 If you have no internet, start OnionHop again. If it says that the internet is blocked, press "Restore internet". If it shows
-"Repair", press that. If neither helps, look at "Tor-only mode" on the page Settings, and then choose "Restart" in the start
-menu, not "Shut down".
+"Repair", press that. If it shows the button "Tor-only mode", press that and switch the mode off. If nothing of that helps,
+choose "Restart" in the start menu, not "Shut down".
 
 The folder "licences" has the licences of the programs in this archive. The source of OnionHop is at
 https://github.com/center2055/OnionHop

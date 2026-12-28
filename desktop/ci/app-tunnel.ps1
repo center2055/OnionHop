@@ -281,8 +281,10 @@ Check "but Tor does" $true ("$(ThroughTor https://check.torproject.org/api/ip)" 
 Picture "t14-tor-only-connected"
 Press "^{ENTER}"
 WaitUntil 40 { SaysThat "Only Tor can reach the internet" }
-Press "^2"
+Picture "t17-tor-only-home"
+Button $torOnly
 Start-Sleep 1
+Check "the button on Home leads to the switch" "On" (Stands $torOnly)
 Turn $torOnly "Off"
 WaitUntil 180 { (HelpOf $torOnly) -match "^Only Tor may use the internet" }
 Get-NetFirewallRule -Group $ofTheRunner | Remove-NetFirewallRule
