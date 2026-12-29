@@ -88,6 +88,24 @@ public sealed class AppsViewTests
     }
 
     [AvaloniaFact]
+    public async Task Websites_are_removed_with_the_keyboard_alone_and_it_stays_in_the_list()
+    {
+        await using var bench = await ShownAsync();
+        bench.Data.Settings.Update(now => now.With(SettingsRegistry.Sites, AppSamples.Sites));
+        bench.Apps.OpenSitesCommand.Execute(null);
+        bench.Settle();
+        Lines(bench)[0].Focus(NavigationMethod.Tab);
+
+        foreach (var left in (int[])[3, 2])
+        {
+            foreach (var key in (PhysicalKey[])[PhysicalKey.ArrowRight, PhysicalKey.ArrowRight, PhysicalKey.ArrowRight, PhysicalKey.Space]) Stage.Press(bench.Window, key);
+            bench.Settle();
+            Assert.Equal(left, bench.Data.Settings.Current.Get(SettingsRegistry.Sites).Length);
+            Assert.Same(Lines(bench)[0], bench.Window.FocusManager!.GetFocusedElement());
+        }
+    }
+
+    [AvaloniaFact]
     public async Task Escape_closes_a_sheet_and_changes_nothing()
     {
         await using var bench = await ShownAsync();

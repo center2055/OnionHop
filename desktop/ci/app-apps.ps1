@@ -48,6 +48,12 @@ function CountsNow($when) {
   WaitUntil 240 { SaysThat $count }
   Check "${when}: the page says that the rules count now" $true (SaysThat $count)
 }
+# While it still disconnects, the button takes no press, but the page says already that the rules wait for the next connect.
+function Disconnect {
+  Press "^{ENTER}"
+  WaitUntil 60 { SaysThat ".*Disconnected" }
+  Check "it is disconnected, and the rules count from the next connect on" "True True" "$(SaysThat ".*Disconnected") $(SaysThat "These rules count from the next connect on\.")"
+}
 # The address is only compared. Say hides every one.
 function ExitOf($program) {
   foreach ($try in 1..5) {
@@ -176,16 +182,14 @@ WaitUntil 120 { Test-Path $list }
 Check "its list has come, and until the next connect the website is seen through Tor" "True true" "$(Test-Path $list) $(IsTor $inTor)"
 Check "the page says from when on the rule counts" $leftOut (HelpOf "Websites of your country go direct")
 Picture "a09-country"
-Press "^{ENTER}"
-WaitUntil 40 { SaysThat "These rules count from the next connect on\." }
+Disconnect
 AsBefore "after the disconnect" "^program OnionHop(Helper|V3)$"
 Press "^{ENTER}"
 CountsNow "connected with the list"
 Check "nothing is left out any more" "$there. They then see your own address." (HelpOf "Websites of your country go direct")
 Check "a website there sees the address also of a program in Tor, and a blocked one still gets nothing" "false no page" "$(IsTor $inTor) $(IsTor $blocked 2)"
 Picture "a10-country-counts"
-Press "^{ENTER}"
-WaitUntil 40 { SaysThat "These rules count from the next connect on\." }
+Disconnect
 [IO.File]::WriteAllBytes($list, [Text.Encoding]::ASCII.GetBytes("SRS" + "damaged " * 100))
 Press "^{ENTER}"
 CountsNow "connected with a damaged list"
@@ -228,8 +232,7 @@ Picture "a13-end"
 $loads | Stop-Process -Force -ErrorAction SilentlyContinue
 
 Say "== The end"
-Press "^{ENTER}"
-WaitUntil 40 { SaysThat "These rules count from the next connect on\." }
+Disconnect
 AsBefore "after the last disconnect" "^program OnionHop(Helper|V3)$"
 Check "no program is in Tor or blocked any more" "false false false" "$(IsTor $inTor) $(IsTor $second) $(IsTor $blocked)"
 ShutDown "after the page Apps"

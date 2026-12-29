@@ -6,16 +6,21 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using OnionHop.App.Controls;
+using OnionHop.App.Apps;
 using OnionHop.App.Shell;
 using OnionHop.App.Start;
+using OnionHop.App.Tests.Apps;
+using OnionHop.App.Tests.Bridges;
 using OnionHop.App.Tests.Home;
 using OnionHop.App.Tests.Look;
 using OnionHop.App.Tests.Shell;
 using OnionHop.App.Tests.Start;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
+using OnionHop.Tunnel;
 
 namespace OnionHop.App.Tests.Controls;
 
@@ -32,6 +37,8 @@ public sealed class ReachTests
     [AvaloniaTheory]
     [InlineData(PageKind.Home, 1000)]
     [InlineData(PageKind.Settings, 1000)]
+    [InlineData(PageKind.Relays, 1000)]
+    [InlineData(PageKind.Bridges, 1000)]
     [InlineData(PageKind.Logs, 760)]
     internal async Task So_has_everything_in_the_window(PageKind page, double width)
     {
@@ -66,6 +73,31 @@ public sealed class ReachTests
             bench.Settle();
         }
 
+        Assert.Empty(ProblemsOf(bench.Window));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("no app with Tor")]
+    [InlineData("a chosen app")]
+    [InlineData("an app to add")]
+    [InlineData("a website that is none")]
+    public async Task So_has_everything_that_Apps_can_show(string what)
+    {
+        var rules = what == "no app with Tor" ? AppSamples.Five[2..] : AppSamples.Five;
+        await using var bench = await AppSamples.OpenAsync(Stage.Settings("de").In(CoverageMode.Apps, rules).With(SettingsRegistry.Sites, AppSamples.Sites).With(SettingsRegistry.MyCountryDirect, true));
+        bench.Show(1000, 1400);
+        var page = bench.Page();
+        if (what == "a chosen app") page.Chosen = page.Rows[0];
+        if (what == "an app to add") page.DoCommand.Execute(new AppsButton(AppsAction.Add, ""));
+        if (what == "a website that is none")
+        {
+            page.OpenSitesCommand.Execute(null);
+            var sites = Assert.IsType<SitesBox>(page.Sheet);
+            sites.Typed = "no website";
+            sites.AddCommand.Execute(TrafficPath.Direct);
+        }
+
+        bench.Settle();
         Assert.Empty(ProblemsOf(bench.Window));
     }
 
@@ -177,10 +209,12 @@ public sealed class ReachTests
         // A sign without a name says the kind of its drawing.
         static bool HasName(Control control) => Peer(control).GetName() is { } name && !string.IsNullOrWhiteSpace(name) && !name.StartsWith("Avalonia.", StringComparison.Ordinal);
 
-        // Inside a list Tab goes to one line and the arrow keys to the others.
+        // Inside a list Tab goes to one line and the arrow keys to the others, so one line stands for all.
         bool IsReached(Control control) => reached.Contains(control)
-            || (control is ListBoxItem && reached.Exists(stop => stop.FindAncestorOfType<ListBox>() == control.FindAncestorOfType<ListBox>()))
+            || (control.FindAncestorOfType<ListBox>() is { } list && reached.Exists(stop => stop.FindAncestorOfType<ListBox>() == list && PlaceInLine(stop) == PlaceInLine(control)))
             || control.FindAncestorOfType<CaptionButtons>() is not null;
+
+        static int PlaceInLine(Control control) => control.FindAncestorOfType<ListBoxItem>()?.GetVisualDescendants().OfType<Control>().Where(CanBeUsed).ToList().IndexOf(control) ?? -1;
     }
 
     /// <summary>
@@ -202,7 +236,7 @@ public sealed class ReachTests
         _ => control.Focusable,
     };
 
-    /// <summary>Goes through the window with Tab until it begins again.</summary>
+    /// <summary>Goes through the window with Tab until it begins again, and to the end of a line with the arrow keys.</summary>
     private static List<Control> Walk(Window window)
     {
         var stops = new List<Control>();
@@ -212,6 +246,12 @@ public sealed class ReachTests
             Stage.Press(window, PhysicalKey.Tab);
             if (window.FocusManager.GetFocusedElement() is not Control now || stops.Contains(now)) break;
             stops.Add(now);
+            while (now.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not null)
+            {
+                Stage.Press(window, window.FlowDirection == FlowDirection.LeftToRight ? PhysicalKey.ArrowRight : PhysicalKey.ArrowLeft);
+                if (window.FocusManager.GetFocusedElement() is not Control next || stops.Contains(next)) break;
+                stops.Add(now = next);
+            }
         }
 
         return stops;

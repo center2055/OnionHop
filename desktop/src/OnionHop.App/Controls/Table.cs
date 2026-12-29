@@ -12,7 +12,7 @@ namespace OnionHop.App.Controls;
 /// <summary>
 /// A long list whose lines have columns. It says whether somebody has scrolled away from its beginning, and a second click on
 /// the only chosen line lets it go again. The arrow keys up and down go from line to line, those to the sides through the
-/// buttons for the way in a line.
+/// buttons in a line.
 /// </summary>
 internal sealed class Table : ListBox
 {
@@ -54,11 +54,11 @@ internal sealed class Table : ListBox
         if (!e.Handled) base.OnKeyDown(e);
     }
 
-    /// <summary>Before the first way comes the line itself.</summary>
+    /// <summary>Before the first button comes the line itself.</summary>
     private static bool MoveInLine(Visual? from, int step)
     {
         if (from?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not { } line) return false;
-        List<InputElement> stops = [line, .. line.GetVisualDescendants().OfType<WayButton>()];
+        List<InputElement> stops = [line, .. line.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible)];
         var next = stops.IndexOf((InputElement)from) + step;
         return next >= 0 && next < stops.Count && stops[next].Focus(NavigationMethod.Directional);
     }

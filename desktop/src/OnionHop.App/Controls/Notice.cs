@@ -11,7 +11,12 @@ internal sealed class Notice : TemplatedControl
 {
     public static readonly StyledProperty<string?> TextProperty = TextBlock.TextProperty.AddOwner<Notice>();
 
-    static Notice() => AutomationProperties.ControlTypeOverrideProperty.OverrideDefaultValue<Notice>(AutomationControlType.Text);
+    /// <summary>A control that nobody can press is left out for a screen reader, unless it says that it counts.</summary>
+    static Notice()
+    {
+        AutomationProperties.AccessibilityViewProperty.OverrideDefaultValue<Notice>(AccessibilityView.Content);
+        AutomationProperties.ControlTypeOverrideProperty.OverrideDefaultValue<Notice>(AutomationControlType.Text);
+    }
 
     public string? Text
     {
