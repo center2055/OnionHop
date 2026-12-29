@@ -13,7 +13,7 @@ public sealed class InstalledApps(ImmutableArray<string> own) : IInstalledApps
 {
     private readonly AppPlace _place = PlaceOnThisComputer();
 
-    private AppChoices Choices => field ??= new(_place, File.Exists, OperatingSystem.IsWindows() ? own.Add(Folder(Environment.SpecialFolder.Windows)) : own);
+    private AppChoices Choices => field ??= new(_place, File.Exists, FoldersIn, OperatingSystem.IsWindows() ? own.Add(Folder(Environment.SpecialFolder.Windows)) : own);
 
     /// <summary>On another thread, because hundreds of files are looked at.</summary>
     public Task<ImmutableArray<AppEntry>> ListAsync(CancellationToken cancel) => Task.Run(
@@ -57,6 +57,18 @@ public sealed class InstalledApps(ImmutableArray<string> own) : IInstalledApps
         if (!OperatingSystem.IsWindows()) return new AppPlace(Systems.Current, ["/opt", "/usr/lib", "/usr/lib64", "/usr/share", "/usr/local/lib", "/usr/local/share", "/app"]);
         var local = Folder(Environment.SpecialFolder.LocalApplicationData);
         return new AppPlace(SystemKind.Windows, [Folder(Environment.SpecialFolder.ProgramFiles), Folder(Environment.SpecialFolder.ProgramFilesX86), Path.Combine(local, "Programs")], local);
+    }
+
+    private static IEnumerable<string> FoldersIn(string folder)
+    {
+        try
+        {
+            return [.. Directory.EnumerateDirectories(folder).Select(path => Path.GetFileName(path))];
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     private static string Folder(Environment.SpecialFolder folder) => Environment.GetFolderPath(folder);

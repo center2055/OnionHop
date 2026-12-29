@@ -37,7 +37,7 @@ public sealed partial class AppPlace(SystemKind system, ImmutableArray<string> h
     public static string LastOf(string path) => FoldersOf(path)[^1];
 
     /// <param name="program">The path of its file, without links and short names.</param>
-    /// <param name="itsFolder">See <see cref="FolderWithOwnTor"/> and <see cref="FolderWithUpdater"/>. Null: the path alone decides.</param>
+    /// <param name="itsFolder">See <see cref="FolderWithOwnTor"/>. Null: the path alone decides.</param>
     public AppMatcher Of(string program, string? itsFolder = null)
     {
         switch (system)
@@ -74,16 +74,22 @@ public sealed partial class AppPlace(SystemKind system, ImmutableArray<string> h
     }
 
     /// <summary>
-    /// Discord, Slack and many others have an "Update.exe", a folder for each version, and beside them a small program that
-    /// only starts the newest one. The menu shows the small one, but the traffic comes from the other. Null: this is none of them.
+    /// The folder of a program that updates itself. Discord, Slack and many others have a small program in it that the menu
+    /// shows, and a folder for each version with the one that really runs. OneDrive has its helpers there. So a rule for the
+    /// one file in the menu would leave the traffic outside. Null: this is none of them.
     /// </summary>
     /// <param name="program">The path of its file.</param>
     /// <param name="exists">Whether there is such a file.</param>
-    public string? FolderWithUpdater(string program, Func<string, bool> exists)
+    /// <param name="foldersIn">The names of the folders in a folder.</param>
+    public string? FolderOfVersions(string program, Func<string, bool> exists, Func<string, IEnumerable<string>> foldersIn)
     {
         if (updated is null || !IsBelow(program, updated) || IsForAll(program, updated)) return null;
-        var end = program.IndexOf(_separator, updated.TrimEnd(_separator).Length + 1);
-        return end > 0 && exists($"{program[..end]}{_separator}Update.exe") ? program[..end] : null;
+        for (var folder = ParentOf(program); folder is not null && IsBelow(folder, updated); folder = ParentOf(folder))
+        {
+            if (exists($"{folder}{_separator}Update.exe") || foldersIn(folder).Any(name => VersionFolder().IsMatch(name))) return folder;
+        }
+
+        return null;
     }
 
     /// <summary>Whether a program lies in this folder or in one below it.</summary>

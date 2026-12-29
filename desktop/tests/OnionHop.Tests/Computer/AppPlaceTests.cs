@@ -72,15 +72,16 @@ public class AppPlaceTests
     [InlineData(@"C:\Users\Jane Doe\AppData\Local\Discord\Update.exe", @"C:\Users\Jane Doe\AppData\Local\Discord")]
     [InlineData(@"C:\Users\Jane Doe\AppData\Local\Discord\Discord.exe", @"C:\Users\Jane Doe\AppData\Local\Discord")]
     [InlineData(@"C:\Users\Jane Doe\AppData\Local\Discord\phoenix-2.0.1\Discord.exe", @"C:\Users\Jane Doe\AppData\Local\Discord")]
-    [InlineData(@"C:\Users\Jane Doe\AppData\Local\Temp\Update.exe", null)]
-    [InlineData(@"C:\Users\Jane Doe\AppData\Local\Update.exe", null)]
-    [InlineData(@"C:\Users\Jane Doe\AppData\Local\Game\game.exe", null)]
+    [InlineData(@"C:\Users\Jane Doe\AppData\Local\Microsoft\OneDrive\OneDrive.exe", @"C:\Users\Jane Doe\AppData\Local\Microsoft\OneDrive")]
+    [InlineData(@"C:\Users\Jane Doe\AppData\Local\Microsoft\Other\other.exe", null)]
+    [InlineData(@"C:\Users\Jane Doe\AppData\Local\Temp\setup.exe", null)]
+    [InlineData(@"C:\Users\Jane Doe\AppData\Local\Discord.exe", null)]
     [InlineData(@"C:\Program Files\Discord\Discord.exe", null)]
-    public void A_program_with_an_updater_beside_its_versions_is_known_by_the_folder_of_all(string program, string? folder)
-    {
-        Assert.Equal(folder, Windows.FolderWithUpdater(program, path => path.EndsWith(@"Discord\Update.exe", StringComparison.Ordinal) || path.EndsWith(@"Temp\Update.exe", StringComparison.Ordinal)));
-        if (folder is not null) Assert.Equal(new AppMatcher(MatchKind.AppFolder, folder), Windows.Of(program, folder));
-    }
+    public void A_program_that_updates_itself_is_known_by_the_folder_with_its_versions(string program, string? folder) =>
+        Assert.Equal(folder, Windows.FolderOfVersions(
+            program,
+            path => path.EndsWith(@"Discord\Update.exe", StringComparison.Ordinal),
+            path => path.EndsWith("OneDrive", StringComparison.Ordinal) || path.EndsWith("Temp", StringComparison.Ordinal) || path.EndsWith("Local", StringComparison.Ordinal) ? ["logs", "26.218.1108.0006"] : ["logs"]));
 
     [Theory]
     [InlineData("python3.12", true)]

@@ -15,8 +15,9 @@ public sealed record SeenProgram(string? Name, string? Program, string? Package 
 /// <summary>Makes the list to choose from out of what was seen on the computer.</summary>
 /// <param name="place">How each one is found again.</param>
 /// <param name="exists">Whether there is such a file.</param>
+/// <param name="foldersIn">The names of the folders in a folder. Empty: it has none, or nobody may look.</param>
 /// <param name="leftOut">Folders whose programs nobody has to see: those of OnionHop and of the system.</param>
-public sealed partial class AppChoices(AppPlace place, Func<string, bool> exists, ImmutableArray<string> leftOut)
+public sealed partial class AppChoices(AppPlace place, Func<string, bool> exists, Func<string, IEnumerable<string>> foldersIn, ImmutableArray<string> leftOut)
 {
     /// <param name="menu">What the menu of the system shows.</param>
     /// <param name="running">Many of these are only helpers of the others.</param>
@@ -53,7 +54,8 @@ public sealed partial class AppChoices(AppPlace place, Func<string, bool> exists
         }
 
         var ownTor = place.FolderWithOwnTor(program, exists);
-        var matcher = place.Of(program, ownTor ?? place.FolderWithUpdater(program, exists));
+        var matcher = place.Of(program, ownTor);
+        if (matcher.Kind == MatchKind.ExactPath && !AppPlace.IsShared(matcher) && place.FolderOfVersions(program, exists, foldersIn) is { } folder) matcher = new AppMatcher(MatchKind.AppFolder, folder);
         return new AppEntry(seen.Name is { Length: > 0 } name && ownTor is null ? name : AppPlace.NameOf(matcher), program, matcher, HasOwnTor: ownTor is not null)
         {
             PagesBy = seen.Pages is { } pages && place.Of(pages) is var other && RuleForms.IdentityOf(other) != RuleForms.IdentityOf(matcher) ? other : null,

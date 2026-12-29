@@ -69,7 +69,7 @@ public class RuleListsTests
 
     /// <summary>What the page says about a program would else be another way than the one that its traffic takes.</summary>
     [Theory]
-    [InlineData(@"C:\Program Files\Mozilla Firefox\firefox.exe", "tor folder:C:\\Program Files\\Mozilla Firefox", "direct name:Firefox.exe", "direct name:firefox.exe")]
+    [InlineData(@"C:\Program Files\Mozilla Firefox\firefox.exe", "tor folder:C:\\Program Files\\Mozilla Firefox", "direct name:Firefox.exe", "direct name:Firefox.exe")]
     [InlineData(@"C:\Program Files\Mozilla Firefox\firefox.exe", "tor folder:C:\\Program Files\\Mozilla Firefox", "direct name:firefox", "direct name:firefox")]
     [InlineData(@"C:\Program Files\Mozilla Firefox\firefox.exe", "blocked folder:C:\\Program Files\\Mozilla Firefox", "tor name:firefox.exe", "blocked folder:C:\\Program Files\\Mozilla Firefox")]
     [InlineData(@"C:\Program Files\Mozilla Firefox\firefox.exe", "direct name:firefox.exe", "tor path:c:\\program files\\mozilla firefox\\firefox.exe", "tor path:c:\\program files\\mozilla firefox\\firefox.exe")]

@@ -11,6 +11,7 @@ public class AppChoicesTests
     private static readonly AppChoices Choices = new(
         new AppPlace(SystemKind.Windows, [@"C:\Program Files"], Local),
         path => path == $@"{TorBrowser}\TorBrowser\Tor\tor.exe" || path == $@"{Local}\Chat\Update.exe",
+        folder => folder == $@"{Local}\Tools" ? ["3.12.1"] : [],
         [@"C:\Windows", @"C:\Program Files\OnionHop"]);
 
     [Fact]
@@ -63,6 +64,10 @@ public class AppChoicesTests
         var entry = Assert.Single(Choices.From([menu], [new("Chat crash reporter", $@"{Local}\Chat\next-2.0\crash.exe"), new("Chat", $@"{Local}\Chat\next-2.0\Chat.exe")]));
         Assert.Equal($@"{Local}\Chat\next-2.0\Chat.exe", entry.Program);
     }
+
+    /// <summary>A rule for Python would count for all that runs with it, wherever it lies.</summary>
+    [Fact]
+    public void Python_beside_its_versions_is_still_offered_to_nobody() => Assert.Empty(Names([], [new("Python", $@"{Local}\Tools\python.exe")]));
 
     /// <summary>A rule of 3.x for "firefox.exe" catches Tor Browser too, and its Tor has the same name in the list.</summary>
     [Fact]
