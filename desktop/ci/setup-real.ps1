@@ -66,9 +66,9 @@ try {
   Press "^2"
   Start-Sleep 1
   Turn "Tor-only mode" "Off"
-  WaitUntil 180 { (Outbound) -ne "Block" }
+  WaitUntil 180 { -not (Test-Path "$env:ProgramData/OnionHop/tor-only-mode.json") }
   RemoveContact
-  AsBefore "V4 has switched off the mode of 3.13" $before $rulesOnly
+  AsBefore "V4 has switched off the mode of 3.13, and nothing else of 3.13 is in the firewall" $before $rulesOnly
   Press "^1"
   SwitchTorOnlyOn "r4-tor-only-of-v4"
   ShutDown "before 3.13 comes back"

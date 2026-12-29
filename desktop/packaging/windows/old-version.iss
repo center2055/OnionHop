@@ -59,6 +59,14 @@ begin
   Result := SuppressibleMsgBox(FmtMessage(CustomMessage('NotYet'), [InUse]), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES;
 end;
 
+// The tunnel program of OnionHop 3 lets itself in through the firewall, and nothing takes that back.
+procedure RemoveTunnelRule;
+var
+  Code: Integer;
+begin
+  Exec(ExpandConstant('{sys}\netsh.exe'), ExpandConstant('advfirewall firewall delete rule name="sing-tun ({localappdata}\OnionHop\vpn\sing-box.exe)"'), '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
 // They start OnionHop with administrator rights at every logon, one for each user, and they are hidden.
 function LogonTasks(Root: Variant): TArrayOfString;
 var

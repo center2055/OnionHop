@@ -39,12 +39,21 @@ try {
   Add-LocalGroupMember Administrators $other
   $copy = "$env:PUBLIC/OnionHop-Setup.exe"
   Copy-Item $setup $copy
+  # As after a question for the password: with a folder of its own for its files. Nobody could answer another question here.
+  New-Item -ItemType Directory -Force "$lab/temp" | Out-Null
+  $own, $env:TEMP, $env:TMP = $env:TEMP, "C:\lab\temp", "C:\lab\temp"
+  $policies = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"
+  $asks = (Get-ItemProperty $policies).ConsentPromptBehaviorAdmin
+  Say "      Windows asks for rights: $((Get-ItemProperty $policies).EnableLUA), and administrators in the way $asks"
+  Set-ItemProperty $policies ConsentPromptBehaviorAdmin 0
   $foreign = $null
   try { $foreign = Start-Process $copy "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$env:PUBLIC\other.log" -WorkingDirectory $env:PUBLIC -Credential ([PSCredential]::new("janedoe", (ConvertTo-SecureString $word -AsPlainText -Force))) -PassThru } catch { Say "      $($_.Exception.Message)" }
   Check "Windows starts it for that one" $true ([bool]$foreign)
   if ($foreign) { [void]$foreign.Handle; EndOf $foreign "the setup of the other administrator" 1 }
+  $env:TEMP = $env:TMP = $own
+  Set-ItemProperty $policies ConsentPromptBehaviorAdmin $asks
   Copy-Item "$env:PUBLIC/other.log" "$logs/other-administrator.log" -ErrorAction SilentlyContinue
-  Check "it says for whom it was started" $true (Select-String -Quiet "janedoe" "$env:PUBLIC/other.log")
+  Check "it says for whom it was started" $true ("$(Get-Content -Raw "$env:PUBLIC/other.log" -ErrorAction SilentlyContinue)" -match "Windows runs this setup as janedoe\.")
   Check "nothing was installed for that one" $false (Test-Path "C:/Users/janedoe/AppData/Local/Programs/OnionHop V3")
   Remove-Item $copy, "$env:PUBLIC/other.log" -ErrorAction SilentlyContinue
   AsBefore "after the other administrator" $withService

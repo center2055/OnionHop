@@ -143,6 +143,9 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then RemovePreviousCore;
+#ifndef Preview
+  if (CurStep = ssPostInstall) and IsOldVersion then RemoveTunnelRule;
+#endif
 end;
 
 // Before the first file is gone: only OnionHop itself can lift its block and switch off the Tor-only mode.

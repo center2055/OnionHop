@@ -46,6 +46,8 @@ try {
   $script:app = "$folder/OnionHopV3.exe"
   OpenNew
   ConnectComputer "the copy alone" "s4-copy-alone"
+  Quietly "a setup of the version whose tunnel program the copy uses just now" (Get-Item "$setups/preview/*.exe").FullName @() 7
+  Check "it has changed nothing, and the copy is still connected" "False true" "$(Test-Path "$programFiles/OnionHop Preview") $(IsTor $inTor)"
   ShutDown "of the copy alone"
   AsBefore "at the end, but for the helper of the copy" $before "$ownData|^(file|folder) C:\\Program Files\\OnionHop(\\|\s|$)|^file of the helper |^service wintun: "
   Online "at the end"
