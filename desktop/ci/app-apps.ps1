@@ -64,13 +64,13 @@ function ExitOf($program) {
 }
 function Load($program) { Start-Process $program "--silent", "--noproxy", "*", "--limit-rate", "20k", "--retry", "99", "--retry-all-errors", "--output", "NUL", $big -WindowStyle Hidden -PassThru }
 
-# A download of some minutes that fails with its connection, because it does not try again. One exit in many does not work,
-# so it is started a few times.
+# A download that fails with its connection, because it does not try again. One exit in many does not work, so it is started a
+# few times. Slower than this it would lose its end: Tor waits 15 s for a program that takes nothing, and then hangs up.
 function Hold($program) {
   $file = "$lab/$([IO.Path]::GetFileNameWithoutExtension($program)).part"
   foreach ($try in 1..5) {
     Remove-Item $file -ErrorAction SilentlyContinue
-    $load = Start-Process $program "--silent", "--noproxy", "*", "--limit-rate", "50k", "--output", $file, $big -WindowStyle Hidden -PassThru
+    $load = Start-Process $program "--silent", "--noproxy", "*", "--limit-rate", "200k", "--output", $file, $big -WindowStyle Hidden -PassThru
     [void]$load.Handle
     WaitUntil 60 { $load.HasExited -or (Test-Path $file) }
     if (-not $load.HasExited) { break }
@@ -78,8 +78,10 @@ function Hold($program) {
   $load
 }
 function HowItEnded($load) { # What the tunnel has already got still comes, so also one without a connection goes on for a while.
-  WaitUntil 360 { $load.HasExited }
-  if (-not $load.HasExited) { $load | Stop-Process -Force; "not at all" } elseif ($load.ExitCode -eq 0) { "complete" } else { "broken" }
+  WaitUntil 300 { $load.HasExited }
+  if (-not $load.HasExited) { $load | Stop-Process -Force; return "not at all" }
+  Say "      a download has ended with $($load.ExitCode) after $([int]($load.ExitTime - $load.StartTime).TotalSeconds) s" | Out-Host
+  if ($load.ExitCode -eq 0) { "complete" } else { "broken" }
 }
 
 # As Discord and many others lie on the disk: the menu starts an updater, and the program itself lies in a folder that has

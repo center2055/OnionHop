@@ -11,8 +11,11 @@ namespace OnionHop.Tests.RealTor;
 [SupportedOSPlatform("windows")]
 public sealed class RealAppsTests : RealTunnelBench
 {
-    /// <summary>At this speed it takes longer than a test needs it.</summary>
-    private static readonly string[] SlowDownload = ["--limit-rate", "50k", "https://archive.torproject.org/tor-package-archive/tor-0.4.8.12.tar.gz"];
+    /// <summary>
+    /// Takes most of a minute. Slower than this it would lose its end: Tor waits 15 seconds for a program that takes nothing,
+    /// and then hangs up.
+    /// </summary>
+    private static readonly string[] SlowDownload = ["--limit-rate", "200k", "https://archive.torproject.org/tor-package-archive/tor-0.4.8.12.tar.gz"];
 
     [Fact]
     public async Task Two_apps_have_relays_of_their_own_and_a_new_route_ends_only_the_connections_of_one()
@@ -26,9 +29,9 @@ public sealed class RealAppsTests : RealTunnelBench
         using var downloadOfOther = await Download.BeginAsync(other);
         Assert.IsType<NewRouteResult.Taken>(await Service.NewRouteAsync(At(TorCurl)));
 
-        await download.EndsAsync();
-        await downloadOfOther.CompletesAsync();
-        Say("the download of the one has ended, and that of the other one has come to its end");
+        Assert.NotEqual(0, await download.EndsAsync());
+        Assert.Equal(0, await downloadOfOther.EndsAsync());
+        Say("the download of the one has broken off, and that of the other one is complete");
 
         // Tor can choose the same exit for both by chance. With the same relays for both they would never come out at two.
         exit = await OpenPageAsync(TorCurl, isTor: true);
@@ -122,14 +125,13 @@ public sealed class RealAppsTests : RealTunnelBench
             }
         }
 
-        /// <summary>Long before all of it is here. What the tunnel has already got still comes.</summary>
-        public Task EndsAsync() => _end.WaitAsync(TimeSpan.FromSeconds(90), Cancel);
-
-        /// <summary>For the same reason one that only goes on for a while has perhaps lost its connection too.</summary>
-        public async Task CompletesAsync()
+        /// <summary>
+        /// 0: all of it is here. What the tunnel has already got still comes, so also one without a connection goes on for a while.
+        /// </summary>
+        public async Task<int> EndsAsync()
         {
-            await _program.WaitForExitAsync(Cancel).WaitAsync(TimeSpan.FromMinutes(6), Cancel);
-            Assert.Equal(0, _program.ExitCode);
+            await _program.WaitForExitAsync(Cancel).WaitAsync(TimeSpan.FromMinutes(5), Cancel);
+            return _program.ExitCode;
         }
 
         public void Dispose()
