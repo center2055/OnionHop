@@ -56,16 +56,18 @@ function State {
   powershell.exe @machine state
   foreach ($place in $places) {
     foreach ($item in @(Get-Item -Force $place -ErrorAction SilentlyContinue) + @(Get-ChildItem -Recurse -Force $place -ErrorAction SilentlyContinue)) {
+      if ($item.FullName -like "*\Packages\Microsoft.WindowsTerminal_*") { continue } # The view of the terminal, which comes and goes.
       $name = $item.FullName.Replace($env:USERPROFILE, "~")
       # A file that a program holds has no checksum here, and that is a difference too.
       # Windows writes into the shortcuts of others when it likes.
       if ($item.PSIsContainer) { "folder $name" } elseif ($item.Extension -eq ".lnk" -and $item.Name -notlike "*OnionHop*") { "file $name" } else { "file $name $((Get-FileHash $item.FullName -ErrorAction SilentlyContinue).Hash)" }
     }
   }
-  # Windows updates its virus scanner whenever it likes, and then its services and the version in its paths are others.
+  # Windows updates its virus scanner and starts its assistant for old programs whenever it likes. Then their services and the
+  # version in their paths are others.
   $scanner = "\d+\.\d+\.\d+\.\d+-\d+"
   Get-ScheduledTask | ForEach-Object { "task $($_.TaskPath)$($_.TaskName): $($_.Actions.Execute) $($_.Actions.Arguments), $($_.Principal.RunLevel)$(if ($_.TaskName -like "OnionHop*") { ", $($_.State)" })" -replace $scanner }
-  Get-ChildItem HKLM:\SYSTEM\CurrentControlSet\Services | Where-Object PSChildName -NotMatch "^(Wd|WinDefend)" | ForEach-Object { "service $($_.PSChildName): $($_.GetValue("ImagePath")), $($_.GetValue("Start"))" -replace $scanner }
+  Get-ChildItem HKLM:\SYSTEM\CurrentControlSet\Services | Where-Object PSChildName -NotMatch "^(Wd|WinDefend|PcaSvc$)" | ForEach-Object { "service $($_.PSChildName): $($_.GetValue("ImagePath")), $($_.GetValue("Start"))" -replace $scanner }
   foreach ($key in "HKLM:\SOFTWARE\Microsoft", "HKLM:\SOFTWARE\WOW6432Node\Microsoft", "HKCU:\Software\Microsoft") {
     Get-ItemProperty "$key\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | ForEach-Object { "installed $($_.DisplayName) $($_.DisplayVersion) as $($_.PSChildName)" }
   }

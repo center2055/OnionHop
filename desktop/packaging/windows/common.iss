@@ -255,6 +255,22 @@ begin
   end;
 end;
 
+// The preview and the one that has taken the place of an OnionHop 3 can both be here.
+function HasOtherSetup(Folder: String): Boolean;
+var
+  Found: TFindRec;
+begin
+  Result := False;
+  if not FindFirst(Folder + '\core\*', Found) then exit;
+  try
+    repeat
+      Result := FileExists(Folder + '\core\' + Found.Name + '\{#Mark}');
+    until Result or not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
+end;
+
 // The journal of the helper. While another OnionHop has a tunnel, its helper holds the file with the lock.
 procedure RemoveTheRest;
 var
@@ -267,5 +283,5 @@ begin
   RemoveDir(Folder + '\core');
   RemoveDir(Folder);
   RemoveDir(ExpandConstant('{commonappdata}\OnionHop'));
-  if DirExists(Folder) then SuppressibleMsgBox(FmtMessage(CustomMessage('CoreStays'), [Folder]), mbInformation, MB_OK, IDOK);
+  if DirExists(Folder) and not HasOtherSetup(Folder) then SuppressibleMsgBox(FmtMessage(CustomMessage('CoreStays'), [Folder]), mbInformation, MB_OK, IDOK);
 end;
