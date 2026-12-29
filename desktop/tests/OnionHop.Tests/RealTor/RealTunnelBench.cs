@@ -165,7 +165,7 @@ public abstract class RealTunnelBench : IAsyncLifetime
     {
         for (var tries = 1; ; tries++)
         {
-            var (code, text) = await CurlAsync(program, Page.ToString(), "--max-time", "30");
+            var (code, text) = await CurlAsync(program, Page.ToString(), "--show-error", "--max-time", "30");
             if (code == 0 && text.StartsWith('{'))
             {
                 using var answer = JsonDocument.Parse(text);
@@ -173,7 +173,7 @@ public abstract class RealTunnelBench : IAsyncLifetime
                 return IPAddress.Parse(answer.RootElement.GetProperty("IP").GetString()!);
             }
 
-            Assert.True(tries < 5, $"{Path.GetFileName(program)} got no page, the last time with {code}.");
+            Assert.True(tries < 5, $"{Path.GetFileName(program)} got no page, the last time with {code}. {Hidden(text)}");
             await Task.Delay(TimeSpan.FromSeconds(1), Cancel);
         }
     }
