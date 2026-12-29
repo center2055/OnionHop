@@ -3,7 +3,8 @@ name: Desktop V4, setup for Windows
 # Builds the setups of OnionHop V4 (desktop/packaging/windows) and tries them on real machines with Windows, together with the
 # released OnionHop 3.13, the real Tor network and the whole computer in the tunnel:
 #   preview   beside a 3.13 that has to stay exactly as it was (ci/setup-preview.ps1)
-#   real      in the place of a 3.13 that is connected, back to 3.13, and all that stops it (ci/setup-real.ps1)
+#   real      in the place of a 3.13 that is connected, and back to 3.13 (ci/setup-real.ps1)
+#   stops     what stops that setup, and what a crashed 3.13 has left (ci/setup-stops.ps1)
 #   turns     installed, together with a copy that has no setup (ci/setup-turns.ps1)
 # The setup of the preview is in the artifact setup-preview-win-x64. It is not signed and not a release.
 #
@@ -89,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [preview, real, turns]
+        part: [preview, real, stops, turns]
     name: ${{ matrix.part }}
     runs-on: windows-2025
     continue-on-error: true

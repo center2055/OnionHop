@@ -108,6 +108,7 @@ function RemoveOldFiles: Boolean;
 var
   Folder: String;
   Found: TFindRec;
+  IsFolder, IsOurs: Boolean;
 begin
   Folder := ExpandConstant('{app}');
   Result := WaitUntilAllFree(Folder, 20);
@@ -117,8 +118,13 @@ begin
   if not FindFirst(AddBackslash(Folder) + '*', Found) then exit;
   try
     repeat
-      if (Found.Name <> '.') and (Found.Name <> '..') and not IsOfUninstaller(Found.Name) then
-        if not DelTree(AddBackslash(Folder) + Found.Name, True, True, True) then Result := False;
+      IsFolder := Found.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0;
+      IsOurs := (Found.Name <> '.') and (Found.Name <> '..') and not IsOfUninstaller(Found.Name);
+      if IsOurs and not DelTree(AddBackslash(Folder) + Found.Name, IsFolder, True, True) then
+      begin
+        Log('Not removed: ' + Found.Name);
+        Result := False;
+      end;
     until not FindNext(Found);
   finally
     FindClose(Found);

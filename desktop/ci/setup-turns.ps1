@@ -1,14 +1,16 @@
 # An installed OnionHop and a copy without a setup on the same Windows: pwsh ci/setup-turns.ps1 <minutes>
-# They take turns three times with the whole computer, each with the helper of its own version. Then the installed one is
+# They take turns three times with the whole computer, each with the helper and the tunnel program of its own version. Then the installed one is
 # removed, and the copy still works. A copy must never take away what a setup has installed.
 # It runs only on machines of GitHub that are thrown away afterwards. Never fails, because every failed run sends a mail.
 param([int]$Minutes = 45)
 if (-not $env:CI -or $env:GITHUB_ACTIONS -ne "true" -or $env:ONIONHOP_DISPOSABLE_MACHINE -ne "1") { "This is not a machine that is thrown away. Nothing was done."; exit 0 }
 . "$PSScriptRoot/setup-common.ps1"
 
+# Without a setup the helper stays beside the window, and puts only the tunnel program where nobody else can write.
+$portable = "$($setups.Replace("\", "/"))/portable"
 $copies = @{
-  "the installed one" = @{ Folder = "$programFiles/OnionHop Preview"; Core = "$programs/core/3.99.1" }
-  "the copy" = @{ Folder = "$($setups.Replace("\", "/"))/portable"; Core = "$programs/core/3.99.0" }
+  "the installed one" = @{ Folder = "$programFiles/OnionHop Preview"; RunsFrom = "$programs/core/3.99.1" }
+  "the copy" = @{ Folder = $portable; RunsFrom = "$programs/core/3.99.0, $portable" }
 }
 $ownData = "^(file|folder) ~\\AppData\\(Roaming|Local)\\OnionHop(-preview)?(\\|\s|$)"
 
@@ -17,7 +19,7 @@ function Use($name, $picture) {
   $script:app = "$folder/OnionHopV3.exe"
   OpenNew
   ConnectComputer $name $picture
-  Check "${name}: helper and tunnel are its own" $copies[$name].Core $script:runsFrom
+  Check "${name}: helper and tunnel are its own" $copies[$name].RunsFrom $script:runsFrom
   Press "^{ENTER}"
   WaitUntil 40 { SaysThat $off }
   ShutDown "of $name"
@@ -39,8 +41,8 @@ try {
 
   Say "== The installed one is removed"
   Quietly "remove the installed one" (UninstallerOf "$programFiles/OnionHop Preview")
-  Check "what the copy needs is still there" "True False False" "$(Test-Path "$programs/core/3.99.0/OnionHopHelper.exe") $(Test-Path "$programs/core/3.99.1") $(Test-Path "$programFiles/OnionHop Preview")"
-  $script:folder = $copies["the copy"].Folder
+  Check "what the copy needs is still there" "True False False" "$(Test-Path "$programs/core/3.99.0/sing-box.exe") $(Test-Path "$programs/core/3.99.1") $(Test-Path "$programFiles/OnionHop Preview")"
+  $script:folder = $portable
   $script:app = "$folder/OnionHopV3.exe"
   OpenNew
   ConnectComputer "the copy alone" "s4-copy-alone"

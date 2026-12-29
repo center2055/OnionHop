@@ -236,8 +236,8 @@ change of the setup, by hand or by a push to a branch such as `ci/v4-setup-1`. I
 compares files, tasks, services, rules, routes, names and proxy before and after:
 
 - `preview` (`ci/setup-preview.ps1`): beside a 3.13, updated over itself, removed while connected and after a crash.
-- `real` (`ci/setup-real.ps1`): over a connected 3.13 and back to it, everything that stops the setup, and what a crashed 3.13
-  has left.
+- `real` (`ci/setup-real.ps1`): over a connected 3.13, and back to it.
+- `stops` (`ci/setup-stops.ps1`): everything that stops that setup, and what a crashed 3.13 has left.
 - `turns` (`ci/setup-turns.ps1`): an installed OnionHop and a copy without a setup, one after the other.
 
 What a crashed 3.x has left, its block and its rule for names, is no matter of the setup. The program finds it at each start, Home

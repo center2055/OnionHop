@@ -120,6 +120,7 @@ function Restore-Machine {
     Start-Sleep -Seconds 1
     Remove-Block
     & $Netsh advfirewall import C:\lab\firewall.wfw
+    Get-DnsClientNrptRule | Where-Object Comment -eq 'OnionHopV3-OnionDnsProxy' | Remove-DnsClientNrptRule -Force
     # An adapter without an address has no servers for names, and the command does not care for the preference above.
     Get-NetAdapter | Where-Object Name -ne 'OnionHop' | Set-DnsClientServerAddress -ResetServerAddresses -ErrorAction SilentlyContinue
     Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' ProxyEnable 0

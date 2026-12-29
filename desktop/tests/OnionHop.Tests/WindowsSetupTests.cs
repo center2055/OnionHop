@@ -8,7 +8,7 @@ namespace OnionHop.Tests;
 
 /// <summary>
 /// The setup is written in a language of its own and cannot take its names from <see cref="Contracts"/>. What it does is
-/// tried on GitHub, see ci/setup-preview.ps1, ci/setup-real.ps1 and ci/setup-turns.ps1.
+/// tried on GitHub, see desktop-setup.yml.
 /// </summary>
 public sealed partial class WindowsSetupTests
 {

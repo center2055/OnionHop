@@ -1,4 +1,4 @@
-# What the tests of the setup on real machines have in common, for setup-preview.ps1, setup-real.ps1 and setup-turns.ps1:
+# What the tests of the setup on real machines have in common, for the other scripts beside this one:
 #   . "$PSScriptRoot/setup-common.ps1"
 # Whoever takes it has made sure before that this machine is thrown away afterwards. What came out is in
 # artifacts/setup-result.txt, the pictures of all windows and the logs of the setups lie beside it.
@@ -43,7 +43,8 @@ function AddContact {
   $paths = @(Get-Process | Where-Object { $_.Path -and $_.ProcessName -match "^($names)$" } | ForEach-Object Path | Sort-Object -Unique) + "C:\lab\contact\Contact.exe"
   foreach ($path in $paths) { New-NetFirewallRule -Group $ofTheRunner -DisplayName "CI runner: $(Split-Path $path -Leaf)" -Direction Outbound -Action Allow -Program $path | Out-Null }
 }
-function RemoveContact { Get-NetFirewallRule -Group $ofTheRunner -ErrorAction SilentlyContinue | Remove-NetFirewallRule }
+# While the mode is on this machine needs them.
+function RemoveContact { if ((Outbound) -notmatch "Block") { Get-NetFirewallRule -Group $ofTheRunner -ErrorAction SilentlyContinue | Remove-NetFirewallRule } }
 
 # ---- what has to be as before ------------------------------------------------------------------------------------------
 # All that tunnel-machine.ps1 looks at, and everything else that a setup can leave: files, tasks, services, the list of
@@ -57,13 +58,14 @@ function State {
     foreach ($item in @(Get-Item -Force $place -ErrorAction SilentlyContinue) + @(Get-ChildItem -Recurse -Force $place -ErrorAction SilentlyContinue)) {
       $name = $item.FullName.Replace($env:USERPROFILE, "~")
       # A file that a program holds has no checksum here, and that is a difference too.
-      if ($item.PSIsContainer) { "folder $name" } else { "file $name $((Get-FileHash $item.FullName -ErrorAction SilentlyContinue).Hash)" }
+      # Windows writes into the shortcuts of others when it likes.
+      if ($item.PSIsContainer) { "folder $name" } elseif ($item.Extension -eq ".lnk" -and $item.Name -notlike "*OnionHop*") { "file $name" } else { "file $name $((Get-FileHash $item.FullName -ErrorAction SilentlyContinue).Hash)" }
     }
   }
-  # Windows updates its virus scanner whenever it likes, and then the version in the paths is another one.
+  # Windows updates its virus scanner whenever it likes, and then its services and the version in its paths are others.
   $scanner = "\d+\.\d+\.\d+\.\d+-\d+"
   Get-ScheduledTask | ForEach-Object { "task $($_.TaskPath)$($_.TaskName): $($_.Actions.Execute) $($_.Actions.Arguments), $($_.Principal.RunLevel)$(if ($_.TaskName -like "OnionHop*") { ", $($_.State)" })" -replace $scanner }
-  Get-ChildItem HKLM:\SYSTEM\CurrentControlSet\Services | ForEach-Object { "service $($_.PSChildName): $($_.GetValue("ImagePath")), $($_.GetValue("Start"))" -replace $scanner }
+  Get-ChildItem HKLM:\SYSTEM\CurrentControlSet\Services | Where-Object PSChildName -NotMatch "^(Wd|WinDefend)" | ForEach-Object { "service $($_.PSChildName): $($_.GetValue("ImagePath")), $($_.GetValue("Start"))" -replace $scanner }
   foreach ($key in "HKLM:\SOFTWARE\Microsoft", "HKLM:\SOFTWARE\WOW6432Node\Microsoft", "HKCU:\Software\Microsoft") {
     Get-ItemProperty "$key\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | ForEach-Object { "installed $($_.DisplayName) $($_.DisplayVersion) as $($_.PSChildName)" }
   }
@@ -108,7 +110,8 @@ function Quietly($what, $file, [string[]]$options, $code = 0) {
   $run = Start-Process $file (@("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", (LogOf $what)) + $options | Where-Object { $_ }) -PassThru
   [void]$run.Handle
   EndOf $run $what $code
-  if ($run.ExitCode -ne $code) { Select-String "Somebody holds|failed:" "$logs/$($what -replace "\W+", "-").log" | Select-Object -Last 3 | ForEach-Object { Say "      $($_.Line)" } }
+  WaitUntil 120 { -not (Get-Process _unins* -ErrorAction SilentlyContinue) } # An uninstaller goes on in a copy of itself.
+  if ($run.ExitCode -ne $code) { Select-String "Somebody holds|Not removed|failed:" "$logs/$($what -replace "\W+", "-").log" | Select-Object -Last 3 | ForEach-Object { Say "      $($_.Line)" } }
 }
 function UninstallerOf($folder) { (Get-ChildItem "$folder/unins*.exe" -ErrorAction SilentlyContinue | Select-Object -Last 1).FullName }
 
@@ -119,7 +122,6 @@ function Walk($what, $file, [string[]]$options, $picture, $buttons = "^(Next|Ins
   $run = Start-Process $file (@("/NORESTART", (LogOf $what)) + $options | Where-Object { $_ }) -PassThru
   [void]$run.Handle
   $clock = [Diagnostics.Stopwatch]::StartNew()
-  # An uninstaller goes on in a copy of itself.
   while ($clock.Elapsed.TotalSeconds -lt 300 -and (-not $run.HasExited -or (Get-Process _unins* -ErrorAction SilentlyContinue))) {
     Start-Sleep -Milliseconds 300
     foreach ($window in [Windows.Automation.AutomationElement]::RootElement.FindAll("Children", [Windows.Automation.Condition]::TrueCondition)) {
@@ -207,8 +209,16 @@ function AddLogonTask {
   Check "the helper of 3.13 runs, as after every logon" 1 (OldVersions).Count
 }
 
+# The form of V4 that has the same place, id and settings folder, as OnionHop 4 will have them.
+function UseReal {
+  $script:folder, $script:app, $script:saved = $oldFolder, $old, "$env:APPDATA/OnionHop"
+  $script:setup = (Get-Item "$setups/real/*.exe").FullName
+  $script:version, $script:id = "4.0.0", "{A7E27E1E-1598-41B3-B1C2-8A7F2F4F0D33}_is1"
+}
+function VersionOf { "$(Listed "OnionHop V3")" -replace "^installed OnionHop V3 " }
+
 # ---- the window of V4 --------------------------------------------------------------------------------------------------
-$on = "Your computer uses Tor, except for some apps|Your computer goes through Tor"
+$on = "Your (whole )?computer (uses|goes through) Tor(, except for some apps)?"
 $off = "Your traffic is not going through Tor"
 function IsTor($program) {
   foreach ($try in 1..5) {
