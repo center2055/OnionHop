@@ -64,19 +64,23 @@ function ExitOf($program) {
 }
 function Load($program) { Start-Process $program "--silent", "--noproxy", "*", "--limit-rate", "20k", "--retry", "99", "--retry-all-errors", "--output", "NUL", $big -WindowStyle Hidden -PassThru }
 
-# Ends with its connection, because it does not try again. One exit in many does not work, so it is started a few times.
+# A download of some minutes that fails with its connection, because it does not try again. One exit in many does not work,
+# so it is started a few times.
 function Hold($program) {
   $file = "$lab/$([IO.Path]::GetFileNameWithoutExtension($program)).part"
   foreach ($try in 1..5) {
     Remove-Item $file -ErrorAction SilentlyContinue
-    $load = Start-Process $program "--silent", "--noproxy", "*", "--limit-rate", "20k", "--output", $file, $big -WindowStyle Hidden -PassThru
+    $load = Start-Process $program "--silent", "--noproxy", "*", "--limit-rate", "50k", "--output", $file, $big -WindowStyle Hidden -PassThru
     [void]$load.Handle
-    WaitUntil 60 { $load.HasExited -or (LengthOf $file) -gt 0 }
-    if (-not $load.HasExited) { return @{ Program = $load; File = $file } }
+    WaitUntil 60 { $load.HasExited -or (Test-Path $file) }
+    if (-not $load.HasExited) { break }
   }
-  @{ Program = $load; File = $file }
+  $load
 }
-function LengthOf($file) { try { $open = [IO.File]::Open($file, "Open", "Read", "ReadWrite"); $open.Length; $open.Dispose() } catch { 0 } }
+function HowItEnded($load) { # What the tunnel has already got still comes, so also one without a connection goes on for a while.
+  WaitUntil 360 { $load.HasExited }
+  if (-not $load.HasExited) { $load | Stop-Process -Force; "not at all" } elseif ($load.ExitCode -eq 0) { "complete" } else { "broken" }
+}
 
 # As Discord and many others lie on the disk: the menu starts an updater, and the program itself lies in a folder that has
 # another name after each update.
@@ -131,19 +135,13 @@ $first, $other = (ExitOf $inTor), (ExitOf $second)
 Say "      the two come out $(if ($first -eq $other) { "at the same exit" } else { "at two exits" })"
 # Tor can change an exit by itself at any time, but nothing except a new route closes a connection that is open.
 $mine, $others = (Hold $inTor), (Hold $second)
-Check "both have a download that is open" "False False" "$($mine.Program.HasExited) $($others.Program.HasExited)"
+Check "both have a download that is open" "False False" "$($mine.HasExited) $($others.HasExited)"
 ChooseLine "TorCurl"
 Picture "a06-chosen"
 foreach ($try in 1..4) { # Tor can choose the same exit again by chance.
   Button "New route"
   WaitUntil 10 { SaysThat "New route for TorCurl\. .*" }
-  if ($try -eq 1) {
-    $length = LengthOf $others.File
-    WaitUntil 90 { $mine.Program.HasExited }
-    WaitUntil 60 { (LengthOf $others.File) -gt $length + 100000 }
-    Check "the download of that app has ended, and the one of the other app goes on" "True False True" "$($mine.Program.HasExited) $($others.Program.HasExited) $((LengthOf $others.File) -gt $length + 100000)"
-    $mine.Program, $others.Program | Stop-Process -Force -ErrorAction SilentlyContinue
-  }
+  if ($try -eq 1) { Check "the open download of that app breaks, and the one of the other app does not" "broken complete" "$(HowItEnded $mine) $(HowItEnded $others)" }
   $now = ExitOf $inTor
   if ($now -ne $first) { break }
 }

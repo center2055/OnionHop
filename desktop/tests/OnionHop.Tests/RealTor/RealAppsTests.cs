@@ -27,8 +27,8 @@ public sealed class RealAppsTests : RealTunnelBench
         Assert.IsType<NewRouteResult.Taken>(await Service.NewRouteAsync(At(TorCurl)));
 
         await download.EndsAsync();
-        await downloadOfOther.GoesOnAsync();
-        Say("the download of the one has ended, and that of the other one goes on");
+        await downloadOfOther.CompletesAsync();
+        Say("the download of the one has ended, and that of the other one has come to its end");
 
         // Tor can choose the same exit for both by chance. With the same relays for both they would never come out at two.
         exit = await OpenPageAsync(TorCurl, isTor: true);
@@ -125,7 +125,12 @@ public sealed class RealAppsTests : RealTunnelBench
         /// <summary>Long before all of it is here. What the tunnel has already got still comes.</summary>
         public Task EndsAsync() => _end.WaitAsync(TimeSpan.FromSeconds(90), Cancel);
 
-        public async Task GoesOnAsync() => Assert.True(await HasMoreAsync(), "The download has ended too.");
+        /// <summary>For the same reason one that only goes on for a while has perhaps lost its connection too.</summary>
+        public async Task CompletesAsync()
+        {
+            await _program.WaitForExitAsync(Cancel).WaitAsync(TimeSpan.FromMinutes(6), Cancel);
+            Assert.Equal(0, _program.ExitCode);
+        }
 
         public void Dispose()
         {
