@@ -30,6 +30,9 @@ internal sealed class Cover(ConnectionParts parts, EngineSlot engine, Action<Fun
     /// <summary>Whether a tunnel stands that will not be told anything new for this request, such as the names of other bridges.</summary>
     public bool KeepsTunnel(ConnectionRequest request) => _tunnel.Fits(request);
 
+    /// <summary>Whether a tunnel stands that has to begin again for this request.</summary>
+    public bool HasOldPlanFor(ConnectionRequest request) => NeedsTunnel(request) && _tunnel.HasOldPlanFor(request);
+
     /// <summary>Whether the tunnel that stands knows all of this, also the names of devices in the network of now.</summary>
     public bool FitsTunnel(TunnelNeeds needs) => !NeedsTunnel(needs.Request) || _tunnel.Fits(needs);
 

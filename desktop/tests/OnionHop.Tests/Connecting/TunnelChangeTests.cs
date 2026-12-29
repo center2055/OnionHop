@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Computer;
 using OnionHop.Tunnel;
@@ -91,6 +92,25 @@ public sealed class TunnelChangeTests
         await bench.UntilAsync(shot => shot.Tunnel == TunnelCarrying.No);
         mayGoOn.SetResult();
         await bench.UntilAsync(shot => shot.Tunnel == (isTorGone ? TunnelCarrying.NotSure : TunnelCarrying.Yes));
+    }
+
+    /// <summary>Whoever is told that the new rules are taken would otherwise read for a moment that the tunnel follows them already.</summary>
+    [Theory]
+    [InlineData("apps")]
+    [InlineData("sites")]
+    public async Task From_the_moment_on_in_which_new_rules_are_taken_the_old_tunnel_does_not_count_for_them(string what)
+    {
+        await using var bench = new ConnectionBench();
+        await bench.ConnectedAsync(ConnectionBench.Whole);
+        await bench.RunUntilAsync(shot => shot.Tunnel == TunnelCarrying.Yes, step: 0);
+        var before = bench.Shown.Length;
+
+        var coverage = new Coverage.WholeComputer(what == "apps" ? [Mail] : []);
+        ImmutableArray<SiteRule> sites = what == "sites" ? [new SiteRule(SiteKind.Domain, "bank.example", TrafficPath.Direct)] : [];
+        Assert.Null(await bench.ApplyAsync(ConnectionBench.Whole with { Coverage = coverage, Sites = sites }));
+        await bench.UntilTunnelIsBackAsync(before);
+
+        Assert.Equal(TunnelCarrying.No, bench.Shown.First(shot => ReferenceEquals(shot.Coverage, coverage)).Tunnel);
     }
 
     /// <summary>The helper has started another program, which has not heard yet that Tor is there. Without that word it asks nobody for names.</summary>

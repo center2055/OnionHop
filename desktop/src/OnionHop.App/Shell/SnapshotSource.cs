@@ -65,7 +65,8 @@ internal sealed class SnapshotSource(Snapshot first, TimeProvider time, Action<A
 
     public void Dispose() => _timer?.Dispose();
 
-    private void Show()
+    /// <summary>The last change, also before its turn. Only for the thread of the window.</summary>
+    public void Show()
     {
         lock (_door)
         {

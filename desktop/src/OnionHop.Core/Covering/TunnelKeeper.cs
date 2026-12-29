@@ -78,6 +78,9 @@ internal sealed partial class TunnelKeeper : IAsyncDisposable
     /// <summary>Whether it stands and stays as it is for this request.</summary>
     public bool Fits(ConnectionRequest request) => _standing is { IsUp: true } standing && !RequestChange.Between(standing.Request, request).Tunnel;
 
+    /// <summary>Whether it stands and has to begin again for this request.</summary>
+    public bool HasOldPlanFor(ConnectionRequest request) => _standing is { IsUp: true } && !Fits(request);
+
     /// <summary>
     /// It has just got a new plan while Tor was there. Tor was paused meanwhile and needs a moment, so the news that the
     /// tunnel is back leads to the check, with all the patience that Tor needs then.

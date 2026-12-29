@@ -56,6 +56,31 @@ public sealed class ChangedRulesTests
         Assert.Equal(["apply", "apply"], bench.Connection.Calls);
     }
 
+    /// <summary>The answer is there before the window hears that the tunnel begins again.</summary>
+    [AvaloniaFact]
+    public async Task Nobody_reads_that_new_rules_count_before_the_tunnel_has_them()
+    {
+        await using var bench = await ConnectedAsync();
+        var connected = bench.Connection.Current;
+        bench.Connection.WhyNot = _ =>
+        {
+            bench.Connection.Tell(connected with { Tunnel = TunnelCarrying.No });
+            return null;
+        };
+        bench.Data.Settings.Update(now => now.With(SettingsRegistry.Sites, AppSamples.Sites[..1]));
+        bench.Settle();
+
+        List<string> said = [];
+        bench.Apps.PropertyChanged += (_, _) => said.Add(bench.Apps.Ui.Force);
+        Wait(bench);
+        Assert.Equal(["apply"], bench.Connection.Calls);
+        Assert.NotEmpty(said);
+        Assert.DoesNotContain(said, words => words.StartsWith("These rules count now.", StringComparison.Ordinal));
+
+        bench.Tell(connected);
+        Assert.StartsWith("These rules count now.", bench.Apps.Ui.Force, StringComparison.Ordinal);
+    }
+
     [AvaloniaFact]
     public async Task Without_a_connection_nobody_is_told_and_the_next_one_has_the_new_rules()
     {

@@ -473,6 +473,8 @@ internal sealed class RunningApp : IDisposable
             _parts.Log($"The connection goes on without the new settings: {refusal}");
         }
 
+        // The answer can be here before the news that the tunnel begins again, and the old state would look like the new rules.
+        _source.Show();
         TellNotTaken(_wishes.Why);
     }
 

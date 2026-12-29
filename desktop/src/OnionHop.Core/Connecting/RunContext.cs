@@ -39,10 +39,11 @@ internal sealed class RunContext
 
     public void Post(RunEvent said) => _inbox.Writer.TryWrite(said);
 
-    /// <summary>From now on this is what the user has asked for.</summary>
+    /// <summary>From now on this is what the user has asked for. A tunnel with another plan does not count for it, until it has the new one.</summary>
     public void Take(RunEvent.Change wish)
     {
-        Tell(now => now with { Coverage = wish.Request.Coverage });
+        var isOutdated = Cover.HasOldPlanFor(wish.Request);
+        Tell(now => now with { Coverage = wish.Request.Coverage, Tunnel = isOutdated ? TunnelCarrying.No : now.Tunnel });
         Answer(wish.Answer, null);
     }
 
