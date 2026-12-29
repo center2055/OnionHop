@@ -230,9 +230,15 @@ With "Some apps", on every system:
 - TCP without a known program goes through Tor, because it can come from a chosen program that has hung up at once. Linux
   inside Windows, virtual machines and containers have no program either. So in this mode they use Tor for TCP, and their UDP
   is refused.
+- A rule counts for the file, the folder or the name that stands in it. If that program starts another one from elsewhere, the
+  other one needs a rule of its own.
 
 On Windows:
 
+- Microsoft Edge WebView2 loads the pages of many apps, such as WhatsApp, Outlook and Teams, and goes on the network for them. It
+  is one program for all of them, so a rule for one of these apps does not count for it, and it cannot have one way for WhatsApp
+  and another one for Teams. The page Apps warns when an app uses it that has another rule, but only if the app has run while the
+  page was opened.
 - With "Some apps" a program that is chosen by its name alone gets its filter when it runs. The helper looks for new ones every
   five seconds and before each start of the tunnel program. So one that is started while there is no tunnel can be outside for
   up to five seconds, and after the end of the helper until the next connect. A path or a folder has no such gap.

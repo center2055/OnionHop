@@ -64,6 +64,30 @@ function ExitOf($program) {
 }
 function Load($program) { Start-Process $program "--silent", "--noproxy", "*", "--limit-rate", "20k", "--retry", "99", "--retry-all-errors", "--output", "NUL", $big -WindowStyle Hidden -PassThru }
 
+# Ends with its connection, because it does not try again. One exit in many does not work, so it is started a few times.
+function Hold($program) {
+  $file = "$lab/$([IO.Path]::GetFileNameWithoutExtension($program)).part"
+  foreach ($try in 1..5) {
+    Remove-Item $file -ErrorAction SilentlyContinue
+    $load = Start-Process $program "--silent", "--noproxy", "*", "--limit-rate", "20k", "--output", $file, $big -WindowStyle Hidden -PassThru
+    [void]$load.Handle
+    WaitUntil 60 { $load.HasExited -or (LengthOf $file) -gt 0 }
+    if (-not $load.HasExited) { return @{ Program = $load; File = $file } }
+  }
+  @{ Program = $load; File = $file }
+}
+function LengthOf($file) { try { $open = [IO.File]::Open($file, "Open", "Read", "ReadWrite"); $open.Length; $open.Dispose() } catch { 0 } }
+
+# As Discord and many others lie on the disk: the menu starts an updater, and the program itself lies in a folder that has
+# another name after each update.
+$chat = "$env:LOCALAPPDATA/LabChat"
+New-Item -ItemType Directory -Force "$chat/app-1.0.1", "$chat/app-1.0.2" | Out-Null
+Copy-Item $inTor "$chat/Update.exe"
+Copy-Item $inTor "$chat/app-1.0.1/LabChat.exe"
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:APPDATA/Microsoft/Windows/Start Menu/Programs/LabChat.lnk")
+$link.TargetPath = "$chat/Update.exe".Replace("/", "\")
+$link.Save()
+
 BeginLab
 Say "== The page before a connect"
 Open
@@ -105,17 +129,26 @@ Picture "a05-connected"
 Say "== A new route for one app"
 $first, $other = (ExitOf $inTor), (ExitOf $second)
 Say "      the two come out $(if ($first -eq $other) { "at the same exit" } else { "at two exits" })"
+# Tor can change an exit by itself at any time, but nothing except a new route closes a connection that is open.
+$mine, $others = (Hold $inTor), (Hold $second)
+Check "both have a download that is open" "False False" "$($mine.Program.HasExited) $($others.Program.HasExited)"
 ChooseLine "TorCurl"
 Picture "a06-chosen"
 foreach ($try in 1..4) { # Tor can choose the same exit again by chance.
   Button "New route"
   WaitUntil 10 { SaysThat "New route for TorCurl\. .*" }
-  Start-Sleep 1
+  if ($try -eq 1) {
+    $length = LengthOf $others.File
+    WaitUntil 90 { $mine.Program.HasExited }
+    WaitUntil 60 { (LengthOf $others.File) -gt $length + 100000 }
+    Check "the download of that app has ended, and the one of the other app goes on" "True False True" "$($mine.Program.HasExited) $($others.Program.HasExited) $((LengthOf $others.File) -gt $length + 100000)"
+    $mine.Program, $others.Program | Stop-Process -Force -ErrorAction SilentlyContinue
+  }
   $now = ExitOf $inTor
   if ($now -ne $first) { break }
 }
 Check "the page says for whom it was" $true (SaysThat "New route for TorCurl\. Its open downloads start again, other apps keep theirs\.")
-Check "that app comes out elsewhere, the other one where it was" "True True" "$([bool]$now -and $now -ne $first) $((ExitOf $second) -eq $other)"
+Check "that app comes out elsewhere" $true ([bool]$now -and $now -ne $first)
 Picture "a07-new-route"
 
 Say "== Another way while connected"
@@ -229,6 +262,17 @@ Check "and that can be undone" $true ((Saved "apps.rules").Contains("RunningCurl
 CountsNow "the rule is back"
 Check "it is in Tor again" "true" (IsTor $running)
 Picture "a13-end"
+Button "Add an app"
+Start-Sleep 4
+Press "labchat"
+Start-Sleep 1
+Press "{ENTER}"
+Start-Sleep 1
+Check "a program whose menu entry starts an updater gets a rule for its folder" $true ((Saved "apps.rules").Contains("tor folder:$("$chat".Replace("/", "\"))"))
+CountsNow "with a program that updates itself"
+Copy-Item $inTor "$chat/app-1.0.2/LabChat.exe"
+Check "it is in Tor, and its next version too" "true true" "$(IsTor "$chat/app-1.0.1/LabChat.exe") $(IsTor "$chat/app-1.0.2/LabChat.exe")"
+Picture "a14-updated"
 $loads | Stop-Process -Force -ErrorAction SilentlyContinue
 
 Say "== The end"

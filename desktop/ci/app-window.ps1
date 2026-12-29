@@ -95,8 +95,11 @@ function Parts { # The search ends with nothing if a part goes just then.
 function Says { @(Parts | ForEach-Object { try { $_.Current.Name } catch { } } | Where-Object { $_ }) }
 function SaysThat($pattern) { @(Says | Where-Object { $_ -match "^($pattern)$" }).Count -gt 0 }
 function Button($name) {
-  # The last one, because a sheet lies over the page.
-  $button = Parts | Where-Object { try { $_.Current.Name -eq $name -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } catch { $false } } | Select-Object -Last 1
+  # The last one, because a sheet lies over the page. Some only take a press once the page is ready for it.
+  WaitUntil 10 {
+    $script:button = Parts | Where-Object { try { $_.Current.Name -eq $name -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } catch { $false } } | Select-Object -Last 1
+    try { $script:button.Current.IsEnabled } catch { $false }
+  }
   try { $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); $pressed = $true } catch { $pressed = $false }
   Check "the button '$name' can be pressed" $true $pressed
 }
