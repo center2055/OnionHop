@@ -3,6 +3,7 @@ using OnionHop.Core.Computer;
 using OnionHop.Core.Runtime;
 using OnionHop.Platform.Linux;
 using OnionHop.Platform.Windows;
+using OnionHop.Tunnel;
 
 namespace OnionHop.Platform;
 
@@ -41,6 +42,15 @@ public sealed class InstalledApps(ImmutableArray<string> own) : IInstalledApps
             throw new IOException("The system does not let us read this file", error);
         }
     });
+
+    /// <summary>A Flatpak sees its files under "/app", and nobody else does. By name or package nobody can tell.</summary>
+    public Task<ImmutableHashSet<AppMatcher>> FindMissingAsync(ImmutableArray<AppMatcher> apps) => Task.Run(() => apps.Where(app => app.Kind switch
+    {
+        _ when app.Value.StartsWith("/app/", StringComparison.Ordinal) => false,
+        MatchKind.ExactPath => !File.Exists(app.Value),
+        MatchKind.AppFolder => !Directory.Exists(app.Value),
+        _ => false,
+    }).ToImmutableHashSet());
 
     private static AppPlace PlaceOnThisComputer()
     {

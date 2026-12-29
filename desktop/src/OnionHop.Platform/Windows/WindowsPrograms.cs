@@ -12,18 +12,20 @@ internal static class WindowsPrograms
     public static IEnumerable<SeenProgram> Running()
     {
         using var ours = Process.GetCurrentProcess();
-        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var files = new Dictionary<int, string>();
         foreach (var process in Process.GetProcesses())
         {
             using (process)
             {
-                if (process.SessionId == ours.SessionId && WindowsProcess.PathOf(process.Id) is { } path) paths.Add(path);
+                if (process.SessionId == ours.SessionId && WindowsProcess.PathOf(process.Id) is { } path) files[process.Id] = path;
             }
         }
 
         // Windows itself has the most of them, and nobody needs their names.
         var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + '\\';
-        return paths.Where(path => !path.StartsWith(windows, StringComparison.OrdinalIgnoreCase)).Select(path => new SeenProgram(NameOf(path), path));
+        var users = WebView.FindUsers(files, WindowsProcess.ParentOf);
+        return files.Values.Distinct(StringComparer.OrdinalIgnoreCase).Where(path => !path.StartsWith(windows, StringComparison.OrdinalIgnoreCase))
+            .Select(path => new SeenProgram(NameOf(path), path, Pages: users.GetValueOrDefault(path)));
     }
 
     /// <summary>Null: it does not say.</summary>

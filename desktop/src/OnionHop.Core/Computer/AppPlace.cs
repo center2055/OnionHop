@@ -11,7 +11,7 @@ namespace OnionHop.Core.Computer;
 /// </summary>
 /// <param name="system">Decides how paths look.</param>
 /// <param name="homes">The folders in which every program has one of its own, such as "Program Files".</param>
-/// <param name="updated">Here only programs that update themselves have one. They put a folder with the version into it.</param>
+/// <param name="updated">Here only programs that update themselves have one. They put a folder for each version into it.</param>
 public sealed partial class AppPlace(SystemKind system, ImmutableArray<string> homes, string? updated = null)
 {
     private const string OwnTorFolder = "TorBrowser";
@@ -37,8 +37,8 @@ public sealed partial class AppPlace(SystemKind system, ImmutableArray<string> h
     public static string LastOf(string path) => FoldersOf(path)[^1];
 
     /// <param name="program">The path of its file, without links and short names.</param>
-    /// <param name="folderWithOwnTor">See <see cref="FolderWithOwnTor"/>.</param>
-    public AppMatcher Of(string program, string? folderWithOwnTor = null)
+    /// <param name="itsFolder">See <see cref="FolderWithOwnTor"/> and <see cref="FolderWithUpdater"/>. Null: the path alone decides.</param>
+    public AppMatcher Of(string program, string? itsFolder = null)
     {
         switch (system)
         {
@@ -52,7 +52,7 @@ public sealed partial class AppPlace(SystemKind system, ImmutableArray<string> h
             case SystemKind.MacOS when Bundle().Match(program) is { Success: true } bundle:
                 return new AppMatcher(MatchKind.MacBundle, bundle.Value.TrimEnd('/'));
             default:
-                var folder = folderWithOwnTor is not null ? folderWithOwnTor : IsShared(new AppMatcher(MatchKind.ExactPath, program)) ? null : OwnFolderOf(program);
+                var folder = itsFolder is not null ? itsFolder : IsShared(new AppMatcher(MatchKind.ExactPath, program)) ? null : OwnFolderOf(program);
                 return folder is null ? new AppMatcher(MatchKind.ExactPath, program) : new AppMatcher(MatchKind.AppFolder, folder);
         }
     }
@@ -71,6 +71,19 @@ public sealed partial class AppPlace(SystemKind system, ImmutableArray<string> h
         if (inside >= 0) return program[..inside];
         var folder = ParentOf(program);
         return folder is not null && exists(string.Join(_separator, folder, OwnTorFolder, "Tor", system == SystemKind.Windows ? "tor.exe" : "tor")) ? folder : null;
+    }
+
+    /// <summary>
+    /// Discord, Slack and many others have an "Update.exe", a folder for each version, and beside them a small program that
+    /// only starts the newest one. The menu shows the small one, but the traffic comes from the other. Null: this is none of them.
+    /// </summary>
+    /// <param name="program">The path of its file.</param>
+    /// <param name="exists">Whether there is such a file.</param>
+    public string? FolderWithUpdater(string program, Func<string, bool> exists)
+    {
+        if (updated is null || !IsBelow(program, updated) || IsForAll(program, updated)) return null;
+        var end = program.IndexOf(_separator, updated.TrimEnd(_separator).Length + 1);
+        return end > 0 && exists($"{program[..end]}{_separator}Update.exe") ? program[..end] : null;
     }
 
     /// <summary>Whether a program lies in this folder or in one below it.</summary>
@@ -97,10 +110,11 @@ public sealed partial class AppPlace(SystemKind system, ImmutableArray<string> h
 
         if (folder is null) return null;
         var home = homes.FirstOrDefault(home => IsBelow(folder, home)) ?? (hasVersion && updated is not null && IsBelow(folder, updated) ? updated : null);
-
-        // What lies here belongs to many programs.
-        return home is null || ForAll().IsMatch(folder[(home.TrimEnd(_separator).Length + 1)..]) ? null : folder;
+        return home is null || IsForAll(folder, home) ? null : folder;
     }
+
+    /// <summary>What lies here belongs to many programs.</summary>
+    private bool IsForAll(string path, string home) => ForAll().IsMatch(path[(home.TrimEnd(_separator).Length + 1)..]);
 
     private string? ParentOf(string path) => path.LastIndexOf(_separator) is > 0 and var end ? path[..end] : null;
 
@@ -116,13 +130,13 @@ public sealed partial class AppPlace(SystemKind system, ImmutableArray<string> h
     [GeneratedRegex("^.*?\\.app/", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Bundle();
 
-    [GeneratedRegex(@"^((app-|v)?\d+(\.\d+)+|current)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^((app-|v)?\d+(\.\d+)+|version-[0-9a-f]{16}|current)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex VersionFolder();
 
-    [GeneratedRegex(@"^(s?bin|lib|lib64|libexec|x64|x86|win-?x?64|win-?(x86|32)|application|program|app|browser|resources|share|extra)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(s?bin|lib|lib64|libexec|x64|x86|win-?x?64|win-?(x86|32)|application|program|app|browser|resources|share|extra|versions)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Part();
 
-    [GeneratedRegex(@"^(Common Files|WindowsApps|Temp|systemd|jvm|[^/\\]+-linux-[a-z0-9]+)(?=[/\\]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(Common Files|WindowsApps|Temp|SquirrelTemp|systemd|jvm|[^/\\]+-linux-[a-z0-9]+)(?=[/\\]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ForAll();
 
     [GeneratedRegex(

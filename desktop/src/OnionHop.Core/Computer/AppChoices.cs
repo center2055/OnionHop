@@ -9,7 +9,8 @@ namespace OnionHop.Core.Computer;
 /// <param name="Name">Null: only its file says something.</param>
 /// <param name="Program">Its file, without links. Null: only the package is known.</param>
 /// <param name="Package">The family name of an app of the Microsoft Store, or the name of a snap.</param>
-public sealed record SeenProgram(string? Name, string? Program, string? Package = null);
+/// <param name="Pages">The file of another program that loads its pages. Null: it does that itself, or nobody knows.</param>
+public sealed record SeenProgram(string? Name, string? Program, string? Package = null, string? Pages = null);
 
 /// <summary>Makes the list to choose from out of what was seen on the computer.</summary>
 /// <param name="place">How each one is found again.</param>
@@ -23,10 +24,21 @@ public sealed partial class AppChoices(AppPlace place, Func<string, bool> exists
     {
         // Several programs can share one rule, such as those of an office in one folder. Each of them can be found by its name.
         var known = Usable(menu).DistinctBy(entry => (RuleForms.IdentityOf(entry.Matcher), entry.Name.ToUpperInvariant())).ToList();
-        var rules = known.Select(entry => RuleForms.IdentityOf(entry.Matcher)).ToHashSet();
-        var others = Usable(running).GroupBy(entry => RuleForms.IdentityOf(entry.Matcher)).Where(same => !rules.Contains(same.Key)).Select(same => same.MinBy(entry => entry.Name.Length)!);
-        return [.. known.Concat(others).OrderBy(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase)];
+        var now = Usable(running).GroupBy(entry => RuleForms.IdentityOf(entry.Matcher)).ToDictionary(same => same.Key, MainOf);
+        var others = now.ExceptBy(known.Select(entry => RuleForms.IdentityOf(entry.Matcher)), same => same.Key).Select(same => same.Value);
+        return [.. known.Select(entry => now.TryGetValue(RuleForms.IdentityOf(entry.Matcher), out var runs) ? With(entry, runs) : entry).Concat(others).OrderBy(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase)];
     }
+
+    /// <summary>Helpers have longer names, or they lie deeper in the folder.</summary>
+    private static AppEntry MainOf(IEnumerable<AppEntry> same)
+    {
+        var all = same.OrderBy(entry => entry.Name.Length).ThenBy(entry => entry.Program!.Length).ToList();
+        return all[0] with { PagesBy = all.Select(entry => entry.PagesBy).FirstOrDefault(other => other is not null) };
+    }
+
+    /// <summary>What the menu cannot know. Some entries only start the updater, and 3.x has rules with the name of the real program.</summary>
+    private static AppEntry With(AppEntry entry, AppEntry runs) =>
+        entry with { PagesBy = runs.PagesBy, Program = entry.Program is { } program && AppPlace.LastOf(program) == "Update.exe" ? runs.Program : entry.Program };
 
     /// <summary>The names of their files, by which 3.x knew programs.</summary>
     public static ImmutableArray<string> FilesOf(ImmutableArray<AppEntry> apps) =>
@@ -41,8 +53,11 @@ public sealed partial class AppChoices(AppPlace place, Func<string, bool> exists
         }
 
         var ownTor = place.FolderWithOwnTor(program, exists);
-        var matcher = place.Of(program, ownTor);
-        return new AppEntry(seen.Name is { Length: > 0 } name && ownTor is null ? name : AppPlace.NameOf(matcher), program, matcher, HasOwnTor: ownTor is not null);
+        var matcher = place.Of(program, ownTor ?? place.FolderWithUpdater(program, exists));
+        return new AppEntry(seen.Name is { Length: > 0 } name && ownTor is null ? name : AppPlace.NameOf(matcher), program, matcher, HasOwnTor: ownTor is not null)
+        {
+            PagesBy = seen.Pages is { } pages && place.Of(pages) is var other && RuleForms.IdentityOf(other) != RuleForms.IdentityOf(matcher) ? other : null,
+        };
     }
 
     /// <summary>A rule for Python or Java would count for every program that runs with it, so nobody gets one of these offered.</summary>

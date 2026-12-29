@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using OnionHop.Platform;
+using OnionHop.Platform.Windows;
 using OnionHop.Tunnel;
 
 namespace OnionHop.Tests.Platform;
@@ -66,6 +68,39 @@ public sealed class InstalledAppsTests : IDisposable
 
     [Fact]
     public async Task A_file_that_is_gone_is_said() => await Assert.ThrowsAnyAsync<IOException>(() => new InstalledApps([]).ReadAsync(Path.Combine(_folder.FullName, "gone.exe")));
+
+    /// <summary>On a stick that is not there, or in a folder that an update has renamed.</summary>
+    [Fact]
+    public async Task A_rule_whose_file_or_folder_is_not_there_is_found()
+    {
+        var file = Path.Combine(_folder.FullName, "tool");
+        File.WriteAllText(file, "");
+        AppMatcher here = new(MatchKind.ExactPath, file), folder = new(MatchKind.AppFolder, _folder.FullName);
+        AppMatcher gone = new(MatchKind.ExactPath, $"{file}2"), noFolder = new(MatchKind.AppFolder, Path.Combine(_folder.FullName, "old"));
+
+        // Nobody can look for a name, and a Flatpak sees its files where nobody else does.
+        AppMatcher byName = new(MatchKind.Name, "nobody-has-this"), flatpak = new(MatchKind.AppFolder, "/app/nobody-has-this");
+        Assert.Equal([gone, noFolder], (await new InstalledApps([]).FindMissingAsync([here, gone, folder, noFolder, byName, flatpak])).OrderBy(app => app.Kind));
+    }
+
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public async Task Windows_says_who_has_started_a_program()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows has WebView2.");
+        using var program = Process.Start(new ProcessStartInfo("cmd.exe", ["/k"]) { CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!;
+        try
+        {
+            Assert.Equal(Environment.ProcessId, WindowsProcess.ParentOf(program.Id));
+        }
+        finally
+        {
+            program.StandardInput.Close();
+            await program.WaitForExitAsync(TestContext.Current.CancellationToken).InTimeAsync();
+        }
+
+        Assert.Null(WindowsProcess.ParentOf(-4));
+    }
 
     /// <summary>The only kind of link on Windows that needs no admin rights.</summary>
     private static async Task JoinAsync(string link, string folder)

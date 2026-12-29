@@ -17,6 +17,8 @@ public class AppPlaceTests
     [InlineData(@"C:\Users\Jane Doe\AppData\Local\Discord\app-1.0.9219\Discord.exe", MatchKind.AppFolder, @"C:\Users\Jane Doe\AppData\Local\Discord", "Discord")]
     [InlineData(@"C:\Users\Jane Doe\AppData\Local\Programs\signal-desktop\Signal.exe", MatchKind.AppFolder, @"C:\Users\Jane Doe\AppData\Local\Programs\signal-desktop", "signal-desktop")]
     [InlineData(@"C:\Program Files\WindowsApps\Some.WhatsApp_2.2549.3.0_x64__cv1g1gvanyjgm\WhatsApp.exe", MatchKind.StorePackage, "Some.WhatsApp_cv1g1gvanyjgm", "WhatsApp")]
+    // Roblox has another folder after every update.
+    [InlineData(@"C:\Users\Jane Doe\AppData\Local\Roblox\Versions\version-0123456789abcdef\RobloxPlayerBeta.exe", MatchKind.AppFolder, @"C:\Users\Jane Doe\AppData\Local\Roblox", "Roblox")]
     // Nothing here belongs to one program alone, so only the file counts.
     [InlineData(@"C:\Users\Jane Doe\AppData\Local\OneDrive\OneDrive.exe", MatchKind.ExactPath, @"C:\Users\Jane Doe\AppData\Local\OneDrive\OneDrive.exe", "OneDrive")]
     [InlineData(@"C:\Users\Jane Doe\AppData\Local\Temp\1.2.3\setup.exe", MatchKind.ExactPath, @"C:\Users\Jane Doe\AppData\Local\Temp\1.2.3\setup.exe", "setup")]
@@ -63,6 +65,21 @@ public class AppPlaceTests
         var matcher = Windows.Of($@"{windows}\firefox.exe", windows);
         Assert.Equal(new AppMatcher(MatchKind.AppFolder, windows), matcher);
         Assert.Equal("Tor Browser", AppPlace.NameOf(matcher));
+    }
+
+    /// <summary>The menu shows "Discord.exe" or "Update.exe". What runs lies in a folder beside them that has another name after every update.</summary>
+    [Theory]
+    [InlineData(@"C:\Users\Jane Doe\AppData\Local\Discord\Update.exe", @"C:\Users\Jane Doe\AppData\Local\Discord")]
+    [InlineData(@"C:\Users\Jane Doe\AppData\Local\Discord\Discord.exe", @"C:\Users\Jane Doe\AppData\Local\Discord")]
+    [InlineData(@"C:\Users\Jane Doe\AppData\Local\Discord\phoenix-2.0.1\Discord.exe", @"C:\Users\Jane Doe\AppData\Local\Discord")]
+    [InlineData(@"C:\Users\Jane Doe\AppData\Local\Temp\Update.exe", null)]
+    [InlineData(@"C:\Users\Jane Doe\AppData\Local\Update.exe", null)]
+    [InlineData(@"C:\Users\Jane Doe\AppData\Local\Game\game.exe", null)]
+    [InlineData(@"C:\Program Files\Discord\Discord.exe", null)]
+    public void A_program_with_an_updater_beside_its_versions_is_known_by_the_folder_of_all(string program, string? folder)
+    {
+        Assert.Equal(folder, Windows.FolderWithUpdater(program, path => path.EndsWith(@"Discord\Update.exe", StringComparison.Ordinal) || path.EndsWith(@"Temp\Update.exe", StringComparison.Ordinal)));
+        if (folder is not null) Assert.Equal(new AppMatcher(MatchKind.AppFolder, folder), Windows.Of(program, folder));
     }
 
     [Theory]

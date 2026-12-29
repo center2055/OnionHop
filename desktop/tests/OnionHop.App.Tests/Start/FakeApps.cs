@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using OnionHop.Core.Computer;
+using OnionHop.Tunnel;
 
 namespace OnionHop.App.Tests.Start;
 
@@ -20,5 +21,10 @@ internal sealed class FakeApps : IInstalledApps
         return There;
     }
 
+    /// <summary>What was removed or renamed since it got its rule.</summary>
+    public ImmutableHashSet<AppMatcher> Missing { get; set; } = [];
+
     public Task<AppEntry?> ReadAsync(string file) => Task.FromResult(OnRead(file));
+
+    public Task<ImmutableHashSet<AppMatcher>> FindMissingAsync(ImmutableArray<AppMatcher> apps) => Task.FromResult(Missing);
 }
