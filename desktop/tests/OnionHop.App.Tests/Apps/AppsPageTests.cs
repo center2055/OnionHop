@@ -256,6 +256,43 @@ public sealed class AppsPageTests
     }
 
     [AvaloniaFact]
+    public async Task The_program_that_loads_the_pages_of_an_app_gets_the_same_rule_by_the_button_beside_the_notice()
+    {
+        await using var bench = await AppSamples.OpenAsync();
+        bench.Outside.Apps.There = [AppSamples.Telegram with { PagesBy = AppSamples.WebView.Matcher }, AppSamples.WebView];
+        var page = bench.Page();
+
+        page.DoCommand.Execute(page.Ui.Notices.Single().Button);
+        bench.Settle();
+        Assert.Equal(new AppRule(AppSamples.WebView.Matcher, TrafficPath.Tor), Rules(bench)[0]);
+        Assert.Empty(page.Ui.Notices);
+    }
+
+    [AvaloniaFact]
+    public async Task A_rule_whose_program_is_not_here_any_more_says_that_it_does_nothing()
+    {
+        await using var bench = await AppSamples.OpenAsync();
+        bench.Outside.Apps.Missing = [AppSamples.Five[4].App];
+        var page = bench.Page();
+        Assert.Equal([null, null, null, null, "Not found on this computer right now, so this rule does nothing."], page.Rows.Select(row => row.Ui.Problem));
+
+        bench.Outside.Apps.Missing = [];
+        page.Open();
+        bench.Settle();
+        Assert.All(page.Rows, row => Assert.Null(row.Ui.Problem));
+    }
+
+    /// <summary>A game shop has its games in its own folder, and somebody can want another way for one of them.</summary>
+    [AvaloniaFact]
+    public async Task A_program_inside_the_folder_of_another_rule_can_get_one_of_its_own()
+    {
+        await using var bench = await AppSamples.OpenAsync();
+        bench.Outside.Apps.There = [AppSamples.Steam, AppSamples.Installed("Game", @"Steam\steamapps\common\Game", "game.exe")];
+
+        Assert.Equal(["Game"], OpenAdd(bench).Hits.Select(hit => hit.Text));
+    }
+
+    [AvaloniaFact]
     public async Task Websites_get_a_way_and_what_is_no_website_gets_a_sentence()
     {
         await using var bench = await AppSamples.OpenAsync();

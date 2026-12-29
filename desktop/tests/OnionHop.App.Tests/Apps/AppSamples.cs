@@ -23,6 +23,9 @@ internal static class AppSamples
 
     public static AppEntry Telegram { get; } = new("Telegram", null, new AppMatcher(MatchKind.StorePackage, "TelegramMessenger.TelegramDesktop_8wekyb3d8bbwe"));
 
+    /// <summary>Loads the pages of other apps.</summary>
+    public static AppEntry WebView { get; } = Installed("Microsoft Edge WebView2", @"Microsoft\EdgeWebView", @"Application\159.0.4402.78\msedgewebview2.exe");
+
     /// <summary>As in the drawing: two with Tor, two past it, one that gets nothing.</summary>
     public static ImmutableArray<AppRule> Five { get; } =
     [

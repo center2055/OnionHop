@@ -22,11 +22,20 @@ internal static class RuleNames
         return names is [var name] ? name : AppPlace.NameOf(app);
     }
 
-    public static RuleUi Of(AppRule rule, ImmutableArray<AppEntry> seen, Texts texts)
+    /// <param name="rule">For a program.</param>
+    /// <param name="rules">All of them, because another one can come first.</param>
+    /// <param name="seen">What is known on this computer.</param>
+    /// <param name="missing">What is not here now.</param>
+    /// <param name="texts">The words.</param>
+    public static RuleUi Of(AppRule rule, ImmutableArray<AppRule> rules, ImmutableArray<AppEntry> seen, ImmutableHashSet<AppMatcher> missing, Texts texts)
     {
         var (app, isPath) = (rule.App, rule.App.Kind is MatchKind.ExactPath or MatchKind.AppFolder);
-        return Line(Of(app, seen), DetailOf(app, texts), rule.Path, texts) with { Place = isPath ? app.Value : null };
+        var problem = missing.Contains(app) ? texts["apps.missing"] : AppsCase.DecidedBy(rule, rules, seen) is { } first ? texts.Say("apps.otherFirst", FileOrName(first, seen)) : null;
+        return Line(Of(app, seen), DetailOf(app, texts), rule.Path, texts) with { Place = isPath ? app.Value : null, Problem = problem };
     }
+
+    /// <summary>Both lines can have the same name, and then only the file tells them apart.</summary>
+    private static string FileOrName(AppMatcher app, ImmutableArray<AppEntry> seen) => app.Kind is MatchKind.Name or MatchKind.ExactPath ? AppPlace.LastOf(app.Value) : Of(app, seen);
 
     /// <param name="rule">For a website.</param>
     /// <param name="stateOf">Of the list that the rule needs.</param>
@@ -34,7 +43,7 @@ internal static class RuleNames
     /// <param name="texts">The words.</param>
     public static RuleUi Of(SiteRule rule, Func<string, SiteListState> stateOf, ImmutableArray<string> leftOut, Texts texts)
     {
-        var line = Line(NameOf(rule, texts), texts[KindKey(rule)], rule.Path, texts) with { IsWebsite = true };
+        var line = Line(NameOf(rule, texts), DetailOf(rule, texts), rule.Path, texts) with { IsWebsite = true };
         return SiteList.NameFor(rule.Kind, rule.Value) is { } list ? line with { Problem = ProblemOf(stateOf(list), leftOut.Contains(list), texts) } : line;
     }
 
@@ -62,6 +71,10 @@ internal static class RuleNames
         SiteKind.Category => "apps.category",
         _ => "apps.subdomains",
     };
+
+    /// <summary>"facebook" alone is not "facebook.com" but an ending like ".com", and nobody means that.</summary>
+    private static string DetailOf(SiteRule rule, Texts texts) =>
+        rule.Kind == SiteKind.Domain && !rule.Value.Contains('.') ? texts.Say("apps.ending", rule.Value) : texts[KindKey(rule)];
 
     private static string DetailOf(AppMatcher app, Texts texts) => app.Kind switch
     {

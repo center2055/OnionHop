@@ -45,9 +45,6 @@
       <Setter Property="TextAlignment" Value="Center" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
-    <Style Selector="TextBlock.wrong">
-      <Setter Property="Foreground" Value="{DynamicResource WarmTextBrush}" />
-    </Style>
   </UserControl.Styles>
 
   <!-- Made only when there is one, because a sheet takes the focus when it appears. -->
@@ -89,7 +86,7 @@
                       <Button Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.HelpText="{Binding Ui.Name}" AutomationProperties.Name="{DynamicResource apps.remove}" Classes="icon" Command="{Binding RemoveCommand}" ToolTip.Tip="{DynamicResource apps.remove}">
                         <c:Icon Data="{StaticResource CloseSign}" />
                       </Button>
-                      <TextBlock Grid.Row="1" Grid.ColumnSpan="4" Margin="32,0,0,6" Classes="hint wrong" IsVisible="{Binding Ui.Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Ui.Problem}" />
+                      <ContentControl Grid.Row="1" Grid.ColumnSpan="4" Content="{Binding Ui}" ContentTemplate="{StaticResource RuleProblem}" Focusable="False" />
                     </Grid>
                   </DataTemplate>
                 </c:Table.ItemTemplate>

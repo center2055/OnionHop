@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using OnionHop.App.Home;
+using OnionHop.Core.Connecting;
 using OnionHop.Tunnel;
 
 namespace OnionHop.App.Apps;
@@ -40,8 +41,8 @@ internal sealed record AppsFoot(string Name, string Text, ImmutableArray<AppsBut
 /// <param name="Action">What it does.</param>
 /// <param name="Text">What stands on it.</param>
 /// <param name="Tip">Says more. Null: the text is enough.</param>
-/// <param name="App">Which program it is for, if that is not the chosen one.</param>
-internal sealed record AppsButton(AppsAction Action, string Text, string? Tip = null, AppMatcher? App = null);
+/// <param name="Rule">What it sets, if it is not for the chosen program.</param>
+internal sealed record AppsButton(AppsAction Action, string Text, string? Tip = null, AppRule? Rule = null);
 
 internal enum AppsAction
 {
@@ -53,7 +54,7 @@ internal enum AppsAction
 
     Remove,
     Undo,
-    SetDirect,
+    SetRule,
 }
 
 /// <summary>One line of a list with rules.</summary>

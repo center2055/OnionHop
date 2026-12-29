@@ -72,7 +72,7 @@
       <Setter Property="Foreground" Value="{DynamicResource VioletTextBrush}" />
     </Style>
     <!-- Green only says that something goes through Tor right now. -->
-    <Style Selector="^.tor.live">
+    <Style Selector="^.tor.live:not(.doubt)">
       <Setter Property="Foreground" Value="{DynamicResource GreenBrush}" />
     </Style>
     <Style Selector="^.direct">

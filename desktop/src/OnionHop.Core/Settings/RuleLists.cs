@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using System.Text;
+using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
 using OnionHop.Tunnel;
 
@@ -7,6 +9,11 @@ namespace OnionHop.Core.Settings;
 /// <summary>What a user does with the rules for programs and websites. Each step gives back other settings and never fails.</summary>
 public static class RuleLists
 {
+    private const StringComparison AnyCase = StringComparison.OrdinalIgnoreCase;
+
+    /// <summary>Linux keeps no more of a program's name, and lists of 3.x hold such names.</summary>
+    private const int LongestLinuxName = 15;
+
     /// <summary>The tunnel takes no more rules, and with one too many there would be no connection at all.</summary>
     public static bool HasRoomForRule(this AppSettings settings) =>
         settings.Get(SettingsRegistry.Apps).Length + settings.Get(SettingsRegistry.Sites).Length + (settings.Get(SettingsRegistry.MyCountryDirect) ? 1 : 0) < PlanCheck.MaxEntries;
@@ -19,6 +26,25 @@ public static class RuleLists
         return place >= 0 ? settings.With(SettingsRegistry.Apps, rules.SetItem(place, rules[place] with { Path = rule.Path }))
             : settings.HasRoomForRule() ? settings.With(SettingsRegistry.Apps, rules.Insert(0, rule))
             : settings;
+    }
+
+    /// <summary>The rule that decides for this program, as in the tunnel. Null: there is none for it.</summary>
+    public static AppRule? RuleFor(this ImmutableArray<AppRule> rules, AppEntry app) =>
+        AppOrder.Sort(rules.Where(rule => IsFor(rule.App, app)), rule => rule.App, rule => rule.Path).FirstOrDefault();
+
+    /// <summary>Whether a rule that finds its program so also finds this one.</summary>
+    public static bool IsFor(AppMatcher rule, AppEntry app)
+    {
+        if (rule.Kind == app.Matcher.Kind && rule.Value.Equals(app.Matcher.Value, AnyCase)) return true;
+        if (app.Program is not { } program) return false;
+        return rule.Kind switch
+        {
+            MatchKind.ExactPath => program.Equals(rule.Value, AnyCase),
+            MatchKind.Name when program[0] == '/' && Encoding.UTF8.GetByteCount(rule.Value) == LongestLinuxName => AppPlace.LastOf(program).StartsWith(rule.Value, AnyCase),
+            MatchKind.Name => AppPlace.LastOf(program) is var file && (file.Equals(rule.Value, AnyCase) || file.Equals($"{rule.Value}.exe", AnyCase)),
+            MatchKind.AppFolder or MatchKind.MacBundle => program.StartsWith(rule.Value, AnyCase) && program[rule.Value.TrimEnd('/', '\\').Length..] is ['/' or '\\', ..],
+            _ => false,
+        };
     }
 
     public static AppSettings WithoutRule(this AppSettings settings, AppMatcher app) =>

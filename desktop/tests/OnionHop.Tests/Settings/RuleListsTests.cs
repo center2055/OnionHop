@@ -1,7 +1,11 @@
+using System.Collections.Immutable;
+using OnionHop.Core.Computer;
 using OnionHop.Core.Connecting;
 using OnionHop.Core.Runtime;
 using OnionHop.Core.Settings;
+using OnionHop.Tests.Tunnel;
 using OnionHop.Tunnel;
+using OnionHop.Tunnel.SingBox;
 
 namespace OnionHop.Tests.Settings;
 
@@ -62,6 +66,29 @@ public class RuleListsTests
     [InlineData("", SiteKind.Domain, null)]
     public void A_website_is_understood_as_people_write_it(string typed, SiteKind kind, string? expected) =>
         Assert.Equal(expected, RuleLists.ReadSite(typed, kind, TrafficPath.Direct) is { } rule ? Empty.WithRule(rule).TextOf(SettingsRegistry.Sites) : null);
+
+    /// <summary>What the page says about a program would else be another way than the one that its traffic takes.</summary>
+    [Theory]
+    [InlineData(@"C:\Program Files\Mozilla Firefox\firefox.exe", "tor folder:C:\\Program Files\\Mozilla Firefox", "direct name:Firefox.exe", "direct name:firefox.exe")]
+    [InlineData(@"C:\Program Files\Mozilla Firefox\firefox.exe", "tor folder:C:\\Program Files\\Mozilla Firefox", "direct name:firefox", "direct name:firefox")]
+    [InlineData(@"C:\Program Files\Mozilla Firefox\firefox.exe", "blocked folder:C:\\Program Files\\Mozilla Firefox", "tor name:firefox.exe", "blocked folder:C:\\Program Files\\Mozilla Firefox")]
+    [InlineData(@"C:\Program Files\Mozilla Firefox\firefox.exe", "direct name:firefox.exe", "tor path:c:\\program files\\mozilla firefox\\firefox.exe", "tor path:c:\\program files\\mozilla firefox\\firefox.exe")]
+    [InlineData(@"C:\Program Files (x86)\Steam\steamapps\common\Game\game.exe", "tor folder:C:\\Program Files (x86)\\Steam", "direct folder:C:\\Program Files (x86)\\Steam\\steamapps\\common\\Game", "direct folder:C:\\Program Files (x86)\\Steam\\steamapps\\common\\Game")]
+    [InlineData(@"C:\Program Files\Mozilla Firefox ESR\firefox.exe", "tor folder:C:\\Program Files\\Mozilla Firefox", "direct name:firefox.exe.exe", null)]
+    [InlineData("/usr/bin/telegram-desktop", "tor name:telegram-deskto", "direct name:telegram", "tor name:telegram-deskto")]
+    [InlineData("/opt/chat/telegram-desk", "tor name:telegram-deskto", "direct folder:/opt/cha", null)]
+    public void Of_several_rules_for_one_program_the_same_one_decides_as_in_the_tunnel(string program, string one, string other, string? decides)
+    {
+        ImmutableArray<AppRule> rules = [Read(one), Read(other)];
+        var system = program[0] == '/' ? TunnelSystem.Linux : TunnelSystem.Windows;
+        var tunnel = new AppRules([.. rules.Select(rule => new AppRoute(rule.App, rule.Path, null))], TunnelCases.Environment(system));
+        var expected = decides is null ? null : Read(decides);
+
+        Assert.Equal(expected, rules.RuleFor(new AppEntry("Program", program, new AppMatcher(MatchKind.ExactPath, program))));
+        Assert.Equal(expected?.Path, tunnel.WayOf(program));
+    }
+
+    private static AppRule Read(string rule) => RuleForms.App.TryRead(rule, out var read) ? read : throw new ArgumentException(rule);
 
     private static AppSettings Empty => AppSettings.New(SystemKind.Windows);
 

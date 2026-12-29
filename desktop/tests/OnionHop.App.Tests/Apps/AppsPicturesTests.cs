@@ -2,7 +2,9 @@ using Avalonia.Headless.XUnit;
 using OnionHop.App.Apps;
 using OnionHop.App.Tests.Bridges;
 using OnionHop.App.Tests.Look;
+using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
+using OnionHop.Tunnel;
 using Colours = OnionHop.Core.Settings.Theme;
 
 namespace OnionHop.App.Tests.Apps;
@@ -24,6 +26,8 @@ public sealed class AppsPicturesTests
         { "chosen", "de", Colours.Light, 150, 760, 1300 },
         { "many", "en", Colours.Dark, 100, 1000, 680 },
         { "many", "de", Colours.Light, 150, 760, 1300 },
+        { "warnings", "en", Colours.Dark, 100, 1000, 680 },
+        { "warnings", "de", Colours.Light, 150, 760, 1300 },
         { "browser", "en", Colours.Dark, 100, 1000, 680 },
         { "browser", "de", Colours.Light, 100, 760, 560 },
         { "computer", "en", Colours.Light, 100, 1000, 860 },
@@ -47,13 +51,20 @@ public sealed class AppsPicturesTests
             "many" => start.In(CoverageMode.Apps, AppSamples.Many(200)),
             "browser" => start.In(CoverageMode.Browser, AppSamples.Five),
             "computer" => start.In(CoverageMode.Computer, AppSamples.Five[2..]).With(SettingsRegistry.Sites, AppSamples.Sites).With(SettingsRegistry.MyCountryDirect, true).With(SettingsRegistry.BridgeCountry, "DE"),
+            "warnings" => start.In(CoverageMode.Apps, AppSamples.Five.Insert(0, new AppRule(new AppMatcher(MatchKind.Name, "firefox.exe"), TrafficPath.Direct))),
             _ => start.In(CoverageMode.Apps, AppSamples.Five).With(SettingsRegistry.Sites, AppSamples.Sites),
         };
         await using var bench = await AppSamples.OpenAsync(settings);
         if (state == "computer") bench.Outside.Apps.There = [.. bench.Outside.Apps.There, AppSamples.TorBrowser];
+        if (state == "warnings")
+        {
+            bench.Outside.Apps.There = [AppSamples.Firefox, AppSamples.Steam, AppSamples.WebView, AppSamples.Telegram with { PagesBy = AppSamples.WebView.Matcher }];
+            bench.Outside.Apps.Missing = [AppSamples.Five[4].App];
+        }
+
         bench.HasLists(["geoip-de", "geoip-at", .. state is "sites" or "computer" ? (string[])[] : ["geosite-category-ads-all"]]);
         bench.Show(width, height);
-        if (state is "five" or "chosen" or "many" or "computer") bench.Tell(AppSamples.Connected(settings));
+        if (state is "five" or "chosen" or "many" or "computer" or "warnings") bench.Tell(AppSamples.Connected(settings));
         Prepare(bench.Page(), state);
         StoredPicture.Compare($"apps-{state.Replace(' ', '-')}-{language}-{theme}-{textSize}-{width}".ToLowerInvariant(), bench.Picture());
     }

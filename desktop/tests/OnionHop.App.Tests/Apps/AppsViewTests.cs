@@ -12,6 +12,7 @@ using OnionHop.App.Controls;
 using OnionHop.App.Tests.Bridges;
 using OnionHop.App.Tests.Look;
 using OnionHop.App.Tests.Start;
+using OnionHop.Core.Connecting;
 using OnionHop.Core.Settings;
 using OnionHop.Tunnel;
 
@@ -150,6 +151,19 @@ public sealed class AppsViewTests
 
         bench.Tell(AppSamples.Connected(bench.Data.Settings.Current));
         Assert.Contains("live", Ways(bench, line: 0)[0].Classes);
+    }
+
+    [AvaloniaFact]
+    public async Task A_program_that_another_rule_leads_past_Tor_is_not_green()
+    {
+        await using var bench = await ShownAsync();
+        bench.Data.Settings.Update(now => now.WithRule(new AppRule(new AppMatcher(MatchKind.Name, "firefox.exe"), TrafficPath.Direct)));
+        bench.Settle();
+        bench.Tell(AppSamples.Connected(bench.Data.Settings.Current));
+
+        var (firefox, telegram) = (Ways(bench, line: 1)[0], Ways(bench, line: 2)[0]);
+        Assert.Equal((true, true), (firefox.IsChecked, telegram.IsChecked));
+        Assert.NotEqual(telegram.Foreground, firefox.Foreground);
     }
 
     [AvaloniaTheory]

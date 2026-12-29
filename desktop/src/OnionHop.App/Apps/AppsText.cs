@@ -39,11 +39,19 @@ internal static class AppsText
         // Nobody would notice it before a website has seen their address.
         if (page is { Mode: CoverageMode.Apps, Apps.IsEmpty: false } && page.Apps.All(rule => rule.Path != TrafficPath.Tor)) yield return new AppsNotice(texts["apps.noneWithTor"]);
         if (page.SitesWithoutList is > 0 and var missing) yield return new AppsNotice(texts.Count("apps.listsMissing", missing));
+        if (page.PagesElsewhere is { } app)
+        {
+            var name = RuleNames.Of(app.Matcher, page.Seen);
+            yield return new AppsNotice(texts.Say("apps.pages", name), SetTo(page, page.RuleOfPages(app)?.App ?? app.PagesBy!, page.Apps.RuleFor(app)!.Path, texts["apps.pagesToo"]));
+        }
+
         if (page.TorInsideTor is not { } twice) yield break;
-        yield return page.RuleOf(twice) is { App.Kind: MatchKind.Name } byName
+        yield return page.Apps.RuleFor(twice) is { App.Kind: MatchKind.Name } byName
             ? new AppsNotice(texts.Say("apps.twiceByName", twice.Name, byName.App.Value))
-            : new AppsNotice(texts.Say("apps.twice", twice.Name), new AppsButton(AppsAction.SetDirect, texts["apps.setDirect"], App: twice.Matcher));
+            : new AppsNotice(texts.Say("apps.twice", twice.Name), SetTo(page, twice.Matcher, TrafficPath.Direct, texts["apps.setDirect"]));
     }
+
+    private static AppsButton? SetTo(AppsCase page, AppMatcher app, TrafficPath way, string text) => page.CanSet(app) ? new AppsButton(AppsAction.SetRule, text, Rule: new AppRule(app, way)) : null;
 
     private static IEnumerable<RuleUi> OthersIn(AppsCase page, Texts texts)
     {
@@ -73,6 +81,8 @@ internal static class AppsText
         _ when AppPlace.IsShared(rule.App) => texts["apps.shared"],
         { App.Kind: MatchKind.Name } => texts.Say("apps.byName", rule.App.Value),
         _ when page.Seen.Any(entry => entry.HasOwnTor && RuleLists.IsSame(entry.Matcher, rule.App)) => rule.Path == TrafficPath.Direct ? texts["apps.ownTor"] : "",
+        { App.Kind: MatchKind.ExactPath } => texts.Say("apps.onlyFile", AppPlace.LastOf(rule.App.Value)),
+        { App.Kind: MatchKind.StorePackage } => texts["apps.store"],
         { Path: TrafficPath.Tor } when page.IsLive => texts["apps.ownRoute"],
         { App.Kind: MatchKind.AppFolder } => texts["apps.wholeFolder"],
         _ => "",

@@ -153,7 +153,7 @@ public sealed class AppsTextTests
     {
         var notice = Assert.Single(Show(Some.In(CoverageMode.Computer), seen: [AppSamples.TorBrowser]).Notices);
         Assert.Equal("Tor Browser brings its own Tor. Through a second one it gets slower, not safer.", notice.Text);
-        Assert.Equal((AppsAction.SetDirect, AppSamples.TorBrowser.Matcher), (notice.Button!.Action, notice.Button.App));
+        Assert.Equal((AppsAction.SetRule, new AppRule(AppSamples.TorBrowser.Matcher, TrafficPath.Direct)), (notice.Button!.Action, notice.Button.Rule));
 
         Assert.Empty(Show(Some.In(CoverageMode.Computer, new AppRule(AppSamples.TorBrowser.Matcher, TrafficPath.Direct)), seen: [AppSamples.TorBrowser]).Notices);
         Assert.Empty(Show(Some, seen: [AppSamples.TorBrowser]).Notices);
@@ -168,6 +168,75 @@ public sealed class AppsTextTests
         // Another rule would not help, because the tunnel takes the one with the name first.
         Assert.Contains("the rule for Firefox.exe counts for it too", notice.Text, StringComparison.Ordinal);
         Assert.Null(notice.Button);
+    }
+
+    /// <summary>WhatsApp, Outlook and Teams do so, and the page would show them in Tor while their traffic goes directly.</summary>
+    [Theory]
+    [InlineData(CoverageMode.Apps, TrafficPath.Tor, null, true)]
+    [InlineData(CoverageMode.Apps, TrafficPath.Blocked, null, true)]
+    [InlineData(CoverageMode.Apps, TrafficPath.Direct, null, false)]
+    [InlineData(CoverageMode.Apps, TrafficPath.Tor, TrafficPath.Tor, false)]
+    [InlineData(CoverageMode.Computer, TrafficPath.Tor, null, false)]
+    [InlineData(CoverageMode.Computer, TrafficPath.Tor, TrafficPath.Direct, true)]
+    [InlineData(CoverageMode.Browser, TrafficPath.Tor, null, false)]
+    public void An_app_whose_pages_another_program_loads_is_said_if_that_goes_another_way(CoverageMode mode, TrafficPath way, TrafficPath? wayOfPages, bool says)
+    {
+        AppRule app = new(AppSamples.Telegram.Matcher, way);
+        var settings = Some.In(mode, [app, .. wayOfPages is { } set ? (AppRule[])[new(AppSamples.WebView.Matcher, set)] : []]);
+        var notice = Show(settings, seen: [AppSamples.Telegram with { PagesBy = AppSamples.WebView.Matcher }, AppSamples.WebView]).Notices.SingleOrDefault(notice => notice.Text.Contains("WebView2", StringComparison.Ordinal));
+
+        Assert.Equal(says, notice is not null);
+        if (notice is null) return;
+        Assert.Equal("Telegram loads its pages with Microsoft Edge WebView2. That is another program, and the rule for Telegram does not count for it.", notice.Text);
+        Assert.Equal(new AppRule(AppSamples.WebView.Matcher, way), notice.Button!.Rule);
+    }
+
+    [Fact]
+    public void Without_room_for_a_rule_no_button_promises_one()
+    {
+        var full = AppSamples.Many(PlanCheck.MaxEntries);
+
+        Assert.Null(Assert.Single(Show(Some.In(CoverageMode.Computer, full), seen: [AppSamples.TorBrowser]).Notices).Button);
+        Assert.NotNull(Assert.Single(Show(Some.In(CoverageMode.Computer, full.SetItem(0, new AppRule(AppSamples.TorBrowser.Matcher, TrafficPath.Tor))), seen: [AppSamples.TorBrowser]).Notices).Button);
+    }
+
+    [Theory]
+    [InlineData(TrafficPath.Tor, TrafficPath.Direct, "For this app, the rule for firefox.exe comes first.", null)]
+    [InlineData(TrafficPath.Tor, TrafficPath.Blocked, "For this app, the rule for firefox.exe comes first.", null)]
+    [InlineData(TrafficPath.Blocked, TrafficPath.Direct, null, "For this app, the rule for Firefox comes first.")]
+    [InlineData(TrafficPath.Tor, TrafficPath.Tor, null, null)]
+    public void Of_two_rules_for_one_program_the_one_that_does_not_decide_says_so(TrafficPath folder, TrafficPath name, string? onFolder, string? onName)
+    {
+        ImmutableArray<AppRule> rules = [new(AppSamples.Firefox.Matcher, folder), new(new AppMatcher(MatchKind.Name, "firefox.exe"), name)];
+
+        Assert.Equal([onFolder, onName], rules.Select(rule => RuleNames.Of(rule, rules, [AppSamples.Firefox, AppSamples.Steam], [], Texts("en")).Problem));
+
+        // As long as nobody has seen the program, nobody knows that both are for the same.
+        Assert.All(rules, rule => Assert.Null(RuleNames.Of(rule, rules, [], [], Texts("en")).Problem));
+    }
+
+    [Fact]
+    public void A_rule_by_name_that_still_decides_for_one_of_two_programs_says_nothing()
+    {
+        ImmutableArray<AppRule> rules = [new(new AppMatcher(MatchKind.Name, "firefox.exe"), TrafficPath.Tor), new(AppSamples.Firefox.Matcher, TrafficPath.Blocked)];
+
+        Assert.Null(RuleNames.Of(rules[0], rules, [AppSamples.Firefox, AppSamples.TorBrowser], [], Texts("en")).Problem);
+    }
+
+    [Fact]
+    public void A_website_without_a_dot_is_called_an_ending()
+    {
+        Assert.Equal("anything ending in .facebook", RuleNames.Of(new SiteRule(SiteKind.Domain, "facebook", TrafficPath.Blocked), _ => SiteListState.Here, [], Texts("en")).Detail);
+        Assert.Equal("with all subdomains", RuleNames.Of(AppSamples.Sites[0], _ => SiteListState.Here, [], Texts("en")).Detail);
+    }
+
+    /// <summary>A program often starts others, and nobody sees from outside that these go another way.</summary>
+    [Fact]
+    public void A_rule_for_one_file_says_that_it_is_only_for_that()
+    {
+        Assert.Equal("This counts only for updater.exe. Other programs that it starts need rules of their own.", Show(Some, chosen: AppSamples.Five[4]).Foot.Text);
+        Assert.Contains("not for those that it starts from elsewhere", Show(Some, chosen: AppSamples.Five[0]).Foot.Text, StringComparison.Ordinal);
+        Assert.Contains("WebView2, which needs a rule of its own", Show(Some, AppSamples.Connected(Some), chosen: AppSamples.Five[1]).Foot.Text, StringComparison.Ordinal);
     }
 
     [Fact]

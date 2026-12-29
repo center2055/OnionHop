@@ -27,6 +27,9 @@
     <Style Selector="TextBlock.wayHint">
       <Setter Property="LineHeight" Value="16" />
     </Style>
+    <Style Selector="TextBlock.wrong">
+      <Setter Property="Foreground" Value="{DynamicResource WarmTextBrush}" />
+    </Style>
     <Style Selector="c|SettingRow > c|ChoiceBox">
       <Setter Property="Width" Value="{DynamicResource FieldWidth}" />
     </Style>
@@ -86,11 +89,12 @@
             </c:Table.KeyBindings>
             <c:Table.ItemTemplate>
               <DataTemplate x:DataType="a:AppRow">
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" RowDefinitions="Auto,Auto">
                   <ContentControl VerticalAlignment="Center" Content="{Binding Ui}" ContentTemplate="{StaticResource RuleName}" Focusable="False" />
-                  <c:WayButton Grid.Column="1" AutomationProperties.Name="{Binding Ui.TorName}" Classes="tor" Classes.live="{Binding $parent[a:AppsView].((a:AppsViewModel)DataContext).Ui.IsLive}" Command="{Binding TakeCommand}" CommandParameter="{x:Static t:TrafficPath.Tor}" IsChecked="{Binding Ui.IsTor, Mode=OneWay}" />
+                  <c:WayButton Grid.Column="1" AutomationProperties.Name="{Binding Ui.TorName}" Classes="tor" Classes.doubt="{Binding Ui.Problem, Converter={x:Static ObjectConverters.IsNotNull}}" Classes.live="{Binding $parent[a:AppsView].((a:AppsViewModel)DataContext).Ui.IsLive}" Command="{Binding TakeCommand}" CommandParameter="{x:Static t:TrafficPath.Tor}" IsChecked="{Binding Ui.IsTor, Mode=OneWay}" />
                   <c:WayButton Grid.Column="2" AutomationProperties.Name="{Binding Ui.DirectName}" Classes="direct" Command="{Binding TakeCommand}" CommandParameter="{x:Static t:TrafficPath.Direct}" IsChecked="{Binding Ui.IsDirect, Mode=OneWay}" />
                   <c:WayButton Grid.Column="3" AutomationProperties.Name="{Binding Ui.BlockedName}" Command="{Binding TakeCommand}" CommandParameter="{x:Static t:TrafficPath.Blocked}" IsChecked="{Binding Ui.IsBlocked, Mode=OneWay}" />
+                  <ContentControl Grid.Row="1" Grid.ColumnSpan="4" Content="{Binding Ui}" ContentTemplate="{StaticResource RuleProblem}" Focusable="False" />
                 </Grid>
               </DataTemplate>
             </c:Table.ItemTemplate>

@@ -27,6 +27,9 @@ internal sealed partial class AppsViewModel : ObservableObject, IDisposable
     /// <summary>The programs of this computer, as far as they are known.</summary>
     private ImmutableArray<AppEntry> _seen = [];
 
+    /// <summary>What has a rule and is not on this computer now.</summary>
+    private ImmutableHashSet<AppMatcher> _missing = [];
+
     private bool _hasSystemProxy = true;
     private bool _isChanging;
     private ReasonCode? _notTaken;
@@ -179,7 +182,7 @@ internal sealed partial class AppsViewModel : ObservableObject, IDisposable
                 Choose(seen.Matcher);
                 break;
             case AppsAction.Undo when _undo is { } undo: _parts.Settings.Update(now => now.With(SettingsRegistry.Apps, undo.Before)); break;
-            case AppsAction.SetDirect when button.App is { } app: _parts.Settings.Update(now => now.WithRule(new AppRule(app, TrafficPath.Direct))); break;
+            case AppsAction.SetRule when button.Rule is { } rule: _parts.Settings.Update(now => now.WithRule(rule)); break;
         }
 
         return Task.CompletedTask;
@@ -197,7 +200,7 @@ internal sealed partial class AppsViewModel : ObservableObject, IDisposable
     private void Add(AppEntry app)
     {
         CloseSheet();
-        if (Case.RuleOf(app) is { } known)
+        if (Case.OwnRuleOf(app) is { } known)
         {
             Choose(known.App);
             return;
@@ -210,7 +213,7 @@ internal sealed partial class AppsViewModel : ObservableObject, IDisposable
 
     private void Choose(AppMatcher app) => Chosen = Rows.FirstOrDefault(row => RuleLists.IsSame(row.App, app));
 
-    private ImmutableArray<AppEntry> WithoutRule() => Case is var page ? [.. _seen.Where(entry => page.RuleOf(entry) is null)] : [];
+    private ImmutableArray<AppEntry> WithoutRule() => Case is var page ? [.. _seen.Where(entry => page.OwnRuleOf(entry) is null)] : [];
 
     private async Task TakeNewRouteAsync()
     {
@@ -236,9 +239,13 @@ internal sealed partial class AppsViewModel : ObservableObject, IDisposable
         if (Sheet is AddBox box) box.Show(WithoutRule());
         ShowRows();
         Refresh();
+
+        // Only now, because a drive that does not answer takes its time.
+        _missing = await _parts.Computer.FindMissingAsync([.. Rules.Select(rule => rule.App)]);
+        ShowRows();
     }
 
-    private void ShowRows() => RuleRows.Show(Rows, Rules, (row, rule) => RuleLists.IsSame(row.App, rule.App), RowOf, rule => RuleNames.Of(rule, _seen, _look.Texts));
+    private void ShowRows() => RuleRows.Show(Rows, Rules, (row, rule) => RuleLists.IsSame(row.App, rule.App), RowOf, rule => RuleNames.Of(rule, Rules, _seen, _missing, _look.Texts));
 
     private AppRow RowOf(AppRule rule, RuleUi ui) => new(rule.App, ui, way => _parts.Settings.Update(now => now.WithRule(rule with { Path = way })));
 

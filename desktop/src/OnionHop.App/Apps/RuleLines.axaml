@@ -17,4 +17,9 @@
       </WrapPanel>
     </Grid>
   </DataTemplate>
+
+  <!-- Below the whole line, so that it is read before somebody trusts the button that is marked. -->
+  <DataTemplate x:Key="RuleProblem" x:DataType="a:RuleUi">
+    <TextBlock Margin="32,0,0,6" Classes="hint wrong" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Problem}" />
+  </DataTemplate>
 </ResourceDictionary>

@@ -82,7 +82,15 @@ internal sealed record AppsCase(HomeCase Home, ImmutableArray<AppEntry> Seen, bo
     };
 
     /// <summary>The first program that brings a Tor of its own and would go through ours with it. Null: there is none.</summary>
-    public AppEntry? TorInsideTor => HasRules ? Seen.FirstOrDefault(entry => entry.HasOwnTor && (RuleOf(entry)?.Path ?? RestWay) == TrafficPath.Tor) : null;
+    public AppEntry? TorInsideTor => HasRules ? Seen.FirstOrDefault(entry => entry.HasOwnTor && (Apps.RuleFor(entry)?.Path ?? RestWay) == TrafficPath.Tor) : null;
+
+    /// <summary>
+    /// The first program with a rule that does not count for its pages, because another program loads those and goes another way.
+    /// Null: there is none, or none that runs.
+    /// </summary>
+    public AppEntry? PagesElsewhere => HasRules
+        ? Seen.FirstOrDefault(entry => entry.PagesBy is not null && Apps.RuleFor(entry) is { } rule && rule.Path != (RuleOfPages(entry)?.Path ?? RestWay))
+        : null;
 
     /// <summary>Rules for websites that do nothing, because their list is not here.</summary>
     public int SitesWithoutList => Sites.Count(site => SiteList.NameFor(site.Kind, site.Value) is { } name && StateOf(name) != SiteListState.Here);
@@ -99,10 +107,24 @@ internal sealed record AppsCase(HomeCase Home, ImmutableArray<AppEntry> Seen, bo
     /// The one program with the name that this rule looks for. Null: it is not known yet, or there are several. Tor Browser
     /// also calls its file firefox.exe, and nobody who has chosen Firefox means that one.
     /// </summary>
-    public AppEntry? OnlyOneFor(AppMatcher app) => Seen.Where(entry => !entry.HasOwnTor && HasFile(entry, app)).DistinctBy(entry => entry.Matcher).ToList() is [var one] ? one : null;
+    public AppEntry? OnlyOneFor(AppMatcher app) => Seen.Where(entry => !entry.HasOwnTor && app.Kind == MatchKind.Name && RuleLists.IsFor(app, entry)).DistinctBy(entry => entry.Matcher).ToList() is [var one] ? one : null;
 
-    /// <summary>As the tunnel decides: a rule with a name goes before one with a folder.</summary>
-    public AppRule? RuleOf(AppEntry entry) => Apps.FirstOrDefault(rule => HasFile(entry, rule.App)) ?? Apps.FirstOrDefault(rule => RuleLists.IsSame(rule.App, entry.Matcher));
+    /// <summary>The rule for this program itself. One for a folder around it, such as that of a game shop, is for something else.</summary>
+    public AppRule? OwnRuleOf(AppEntry entry) => Apps.Where(rule => rule.App.Kind != MatchKind.AppFolder || RuleLists.IsSame(rule.App, entry.Matcher)).ToImmutableArray().RuleFor(entry);
 
-    private static bool HasFile(AppEntry entry, AppMatcher app) => app.Kind == MatchKind.Name && entry.Program is { } program && AppPlace.LastOf(program).Equals(app.Value, StringComparison.OrdinalIgnoreCase);
+    /// <summary>For the program that loads the pages of this one.</summary>
+    public AppRule? RuleOfPages(AppEntry entry) => Apps.RuleFor(Seen.FirstOrDefault(other => other.Matcher == entry.PagesBy) ?? new AppEntry("", null, entry.PagesBy!));
+
+    /// <summary>A line for a program with this place can get a rule, or has one that can be changed.</summary>
+    public bool CanSet(AppMatcher app) => Settings.HasRoomForRule() || Apps.Any(rule => RuleLists.IsSame(rule.App, app));
+
+    /// <summary>
+    /// The rule that decides instead of this one, for every program that this one is known to be for. Null: this one decides,
+    /// or both say the same.
+    /// </summary>
+    public static AppMatcher? DecidedBy(AppRule rule, ImmutableArray<AppRule> rules, ImmutableArray<AppEntry> seen)
+    {
+        AppRule[] deciding = [.. seen.Where(entry => RuleLists.IsFor(rule.App, entry)).Select(entry => rules.RuleFor(entry)!)];
+        return deciding is [var first, ..] && deciding.All(other => other.Path != rule.Path) ? first.App : null;
+    }
 }
