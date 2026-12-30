@@ -25,6 +25,7 @@ import io.github.center2055.onionhop.core.update.LatestVersion
 import io.github.center2055.onionhop.engine.ExecTorEngine
 import io.github.center2055.onionhop.engine.LyrebirdTransport
 import io.github.center2055.onionhop.engine.TorStartException
+import io.github.center2055.onionhop.log.CrashRecord
 import io.github.center2055.onionhop.log.LogBook
 import io.github.center2055.onionhop.look.AppLook
 import io.github.center2055.onionhop.look.appLook
@@ -161,7 +162,25 @@ class OnionHopApp : Application(), ConnectionOwner {
     /** In case the app ended before the user had left the screen where the icon was changed. */
     override fun onCreate() {
         super.onCreate()
+        recordCrashes()
+        showLastCrash()
         takeOwnIconAway()
+    }
+
+    /** Keeps the stack trace of an uncaught exception for the next start, then lets Android end the process as usual. */
+    private fun recordCrashes() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            CrashRecord.save(noBackupFilesDir, thread, error)
+            previous?.uncaughtException(thread, error)
+        }
+    }
+
+    /** Puts the previous crash into the log, where people copy it for a report. It is shown once. */
+    private fun showLastCrash() {
+        val crash = CrashRecord.take(noBackupFilesDir) ?: return
+        log("The app crashed last time:")
+        for (line in crash.lineSequence()) if (line.isNotEmpty()) log(line)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
