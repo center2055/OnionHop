@@ -32,6 +32,22 @@ class TorStartTest {
         assertEquals(TorExitCause.OTHER, cause())
     }
 
+    @Test fun `the taken port is read from Tor's words for loopback and LAN listeners`() {
+        assertEquals(
+            54458,
+            TorExitCause.portInUse(
+                listOf("Dec 22 23:00:57.675 [warn] Could not bind to 127.0.0.1:54458: Address already in use."),
+            ),
+        )
+        assertEquals(
+            9050,
+            TorExitCause.portInUse(
+                listOf("Dec 22 23:00:57.675 [warn] Could not bind to 0.0.0.0:9050: Address already in use."),
+            ),
+        )
+        assertEquals(null, TorExitCause.portInUse(listOf("Dec 22 23:00:57.795 [notice] Bootstrapped 5%")))
+    }
+
     @Test fun `percent and stage`() {
         val expected = mapOf(
             0 to BootstrapStage.STARTING, 2 to BootstrapStage.STARTING_BRIDGE_PROGRAM, 5 to BootstrapStage.CONNECTING,

@@ -20,6 +20,7 @@ import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.boot.BootReceiver
 import io.github.center2055.onionhop.look.appLook
 import io.github.center2055.onionhop.settings.ChangeSettings
+import io.github.center2055.onionhop.settings.ConnectionMode
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.ThemeSetting
 import io.github.center2055.onionhop.tile.canOfferTile
@@ -31,7 +32,7 @@ import io.github.center2055.onionhop.ui.components.SheetFrame
 import kotlinx.coroutines.launch
 
 /** Everything that opens as a sheet over the settings. */
-internal enum class SettingsSheet { THEME, LANGUAGE, RESET }
+internal enum class SettingsSheet { MODE, PORTS, THEME, LANGUAGE, RESET }
 
 @Composable
 fun SettingsScreen(settings: Settings, onChange: ChangeSettings, onOpen: (Destination) -> Unit) {
@@ -74,6 +75,22 @@ fun SettingsScreen(settings: Settings, onChange: ChangeSettings, onOpen: (Destin
 
     val close = { sheet = null }
     when (sheet) {
+        SettingsSheet.MODE -> ChoiceSheet(
+            title = stringResource(R.string.settings_mode),
+            choices = ConnectionMode.entries.map { it to stringResource(it.title) },
+            selected = settings.mode,
+            onSelect = { mode -> onChange { it.copy(mode = mode) } },
+            onDismiss = close,
+        )
+        SettingsSheet.PORTS -> ProxyPortsSheet(
+            socksPort = settings.proxySocksPort,
+            httpPort = settings.proxyHttpPort,
+            onSave = { socks, http ->
+                close()
+                onChange { it.copy(proxySocksPort = socks, proxyHttpPort = http) }
+            },
+            onDismiss = close,
+        )
         SettingsSheet.THEME -> ChoiceSheet(
             title = stringResource(R.string.settings_theme),
             choices = ThemeSetting.entries.map { it to stringResource(it.title) },

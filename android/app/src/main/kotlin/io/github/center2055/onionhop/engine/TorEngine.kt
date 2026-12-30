@@ -3,6 +3,7 @@ package io.github.center2055.onionhop.engine
 import io.github.center2055.onionhop.core.Attempt
 import io.github.center2055.onionhop.core.Bootstrap
 import io.github.center2055.onionhop.core.tor.TorEvent
+import io.github.center2055.onionhop.core.tor.TorrcWriter
 import java.io.IOException
 import kotlin.time.Duration
 import kotlinx.coroutines.flow.SharedFlow
@@ -25,6 +26,10 @@ interface TorEngine {
         socksPort: Int,
         exitCountry: String? = null,
         networkEnabled: Boolean = true,
+        proxyEnabled: Boolean = false,
+        proxyAllowLan: Boolean = false,
+        proxySocksPort: Int = TorrcWriter.PROXY_SOCKS_PORT,
+        proxyHttpPort: Int = TorrcWriter.PROXY_HTTP_PORT,
     ): TorSession
 
     /** Whether the list of relays that Tor loaded last has an exit in [country], two letters. True if that is unknown. */

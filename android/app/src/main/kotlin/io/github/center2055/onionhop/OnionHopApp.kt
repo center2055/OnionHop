@@ -75,7 +75,7 @@ class OnionHopApp : Application(), ConnectionOwner {
 
     val logBook = LogBook()
 
-    val settings: SettingsStore by lazy {
+    override val settings: SettingsStore by lazy {
         SettingsStore(settingsStorage(File(noBackupFilesDir, "settings.preferences_pb")), scope)
     }
 
@@ -152,7 +152,11 @@ class OnionHopApp : Application(), ConnectionOwner {
         createConnection(this, connector, networks, options, ::log)
     }
 
-    val vpn: VpnLauncher by lazy { VpnLauncher(this, connection) }
+    val vpn: VpnLauncher by lazy { VpnLauncher(this, connection, settings) }
+
+    override fun launchInBackground(block: suspend () -> Unit) {
+        scope.launch { block() }
+    }
 
     /** In case the app ended before the user had left the screen where the icon was changed. */
     override fun onCreate() {

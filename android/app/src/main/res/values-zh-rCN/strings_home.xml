@@ -146,6 +146,15 @@
     <string name="home_first_does">OnionHop 让你的应用通过 Tor 联网。这样，网站看到的是 Tor 中继的地址，而不是你的地址。</string>
     <string name="home_first_does_not">如果你登录账号或填写自己的姓名，Tor 无法隐藏你的身份。网络运营商可能会看到你在使用 Tor。有些网站会屏蔽 Tor，而且大多数应用的通话功能无法使用。</string>
     <string name="home_first_permission">接下来，Android 可能会询问是否允许 OnionHop 设置 VPN。OnionHop 没有自己的服务器，也不会收集任何关于你的信息。</string>
+    <string name="home_first_does_proxy">OnionHop 会在这台手机上运行 Tor 代理。只有使用 %1$d 和 %2$d 端口上代理的应用和设备才会通过 Tor 联网；其他应用仍使用你平时的网络连接。这样，网站看到的是 Tor 中继的地址，而不是你的地址。</string>
+    <string name="home_first_privacy">OnionHop 没有自己的服务器，也不会收集任何关于你的信息。</string>
     <string name="home_country">你所在的国家/地区</string>
     <string name="home_country_hint">有助于找到在当地可用的方式</string>
+    <string name="home_connected_proxy">Tor 已连接。除非应用使用代理，否则它们仍走正常网络连接。</string>
+    <string name="home_reconnecting_proxy">正在重新连接 Tor。Tor 恢复前代理不可用。</string>
+    <string name="home_proxy_ready">代理已就绪：SOCKS5 端口 %1$d，HTTP 端口 %2$d。</string>
+    <string name="home_proxy_lan">网络中的设备可以使用此代理。</string>
+    <string name="home_proxy_lan_unavailable">没有可用的本地网络地址。代理仅在此手机上可用。</string>
+    <string name="home_failed_proxy_port">OnionHop 需要端口 %1$d，但另一个应用正在使用它。请关闭该应用后重试。</string>
+    <string name="home_failed_proxy_port_unknown">OnionHop 需要的端口已被占用。请关闭其他 Tor 或代理应用后重试。</string>
 </resources>

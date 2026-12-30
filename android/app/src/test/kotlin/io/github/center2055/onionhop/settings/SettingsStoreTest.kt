@@ -2,6 +2,7 @@ package io.github.center2055.onionhop.settings
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
@@ -37,10 +38,14 @@ class SettingsStoreTest {
         ownBridges = "obfs4 192.0.2.10:443\nnot a bridge",
         chosenBridges = setOf("obfs4 192.0.2.10:443", "obfs4 192.0.2.11:443"),
         exitCountry = "se",
+        mode = ConnectionMode.PROXY,
         apps = AppRule.Except(setOf("com.example.bank", "com.example.maps")),
         lastOnlyApps = setOf("com.example.chat"),
         lastExceptApps = setOf("com.example.game"),
         allowLan = true,
+        allowLanProxy = true,
+        proxySocksPort = 10000,
+        proxyHttpPort = 10080,
         blockWhileConnecting = true,
         theme = ThemeSetting.DARK,
         dynamicColour = true,
@@ -66,6 +71,43 @@ class SettingsStoreTest {
         store.update { everythingChanged }
         store.update { Settings() }
         assertEquals(Settings(), store(storage).loaded.first())
+    }
+
+    @Test
+    fun `the first test build switch keeps its behaviour after migration`() {
+        val off = preferencesOf(booleanPreferencesKey("use_vpn") to false)
+        val on = preferencesOf(booleanPreferencesKey("use_vpn") to true)
+        assertEquals(ConnectionMode.PROXY, off.toSettings().mode)
+        assertEquals(ConnectionMode.VPN_AND_PROXY, on.toSettings().mode)
+    }
+
+    @Test
+    fun `a saved mode wins over the old switch`() {
+        val saved = preferencesOf(
+            booleanPreferencesKey("use_vpn") to false,
+            stringPreferencesKey("connection_mode") to ConnectionMode.VPN.name,
+        )
+        assertEquals(ConnectionMode.VPN, saved.toSettings().mode)
+    }
+
+    @Test
+    fun `proxy ports come back, while an unusable pair becomes the defaults`() = runTest {
+        val storage = FakeStorage()
+        val chosen = Settings(proxySocksPort = 10000, proxyHttpPort = 10080)
+        store(storage).update { chosen }
+        assertEquals(chosen, store(storage).loaded.first())
+
+        val equal = preferencesOf(
+            intPreferencesKey("proxy_socks_port") to 10000,
+            intPreferencesKey("proxy_http_port") to 10000,
+        )
+        assertEquals(Settings(), equal.toSettings())
+
+        val tooLow = preferencesOf(
+            intPreferencesKey("proxy_socks_port") to 80,
+            intPreferencesKey("proxy_http_port") to 10080,
+        )
+        assertEquals(Settings(), tooLow.toSettings())
     }
 
     @Test

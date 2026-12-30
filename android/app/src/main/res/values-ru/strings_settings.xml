@@ -81,4 +81,23 @@
     <string name="licences_libraries">Библиотеки Android и Kotlin</string>
     <string name="licences_geoip">База данных стран</string>
     <string name="licences_font">Шрифт</string>
+    <string name="settings_mode">Режим</string>
+    <string name="mode_vpn">VPN</string>
+    <string name="mode_proxy">Прокси</string>
+    <string name="mode_vpn_proxy">VPN + прокси</string>
+    <string name="mode_vpn_hint">Приложения идут через Tor. Локальные порты прокси не открываются.</string>
+    <string name="mode_proxy_hint">Приложения используют прокси на портах %1$d и %2$d. Приложения не захватываются.</string>
+    <string name="mode_vpn_proxy_hint">Приложения идут через Tor, а прокси на портах %1$d и %2$d открыт.</string>
+    <string name="settings_proxy_lan">Разрешить устройствам в сети использовать прокси</string>
+    <string name="settings_proxy_lan_hint">Любой в вашей сети сможет использовать этот телефон как Tor-прокси. Трафик от них до телефона не шифруется. Доступа к самому телефону это не даёт.</string>
+    <string name="settings_proxy_ports">Порты прокси</string>
+    <string name="settings_proxy_ports_value">SOCKS5 %1$d · HTTP %2$d</string>
+    <string name="settings_proxy_ports_hint">Новые порты начнут действовать после переподключения.</string>
+    <string name="proxy_ports_title">Порты прокси</string>
+    <string name="proxy_ports_hint">Приложения и устройства, использующие прокси, подключаются к этим локальным портам. Изменённые порты начнут действовать при новом подключении.</string>
+    <string name="proxy_ports_socks">Порт SOCKS5</string>
+    <string name="proxy_ports_http">Порт HTTP</string>
+    <string name="proxy_ports_invalid">Введите порт от 1024 до 65535.</string>
+    <string name="proxy_ports_same">SOCKS5 и HTTP должны использовать разные порты.</string>
+    <string name="proxy_ports_save">Сохранить</string>
 </resources>

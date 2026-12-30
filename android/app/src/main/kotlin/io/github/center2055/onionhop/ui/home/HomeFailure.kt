@@ -49,6 +49,9 @@ internal fun failureSentence(failure: Failed): HomeText = when (failure.reason) 
     FailReason.WRONG_APP_FILE -> Words(R.string.home_failed_app_file, Part.Processor)
     FailReason.NO_BRIDGES -> Words(R.string.home_failed_no_bridges)
     FailReason.NO_EXIT -> Words(R.string.home_failed_no_exit)
+    FailReason.PROXY_PORT_TAKEN -> failure.proxyPort?.let { port ->
+        Words(R.string.home_failed_proxy_port, Part.Number(port))
+    } ?: Words(R.string.home_failed_proxy_port_unknown)
     FailReason.INTERNAL -> Words(R.string.home_failed_internal)
 }
 
@@ -85,6 +88,7 @@ internal fun nextSteps(failure: Failed, settings: Settings): List<NextStep> {
         FailReason.WRONG_CLOCK -> listOf(NextStep.SET_CLOCK, NextStep.OPEN_LOG)
         FailReason.OTHER_VPN_ALWAYS_ON -> listOf(NextStep.VPN_SETTINGS)
         FailReason.WRONG_APP_FILE -> listOf(NextStep.GET_APP_FILE, NextStep.OPEN_LOG)
+        FailReason.PROXY_PORT_TAKEN -> listOf(NextStep.OPEN_LOG)
         FailReason.INTERNAL -> listOf(NextStep.OPEN_LOG)
         FailReason.PERMISSION_DECLINED, FailReason.VPN_TURNED_OFF -> emptyList()
     }

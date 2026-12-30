@@ -15,6 +15,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.countryName
 import io.github.center2055.onionhop.settings.ChangeSettings
+import io.github.center2055.onionhop.settings.ConnectionMode
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.ThemeSetting
 import io.github.center2055.onionhop.textLocale
@@ -52,7 +53,7 @@ internal fun SettingsList(
 ) {
     SectionHeader(stringResource(R.string.settings_connection))
     ConnectionRows(
-        settings, connectsAfterRestart, onConnectAfterRestart, runsInBackground, onRunInBackground,
+        settings, onChange, connectsAfterRestart, onConnectAfterRestart, runsInBackground, onRunInBackground,
         onOpen, onSheet, onAddTile,
     )
     SectionHeader(stringResource(R.string.settings_privacy))
@@ -72,6 +73,7 @@ internal fun SettingsList(
 @Composable
 private fun ConnectionRows(
     settings: Settings,
+    onChange: ChangeSettings,
     connectsAfterRestart: Boolean,
     onConnectAfterRestart: (Boolean) -> Unit,
     runsInBackground: Boolean?,
@@ -80,32 +82,57 @@ private fun ConnectionRows(
     onSheet: (SettingsSheet) -> Unit,
     onAddTile: (() -> Unit)?,
 ) {
-    val count = 4 + listOfNotNull(runsInBackground, onAddTile).size
+    val lanProxy = settings.mode.usesProxy
+    val count = 5 + listOfNotNull(runsInBackground, onAddTile).size + if (lanProxy) 2 else 0
+    var row = 0
     LinkRow(
         title = stringResource(remember(settings) { settings.bridgeChoice }.title),
         onClick = { onOpen(Destination.BRIDGE) },
-        position = RowPosition(0, count),
+        position = RowPosition(row++, count),
         label = stringResource(R.string.settings_bridge),
     )
     LinkRow(
         title = settings.exitCountry?.let { countryName(it, textLocale()) }
             ?: stringResource(R.string.exit_any),
         onClick = { onOpen(Destination.EXIT) },
-        position = RowPosition(1, count),
+        position = RowPosition(row++, count),
         label = stringResource(R.string.settings_exit),
+    )
+    LinkRow(
+        title = stringResource(settings.mode.title),
+        onClick = { onSheet(SettingsSheet.MODE) },
+        position = RowPosition(row++, count),
+        label = stringResource(R.string.settings_mode),
+        hint = stringResource(settings.mode.hint, settings.proxySocksPort, settings.proxyHttpPort),
     )
     SwitchRow(
         title = stringResource(R.string.settings_boot),
         checked = connectsAfterRestart,
         onCheckedChange = onConnectAfterRestart,
-        position = RowPosition(2, count),
+        position = RowPosition(row++, count),
         hint = stringResource(R.string.settings_boot_hint),
     )
+    if (lanProxy) {
+        SwitchRow(
+            title = stringResource(R.string.settings_proxy_lan),
+            checked = settings.allowLanProxy,
+            onCheckedChange = { on -> onChange { it.copy(allowLanProxy = on) } },
+            position = RowPosition(row++, count),
+            hint = stringResource(R.string.settings_proxy_lan_hint),
+        )
+        LinkRow(
+            title = stringResource(R.string.settings_proxy_ports_value, settings.proxySocksPort, settings.proxyHttpPort),
+            onClick = { onSheet(SettingsSheet.PORTS) },
+            position = RowPosition(row++, count),
+            label = stringResource(R.string.settings_proxy_ports),
+            hint = stringResource(R.string.settings_proxy_ports_hint),
+        )
+    }
     if (runsInBackground != null) {
         LinkRow(
             title = stringResource(R.string.settings_background),
             onClick = onRunInBackground,
-            position = RowPosition(3, count),
+            position = RowPosition(row++, count),
             hint = stringResource(
                 if (runsInBackground) R.string.settings_background_allowed else R.string.settings_background_hint,
             ),
@@ -115,14 +142,14 @@ private fun ConnectionRows(
         LinkRow(
             title = stringResource(R.string.settings_tile),
             onClick = onAddTile,
-            position = RowPosition(count - 2, count),
+            position = RowPosition(row++, count),
             hint = stringResource(R.string.settings_tile_hint),
         )
     }
     LinkRow(
         title = stringResource(R.string.settings_reset),
         onClick = { onSheet(SettingsSheet.RESET) },
-        position = RowPosition(count - 1, count),
+        position = RowPosition(row, count),
         hint = stringResource(R.string.settings_reset_hint),
     )
 }
@@ -189,6 +216,23 @@ internal val ThemeSetting.title: Int
         ThemeSetting.SYSTEM -> R.string.settings_theme_system
         ThemeSetting.LIGHT -> R.string.settings_theme_light
         ThemeSetting.DARK -> R.string.settings_theme_dark
+    }
+
+/** The name and the one-line explanation of a connection mode, shown on the Mode row. */
+@get:StringRes
+internal val ConnectionMode.title: Int
+    get() = when (this) {
+        ConnectionMode.VPN -> R.string.mode_vpn
+        ConnectionMode.PROXY -> R.string.mode_proxy
+        ConnectionMode.VPN_AND_PROXY -> R.string.mode_vpn_proxy
+    }
+
+@get:StringRes
+internal val ConnectionMode.hint: Int
+    get() = when (this) {
+        ConnectionMode.VPN -> R.string.mode_vpn_hint
+        ConnectionMode.PROXY -> R.string.mode_proxy_hint
+        ConnectionMode.VPN_AND_PROXY -> R.string.mode_vpn_proxy_hint
     }
 
 @Preview(heightDp = 1200)

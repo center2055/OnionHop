@@ -75,7 +75,10 @@ internal class SmartConnector(
             log("Smart Connect plans for ${country?.let { "${it.code} (${it.source})" } ?: "an unknown country"}")
             val known = bridges.load(country?.code)
             val ladder = ladder(choices, country?.code, known.advice)
-            val attempts = TorAttemptRunner(engine, request.socksPort, request.exitCountry, traffic, log)
+            val attempts = TorAttemptRunner(
+                engine, request.socksPort, request.exitCountry, request.proxyEnabled, request.proxyAllowLan, traffic,
+                request.proxySocksPort, request.proxyHttpPort, log,
+            )
             val report = ProgressReport(onProgress, log)
             val probe = probe(BridgeSources(choices.ownBridges, country = known.country, snapshot = known.others))
             val climber = Climber(attempts, country?.code, report, probe)

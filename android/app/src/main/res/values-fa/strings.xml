@@ -34,4 +34,9 @@
     <string name="notification_action_new_identity">هویت جدید</string>
 
     <string name="transport_direct">اتصال مستقیم</string>
+    <string name="home_proxy_circuits">مدارها (%1$d): %2$s</string>
+    <string name="home_proxy_unnamed">بدون نام</string>
+    <string name="notification_proxy_ready">پراکسی روی درگاه‌های 9050 و 9080 آماده است</string>
+    <string name="notification_proxy_reconnecting">تا بازگشت Tor، پراکسی در دسترس نیست</string>
+    <string name="notification_proxy_port_taken">درگاه %1$d در حال استفاده است. برنامه دیگر را ببندید و دوباره تلاش کنید.</string>
 </resources>

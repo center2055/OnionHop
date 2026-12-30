@@ -181,7 +181,7 @@ internal val shots: List<Shot> = listOf(
     },
     Shot("home-first-run", Destination.HOME) {
         WithSheet(stringResource(R.string.home_first_title), { HomeIn(ConnectionState.Off, Settings()) }) {
-            FirstConnectDetails("ir", onChooseCountry = {}, onContinue = {})
+            FirstConnectDetails("ir", Settings(), onChooseCountry = {}, onContinue = {})
         }
     },
     Shot("home-route", Destination.HOME) {

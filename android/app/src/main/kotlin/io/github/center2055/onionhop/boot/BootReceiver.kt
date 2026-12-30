@@ -14,7 +14,16 @@ import io.github.center2055.onionhop.vpn.VpnLauncher
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) context.launcher().restore()
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        val owner = context.applicationContext as ConnectionOwner
+        val pending = goAsync()
+        owner.launchInBackground {
+            try {
+                VpnLauncher(context.applicationContext, owner.connection, owner.settings).restore()
+            } finally {
+                pending.finish()
+            }
+        }
     }
 
     companion object {
@@ -40,10 +49,16 @@ class BootReceiver : BroadcastReceiver() {
 class AppUpdatedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        if (context.connection().wanted) context.launcher().resume()
+        val owner = context.applicationContext as ConnectionOwner
+        val pending = goAsync()
+        owner.launchInBackground {
+            try {
+                if (owner.connection.wanted) {
+                    VpnLauncher(context.applicationContext, owner.connection, owner.settings).resume()
+                }
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }
-
-private fun Context.connection() = (applicationContext as ConnectionOwner).connection
-
-private fun Context.launcher() = VpnLauncher(applicationContext, connection())

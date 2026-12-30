@@ -82,4 +82,23 @@
     <string name="licences_libraries">Bibliotheken für Android und Kotlin</string>
     <string name="licences_geoip">Länderdatenbank</string>
     <string name="licences_font">Schriftart</string>
+    <string name="settings_mode">Modus</string>
+    <string name="mode_vpn">VPN</string>
+    <string name="mode_proxy">Proxy</string>
+    <string name="mode_vpn_proxy">VPN + Proxy</string>
+    <string name="mode_vpn_hint">Apps laufen über Tor. Keine lokalen Proxy-Ports.</string>
+    <string name="mode_proxy_hint">Apps nutzen den Proxy auf den Ports %1$d und %2$d. Apps werden nicht erfasst.</string>
+    <string name="mode_vpn_proxy_hint">Apps laufen über Tor, und der Proxy auf den Ports %1$d und %2$d ist offen.</string>
+    <string name="settings_proxy_lan">Geräten im Netzwerk die Nutzung des Proxys erlauben</string>
+    <string name="settings_proxy_lan_hint">Alle in Ihrem Netzwerk können dieses Telefon als Tor-Proxy nutzen. Ihr Verkehr zu diesem Telefon ist nicht verschlüsselt. Auf das Telefon selbst erhalten sie keinen Zugriff.</string>
+    <string name="settings_proxy_ports">Proxy-Ports</string>
+    <string name="settings_proxy_ports_value">SOCKS5 %1$d · HTTP %2$d</string>
+    <string name="settings_proxy_ports_hint">Neue Ports gelten nach dem erneuten Verbinden.</string>
+    <string name="proxy_ports_title">Proxy-Ports</string>
+    <string name="proxy_ports_hint">Apps und Geräte, die den Proxy nutzen, verbinden sich mit diesen lokalen Ports. Eine neue Verbindung nutzt die geänderten Ports.</string>
+    <string name="proxy_ports_socks">SOCKS5-Port</string>
+    <string name="proxy_ports_http">HTTP-Port</string>
+    <string name="proxy_ports_invalid">Geben Sie einen Port von 1024 bis 65535 ein.</string>
+    <string name="proxy_ports_same">SOCKS5 und HTTP müssen unterschiedliche Ports verwenden.</string>
+    <string name="proxy_ports_save">Speichern</string>
 </resources>

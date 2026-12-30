@@ -16,6 +16,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -62,12 +63,28 @@ fun HomeScreen(
     var isChoosingCountry by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = remember(settings.apps) { settings.vpnOptions(context.packageManager::isInstalled).apps.toScope() }
+    val proxyConnection = (connection as? ConnectionState.Connected)?.takeIf { it.mode.usesProxy }
+    val lanAddress by rememberLanIpv4(proxyConnection?.proxyLan == true)
+    val proxyCircuits = currentProxyCircuits(connection)
+    val circuitLine = if (proxyConnection != null && proxyCircuits.isNotEmpty()) {
+        HomeText.Words(
+            R.string.home_proxy_circuits,
+            HomeText.Part.Number(proxyCircuits.size),
+            HomeText.Part.Text(circuitNames(proxyCircuits)),
+        )
+    } else {
+        null
+    }
     val notice = remember(connection, settings, notices) {
         // A hidden app has no tile: it would show our name.
         notices.first(settings, canOfferTile = canOfferTile() && !context.appLook().isHidden)
     }
-    val ui = remember(connection, settings, scope, lockdown, needsReconnect, notice) {
-        homeUi(connection, settings, scope, lockdown, needsReconnect).with(notice)
+    val ui = remember(connection, settings, scope, lockdown, needsReconnect, notice, circuitLine, lanAddress) {
+        var base = homeUi(connection, settings, scope, lockdown, needsReconnect).with(notice)
+        val proxy = base.proxy
+        if (proxy != null && proxy.lan) base = base.copy(proxy = proxy.copy(lanAddress = lanAddress))
+        if (circuitLine != null) base = base.copy(notes = base.notes + circuitLine)
+        base
     }
     val usual = remember(settings, scope, notice) { usualUi(settings, scope).map { it.with(notice) } }
     val route = currentRoute(connection, actions)
@@ -148,6 +165,7 @@ fun HomeScreen(
             val likelyCountry by produceState<String?>(null) { value = actions.likelyCountry() }
             FirstConnectSheet(
                 country = settings.country ?: likelyCountry,
+                settings = settings,
                 onChooseCountry = {
                     sheet = null
                     isChoosingCountry = true
@@ -201,6 +219,8 @@ internal fun HomeContent(
 ) {
     val haptics = LocalHapticFeedback.current
     val firstTapOnly = rememberFirstTapOnly()
+    val coroutines = rememberCoroutineScope()
+    val copied = stringResource(R.string.home_address_copied)
     HomeFrame(
         state = ui.title,
         button = { modifier ->
@@ -216,7 +236,11 @@ internal fun HomeContent(
             )
         },
         shown = HomeParts(
-            status = { isRoomy -> HomeStatus(ui, traffic, isRoomy, onDisconnect) },
+            status = { isRoomy ->
+                HomeStatus(ui, traffic, isRoomy, onDisconnect) {
+                    coroutines.launch { snackbar.showSnackbar(copied) }
+                }
+            },
             rows = { HomeRows(ui.rows, route, onRow, onDismiss) },
             aboveBridge = { HomeRows(ui.rowsAboveBridge, route, onRow, onDismiss) },
         ),
@@ -248,6 +272,43 @@ private fun currentRoute(connection: ConnectionState, actions: ConnectionActions
         }
     }
     return route
+}
+
+/**
+ * Collects the proxy circuit monitor while Home is visible and the connection is up. The flow owns its read-only
+ * control connection; leaving Home or losing the connection cancels it. Tor keeps the CIRC_BW counters between
+ * subscriptions, so the displayed bytes of an active circuit do not restart when the screen is opened again.
+ */
+@Composable
+private fun currentProxyCircuits(connection: ConnectionState): List<ProxyCircuit> {
+    val context = LocalContext.current
+    val connected = connection is ConnectionState.Connected && connection.mode.usesProxy
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val circuits by produceState(emptyList<ProxyCircuit>(), connected) {
+        if (!connected) {
+            value = emptyList()
+            return@produceState
+        }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            proxyCircuitFlow(context.applicationContext).collect { value = it }
+        }
+    }
+    return circuits
+}
+
+/**
+ * Formats the grouped circuit rows for the Home note. Each row is "username — size"; all circuits without a
+ * SOCKS_USERNAME (the shared, unauthenticated ones) use the translated "without a name" label and appear once with
+ * their summed size. Sizes reuse the app's existing KB/MB/GB formatting so every language keeps its units.
+ */
+@Composable
+private fun circuitNames(circuits: List<ProxyCircuit>): String {
+    val unnamed = stringResource(R.string.home_proxy_unnamed)
+    val rows = groupProxyCircuits(circuits).map { group ->
+        val name = group.username ?: unnamed
+        "$name — ${dataSizeText(group.bytes)}"
+    }
+    return rows.joinToString(", ")
 }
 
 /** The phone says when connecting has worked or failed, as long as Home is open. */

@@ -45,6 +45,10 @@ class FakeTorEngine(var works: (Attempt) -> Boolean = { true }) : TorEngine {
         socksPort: Int,
         exitCountry: String?,
         networkEnabled: Boolean,
+        proxyEnabled: Boolean,
+        proxyAllowLan: Boolean,
+        proxySocksPort: Int,
+        proxyHttpPort: Int,
     ): TorSession {
         check(sessions.all { it.stopped }) { "two at once" }
         ports += socksPort

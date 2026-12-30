@@ -81,4 +81,23 @@
     <string name="licences_libraries">مكتبات Android وKotlin</string>
     <string name="licences_geoip">قاعدة بيانات البلدان</string>
     <string name="licences_font">الخط</string>
+    <string name="settings_mode">الوضع</string>
+    <string name="mode_vpn">VPN</string>
+    <string name="mode_proxy">بروكسي</string>
+    <string name="mode_vpn_proxy">VPN + بروكسي</string>
+    <string name="mode_vpn_hint">تنتقل التطبيقات عبر Tor. لا تُفتح منافذ وكيل محلية.</string>
+    <string name="mode_proxy_hint">تستخدم التطبيقات الوكيل على المنفذين %1$d و%2$d. لا تُجمع التطبيقات.</string>
+    <string name="mode_vpn_proxy_hint">تنتقل التطبيقات عبر Tor، والوكيل على المنفذين %1$d و%2$d مفتوح.</string>
+    <string name="settings_proxy_lan">السماح للأجهزة في شبكتك باستخدام الوكيل</string>
+    <string name="settings_proxy_lan_hint">يمكن لأي شخص في شبكتك استخدام هذا الهاتف كوكيل Tor. حركة البيانات بينه وبين الهاتف غير مشفرة. لا يمنح ذلك وصولًا إلى الهاتف نفسه.</string>
+    <string name="settings_proxy_ports">منافذ الوكيل</string>
+    <string name="settings_proxy_ports_value">SOCKS5 %1$d · HTTP %2$d</string>
+    <string name="settings_proxy_ports_hint">تُطبَّق المنافذ الجديدة بعد إعادة الاتصال.</string>
+    <string name="proxy_ports_title">منافذ الوكيل</string>
+    <string name="proxy_ports_hint">تتصل التطبيقات والأجهزة التي تستخدم الوكيل بهذه المنافذ المحلية. يستخدم الاتصال الجديد المنافذ المعدلة.</string>
+    <string name="proxy_ports_socks">منفذ SOCKS5</string>
+    <string name="proxy_ports_http">منفذ HTTP</string>
+    <string name="proxy_ports_invalid">أدخل منفذًا من 1024 إلى 65535.</string>
+    <string name="proxy_ports_same">يجب أن يستخدم SOCKS5 وHTTP منفذين مختلفين.</string>
+    <string name="proxy_ports_save">حفظ</string>
 </resources>

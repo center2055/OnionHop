@@ -35,4 +35,9 @@
     <string name="notification_action_new_identity">Neue Identität</string>
 
     <string name="transport_direct">Direkt</string>
+    <string name="home_proxy_circuits">Circuits (%1$d): %2$s</string>
+    <string name="home_proxy_unnamed">ohne Namen</string>
+    <string name="notification_proxy_ready">Proxy ist auf den Ports 9050 und 9080 bereit</string>
+    <string name="notification_proxy_reconnecting">Proxy ist nicht verfügbar, bis Tor zurück ist</string>
+    <string name="notification_proxy_port_taken">Port %1$d ist belegt. Schließen Sie die andere App und versuchen Sie es erneut.</string>
 </resources>

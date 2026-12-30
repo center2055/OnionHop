@@ -8,6 +8,7 @@ import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.core.Bootstrap
 import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.settings.ConnectionMode
 import io.github.center2055.onionhop.settings.Settings
 import io.github.center2055.onionhop.settings.vpnOptions
 import io.github.center2055.onionhop.ui.home.HomeText.Part
@@ -34,6 +35,9 @@ class HomeUiTest {
 
     private fun failed(reason: FailReason, percent: Int = 0, attempts: Int = 0, holdsTraffic: Boolean = false) =
         ConnectionState.Failed(reason, percent, Transport.OBFS4.takeIf { attempts > 0 }, attempts, holdsTraffic)
+
+    private fun proxyConnected(scope: AppScope = AppScope.All, lan: Boolean = false) =
+        ConnectionState.Connected(1_000, Transport.SNOWFLAKE, null, scope, mode = ConnectionMode.PROXY, proxyLan = lan)
 
     private fun HomeUi.steps() = rows.filterIsInstance<HomeRow.Step>().map { it.step }
 
@@ -169,8 +173,64 @@ class HomeUiTest {
     fun `the browser check is offered only while connected`() {
         assertTrue(HomeRow.BrowserCheck(allApps = true) in ui(connected()).rows)
         assertTrue(HomeRow.BrowserCheck(allApps = false) in ui(connected(scope = AppScope.Only(1))).rows)
+        assertTrue(ui(proxyConnected()).rows.none { it is HomeRow.BrowserCheck })
         val others = listOf(ConnectionState.Off, connecting(100), ConnectionState.Reconnecting(Transport.DIRECT, null))
         for (state in others) assertTrue(ui(state).rows.none { it is HomeRow.BrowserCheck })
+    }
+
+    @Test
+    fun `proxy only says that apps stay on their normal connection and names the ports`() {
+        val ui = ui(proxyConnected())
+        assertEquals(Words(R.string.home_connected_proxy), ui.sentence)
+        assertEquals(HomeProxy(9050, 9080, lan = false), ui.proxy)
+        assertTrue(ui.notes.isEmpty())
+    }
+
+    @Test
+    fun `proxy only with LAN says that other devices can use the proxy`() {
+        val ui = ui(proxyConnected(lan = true))
+        assertEquals(HomeProxy(9050, 9080, lan = true), ui.proxy)
+        assertEquals(listOf(Words(R.string.home_proxy_lan)), ui.notes)
+    }
+
+    @Test
+    fun `VPN plus proxy keeps the app sentence and adds the proxy ports`() {
+        val state = ConnectionState.Connected(
+            1_000, Transport.SNOWFLAKE, null, AppScope.All, mode = ConnectionMode.VPN_AND_PROXY,
+        )
+        val ui = ui(state)
+        assertEquals(Words(R.string.home_connected_all), ui.sentence)
+        assertTrue(HomeRow.BrowserCheck(allApps = true) in ui.rows)
+        assertEquals(HomeProxy(9050, 9080, lan = false), ui.proxy)
+        assertTrue(ui.notes.isEmpty())
+    }
+
+    @Test
+    fun `VPN only says nothing about the proxy`() {
+        val ui = ui(connected())
+        assertTrue(ui.notes.isEmpty())
+        assertNull(ui.proxy)
+    }
+
+    @Test
+    fun `proxy only takes the ports of the live connection`() {
+        val state = ConnectionState.Connected(
+            1_000, Transport.SNOWFLAKE, null, AppScope.All, mode = ConnectionMode.PROXY, proxyLan = true,
+            proxySocksPort = 10000, proxyHttpPort = 10080,
+        )
+        assertEquals(HomeProxy(10000, 10080, lan = true), ui(state).proxy)
+    }
+
+    @Test
+    fun `a LAN proxy shows the network address only when one exists`() {
+        val lan = HomeProxy(9050, 9080, lan = true, lanAddress = "192.0.2.5")
+        assertEquals("192.0.2.5", lan.socksHost)
+        assertEquals("192.0.2.5", lan.httpHost)
+        assertFalse(lan.isLanAddressMissing)
+
+        val missing = HomeProxy(9050, 9080, lan = true)
+        assertEquals("127.0.0.1", missing.socksHost)
+        assertTrue(missing.isLanAddressMissing)
     }
 
     @Test
@@ -180,6 +240,25 @@ class HomeUiTest {
         assertEquals(Words(R.string.home_reconnecting_some), ui(state, someApps).sentence)
         assertEquals(HomeButton.DISCONNECT, ui(state).button)
         assertEquals(listOf(Words(R.string.home_disconnect_releases)), ui(state).notes)
+    }
+
+    @Test
+    fun `reconnecting in proxy mode promises no blocked apps`() {
+        val state = ConnectionState.Reconnecting(
+            Transport.MEEK, Bootstrap(30, "loading_status"), ConnectionMode.PROXY,
+        )
+        assertEquals(Words(R.string.home_reconnecting_proxy), ui(state).sentence)
+        assertTrue(ui(state).notes.isEmpty())
+    }
+
+    @Test
+    fun `a taken proxy port names the port and what to do`() {
+        val state = ConnectionState.Failed(
+            FailReason.PROXY_PORT_TAKEN, 0, null, 0, holdsTraffic = false, proxyPort = 9080,
+        )
+        val ui = ui(state)
+        assertEquals(Words(R.string.home_failed_proxy_port, Part.Number(9080)), ui.sentence)
+        assertEquals(HomeButton.TRY_AGAIN, ui.button)
     }
 
     @Test

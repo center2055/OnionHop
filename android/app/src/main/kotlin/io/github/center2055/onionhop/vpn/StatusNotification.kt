@@ -78,12 +78,14 @@ internal class StatusNotification(private val context: Context) {
         text.percent?.let { builder.setProgress(100, it, false) }
         if (text.offersTryAgain) {
             val label = R.string.notification_action_try_again
-            builder.addAction(ownerAction(label, OnionVpnService.tryAgainIntent(context)))
+            builder.addAction(ownerAction(label, ConnectionActionReceiver.pendingIntent(context, ConnectionActionReceiver.ACTION_TRY_AGAIN)))
         }
-        text.stopAction?.let { builder.addAction(ownerAction(it.label, OnionVpnService.disconnectIntent(context))) }
+        text.stopAction?.let {
+            builder.addAction(ownerAction(it.label, ConnectionActionReceiver.pendingIntent(context, ConnectionActionReceiver.ACTION_DISCONNECT)))
+        }
         if (text.offersNewIdentity) {
             val label = words.getString(R.string.notification_action_new_identity)
-            builder.addAction(0, label, OnionVpnService.newIdentityIntent(context))
+            builder.addAction(0, label, ConnectionActionReceiver.pendingIntent(context, ConnectionActionReceiver.ACTION_NEW_IDENTITY))
         }
         return builder.build()
     }
@@ -108,6 +110,8 @@ internal class StatusNotification(private val context: Context) {
         )
         is NotificationText.Detail.Exit ->
             words.getString(R.string.notification_exit, words.countryName(detail.countryCode))
+        is NotificationText.Detail.Port ->
+            words.getString(R.string.notification_proxy_port_taken, detail.port)
     }
 
     private fun isOngoing(state: ConnectionState) = state !is ConnectionState.Failed || state.holdsTraffic

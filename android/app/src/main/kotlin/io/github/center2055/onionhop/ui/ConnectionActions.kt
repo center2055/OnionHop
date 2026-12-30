@@ -6,7 +6,10 @@ import io.github.center2055.onionhop.vpn.TrafficReading
 
 /** What the user can do about the connection, which answers with a new `ConnectionState`, and what can be asked. */
 interface ConnectionActions {
-    /** Asks for the VPN permission first if it is missing. While connecting this only ends a pause between two tries. */
+    /**
+     * Asks for the VPN permission first if the mode needs one and it is missing. Proxy-only never asks. While
+     * connecting this only ends a pause between two tries.
+     */
     fun connect()
 
     /** Also ends an attempt to connect. */

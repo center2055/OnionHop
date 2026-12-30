@@ -181,6 +181,19 @@
     <string name="home_first_does">OnionHop sends your apps through Tor. Websites then see the address of a Tor relay, not yours.</string>
     <string name="home_first_does_not">Tor does not hide who you are when you sign in or enter your name. Your provider may see that you use Tor. Some websites block Tor, and calls in most apps do not work.</string>
     <string name="home_first_permission">Android may now ask if OnionHop can set up a VPN. OnionHop has no servers of its own and collects nothing about you.</string>
+    <string name="home_first_does_proxy">OnionHop runs a Tor proxy on this phone. Only apps and devices that use the proxy on ports %1$d and %2$d go through Tor; other apps stay on your normal connection. Websites then see the address of a Tor relay, not yours.</string>
+    <string name="home_first_privacy">OnionHop has no servers of its own and collects nothing about you.</string>
     <string name="home_country">Your country</string>
     <string name="home_country_hint">Helps to find a way that works there</string>
+
+    <!-- Proxy modes: the wording must match whether apps are captured by the VPN or only use the proxy. -->
+    <string name="home_connected_proxy">Tor is connected. Apps stay on your normal connection unless they use the proxy.</string>
+    <string name="home_reconnecting_proxy">Reconnecting to Tor. The proxy is unavailable until Tor is back.</string>
+    <string name="home_proxy_ready">Proxy is ready: SOCKS5 port %1$d, HTTP port %2$d.</string>
+    <string name="home_proxy_lan">Devices on your network can use this proxy.</string>
+    <string name="home_proxy_lan_unavailable">No local network address is available. The proxy works only on this phone.</string>
+    <string name="home_proxy_socks5" translatable="false">SOCKS5</string>
+    <string name="home_proxy_http" translatable="false">HTTP</string>
+    <string name="home_failed_proxy_port">OnionHop needs port %1$d, but another app is using it. Close that app and try again.</string>
+    <string name="home_failed_proxy_port_unknown">A port OnionHop needs is already in use. Close other Tor or proxy apps and try again.</string>
 </resources>

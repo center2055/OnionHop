@@ -34,4 +34,9 @@
     <string name="notification_action_new_identity">Новая личность</string>
 
     <string name="transport_direct">Напрямую</string>
+    <string name="home_proxy_circuits">Цепи (%1$d): %2$s</string>
+    <string name="home_proxy_unnamed">без имени</string>
+    <string name="notification_proxy_ready">Прокси готов на портах 9050 и 9080</string>
+    <string name="notification_proxy_reconnecting">Прокси недоступен, пока Tor не вернётся</string>
+    <string name="notification_proxy_port_taken">Порт %1$d занят. Закройте другое приложение и повторите попытку.</string>
 </resources>

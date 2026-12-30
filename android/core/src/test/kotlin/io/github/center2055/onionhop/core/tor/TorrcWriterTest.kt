@@ -79,6 +79,44 @@ class TorrcWriterTest {
         assertFalse("DisableNetwork" in TorrcWriter.write(config))
     }
 
+    @Test fun `VPN mode opens no public proxy listener`() {
+        val torrc = TorrcWriter.write(config)
+        assertFalse("SocksPort 127.0.0.1:9050" in torrc)
+        assertFalse("HTTPTunnelPort" in torrc)
+    }
+
+    @Test fun `proxy and VPN plus proxy open the public listeners on loopback`() {
+        val torrc = TorrcWriter.write(config.copy(proxyEnabled = true))
+        assertTrue("SocksPort 127.0.0.1:9050 IsolateSOCKSAuth\n" in torrc)
+        assertTrue("HTTPTunnelPort 127.0.0.1:9080 IsolateSOCKSAuth\n" in torrc)
+        assertTrue("SocksPort 127.0.0.1:40123 PreferSOCKSNoAuth\n" in torrc)
+    }
+
+    @Test fun `LAN moves only the public listeners off loopback`() {
+        val torrc = TorrcWriter.write(config.copy(proxyEnabled = true, proxyAllowLan = true))
+        assertTrue("SocksPort 0.0.0.0:9050 IsolateSOCKSAuth\n" in torrc)
+        assertTrue("HTTPTunnelPort 0.0.0.0:9080 IsolateSOCKSAuth\n" in torrc)
+        assertTrue("SocksPort 127.0.0.1:40123 PreferSOCKSNoAuth\n" in torrc)
+        assertFalse("SocksPort 127.0.0.1:9050" in torrc)
+    }
+
+    @Test fun `the public proxy listeners use the chosen ports`() {
+        val torrc = TorrcWriter.write(config.copy(proxyEnabled = true, proxySocksPort = 10000, proxyHttpPort = 10080))
+        assertTrue("SocksPort 127.0.0.1:10000 IsolateSOCKSAuth\n" in torrc)
+        assertTrue("HTTPTunnelPort 127.0.0.1:10080 IsolateSOCKSAuth\n" in torrc)
+        assertFalse("SocksPort 127.0.0.1:9050" in torrc)
+        assertFalse("HTTPTunnelPort 127.0.0.1:9080" in torrc)
+        assertTrue("SocksPort 127.0.0.1:40123 PreferSOCKSNoAuth\n" in torrc)
+    }
+
+    @Test fun `proxy ports must be usable and different`() {
+        listOf(0, 80, -1, 1023, 65536).forEach {
+            refused(config.copy(proxyEnabled = true, proxySocksPort = it))
+            refused(config.copy(proxyEnabled = true, proxyHttpPort = it))
+        }
+        refused(config.copy(proxyEnabled = true, proxySocksPort = 10000, proxyHttpPort = 10000))
+    }
+
     @Test fun `a bridge line cannot add an option`() {
         listOf("\n", "\r", "\r\n", "\u0000", "\u0085", "\u2028").forEach {
             refused(config.copy(bridges = listOf(bridge("obfs4 192.0.2.1:443${it}SocksPort 0.0.0.0:9050"))))

@@ -13,6 +13,14 @@ data class TorrcConfig(
     val lyrebird: String,
     val ownerPid: Int,
     val socksPort: Int,
+    /** Whether the public SOCKS5 and HTTP CONNECT listeners are opened for proxy clients. */
+    val proxyEnabled: Boolean = false,
+    /** Whether those listeners accept the local network too, instead of only this phone. */
+    val proxyAllowLan: Boolean = false,
+    /** Local SOCKS5 port of the public proxy listeners. Not the tunnel's own random port. */
+    val proxySocksPort: Int = TorrcWriter.PROXY_SOCKS_PORT,
+    /** Local HTTP CONNECT port of the public proxy listeners. */
+    val proxyHttpPort: Int = TorrcWriter.PROXY_HTTP_PORT,
     val bridges: List<BridgeLine> = emptyList(),
     /** Two letters, or null for any country. */
     val exitCountry: String? = null,
@@ -40,11 +48,41 @@ object TorrcWriter {
     /** Tor would take any other first word for the name of a transport. */
     private val VANILLA_LINE = Regex("""[0-9A-Fa-f.:\[\]]+:\d{1,5} [0-9A-Fa-f]{40}""")
 
+    /** Default local ports of Proxy Mode, used when the user has not chosen other ones. */
+    const val PROXY_SOCKS_PORT = 9050
+    const val PROXY_HTTP_PORT = 9080
+
+    /** Public proxy listeners use unprivileged ports, like every other port the app opens. */
+    const val PROXY_PORT_MIN = 1024
+    const val PROXY_PORT_MAX = 65535
+
+    /**
+     * The address the public proxy listeners bind. The VPN's internal port always stays on loopback; only the two
+     * public listeners follow this, and only when the user explicitly allows the local network.
+     */
+    fun proxyHost(allowLan: Boolean): String = if (allowLan) "0.0.0.0" else "127.0.0.1"
+
     fun write(config: TorrcConfig): String = buildString {
         option("DataDirectory", path(config.dataDirectory))
         option("GeoIPFile", path(config.geoIpFile))
         option("Log", "notice stdout")
         option("SocksPort", "127.0.0.1:${port(config.socksPort)} PreferSOCKSNoAuth")
+        /*
+         * The listening ports for apps and devices that speak SOCKS5 or HTTP CONNECT. They are separate from the
+         * internal port above for two reasons: the tunnel must keep its random, guarded loopback port, and the proxy
+         * listeners must NOT use PreferSOCKSNoAuth. With that flag Tor would choose "no authentication" even when a
+         * client offers a username, and IsolateSOCKSAuth could then not give that client its own circuit. Tor accepts
+         * an empty password on purpose (RFC 1929 says otherwise), so every client can pick a username and leave the
+         * password empty. The ports are fixed by Proxy Mode's public contract; if one is taken Tor fails to start.
+         * PreferSOCKSNoAuth and IsolateSOCKSAuth on the internal port stay untouched. Whether these two lines exist
+         * at all is decided by the connection mode, and only an explicit LAN setting moves them off loopback.
+         */
+        if (config.proxyEnabled) {
+            val host = proxyHost(config.proxyAllowLan)
+            require(config.proxySocksPort != config.proxyHttpPort) { "The two proxy ports are the same" }
+            option("SocksPort", "$host:${proxyPort(config.proxySocksPort)} IsolateSOCKSAuth")
+            option("HTTPTunnelPort", "$host:${proxyPort(config.proxyHttpPort)} IsolateSOCKSAuth")
+        }
         option("ControlPort", "unix:${socketPath(config.controlSocket)}")
         option("CookieAuthentication", "1")
         option("CookieAuthFile", path(config.cookieFile))
@@ -88,6 +126,11 @@ object TorrcWriter {
 
     private fun port(value: Int): Int {
         require(value in PORTS) { "Not a port" }
+        return value
+    }
+
+    private fun proxyPort(value: Int): Int {
+        require(value in PROXY_PORT_MIN..PROXY_PORT_MAX) { "Not a proxy port" }
         return value
     }
 

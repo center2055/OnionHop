@@ -27,6 +27,14 @@ data class ConnectRequest(
     val tryFirst: Transport?,
     /** Two lowercase letters, or null for any country. */
     val exitCountry: String?,
+    /** Whether Tor opens the public SOCKS5/HTTP listeners for this connection. */
+    val proxyEnabled: Boolean = false,
+    /** Whether those listeners accept the local network instead of only this phone. */
+    val proxyAllowLan: Boolean = false,
+    /** Local SOCKS5 port of those listeners. */
+    val proxySocksPort: Int = io.github.center2055.onionhop.core.tor.TorrcWriter.PROXY_SOCKS_PORT,
+    /** Local HTTP CONNECT port of those listeners. */
+    val proxyHttpPort: Int = io.github.center2055.onionhop.core.tor.TorrcWriter.PROXY_HTTP_PORT,
 )
 
 sealed interface ConnectProgress {
@@ -49,6 +57,7 @@ sealed interface ConnectOutcome {
         val furthestPercent: Int = 0,
         val transport: Transport? = null,
         val attempts: Int = 0,
+        val proxyPort: Int? = null,
     ) : ConnectOutcome
 
     /** The phone has a network, but no way to the internet, so nothing is known about the ways into Tor. */

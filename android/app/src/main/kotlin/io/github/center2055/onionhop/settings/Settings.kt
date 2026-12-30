@@ -5,6 +5,7 @@ import io.github.center2055.onionhop.connect.ConnectChoices
 import io.github.center2055.onionhop.core.BridgeLine
 import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.core.bridge.readBridgeList
+import io.github.center2055.onionhop.core.tor.TorrcWriter
 import io.github.center2055.onionhop.vpn.AppRule
 import io.github.center2055.onionhop.vpn.VpnOptions
 
@@ -22,12 +23,25 @@ data class Settings(
     val chosenBridges: Set<String> = emptySet(),
     /** Two lowercase letters, or null for any country. */
     val exitCountry: String? = null,
+    /** Whether a connection captures apps in a VPN, runs the local proxy, or both. */
+    val mode: ConnectionMode = ConnectionMode.VPN,
     val apps: AppRule = AppRule.All,
     /** What [apps] had when it last was [AppRule.Only], so that trying another rule loses nothing. */
     val lastOnlyApps: Set<String> = emptySet(),
     /** The same for [AppRule.Except]. */
     val lastExceptApps: Set<String> = emptySet(),
     val allowLan: Boolean = false,
+    /**
+     * Whether the proxy listeners accept connections from the local network instead of only this phone.
+     *
+     * This is deliberately separate from [allowLan]: reachable printers should not silently turn the phone into a
+     * Tor proxy for every device on the network. See [ConnectionMode.usesProxy].
+     */
+    val allowLanProxy: Boolean = false,
+    /** Local SOCKS5 port for apps and devices that use the proxy. */
+    val proxySocksPort: Int = TorrcWriter.PROXY_SOCKS_PORT,
+    /** Local HTTP CONNECT port for apps and devices that use the proxy. */
+    val proxyHttpPort: Int = TorrcWriter.PROXY_HTTP_PORT,
     val blockWhileConnecting: Boolean = false,
     val theme: ThemeSetting = ThemeSetting.SYSTEM,
     val dynamicColour: Boolean = false,
@@ -41,6 +55,24 @@ data class Settings(
 )
 
 enum class ThemeSetting { SYSTEM, LIGHT, DARK }
+
+/**
+ * What a connection does with the VPN interface and the public proxy listeners.
+ *
+ * [VPN] is the upstream behaviour: apps are captured by the TUN, and no public SOCKS/HTTP listener is opened.
+ * [PROXY] runs Tor without a TUN and opens the configured SOCKS5 and HTTP CONNECT listeners (9050 and 9080 by
+ * default), so only apps that speak a proxy can use Tor. [VPN_AND_PROXY] writes both. Android's always-on VPN or lockdown still
+ * forces a TUN in [PROXY], which effectively turns that connection into [VPN_AND_PROXY] for its lifetime.
+ */
+enum class ConnectionMode {
+    VPN, PROXY, VPN_AND_PROXY;
+
+    /** Whether a TUN is created. */
+    val usesVpn: Boolean get() = this != PROXY
+
+    /** Whether the public SOCKS5/HTTP listeners are opened. */
+    val usesProxy: Boolean get() = this != VPN
+}
 
 /** How a screen changes settings: `onChange { it.copy(allowLan = true) }`. */
 typealias ChangeSettings = ((Settings) -> Settings) -> Unit
@@ -61,11 +93,19 @@ fun Settings.connectChoices() = ConnectChoices(
 )
 
 fun Settings.vpnOptions(isInstalled: (packageName: String) -> Boolean) = VpnOptions(
+    mode = mode,
     apps = apps.withoutMissing(isInstalled),
     allowLan = allowLan,
     blockWhileConnecting = blockWhileConnecting,
     exitCountry = exitCountry,
+    allowLanProxy = allowLanProxy,
+    proxySocksPort = proxySocksPort,
+    proxyHttpPort = proxyHttpPort,
 )
+
+/** Whether both ports are usable public proxy ports and different from each other. */
+fun proxyPortsValid(socksPort: Int, httpPort: Int): Boolean = socksPort in TorrcWriter.PROXY_PORT_MIN..TorrcWriter.PROXY_PORT_MAX &&
+    httpPort in TorrcWriter.PROXY_PORT_MIN..TorrcWriter.PROXY_PORT_MAX && socksPort != httpPort
 
 internal fun PackageManager.isInstalled(packageName: String): Boolean = try {
     getApplicationInfo(packageName, 0)

@@ -161,6 +161,15 @@
     <string name="home_first_does">يمرّر OnionHop تطبيقاتك عبر Tor. عندها ترى المواقع عنوان مرحّل تابع لشبكة Tor، وليس عنوانك.</string>
     <string name="home_first_does_not">لا يخفي Tor هويتك عندما تسجّل الدخول أو تكتب اسمك. قد يرى مزوّد الإنترنت لديك أنك تستخدم Tor. بعض المواقع تحظر Tor، ولا تعمل المكالمات في معظم التطبيقات.</string>
     <string name="home_first_permission">قد يسألك Android الآن عمّا إذا كان بإمكان OnionHop إعداد شبكة VPN. لا يملك OnionHop أي خوادم خاصة به ولا يجمع أي معلومات عنك.</string>
+    <string name="home_first_does_proxy">يشغّل OnionHop وكيل Tor على هذا الهاتف. لا تمرّ عبر Tor إلا التطبيقات والأجهزة التي تستخدم الوكيل على المنفذين %1$d و%2$d؛ وتبقى التطبيقات الأخرى على اتصالك العادي. عندها ترى المواقع عنوان مرحّل تابع لشبكة Tor، وليس عنوانك.</string>
+    <string name="home_first_privacy">لا يملك OnionHop أي خوادم خاصة به ولا يجمع أي معلومات عنك.</string>
     <string name="home_country">بلدك</string>
     <string name="home_country_hint">يساعد في العثور على طريقة تعمل هناك</string>
+    <string name="home_connected_proxy">Tor متصل. تبقى التطبيقات على اتصالك العادي إلا إذا استخدمت الوكيل.</string>
+    <string name="home_reconnecting_proxy">إعادة الاتصال بـ Tor. الوكيل غير متاح حتى يعود Tor.</string>
+    <string name="home_proxy_ready">الوكيل جاهز: منفذ SOCKS5 ‏%1$d، منفذ HTTP ‏%2$d.</string>
+    <string name="home_proxy_lan">يمكن للأجهزة في شبكتك استخدام هذا الوكيل.</string>
+    <string name="home_proxy_lan_unavailable">لا يتوفر عنوان شبكة محلية. يعمل الوكيل على هذا الهاتف فقط.</string>
+    <string name="home_failed_proxy_port">يحتاج OnionHop إلى المنفذ %1$d، لكن تطبيقًا آخر يستخدمه. أغلق ذلك التطبيق وحاول مرة أخرى.</string>
+    <string name="home_failed_proxy_port_unknown">أحد المنافذ التي يحتاجها OnionHop مستخدم بالفعل. أغلق تطبيقات Tor أو الوكيل الأخرى وحاول مرة أخرى.</string>
 </resources>

@@ -18,11 +18,18 @@ private val CHOSEN_BRIDGES = stringSetPreferencesKey("chosen_bridges")
 /** From when only one could be picked. */
 private val CHOSEN_BRIDGE = stringPreferencesKey("chosen_bridge")
 private val EXIT_COUNTRY = stringPreferencesKey("exit_country")
+private val MODE = stringPreferencesKey("connection_mode")
+
+/** From the first test build, when there was only a VPN switch. Read once for migration and never written again. */
+private val USE_VPN = booleanPreferencesKey("use_vpn")
 private val APP_RULE = stringPreferencesKey("app_rule")
 private val APP_PACKAGES = stringSetPreferencesKey("app_packages")
 private val LAST_ONLY_APPS = stringSetPreferencesKey("last_only_apps")
 private val LAST_EXCEPT_APPS = stringSetPreferencesKey("last_except_apps")
 private val ALLOW_LAN = booleanPreferencesKey("allow_lan")
+private val ALLOW_LAN_PROXY = booleanPreferencesKey("allow_lan_proxy")
+private val PROXY_SOCKS_PORT = intPreferencesKey("proxy_socks_port")
+private val PROXY_HTTP_PORT = intPreferencesKey("proxy_http_port")
 private val BLOCK_WHILE_CONNECTING = booleanPreferencesKey("block_while_connecting")
 private val THEME = stringPreferencesKey("theme")
 private val DYNAMIC_COLOUR = booleanPreferencesKey("dynamic_colour")
@@ -38,6 +45,10 @@ private const val RULE_EXCEPT = "except"
 /** Every value that is missing or makes no sense becomes its default. */
 internal fun Preferences.toSettings(): Settings {
     val default = Settings()
+    val mode = ConnectionMode.entries.find { it.name == value(MODE) }
+    val socksPort = value(PROXY_SOCKS_PORT) ?: default.proxySocksPort
+    val httpPort = value(PROXY_HTTP_PORT) ?: default.proxyHttpPort
+    val portsAreUsable = proxyPortsValid(socksPort, httpPort)
     return Settings(
         country = countryCode(COUNTRY),
         transport = Transport.entries.find { it.id == value(TRANSPORT) },
@@ -45,10 +56,14 @@ internal fun Preferences.toSettings(): Settings {
         ownBridges = value(OWN_BRIDGES) ?: default.ownBridges,
         chosenBridges = value(CHOSEN_BRIDGES) ?: setOfNotNull(value(CHOSEN_BRIDGE)),
         exitCountry = countryCode(EXIT_COUNTRY),
+        mode = mode ?: migrationMode ?: default.mode,
         apps = appRule(),
         lastOnlyApps = packages(LAST_ONLY_APPS),
         lastExceptApps = packages(LAST_EXCEPT_APPS),
         allowLan = value(ALLOW_LAN) ?: default.allowLan,
+        allowLanProxy = value(ALLOW_LAN_PROXY) ?: default.allowLanProxy,
+        proxySocksPort = if (portsAreUsable) socksPort else default.proxySocksPort,
+        proxyHttpPort = if (portsAreUsable) httpPort else default.proxyHttpPort,
         blockWhileConnecting = value(BLOCK_WHILE_CONNECTING) ?: default.blockWhileConnecting,
         theme = ThemeSetting.entries.find { it.name == value(THEME) } ?: default.theme,
         dynamicColour = value(DYNAMIC_COLOUR) ?: default.dynamicColour,
@@ -67,10 +82,14 @@ internal fun MutablePreferences.write(settings: Settings) {
     this[OWN_BRIDGES] = settings.ownBridges
     this[CHOSEN_BRIDGES] = settings.chosenBridges
     settings.exitCountry?.let { this[EXIT_COUNTRY] = it }
+    this[MODE] = settings.mode.name
     write(settings.apps)
     this[LAST_ONLY_APPS] = settings.lastOnlyApps
     this[LAST_EXCEPT_APPS] = settings.lastExceptApps
     this[ALLOW_LAN] = settings.allowLan
+    this[ALLOW_LAN_PROXY] = settings.allowLanProxy
+    this[PROXY_SOCKS_PORT] = settings.proxySocksPort
+    this[PROXY_HTTP_PORT] = settings.proxyHttpPort
     this[BLOCK_WHILE_CONNECTING] = settings.blockWhileConnecting
     this[THEME] = settings.theme.name
     this[DYNAMIC_COLOUR] = settings.dynamicColour
@@ -106,3 +125,15 @@ private inline fun <reified T : Any> Preferences.value(key: Preferences.Key<T>):
 
 private fun Preferences.countryCode(key: Preferences.Key<String>): String? =
     value(key)?.takeIf { code -> code.length == 2 && code.all { it in 'a'..'z' } }
+
+/**
+ * The test build stored only whether the TUN was used. Keep its users on the behaviour they had: a disabled VPN was
+ * proxy-only, an enabled one had the proxy listeners running beside the TUN. Returns null when there is nothing to
+ * migrate, so a fresh install gets [Settings.mode]'s default.
+ */
+private val Preferences.migrationMode: ConnectionMode?
+    get() = when (value(USE_VPN)) {
+        false -> ConnectionMode.PROXY
+        true -> ConnectionMode.VPN_AND_PROXY
+        null -> null
+    }

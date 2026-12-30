@@ -14,9 +14,12 @@ class RestartService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Only a restart by Android comes without an intent.
         if (intent == null) {
-            val connection = (application as ConnectionOwner).connection
-            val goesOn = connection.wanted && VpnLauncher(applicationContext, connection).resume()
-            if (!goesOn) stopSelf()
+            val owner = application as ConnectionOwner
+            owner.launchInBackground {
+                val goesOn = owner.connection.wanted &&
+                    VpnLauncher(applicationContext, owner.connection, owner.settings).resume()
+                if (!goesOn) stopSelf()
+            }
         }
         return START_STICKY
     }
@@ -24,7 +27,7 @@ class RestartService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
-        /** Call it while the VPN service is in the foreground, because Android refuses it to apps in the background. */
+        /** Call it while the connection service is in the foreground, because Android refuses it in the background. */
         internal fun start(context: Context) {
             try {
                 context.startService(intent(context))

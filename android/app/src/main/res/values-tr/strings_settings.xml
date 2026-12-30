@@ -81,4 +81,23 @@
     <string name="licences_libraries">Android ve Kotlin kitaplıkları</string>
     <string name="licences_geoip">Ülke veri tabanı</string>
     <string name="licences_font">Yazı tipi</string>
+    <string name="settings_mode">Mod</string>
+    <string name="mode_vpn">VPN</string>
+    <string name="mode_proxy">Proxy</string>
+    <string name="mode_vpn_proxy">VPN + Proxy</string>
+    <string name="mode_vpn_hint">Uygulamalar Tor üzerinden gider. Yerel proxy portu açılmaz.</string>
+    <string name="mode_proxy_hint">Uygulamalar %1$d ve %2$d portlarındaki proxy\'yi kullanır. Uygulamalar yakalanmaz.</string>
+    <string name="mode_vpn_proxy_hint">Uygulamalar Tor üzerinden gider ve %1$d ile %2$d portlarındaki proxy açıktır.</string>
+    <string name="settings_proxy_lan">Ağınızdaki cihazların proxy\'yi kullanmasına izin ver</string>
+    <string name="settings_proxy_lan_hint">Ağınızdaki herkes bu telefonu Tor proxy\'si olarak kullanabilir. Telefona gelen trafikleri şifrelenmez. Telefonun kendisine erişim vermez.</string>
+    <string name="settings_proxy_ports">Proxy portları</string>
+    <string name="settings_proxy_ports_value">SOCKS5 %1$d · HTTP %2$d</string>
+    <string name="settings_proxy_ports_hint">Yeni portlar yeniden bağlandıktan sonra geçerli olur.</string>
+    <string name="proxy_ports_title">Proxy portları</string>
+    <string name="proxy_ports_hint">Proxy kullanan uygulamalar ve cihazlar bu yerel portlara bağlanır. Yeni bağlantı değiştirilen portları kullanır.</string>
+    <string name="proxy_ports_socks">SOCKS5 portu</string>
+    <string name="proxy_ports_http">HTTP portu</string>
+    <string name="proxy_ports_invalid">1024 ile 65535 arasında bir port girin.</string>
+    <string name="proxy_ports_same">SOCKS5 ve HTTP farklı portlar kullanmalıdır.</string>
+    <string name="proxy_ports_save">Kaydet</string>
 </resources>

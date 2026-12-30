@@ -12,10 +12,12 @@ import io.github.center2055.onionhop.ExitInfo
 import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.core.Bootstrap
 import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.core.tor.TorrcWriter
 import io.github.center2055.onionhop.engine.RouteHop
 import io.github.center2055.onionhop.net.NetworkStatus
 import io.github.center2055.onionhop.net.UsableNetwork
 import io.github.center2055.onionhop.net.whileOn
+import io.github.center2055.onionhop.settings.ConnectionMode
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
@@ -43,7 +45,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 internal class ConnectionRun(
     private val parts: ConnectionParts,
-    private val service: StateFlow<TunnelHost?>,
+    private val service: StateFlow<ConnectionHost?>,
     private val state: MutableStateFlow<ConnectionState>,
     private val trigger: ConnectTrigger,
 ) {
@@ -62,6 +64,26 @@ internal class ConnectionRun(
     private var lastTransport: Transport? = null
     private var keepsTrying = false
     private var holdsTraffic = false
+
+    /**
+     * False when the connection does not capture apps. Read once when [run] starts so a settings change cannot turn
+     * a live session into a different mode. The VPN interface, name answers and Private DNS checks are all skipped
+     * then; Tor still runs and the public SOCKS/HTTP listeners stay usable.
+     */
+    private var useVpn = true
+
+    /** Whether this run opens the public proxy listeners. Fixed for the lifetime of the run. */
+    private var proxyEnabled = false
+
+    /** Whether those listeners accept the local network. Also fixed for the lifetime of the run. */
+    private var proxyAllowLan = false
+
+    /** Public ports of this run. Changing the setting applies to the next run, not to a running Tor. */
+    private var proxySocksPort = TorrcWriter.PROXY_SOCKS_PORT
+    private var proxyHttpPort = TorrcWriter.PROXY_HTTP_PORT
+
+    /** The mode this run actually uses, after always-on/lockdown may have forced the tunnel. */
+    private var mode = ConnectionMode.VPN
 
     /** Null until this run has decided it for the first time. */
     private var namesAreOn: Boolean? = null
@@ -94,17 +116,34 @@ internal class ConnectionRun(
     suspend fun run(): Failed = coroutineScope {
         val host = withTimeoutOrNull(SERVICE_LIMIT_MILLIS) { service.filterNotNull().first() }
             ?: return@coroutineScope failure(FailReason.INTERNAL)
-        keepsTrying = trigger == ConnectTrigger.SYSTEM || host.systemVpn.alwaysOn || host.systemVpn.lockdown
+        val options = parts.options.first()
+        val alwaysOn = host.systemVpn.alwaysOn || host.systemVpn.lockdown
+        // Android's always-on VPN/lockdown keeps its meaning: the system requires the TUN even in Proxy mode, which
+        // then effectively becomes VPN + Proxy. A user-started proxy without always-on stays proxy-only.
+        // A reconnect stays on the service that is already running: a change to a tunnelled mode needs a full
+        // disconnect and connect, because only the VPN service can establish a TUN.
+        val wanted = if (options.mode == ConnectionMode.PROXY && alwaysOn) ConnectionMode.VPN_AND_PROXY else options.mode
+        mode = if (wanted.usesVpn && host !is TunnelHost) ConnectionMode.PROXY else wanted
+        useVpn = mode.usesVpn
+        proxyEnabled = mode.usesProxy
+        proxyAllowLan = options.allowLanProxy
+        proxySocksPort = options.proxySocksPort
+        proxyHttpPort = options.proxyHttpPort
+        // Proxy-only is explicitly started by the user and has no traffic to leak, so it keeps trying until it is
+        // disconnected. VPN behaviour is unchanged.
+        keepsTrying = !useVpn || trigger == ConnectTrigger.SYSTEM || alwaysOn
+        // A VPN tunnel opened by an earlier run may still be alive after Reconnect. Proxy-only must never keep it.
+        if (!useVpn) tunnel.close()
         // An open tunnel is left from before a reconnect. Closing it now would surprise the user.
-        holdsTraffic = keepsTrying || tunnel.isOpen || parts.options.first().blockWhileConnecting
-        parts.socksPort.guard()
-        answerNames(false)
+        holdsTraffic = useVpn && (keepsTrying || tunnel.isOpen || options.blockWhileConnecting)
+        parts.socksPort.guard(reservedProxyPorts())
+        if (useVpn) answerNames(false)
 
-        val following = launch { followSettings() }
+        val following = if (useVpn) launch { followSettings() } else null
         try {
             keepConnected()
         } finally {
-            following.cancel()
+            following?.cancel()
             stopSession()
         }
     }
@@ -124,17 +163,18 @@ internal class ConnectionRun(
             if (isFinal(failure.reason)) return failure
             // Only the user can choose another exit country, so this one has to be shown.
             val needsUser = failure.reason == FailReason.NO_EXIT
-            state.value = lastTransport?.takeUnless { needsUser }?.let { Reconnecting(it, null) } ?: failure
+            state.value = lastTransport?.takeUnless { needsUser }?.let { Reconnecting(it, null, mode) } ?: failure
             pauseOn(network)
         }
     }
 
-    private fun isFinal(reason: FailReason) = !keepsTrying || reason == FailReason.PERMISSION_DECLINED
+    private fun isFinal(reason: FailReason) =
+        !keepsTrying || reason == FailReason.PERMISSION_DECLINED || reason == FailReason.PROXY_PORT_TAKEN
 
     /** Null if the next try can follow at once: any pause is over by then. */
     private suspend fun connectOn(network: NetworkStatus.Online): Failed? {
         if (holdsTraffic) openTunnel()?.let { return failure(it) }
-        state.value = lastTransport?.let { Reconnecting(it, null) } ?: Preparing(tunnel.isOpen)
+        state.value = lastTransport?.let { Reconnecting(it, null, mode) } ?: Preparing(tunnel.isOpen)
 
         when (val outcome = parts.networks.whileOn(network) { parts.standby.stayAwake { attempt() } }) {
             null -> {
@@ -152,22 +192,37 @@ internal class ConnectionRun(
             is ConnectOutcome.Ready -> Unit
         }
         // Before the tunnel opens, so that Android's first question in a new one gets its answer.
-        answerNames(true)
-        openTunnel()?.let { reason ->
-            stopSession()
-            return failure(reason)
+        if (useVpn) {
+            answerNames(true)
+            openTunnel()?.let { reason ->
+                stopSession()
+                return failure(reason)
+            }
+            recheckNames()
         }
-        recheckNames()
         stayConnected(network)
         return null
     }
 
     private suspend fun attempt(): ConnectOutcome = coroutineScope {
+        if (proxyEnabled) {
+            // The old Tor of this run may still hold the public ports. Preflight must not mistake it for another app.
+            stopSession()
+            busyProxyPort(
+                TorrcWriter.proxyHost(proxyAllowLan),
+                listOf(proxySocksPort, proxyHttpPort),
+            )?.let { port ->
+                return@coroutineScope ConnectOutcome.Failed(FailReason.PROXY_PORT_TAKEN, proxyPort = port)
+            }
+        }
         // Progress may arrive late and from any thread. Passing it on from here keeps it out of later states.
         val progress = MutableStateFlow<ConnectProgress?>(null)
         val showing = launch { progress.filterNotNull().collect(::show) }
         exitCountry = parts.options.first().exitCountry
-        val request = ConnectRequest(parts.socksPort, lastTransport.takeIf { failures == 0 }, exitCountry)
+        val request = ConnectRequest(
+            parts.socksPort, lastTransport.takeIf { failures == 0 }, exitCountry, proxyEnabled, proxyAllowLan,
+            proxySocksPort, proxyHttpPort,
+        )
         val outcome = surviving(ConnectOutcome.Failed(FailReason.INTERNAL)) {
             parts.connector.connect(request) { progress.value = it }
         }
@@ -191,7 +246,7 @@ internal class ConnectionRun(
         state.value = when (progress) {
             is ConnectProgress.Attempting ->
                 if (reconnecting) {
-                    Reconnecting(progress.transport, progress.bootstrap)
+                    Reconnecting(progress.transport, progress.bootstrap, mode)
                 } else {
                     Connecting(
                         progress.transport, progress.attempt, progress.attempts, progress.bootstrap,
@@ -200,7 +255,7 @@ internal class ConnectionRun(
                 }
             is ConnectProgress.Checking ->
                 if (reconnecting) {
-                    Reconnecting(progress.transport, Bootstrap(percent = 100, tag = "done"))
+                    Reconnecting(progress.transport, Bootstrap(percent = 100, tag = "done"), mode)
                 } else {
                     ConnectionState.Checking(progress.transport, tunnel.isOpen)
                 }
@@ -211,14 +266,15 @@ internal class ConnectionRun(
         val session = checkNotNull(session)
         val since = parts.elapsedRealtime()
         keepsTrying = true
-        holdsTraffic = true
+        // Proxy-only has no tunnel to hold traffic; keeping this false also stops later settings from opening one.
+        holdsTraffic = useVpn
 
         // A sign-in page that shows up only now does not matter: the connection works.
         val sameNetwork = { status: NetworkStatus -> status is NetworkStatus.Online && status.id == network.id }
         val reason = parts.networks.whileOn(network, sameNetwork) {
             surviving("an unexpected error") { serve(session) }
         } ?: "the network changed"
-        state.value = Reconnecting(session.transport, null)
+        state.value = Reconnecting(session.transport, null, mode)
         parts.log("Connection lost: $reason")
         stopSession()
 
@@ -233,14 +289,19 @@ internal class ConnectionRun(
         val exit = ExitFollower(session, exitCountry, parts.exits, ::showExit)
         launch {
             showConnected(session.transport)
-            launch { followNames() }
+            if (useVpn) launch { followNames() }
             exit.follow(parts.options, identityRequests)
         }
         val torEnded = launch { session.awaitEnd() }
-        val tunnelEnded = launch { while (tunnel.isWorking()) delay(TUNNEL_CHECK_MILLIS) }
-        val reason = select {
-            torEnded.onJoin { "Tor stopped carrying traffic" }
-            tunnelEnded.onJoin { "the tunnel stopped" }
+        val tunnelEnded = if (useVpn) launch { while (tunnel.isWorking()) delay(TUNNEL_CHECK_MILLIS) } else null
+        val reason = if (tunnelEnded != null) {
+            select {
+                torEnded.onJoin { "Tor stopped carrying traffic" }
+                tunnelEnded.onJoin { "the tunnel stopped" }
+            }
+        } else {
+            torEnded.join()
+            "Tor stopped carrying traffic"
         }
         coroutineContext.cancelChildren()
         reason
@@ -248,10 +309,13 @@ internal class ConnectionRun(
 
     /** With a fixed Private DNS server this waits until Android says that names work, but not for ever. */
     private suspend fun showConnected(transport: Transport) {
-        val namesBlocked = parts.names.hasFixedServer.value && !awaitNames(transport)
+        val namesBlocked = useVpn && parts.names.hasFixedServer.value && !awaitNames(transport)
         lastTransport = transport
         val scope = parts.options.first().apps.toScope()
-        state.value = Connected(parts.elapsedRealtime(), transport, exit = null, scope, namesBlocked)
+        state.value = Connected(
+            parts.elapsedRealtime(), transport, exit = null, scope, namesBlocked, mode, proxyLan = proxyAllowLan,
+            proxySocksPort = proxySocksPort, proxyHttpPort = proxyHttpPort,
+        )
         parts.log("Connected through ${transport.id}")
     }
 
@@ -331,7 +395,7 @@ internal class ConnectionRun(
 
     /** Null if the tunnel is open. */
     private suspend fun openTunnel(): FailReason? {
-        val host = service.value ?: return FailReason.INTERNAL
+        val host = service.value as? TunnelHost ?: return FailReason.INTERNAL
         val spec = tunnelSpec(parts.options.first(), host.ownPackage, host.systemVpn.lockdown)
         val result = surviving(TunSession.Result.NOT_WORKING) {
             tunnel.open(host, spec, parts.socksPort.number.value)
@@ -397,18 +461,23 @@ internal class ConnectionRun(
     }
 
     private suspend fun stopSession() {
-        answerNames(false)
+        if (useVpn) answerNames(false)
         withContext(NonCancellable) { session?.stop() }
         session = null
-        parts.socksPort.guard()
+        parts.socksPort.guard(reservedProxyPorts())
         currentCoroutineContext().ensureActive()
     }
 
     private fun failure(reason: FailReason) = ConnectOutcome.Failed(reason).toState()
 
+    /** The tunnel's own port must never take one of the two public proxy ports. */
+    private fun reservedProxyPorts(): Set<Int> =
+        if (proxyEnabled) setOf(proxySocksPort, proxyHttpPort) else emptySet()
+
     private fun ConnectOutcome.Failed.toState() = Failed(
         reason, furthestPercent, transport, attempts,
         holdsTraffic = holdsTraffic && tunnel.isOpen && reason != FailReason.PERMISSION_DECLINED,
+        proxyPort = proxyPort,
     )
 
     private companion object {
