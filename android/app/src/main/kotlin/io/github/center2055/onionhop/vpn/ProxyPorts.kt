@@ -13,6 +13,10 @@ import java.net.ServerSocket
  * other proxy instead of reporting a generic Tor failure. The check is best effort: another app can still take the
  * port between this bind and Tor's own bind; that race keeps the ordinary Tor start failure path. The temporary
  * socket is closed immediately and never listens, so it does not affect Tor's later bind.
+ *
+ * Connections of the last Tor may still be in TIME_WAIT on the public port for a minute after it ended. A listener
+ * with SO_REUSEADDR can bind beside them, so the check must allow that too; otherwise a port nobody listens on looks
+ * taken right after a reconnect. An active listener still makes the bind fail.
  */
 internal fun busyProxyPort(
     host: String,
@@ -21,7 +25,7 @@ internal fun busyProxyPort(
     for (port in ports) {
         try {
             ServerSocket().use { socket ->
-                socket.reuseAddress = false
+                socket.reuseAddress = true
                 socket.bind(InetSocketAddress(host, port))
             }
         } catch (_: IOException) {

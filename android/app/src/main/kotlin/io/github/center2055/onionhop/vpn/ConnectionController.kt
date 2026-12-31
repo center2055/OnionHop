@@ -152,7 +152,10 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
             }
             is Command.ServiceGone -> if (host.value === command.host) {
                 host.value = null
-                if (!isIdle) end(ConnectionState.Off)
+                if (!isIdle) {
+                    parts.log("The connection service ended")
+                    end(ConnectionState.Off)
+                }
             }
         }
     }

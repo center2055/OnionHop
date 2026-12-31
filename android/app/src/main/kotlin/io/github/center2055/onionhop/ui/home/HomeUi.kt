@@ -85,6 +85,9 @@ internal sealed interface HomeRow {
     /** A button in Android's Quick Settings, offered after the first connection until the user has answered. */
     data object TileOffer : HomeRow
 
+    /** Android may stop the connection in the background; the tap opens the phone's setting for that. */
+    data object Background : HomeRow
+
     data class NewVersion(val version: LatestVersion) : HomeRow
     data class Step(val step: NextStep) : HomeRow
 }

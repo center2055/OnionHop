@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.center2055.onionhop.ConnectionState
 import io.github.center2055.onionhop.R
@@ -36,6 +37,9 @@ import io.github.center2055.onionhop.ui.bridge.AskTorSheet
 import io.github.center2055.onionhop.ui.bridge.BridgeChoice
 import io.github.center2055.onionhop.ui.bridge.with
 import io.github.center2055.onionhop.ui.components.rememberFirstTapOnly
+import io.github.center2055.onionhop.ui.settings.askToRunInBackground
+import io.github.center2055.onionhop.ui.settings.canAskToRunInBackground
+import io.github.center2055.onionhop.ui.settings.mayRunInBackground
 import io.github.center2055.onionhop.vpn.toScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -62,6 +66,12 @@ fun HomeScreen(
     var sheet by rememberSaveable { mutableStateOf<HomeSheet?>(null) }
     var isChoosingCountry by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    var runsInBackground by remember { mutableStateOf(context.mayRunInBackground()) }
+    val canAskForBackground = remember(context) { context.canAskToRunInBackground() }
+    LifecycleResumeEffect(context) {
+        runsInBackground = context.mayRunInBackground()
+        onPauseOrDispose {}
+    }
     val scope = remember(settings.apps) { settings.vpnOptions(context.packageManager::isInstalled).apps.toScope() }
     val proxyConnection = (connection as? ConnectionState.Connected)?.takeIf { it.mode.usesProxy }
     val lanAddress by rememberLanIpv4(proxyConnection?.proxyLan == true)
@@ -75,9 +85,14 @@ fun HomeScreen(
     } else {
         null
     }
-    val notice = remember(connection, settings, notices) {
+    val needsBackground = connection.hasLiveService() && !runsInBackground && canAskForBackground
+    val notice = remember(connection, settings, notices, needsBackground) {
         // A hidden app has no tile: it would show our name.
-        notices.first(settings, canOfferTile = canOfferTile() && !context.appLook().isHidden)
+        notices.first(
+            settings,
+            canOfferTile = canOfferTile() && !context.appLook().isHidden,
+            needsBackground = needsBackground,
+        )
     }
     val ui = remember(connection, settings, scope, lockdown, needsReconnect, notice, circuitLine, lanAddress) {
         var base = homeUi(connection, settings, scope, lockdown, needsReconnect).with(notice)
@@ -130,6 +145,7 @@ fun HomeScreen(
                     onChange { it.copy(tileOffered = true) }
                     offerTile(context, ::say)
                 }
+                HomeRow.Background -> context.askToRunInBackground()
                 is HomeRow.NewVersion -> if (!context.openDownloads()) say(R.string.about_no_browser)
                 is HomeRow.Step -> when (row.step) {
                     NextStep.CHECK_INTERNET -> context.openInternetSettings()

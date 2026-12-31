@@ -14,6 +14,7 @@ import io.github.center2055.onionhop.core.Bootstrap
 import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.core.tor.TorrcWriter
 import io.github.center2055.onionhop.engine.RouteHop
+import io.github.center2055.onionhop.engine.TorStartException
 import io.github.center2055.onionhop.net.NetworkStatus
 import io.github.center2055.onionhop.net.UsableNetwork
 import io.github.center2055.onionhop.net.whileOn
@@ -224,7 +225,13 @@ internal class ConnectionRun(
             proxySocksPort, proxyHttpPort,
         )
         val outcome = surviving(ConnectOutcome.Failed(FailReason.INTERNAL)) {
-            parts.connector.connect(request) { progress.value = it }
+            try {
+                parts.connector.connect(request) { progress.value = it }
+            } catch (e: TorStartException.PortInUse) {
+                publicProxyPort(e.port)?.let { port ->
+                    ConnectOutcome.Failed(FailReason.PROXY_PORT_TAKEN, proxyPort = port)
+                } ?: throw e
+            }
         }
         // Kept here and not by the caller, who gets nothing if the network changes at this very moment.
         if (outcome is ConnectOutcome.Ready) session = outcome.session
@@ -473,6 +480,9 @@ internal class ConnectionRun(
     /** The tunnel's own port must never take one of the two public proxy ports. */
     private fun reservedProxyPorts(): Set<Int> =
         if (proxyEnabled) setOf(proxySocksPort, proxyHttpPort) else emptySet()
+
+    /** A public listener that Tor could not bind; the internal port is the attempt runner's to retry. */
+    private fun publicProxyPort(port: Int): Int? = port.takeIf { it in reservedProxyPorts() }
 
     private fun ConnectOutcome.Failed.toState() = Failed(
         reason, furthestPercent, transport, attempts,

@@ -13,11 +13,13 @@ import io.github.center2055.onionhop.ExitInfo
 import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.engine.RouteHop
+import io.github.center2055.onionhop.engine.TorStartException
 import io.github.center2055.onionhop.net.ExitLookup
 import io.github.center2055.onionhop.net.LOOPBACK
 import io.github.center2055.onionhop.net.NetworkStatus.Offline
 import io.github.center2055.onionhop.net.NetworkStatus.Online
 import io.github.center2055.onionhop.net.SocksPort
+import io.github.center2055.onionhop.settings.ConnectionMode
 import io.github.center2055.onionhop.vpn.FakeConnector.Companion.attempting
 import io.github.center2055.onionhop.vpn.FakeConnector.Companion.fails
 import io.github.center2055.onionhop.vpn.FakeConnector.Companion.hangs
@@ -450,6 +452,45 @@ class ConnectionControllerTest {
         controller.disconnect()
         runCurrent()
         ServerSocket(port, 1, LOOPBACK).close()
+    }
+
+    @Test
+    fun `a public proxy port that another listener holds is named and ends the attempt`() = test { controller ->
+        ServerSocket(0, 1, LOOPBACK).use { busy ->
+            val free = ServerSocket(0, 1, LOOPBACK).use { it.localPort }
+            options.value = VpnOptions(
+                mode = ConnectionMode.PROXY,
+                proxySocksPort = busy.localPort,
+                proxyHttpPort = free,
+            )
+            connector.attempts += succeeds(FakeSession())
+            connect(controller)
+            wait(1_000)
+            val failed = controller.stateAs<Failed>()
+            assertEquals(FailReason.PROXY_PORT_TAKEN, failed.reason)
+            assertEquals(busy.localPort, failed.proxyPort)
+            assertTrue("Tor must not start while its public port is held", connector.requests.isEmpty())
+        }
+    }
+
+    @Test
+    fun `Tor that cannot bind a public proxy port reports that port`() = test { controller ->
+        val held = ServerSocket(0, 1, LOOPBACK)
+        val socks = held.localPort
+        val http = ServerSocket(0, 1, LOOPBACK).use { it.localPort }
+        held.close()
+        options.value = VpnOptions(
+            mode = ConnectionMode.PROXY,
+            proxySocksPort = socks,
+            proxyHttpPort = http,
+        )
+        connector.attempts += { _, _ -> throw TorStartException.PortInUse(socks, emptyList()) }
+        connect(controller)
+        wait(1_000)
+        val failed = controller.stateAs<Failed>()
+        assertEquals(FailReason.PROXY_PORT_TAKEN, failed.reason)
+        assertEquals(socks, failed.proxyPort)
+        assertEquals(1, connector.requests.size)
     }
 
     @Test
