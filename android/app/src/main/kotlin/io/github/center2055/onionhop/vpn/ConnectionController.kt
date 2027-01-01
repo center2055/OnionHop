@@ -35,6 +35,8 @@ class ConnectionParts(
     val bootCount: () -> Int,
     val elapsedRealtime: () -> Long,
     val log: (String) -> Unit,
+    /** Creates the mode strategy for each run. Tests may replace it; production uses the factory as is. */
+    val strategies: ConnectionStrategyFactory = ConnectionStrategyFactory(),
 )
 
 enum class ConnectTrigger {
