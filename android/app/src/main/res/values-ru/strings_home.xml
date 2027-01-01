@@ -155,6 +155,15 @@
     <string name="home_first_does">OnionHop направляет ваши приложения через Tor. При этом сайты видят адрес узла Tor, а не ваш.</string>
     <string name="home_first_does_not">Tor не скрывает, кто вы, если вы входите в аккаунт или указываете своё имя. Ваш провайдер может видеть, что вы пользуетесь Tor. Некоторые сайты блокируют Tor, а звонки в большинстве приложений не работают.</string>
     <string name="home_first_permission">Сейчас Android может спросить, разрешаете ли вы OnionHop создать VPN-подключение. У OnionHop нет своих серверов, и он не собирает никаких данных о вас.</string>
+    <string name="home_first_does_proxy">OnionHop запускает Tor-прокси на этом телефоне. Через Tor идут только приложения и устройства, которые используют прокси на портах %1$d и %2$d; остальные приложения работают через обычное подключение. При этом сайты видят адрес узла Tor, а не ваш.</string>
+    <string name="home_first_privacy">У OnionHop нет своих серверов, и он не собирает никаких данных о вас.</string>
     <string name="home_country">Ваша страна</string>
     <string name="home_country_hint">Помогает найти способ, который там работает</string>
+    <string name="home_connected_proxy">Tor подключён. Приложения остаются на обычном соединении, если только не используют прокси.</string>
+    <string name="home_reconnecting_proxy">Переподключение к Tor. Прокси недоступен, пока Tor не вернётся.</string>
+    <string name="home_proxy_ready">Прокси готов: SOCKS5 — порт %1$d, HTTP — порт %2$d.</string>
+    <string name="home_proxy_lan">Устройства в вашей сети могут использовать этот прокси.</string>
+    <string name="home_proxy_lan_unavailable">Локальный адрес недоступен. Прокси работает только на этом телефоне.</string>
+    <string name="home_failed_proxy_port">OnionHop нужен порт %1$d, но его занимает другое приложение. Закройте его и повторите попытку.</string>
+    <string name="home_failed_proxy_port_unknown">Нужный OnionHop порт уже занят. Закройте другие приложения Tor или прокси и повторите попытку.</string>
 </resources>

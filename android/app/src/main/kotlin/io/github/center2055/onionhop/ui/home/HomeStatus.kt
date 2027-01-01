@@ -45,7 +45,13 @@ private const val SLOW_AFTER_MILLIS = 20_000L
  * the traffic. Otherwise the speeds stand where the time would be, and the rest is in the sheet with the route.
  */
 @Composable
-internal fun HomeStatus(ui: HomeUi, traffic: () -> TrafficNow, isRoomy: Boolean, onDisconnect: () -> Unit) = Column(
+internal fun HomeStatus(
+    ui: HomeUi,
+    traffic: () -> TrafficNow,
+    isRoomy: Boolean,
+    onDisconnect: () -> Unit,
+    onCopied: () -> Unit = {},
+) = Column(
     Modifier
         .widthIn(max = ColumnWidth)
         .fillMaxWidth()
@@ -64,6 +70,7 @@ internal fun HomeStatus(ui: HomeUi, traffic: () -> TrafficNow, isRoomy: Boolean,
         }
     }
     if (ui.connectedSince != null && isRoomy) CurrentTraffic(traffic, withTotals = true)
+    ui.proxy?.let { ProxyCard(it, onCopied) }
     if (ui.offersDisconnect) {
         QuietButton(stringResource(R.string.home_disconnect), onDisconnect, Modifier.fillMaxWidth())
     }

@@ -13,11 +13,13 @@ import io.github.center2055.onionhop.ExitInfo
 import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.engine.RouteHop
+import io.github.center2055.onionhop.engine.TorStartException
 import io.github.center2055.onionhop.net.ExitLookup
 import io.github.center2055.onionhop.net.LOOPBACK
 import io.github.center2055.onionhop.net.NetworkStatus.Offline
 import io.github.center2055.onionhop.net.NetworkStatus.Online
 import io.github.center2055.onionhop.net.SocksPort
+import io.github.center2055.onionhop.settings.ConnectionMode
 import io.github.center2055.onionhop.vpn.FakeConnector.Companion.attempting
 import io.github.center2055.onionhop.vpn.FakeConnector.Companion.fails
 import io.github.center2055.onionhop.vpn.FakeConnector.Companion.hangs
@@ -70,6 +72,8 @@ class ConnectionControllerTest {
 
     @After
     fun freePort() = socksPort.release()
+
+    private fun anOpenPort(): Int = ServerSocket(0, 1, LOOPBACK).use { it.localPort }
 
     /** [body] talks to a controller whose service answers every connect, as Android does. */
     private fun test(body: suspend TestScope.(ConnectionController) -> Unit) = runTest {
@@ -450,6 +454,128 @@ class ConnectionControllerTest {
         controller.disconnect()
         runCurrent()
         ServerSocket(port, 1, LOOPBACK).close()
+    }
+
+    @Test
+    fun `a public proxy port that another listener holds is named and ends the attempt`() = test { controller ->
+        ServerSocket(0, 1, LOOPBACK).use { busy ->
+            val free = ServerSocket(0, 1, LOOPBACK).use { it.localPort }
+            options.value = VpnOptions(
+                mode = ConnectionMode.PROXY,
+                proxySocksPort = busy.localPort,
+                proxyHttpPort = free,
+            )
+            connector.attempts += succeeds(FakeSession())
+            connect(controller)
+            wait(1_000)
+            val failed = controller.stateAs<Failed>()
+            assertEquals(FailReason.PROXY_PORT_TAKEN, failed.reason)
+            assertEquals(busy.localPort, failed.proxyPort)
+            assertTrue("Tor must not start while its public port is held", connector.requests.isEmpty())
+        }
+    }
+
+    @Test
+    fun `Tor that cannot bind a public proxy port reports that port`() = test { controller ->
+        val held = ServerSocket(0, 1, LOOPBACK)
+        val socks = held.localPort
+        val http = ServerSocket(0, 1, LOOPBACK).use { it.localPort }
+        held.close()
+        options.value = VpnOptions(
+            mode = ConnectionMode.PROXY,
+            proxySocksPort = socks,
+            proxyHttpPort = http,
+        )
+        connector.attempts += { _, _ -> throw TorStartException.PortInUse(socks, emptyList()) }
+        connect(controller)
+        wait(1_000)
+        val failed = controller.stateAs<Failed>()
+        assertEquals(FailReason.PROXY_PORT_TAKEN, failed.reason)
+        assertEquals(socks, failed.proxyPort)
+        assertEquals(1, connector.requests.size)
+    }
+
+    @Test
+    fun `proxy mode connects without a tunnel and opens only the public listeners`() = test { controller ->
+        val socks = anOpenPort()
+        val http = anOpenPort()
+        names.hasFixedServer.value = true
+        options.value = VpnOptions(
+            mode = ConnectionMode.PROXY,
+            proxySocksPort = socks,
+            proxyHttpPort = http,
+            blockWhileConnecting = true,
+        )
+        connected(controller)
+
+        val state = controller.stateAs<Connected>()
+        assertEquals(ConnectionMode.PROXY, state.mode)
+        assertEquals(socks, state.proxySocksPort)
+        assertEquals(http, state.proxyHttpPort)
+        assertFalse(state.proxyLan)
+        assertFalse(tunnelIsOpen)
+        assertTrue(host.specs.isEmpty())
+        assertFalse("names on" in steps || "names off" in steps)
+        val request = connector.requests.single()
+        assertTrue(request.proxyEnabled)
+        assertEquals(socks, request.proxySocksPort)
+        assertEquals(http, request.proxyHttpPort)
+    }
+
+    @Test
+    fun `VPN and proxy mode opens the tunnel and the public listeners`() = test { controller ->
+        val socks = anOpenPort()
+        val http = anOpenPort()
+        options.value = VpnOptions(
+            mode = ConnectionMode.VPN_AND_PROXY,
+            proxySocksPort = socks,
+            proxyHttpPort = http,
+        )
+        connected(controller)
+
+        val state = controller.stateAs<Connected>()
+        assertEquals(ConnectionMode.VPN_AND_PROXY, state.mode)
+        assertEquals(socks, state.proxySocksPort)
+        assertEquals(http, state.proxyHttpPort)
+        assertTrue(tunnelIsOpen)
+        assertTrue("names on" in steps)
+        val request = connector.requests.single()
+        assertTrue(request.proxyEnabled)
+        assertEquals(socks, request.proxySocksPort)
+        assertEquals(http, request.proxyHttpPort)
+    }
+
+    @Test
+    fun `proxy chosen under always-on VPN becomes VPN and proxy`() = test { controller ->
+        val socks = anOpenPort()
+        val http = anOpenPort()
+        host.systemVpn = SystemVpn(alwaysOn = true)
+        options.value = VpnOptions(
+            mode = ConnectionMode.PROXY,
+            proxySocksPort = socks,
+            proxyHttpPort = http,
+        )
+        connected(controller)
+
+        val state = controller.stateAs<Connected>()
+        assertEquals(ConnectionMode.VPN_AND_PROXY, state.mode)
+        assertTrue(tunnelIsOpen)
+        assertTrue(connector.requests.single().proxyEnabled)
+    }
+
+    @Test
+    fun `proxy mode keeps trying after a failed user-started attempt`() = test { controller ->
+        options.value = VpnOptions(mode = ConnectionMode.PROXY, proxySocksPort = anOpenPort(), proxyHttpPort = anOpenPort())
+        connector.attempts += fails(nothingThere, afterMillis = 0)
+        connector.attempts += fails(nothingThere, afterMillis = 0)
+        connect(controller)
+        wait(1_000)
+        assertEquals(1, connector.requests.size)
+        assertFalse(tunnelIsOpen)
+
+        wait(15_000)
+        assertEquals(2, connector.requests.size)
+        assertFalse(tunnelIsOpen)
     }
 
     @Test

@@ -81,4 +81,23 @@
     <string name="licences_libraries">کتابخانه‌های Android و Kotlin</string>
     <string name="licences_geoip">پایگاه داده کشورها</string>
     <string name="licences_font">قلم</string>
+    <string name="settings_mode">حالت</string>
+    <string name="mode_vpn">VPN</string>
+    <string name="mode_proxy">پراکسی</string>
+    <string name="mode_vpn_proxy">VPN + پراکسی</string>
+    <string name="mode_vpn_hint">برنامه‌ها از Tor عبور می‌کنند. هیچ درگاه پراکسی محلی باز نمی‌شود.</string>
+    <string name="mode_proxy_hint">برنامه‌ها از پراکسی روی درگاه‌های %1$d و %2$d استفاده می‌کنند. برنامه‌ها مهار نمی‌شوند.</string>
+    <string name="mode_vpn_proxy_hint">برنامه‌ها از Tor عبور می‌کنند و پراکسی روی درگاه‌های %1$d و %2$d باز است.</string>
+    <string name="settings_proxy_lan">اجازه دادن به دستگاه‌های شبکه برای استفاده از پراکسی</string>
+    <string name="settings_proxy_lan_hint">هر کسی در شبکه شما می‌تواند از این تلفن به‌عنوان پراکسی Tor استفاده کند. ترافیک آن‌ها تا این تلفن رمزگذاری نمی‌شود. این کار دسترسی به خود تلفن نمی‌دهد.</string>
+    <string name="settings_proxy_ports">درگاه‌های پراکسی</string>
+    <string name="settings_proxy_ports_value">SOCKS5 %1$d · HTTP %2$d</string>
+    <string name="settings_proxy_ports_hint">درگاه‌های جدید پس از اتصال دوباره اعمال می‌شوند.</string>
+    <string name="proxy_ports_title">درگاه‌های پراکسی</string>
+    <string name="proxy_ports_hint">برنامه‌ها و دستگاه‌هایی که از پراکسی استفاده می‌کنند به این درگاه‌های محلی وصل می‌شوند. اتصال جدید از درگاه‌های تغییرکرده استفاده می‌کند.</string>
+    <string name="proxy_ports_socks">درگاه SOCKS5</string>
+    <string name="proxy_ports_http">درگاه HTTP</string>
+    <string name="proxy_ports_invalid">درگاهی از 1024 تا 65535 وارد کنید.</string>
+    <string name="proxy_ports_same">SOCKS5 و HTTP باید از درگاه‌های متفاوت استفاده کنند.</string>
+    <string name="proxy_ports_save">ذخیره</string>
 </resources>

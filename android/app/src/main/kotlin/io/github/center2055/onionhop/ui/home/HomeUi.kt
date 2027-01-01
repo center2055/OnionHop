@@ -25,6 +25,8 @@ internal data class HomeUi(
     val percent: Int? = null,
     /** Below the [sentence]. The last one says what happens to the traffic of the apps. */
     val notes: List<HomeText> = emptyList(),
+    /** The local proxy listeners of a connection that has them. See [HomeProxy]. */
+    val proxy: HomeProxy? = null,
     /** Beside a [button] that does something else: the only way out while the internet is blocked. */
     val offersDisconnect: Boolean = false,
     /** Changes with every new attempt; null if there is none. */
@@ -34,6 +36,25 @@ internal data class HomeUi(
     /** Those above the line with the bridge, if there is one. */
     val rowsAboveBridge: List<HomeRow>
         get() = if (rows.any { it is HomeRow.Bridge }) rows.takeWhile { it !is HomeRow.Bridge } else emptyList()
+}
+
+/**
+ * Where a proxy client can reach the two local listeners of the current connection. [lanAddress] is the phone's
+ * address in the local network, filled in by the screen only when [lan] is true and an address actually exists.
+ */
+internal data class HomeProxy(
+    val socksPort: Int,
+    val httpPort: Int,
+    val lan: Boolean,
+    val lanAddress: String? = null,
+) {
+    val socksHost: String get() = if (lan) lanAddress ?: LOOPBACK_HOST else LOOPBACK_HOST
+    val httpHost: String get() = socksHost
+    val isLanAddressMissing: Boolean get() = lan && lanAddress == null
+
+    companion object {
+        const val LOOPBACK_HOST = "127.0.0.1"
+    }
 }
 
 /** [strong]: pressing it is what most people want now. [clickLabel] is for TalkBack: "Double tap to connect to Tor". */
@@ -63,6 +84,9 @@ internal sealed interface HomeRow {
 
     /** A button in Android's Quick Settings, offered after the first connection until the user has answered. */
     data object TileOffer : HomeRow
+
+    /** Android may stop the connection in the background; the tap opens the phone's setting for that. */
+    data object Background : HomeRow
 
     data class NewVersion(val version: LatestVersion) : HomeRow
     data class Step(val step: NextStep) : HomeRow
@@ -118,22 +142,40 @@ internal fun homeUi(
         )
         is ConnectionState.Connected -> HomeUi(
             bulb, R.string.home_connected, HomeButton.DISCONNECT,
-            rows = listOf(
+            rows = listOfNotNull(
                 HomeRow.Route,
                 HomeRow.Bridge(name(state.transport), needsReconnect),
                 state.exit?.let(HomeRow::Exit) ?: HomeRow.ExitChoice(settings.exitCountry, lookingUp = true),
-                HomeRow.BrowserCheck(allApps = state.scope.isEverything),
+                // A browser check only makes sense when apps are captured. Proxy-only leaves them on the normal path.
+                HomeRow.BrowserCheck(allApps = state.scope.isEverything).takeIf { state.mode.usesVpn },
             ),
-            sentence = protectedApps(state.scope),
+            // Proxy-only must not promise that apps go through Tor: only clients configured for the proxy do.
+            sentence = if (state.mode.usesVpn) protectedApps(state.scope) else Words(R.string.home_connected_proxy),
+            notes = listOfNotNull(
+                Words(R.string.home_proxy_lan).takeIf { state.mode.usesProxy && state.proxyLan },
+            ),
+            proxy = HomeProxy(
+                socksPort = state.proxySocksPort,
+                httpPort = state.proxyHttpPort,
+                lan = state.proxyLan,
+            ).takeIf { state.mode.usesProxy },
             connectedSince = state.sinceElapsedRealtime,
         )
         is ConnectionState.Reconnecting -> HomeUi(
             bulb, R.string.home_reconnecting, HomeButton.DISCONNECT,
             rows = listOf(HomeRow.Bridge(reconnecting(state), needsReconnect), HomeRow.ExitChoice(settings.exitCountry)),
             sentence = Words(
-                if (scope.isEverything) R.string.home_reconnecting_all else R.string.home_reconnecting_some,
+                when {
+                    !state.mode.usesVpn -> R.string.home_reconnecting_proxy
+                    scope.isEverything -> R.string.home_reconnecting_all
+                    else -> R.string.home_reconnecting_some
+                },
             ),
-            notes = listOf(Words(if (lockdown) R.string.home_lockdown else R.string.home_disconnect_releases)),
+            notes = if (state.mode.usesVpn) {
+                listOf(Words(if (lockdown) R.string.home_lockdown else R.string.home_disconnect_releases))
+            } else {
+                emptyList()
+            },
         )
         is ConnectionState.NoInternet -> HomeUi(
             bulb, R.string.home_no_internet,

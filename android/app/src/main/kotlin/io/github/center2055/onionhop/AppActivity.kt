@@ -54,8 +54,10 @@ class AppActivity : AppCompatActivity() {
 
     private val vpnPermission = registerForActivityResult(StartActivityForResult()) { result ->
         val granted = result.resultCode == RESULT_OK
-        app.vpn.onPermissionResult(granted)
-        if (granted) askForNotifications()
+        lifecycleScope.launch {
+            app.vpn.onPermissionResult(granted)
+            if (granted) askForNotifications()
+        }
     }
 
     /** Nothing depends on the answer: without the permission Android just does not show the status. */
@@ -63,8 +65,10 @@ class AppActivity : AppCompatActivity() {
 
     private val actions = object : ConnectionActions {
         override fun connect() {
-            val dialog = app.vpn.connect()
-            if (dialog != null) vpnPermission.launch(dialog) else askForNotifications()
+            lifecycleScope.launch {
+                val dialog = app.vpn.connect()
+                if (dialog != null) vpnPermission.launch(dialog) else askForNotifications()
+            }
         }
 
         override fun disconnect() = app.connection.disconnect()

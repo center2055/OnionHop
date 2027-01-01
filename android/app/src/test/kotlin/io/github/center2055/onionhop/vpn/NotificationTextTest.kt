@@ -7,6 +7,7 @@ import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.R
 import io.github.center2055.onionhop.core.Bootstrap
 import io.github.center2055.onionhop.core.Transport
+import io.github.center2055.onionhop.settings.ConnectionMode
 import io.github.center2055.onionhop.vpn.NotificationText.Detail
 import io.github.center2055.onionhop.vpn.NotificationText.StopAction
 import org.junit.Assert.assertEquals
@@ -49,6 +50,37 @@ class NotificationTextTest {
             expected.copy(detail = Detail.Text(R.string.notification_most_apps)),
             connected(null, AppScope.Except(2)),
         )
+    }
+
+    @Test
+    fun `proxy only says that the proxy is ready instead of promising captured apps`() {
+        val state = ConnectionState.Connected(0, Transport.DIRECT, null, AppScope.All, mode = ConnectionMode.PROXY)
+        assertEquals(
+            NotificationText(
+                R.string.notification_connected, Detail.Text(R.string.notification_proxy_ready), null,
+                StopAction.DISCONNECT, offersNewIdentity = true,
+            ),
+            notificationText(state),
+        )
+        assertEquals(
+            Detail.Exit("se"),
+            notificationText(state.copy(exit = ExitInfo("192.0.2.1", "se")))?.detail,
+        )
+    }
+
+    @Test
+    fun `proxy only reconnecting does not claim that apps are blocked`() {
+        val state = ConnectionState.Reconnecting(Transport.OBFS4, null, ConnectionMode.PROXY)
+        assertEquals(Detail.Text(R.string.notification_proxy_reconnecting), notificationText(state)?.detail)
+    }
+
+    @Test
+    fun `a taken proxy port names the port in the notification`() {
+        val state = ConnectionState.Failed(
+            FailReason.PROXY_PORT_TAKEN, 0, null, 0, holdsTraffic = false, proxyPort = 9050,
+        )
+        assertEquals(Detail.Port(9050), notificationText(state)?.detail)
+        assertEquals(true, notificationText(state)?.offersTryAgain)
     }
 
     @Test

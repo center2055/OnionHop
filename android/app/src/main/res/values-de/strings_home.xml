@@ -150,6 +150,15 @@
     <string name="home_first_does">OnionHop leitet deine Apps über Tor. Websites sehen dann die Adresse eines Tor-Relays, nicht deine.</string>
     <string name="home_first_does_not">Tor verbirgt nicht, wer du bist, wenn du dich anmeldest oder deinen Namen eingibst. Dein Internetanbieter sieht möglicherweise, dass du Tor nutzt. Manche Websites blockieren Tor, und Anrufe funktionieren in den meisten Apps nicht.</string>
     <string name="home_first_permission">Android fragt jetzt vielleicht, ob OnionHop ein VPN einrichten darf. OnionHop hat keine eigenen Server und sammelt nichts über dich.</string>
+    <string name="home_first_does_proxy">OnionHop betreibt auf diesem Telefon einen Tor-Proxy. Nur Apps und Geräte, die den Proxy auf den Ports %1$d und %2$d nutzen, gehen über Tor; andere Apps bleiben auf deiner normalen Verbindung. Websites sehen dann die Adresse eines Tor-Relays, nicht deine.</string>
+    <string name="home_first_privacy">OnionHop hat keine eigenen Server und sammelt nichts über dich.</string>
     <string name="home_country">Dein Land</string>
     <string name="home_country_hint">Hilft, einen Weg zu finden, der dort funktioniert</string>
+    <string name="home_connected_proxy">Tor ist verbunden. Apps bleiben in Ihrer normalen Verbindung, sofern sie nicht den Proxy nutzen.</string>
+    <string name="home_reconnecting_proxy">Verbindung zu Tor wird wiederhergestellt. Der Proxy ist nicht verfügbar, bis Tor zurück ist.</string>
+    <string name="home_proxy_ready">Proxy ist bereit: SOCKS5 Port %1$d, HTTP Port %2$d.</string>
+    <string name="home_proxy_lan">Geräte in Ihrem Netzwerk können diesen Proxy nutzen.</string>
+    <string name="home_proxy_lan_unavailable">Keine lokale Netzwerkadresse verfügbar. Der Proxy funktioniert nur auf diesem Telefon.</string>
+    <string name="home_failed_proxy_port">OnionHop braucht Port %1$d, aber eine andere App nutzt ihn. Schließen Sie diese App und versuchen Sie es erneut.</string>
+    <string name="home_failed_proxy_port_unknown">Ein Port, den OnionHop braucht, ist bereits belegt. Schließen Sie andere Tor- oder Proxy-Apps und versuchen Sie es erneut.</string>
 </resources>

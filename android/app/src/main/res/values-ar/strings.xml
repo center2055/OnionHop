@@ -34,4 +34,9 @@
     <string name="notification_action_new_identity">هوية جديدة</string>
 
     <string name="transport_direct">الاتصال المباشر</string>
+    <string name="home_proxy_circuits">الدوائر (%1$d): %2$s</string>
+    <string name="home_proxy_unnamed">بدون اسم</string>
+    <string name="notification_proxy_ready">الوكيل جاهز على المنفذين 9050 و9080</string>
+    <string name="notification_proxy_reconnecting">الوكيل غير متاح حتى يعود Tor</string>
+    <string name="notification_proxy_port_taken">المنفذ %1$d مستخدم. أغلق التطبيق الآخر وحاول مرة أخرى.</string>
 </resources>

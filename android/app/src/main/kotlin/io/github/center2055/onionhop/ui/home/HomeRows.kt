@@ -113,6 +113,10 @@ private fun HomeLine(
             stringResource(R.string.settings_tile), onClick,
             dismissLabel = stringResource(R.string.home_tile_dismiss), { onDismiss(row) }, position, modifier,
         )
+        HomeRow.Background -> LinkRow(
+            stringResource(R.string.settings_background), onClick, position, modifier,
+            hint = stringResource(R.string.settings_background_hint),
+        )
         is HomeRow.NewVersion -> OfferRow(
             newVersionText(row.version), onClick,
             dismissLabel = stringResource(R.string.home_new_version_dismiss), { onDismiss(row) }, position, modifier,

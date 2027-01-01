@@ -152,6 +152,15 @@
     <string name="home_first_does">OnionHop hace que tus apps pasen por Tor. Así, los sitios web ven la dirección de un repetidor de Tor, no la tuya.</string>
     <string name="home_first_does_not">Tor no oculta quién eres si inicias sesión o escribes tu nombre. Es posible que tu proveedor de Internet vea que usas Tor. Algunos sitios web bloquean Tor, y las llamadas no funcionan en la mayoría de las apps.</string>
     <string name="home_first_permission">Puede que Android te pregunte ahora si OnionHop puede configurar una VPN. OnionHop no tiene servidores propios y no recopila nada sobre ti.</string>
+    <string name="home_first_does_proxy">OnionHop ejecuta un proxy de Tor en este teléfono. Solo las apps y los dispositivos que usan el proxy en los puertos %1$d y %2$d pasan por Tor; las demás apps siguen usando tu conexión normal. Así, los sitios web ven la dirección de un repetidor de Tor, no la tuya.</string>
+    <string name="home_first_privacy">OnionHop no tiene servidores propios y no recopila nada sobre ti.</string>
     <string name="home_country">Tu país</string>
     <string name="home_country_hint">Ayuda a encontrar un método que funcione allí</string>
+    <string name="home_connected_proxy">Tor está conectado. Las apps siguen en tu conexión normal salvo que usen el proxy.</string>
+    <string name="home_reconnecting_proxy">Reconectando con Tor. El proxy no está disponible hasta que Tor vuelva.</string>
+    <string name="home_proxy_ready">Proxy listo: puerto SOCKS5 %1$d, puerto HTTP %2$d.</string>
+    <string name="home_proxy_lan">Los dispositivos de tu red pueden usar este proxy.</string>
+    <string name="home_proxy_lan_unavailable">No hay ninguna dirección de red local disponible. El proxy solo funciona en este teléfono.</string>
+    <string name="home_failed_proxy_port">OnionHop necesita el puerto %1$d, pero otra app lo está usando. Cierra esa app e inténtalo de nuevo.</string>
+    <string name="home_failed_proxy_port_unknown">Un puerto que OnionHop necesita ya está en uso. Cierra otras apps de Tor o proxy e inténtalo de nuevo.</string>
 </resources>

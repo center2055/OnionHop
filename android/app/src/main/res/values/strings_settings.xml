@@ -24,6 +24,25 @@
     <string name="settings_block_hint">Apps that use Tor stay offline until Tor is ready.</string>
     <string name="settings_lan">Reach devices near you</string>
     <string name="settings_lan_hint">Printers and other devices in your network stay reachable. This traffic does not use Tor.</string>
+    <string name="settings_mode">Mode</string>
+    <string name="mode_vpn">VPN</string>
+    <string name="mode_proxy">Proxy</string>
+    <string name="mode_vpn_proxy">VPN + Proxy</string>
+    <string name="mode_vpn_hint">Apps go through Tor. No local proxy ports.</string>
+    <string name="mode_proxy_hint">Apps use the proxy on ports %1$d and %2$d. Apps are not captured.</string>
+    <string name="mode_vpn_proxy_hint">Apps go through Tor, and the proxy on ports %1$d and %2$d is open.</string>
+    <string name="settings_proxy_lan">Allow devices on your network to use the proxy</string>
+    <string name="settings_proxy_lan_hint">Anyone on your network can use this phone as a Tor proxy. Their traffic to this phone is not encrypted. It does not give access to the phone itself.</string>
+    <string name="settings_proxy_ports">Proxy ports</string>
+    <string name="settings_proxy_ports_value">SOCKS5 %1$d · HTTP %2$d</string>
+    <string name="settings_proxy_ports_hint">New ports take effect after you reconnect.</string>
+    <string name="proxy_ports_title">Proxy ports</string>
+    <string name="proxy_ports_hint">Apps and devices that use the proxy connect to these local ports. A new connection uses the changed ports.</string>
+    <string name="proxy_ports_socks">SOCKS5 port</string>
+    <string name="proxy_ports_http">HTTP port</string>
+    <string name="proxy_ports_invalid">Enter a port from 1024 to 65535.</string>
+    <string name="proxy_ports_same">SOCKS5 and HTTP must use different ports.</string>
+    <string name="proxy_ports_save">Save</string>
 
     <string name="settings_look">Look</string>
     <string name="settings_theme">Theme</string>

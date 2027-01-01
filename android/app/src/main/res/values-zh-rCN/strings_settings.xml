@@ -81,4 +81,23 @@
     <string name="licences_libraries">Android 和 Kotlin 库</string>
     <string name="licences_geoip">国家/地区数据库</string>
     <string name="licences_font">字体</string>
+    <string name="settings_mode">模式</string>
+    <string name="mode_vpn">VPN</string>
+    <string name="mode_proxy">代理</string>
+    <string name="mode_vpn_proxy">VPN + 代理</string>
+    <string name="mode_vpn_hint">应用流量经过 Tor。不开放本地代理端口。</string>
+    <string name="mode_proxy_hint">应用使用 %1$d 和 %2$d 端口上的代理。不会接管应用流量。</string>
+    <string name="mode_vpn_proxy_hint">应用流量经过 Tor，同时开放 %1$d 和 %2$d 端口上的代理。</string>
+    <string name="settings_proxy_lan">允许网络中的设备使用代理</string>
+    <string name="settings_proxy_lan_hint">网络中的任何人都可以将此手机用作 Tor 代理。他们到手机的流量未经加密。这不会让他们访问手机本身。</string>
+    <string name="settings_proxy_ports">代理端口</string>
+    <string name="settings_proxy_ports_value">SOCKS5 %1$d · HTTP %2$d</string>
+    <string name="settings_proxy_ports_hint">重新连接后新端口才会生效。</string>
+    <string name="proxy_ports_title">代理端口</string>
+    <string name="proxy_ports_hint">使用代理的应用和设备会连接这些本地端口。新连接将使用修改后的端口。</string>
+    <string name="proxy_ports_socks">SOCKS5 端口</string>
+    <string name="proxy_ports_http">HTTP 端口</string>
+    <string name="proxy_ports_invalid">请输入 1024 到 65535 之间的端口。</string>
+    <string name="proxy_ports_same">SOCKS5 和 HTTP 必须使用不同端口。</string>
+    <string name="proxy_ports_save">保存</string>
 </resources>

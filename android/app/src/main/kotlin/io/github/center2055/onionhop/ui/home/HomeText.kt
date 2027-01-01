@@ -25,6 +25,12 @@ internal sealed interface HomeText {
         data class Percent(val value: Int) : Part
         data class Number(val value: Int) : Part
 
+        /**
+         * Already formatted text, for values that are not numbers or transports: circuit usernames and their data
+         * sizes. The caller is responsible for localising the pieces before they get here.
+         */
+        data class Text(val value: String) : Part
+
         /** The kind of processor that the app file has to fit. */
         data object Processor : Part
     }
@@ -44,6 +50,7 @@ private fun HomeText.Part.read(): Any = when (this) {
     is HomeText.Part.Way -> stringResource(transport.label)
     is HomeText.Part.Percent -> percentText(value)
     is HomeText.Part.Number -> value
+    is HomeText.Part.Text -> value
     HomeText.Part.Processor -> Build.SUPPORTED_ABIS.first()
 }
 

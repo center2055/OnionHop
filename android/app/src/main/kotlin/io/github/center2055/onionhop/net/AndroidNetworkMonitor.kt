@@ -24,22 +24,29 @@ class AndroidNetworkMonitor(context: Context, private val vpnAddress: String) : 
     private val _hasFixedServer = MutableStateFlow(false)
     override val hasFixedServer: StateFlow<Boolean> = _hasFixedServer.asStateFlow()
 
+    private val best = BestNetwork()
+
     private val callback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            val capabilities = connectivity.getNetworkCapabilities(network)
+            val captivePortal = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true
+            _status.value = best.available(network.networkHandle, captivePortal)
+            fixedServer(connectivity.getLinkProperties(network))
+        }
+
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-            _status.value = NetworkStatus.Online(
+            best.changed(
                 id = network.networkHandle,
                 captivePortal = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
-            )
+            )?.let { _status.value = it }
         }
 
         override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) {
-            // With the setting "Automatic" there is no name. Android 9 has the setting, but does not use it for VPNs.
-            _hasFixedServer.value = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                link.isPrivateDnsActive && link.privateDnsServerName != null
+            if (best.isCurrent(network.networkHandle)) fixedServer(link)
         }
 
         override fun onLost(network: Network) {
-            _status.value = NetworkStatus.Offline
+            best.lost(network.networkHandle)?.let { _status.value = it }
         }
     }
 
@@ -78,6 +85,12 @@ class AndroidNetworkMonitor(context: Context, private val vpnAddress: String) : 
     /** The address alone would also fit a second OnionHop in a work profile. Before Android 11 nobody tells. */
     private fun isOwn(network: Network): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
         connectivity.getNetworkCapabilities(network)?.ownerUid == Process.myUid()
+
+    private fun fixedServer(link: LinkProperties?) {
+        // With the setting "Automatic" there is no name. Android 9 has the setting, but does not use it for VPNs.
+        _hasFixedServer.value = link != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            link.isPrivateDnsActive && link.privateDnsServerName != null
+    }
 
     /** With a fixed server Android calls a VPN validated only after it has found a name through that server. */
     private fun isValidated(network: Network): Boolean =

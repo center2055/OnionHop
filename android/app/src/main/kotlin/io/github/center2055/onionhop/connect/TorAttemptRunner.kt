@@ -27,7 +27,11 @@ internal class TorAttemptRunner(
     private val engine: TorEngine,
     private val port: SocksPort,
     private val exitCountry: String?,
+    private val proxyEnabled: Boolean,
+    private val proxyAllowLan: Boolean,
     private val traffic: TrafficMeter,
+    private val proxySocksPort: Int,
+    private val proxyHttpPort: Int,
     private val log: (String) -> Unit,
 ) : AttemptRunner {
     val socksPort: Int get() = port.number.value
@@ -60,13 +64,22 @@ internal class TorAttemptRunner(
         repeat(MAX_PORT_CHANGES) {
             try {
                 port.release()
-                return engine.start(attempt, socksPort, exitCountry)
-            } catch (_: TorStartException.PortInUse) {
-                port.guard()
+                return engine.start(
+                    attempt, socksPort, exitCountry, proxyEnabled = proxyEnabled, proxyAllowLan = proxyAllowLan,
+                    proxySocksPort = proxySocksPort, proxyHttpPort = proxyHttpPort,
+                )
+            } catch (e: TorStartException.PortInUse) {
+                // Only the tunnel's random internal port is worth changing. A fixed public proxy port
+                // being taken cannot be fixed by another internal port; the caller reports that port instead.
+                if (e.port != socksPort) throw e
+                port.guard(reservedPublicPorts())
             }
         }
         port.release()
-        return engine.start(attempt, socksPort, exitCountry)
+        return engine.start(
+            attempt, socksPort, exitCountry, proxyEnabled = proxyEnabled, proxyAllowLan = proxyAllowLan,
+            proxySocksPort = proxySocksPort, proxyHttpPort = proxyHttpPort,
+        )
     }
 
     override suspend fun measureTraffic(): TrafficResult = traffic.measure(socksPort)
@@ -76,8 +89,11 @@ internal class TorAttemptRunner(
     override suspend fun stop() {
         session?.stop()
         session = null
-        port.guard()
+        port.guard(reservedPublicPorts())
     }
+
+    private fun reservedPublicPorts(): Set<Int> =
+        if (proxyEnabled) setOf(proxySocksPort, proxyHttpPort) else emptySet()
 
     private companion object {
         const val CLOCK_SKEW = "CLOCK_SKEW"

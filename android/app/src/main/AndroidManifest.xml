@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- For reconnecting while the phone sleeps. -->
@@ -103,6 +104,18 @@
         </service>
         <service
             android:name=".vpn.RestartService"
+            android:exported="false" />
+        <!-- Proxy-only runs Tor and the local listeners without a TUN and without the VPN permission. -->
+        <service
+            android:name=".vpn.ProxyService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Local Tor proxy" />
+        </service>
+        <receiver
+            android:name=".vpn.ConnectionActionReceiver"
             android:exported="false" />
         <service
             android:name=".tile.ConnectionTile"

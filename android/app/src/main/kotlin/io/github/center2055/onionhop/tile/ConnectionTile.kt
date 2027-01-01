@@ -54,7 +54,8 @@ class ConnectionTile : TileService() {
 
     override fun onClick() {
         when (tileLook(app.connection.state.value).onTap) {
-            TileLook.Tap.CONNECT -> if (app.vpn.connect() != null) openApp() // Android's question needs a screen
+            // Android's question needs a screen, and only the VPN modes have one to ask.
+            TileLook.Tap.CONNECT -> scope.launch { if (app.vpn.connect() != null) openApp() }
             // Nobody else who holds the locked phone should be able to turn Tor off.
             TileLook.Tap.DISCONNECT -> if (isLocked) unlockAndRun(::disconnect) else disconnect()
             TileLook.Tap.OPEN_APP -> openApp()

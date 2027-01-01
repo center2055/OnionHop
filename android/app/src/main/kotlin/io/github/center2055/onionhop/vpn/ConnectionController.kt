@@ -35,6 +35,8 @@ class ConnectionParts(
     val bootCount: () -> Int,
     val elapsedRealtime: () -> Long,
     val log: (String) -> Unit,
+    /** Creates the mode strategy for each run. Tests may replace it; production uses the factory as is. */
+    val strategies: ConnectionStrategyFactory = ConnectionStrategyFactory(),
 )
 
 enum class ConnectTrigger {
@@ -61,14 +63,14 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
         data object AskPermission : Command
         data object Reconnect : Command
         data object NewIdentity : Command
-        data class ServiceStarted(val host: TunnelHost, val startId: Int) : Command
-        data class ServiceGone(val host: TunnelHost) : Command
+        data class ServiceStarted(val host: ConnectionHost, val startId: Int) : Command
+        data class ServiceGone(val host: ConnectionHost) : Command
     }
 
     private val commands = Channel<Command>(Channel.UNLIMITED)
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Off)
     private val _systemVpn = MutableStateFlow(SystemVpn())
-    private val host = MutableStateFlow<TunnelHost?>(null)
+    private val host = MutableStateFlow<ConnectionHost?>(null)
     private var startId = 0
     private var run: ConnectionRun? = null
     private var runJob: Job? = null
@@ -100,8 +102,8 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
     }
 
     /**
-     * The VPN permission must be there already, and the service must be started right after. While a connection is
-     * being made this only ends a pause between two attempts.
+     * The service that the mode needs must be permitted and started right after. While a connection is being made
+     * this only ends a pause between two attempts.
      */
     fun connect(trigger: ConnectTrigger) = send(Command.Connect(trigger))
 
@@ -121,8 +123,8 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
     fun permissionRefused(reason: FailReason) = send(Command.End(failed(reason)))
 
     fun revoked() = send(Command.End(failed(FailReason.VPN_TURNED_OFF)))
-    fun serviceStarted(host: TunnelHost, startId: Int) = send(Command.ServiceStarted(host, startId))
-    fun serviceGone(host: TunnelHost) = send(Command.ServiceGone(host))
+    fun serviceStarted(host: ConnectionHost, startId: Int) = send(Command.ServiceStarted(host, startId))
+    fun serviceGone(host: ConnectionHost) = send(Command.ServiceGone(host))
 
     private fun send(command: Command) {
         commands.trySend(command)
@@ -152,7 +154,10 @@ class ConnectionController(private val parts: ConnectionParts, private val scope
             }
             is Command.ServiceGone -> if (host.value === command.host) {
                 host.value = null
-                if (!isIdle) end(ConnectionState.Off)
+                if (!isIdle) {
+                    parts.log("The connection service ended")
+                    end(ConnectionState.Off)
+                }
             }
         }
     }

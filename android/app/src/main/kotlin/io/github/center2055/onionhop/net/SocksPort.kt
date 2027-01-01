@@ -19,11 +19,17 @@ class SocksPort {
     /** Changes only when another app was faster. Tor and the tunnel both have to follow then. */
     val number: StateFlow<Int> = _number.asStateFlow()
 
-    /** Call it whenever Tor is not running. */
+    /**
+     * Call it whenever Tor is not running. [avoid] are ports that another part of this app listens on, such as the
+     * public proxy ports; the tunnel must never take one of them, or the public listener would look taken.
+     */
     @Synchronized
-    fun guard() {
-        if (guard != null) return
-        val socket = listenOn(number.value) ?: listenOn(ANY) ?: return
+    fun guard(avoid: Set<Int> = emptySet()) {
+        guard?.let {
+            if (it.socket.localPort !in avoid) return
+            release()
+        }
+        val socket = listenOn(number.value, avoid) ?: listenOn(ANY, avoid) ?: return
         _number.value = socket.localPort
         guard = Guard(socket, thread(isDaemon = true, name = "socks-port") { turnAwayAll(socket) })
     }
@@ -39,17 +45,23 @@ class SocksPort {
         guard = null
     }
 
-    private fun listenOn(port: Int): ServerSocket? {
-        val socket = ServerSocket()
-        return try {
-            // Connections of the last Tor count as using the port for a minute after it has ended.
-            socket.reuseAddress = true
-            socket.bind(InetSocketAddress(LOOPBACK, port))
-            socket
-        } catch (_: IOException) {
+    private fun listenOn(port: Int, avoid: Set<Int>): ServerSocket? {
+        if (port in avoid) return null
+        repeat(MAX_BIND_TRIES) {
+            val socket = ServerSocket()
+            try {
+                // Connections of the last Tor count as using the port for a minute after it has ended.
+                socket.reuseAddress = true
+                socket.bind(InetSocketAddress(LOOPBACK, port))
+            } catch (_: IOException) {
+                socket.close()
+                return null
+            }
+            if (socket.localPort !in avoid) return socket
+            // The system chose one of the reserved ports for the random port. Try another one.
             socket.close()
-            null
         }
+        return null
     }
 
     private fun turnAwayAll(socket: ServerSocket) {
@@ -66,5 +78,6 @@ class SocksPort {
     private companion object {
         const val ANY = 0
         const val RELEASE_LIMIT_MILLIS = 1_000L
+        const val MAX_BIND_TRIES = 32
     }
 }

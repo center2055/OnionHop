@@ -149,6 +149,15 @@
     <string name="home_first_does">OnionHop, uygulamalarınızı internete Tor üzerinden bağlar. Böylece siteler sizin adresinizi değil, bir Tor aktarıcısının adresini görür.</string>
     <string name="home_first_does_not">Oturum açtığınızda veya adınızı yazdığınızda Tor kim olduğunuzu gizlemez. İnternet sağlayıcınız Tor kullandığınızı görebilir. Bazı siteler Tor\'u engeller ve çoğu uygulamada sesli ve görüntülü görüşmeler çalışmaz.</string>
     <string name="home_first_permission">Android şimdi OnionHop\'un VPN bağlantısı kurmasına izin verip vermediğinizi sorabilir. OnionHop\'un kendi sunucusu yoktur ve hakkınızda hiçbir bilgi toplamaz.</string>
+    <string name="home_first_does_proxy">OnionHop bu telefonda bir Tor proxy\'si çalıştırır. Yalnızca %1$d ve %2$d portlarındaki proxy\'yi kullanan uygulama ve cihazlar Tor üzerinden gider; diğer uygulamalar normal bağlantınızda kalır. Böylece siteler sizin adresinizi değil, bir Tor aktarıcısının adresini görür.</string>
+    <string name="home_first_privacy">OnionHop\'un kendi sunucusu yoktur ve hakkınızda hiçbir bilgi toplamaz.</string>
     <string name="home_country">Ülkeniz</string>
     <string name="home_country_hint">Orada işe yarayan bir yol bulmaya yardımcı olur</string>
+    <string name="home_connected_proxy">Tor bağlı. Uygulamalar proxy\'yi kullanmadıkça normal bağlantınızda kalır.</string>
+    <string name="home_reconnecting_proxy">Tor\'a yeniden bağlanılıyor. Tor geri gelene kadar proxy kullanılamaz.</string>
+    <string name="home_proxy_ready">Proxy hazır: SOCKS5 portu %1$d, HTTP portu %2$d.</string>
+    <string name="home_proxy_lan">Ağınızdaki cihazlar bu proxy\'yi kullanabilir.</string>
+    <string name="home_proxy_lan_unavailable">Yerel ağ adresi yok. Proxy yalnızca bu telefonda çalışır.</string>
+    <string name="home_failed_proxy_port">OnionHop %1$d portuna ihtiyaç duyuyor ama başka bir uygulama onu kullanıyor. O uygulamayı kapatıp yeniden deneyin.</string>
+    <string name="home_failed_proxy_port_unknown">OnionHop\'un ihtiyaç duyduğu bir port zaten kullanılıyor. Diğer Tor veya proxy uygulamalarını kapatıp yeniden deneyin.</string>
 </resources>

@@ -34,4 +34,9 @@
     <string name="notification_action_new_identity">Yeni kimlik</string>
 
     <string name="transport_direct">Doğrudan</string>
+    <string name="home_proxy_circuits">Devreler (%1$d): %2$s</string>
+    <string name="home_proxy_unnamed">adsız</string>
+    <string name="notification_proxy_ready">Proxy 9050 ve 9080 portlarında hazır</string>
+    <string name="notification_proxy_reconnecting">Tor geri gelene kadar proxy kullanılamaz</string>
+    <string name="notification_proxy_port_taken">Port %1$d kullanılıyor. Diğer uygulamayı kapatıp yeniden deneyin.</string>
 </resources>

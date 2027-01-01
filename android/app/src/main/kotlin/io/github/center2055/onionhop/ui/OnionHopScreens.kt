@@ -40,7 +40,7 @@ fun OnionHopScreens(
     torVersion: StateFlow<String?>,
     updateStatus: StateFlow<UpdateStatus>?,
     onCheckForUpdates: () -> Unit,
-) = AppShell { destination, navigator ->
+) = AppShell(showApps = appsTabAvailable(connection, settings)) { destination, navigator ->
     val onOpen = navigator::open
     val onBack = navigator::back
     when (destination) {
@@ -62,4 +62,16 @@ fun OnionHopScreens(
         )
         Destination.LICENCES -> LicencesScreen(onBack)
     }
+}
+
+/**
+ * Whether choosing apps for the VPN can mean anything right now.
+ *
+ * A live connection tells what it is doing, which may differ from the settings until the next reconnect. Without one,
+ * the chosen mode decides.
+ */
+internal fun appsTabAvailable(connection: ConnectionState, settings: Settings): Boolean = when (connection) {
+    is ConnectionState.Connected -> connection.mode.usesVpn
+    is ConnectionState.Reconnecting -> connection.mode.usesVpn
+    else -> settings.mode.usesVpn
 }

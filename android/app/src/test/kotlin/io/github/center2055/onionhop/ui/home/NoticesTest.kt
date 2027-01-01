@@ -2,10 +2,13 @@ package io.github.center2055.onionhop.ui.home
 
 import io.github.center2055.onionhop.AppScope
 import io.github.center2055.onionhop.ConnectionState
+import io.github.center2055.onionhop.FailReason
 import io.github.center2055.onionhop.core.Transport
 import io.github.center2055.onionhop.core.update.LatestVersion
+import io.github.center2055.onionhop.settings.ConnectionMode
 import io.github.center2055.onionhop.settings.Settings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,6 +20,10 @@ class NoticesTest {
     fun `one at a time, the most important first`() {
         val settings = Settings()
         assertEquals(HomeRow.NewVersion(version), Notices(newVersion = version).first(settings, canOfferTile = true))
+        assertEquals(
+            HomeRow.Background,
+            Notices(newVersion = version).first(settings, canOfferTile = true, needsBackground = true),
+        )
         assertEquals(HomeRow.TileOffer, Notices().first(settings, canOfferTile = true))
         assertNull(Notices().first(settings, canOfferTile = false))
     }
@@ -44,5 +51,30 @@ class NoticesTest {
         val blocked = ui(ConnectionState.Connected(1_000, Transport.DIRECT, null, AppScope.All, namesBlocked = true))
         assertEquals("a problem is more important", blocked, blocked.with(notice))
         assertEquals("only while connected", ui(ConnectionState.Off), ui(ConnectionState.Off).with(notice))
+    }
+
+    @Test
+    fun `a background warning is also shown in proxy mode without a browser check`() {
+        val connected = ConnectionState.Connected(
+            1_000, Transport.DIRECT, null, AppScope.All, mode = ConnectionMode.PROXY,
+        )
+        val ui = homeUi(connected, Settings(), AppScope.All, lockdown = false)
+        assertFalse(ui.rows.any { it is HomeRow.BrowserCheck })
+        assertEquals(ui.rows + HomeRow.Background, ui.with(HomeRow.Background).rows)
+    }
+
+    @Test
+    fun `a background warning belongs to a live connection service`() {
+        assertTrue(ConnectionState.Preparing(holdsTraffic = false).hasLiveService())
+        assertTrue(ConnectionState.Connected(1_000, Transport.DIRECT, null, AppScope.All).hasLiveService())
+        assertTrue(ConnectionState.Reconnecting(Transport.DIRECT, null).hasLiveService())
+        assertFalse(ConnectionState.Off.hasLiveService())
+        assertFalse(ConnectionState.NeedsPermission.hasLiveService())
+        assertFalse(ConnectionState.Disconnecting.hasLiveService())
+        assertFalse(
+            ConnectionState.Failed(
+                FailReason.INTERNAL, 0, null, 0, holdsTraffic = false,
+            ).hasLiveService(),
+        )
     }
 }

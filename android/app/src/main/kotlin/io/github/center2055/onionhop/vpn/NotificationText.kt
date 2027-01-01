@@ -21,6 +21,9 @@ internal data class NotificationText(
         data class Text(@StringRes val id: Int) : Detail
         data class Attempt(val transport: Transport, val number: Int, val count: Int) : Detail
         data class Exit(val countryCode: String) : Detail
+
+        /** The public proxy port another app holds, so the user knows what to free. */
+        data class Port(val port: Int) : Detail
     }
 
     enum class StopAction(@StringRes val label: Int) {
@@ -51,13 +54,17 @@ internal fun notificationText(state: ConnectionState): NotificationText? = when 
     )
     is ConnectionState.Connected -> NotificationText(
         title = R.string.notification_connected,
-        detail = state.exit?.countryCode?.let(NotificationText.Detail::Exit) ?: text(scopeText(state.scope)),
+        detail = state.exit?.countryCode?.let(NotificationText.Detail::Exit) ?: text(
+            if (state.mode.usesVpn) scopeText(state.scope) else R.string.notification_proxy_ready,
+        ),
         stopAction = StopAction.DISCONNECT,
         offersNewIdentity = true,
     )
     is ConnectionState.Reconnecting -> NotificationText(
         title = R.string.notification_reconnecting,
-        detail = text(R.string.notification_blocked),
+        detail = text(
+            if (state.mode.usesVpn) R.string.notification_blocked else R.string.notification_proxy_reconnecting,
+        ),
         percent = state.bootstrap?.percent,
         stopAction = StopAction.DISCONNECT,
     )
@@ -110,6 +117,12 @@ private fun connecting(@StringRes detail: Int) = NotificationText(
 private fun failed(state: ConnectionState.Failed) = when {
     state.reason == FailReason.VPN_TURNED_OFF ->
         NotificationText(R.string.notification_disconnected, text(R.string.notification_turned_off))
+    state.reason == FailReason.PROXY_PORT_TAKEN -> NotificationText(
+        title = R.string.notification_failed,
+        detail = state.proxyPort?.let(NotificationText.Detail::Port) ?: text(R.string.notification_failed_open),
+        stopAction = if (state.holdsTraffic) StopAction.DISCONNECT else null,
+        offersTryAgain = true,
+    )
     state.holdsTraffic -> NotificationText(
         title = R.string.notification_failed,
         detail = text(R.string.notification_failed_blocked),

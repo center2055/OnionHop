@@ -149,6 +149,15 @@
     <string name="home_first_does">&#x200F;OnionHop برنامه‌های شما را از Tor عبور می‌دهد. در این حالت، وب‌سایت‌ها آدرس یک رله Tor را می‌بینند، نه آدرس شما را.</string>
     <string name="home_first_does_not">وقتی وارد حساب خود می‌شوید یا نامتان را می‌نویسید، Tor هویت شما را پنهان نمی‌کند. ممکن است ارائه‌دهنده اینترنت شما ببیند که از Tor استفاده می‌کنید. بعضی وب‌سایت‌ها Tor را مسدود می‌کنند و تماس در بیشتر برنامه‌ها کار نمی‌کند.</string>
     <string name="home_first_permission">شاید Android اکنون بپرسد که آیا OnionHop می‌تواند VPN راه‌اندازی کند. OnionHop هیچ سروری از خودش ندارد و هیچ اطلاعاتی درباره شما جمع نمی‌کند.</string>
+    <string name="home_first_does_proxy">&#x200F;OnionHop یک پراکسی Tor روی این تلفن اجرا می‌کند. فقط برنامه‌ها و دستگاه‌هایی که از پراکسی روی درگاه‌های %1$d و %2$d استفاده می‌کنند از Tor عبور می‌کنند؛ برنامه‌های دیگر روی اتصال عادی شما می‌مانند. در این حالت، وب‌سایت‌ها آدرس یک رله Tor را می‌بینند، نه آدرس شما را.</string>
+    <string name="home_first_privacy">OnionHop هیچ سروری از خودش ندارد و هیچ اطلاعاتی درباره شما جمع نمی‌کند.</string>
     <string name="home_country">کشور شما</string>
     <string name="home_country_hint">کمک می‌کند راهی پیدا شود که آنجا کار می‌کند</string>
+    <string name="home_connected_proxy">Tor متصل است. برنامه‌ها روی اتصال عادی شما می‌مانند مگر اینکه از پراکسی استفاده کنند.</string>
+    <string name="home_reconnecting_proxy">اتصال دوباره به Tor. تا بازگشت Tor، پراکسی در دسترس نیست.</string>
+    <string name="home_proxy_ready">پراکسی آماده است: درگاه SOCKS5 ‏%1$d، درگاه HTTP ‏%2$d.</string>
+    <string name="home_proxy_lan">دستگاه‌های شبکه شما می‌توانند از این پراکسی استفاده کنند.</string>
+    <string name="home_proxy_lan_unavailable">هیچ نشانی شبکه محلی در دسترس نیست. پراکسی فقط روی این تلفن کار می‌کند.</string>
+    <string name="home_failed_proxy_port">OnionHop به درگاه %1$d نیاز دارد، اما برنامه دیگری از آن استفاده می‌کند. آن برنامه را ببندید و دوباره تلاش کنید.</string>
+    <string name="home_failed_proxy_port_unknown">یکی از درگاه‌های موردنیاز OnionHop از قبل در حال استفاده است. برنامه‌های دیگر Tor یا پراکسی را ببندید و دوباره تلاش کنید.</string>
 </resources>

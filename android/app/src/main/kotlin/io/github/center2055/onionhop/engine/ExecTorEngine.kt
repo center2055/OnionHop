@@ -48,6 +48,10 @@ class ExecTorEngine(
         socksPort: Int,
         exitCountry: String?,
         networkEnabled: Boolean,
+        proxyEnabled: Boolean,
+        proxyAllowLan: Boolean,
+        proxySocksPort: Int,
+        proxyHttpPort: Int,
     ): TorSession = starting.withLock {
         // Without this, an attempt that has run out of bridges would quietly show plain Tor to the network.
         require((attempt.transport == Transport.DIRECT) == attempt.bridges.isEmpty()) { "Bridges and transport differ" }
@@ -60,6 +64,10 @@ class ExecTorEngine(
                 lyrebird = runner.pathOf(LYREBIRD),
                 ownerPid = Process.myPid(),
                 socksPort = socksPort,
+                proxyEnabled = proxyEnabled,
+                proxyAllowLan = proxyAllowLan,
+                proxySocksPort = proxySocksPort,
+                proxyHttpPort = proxyHttpPort,
                 bridges = attempt.bridges,
                 exitCountry = exitCountry,
                 networkEnabled = networkEnabled,
@@ -131,7 +139,7 @@ class ExecTorEngine(
         val log = output.toList()
         if (exitCode == null) return TorStartException.NoAnswer(log, cause)
         return when (TorExitCause.of(log)) {
-            TorExitCause.PORT_IN_USE -> TorStartException.PortInUse(socksPort, log)
+            TorExitCause.PORT_IN_USE -> TorStartException.PortInUse(TorExitCause.portInUse(log) ?: socksPort, log)
             TorExitCause.CONFIG_REFUSED -> TorStartException.ConfigRefused(log)
             TorExitCause.WRONG_BINARY -> wrongBinary("exit code $exitCode", log)
             TorExitCause.OTHER -> TorStartException.Ended(exitCode, log)

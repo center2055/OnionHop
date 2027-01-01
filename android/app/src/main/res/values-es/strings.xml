@@ -34,4 +34,9 @@
     <string name="notification_action_new_identity">Nueva identidad</string>
 
     <string name="transport_direct">Conexión directa</string>
+    <string name="home_proxy_circuits">Circuitos (%1$d): %2$s</string>
+    <string name="home_proxy_unnamed">sin nombre</string>
+    <string name="notification_proxy_ready">Proxy listo en los puertos 9050 y 9080</string>
+    <string name="notification_proxy_reconnecting">El proxy no está disponible hasta que Tor vuelva</string>
+    <string name="notification_proxy_port_taken">El puerto %1$d está en uso. Cierra la otra app e inténtalo de nuevo.</string>
 </resources>

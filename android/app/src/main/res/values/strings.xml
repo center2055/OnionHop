@@ -44,4 +44,10 @@
     <string name="transport_snowflake" translatable="false">Snowflake</string>
     <string name="transport_meek" translatable="false">meek</string>
     <string name="transport_vanilla" translatable="false">Vanilla</string>
+
+    <string name="home_proxy_circuits">Circuits (%1$d): %2$s</string>
+    <string name="home_proxy_unnamed">without a name</string>
+    <string name="notification_proxy_ready">Proxy is ready on ports 9050 and 9080</string>
+    <string name="notification_proxy_reconnecting">Proxy is unavailable until Tor is back</string>
+    <string name="notification_proxy_port_taken">Port %1$d is in use. Close the other app and try again.</string>
 </resources>

@@ -1,15 +1,18 @@
 package io.github.center2055.onionhop.vpn
 
-/** The running VPN service, as the connection sees it. */
-interface TunnelHost {
+/** The running connection service, as the connection sees it. */
+interface ConnectionHost {
     val ownPackage: String
     val systemVpn: SystemVpn
 
-    /** Opens a new VPN interface. An earlier one keeps working until it is closed. */
-    fun establish(spec: TunnelSpec): Established
-
     /** Nothing is left to do for the start [startId]: stop, unless there has been another start since. */
     fun release(startId: Int)
+}
+
+/** A connection service that can also give the apps a VPN interface. */
+interface TunnelHost : ConnectionHost {
+    /** Opens a new VPN interface. An earlier one keeps working until it is closed. */
+    fun establish(spec: TunnelSpec): Established
 }
 
 /** What the user has set in Android's own VPN settings. Unknown before Android 10. */
